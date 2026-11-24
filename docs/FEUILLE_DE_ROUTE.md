@@ -1278,8 +1278,8 @@ C33 de `CORRECTIONS.md`.
 Demande de l'auteur (24 novembre 2026), fiche C34 de `CORRECTIONS.md`.
 - [x] Étude en profondeur (demande de l'auteur) : lire le code de un autre addon, un autre addon et un autre addon pour leurs places, tailles et
   ancrages d'icônes par défaut et leur adaptation à la taille des cases ; où sont rangés les placements aujourd'hui.
-- [ ] Proposition à l'auteur, nettement meilleure que un autre addon, un autre addon et un autre addon (quatre formes, ce qu'elle fait mieux
-  point par point), décision avant tout codage.
+- [x] Proposition à l'auteur, nettement meilleure que un autre addon, un autre addon et un autre addon (quatre formes, ce qu'elle fait mieux
+  point par point), décision avant tout codage (carte blanche, 24 novembre 2026).
 - [ ] Nouveaux défauts adaptés à la forme et à la taille, sans toucher aux éléments déplacés par le joueur.
 - [ ] Placements propres à chaque personnage (migration des placements existants), éditeur, tests, guides, visite.
 
