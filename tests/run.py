@@ -6046,7 +6046,13 @@ step("etape 22, lot 3 : gros defensifs des joueurs et controles sur la case (con
     local cell = Z.FakeCell(UIParent)
     Z.DrawFakeCell(cell, 1, true)
     assert(cell.defensives[1] and cell.defensives[1]:IsShown(), "case temoin : defensif d'exemple absent")
-    assert(not (cell.controlIcon and cell.controlIcon:IsShown()), "case temoin : controle sur le nom")
+    -- Depuis le 28/11/2026 : la case témoin montre chaque élément allumé du placement, contrôle compris
+    assert(cell.controlIcon and cell.controlIcon:IsShown(), "case temoin : controle absent")
+    assert(cell.defensives[Z.DEFENSIVE_COUNT]:IsShown(), "case temoin : second defensif absent")
+    Z.db.showControls = false
+    Z.DrawFakeCell(cell, 1, true)
+    assert(not cell.controlIcon:IsShown(), "case temoin : controle coupe mais montre")
+    Z.db.showControls = true
     Z.DrawFakeCell(cell, 3, false)
     assert(cell.controlIcon and cell.controlIcon:IsShown(), "mode test : controle d'exemple absent")
   end, debug.traceback)
