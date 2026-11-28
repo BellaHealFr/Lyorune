@@ -6,6 +6,12 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.55.3] - 2026-11-28
+
+### Corrigé
+
+- Annonce « Mana remontée » sur WoW Forever : elle part au bon moment, le jeu disant lui-même quand votre mana atteint le seuil (une estimation reste en secours).
+
 ## [1.55.2] - 2026-11-28
 
 ### Corrigé
@@ -1038,6 +1044,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.55.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.2...v1.55.3
 [1.55.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.1...v1.55.2
 [1.55.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.0...v1.55.1
 [1.55.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.54.0...v1.55.0
