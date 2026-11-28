@@ -31,7 +31,7 @@ Tapez `/lyorune` (ou cliquez sur le bouton de Lyorune au bord de la mini-carte).
 
 **Au milieu, le chapitre ouvert** : ses réglages sont rangés par parties (« Taille des cases », « Rangement »...) et la page défile à la molette.
 
-**À droite, la case témoin** : une fausse case agrandie qui suit chaque réglage en direct, avec une petite phrase qui dit ce qu'elle montre (bouclier, coins, soins sur la durée...). Dessous, le bouton « Placer les éléments de la case... » (le même que dans le chapitre Apparence, voir la partie 6), un faux groupe de cinq, puis les boutons du mode test (voir la partie 7).
+**À droite, la case témoin** : une fausse case agrandie qui suit chaque réglage en direct et montre chaque élément allumé à la place où vous l'avez mis, avec une petite phrase qui dit ce qu'elle montre (bouclier, coins, soins sur la durée...). Dessous, le bouton « Placer les éléments de la case... » (le même que dans le chapitre Apparence, voir la partie 6), un faux groupe de cinq, puis les boutons du mode test (voir la partie 7).
 
 **Régler** :
 

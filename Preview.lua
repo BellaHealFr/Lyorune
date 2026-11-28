@@ -170,8 +170,11 @@ local function Fill(cell, index, sample)
 	local mine = not dead and (sample or index % 3 ~= 0) -- joueurs qui portent mes soins
 	local shown = 0
 	if db.showHots and mine then
-		for _, id in ipairs(Z.trackedSpells[Z.class] or { 139, 774 }) do
-			if shown == math.min(sample and 3 or 2, Z.HotCount()) then break end
+		-- case témoin : autant que le réglage, sorts repris en boucle (comme la case d'exemple du placement)
+		local spells = Z.trackedSpells[Z.class] or { 139, 774 }
+		local want = sample and Z.HotCount() or math.min(2, Z.HotCount(), #spells)
+		for n = 1, want do
+			local id = spells[(n - 1) % #spells + 1]
 			shown = shown + 1
 			if db.hotStyle == "BARS" then
 				local bar, color = Z.HotBar(cell, shown), Z.BAR_COLORS[shown] or Z.BAR_COLORS[1]
@@ -182,6 +185,8 @@ local function Fill(cell, index, sample)
 			else
 				local icon = Z.HotIcon(cell, shown)
 				icon.texture:SetTexture(C_Spell.GetSpellTexture(id))
+				icon.texture:SetDesaturated(false) -- la place a pu porter l'Âme affaiblie, assombrie
+				icon.texture:SetVertexColor(1, 1, 1)
 				icon.cooldown:Clear()
 				icon.count:SetText("")
 				icon:Show()
@@ -227,13 +232,15 @@ local function Fill(cell, index, sample)
 		end
 	end
 	-- Affaiblissements : sur la case témoin, autant à dissiper que le réglage le permet (deux au plus)
-	if db.showDebuffs and (dispel or index % 7 == 5) and not dead then
-		local textures = { "Interface\\Icons\\Spell_Shadow_CurseOfTounges", "Interface\\Icons\\Spell_Nature_Slow" }
-		for i = 1, (sample and dispel) and math.min(2, Z.DispelCount()) or 1 do
+	if db.showDebuffs and (sample or dispel or index % 7 == 5) and not dead then
+		local textures = { "Interface\\Icons\\Spell_Shadow_CurseOfTounges", "Interface\\Icons\\Spell_Nature_Slow",
+			"Interface\\Icons\\Spell_Shadow_AbominationExplosion" }
+		-- case témoin : toute la rangée réglée, ceux à dissiper d'abord (comme la case d'exemple du placement)
+		for i = 1, sample and Z.DebuffSlots() or 1 do
 			local icon = Z.DebuffIcon(cell, i)
-			icon.texture:SetTexture(textures[i])
+			icon.texture:SetTexture(textures[(i - 1) % #textures + 1])
 			-- liseré à la couleur du type quand ils sont à dissiper, noir sinon
-			local edge = dispel or { 0, 0, 0 }
+			local edge = (dispel and (not sample or i <= Z.DispelCount())) and dispel or { 0, 0, 0 }
 			icon.border:SetColor(edge[1], edge[2], edge[3], 1)
 			icon.cooldown:Clear()
 			icon.count:SetText("")
@@ -241,7 +248,7 @@ local function Fill(cell, index, sample)
 		end
 	end
 	-- Gros défensif (Mur protecteur) sur la case témoin et un joueur sur huit ; contrôle subi (métamorphose) sur
-	-- un joueur sur onze du faux groupe (au centre, il cacherait le nom de la case témoin)
+	-- la case témoin et un joueur sur onze du faux groupe
 	local function Sample(icon, texture)
 		icon.texture:SetTexture(texture)
 		icon.texture:SetDesaturated(false)
@@ -250,10 +257,26 @@ local function Fill(cell, index, sample)
 		icon:Show()
 	end
 	if db.showDefensives and not dead and (sample or index % 8 == 4) then
-		Sample(Z.DefensiveIcon(cell, 1), "Interface\\Icons\\Ability_Warrior_ShieldWall")
+		local textures = { "Interface\\Icons\\Ability_Warrior_ShieldWall", "Interface\\Icons\\Spell_Holy_DivineIntervention" }
+		for i = 1, sample and Z.DEFENSIVE_COUNT or 1 do Sample(Z.DefensiveIcon(cell, i), textures[(i - 1) % #textures + 1]) end
 	end
-	if db.showControls and not dead and not sample and index % 11 == 3 then
+	if db.showControls and not dead and (sample or index % 11 == 3) then
 		Sample(Z.ControlIcon(cell), "Interface\\Icons\\Spell_Nature_Polymorph")
+	end
+	-- Case témoin : chaque élément allumé que l'on place dans « Placer les éléments de la case », à sa place et à
+	-- sa taille (retour d'essai du 28/11/2026 : ce qu'on y plaçait ne se voyait pas toujours ici)
+	if sample then
+		if db.bossDebuffs and not dead then Sample(Z.BigIcon(cell), "Interface\\Icons\\Spell_Shadow_ShadowWordPain") end
+		if db.missingBuffs and not dead then -- mes buffs à reposer : gris à bord rouge, comme sur les vraies cases
+			for i, texture in ipairs({ "Interface\\Icons\\Spell_Holy_WordFortitude", "Interface\\Icons\\Spell_Holy_MagicalSentry" }) do
+				local icon = Z.BuffIcon(cell, i)
+				Sample(icon, texture)
+				icon.texture:SetDesaturated(true)
+				icon.border:SetColor(1, 0.2, 0.2, 1)
+			end
+		end
+		cell.center:SetTexture(READY_CHECK_READY_TEXTURE)
+		cell.center:SetShown(db.showCenter == true)
 	end
 	return shown
 end

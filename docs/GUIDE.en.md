@@ -32,7 +32,7 @@ Type `/lyorune` (or click Lyorune's button on the edge of the minimap). The wind
 
 **In the middle, the open chapter**: its settings are grouped in parts ("Cell size", "Sorting"...) and the page scrolls with the mouse wheel.
 
-**On the right, the preview cell**: an enlarged fake cell that follows every setting live, with a short sentence saying what it shows (shield, corners, heals over time...). Below it, the "Place the cell elements..." button (the same as in the Look chapter, see part 6), a fake group of five, then the test mode buttons (see part 7).
+**On the right, the preview cell**: an enlarged fake cell that follows every setting live and shows every element turned on where you placed it, with a short sentence saying what it shows (shield, corners, heals over time...). Below it, the "Place the cell elements..." button (the same as in the Look chapter, see part 6), a fake group of five, then the test mode buttons (see part 7).
 
 **Setting things**:
 
