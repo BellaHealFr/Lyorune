@@ -417,7 +417,7 @@ local function BuildThumb(parent, id, label, onClick)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(L[label], UI.accent[1], UI.accent[2], UI.accent[3])
 		GameTooltip:AddLine(L["Cases de %d x %d, texte %d."]:format(shape.width, shape.height, shape.fontSize), 1, 1, 1)
-		GameTooltip:AddLine(L["Chaque valeur se retouche ensuite dans le chapitre Disposition."], 0.6, 0.64, 0.7, true)
+		GameTooltip:AddLine(L["Chaque valeur se retouche ensuite dans le chapitre Apparence."], 0.6, 0.64, 0.7, true)
 		GameTooltip:Show()
 	end)
 	thumb:SetScript("OnLeave", function(self)
@@ -2087,7 +2087,7 @@ local function ProfileBox(page, width)
 	local copy = UI.Button(box, L["Copier..."], 160, 24, function() OpenCopyWindow(RefreshShownPages) end)
 	copy:SetPoint("TOPLEFT", 252, -32)
 	copy.label:SetJustifyH("CENTER")
-	copy.tip = L["Copier seulement une partie d'un profil vers un autre : un ou plusieurs chapitres, de Disposition à Joueurs."]
+	copy.tip = L["Copier seulement une partie d'un profil vers un autre : un ou plusieurs chapitres, de Disposition à Alertes."]
 	Register(page, L["Copier une partie d'un profil"], copy)
 	box.copyButton = copy
 
@@ -2346,7 +2346,7 @@ local function ResetBox(page, width)
 end
 
 ----------------------------------------------------------------------------------------------------
--- Lire une case et commandes (chapitre Fenêtre et aide)
+-- Lire une case et commandes (chapitre Général et aide)
 ----------------------------------------------------------------------------------------------------
 local LEGEND = {
 	{ { 0.45, 1.00, 0.60 }, "Vert clair au bout de la barre : soins en route" },

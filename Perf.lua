@@ -267,15 +267,15 @@ local function Show(result)
 
 	local heavy = result.groups[#result.groups].perSecond > ADVICE_AT
 	if result.perfMode then
-		window.mode:SetText(GREEN .. L["Mode performance : activé (chapitre Fenêtre et aide)."] .. "|r")
+		window.mode:SetText(GREEN .. L["Mode performance : activé (chapitre Général et aide)."] .. "|r")
 	elseif heavy then
-		window.mode:SetText(GOLD .. L["Conseil : activez le mode performance (chapitre Fenêtre et aide) pour les grands raids."] .. "|r")
+		window.mode:SetText(GOLD .. L["Conseil : activez le mode performance (chapitre Général et aide) pour les grands raids."] .. "|r")
 	else
-		window.mode:SetText(L["Mode performance : désactivé, inutile ici (chapitre Fenêtre et aide)."])
+		window.mode:SetText(L["Mode performance : désactivé, inutile ici (chapitre Général et aide)."])
 	end
 end
 
--- /lyorune mesure et le bouton « Mesurer les performances » du chapitre Fenêtre et aide. Rappelée alors qu'elle
+-- /lyorune mesure et le bouton « Mesurer les performances » du chapitre Général et aide. Rappelée alors qu'elle
 -- est ouverte, la fenêtre mesure à nouveau (c'est son rôle) et passe devant.
 function Z:ShowMeasure()
 	local result, reason = Z:Measure()

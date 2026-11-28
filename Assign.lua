@@ -1,7 +1,7 @@
 -- Lyorune (c) 2026 BellaDroode. Tous droits réservés, voir LICENSE.
 -- Lyorune - Assign.lua : répartition entre soigneurs.
 --   1. Mes joueurs, sans aucun message : je choisis les groupes de raid et les joueurs (un tank...) dont je
---      m'occupe (réglages assignGroups et assignPlayers, chapitre Joueurs). Leurs cases portent un trait doré
+--      m'occupe (réglages assignGroups et assignPlayers, chapitre Buffs et répartition). Leurs cases portent un trait doré
 --      (Frames.lua, UpdateAssign) ; au choix, les autres s'estompent un peu. Utile même seul à avoir Lyorune.
 --   2. Partage : le chef ou un assistant envoie une répartition à tous les soigneurs (fenêtre « Répartir les
 --      soigneurs »). Celui qui reçoit vérifie lui-même que l'expéditeur est chef ou assistant, puis l'applique
