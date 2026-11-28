@@ -6,6 +6,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.56.0] - 2026-11-29
+
+### Improved
+
+- Options sorted into thirteen chapters, by what you look at: each setting next to what it shows, a new Buffs and assignments chapter, Window and help becomes General and help. Your settings do not change.
+- Preview cell: every element turned on shows on it, where you placed it, and "Place the cell elements..." opens right below it.
+
 ## [1.55.3] - 2026-11-28
 
 ### Fixed
@@ -1044,6 +1051,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.56.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.3...v1.56.0
 [1.55.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.2...v1.55.3
 [1.55.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.1...v1.55.2
 [1.55.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.0...v1.55.1

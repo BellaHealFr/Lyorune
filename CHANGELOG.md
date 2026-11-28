@@ -6,6 +6,13 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.56.0] - 2026-11-29
+
+### Amélioré
+
+- Options rangées en treize chapitres, par ce que vous regardez : chaque réglage à côté de ce qu'il montre, nouveau chapitre Buffs et répartition, Fenêtre et aide devient Général et aide. Vos réglages ne changent pas.
+- Case témoin : chaque élément allumé s'y voit, à la place où vous l'avez mis, et « Placer les éléments de la case... » s'ouvre juste sous elle.
+
 ## [1.55.3] - 2026-11-28
 
 ### Corrigé
@@ -1044,6 +1051,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.56.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.3...v1.56.0
 [1.55.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.2...v1.55.3
 [1.55.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.1...v1.55.2
 [1.55.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.0...v1.55.1

@@ -8,6 +8,17 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.56.0", date = "2026-11-29",
+		added = {
+		},
+		improved = {
+			"Options rangées en treize chapitres, par ce que vous regardez : chaque réglage à côté de ce qu'il montre, nouveau chapitre Buffs et répartition, Fenêtre et aide devient Général et aide. Vos réglages ne changent pas.",
+			"Case témoin : chaque élément allumé s'y voit, à la place où vous l'avez mis, et « Placer les éléments de la case... » s'ouvre juste sous elle.",
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.55.3", date = "2026-11-28",
 		added = {
 		},
