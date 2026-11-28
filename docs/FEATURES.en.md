@@ -199,7 +199,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 
 <img src="images/runes/f.png" alt="" width="40">
 
-- An options window in twelve chapters, with a preview cell that shows every setting live while you change it.
+- An options window in thirteen chapters, sorted by what you look at, with a preview cell that shows every setting live while you change it.
 - A golden rune marks what you changed (one click resets it).
 - The less common settings stay folded away.
 - A search finds any setting, even in the explanations.

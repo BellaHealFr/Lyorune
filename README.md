@@ -55,7 +55,7 @@ Easy to set up, light in combat, pleasant to look at. I made it for everyone who
 | <img src="docs/images/runes/r.png" alt="" width="40"> | **Resurrect with the same click** : on a dead player, your heal click casts your resurrection. |
 | <img src="docs/images/runes/g.png" alt="" width="40"> | **Your style** : five themes, four cell shapes, every element placed as you like. |
 | <img src="docs/images/runes/m.png" alt="" width="40"> | **Test mode** : a fake group of 5 to 40 players to tune everything in peace. |
-| <img src="docs/images/runes/f.png" alt="" width="40"> | **Easy to set up** : twelve chapters and a preview cell showing every setting live. |
+| <img src="docs/images/runes/f.png" alt="" width="40"> | **Easy to set up** : thirteen chapters, sorted by what you look at, and a preview cell showing every setting live. |
 | <img src="docs/images/runes/n.png" alt="" width="40"> | **Nothing is mandatory** : every element has its checkbox. |
 
 **[All features in detail](docs/FEATURES.en.md)**
@@ -130,7 +130,7 @@ Outside dungeons and raids, the game does not let an addon write in /say on its 
 They never move in combat. Out of combat, `/lyorune lock` unlocks them (or set "Moving the frames", Layout chapter), then drag the "Group" label. `/lyorune reset` moves them back to the centre of the screen.
 
 **The game slows down in a big raid.**
-Turn on "Performance mode" (Window and help chapter, fine settings of the Help part): range is then checked only once per second, and nothing disappears from your cells. `/lyorune measure`, out of combat, shows the time Lyorune takes for 5, 25 and 40 players.
+Turn on "Performance mode" (General and help chapter, Performance part): range is then checked only once per second, and nothing disappears from your cells. `/lyorune measure`, out of combat, shows the time Lyorune takes for 5, 25 and 40 players.
 
 ## Something wrong? Tell me
 
@@ -204,7 +204,7 @@ It is the inscription carved on Frostmourne's dais, the one Muradin reads to Art
 
 **How to read them:** each rune stands for one letter of the sentence. They are the runes of the Elder Futhark, a very real alphabet used almost two thousand years ago. The sounds "th" and "ng" are written with a single rune.
 
-In game, hover the runes: they light up and their translation appears. If they distract you, a checkbox removes them (Window and help chapter).
+In game, hover the runes: they light up and their translation appears. If they distract you, a checkbox removes them (General and help chapter).
 
 ## License
 
