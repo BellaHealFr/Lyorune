@@ -268,7 +268,7 @@ local steps = {
 	{
 		title = "La case témoin",
 		text = "La |cff33dd88case témoin|r suit chaque réglage en direct, avec un faux groupe dessous.\n\n"
-			.. "Les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test.",
+			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test.",
 		window = "Disposition",
 		target = function() return Z:OptionsWindow().witness end,
 	},

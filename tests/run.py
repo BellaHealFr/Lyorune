@@ -3668,6 +3668,14 @@ step("refonte 1.26.0, lot 4b : case temoin, faux groupe, boutons du mode test", 
   assert(cell:GetObjectType() == "Frame" and #col.group.slots == 5, "case temoin et faux groupe de cinq")
   for _, slot in ipairs(col.group.slots) do assert(slot.cell:GetObjectType() == "Frame", "fausse case du groupe") end
 
+  -- Raccourci « Placer les éléments de la case... » entre la case témoin et le faux groupe (demande du 28/11/2026)
+  assert(col.place and col.place.label:GetText() == "Placer les éléments de la case...", "raccourci du placement")
+  col.place:Run("OnClick")
+  local placement = Z:PlacementWindow()
+  assert(placement and placement:IsShown(), "le raccourci ouvre le placement")
+  placement:Hide() placement:Run("OnHide")
+  assert(w:IsShown() and col:IsShown(), "les options reviennent apres le placement")
+
   -- Forme : la taille des vraies cases, agrandie pour tenir dans son fond (leçon C2 : chaque barre a ses bornes)
   Z.db.width, Z.db.height = 150, 50 Z:Refresh()
   local cw, ch = Z.CellSize()

@@ -560,8 +560,8 @@ Z.translations.enUS = {
 			.. "ou « Annuler mes changements » au bas de la fenêtre."] =
 		"The page scrolls and is sorted into parts. \"Fine settings\" unfolds the less common settings.\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" at the very bottom, or \"Undo my changes\" at the bottom of the window.",
 	["La |cff33dd88case témoin|r suit chaque réglage en direct, avec un faux groupe dessous.\n\n"
-			.. "Les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test."] =
-		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it.\n\nThe \"5\", \"10\", \"25\" and \"40\" buttons open test mode.",
+			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test."] =
+		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"25\" and \"40\" buttons open test mode.",
 	["Un réglage introuvable ? Tapez un mot dans la |cff33dd88recherche|r : un clic sur un résultat vous y mène.\n\n"
 			.. "L'|cff33dd88Accueil|r, en haut de la barre, liste vos réglages changés et relance ce tutoriel. "
 			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre : |cff33dd88Me montrer|r mène au réglage de chacune. "
