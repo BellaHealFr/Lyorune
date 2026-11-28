@@ -3,7 +3,8 @@
 --   1. Mana faible     : ma mana passe sous un seuil.            Texte : {mana} = mon pourcentage de mana
 --   2. Mana remontée   : après une alerte, ma mana est revenue.  Texte : {mana}
 --   3. Résurrection    : je commence à relever un joueur.        Texte : {nom} = le joueur relevé
---   4. Quand le jeu cache ma mana (WoW Forever) : la règle à sorts (mana faible) et l'estimation (mana remontée).
+--   4. Quand le jeu cache ma mana (WoW Forever) : la règle à sorts (mana faible) et la réponse du jeu
+--      (mana remontée, une estimation en secours).
 -- Chaque annonce a sa case à cocher et son texte. Elles ne partent qu'en groupe.
 --
 -- Limite imposée par le jeu : hors instance, un addon n'a pas le droit d'écrire en /dire tout seul.
@@ -127,11 +128,11 @@ function Z:ManaRulerText()
 	local name = C_Spell.GetSpellName(id) or "?"
 	local rank = C_Spell.GetSpellSubtext and C_Spell.GetSpellSubtext(id)
 	if rank and not issecret(rank) and rank ~= "" then name = name .. " (" .. rank .. ")" end
-	return L["Le jeu cache votre mana : l'annonce part quand vous n'avez plus assez de mana pour %s, soit vers %d %%. La mana remontée est estimée hors combat avec votre régénération, boisson comprise."]:format(name, percent)
+	return L["Le jeu cache votre mana : l'annonce part quand vous n'avez plus assez de mana pour %s, soit vers %d %%. Pour la mana remontée, le jeu dit lui-même si votre mana a atteint le seuil (sinon, une estimation)."]:format(name, percent)
 end
 
 ----------------------------------------------------------------------------------------------------
--- Mana remontée quand le jeu cache ma mana : l'estimation
+-- Mana remontée quand le jeu cache ma mana : l'estimation (en secours de la réponse du jeu, plus bas)
 ----------------------------------------------------------------------------------------------------
 -- Aucun sort ne coûte 90 % de ma mana : la règle à sorts ne peut pas dire « remontée » seule. Mais elle
 -- encadre ma mana : au moins le coût du sort le plus cher que je peux lancer (plancher), moins que le coût
@@ -171,12 +172,51 @@ local function RegenRate()
 	return rate
 end
 
+-- Mieux que l'estimation (C51) : demander au jeu « ma mana est-elle au seuil ou plus ? » sans lire le nombre.
+-- Une courbe vaut 999 sous le seuil et 0 au-dessus ; le jeu la passe à ma mana (UnitPowerPercent), puis
+-- TruncateWhenZero rend un texte vide pour 0. Ce texte, posé dans une police jamais montrée, se relit en clair.
+-- Rend true (au seuil ou plus), false (en dessous) ou nil (le jeu refuse : l'estimation prend le relais).
+local aboveCurve, aboveAt, probe
+local function AskGame()
+	probe:SetText(C_StringUtil.TruncateWhenZero(UnitPowerPercent("player", MANA, false, aboveCurve)))
+	return probe:GetText()
+end
+
+local function ManaAtLeast(regenAt)
+	if not (UnitPowerPercent and C_CurveUtil and C_CurveUtil.CreateCurve
+		and C_StringUtil and C_StringUtil.TruncateWhenZero) then return nil end
+	if aboveAt ~= regenAt then -- une courbe par seuil, refaite seulement quand le réglage change
+		local at = math.min(regenAt, 100) / 100
+		local ok, curve = pcall(function()
+			local c = C_CurveUtil.CreateCurve()
+			c:AddPoint(0, 999)
+			if at > 0.01 then c:AddPoint(at - 0.01, 999) end
+			c:AddPoint(at, 0)
+			if at < 1 then c:AddPoint(1, 0) end
+			return c
+		end)
+		if not ok then return nil end
+		aboveCurve, aboveAt = curve, regenAt
+	end
+	if not probe then
+		local holder = CreateFrame("Frame") -- cadre à moi, caché : la police n'apparaît jamais
+		holder:Hide()
+		probe = holder:CreateFontString(nil, nil, "GameFontNormal")
+	end
+	local ok, text = pcall(AskGame)
+	if not ok or issecret(text) then
+		probe = nil -- police neuve à la prochaine question, au cas où celle-ci resterait secrète
+		return nil
+	end
+	return (text or "") == ""
+end
+
 local function AnnounceRegen(percent)
-	waitRegen, estimate, lastRate = false, nil, nil
+	low, waitRegen, estimate, lastRate = false, false, nil, nil
 	if Z.db.regenAlert then Z:Announce(Z:RegenText(percent)) end
 end
 
-local function FollowRegen(max, regenAt)
+local function FollowRegen(max, regenAt, isLow)
 	local now = GetTime()
 	local floor, ceiling = ManaBounds(max)
 	local rate = RegenRate()
@@ -187,7 +227,7 @@ local function FollowRegen(max, regenAt)
 	end
 	estimate = math.min(math.max(estimate or floor, floor), ceiling)
 	estimateAt, lastRate = now, rate
-	if estimate >= max * regenAt / 100 then
+	if estimate >= max * regenAt / 100 and not isLow then
 		AnnounceRegen(math.min(100, math.floor(estimate / max * 100 + 0.5)))
 	end
 end
@@ -216,10 +256,18 @@ local function CheckMana()
 	local mana, max = UnitPower("player", MANA), UnitPowerMax("player", MANA)
 	local regenAt = math.max(db.regenThreshold, db.manaThreshold + 10)
 	if issecret(mana) or issecret(max) then
-		-- mana cachée : la règle à sorts pour « mana faible », l'estimation pour « mana remontée »
+		-- mana cachée : la règle à sorts pour « mana faible », la réponse du jeu pour « mana remontée »
+		-- (l'estimation en secours) ; jamais de remontée tant que la règle me dit encore basse
 		local isLow, percent = Z:ManaByRuler()
 		if isLow and not low then WarnLow(percent) elseif isLow == false then low = false end
-		if waitRegen and db.regenAlert and not issecret(max) and max and max > 0 then FollowRegen(max, regenAt) end
+		if waitRegen and db.regenAlert then
+			local above = ManaAtLeast(regenAt)
+			if above and not isLow then
+				AnnounceRegen(regenAt)
+			elseif above == nil and not issecret(max) and max and max > 0 then
+				FollowRegen(max, regenAt, isLow) -- le jeu ne répond pas : l'estimation, en secours
+			end
+		end
 		return
 	end
 	if not max or max <= 0 then return end
