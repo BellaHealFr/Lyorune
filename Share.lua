@@ -329,12 +329,13 @@ end
 -- pour elle ; en champ de bataille sans choix, la règle de la taille du groupe s'applique. Le changement
 -- se fait sans /reload, à la fin du combat si besoin.
 -- Copie d'une partie (#44) : les réglages d'un chapitre des options (Disposition, Apparence, Vie et portée, Mes
--- soins, Affaiblissements, Joueurs) d'un profil vers un autre. La partie d'un réglage est le chapitre où il se règle
+-- soins, Affaiblissements, Joueurs, Buffs et répartition, Alertes) d'un profil vers un autre. La partie d'un réglage est le chapitre où il se règle
 -- (Z.TabOfSetting, Options.lua) : un nouveau réglage suit tout seul son chapitre.
 ----------------------------------------------------------------------------------------------------
 local MAX_PROFILES, MAX_NAME = 20, 24
 Z.profileSizes = { "5", "10", "25", "40", "BG" }
-Z.profileParts = { "Disposition", "Apparence", "Vie et portée", "Mes soins", "Affaiblissements", "Joueurs" }
+Z.profileParts = { "Disposition", "Apparence", "Vie et portée", "Mes soins", "Affaiblissements", "Joueurs",
+	"Buffs et répartition", "Alertes" }
 
 local function InProfile(key)
 	return Z.defaults[key] ~= nil and not Z.notInProfile[key]
@@ -414,7 +415,8 @@ function Z:LoadProfile(name)
 end
 
 -- Partie d'un réglage du profil : le chapitre où il se règle. Ce qui n'est dans aucun de ces chapitres (forme,
--- bouton « Placer les éléments », mode performance du chapitre Fenêtre et aide) est rangé ici.
+-- bouton « Placer les éléments », mode performance du chapitre Général et aide) est rangé ici.
+-- Le mode performance compte pour la taille du raid : il reste copié avec Disposition.
 local OTHER_PART = { shape = "Apparence", cornerSpells = "Mes soins", perfMode = "Disposition" }
 
 function Z.ProfilePart(key)

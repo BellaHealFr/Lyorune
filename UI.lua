@@ -1188,10 +1188,18 @@ end
 -- Réglages fins repliables : « Réglages fins (n) ». L'état de chaque partie (id) est gardé d'une ouverture à
 -- l'autre, pour chaque personnage. onToggle(ouvert) range la page.
 local foldMemory = {} -- avant le chargement des réglages (et pour les tests)
+local foldsCleaned
 local function Folds()
 	if not Z.char then return foldMemory end
-	Z.char.optionFolds = Z.char.optionFolds or {}
-	return Z.char.optionFolds
+	local folds = Z.char.optionFolds or {}
+	Z.char.optionFolds = folds
+	-- Clé d'une partie : « chapitre.titre de la partie ». Les anciennes clés « chapitre.numéro » (avant le
+	-- rangement des options, 1.56.0) sont oubliées une fois : les parties ont changé d'ordre.
+	if not foldsCleaned then
+		foldsCleaned = true
+		for id in pairs(folds) do if type(id) == "string" and id:match("%.%d+$") then folds[id] = nil end end
+	end
+	return folds
 end
 
 function UI.Fold(parent, id, count, onToggle)

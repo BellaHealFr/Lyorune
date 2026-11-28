@@ -1071,11 +1071,11 @@ local function ShowWindow(list)
 	if not panel:IsShown() then panel:Show() end
 end
 
--- Exemple : options ouvertes sur le chapitre Joueurs, où se règlent les buffs, et rien à
+-- Exemple : options ouvertes sur le chapitre Buffs et répartition, où se règlent les buffs, et rien à
 -- poser : une case d'exemple montre où et à quoi ressembleront les buffs manquants. Elle ne lance rien.
 local function SampleList()
 	local window = Z.OptionsWindow and Z:OptionsWindow()
-	if not (window and window:IsShown() and Z:OptionChapter() == "Joueurs") then return {} end
+	if not (window and window:IsShown() and Z:OptionChapter() == "Buffs et répartition") then return {} end
 	local check = Z.buffChecks[1] or Z.uniqueChecks[1]
 	local name = UnitName("player")
 	if not check or not name or issecret(name) then return {} end
