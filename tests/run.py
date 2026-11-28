@@ -742,6 +742,66 @@ step("mana secrete : mana remontee estimee avec la regeneration (bug C8)", funct
   FireEvent("SPELLS_CHANGED") MANA = 1000 FireEvent("UNIT_POWER_UPDATE", "player")
 end)
 
+step("mana secrete : le jeu dit lui-meme si la mana a atteint le seuil (bug C51)", function()
+  local power, percent, create, cost, usable = UnitPower, UnitPowerPercent, C_CurveUtil.CreateCurve, C_Spell.GetSpellPowerCost, C_Spell.IsSpellUsable
+  UnitPower = function() return MakeSecret(MANA) end
+  local costs = { [139] = 50, [2061] = 190, [527] = 300, [17] = 450 }
+  C_Spell.GetSpellPowerCost = function(id) return costs[id] and { { type = 0, cost = costs[id] } } or {} end
+  C_Spell.IsSpellUsable = function(id) local c = costs[id] or 0 return MANA >= c, MANA < c end
+  -- courbe évaluée comme dans le jeu (morceaux de droites), réponse secrète ; TruncateWhenZero : vide pour 0
+  C_CurveUtil.CreateCurve = function()
+    local c = { points = {} }
+    function c:AddPoint(x, y) table.insert(self.points, { x, y }) end
+    return c
+  end
+  local last
+  UnitPowerPercent = function(u, p, predicted, curve)
+    assert(u == "player" and p == 0 and curve and curve.points, "question mal posee au jeu")
+    local x, pts = MANA / 1000, curve.points
+    last = pts[#pts][2]
+    for i = 2, #pts do
+      if x <= pts[i][1] then
+        local a, b = pts[i - 1], pts[i]
+        last = a[2] + (b[2] - a[2]) * (x - a[1]) / (b[1] - a[1])
+        break
+      end
+    end
+    return MakeSecret(last)
+  end
+  C_StringUtil = { TruncateWhenZero = function(v)
+    assert(issecretvalue(v), "TruncateWhenZero sans valeur secrete")
+    if last == 0 then return "" end return tostring(last)
+  end }
+  FireEvent("SPELLS_CHANGED")
+  Z.db.manaThreshold = 20 Z.db.regenThreshold = 90 Z.db.manaAlert = true Z.db.regenAlert = true Z.db.alertChannel = "SAY"
+  Z:RefreshAlerts()
+  local now0 = NOW
+  local function At(mana) NOW = NOW + 40 MANA = mana FireEvent("UNIT_POWER_UPDATE", "player") end -- 30 s entre deux « mana faible »
+  NOW = 3000
+  local n = #SENT
+  At(600) At(150) assert(#SENT == n + 1, "mana faible")
+  -- la réponse du jeu passe avant l'estimation (qui partirait du plancher, 450, bien plus bas)
+  At(500) At(895) assert(#SENT == n + 1, "annonce trop tot (895)")
+  At(900)
+  assert(#SENT == n + 2 and SENT[#SENT] == "SAY:Mana remontée (90 %), prêt à repartir !", tostring(SENT[#SENT]))
+  At(1000) assert(#SENT == n + 2, "annonce repetee")
+  -- en combat aussi, et le seuil suit le réglage (courbe refaite)
+  At(150) assert(#SENT == n + 3, "nouvelle mana faible")
+  COMBAT = true Z.db.regenThreshold = 80
+  At(790) assert(#SENT == n + 3, "annonce trop tot (790)")
+  At(810) assert(#SENT == n + 4 and SENT[#SENT] == "SAY:Mana remontée (80 %), prêt à repartir !", tostring(SENT[#SENT]))
+  COMBAT = false
+  -- le jeu refuse de répondre (erreur) : l'estimation reprend, sans erreur
+  At(150) assert(#SENT == n + 5, "mana faible avant le refus")
+  C_StringUtil.TruncateWhenZero = function() error("refus du jeu") end
+  At(1000) assert(#SENT == n + 5, "annonce sans reponse du jeu des la premiere mesure")
+  At(1000) At(1000) assert(#SENT == n + 6, "l'estimation ne reprend pas quand le jeu refuse")
+  C_StringUtil = nil Z.db.regenThreshold = 90 NOW = now0
+  UnitPower, UnitPowerPercent, C_CurveUtil.CreateCurve = power, percent, create
+  C_Spell.GetSpellPowerCost, C_Spell.IsSpellUsable = cost, usable
+  FireEvent("SPELLS_CHANGED") MANA = 1000 FireEvent("UNIT_POWER_UPDATE", "player")
+end)
+
 step("annonce de resurrection", function()
   Z.db.resAlert = true Z:RefreshAlerts()
   local n = #SENT
