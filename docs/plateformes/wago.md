@@ -27,7 +27,7 @@ Simple à régler, léger en combat, agréable à regarder. Je l'ai fait pour to
 - **Relever sans changer de touche** : sur un joueur mort, votre clic de soin lance votre résurrection.
 - **À votre goût** : cinq thèmes, quatre formes de case, chaque élément placé à votre idée.
 - **Mode test** : un faux groupe de 5 à 40 joueurs pour tout régler tranquillement.
-- **Facile à régler** : douze chapitres et une case témoin qui montre chaque réglage en direct.
+- **Facile à régler** : treize chapitres, rangés par ce que vous regardez, et une case témoin qui montre chaque réglage en direct.
 - **Rien n'est obligatoire** : chaque élément a sa case à cocher.
 
 [Toutes les fonctionnalités en détail](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FONCTIONNALITES.md)
@@ -119,7 +119,7 @@ Easy to set up, light in combat, pleasant to look at. I made it for everyone who
 - **Resurrect with the same click**: on a dead player, your heal click casts your resurrection.
 - **Your style**: five themes, four cell shapes, every element placed as you like.
 - **Test mode**: a fake group of 5 to 40 players to tune everything in peace.
-- **Easy to set up**: twelve chapters and a preview cell showing every setting live.
+- **Easy to set up**: thirteen chapters, sorted by what you look at, and a preview cell showing every setting live.
 - **Nothing is mandatory**: every element has its checkbox.
 
 [All features in detail](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FEATURES.en.md)

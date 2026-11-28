@@ -48,7 +48,7 @@ Simple à régler, léger en combat, agréable à regarder. Je l'ai fait pour to
 | <img src="docs/images/runes/r.png" alt="" width="40"> | **Relever sans changer de touche** : sur un joueur mort, votre clic de soin lance votre résurrection. |
 | <img src="docs/images/runes/g.png" alt="" width="40"> | **À votre goût** : cinq thèmes, quatre formes de case, chaque élément placé à votre idée. |
 | <img src="docs/images/runes/m.png" alt="" width="40"> | **Mode test** : un faux groupe de 5 à 40 joueurs pour tout régler tranquillement. |
-| <img src="docs/images/runes/f.png" alt="" width="40"> | **Facile à régler** : douze chapitres et une case témoin qui montre chaque réglage en direct. |
+| <img src="docs/images/runes/f.png" alt="" width="40"> | **Facile à régler** : treize chapitres, rangés par ce que vous regardez, et une case témoin qui montre chaque réglage en direct. |
 | <img src="docs/images/runes/n.png" alt="" width="40"> | **Rien n'est obligatoire** : chaque élément a sa case à cocher. |
 
 **[Toutes les fonctionnalités en détail](docs/FONCTIONNALITES.md)**
@@ -123,7 +123,7 @@ Hors des donjons et des raids, le jeu interdit à un addon d'écrire en /dire to
 Ils ne se déplacent jamais en combat. Hors combat, `/lyorune verrou` les libère (ou réglez « Déplacement des cadres », chapitre Disposition), puis faites glisser l'étiquette « Groupe ». `/lyorune reset` les remet au centre de l'écran.
 
 **Le jeu ralentit en grand raid.**
-Allumez « Mode performance » (chapitre Fenêtre et aide, réglages fins de la partie Aide) : la portée n'est plus revue qu'une fois par seconde, et rien ne disparaît de vos cases. `/lyorune mesure`, hors combat, montre le temps pris par Lyorune pour 5, 25 et 40 joueurs.
+Allumez « Mode performance » (chapitre Général et aide, partie Performances) : la portée n'est plus revue qu'une fois par seconde, et rien ne disparaît de vos cases. `/lyorune mesure`, hors combat, montre le temps pris par Lyorune pour 5, 25 et 40 joueurs.
 
 ## Un souci ? Dites-le-moi
 
@@ -206,7 +206,7 @@ C'est l'inscription gravée sur le socle de Deuillegivre, celle que Muradin déc
 
 **Comment les lire :** chaque rune vaut une lettre de la phrase anglaise. Ce sont les runes de l'ancien futhark, un alphabet bien réel, utilisé il y a près de deux mille ans. Les sons « th » et « ng » s'écrivent d'une seule rune.
 
-En jeu, passez la souris sur les runes : elles s'éclairent et leur traduction apparaît. Et si elles vous distraient, une case à cocher les retire (chapitre Fenêtre et aide).
+En jeu, passez la souris sur les runes : elles s'éclairent et leur traduction apparaît. Et si elles vous distraient, une case à cocher les retire (chapitre Général et aide).
 
 ## Licence
 

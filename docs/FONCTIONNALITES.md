@@ -204,7 +204,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 
 <img src="images/runes/f.png" alt="" width="40">
 
-- Une fenêtre d'options en douze chapitres, avec une case témoin qui montre chaque réglage en direct pendant que vous
+- Une fenêtre d'options en treize chapitres, rangés par ce que vous regardez, avec une case témoin qui montre chaque réglage en direct pendant que vous
   le changez.
 - Une rune d'or marque ce que vous avez modifié (un clic le rétablit).
 - Les réglages rares restent pliés.

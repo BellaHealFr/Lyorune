@@ -118,7 +118,7 @@
       { "rune": "a", "titre": "Annonces", "texte": "Mana faible, mana remontée, résurrection, avec vos propres textes. Elles partent même quand le jeu cache la mana." },
       { "rune": "k", "titre": "Raccourcis du jeu", "texte": "Dans les raccourcis du jeu, des touches au choix ouvrent les options, masquent les cadres, posent le prochain buff ou lancent le mode test." },
       { "rune": "y", "titre": "Macros sur vos barres", "texte": "Vos macros s'écrivent une fois, puis se posent sur un clic ou se glissent dans une barre de sorts du jeu." },
-      { "rune": "f", "titre": "Une fenêtre claire", "texte": "Douze chapitres, une case témoin qui montre chaque réglage en direct, une rune d'or sur ce que vous avez changé et une recherche qui retrouve tout." },
+      { "rune": "f", "titre": "Une fenêtre claire", "texte": "Treize chapitres rangés par ce que vous regardez, une case témoin qui montre chaque réglage en direct, une rune d'or sur ce que vous avez changé et une recherche qui retrouve tout." },
       { "rune": "w", "titre": "Les amis de Lyorune", "texte": "Votre carnet de soigneur avec le bilan du jour, et le canal des soigneurs en français et en anglais, à rejoindre si vous le voulez." }
     ],
     "elvui": "Lyorune ne modifie aucun cadre du jeu ni des autres addons : il fonctionne à côté d'ElvUI, de Clique ou de vos autres addons d'interface.",
