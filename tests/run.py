@@ -3305,7 +3305,7 @@ step("refonte 1.26.0, lot 2 : fenetre a chapitres, defilement, recherche", funct
     end
   end
   Need("Parties à copier : les réglages du chapitre du même nom.")
-  Need("Copier seulement une partie d'un profil vers un autre : un ou plusieurs chapitres, de Disposition à Joueurs.")
+  Need("Copier seulement une partie d'un profil vers un autre : un ou plusieurs chapitres, de Disposition à Alertes.")
   assert(#missing == 0, "sans traduction anglaise : " .. table.concat(missing, " | "))
 
   -- Chaque réglage a une seule ligne, dans un seul chapitre ; aucun réglage simple n'est oublié
@@ -3897,9 +3897,9 @@ step("refonte 1.26.0, lot 6b : visite guidee et messages avec les chapitres", fu
     "le clic pour lancer du jeu prend aussi : %s. Il peut passer avant Lyorune : changez l'un des deux (chapitre Sorts et raccourcis, ligne en orange).",
     "La synchronisation entre joueurs est coupée (chapitre Profils et partage).",
     "la synchronisation entre joueurs est coupée (chapitre Profils et partage).",
-    "Mode performance : activé (chapitre Fenêtre et aide).",
-    "Conseil : activez le mode performance (chapitre Fenêtre et aide) pour les grands raids.",
-    "Mode performance : désactivé, inutile ici (chapitre Fenêtre et aide)." }) do
+    "Mode performance : activé (chapitre Général et aide).",
+    "Conseil : activez le mode performance (chapitre Général et aide) pour les grands raids.",
+    "Mode performance : désactivé, inutile ici (chapitre Général et aide)." }) do
     local value = Z.translations.enUS[key]
     assert(value, "sans traduction anglaise : " .. key)
     -- seul l'onglet du personnage de la fenêtre /macro du jeu reste un onglet
@@ -12876,7 +12876,23 @@ found += cites
 def sans_commentaires(s):
     s = re.sub(r'--\[(=*)\[.*?\]\1\]', '', s, flags=re.S)
     return re.sub(r'--[^\n]*', '', s)
-code = '\n'.join(sans_commentaires(read(os.path.join(addon, f))) for f in files)
+
+# Rangement des options (1.56.0) : un message, une infobulle ou la visite qui cite « chapitre X » nomme un chapitre
+# qui existe dans la barre latérale. Les anciennes nouveautés (Changes.lua) gardent les noms de leur époque.
+chapitres = set(re.findall(r'\{ name = "([^"]+)", rune =', read(os.path.join(addon, 'Options.lua'))))
+mauvais = []
+nettoyes = {f: sans_commentaires(read(os.path.join(addon, f))) for f in files}
+for f in files:
+    if f.startswith('Locales') or f == 'Changes.lua':
+        continue
+    for cite in re.findall(r'[Cc]hapitre ([A-ZÉ][^.,;:)»\n]*)', nettoyes[f]):
+        if not any(cite.startswith(nom) for nom in chapitres):
+            mauvais.append('%s dans %s' % (cite[:30], f))
+print(('  OK    chapitres cites tous dans la barre laterale') if chapitres and not mauvais
+    else ('  ERREUR chapitres cites absents : ' + ', '.join(mauvais or ['aucun chapitre lu'])))
+found += mauvais if chapitres else ['chapitres']
+
+code = '\n'.join(nettoyes[f] for f in files)
 ecrits = set(re.findall(r'function\s+Z[.:](\w+)', code)) | set(re.findall(r'\bZ\.(\w+)\s*=', code))
 revue = ['Z:%s() appelée mais absente' % n for n in sorted(set(re.findall(r'\bZ[.:](\w+)\s*\(', code)) - ecrits)]
 revue += ['Z.%s lu mais jamais écrit' % n for n in sorted(set(re.findall(r'\bZ\.(\w+)', code)) - ecrits - {'db', 'char'})]
