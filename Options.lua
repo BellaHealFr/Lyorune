@@ -35,6 +35,8 @@ local WITNESS = 290         -- largeur de la colonne de la case témoin, à droi
 local window, picker, witness
 local chapters
 local searchIndex = {}      -- { text, more, chapter, widget, label, key } : nom, explications, chapitre, élément
+-- Aide du bouton « Placer les éléments de la case... », dans Apparence et sous la case témoin
+local PLACE_HINT = "Nom, texte de vie, icônes : décalez chaque élément au pixel près sur une case d'exemple agrandie."
 local AfterChange           -- après un changement : pastilles, réglages dépendants, « Rétablir cette page » (plus bas)
 local UpdateFoot            -- après un changement : « Annuler mes changements » paraît ou disparaît (plus bas)
 local DIMMED = 0.42         -- transparence d'un réglage sans effet (son réglage parent est coupé)
@@ -2868,7 +2870,7 @@ local function Chapters()
 			{ "Forme des cases", {
 				{ "custom", ShapePicker },
 				{ "seg", "corners", "Angles des cases", nil, "Droits ou arrondis, pour toutes les formes et tous les thèmes." },
-				{ "button", "Placer les éléments de la case...", function() Z:OpenPlacement() end, "Nom, texte de vie, icônes : décalez chaque élément au pixel près sur une case d'exemple agrandie." },
+				{ "button", "Placer les éléments de la case...", function() Z:OpenPlacement() end, PLACE_HINT },
 			} },
 			{ "Couleurs", {
 				-- Le contraste élevé remplace le thème et la texture : grisés tant qu'il est allumé (retour d'essai)
@@ -3520,9 +3522,15 @@ local function BuildWitness()
 	col.legend:SetJustifyH("LEFT")
 	col.legend:SetSpacing(2)
 
+	-- Raccourci vers la fenêtre de placement (demande de l'auteur, 28/11/2026) : le même bouton que dans Apparence,
+	-- ancré sous la légende : une légende longue le pousse au lieu de le couvrir
+	col.place = UI.Button(col, L["Placer les éléments de la case..."], STAGE_W, 24, function() Z:OpenPlacement() end)
+	col.place:SetPoint("TOPLEFT", col.legend, "BOTTOMLEFT", 0, -8)
+	col.place.tip = L[PLACE_HINT]
+
 	-- Faux groupe : cinq petites cases, trois puis deux
 	col.groupTitle = UI.Heading(col, 13)
-	col.groupTitle:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 0, -56) -- légende : jusqu'à trois lignes
+	col.groupTitle:SetPoint("TOPLEFT", col.place, "BOTTOMLEFT", 0, -12)
 	col.groupTitle:SetText(L["Faux groupe"])
 	local group = CreateFrame("Frame", nil, col)
 	group:SetPoint("TOPLEFT", col.groupTitle, "BOTTOMLEFT", 0, -6)
