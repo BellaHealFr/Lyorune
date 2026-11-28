@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.55.3] - 2026-11-28
+
+### Fixed
+
+- "Mana back" announcement on WoW Forever: it now goes out at the right time, as the game itself says when your mana reaches the threshold (an estimate remains as a fallback).
+
 ## [1.55.2] - 2026-11-28
 
 ### Fixed
@@ -1038,6 +1044,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.55.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.2...v1.55.3
 [1.55.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.1...v1.55.2
 [1.55.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.0...v1.55.1
 [1.55.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.54.0...v1.55.0

@@ -8,6 +8,16 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.55.3", date = "2026-11-28",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Annonce « Mana remontée » sur WoW Forever : elle part au bon moment, le jeu disant lui-même quand votre mana atteint le seuil (une estimation reste en secours).",
+		},
+	},
+	{
 		version = "1.55.2", date = "2026-11-28",
 		added = {
 		},
