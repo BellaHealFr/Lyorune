@@ -204,12 +204,12 @@ step("combat avec valeurs secretes", function()
   FireEvent("PLAYER_REGEN_ENABLED") Z:Refresh() RunUpdates()
 end)
 
-step("options : douze chapitres, recherche, libelles traduits", function()
+step("options : treize chapitres, recherche, libelles traduits", function()
   SlashCmdList.LYORUNE("")
   local w = Z:OptionsWindow()
-  assert(w and w:IsShown() and #w.chapters == 12, "douze chapitres")
+  assert(w and w:IsShown() and #w.chapters == 13, "treize chapitres")
   assert(Z:OptionChapter() == "Accueil", "premiere ouverture de la partie : l'Accueil")
-  for i = 1, 12 do w.Select(i) end
+  for i = 1, 13 do w.Select(i) end
   w.Select("Clics") w.Select("Inconnu")
   local labels = Z:OptionLabels()
   assert(#labels >= 45, "reglages recenses : " .. #labels)
@@ -1307,7 +1307,7 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
     assert(button.bg:IsShown() == (theme == "MODERN"), theme .. " : bouton plat")
     assert((layers.gameUp and layers.gameUp:IsShown() or false) == (theme == "CLASSIC"), theme .. " : bouton du jeu")
     assert((layers.plate and layers.plate:IsShown() or false) == (theme == "MMO"), theme .. " : plaque doree")
-    local side = Z:OptionsTabs()[3].button -- Apparence, le chapitre ouvert
+    local side = Z:OptionsTabs()[4].button -- Apparence, le chapitre ouvert
     assert(side.active and side.border:IsShown() and side.round:IsShown() == (theme == "MODERN"), theme .. " : chapitre ouvert")
     assert(side.label._color[1] == (theme == "MODERN" and UI.text or UI.gold)[1], theme .. " : nom du chapitre ouvert")
     assert(not Z:OptionsTabs()[2].button.border:IsShown(), theme .. " : chapitre ferme")
@@ -2561,17 +2561,18 @@ step("etape 17 : copie d'une partie d'un profil, champ de bataille et arene", fu
     if Z.notInProfile[key] then assert(part == nil, "hors profil mais classe : " .. key)
     else assert(parts[part], "partie inconnue pour " .. key .. " : " .. tostring(part)) end
   end
-  assert(Z.ProfilePart("width") == "Disposition" and Z.ProfilePart("placement") == nil and Z.ProfilePart("layout") == "Disposition")
+  assert(Z.ProfilePart("width") == "Apparence" and Z.ProfilePart("manaBars") == "Apparence" and Z.ProfilePart("groupPanel") == "Disposition")
+  assert(Z.ProfilePart("fiveSecondRule") == "Alertes" and Z.ProfilePart("lowManaHealers") == "Joueurs" and Z.ProfilePart("placement") == nil and Z.ProfilePart("layout") == "Disposition")
   assert(Z.ProfilePart("shape") == "Apparence" and Z.ProfilePart("theme") == "Apparence" and Z.ProfilePart("rangeAlpha") == "Apparence")
   assert(Z.ProfilePart("showIncoming") == "Vie et portée" and Z.ProfilePart("farHint") == "Vie et portée")
   assert(Z.ProfilePart("showRole") == "Joueurs" and Z.ProfilePart("privateAuraSize") == "Affaiblissements")
-  assert(Z.ProfilePart("hotSwipe") == "Mes soins" and Z.ProfilePart("cornerSpells") == "Mes soins" and Z.ProfilePart("missingBuffs") == "Joueurs")
+  assert(Z.ProfilePart("hotSwipe") == "Mes soins" and Z.ProfilePart("cornerSpells") == "Mes soins" and Z.ProfilePart("missingBuffs") == "Buffs et répartition")
   assert(Z.ProfilePart("perfMode") == "Disposition", "mode performance")
   assert(Z.ProfilePart("clicks") == nil and Z.ProfilePart("castIndicator") == nil and Z.ProfilePart("windowTheme") == nil, "hors profil")
   -- deux profils, puis copie des Cadres seulement
-  Z.db.width, Z.db.shape, Z.db.showRole, Z.db.hotSwipe = 120, "BAR", false, false
+  Z.db.gridSize, Z.db.shape, Z.db.showRole, Z.db.hotSwipe = 12, "BAR", false, false
   assert(Z:SaveProfile("Arene"))
-  Z.db.width, Z.db.shape, Z.db.showRole, Z.db.hotSwipe = 90, "TILE", true, true
+  Z.db.gridSize, Z.db.shape, Z.db.showRole, Z.db.hotSwipe = 9, "TILE", true, true
   assert(Z:SaveProfile("Raid") and Z.db.activeProfile == "Raid")
   local ok, message = Z:CopyProfileParts("Arene", "Raid", {})
   assert(not ok and message:find("au moins une partie"), "aucune partie")
@@ -2580,12 +2581,12 @@ step("etape 17 : copie d'une partie d'un profil, champ de bataille et arene", fu
   -- vers le profil en cours : applique tout de suite
   ok, message = Z:CopyProfileParts("Arene", "Raid", { Disposition = true })
   assert(ok and message:find("Arene", 1, true), "copie : " .. tostring(message))
-  assert(Z.db.width == 120 and Z.db.shape == "TILE" and Z.db.showRole == true, "seulement les cadres, en direct")
+  assert(Z.db.gridSize == 12 and Z.db.shape == "TILE" and Z.db.showRole == true, "seulement les cadres, en direct")
   -- depuis le profil en cours : ses reglages du moment ; vers un profil enregistre : rien ne bouge a l'ecran
   Z.db.showRole = false
   assert(Z:CopyProfileParts("Raid", "Arene", { Joueurs = true, ["Mes soins"] = true }))
   assert(Z.db.profiles.Arene.showRole == false and Z.db.profiles.Arene.hotSwipe == true and Z.db.profiles.Arene.shape == "BAR")
-  assert(Z.db.profiles.Arene.width == 120 and Z.db.width == 120)
+  assert(Z.db.profiles.Arene.gridSize == 12 and Z.db.gridSize == 12)
   -- un profil ancien sans un reglage : la valeur d'origine
   Z.db.profiles.Arene.hotCountdown = nil
   assert(Z:CopyProfileParts("Arene", "Raid", { ["Mes soins"] = true }) and Z.db.hotCountdown == Z.defaults.hotCountdown)
@@ -2631,6 +2632,44 @@ step("etape 17 : copie d'une partie d'un profil, champ de bataille et arene", fu
   Z:ToggleOptions()
   Z.db.profiles, Z.db.autoProfiles, Z.db.activeProfile, Z.db.autoProfile = {}, {}, "", false
   Z:ResetAll()
+end)
+
+step("rangement des options (1.56.0) : chaque reglage dans le chapitre de ce qu'il montre", function()
+  local keys = Z:OptionKeys()
+  local where = {
+    width = "Apparence", height = "Apparence", scale = "Apparence", spacing = "Apparence", autoShrink = "Apparence",
+    manaBars = "Apparence", powerHeight = "Apparence", manaColor = "Apparence", manaPercent = "Apparence", showName = "Apparence",
+    groupPanel = "Disposition", showSolo = "Disposition",
+    showAbsorb = "Vie et portée", lowHealth = "Vie et portée", hotPrediction = "Vie et portée",
+    castIndicator = "Mes soins", channelMark = "Mes soins", cooldownShare = "Mes soins",
+    soundDispel = "Affaiblissements",
+    lowManaHealers = "Joueurs", drinkHealers = "Joueurs", resSync = "Joueurs", showCenter = "Joueurs",
+    missingBuffs = "Buffs et répartition", buffPanel = "Buffs et répartition", assignMark = "Buffs et répartition",
+    assignAccept = "Buffs et répartition", blessingSync = "Buffs et répartition",
+    fiveSecondRule = "Alertes", manaEdge = "Alertes", soundMana = "Alertes",
+    syncEnabled = "Profils et partage",
+    language = "Général et aide", minimapButton = "Général et aide", perfMode = "Général et aide",
+    rankChoice = "Sorts et raccourcis", clickStats = "Sorts et raccourcis",
+  }
+  for key, chapter in pairs(where) do
+    assert(keys[key] and #keys[key] == 1 and keys[key][1] == chapter, key .. " : " .. tostring(keys[key] and keys[key][1]))
+  end
+  -- Langue, mini-carte et mode performance visibles d'emblée, pas sous « Réglages fins »
+  local fine = {}
+  for _, chapter in ipairs(Z:OptionsWindow().chapters) do
+    for _, section in ipairs(chapter.sections) do
+      for _, item in ipairs(section[2]) do if item.fine and item[2] then fine[item[2]] = true end end
+    end
+  end
+  assert(not fine.language and not fine.minimapButton and not fine.perfMode, "reglages generaux replies")
+  -- Copie d'une partie de profil : une case par chapitre de réglages du profil, Buffs et Alertes compris
+  assert(#Z.profileParts == 8 and Z.ProfilePart("buffRenew") == nil and Z.ProfilePart("uniqueLive") == "Buffs et répartition")
+  Z:ToggleOptions("Profils et partage")
+  OptionPart("copyButton").copyButton:Run("OnClick", "LeftButton")
+  local w = Z:ProfileCopyWindow()
+  for _, part in ipairs(Z.profileParts) do assert(w.parts[part], "case de copie : " .. part) end
+  w:Close()
+  Z:ToggleOptions()
 end)
 
 step("revue 1.23.1 : le mode test a 40 montre des cases reduites comme un vrai raid", function()
@@ -3242,9 +3281,9 @@ step("refonte 1.26.0, lot 2 : fenetre a chapitres, defilement, recherche", funct
   Z:ToggleOptions("Accueil")
   local w = Z:OptionsWindow()
   local chapters = w.chapters
-  -- Douze chapitres dans la barre latérale, dans l'ordre de la maquette, textes traduits
-  local names = { "Accueil", "Disposition", "Apparence", "Vie et portée", "Mes soins", "Affaiblissements", "Joueurs",
-    "Sorts et raccourcis", "Alertes", "Profils et partage", "Fenêtre et aide", "Les amis de Lyorune" }
+  -- Treize chapitres dans la barre latérale, dans l'ordre de la maquette, textes traduits
+  local names = { "Accueil", "Sorts et raccourcis", "Disposition", "Apparence", "Vie et portée", "Mes soins", "Affaiblissements",
+    "Joueurs", "Buffs et répartition", "Alertes", "Profils et partage", "Général et aide", "Les amis de Lyorune" }
   local missing, inChapters = {}, {}
   local function Need(text) if text and not Z.translations.enUS[text] then missing[#missing + 1] = text end end
   for i, chapter in ipairs(chapters) do
@@ -3286,7 +3325,7 @@ step("refonte 1.26.0, lot 2 : fenetre a chapitres, defilement, recherche", funct
   Z:ToggleOptions("Disposition") Z:ToggleOptions() Z:ToggleOptions()
   assert(Z:OptionChapter() == "Disposition" and not Z.char.optionChapter, "la fenetre rouvre le dernier chapitre de la partie")
   for old, new in pairs({ Cadres = "Disposition", Indicateurs = "Vie et portée", Soins = "Mes soins", Listes = "Affaiblissements",
-    Profils = "Profils et partage", Aide = "Fenêtre et aide", Clics = "Sorts et raccourcis", Inconnu = "Accueil" }) do
+    Profils = "Profils et partage", Aide = "Général et aide", ["Fenêtre et aide"] = "Général et aide", Clics = "Sorts et raccourcis", Inconnu = "Accueil" }) do
     Z:ToggleOptions(old)
     assert(Z:OptionChapter() == new, old .. " -> " .. tostring(Z:OptionChapter()))
     local shown, lit = 0, 0
@@ -3317,7 +3356,7 @@ step("refonte 1.26.0, lot 2 : fenetre a chapitres, defilement, recherche", funct
   assert(fold and fold.count == 5 and not fold:IsOpen() and not fade.widget:IsShown(), "reglages fins replies")
   local closed = page.used
   fold:Run("OnClick")
-  assert(fold:IsOpen() and fade.widget:IsShown() and page.used > closed and Z.char.optionFolds["Mes soins.1"], "reglages fins deplies")
+  assert(fold:IsOpen() and fade.widget:IsShown() and page.used > closed and Z.char.optionFolds["Mes soins.Mes soins sur la durée"], "reglages fins deplies")
   fold:Run("OnClick")
   assert(not fade.widget:IsShown() and page.used == closed, "reglages fins replies de nouveau")
 
@@ -3389,7 +3428,7 @@ step("refonte 1.26.0, lot 3a : listes dans leurs chapitres, clics et alertes en 
 
   -- Alertes et Clics : chaque réglage a sa ligne dans son chapitre ; le texte d'une annonce s'écrit dans la page
   local keys = Z:OptionKeys()
-  for _, key in ipairs({ "alertChannel", "manaAlert", "manaThreshold", "regenAlert", "regenThreshold", "resAlert", "soundDispel", "soundMana" }) do
+  for _, key in ipairs({ "alertChannel", "manaAlert", "manaThreshold", "regenAlert", "regenThreshold", "resAlert", "soundMana", "fiveSecondRule", "manaEdge" }) do
     assert(keys[key] and keys[key][1] == "Alertes", "Alertes : " .. key)
   end
   for _, key in ipairs({ "castOnDown", "autoRes", "clicksPerSpec", "newSpellAlert", "clickConflictAlert", "externalClicks", "actionBarMacros" }) do
@@ -3433,18 +3472,18 @@ step("refonte 1.26.0, lot 3b : profils et aide en une colonne, Accueil", functio
     for _, part in ipairs(page.parts) do assert(part.widget:GetWidth() <= 520, "ligne trop large dans " .. chapter.name) end
   end
   local keys = Z:OptionKeys()
-  for _, key in ipairs({ "autoProfile", "syncEnabled", "resSync", "acceptConfigs", "versionNotice" }) do
+  for _, key in ipairs({ "autoProfile", "syncEnabled", "acceptConfigs", "versionNotice" }) do
     assert(keys[key] and #keys[key] == 1 and keys[key][1] == "Profils et partage", "Profils et partage : " .. key)
   end
 
-  -- Synchronisation coupée : les trois réglages qui en dépendent sont grisés
+  -- Synchronisation coupée : les réglages qui en dépendent sont grisés
   local page = w.Select("Profils et partage")
   local sync = page.content.settings
   Z.db.syncEnabled = true
   sync.syncEnabled:Run("OnClick")
-  assert(not Z.db.syncEnabled and sync.resSync:GetAlpha() < 1 and sync.versionNotice:GetAlpha() < 1, "synchronisation coupee : reglages grises")
+  assert(not Z.db.syncEnabled and sync.acceptConfigs:GetAlpha() < 1 and sync.versionNotice:GetAlpha() < 1, "synchronisation coupee : reglages grises")
   sync.syncEnabled:Run("OnClick")
-  assert(Z.db.syncEnabled and sync.resSync:GetAlpha() == 1, "synchronisation remise")
+  assert(Z.db.syncEnabled and sync.acceptConfigs:GetAlpha() == 1, "synchronisation remise")
 
   -- Un profil enregistré depuis la page devient le profil actif de l'Accueil ; son bouton mène aux profils
   Z.db.profiles, Z.db.activeProfile = {}, ""
@@ -3546,8 +3585,8 @@ step("refonte 1.26.0, lot 4a : rune sur chaque ligne, pastilles, retablir une pa
   assert(Z.db.hotCount == Z.defaults.hotCount and not set.hotCount.changed:IsShown(), "un reglage grise reste reglable")
   set.showHots.changed:Run("OnClick")
   assert(Z.db.showHots and set.hotCount:GetAlpha() == 1 and soins.button.count == count, "la rune retablit et le grisage suit")
-  local vie = w.Select("Vie et portée").content.settings
-  Z.db.manaBars = "OFF" w.Select("Vie et portée")
+  local vie = w.Select("Apparence").content.settings
+  Z.db.manaBars = "OFF" w.Select("Apparence")
   assert(vie.powerHeight:GetAlpha() < 1, "dependance « tout sauf » : barre de mana coupee")
   Z.db.manaBars = "HEALERS" w.Select("Vie et portée")
   assert(vie.powerHeight:GetAlpha() == 1, "dependance « tout sauf » : barre de mana montree")
@@ -3908,7 +3947,7 @@ step("refonte 1.26.0, lot 6c bis b : visite qui rend la fenetre, explique les op
   -- Quatre cartes sur la fenêtre, chacune sur sa zone et son chapitre
   local zones = {
     { "La fenêtre d'options", "Accueil", function() return w.side end },
-    { "Une page par chapitre", "Disposition", function() return Z:OptionsTabs()[2].page.scroll end },
+    { "Une page par chapitre", "Disposition", function() return Z:OptionsTabs()[3].page.scroll end },
     { "La case témoin", "Disposition", function() return w.witness end },
     { "Recherche et Accueil", "Accueil", function() return w.search end },
   }
@@ -4024,7 +4063,7 @@ step("refonte 1.26.0, lot 6c ter : fenetres a la mesure de l'ecran, jamais l'une
   Screen(1024, 768) UI.Fit(w)
   assert(math.abs(w:GetScale() - 984 / 1080) < 0.001 and w:GetHeight() == 708, "options reduites d'un bloc : " .. w:GetScale())
   Screen(1365, 600) UI.Fit(w)
-  local step = math.floor((540 - 58 - 34 - 16) / 12)
+  local step = math.floor((540 - 58 - 34 - 16) / 13)
   assert(w:GetScale() == 1 and w:GetHeight() == 540 and w.chapters[1].button:GetHeight() == step - 2, "options moins hautes")
   -- l'échelle de l'interface change, fenêtre ouverte : elle reprend sa taille
   w:Show() Screen(1365, 768) FireEvent("UI_SCALE_CHANGED")
@@ -6782,10 +6821,10 @@ step("etape 25, lot 1 : mes joueurs (repere, groupes en raid, joueurs choisis, e
     Z.DrawFakeCell(cell, 1, true)
     assert(not cell.assign:IsShown(), "case temoin : repere sans choix")
     -- options : chapitre Joueurs
-    Z:ToggleOptions("Joueurs")
+    Z:ToggleOptions("Buffs et répartition")
     local w = Z:OptionsWindow()
-    local page = w.Select("Joueurs")
-    assert(page.content.settings.assignMark and page.content.settings.assignFade, "reglages hors du chapitre Joueurs")
+    local page = w.Select("Buffs et répartition")
+    assert(page.content.settings.assignMark and page.content.settings.assignFade, "reglages hors du chapitre Buffs et répartition")
     assert(Z.assignStatus and Z.assignStatus.text:GetText():find("votre choix", 1, true), "etat de la repartition")
     w:Hide()
     for _, text in ipairs({ "Repère sur mes joueurs", "Groupes de raid dont je m'occupe", "Joueurs dont je m'occupe", "Estomper un peu les autres", "%s fait partie de vos joueurs." }) do
@@ -7812,12 +7851,12 @@ step("1.34.0 / 1.37.1 / 1.40.1 : buffs manquants colles sous les cadres, en band
     FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 999999)
     assert(Proposed(), "clic trop ancien : ecarte a tort")
     C_Spell.GetSpellName, NOW = oldName, now
-    -- exemple : rien a poser, options ouvertes sur le chapitre Joueurs
+    -- exemple : rien a poser, options ouvertes sur le chapitre Buffs et répartition
     local oldRows = Z.BuffRows
     Z.BuffRows = function() return {} end
     Z:UpdateBuffPanel()
     assert(not block:IsShown(), "rien a poser : bloc visible")
-    Z:ToggleOptions("Joueurs") Z:UpdateBuffPanel()
+    Z:ToggleOptions("Buffs et répartition") Z:UpdateBuffPanel()
     assert(block:IsShown() and tile.sample and tile:GetAttribute("type1") == nil and tile:GetAttribute("unit") == nil,
       "exemple absent, ou il lance un sort")
     assert(LyoruneNextBuff:GetAttribute("spell") == nil, "la touche lancerait l'exemple")
