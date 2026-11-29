@@ -164,6 +164,7 @@ Z.defaults = {
 	showHealAbsorb = true,     -- part de vie « mangée » par un affaiblissement avant que les soins comptent
 	showCenter = true,         -- icône centrale (appel, résurrection, hors de vue, invocation, autre phase, très loin)
 	showSummonPhase = true,    -- icône d'invocation en cours, ou de joueur dans une autre phase
+	centerTimers = true,       -- temps qui reste sur l'icône centrale (rez reçu, invocation proposée) et coche du joueur relevé
 	privateAuras = true,       -- auras privées des boss, dessinées par le jeu sur la case
 	privateAuraSize = 20,      -- leur taille, en pixels
 	privateAuraPoint = "CENTER", -- leur place sur la case

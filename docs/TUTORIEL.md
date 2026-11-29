@@ -99,8 +99,9 @@ Chaque joueur de votre groupe a une case. La barre colorée est sa vie : plus el
 | Icône à liseré rouge au centre | Il est sous contrôle : étourdi, apeuré, métamorphosé, endormi... |
 | Icônes dessinées par le jeu (au centre, par défaut) | Des affaiblissements de boss que le jeu cache aux addons : il les montre lui-même sur la case |
 | Rangée de petites icônes en bas à gauche | Vos buffs à reposer sur ce joueur, gris à bord rouge : absent, perdu ou bientôt fini. Un buff posé ne se montre pas. Seule exception : votre buff unique (Bouclier de terre...), en couleur avec ses charges sur son porteur, gris dès qu'il tombe. La même rangée hors combat, en combat et en champ de bataille |
-| Icône de résurrection au centre | Quelqu'un est en train de le relever |
-| Icône d'invocation au centre | Une invocation lui est proposée, ou il l'a acceptée ou refusée |
+| Icône de résurrection au centre | Quelqu'un est en train de le relever ; avec un cadran qui se vide et des secondes : la résurrection est reçue, il lui reste ce temps pour l'accepter (la vôtre, ou celle d'un soigneur synchronisé) |
+| Coche verte au centre | Il vient de se relever (3 secondes) |
+| Icône d'invocation au centre | Une invocation lui est proposée (avec le temps qu'il lui reste pour l'accepter), ou il l'a acceptée ou refusée |
 | Icône de phase au centre | Il est dans une autre phase : il semble proche, mais vos sorts ne l'atteignent pas |
 | Icône de rôle d'un druide | Sur WoW Forever, le jeu change le rôle d'un druide selon sa forme (ours : tank, félin : DPS) et ne le remet pas ensuite. Lyorune montre plutôt le rôle de ses talents : un druide Restauration reste soigneur, un druide Équilibre reste DPS ; un druide Farouche garde le rôle du jeu. Le vôtre est lu dans vos talents, celui des autres druides arrive par la synchronisation s'ils ont Lyorune (sinon, le rôle du jeu). Réglage « Rôle du druide d'après ses talents », chapitre Joueurs. Le rangement « par rôle » reste celui du jeu. `/lyorune role` dit ce que Lyorune sait de votre rôle |
 | Couronne près de l'icône de rôle | C'est le chef du groupe (un petit drapeau : un assistant du raid). Elle ne se pose jamais sur l'icône de rôle : si vous l'avez poussée dessus dans l'éditeur de placement, elle revient juste à côté chez un tank ou un soigneur |
@@ -330,7 +331,7 @@ Chaque élément de la case a son interrupteur, rangé selon ce qu'il montre. Ri
 - **Apparence** : nom du joueur, texte de vie, barre de mana.
 - **Mes soins** : vos soins sur la durée, les coins de la case, vos sorts suivis, la recharge globale et le trait de canalisation, vos recharges et celles du groupe, vos totems.
 - **Affaiblissements** : dissipation, image du type et son, icônes et leurs secondes, affaiblissements importants, joueur sous contrôle, auras privées des boss.
-- **Joueurs** : icône de rôle, icône des DPS (épée, éteinte au départ), rôle du druide d'après ses talents (réglage fin, allumé au départ), icône de classe (éteinte au départ), marqueur de raid, chef de groupe, gros défensifs, icône au centre de la case (appel, résurrection, hors de vue, invocation, très loin), invocation et phase, qui relève qui, menace, mana basse et boisson des soigneurs, infobulle.
+- **Joueurs** : icône de rôle, icône des DPS (épée, éteinte au départ), rôle du druide d'après ses talents (réglage fin, allumé au départ), icône de classe (éteinte au départ), marqueur de raid, chef de groupe, gros défensifs, icône au centre de la case (appel, résurrection, hors de vue, invocation, très loin), invocation et phase, temps restant et coche à l'arrivée, qui relève qui, menace, mana basse et boisson des soigneurs, infobulle.
 - **Buffs et répartition** : vos buffs sur les cases, les buffs manquants à poser, mes joueurs (répartition entre soigneurs), répartition des buffs.
 
 ### La portée (chapitre Vie et portée)

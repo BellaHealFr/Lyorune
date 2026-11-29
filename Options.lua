@@ -3007,6 +3007,7 @@ local function Chapters()
 			{ "Icône au centre", {
 				{ "check", "showCenter", "Icône au centre de la case", "Réponse à l'appel, résurrection en cours, soin refusé car hors de vue, invocation, autre phase, joueur très loin. Éteinte : aucune de ces icônes (un joueur très loin reste estompé).", desc = "Appel, résurrection, hors de vue, invocation, joueur très loin." },
 				{ "check", "showSummonPhase", "Invocation en cours, autre phase", "Icône au centre de la case : invocation proposée, acceptée ou refusée, ou joueur dans une autre phase (proche en apparence, mais hors d'atteinte).", fine = true, dep = { "showCenter", true } },
+				{ "check", "centerTimers", "Temps restant et coche à l'arrivée", "Icône au centre de la case : le temps qu'il reste pour accepter une résurrection reçue (la vôtre, ou celle d'un soigneur synchronisé) ou une invocation proposée, avec le cadran du jeu qui se vide. Un joueur qui se relève a une coche verte pendant 3 secondes.", fine = true, dep = { "showCenter", true } },
 				{ "check", "resSync", "Montrer qui relève qui", "Quand un soigneur commence une résurrection, son nom remplace « Mort » sur la case, chez tous ceux qui ont Lyorune. Pendant un combat de boss ou un match JcJ, le jeu bloque ces messages.", dep = { "syncEnabled", true } },
 			} },
 			{ "Menace", {

@@ -87,7 +87,8 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - Boss private auras.
 - Players' big defensives (Shield Wall, Divine Shield, Barkskin...).
 - Stunned, feared or polymorphed players.
-- Summons.
+- Resurrections and summons: in progress, received with the time left to accept, green check mark when the player
+  gets back up.
 - Threat.
 - Range in three levels.
 - Group leader (never on top of the role icon).
