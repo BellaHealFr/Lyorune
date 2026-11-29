@@ -124,6 +124,10 @@
 			</Layers>
 		</AuraButton>
 
+		<!-- Infobulle de l'affaiblissement important : bouton sans image, posé sur la grande icône seule (le grand
+		     bouton couvre toute la case et reste muet) ; le jeu y ouvre l'infobulle de la même aura -->
+		<AuraButton name="LyoruneAuraTip" inherits="CustomAuraButtonTemplate" virtual="true" />
+
 		<!-- Type à dissiper : le jeu y pose l'image du type (goutte de magie, crâne de malédiction...) -->
 		<AuraButton name="LyoruneAuraType" inherits="CustomAuraButtonTemplate" virtual="true">
 			<Layers>

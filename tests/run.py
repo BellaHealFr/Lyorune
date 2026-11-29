@@ -12839,7 +12839,7 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
   for _, key in ipairs({ "showDebuffs", "showHots", "dispelIcon", "showDispel", "bossDebuffs", "hotStyle", "auraTooltips", "auraTooltipsWhich" }) do
     form[key] = Z.db[key]
   end
-  local made, buttons, refuse = {}, {}, false
+  local made, buttons, refuse, refuseTip = {}, {}, false, false
   local ok, err = xpcall(function()
     assert(Z.defaults.auraTooltips == "ALWAYS", "infobulles allumees au depart")
     assert(#Z.choices.auraTooltips == 3, "trois choix : Toujours, Hors combat, Non")
@@ -12860,6 +12860,7 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
       end
       function button:GetPropagateMouseMotion() return self.propagate == true end
       function button:SetHideTooltipInCombat(on) self.ooc = on end
+      function button:SetSize(w, h) self.w, self.h = w, h end
       buttons[#buttons + 1] = button
       return button
     end
@@ -12868,6 +12869,7 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
       if kind ~= "AuraContainer" then return f end
       function f:AddAuraGroup(key, filter, options) options.initializeFrame(Mouse(key)) end
       function f:AddAuraSlot(key, filter, options)
+        if refuseTip and key:find("Tip$") then error("deux places sur la meme aura") end
         local button = Mouse(key)
         options.initializeFrame(button)
         return button
@@ -12904,6 +12906,11 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
       local button = Find(key)
       assert(button and button.motion == false and button.click == false, "souris non coupee : " .. key)
     end
+    -- grande icone : un bouton sans image sur la seule grande image porte l'infobulle, clic coupe
+    local bossTip = Find("bossTip")
+    assert(bossTip and bossTip.motion == true and bossTip.click == false and bossTip.propagate == true,
+      "grande icone sans infobulle")
+    assert(type(bossTip.w) == "number" and bossTip.w > 0 and bossTip.h == bossTip.w, "infobulle de la grande icone : pas carree")
     assert(Z.auraPropagation == true, "propagation acceptee non notee")
     -- 1 b. Affaiblissements seulement : boutons refaits, mes soins muets, les affaiblissements gardent l'infobulle
     local count = #buttons
@@ -12916,14 +12923,24 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
       "affaiblissements seulement : mes soins pas muets")
     Z.db.auraTooltipsWhich = "ALL" Z:Refresh()
     assert(Find("hots").motion == true, "Toutes : mes soins sans infobulle")
+    -- 1 c. le jeu refuse le bouton d'infobulle de la grande icone : la case garde toutes ses icones
+    refuseTip = true
+    count = #buttons
+    Z.db.auraTooltips = "OOC" Z:Refresh()
+    assert(#buttons > count and not c.boxesFailed and c.slots.boss and not c.slots.bossTip and Z.auraTipRefused,
+      "infobulle de la grande icone refusee : case cassee")
+    refuseTip = false
+    Z.db.auraTooltips = "ALWAYS" Z:Refresh()
     -- 2. Hors combat : boutons refaits (le jeu les protege apres leur creation), infobulle cachee en combat
     count = #buttons
     Z.db.auraTooltips = "OOC" Z:Refresh()
     assert(#buttons > count, "reglage change : boutons pas refaits")
     assert(Find("dispellable").ooc == true and Find("dispellable").motion == true, "Hors combat mal regle")
-    -- 3. Non : icones muettes
+    -- 3. Non : icones muettes, plus de bouton d'infobulle sur la grande icone
+    count = #buttons
     Z.db.auraTooltips = "NO" Z:Refresh()
     assert(Find("dispellable").motion == false and not Find("dispellable").propagate, "Non : souris encore vue")
+    for i = count + 1, #buttons do assert(buttons[i].zKey ~= "bossTip", "Non : bouton d'infobulle encore cree") end
     -- 4. propagation refusee : icones muettes, jamais une touche au survol perdue
     refuse = true
     Z.db.auraTooltips = "ALWAYS" Z:Refresh()
@@ -12970,7 +12987,7 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
   end, debug.traceback)
   CreateFrame, Z.Print = old.create, old.print
   AuraContainerSortMethod, AnchorUtil, Enum.CustomAuraButtonDispelTypeTextureStyle = nil, nil, nil
-  Z.boxWrap, Z.auraPropagation = nil, nil
+  Z.boxWrap, Z.auraPropagation, Z.auraTipRefused = nil, nil, nil
   for _, c in ipairs(made) do pcall(c.SetAttribute, c, "unit", nil) end
   for key, value in pairs(form) do Z.db[key] = value end
   Z:Refresh() RunUpdates()

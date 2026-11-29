@@ -410,6 +410,16 @@ local function PlaceBig(b, button)
 	if db.debuffCountdown then Call(cooldown, "SetCountdownFont", Z.CountdownFont(big)) end
 end
 
+-- Infobulle de la grande icône (étape 38) : un bouton sans image exactement sur la grande image (même place que
+-- Face dans PlaceBig), jamais sur toute la case
+local function PlaceTip(b, button)
+	local dx, dy = Z.Offset("big")
+	local home = (b.rows or Z.AuraRows()).homes.big
+	Call(button, "SetSize", home.w, home.w)
+	Call(button, "ClearAllPoints")
+	Call(button, "SetPoint", "LEFT", b.boxes.slots, "LEFT", home.x + dx, home.y + dy)
+end
+
 -- Icône du type à dissiper (1.43.0) : place et taille de Z.DispelTypePlace (Auras.lua), comme sur les fausses cases
 local function PlaceType(b, button)
 	local relative, x, y, size = Z.DispelTypePlace(b)
@@ -466,6 +476,13 @@ local function DressType(b)
 			style = Enum.CustomAuraButtonDispelTypeTextureStyle.Icon, showWhenHarmful = true, showWhenHelpful = false,
 		})
 		PlaceType(b, button)
+	end
+end
+
+local function DressTip(b)
+	return function(button)
+		Hover(button, true)
+		PlaceTip(b, button)
 	end
 end
 
@@ -652,11 +669,16 @@ local function Plan(b)
 	if db.showDispel then Slot("dispel", Z.DISPEL_MINE, nil, "LyoruneAuraCover", "dispel") end
 	if db.dispelIcon then Slot("dispelType", Z.DISPEL_MINE, nil, "LyoruneAuraType", "dispelType") end
 	if db.bossDebuffs or db.importantGlow then
+		-- grande icône montrée et infobulles allumées : un bouton sans image sur la seule grande image, qui suit la
+		-- même aura (le grand bouton couvre toute la case : il reste muet)
+		local tip = db.bossDebuffs and db.auraTooltips ~= "NO"
 		Slot("boss", "HARMFUL", { isBossAura = true }, "LyoruneAuraBig", "big")
+		if tip then Slot("bossTip", "HARMFUL", { isBossAura = true }, "LyoruneAuraTip", "tip") end
 		-- seulement les numéros que le jeu compare (C52) : les autres laisseraient la place vide
 		local exact = Comparable(important)
 		if not Empty(exact) then
 			Slot("listed", "HARMFUL", { includeSpellIDs = exact }, "LyoruneAuraBig", "big")
+			if tip then Slot("listedTip", "HARMFUL", { includeSpellIDs = exact }, "LyoruneAuraTip", "tip") end
 		end
 	end
 	-- place de l'icône du type : seulement si elle est montrée (un changement refait les conteneurs)
@@ -707,6 +729,7 @@ local function Dresser(b, entry)
 	if how == "corner" then return DressCorner(b, entry.key) end
 	if how == "dispel" then return DressDispel(b) end
 	if how == "dispelType" then return DressType(b) end
+	if how == "tip" then return DressTip(b) end
 	if how == "unique" then
 		return function(button)
 			DressIcon(button, false, select(3, Z.BuffMarkPlace(b))) -- charges toujours écrites par le jeu
@@ -778,6 +801,7 @@ local function Place(b)
 		if Open(button) then
 			if Z.CORNER_SIGN[key] then PlaceCorner(b, button, key)
 			elseif key == "boss" or key == "listed" then PlaceBig(b, button)
+			elseif key == "bossTip" or key == "listedTip" then PlaceTip(b, button)
 			elseif key == "dispelType" then PlaceType(b, button)
 			elseif key:match("^unique%d+$") then PlaceUnique(b, button, tonumber(key:match("%d+"))) end
 		end
@@ -882,8 +906,14 @@ local function Build(b, plan)
 			candidateFilters = entry.candidates,
 			initializeFrame = function(button) dress(button) end,
 		})
-		if not ok then error("AddAuraSlot " .. entry.key .. " : " .. tostring(button)) end
-		b.slots[entry.key] = button
+		-- infobulle de la grande icône refusée (deux places sur la même aura) : la case se fait sans elle
+		if not ok and entry.dress == "tip" then
+			Z.auraTipRefused = true
+		elseif not ok then
+			error("AddAuraSlot " .. entry.key .. " : " .. tostring(button))
+		else
+			b.slots[entry.key] = button
+		end
 	end
 	-- 4. en dernier : le jeu se met à suivre les auras
 	EachBox(b, "SetEnabled", true)
