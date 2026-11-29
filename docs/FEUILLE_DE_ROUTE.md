@@ -73,7 +73,7 @@ d'un autre addon ; le guide des joueurs et la traduction anglaise suivent chaque
 | 34 | 1.50.0 | Canal des soigneurs : canaux du jeu « LyoruneFR » et « LyoruneEN », rejoints sur une case de la page « Les amis de Lyorune », éteints au départ | Publiée (v1.50.0) |
 | 35 | à fixer | Échange de builds de talents entre soigneurs, avec vote pour les meilleurs | À faire (recherche d'abord) |
 | 36 | 1.53.0 à 1.56.0 | Soins vivants : barres fluides, mon soin en direct pendant l'incantation, soins sur la durée sur la barre | 36 a à 36 c publiées (v1.53.0 à v1.55.0), 36 d à faire |
-| 37 | 1.58.0 | Relevés vivants : rez en cours, rez reçu avec le temps qu'il reste pour accepter, coche à l'arrivée ; invocation proposée, acceptée ou refusée avec son temps ; images du jeu | Prête, à publier (C45 publié en 1.56.1) |
+| 37 | 1.58.0 | Relevés vivants : rez en cours, rez reçu avec le temps qu'il reste pour accepter, coche à l'arrivée ; invocation proposée, acceptée ou refusée avec son temps ; images du jeu | Publiée (v1.58.0) |
 | 38 | 1.57.0 | Infobulles des icônes : au survol d'une icône d'aura sur une case, l'infobulle du jeu dit ce que fait l'aura ; affaiblissements seulement par défaut, ou toutes | Publiée (v1.57.0) |
 
 États possibles : **À faire**, **En cours**, **Prête, à publier**, **Publiée (vX.Y.Z)**, **Abandonnée** (avec la raison).
@@ -1311,7 +1311,7 @@ l'essai en jeu. Aucune boucle permanente ajoutée, chaque nouveauté a son inter
   refusée : l'image du jeu, sans compte. Après un /reload pendant une invocation, le compte repart de 2 minutes.
 - [x] Le cadran relit ses chiffres lui-même, au moment où ils changent, seulement tant qu'il se voit (aucune boucle).
 - [x] Tests (étape 11), visite (carte des cases), tutoriel, guides, Notes, README, plateformes.
-- [ ] Essai en jeu : rez reçu, coche, invocation (avec un démoniste ou une pierre de rencontre).
+- [x] Essai en jeu : concluant (auteur, 30 novembre 2026). Publiée en 1.58.0.
 
 ## Étape 38 : infobulles des icônes (prioritaire, avant l'étape 37)
 
