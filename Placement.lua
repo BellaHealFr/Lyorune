@@ -614,7 +614,9 @@ local function Regions(key)
 	elseif key == "buff" then
 		return Row(cell.buffList or {}, 2)
 	elseif key == "private" then
-		return { cell.privateHolder }
+		-- les deux « ? » eux-mêmes (C16) : l'opacité posée sur leur cadre revenait à 1 en jeu peu après l'ouverture
+		local holder = cell.privateHolder
+		return holder and holder.sample or {}
 	end
 	return { cell[key] }
 end
@@ -759,6 +761,7 @@ local function Draw()
 		sample:ClearAllPoints()
 		sample:SetPoint("LEFT", holder, "LEFT", (index - 1) * (size + 2), 0)
 	end
+	holder:SetAlpha(1) -- la transparence d'un élément masqué se pose sur les « ? » (Regions)
 	holder:Show()
 
 	local x, y = Z.Offset(selected)
