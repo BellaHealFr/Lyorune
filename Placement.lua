@@ -959,6 +959,7 @@ local function BuildWindow()
 	win:SetFrameStrata("FULLSCREEN_DIALOG")
 	win.beside = true -- à côté des options, sans les recouvrir
 	tinsert(UISpecialFrames, "LyorunePlacement")
+	win.Appeared = function() Z:RefreshPlacement() end -- éléments masqués : transparence reposée (C16)
 
 	-- Liste des éléments, chacun avec sa case à cocher : le réglage des options qui le montre
 	win.list, win.checks = {}, {}

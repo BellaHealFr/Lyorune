@@ -1812,6 +1812,11 @@ function UI.Window(name, title, width, height)
 	grow:SetSmoothing("OUT")
 	w.calm = w:CreateAnimationGroup()
 	AlphaAnim(w.calm, 0, 1, 0.15)
+	-- Fin de l'apparition : la fenêtre peut se redessiner (w.Appeared). En jeu, le fondu remet à 1 l'opacité des
+	-- petits cadres qu'elle contient (mesuré, C16) : la transparence posée pendant le fondu est perdue
+	local function Appeared() if w.Appeared then w:Appeared() end end
+	w.intro:SetScript("OnFinished", Appeared)
+	w.calm:SetScript("OnFinished", Appeared)
 	w.outro = w:CreateAnimationGroup()
 	AlphaAnim(w.outro, 1, 0, 0.15)
 	w.outro:SetScript("OnFinished", function() w:Hide() end)
