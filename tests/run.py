@@ -12836,13 +12836,15 @@ end)
 step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diagnostic", function()
   local old = { create = CreateFrame, print = Z.Print }
   local form = {}
-  for _, key in ipairs({ "showDebuffs", "showHots", "dispelIcon", "showDispel", "bossDebuffs", "hotStyle", "auraTooltips" }) do
+  for _, key in ipairs({ "showDebuffs", "showHots", "dispelIcon", "showDispel", "bossDebuffs", "hotStyle", "auraTooltips", "auraTooltipsWhich" }) do
     form[key] = Z.db[key]
   end
   local made, buttons, refuse = {}, {}, false
   local ok, err = xpcall(function()
     assert(Z.defaults.auraTooltips == "ALWAYS", "infobulles allumees au depart")
     assert(#Z.choices.auraTooltips == 3, "trois choix : Toujours, Hors combat, Non")
+    assert(Z.defaults.auraTooltipsWhich == "DEBUFFS", "affaiblissements seulement au depart")
+    assert(#Z.choices.auraTooltipsWhich == 2, "deux choix : Affaiblissements seulement, Toutes")
     -- boutons du jeu : chaque reglage de souris est retenu
     local function Mouse(key)
       local button = old.create("Button", nil, nil)
@@ -12880,6 +12882,7 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
     Enum.CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 1, Icon = 3 }
     Z.db.showDebuffs, Z.db.showHots, Z.db.dispelIcon, Z.db.showDispel = true, true, true, true
     Z.db.bossDebuffs, Z.db.hotStyle, Z.db.auraTooltips = true, "ICONS", "ALWAYS"
+    Z.db.auraTooltipsWhich = "ALL"
     Z.auraPropagation = nil
     local c = CreateFrame("Button", "LyoruneHeaderUnitButton38", Z.header)
     Z.header:InitButton(c:GetName())
@@ -12902,8 +12905,19 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
       assert(button and button.motion == false and button.click == false, "souris non coupee : " .. key)
     end
     assert(Z.auraPropagation == true, "propagation acceptee non notee")
-    -- 2. Hors combat : boutons refaits (le jeu les protege apres leur creation), infobulle cachee en combat
+    -- 1 b. Affaiblissements seulement : boutons refaits, mes soins muets, les affaiblissements gardent l'infobulle
     local count = #buttons
+    Z.db.auraTooltipsWhich = "DEBUFFS" Z:Refresh()
+    assert(#buttons > count, "choix des icones change : boutons pas refaits")
+    for _, key in ipairs({ "dispellable", "others", "dispelType" }) do
+      assert(Find(key).motion == true and Find(key).propagate == true, "affaiblissement sans infobulle : " .. key)
+    end
+    assert(Find("hots").motion == false and Find("hots").click == false and not Find("hots").propagate,
+      "affaiblissements seulement : mes soins pas muets")
+    Z.db.auraTooltipsWhich = "ALL" Z:Refresh()
+    assert(Find("hots").motion == true, "Toutes : mes soins sans infobulle")
+    -- 2. Hors combat : boutons refaits (le jeu les protege apres leur creation), infobulle cachee en combat
+    count = #buttons
     Z.db.auraTooltips = "OOC" Z:Refresh()
     assert(#buttons > count, "reglage change : boutons pas refaits")
     assert(Find("dispellable").ooc == true and Find("dispellable").motion == true, "Hors combat mal regle")
@@ -12939,6 +12953,11 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
     icon:Run("OnLeave")
     Z.SampleTip(icon, nil)
     assert(icon.motion == false, "sans texte : pas d'infobulle")
+    Z.db.auraTooltipsWhich = "DEBUFFS"
+    Z.SampleTip(icon, 774)
+    assert(icon.motion == false, "affaiblissements seulement : soin d'exemple pas muet")
+    Z.SampleTip(icon, "Affaiblissement", true)
+    assert(icon.motion == true, "affaiblissements seulement : affaiblissement d'exemple muet")
     Z.db.auraTooltips = "NO"
     Z.SampleTip(icon, "Affaiblissement")
     assert(icon.motion == false, "Non : infobulle d'essai encore la")
@@ -12946,6 +12965,8 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
     local labels = table.concat(Z:OptionLabels(), "|")
     local _, places = labels:gsub("Infos des icônes", "")
     assert(places == 1, "option Infos des icones : " .. places .. " place(s)")
+    _, places = labels:gsub("Icônes avec une infobulle", "")
+    assert(places == 1, "option Icones avec une infobulle : " .. places .. " place(s)")
   end, debug.traceback)
   CreateFrame, Z.Print = old.create, old.print
   AuraContainerSortMethod, AnchorUtil, Enum.CustomAuraButtonDispelTypeTextureStyle = nil, nil, nil
