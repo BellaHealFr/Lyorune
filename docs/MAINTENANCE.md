@@ -40,6 +40,11 @@ Pour la personne qui corrige ou fait évoluer Lyorune. Aucune connaissance préa
 
 ## Quand le jeu change de version
 
+Le circuit « Interface du jeu » (`.github/workflows/interface.yml`, `outils/interface.py`) regarde chaque jour le numéro
+d'interface de WoW Forever (serveur de versions de Blizzard, recoupé par WoWInterface ; repli : `outils/interface.txt`).
+S'il change, il ouvre une demande de fusion qui fait l'étape 2 ci-dessous ; les étapes 1 et 3 restent à faire, et rien
+n'est publié. Essai sans rien écrire : `python outils/interface.py --essai` (ou `--simuler 16100`).
+
 1. En jeu, `/lyorune diag` nomme les fonctions du jeu qui ont disparu (liste `Z.requiredAPI` dans `Log.lua`).
 2. Si tout est présent : mettre le nouveau numéro dans `## Interface:` de `Lyorune.toc`
    (plusieurs numéros séparés par des virgules sont acceptés) et dans `Z.testedInterface` de `Log.lua`.
@@ -110,11 +115,12 @@ Outils :
 | `python outils/publier.py 1.4.0 --nouveau "..." --ameliore "..." --corrige "..."` | Tests, numéro de version, `Changes.lua`, `CHANGELOG.md`, archive dans `dist/` (détails dans `docs/PUBLICATION.md`) |
 | `python outils/etiquettes.py` | Crée sur GitHub les étiquettes de `.github/labels.yml` |
 | `python outils/telechargements.py` | Téléchargements par version sur GitHub |
+| `python outils/interface.py --essai` | Numéro d'interface de WoW Forever d'après Blizzard et WoWInterface, comparé à `Lyorune.toc` |
 | `python outils/verifier_api.py` | Compare les fonctions du jeu utilisées par Lyorune à celles des addons de référence installés |
 | `python outils/site.py github` (ou `cloudflare`) | Fabrique le site de présentation (voir `docs/DEPLOIEMENT.md`) ; `python tests/site.py` le vérifie |
 | `python outils/images_partage.py` | Redessine les images de partage du site (1200 sur 630, une par langue) |
 | `outils\tester.bat`, `outils\installer.bat` | Tests, copie dans le dossier AddOns |
-| `.github/workflows/` | Tests à chaque envoi sur GitHub, publication à chaque étiquette `v1.3.0` |
+| `.github/workflows/` | Tests à chaque envoi sur GitHub, publication à chaque étiquette `v1.3.0`, numéro d'interface du jeu chaque jour |
 
 Le travail restant est suivi dans `docs/FEUILLE_DE_ROUTE.md`.
 

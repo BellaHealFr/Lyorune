@@ -13111,6 +13111,49 @@ else:
     print(('  OK    aucun autre addon de soin cite en clair') if not cites else ('  ERREUR addons de soin cites : ' + ', '.join(cites)))
 found += cites
 
+# Suivi du numéro d'interface (outils/interface.py, circuit « Interface du jeu ») : lecture des deux réponses,
+# règles de décision (écart, 17001, source injoignable, jamais de baisse) et réécriture des seules lignes prévues.
+_spec = importlib.util.spec_from_file_location('interface_lyorune', os.path.join(addon, 'outils', 'interface.py'))
+_itf = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_itf)
+_blz = ('Region!STRING:0|BuildConfig!HEX:16|CDNConfig!HEX:16|KeyRing!HEX:16|BuildId!DEC:4|VersionsName!String:0|'
+        'ProductConfig!HEX:16\n## seqn = 4159490\neu|a|b||71139|1.61.0.71139|c\nus|a|b||71139|1.60.1.71139|c\n')
+_wowi = json.dumps([{'id': '12.0.1', 'game': 'Retail', 'interface': '120001'},
+                    {'id': '1.60.1', 'name': 'WoW Forever', 'game': 'Forever', 'interface': '16001'}])
+interface_ko = []
+def _verifie(cond, quoi):
+    if not cond: interface_ko.append(quoi)
+_verifie(_itf.parse_blizzard(_blz) == 16001, 'ligne us de Blizzard')
+_verifie(_itf.parse_blizzard('<html>erreur</html>') is None and _itf.parse_blizzard(None) is None, 'Blizzard illisible')
+_verifie(_itf.parse_wowi(_wowi) == 16001, 'entree Forever de WoWInterface')
+_verifie(_itf.parse_wowi('pas du json') is None and _itf.parse_wowi('{}') is None, 'WoWInterface illisible')
+_verifie(_itf.interface_of('1.60.1') == 16001 and _itf.interface_of('2.0.0.1') == 20000 and _itf.interface_of('1.x') is None,
+         'calcul de l\'interface')
+_verifie(_itf.parse_repli(read(os.path.join(addon, 'outils', 'interface.txt'))) ==
+         _itf.toc_interface(read(os.path.join(addon, 'Lyorune.toc'))), 'outils/interface.txt suit Lyorune.toc')
+_verifie(_itf.decide(16001, 16001, 16001, 16001)[0] == 'rien', 'meme numero (build seul change)')
+_verifie(_itf.decide(16001, 16100, 16100, None)[:2] == ('maj', 16100), 'nouveau numero')
+_verifie(_itf.decide(16001, 16100, 16001, None)[0] == 'ecart', 'sources en desaccord')
+_verifie(_itf.decide(16001, 17001, 17001, None)[:2] == ('revoir', 17001), 'cas 17001')
+_verifie(_itf.decide(16001, None, None, None)[0] == 'rien', 'deux sources injoignables, pas de repli')
+_verifie(_itf.decide(16001, None, None, 16100)[:2] == ('maj', 16100), 'repli utilise seul')
+_verifie(_itf.decide(16001, None, 16100, 16001)[:2] == ('maj', 16100), 'une source injoignable')
+_verifie(_itf.decide(16100, 16001, 16001, None)[0] == 'rien', 'jamais de baisse')
+_verifie(_itf.decide(17001, 17001, 17001, None)[0] == 'rien', '17001 deja mis a la main')
+_verifie(_itf.toc_interface('## Interface: 16001, 120005\n') == 16001, 'plusieurs numeros dans le .toc')
+_verifie(_itf.apply({'Lyorune.toc': '## Interface: 120005, 16001\n', 'Log.lua': '', 'outils/interface.txt': '16001\n'},
+         16001, 16100)['Lyorune.toc'] == '## Interface: 120005, 16100\n', 'les autres numeros du .toc restent')
+_textes = {p: read(os.path.join(addon, p)) for p in _itf.REECRITS}
+_cur = _itf.toc_interface(_textes['Lyorune.toc']); _new = _cur + 1 # numéros pris dans le dépôt : le test survit aux mises à jour
+_neufs = _itf.apply(_textes, _cur, _new)
+_verifie('## Interface: %d\n' % _new in _neufs['Lyorune.toc'] and _neufs['Lyorune.toc'].count(str(_new)) == 1
+         and _neufs['Lyorune.toc'].replace(str(_new), str(_cur)) == _textes['Lyorune.toc'], 'seule la ligne Interface du .toc')
+_verifie('Z.testedInterface = %d ' % _new in _neufs['Log.lua'] and _neufs['Log.lua'].count(str(_new)) == 1
+         and _neufs['Log.lua'].replace(str(_new), str(_cur)) == _textes['Log.lua'], 'Log.lua')
+_verifie(_itf.parse_repli(_neufs['outils/interface.txt']) == _new, 'fichier de repli')
+print(('  OK    suivi du numero d\'interface (sources, ecart, 17001, injoignable, reecriture)') if not interface_ko
+      else ('  ERREUR suivi du numero d\'interface : ' + ', '.join(interface_ko)))
+found += interface_ko
+
 # Revue du code (étape 19) : ce qu'un œil rate facilement, vérifié sur tout l'addon à chaque essai.
 #   - une fonction de Z appelée alors qu'elle n'existe nulle part (erreur au premier appel, parfois en combat)
 #   - un champ de Z lu alors que rien ne l'écrit (il vaut toujours nil : code mort ou oubli)

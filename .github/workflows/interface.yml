@@ -1,0 +1,116 @@
+# Interface du jeu : chaque jour, regarde si WoW Forever a changé de numéro d'interface (outils/interface.py).
+#   - même numéro (même si le build change) : rien ;
+#   - nouveau numéro 16??? : branche « interface-NNNNN », tests, puis demande de fusion vers main (une seule par
+#     numéro, mise à jour si elle existe ; rien n'est refait si l'auteur l'a fermée) ;
+#   - sources en désaccord ou numéro qui ne commence plus par 16 : une demande (issue) l'explique, sans rien modifier.
+# Rien n'est jamais publié : la publication reste outils/publier.py puis l'étiquette, après le feu vert de l'auteur.
+# Lancement à la main (onglet Actions) : la case « essai » (cochée par défaut) n'écrit rien, et un numéro simulé
+# force l'essai.
+# Réglage du dépôt nécessaire : Settings, Actions, General, « Allow GitHub Actions to create and approve pull requests ».
+name: Interface du jeu
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+    inputs:
+      essai:
+        description: "Essai : lire les sources et dire ce qui serait fait, sans rien écrire"
+        type: boolean
+        default: true
+      simuler:
+        description: "Numéro d'interface simulé (par exemple 16100), toujours en essai"
+        type: string
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: interface
+  cancel-in-progress: false
+
+jobs:
+  interface:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONIOENCODING: utf-8
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ESSAI: ${{ inputs.essai }}
+      SIMULER: ${{ inputs.simuler }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Lecture des sources
+        id: lecture
+        run: |
+          if [ -n "$SIMULER" ]; then
+            python outils/interface.py --simuler "$SIMULER"
+          elif [ "$ESSAI" = "true" ]; then
+            python outils/interface.py --essai
+          else
+            python outils/interface.py --sortie "$GITHUB_OUTPUT" --corps "$RUNNER_TEMP/corps.md"
+          fi
+      - name: Tests avec le nouveau numéro
+        id: tests
+        if: steps.lecture.outputs.action == 'maj'
+        continue-on-error: true
+        run: |
+          pip install lupa
+          python tests/run.py .
+      - name: Demande de fusion
+        if: steps.lecture.outputs.action == 'maj'
+        env:
+          NUMERO: ${{ steps.lecture.outputs.interface }}
+          TITRE: ${{ steps.lecture.outputs.titre }}
+          TESTS: ${{ steps.tests.outcome }}
+        run: |
+          branche="interface-$NUMERO"
+          demandes=$(gh pr list --head "$branche" --state all --json number,state --jq '.[] | "\(.state) \(.number)"')
+          if echo "$demandes" | grep -qE '^(CLOSED|MERGED) '; then
+            echo "Une demande pour $NUMERO a déjà été fermée : rien n'est refait." && exit 0
+          fi
+          demande=$(echo "$demandes" | awk '$1 == "OPEN" { print $2; exit }')
+          if [ "$TESTS" = "success" ]; then
+            printf '\nTests hors jeu (`python tests/run.py .`) : réussis avec le nouveau numéro.\n' >> "$RUNNER_TEMP/corps.md"
+          else
+            printf '\n**Tests hors jeu (`python tests/run.py .`) : en échec avec le nouveau numéro**, voir le circuit « Interface du jeu ».\n' >> "$RUNNER_TEMP/corps.md"
+          fi
+          if git ls-remote --exit-code --heads origin "$branche" > /dev/null; then
+            echo "La branche $branche existe déjà : elle n'est pas réécrite."
+          else
+            git config user.name "BellaDroode"
+            git config user.email "346539352+BellaHealFr@users.noreply.github.com"
+            git checkout -b "$branche"
+            git commit -am "$TITRE"
+            git push origin "$branche"
+          fi
+          if [ -n "$demande" ]; then
+            gh pr edit "$demande" --body-file "$RUNNER_TEMP/corps.md"
+          else
+            gh pr create --base main --head "$branche" --title "$TITRE" --body-file "$RUNNER_TEMP/corps.md"
+          fi
+      - name: Demande (issue)
+        if: steps.lecture.outputs.action == 'ecart' || steps.lecture.outputs.action == 'revoir'
+        env:
+          TITRE: ${{ steps.lecture.outputs.titre }}
+        run: |
+          demande=$(gh issue list --state open --limit 100 --json number,title --jq '.[] | select(.title == env.TITRE) | .number' | head -n 1)
+          if [ -n "$demande" ]; then
+            gh issue edit "$demande" --body-file "$RUNNER_TEMP/corps.md"
+          else
+            gh issue create --title "$TITRE" --body-file "$RUNNER_TEMP/corps.md"
+          fi
+      - name: Fin d'un désaccord
+        if: steps.lecture.outputs.accord == '1'
+        env:
+          TITRE: ${{ steps.lecture.outputs.ecart }}
+        run: |
+          for demande in $(gh issue list --state open --limit 100 --json number,title --jq '.[] | select(.title == env.TITRE) | .number'); do
+            gh issue close "$demande" --comment "Les deux sources sont de nouveau d'accord : demande fermée par le circuit « Interface du jeu »."
+          done

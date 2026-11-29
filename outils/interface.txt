@@ -1,0 +1,4 @@
+# Numéro d'interface attendu de WoW Forever (le même que « ## Interface: » de Lyorune.toc).
+# Lu par outils/interface.py seulement quand Blizzard et WoWInterface sont injoignables tous les deux.
+# Il reste égal au numéro de Lyorune.toc (vérifié par les tests) ; le circuit « Interface du jeu » le tient à jour.
+16001
