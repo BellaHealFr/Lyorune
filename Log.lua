@@ -242,6 +242,14 @@ function Z:Diagnose()
 		Z:Print(Z.L["compatibilité : fonctions manquantes : %s"]:format(table.concat(missing, ", ")))
 	end
 	if Z.header then Z:DiagnoseFrames() end
+	-- Infobulles des icônes (étape 38) : le jeu rend-il le mouvement de la souris à la case ? (Containers.lua, Hover)
+	if Z.db.auraTooltips ~= "NO" and Z.HasAuraBoxes() then
+		local accepted = Z.auraPropagation
+		local L = Z.L
+		Z:Print(accepted and L["infobulles des icônes : acceptées par le jeu, le clic et les touches au survol passent à la case."]
+			or accepted == false and L["infobulles des icônes : refusées par le jeu, les icônes restent muettes (clic-soin et touches au survol intacts)."]
+			or L["infobulles des icônes : aucune icône encore posée sur une case."])
+	end
 	Z:Print(Z.L["%d erreur(s) dans le journal (/lyorune erreurs)."]:format(Z.ErrorCount()))
 end
 

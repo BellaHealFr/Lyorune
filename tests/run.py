@@ -12833,6 +12833,129 @@ step("36 c, lot 8 c : part perdue sur la fin de la vie, depuis le bord droit, ro
   assert(ok, err)
 end)
 
+step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diagnostic", function()
+  local old = { create = CreateFrame, print = Z.Print }
+  local form = {}
+  for _, key in ipairs({ "showDebuffs", "showHots", "dispelIcon", "showDispel", "bossDebuffs", "hotStyle", "auraTooltips" }) do
+    form[key] = Z.db[key]
+  end
+  local made, buttons, refuse = {}, {}, false
+  local ok, err = xpcall(function()
+    assert(Z.defaults.auraTooltips == "ALWAYS", "infobulles allumees au depart")
+    assert(#Z.choices.auraTooltips == 3, "trois choix : Toujours, Hors combat, Non")
+    -- boutons du jeu : chaque reglage de souris est retenu
+    local function Mouse(key)
+      local button = old.create("Button", nil, nil)
+      button.zKey = key
+      button.Edge = old.create("Frame", nil, button):CreateTexture()
+      function button:EnableMouse(on) self.click, self.motion = on, on end
+      function button:SetMouseClickEnabled(on) self.click = on end
+      function button:SetMouseMotionEnabled(on) self.motion = on end
+      function button:SetPropagateMouseMotion(on)
+        if refuse == "bloque" then return end -- action bloquee sans erreur
+        if refuse then error("interdit") end
+        self.propagate = on
+      end
+      function button:GetPropagateMouseMotion() return self.propagate == true end
+      function button:SetHideTooltipInCombat(on) self.ooc = on end
+      buttons[#buttons + 1] = button
+      return button
+    end
+    CreateFrame = function(kind, name, parent, template)
+      local f = old.create(kind, name, parent, template)
+      if kind ~= "AuraContainer" then return f end
+      function f:AddAuraGroup(key, filter, options) options.initializeFrame(Mouse(key)) end
+      function f:AddAuraSlot(key, filter, options)
+        local button = Mouse(key)
+        options.initializeFrame(button)
+        return button
+      end
+      function f:SetEnabled(on) self.enabled = on end
+      function f:SetUnit(unit) self.unit = unit end
+      function f:UpdateAllAuras() end
+      return f
+    end
+    AuraContainerSortMethod = { Default = 0 }
+    AnchorUtil = { FlowDirection = { Right = 1, Left = 2, Up = 3, Down = 4 }, FlowLayoutAxis = { Horizontal = 1, Vertical = 2 } }
+    Enum.CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 1, Icon = 3 }
+    Z.db.showDebuffs, Z.db.showHots, Z.db.dispelIcon, Z.db.showDispel = true, true, true, true
+    Z.db.bossDebuffs, Z.db.hotStyle, Z.db.auraTooltips = true, "ICONS", "ALWAYS"
+    Z.auraPropagation = nil
+    local c = CreateFrame("Button", "LyoruneHeaderUnitButton38", Z.header)
+    Z.header:InitButton(c:GetName())
+    made[#made + 1] = c
+    c:SetAttribute("unit", "player")
+    Z:Refresh()
+    local function Find(key)
+      for i = #buttons, 1, -1 do if buttons[i].zKey == key then return buttons[i] end end
+    end
+    -- 1. Toujours : la souris est vue, rendue a la case, le clic va a la case
+    for _, key in ipairs({ "hots", "dispellable", "others", "dispelType" }) do
+      local button = Find(key)
+      assert(button, "bouton absent : " .. key)
+      assert(button.motion == true and button.propagate == true and button.click == false and button.ooc == false,
+        "infobulle mal reglee : " .. key)
+    end
+    -- jamais sur ce qui couvre toute la case (bordure, grande icone) ni sur les barres fines
+    for _, key in ipairs({ "bars", "dispel", "boss" }) do
+      local button = Find(key)
+      assert(button and button.motion == false and button.click == false, "souris non coupee : " .. key)
+    end
+    assert(Z.auraPropagation == true, "propagation acceptee non notee")
+    -- 2. Hors combat : boutons refaits (le jeu les protege apres leur creation), infobulle cachee en combat
+    local count = #buttons
+    Z.db.auraTooltips = "OOC" Z:Refresh()
+    assert(#buttons > count, "reglage change : boutons pas refaits")
+    assert(Find("dispellable").ooc == true and Find("dispellable").motion == true, "Hors combat mal regle")
+    -- 3. Non : icones muettes
+    Z.db.auraTooltips = "NO" Z:Refresh()
+    assert(Find("dispellable").motion == false and not Find("dispellable").propagate, "Non : souris encore vue")
+    -- 4. propagation refusee : icones muettes, jamais une touche au survol perdue
+    refuse = true
+    Z.db.auraTooltips = "ALWAYS" Z:Refresh()
+    local button = Find("hots")
+    assert(button.motion == false and button.click == false and Z.auraPropagation == false, "refus : icone pas muette")
+    -- refus sans erreur (action bloquee) : vu a la relecture, icone muette aussi
+    refuse = "bloque"
+    Z.db.auraTooltips = "OOC" Z:Refresh()
+    button = Find("hots")
+    assert(button.motion == false and Z.auraPropagation == false, "refus sans erreur : icone pas muette")
+    Z.db.auraTooltips = "ALWAYS" Z:Refresh()
+    refuse = true
+    -- 5. /lyorune diag le dit
+    local lines = {}
+    Z.Print = function(_, msg) lines[#lines + 1] = msg end
+    Z:Diagnose()
+    Z.Print = old.print
+    assert(table.concat(lines, "|"):find("refusées par le jeu", 1, true), "diagnostic : refus non dit")
+    -- 6. cases d'exemple : infobulle d'essai, suit le reglage, jamais le clic
+    local icon = old.create("Frame")
+    function icon:SetMouseClickEnabled(on) self.click = on end
+    function icon:SetMouseMotionEnabled(on) self.motion = on end
+    Z.SampleTip(icon, 774)
+    assert(icon.motion == true and icon.click == false and icon:GetScript("OnEnter"), "case d'exemple sans infobulle")
+    icon:Run("OnEnter")
+    assert(LyoruneIconTooltip, "infobulle d'essai absente")
+    icon:Run("OnLeave")
+    Z.SampleTip(icon, nil)
+    assert(icon.motion == false, "sans texte : pas d'infobulle")
+    Z.db.auraTooltips = "NO"
+    Z.SampleTip(icon, "Affaiblissement")
+    assert(icon.motion == false, "Non : infobulle d'essai encore la")
+    -- 7. une seule place dans les options
+    local labels = table.concat(Z:OptionLabels(), "|")
+    local _, places = labels:gsub("Infos des icônes", "")
+    assert(places == 1, "option Infos des icones : " .. places .. " place(s)")
+  end, debug.traceback)
+  CreateFrame, Z.Print = old.create, old.print
+  AuraContainerSortMethod, AnchorUtil, Enum.CustomAuraButtonDispelTypeTextureStyle = nil, nil, nil
+  Z.boxWrap, Z.auraPropagation = nil, nil
+  for _, c in ipairs(made) do pcall(c.SetAttribute, c, "unit", nil) end
+  for key, value in pairs(form) do Z.db[key] = value end
+  Z:Refresh() RunUpdates()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,

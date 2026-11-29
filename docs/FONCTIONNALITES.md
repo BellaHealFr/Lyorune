@@ -132,6 +132,9 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
   couleur de son type.
 - Jusqu'à 3 affaiblissements à dissiper par case, le plus important d'abord, avec leurs secondes restantes, même en
   combat.
+- Survolez une icône de la case (affaiblissement, soin sur la durée, défensif, contrôle, coin, type à dissiper) :
+  la petite infobulle du jeu dit ce que fait l'aura, même en combat ; le clic et les touches au survol partent
+  toujours sur la case (Toujours, Hors combat ou Non).
 - Les autres affaiblissements au choix :
   - tous ;
   - seulement les utiles (ceux que le jeu montre sur ses cadres de raid, sans Déserteur ni Épuisement) ;

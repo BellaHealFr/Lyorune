@@ -129,6 +129,9 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - The frame lights up when you can remove a magic effect, a curse, a disease or a poison.
 - The type's picture (magic drop, curse skull...) is added, and each icon's edge takes the colour of its type.
 - Up to 3 debuffs to dispel per cell, the most important first, with their seconds left, even in combat.
+- Hover an icon on the cell (debuff, heal over time, defensive, crowd control, corner, dispel type): the game's small
+  tooltip tells what the aura does, even in combat; clicks and hover keys always go to the cell (Always, Out of
+  combat or No).
 - The other debuffs as you like:
   - all;
   - only the useful ones (those the game shows on its raid frames, without Deserter or Exhaustion);

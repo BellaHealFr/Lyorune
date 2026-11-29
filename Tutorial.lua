@@ -204,7 +204,7 @@ local steps = {
 			.. "Ces icônes sont dessinées par le jeu : elles restent visibles en plein combat.\n\n"
 			.. "|cffffd140Contour doré|r : un affaiblissement important (boss, ou votre liste, toujours en tête de la rangée). "
 			.. "Liseré |cff73ccffbleu|r : un gros défensif posé sur lui ; liseré |cffff4d33rouge|r au centre : il est étourdi, apeuré ou métamorphosé. "
-			.. "Survolez une case hors combat : l'infobulle rappelle vos clics.",
+			.. "Survolez une case hors combat : l'infobulle rappelle vos clics ; survolez une de ses icônes, même en combat : ce que fait l'aura.",
 		target = Cell,
 		around = Block,
 		cells = true,
