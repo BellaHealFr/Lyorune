@@ -8,6 +8,16 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.57.0", date = "2026-11-29",
+		added = {
+			"Infobulles des icônes : survolez une icône d'une case, même en combat, pour savoir ce que fait l'aura et son temps restant (la petite infobulle du jeu). Au départ, les affaiblissements seulement (grande icône des affaiblissements importants comprise) ; « Toutes » au choix. Le clic et vos touches au survol partent toujours sur la case. Réglages « Infos des icônes » et « Icônes avec une infobulle », chapitre Affaiblissements, partie Icônes.",
+		},
+		improved = {
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.56.1", date = "2026-11-29",
 		added = {
 		},

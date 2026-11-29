@@ -6,6 +6,12 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.57.0] - 2026-11-29
+
+### Ajouté
+
+- Infobulles des icônes : survolez une icône d'une case, même en combat, pour savoir ce que fait l'aura et son temps restant (la petite infobulle du jeu). Au départ, les affaiblissements seulement (grande icône des affaiblissements importants comprise) ; « Toutes » au choix. Le clic et vos touches au survol partent toujours sur la case. Réglages « Infos des icônes » et « Icônes avec une infobulle », chapitre Affaiblissements, partie Icônes.
+
 ## [1.56.1] - 2026-11-29
 
 ### Corrigé
@@ -1061,6 +1067,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.57.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.56.1...v1.57.0
 [1.56.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.56.0...v1.56.1
 [1.56.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.3...v1.56.0
 [1.55.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.2...v1.55.3

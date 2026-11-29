@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.57.0] - 2026-11-29
+
+### Added
+
+- Icon tooltips: hover an icon on a cell, even in combat, to see what the aura does and its time left (the game's small tooltip). At first, debuffs only (the big icon of important debuffs included); "All" if you like. Clicks and your hover keys always go to the cell. "Icon info" and "Icons with a tooltip" settings, Debuffs chapter, Icons part.
+
 ## [1.56.1] - 2026-11-29
 
 ### Fixed
@@ -1061,6 +1067,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.57.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.56.1...v1.57.0
 [1.56.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.56.0...v1.56.1
 [1.56.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.3...v1.56.0
 [1.55.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.2...v1.55.3
