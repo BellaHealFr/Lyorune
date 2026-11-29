@@ -6073,6 +6073,26 @@ step("etape 22, lot 3 : gros defensifs des joueurs et controles sur la case (con
     Z.db.showControls = true
     Z.DrawFakeCell(cell, 3, false)
     assert(cell.controlIcon and cell.controlIcon:IsShown(), "mode test : controle d'exemple absent")
+    -- Icône centrale des cases d'exemple : appel, rez, invocation proposée puis acceptée, tour à tour. Les images de
+    -- l'appel sont des atlas sur ce client (« ? » rouge par SetTexture)
+    local seen, oldSet, oldAtlas = {}, cell.center.SetTexture, cell.center.SetAtlas
+    cell.center.SetTexture = function(_, t) seen[#seen + 1] = "T:" .. tostring(t) end
+    cell.center.SetAtlas = function(_, a) seen[#seen + 1] = "A:" .. a end
+    local oldTexture, oldReady = C_Texture, READY_CHECK_READY_TEXTURE
+    READY_CHECK_READY_TEXTURE = "UI-LFG-ReadyMark-Raid"
+    C_Texture = { GetAtlasInfo = function(name) return name:find("ReadyMark", 1, true) and {} or nil end }
+    cell.sampleStep = nil
+    Z.DrawFakeCell(cell, 1, true)
+    assert(cell.center:IsShown() and seen[#seen] == "A:UI-LFG-ReadyMark-Raid", "case temoin : appel pas en atlas : " .. tostring(seen[#seen]))
+    local clock = cell.sampleClock
+    assert(clock, "case temoin : pas d'horloge")
+    for _ = 1, 3 do clock:Run("OnUpdate", 1) clock:Run("OnUpdate", 1.1) end
+    local all = table.concat(seen, " ")
+    assert(all:find("Rez", 1, true) and all:find("SummonPending", 1, true) and all:find("SummonAccepted", 1, true), "case temoin : rez ou invocation absents : " .. all)
+    Z.DrawFakeCell(cell, 1, true)
+    assert(cell.sampleClock == clock, "case temoin : une seule horloge")
+    C_Texture, READY_CHECK_READY_TEXTURE = oldTexture, oldReady
+    cell.center.SetTexture, cell.center.SetAtlas = oldSet, oldAtlas
   end, debug.traceback)
   finish()
   assert(ok, err)

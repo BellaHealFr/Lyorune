@@ -787,12 +787,49 @@ local SUMMON_ICONS = {
 }
 local atlasKnown = {}
 
+-- Pose une icône du jeu : un nom d'atlas, un fichier, ou { atlas, fichier de repli }. Sur ce client, les images de
+-- l'appel (READY_CHECK_..._TEXTURE) sont des noms d'atlas : posées par SetTexture, elles donnaient un « ? » rouge.
 local function SetGameIcon(tex, icon)
-	local atlas = icon[1]
+	if not icon then return tex:SetTexture(nil) end -- nom absent de ce client : image vide
+	local atlas, file = icon, icon
+	if type(icon) == "table" then atlas, file = icon[1], icon[2] end
 	if atlasKnown[atlas] == nil then
 		atlasKnown[atlas] = (C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)) and true or false
 	end
-	if atlasKnown[atlas] then tex:SetAtlas(atlas) else tex:SetTexture(icon[2]) end
+	if atlasKnown[atlas] then
+		tex:SetAtlas(atlas)
+	else
+		tex:SetTexCoord(0, 1, 0, 1) -- un atlas posé avant laisse son découpage : une image entière ensuite
+		tex:SetTexture(file)
+	end
+end
+
+-- Cases d'exemple (case témoin des options, éditeur de placement) : l'icône centrale montre tour à tour l'appel,
+-- le rez et l'invocation (proposée, acceptée), une image toutes les 2 secondes. Un petit cadre enfant compte le
+-- temps : il ne tourne que tant que la case se voit.
+local SAMPLE_CENTER = { "READY", REZ_ICON, SUMMON_ICONS[1], SUMMON_ICONS[2] }
+local function DrawSampleCenter(cell)
+	local icon = SAMPLE_CENTER[cell.sampleStep]
+	SetGameIcon(cell.center, icon == "READY" and READY_CHECK_READY_TEXTURE or icon)
+end
+-- shown : l'icône centrale est allumée (sinon l'horloge s'arrête)
+function Z.SampleCenter(cell, shown)
+	cell.sampleStep = cell.sampleStep or 1
+	if cell.sampleStep > 2 and not db.showSummonPhase then cell.sampleStep = 1 end
+	DrawSampleCenter(cell)
+	cell.center:SetShown(shown)
+	if cell.sampleClock then return cell.sampleClock:SetShown(shown) end
+	local clock, elapsed = CreateFrame("Frame", nil, cell), 0
+	clock:SetScript("OnUpdate", function(_, delta)
+		elapsed = elapsed + delta
+		if elapsed < 2 then return end
+		elapsed = 0
+		-- invocation éteinte : seulement l'appel et le rez
+		cell.sampleStep = cell.sampleStep % (db.showSummonPhase and #SAMPLE_CENTER or 2) + 1
+		DrawSampleCenter(cell)
+	end)
+	clock:SetShown(shown)
+	cell.sampleClock = clock
 end
 
 local function SummonIcon(unit)
@@ -824,11 +861,11 @@ function UpdateCenter(b)
 	local summon = db.showSummonPhase and SummonIcon(unit)
 	b.center:SetTexCoord(0, 1, 0, 1) -- un atlas posé avant laisse son découpage : une image entière ensuite
 	if ready == "ready" then
-		b.center:SetTexture(READY_CHECK_READY_TEXTURE)
+		SetGameIcon(b.center, READY_CHECK_READY_TEXTURE)
 	elseif ready == "notready" then
-		b.center:SetTexture(READY_CHECK_NOT_READY_TEXTURE)
+		SetGameIcon(b.center, READY_CHECK_NOT_READY_TEXTURE)
 	elseif ready == "waiting" then
-		b.center:SetTexture(READY_CHECK_WAITING_TEXTURE)
+		SetGameIcon(b.center, READY_CHECK_WAITING_TEXTURE)
 	elseif res then
 		SetGameIcon(b.center, REZ_ICON)
 	elseif b.losUntil and GetTime() < b.losUntil then
