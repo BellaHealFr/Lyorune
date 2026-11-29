@@ -698,8 +698,7 @@ local function Draw()
 	cell.marker:Show()
 	cell.leader:SetTexture("Interface\\GroupFrame\\UI-Group-LeaderIcon")
 	cell.leader:Show()
-	cell.center:SetTexture(READY_CHECK_READY_TEXTURE)
-	cell.center:Show()
+	Z.SampleCenter(cell, true) -- appel, rez, invocation, tour à tour
 	cell.name:Show() -- masqué sur les vraies cases (Style), toujours là sur la case d'exemple
 	cell.lowMana:SetAlpha(1)
 	cell.lowMana:Show()

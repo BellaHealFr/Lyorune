@@ -275,8 +275,7 @@ local function Fill(cell, index, sample)
 				icon.border:SetColor(1, 0.2, 0.2, 1)
 			end
 		end
-		cell.center:SetTexture(READY_CHECK_READY_TEXTURE)
-		cell.center:SetShown(db.showCenter == true)
+		Z.SampleCenter(cell, db.showCenter == true) -- appel, rez, invocation, tour à tour
 	end
 	return shown
 end
