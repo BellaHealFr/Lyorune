@@ -1326,7 +1326,11 @@ une petite infobulle du jeu dit ce que l'aura fait au joueur. Allumée par défa
     coin ; jamais la bordure ni le voile de dissipation (ils couvrent toute la case) ; le grand affaiblissement
     seulement si son bouton peut être réduit à son icône ;
   - pendant le survol d'une icône, l'infobulle de la case (nom, clics) se retire pour ne pas en avoir deux ;
-  - cases d'exemple des options : même comportement avec une infobulle du sort (`SetSpellByID`) ;
+  - mieux que les autres : une seule taille d'infobulle partout (cases d'exemple et buffs manquants avec une
+    infobulle propre à Lyorune, à la même taille réduite que celle du jeu, jamais la grande) ; l'icône de
+    dissipation dit quel affaiblissement dissiper ; le grand affaiblissement montre son infobulle sur sa seule
+    icône, jamais sur toute la case ; infobulle placée au-dessus de l'icône, sans couvrir la case ni l'infobulle
+    de la case ; survol d'essai sur la case témoin des options ;
   - si l'essai montre que les touches au survol se perdent : « Hors combat » par défaut, ou abandon motivé ;
   - tests hors jeu (réglage, icônes réglées, case jamais bloquée), tutoriel, visite (une phrase sur une carte
     existante), Notes, README, description du dépôt.
