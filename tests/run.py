@@ -6060,6 +6060,12 @@ step("etape 22, lot 3 : gros defensifs des joueurs et controles sur la case (con
     local w = Z:PlacementWindow()
     for _, button in ipairs(w.list) do if button.key == "controls" then button:Run("OnClick") end end
     assert(w.cell.controlIcon:IsShown() and w.cell.defensives[Z.DEFENSIVE_COUNT]:IsShown(), "case d'exemple sans les nouveaux elements")
+    -- C16 : auras privées masquées, les « ? » eux-mêmes en transparence (celle du cadre revenait à 1 en jeu)
+    Z.ShowElement("private", false)
+    local holder = w.cell.privateHolder
+    assert(holder:GetAlpha() == 1 and holder.sample[1]:GetAlpha() < 0.5 and holder.sample[2]:GetAlpha() < 0.5, "C16 : auras privees masquees mais opaques")
+    Z.ShowElement("private", true)
+    assert(holder.sample[1]:GetAlpha() == 1 and Z.db.privateAuras, "C16 : auras privees remontrees")
     w:Hide()
     local cell = Z.FakeCell(UIParent)
     Z.DrawFakeCell(cell, 1, true)
