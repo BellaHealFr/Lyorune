@@ -100,8 +100,9 @@ Every player in your group has a frame. The coloured bar is their health: the sh
 | Icon with a red edge in the centre | The player is crowd-controlled: stunned, feared, polymorphed, asleep... |
 | Icons drawn by the game (in the centre, by default) | Boss debuffs the game hides from addons: it shows them itself on the frame |
 | Row of small icons at the bottom left | Your buffs to cast again on this player, grey with a red edge: missing, lost or ending soon. A buff that is up is not shown. The same row out of combat, in combat and in battlegrounds |
-| Resurrection icon in the centre | Someone is resurrecting them |
-| Summon icon in the centre | A summon is offered to them, or they accepted or declined it |
+| Resurrection icon in the centre | Someone is resurrecting them; with a dial emptying and seconds: the resurrection was received, they have that much time left to accept it (yours, or a synced healer's) |
+| Green check mark in the centre | They just got back up (3 seconds) |
+| Summon icon in the centre | A summon is offered to them (with the time they have left to accept it), or they accepted or declined it |
 | Phase icon in the centre | They are in another phase: they seem close, but your spells cannot reach them |
 | A druid's role icon | On WoW Forever, the game changes a druid's role with their form (bear: tank, cat: DPS) and does not set it back afterwards. Lyorune shows the role of their talents instead: a Restoration druid stays a healer, a Balance druid stays DPS; a Feral druid keeps the game's role. Yours is read from your talents, other druids' roles come through syncing if they have Lyorune (otherwise, the game's role). Setting "Druid role from talents", Players chapter. Sorting "by role" stays the game's. `/lyorune role` tells what Lyorune knows about your role |
 | Crown next to the role icon | They lead the group (a small flag: a raid assistant). It never sits on the role icon: if you pushed it there in the element editor, it comes back right beside it on a tank or a healer |
@@ -331,7 +332,7 @@ Every element of the cell has its switch, filed according to what it shows. Noth
 - **Look**: player name, health text, mana bar.
 - **My heals**: your heals over time, the cell corners, your tracked spells, the global cooldown and the channel line, your cooldowns and the group's, your totems.
 - **Debuffs**: dispelling, type picture and sound, icons and their seconds, important debuffs, crowd-controlled player, boss private auras.
-- **Players**: role icon, DPS icon (sword, off at first), druid role from talents (fine setting, on at first), class icon (off at first), raid marker, group leader, big defensives, icon in the middle of the cell (ready check, resurrection, out of sight, summon, very far away), summon and phase, who resurrects whom, threat, healers' low mana and drinking, tooltip.
+- **Players**: role icon, DPS icon (sword, off at first), druid role from talents (fine setting, on at first), class icon (off at first), raid marker, group leader, big defensives, icon in the middle of the cell (ready check, resurrection, out of sight, summon, very far away), summon and phase, time left and check mark on arrival, who resurrects whom, threat, healers' low mana and drinking, tooltip.
 - **Buffs and assignments**: your buffs on the cells, the missing buffs to cast, my players (healer assignments), buff assignments.
 
 ### Range (Health and range chapter)

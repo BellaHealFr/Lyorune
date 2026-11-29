@@ -27,7 +27,7 @@ Easy to set up, light in combat, pleasant to look at. I made it for everyone who
 - **Heal with one click**: every click casts the spell and rank of your choice, no targeting.
 - **Everything at a glance**: health, incoming heals, shields, mana, threat and range, even in combat.
 - **Dispel without searching**: the frame lights up when you can remove a debuff; hover an icon, even in combat, to see what the aura does.
-- **Resurrect with the same click**: on a dead player, your heal click casts your resurrection.
+- **Resurrect with the same click**: on a dead player, your heal click casts your resurrection; the cell shows the time they have left to accept it, then a green check mark when they get back up.
 - **Your style**: five themes, four cell shapes, every element placed as you like.
 - **Test mode**: a fake group of 5 to 40 players to tune everything in peace.
 - **Easy to set up**: thirteen chapters, sorted by what you look at, and a preview cell showing every setting live.
@@ -119,7 +119,7 @@ Simple à régler, léger en combat, agréable à regarder. Je l'ai fait pour to
 - **Soigner d'un clic** : chaque clic lance le sort et le rang de votre choix, sans cibler.
 - **Tout voir d'un coup d'œil** : vie, soins en route, boucliers, mana, menace et portée, même en combat.
 - **Dissiper sans chercher** : la case se colore quand vous pouvez retirer un affaiblissement ; survolez une icône, même en combat, pour savoir ce que fait l'aura.
-- **Relever sans changer de touche** : sur un joueur mort, votre clic de soin lance votre résurrection.
+- **Relever sans changer de touche** : sur un joueur mort, votre clic de soin lance votre résurrection ; la case montre le temps qu'il lui reste pour l'accepter, puis une coche verte quand il se relève.
 - **À votre goût** : cinq thèmes, quatre formes de case, chaque élément placé à votre idée.
 - **Mode test** : un faux groupe de 5 à 40 joueurs pour tout régler tranquillement.
 - **Facile à régler** : treize chapitres, rangés par ce que vous regardez, et une case témoin qui montre chaque réglage en direct.

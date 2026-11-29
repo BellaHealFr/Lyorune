@@ -73,7 +73,7 @@ d'un autre addon ; le guide des joueurs et la traduction anglaise suivent chaque
 | 34 | 1.50.0 | Canal des soigneurs : canaux du jeu « LyoruneFR » et « LyoruneEN », rejoints sur une case de la page « Les amis de Lyorune », éteints au départ | Publiée (v1.50.0) |
 | 35 | à fixer | Échange de builds de talents entre soigneurs, avec vote pour les meilleurs | À faire (recherche d'abord) |
 | 36 | 1.53.0 à 1.56.0 | Soins vivants : barres fluides, mon soin en direct pendant l'incantation, soins sur la durée sur la barre | 36 a à 36 c publiées (v1.53.0 à v1.55.0), 36 d à faire |
-| 37 | à fixer | Relevés vivants : rez en cours, rez reçu avec le temps qu'il reste pour accepter, coche à l'arrivée ; invocation proposée, acceptée ou refusée avec son temps ; images du jeu | **Prioritaire** (décidé le 29/11/2026) : correctif C45 d'abord (icônes d'invocation, mes rez en cours), puis l'étape |
+| 37 | 1.58.0 | Relevés vivants : rez en cours, rez reçu avec le temps qu'il reste pour accepter, coche à l'arrivée ; invocation proposée, acceptée ou refusée avec son temps ; images du jeu | Prête, à publier (C45 publié en 1.56.1) |
 | 38 | 1.57.0 | Infobulles des icônes : au survol d'une icône d'aura sur une case, l'infobulle du jeu dit ce que fait l'aura ; affaiblissements seulement par défaut, ou toutes | Publiée (v1.57.0) |
 
 États possibles : **À faire**, **En cours**, **Prête, à publier**, **Publiée (vX.Y.Z)**, **Abandonnée** (avec la raison).
@@ -1296,6 +1296,22 @@ l'essai en jeu. Aucune boucle permanente ajoutée, chaque nouveauté a son inter
   soin, les autres, soins sur la durée, bouclier.
 - [ ] 36 d (1.56.0, selon la vérification) : vie max réduite au bout de la barre ; soins sur la durée des autres
   joueurs de Lyorune par la synchronisation.
+
+## Étape 37 : relevés vivants (1.58.0)
+
+- [x] Choix de l'auteur (29 novembre 2026) : cadran du jeu qui se vide et chiffres écrits par Lyorune, coche verte
+  3 secondes, un seul interrupteur « Temps restant et coche à l'arrivée » (`centerTimers`, allumé, chapitre Joueurs,
+  sous « Icône au centre de la case »).
+- [x] Rez en cours et images du jeu : déjà faits par C45 (1.56.1).
+- [x] Rez reçu : l'icône de résurrection reste après le sort, avec le temps qu'il reste pour accepter (60 secondes),
+  pour ma résurrection et celles des soigneurs synchronisés (`Z.ResOffer`, Comm.lua). Le jeu ne dit rien des autres.
+- [x] Coche à l'arrivée : un joueur qui se relève sur la même case (même identifiant que lorsqu'il est mort) a la coche
+  de l'appel pendant 3 secondes.
+- [x] Invocation proposée : 2 minutes comptées depuis l'annonce du jeu (`INCOMING_SUMMON_CHANGED`) ; acceptée ou
+  refusée : l'image du jeu, sans compte. Après un /reload pendant une invocation, le compte repart de 2 minutes.
+- [x] Le cadran relit ses chiffres lui-même, au moment où ils changent, seulement tant qu'il se voit (aucune boucle).
+- [x] Tests (étape 11), visite (carte des cases), tutoriel, guides, Notes, README, plateformes.
+- [ ] Essai en jeu : rez reçu, coche, invocation (avec un démoniste ou une pierre de rencontre).
 
 ## Étape 38 : infobulles des icônes (prioritaire, avant l'étape 37)
 

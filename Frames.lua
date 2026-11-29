@@ -409,6 +409,25 @@ local function UpdatePrediction(b)
 	end
 end
 
+local UpdateCenter
+
+-- Identifiant du joueur d'une unité, ou nil (secret, ou fonction absente)
+local function Guid(unit)
+	local ok, guid = pcall(UnitGUID, unit)
+	if ok and guid and not issecret(guid) then return guid end
+end
+
+-- Un joueur se relève (UpdateState) : la coche verte, 3 secondes, s'il est bien celui qui était mort sur la case
+local function MarkArrived(b, guid)
+	if not (db.centerTimers and guid and guid == Guid(b.unit)) then return end
+	local untilTime = GetTime() + 3
+	b.arrivedUntil, b.arrivedGuid = untilTime, guid
+	C_Timer.After(3.05, function()
+		if b.arrivedUntil == untilTime and b.unit and b:IsVisible() then UpdateCenter(b) end
+	end)
+	UpdateCenter(b)
+end
+
 -- Connecté ? Seul un joueur a une connexion : un familier, même en cible ou en focalisation, est dit « hors ligne »
 -- par le jeu (C54), il compte donc toujours comme connecté (mort ou absent, le jeu le dit à part). Réponse secrète :
 -- connecté.
@@ -426,10 +445,20 @@ local function UpdateState(b)
 	local unit = b.unit
 	local connected = IsConnected(unit)
 	local dead = UnitIsDeadOrGhost(unit)
-	if issecret(dead) then dead = false end
-	if b.dead and not dead then Z.ClearResFor(unit) end -- relevé : le nom du soigneur ne sert plus
-	if dead and not b.dead and not b.extra and Z.ForgetBuffs then Z.ForgetBuffs(unit) end -- ses buffs sont partis
+	local secretDead = issecret(dead)
+	if secretDead then dead = false end
+	local revived
+	if b.dead and not dead then
+		Z.ClearResFor(unit) -- relevé : le nom du soigneur ne sert plus
+		-- (une réponse secrète n'est pas un relevé : pas de coche, l'identifiant du mort est gardé)
+		if not secretDead then revived, b.deadGuid = b.deadGuid, nil end
+	elseif dead and not b.dead and not b.extra and Z.ForgetBuffs then
+		Z.ForgetBuffs(unit) -- ses buffs sont partis
+	end
+	-- mort : son identifiant est relu (la case peut passer d'un mort à un autre, ou l'avoir eu secret)
+	if dead then b.deadGuid = Guid(unit) or b.deadGuid elseif not secretDead then b.deadGuid = nil end
 	b.dead = dead
+	if revived then MarkArrived(b, revived) end
 
 	local status, rezzer
 	if not connected then
@@ -563,7 +592,6 @@ end
 --   proche mais hors de portée (le jeu voit encore le joueur, environ 100 m) : case estompée ;
 --   loin (le jeu ne le voit plus) : case encore plus estompée, empreintes au centre (réglage « farHint »).
 -- Si le jeu rend une réponse secrète, Lyorune s'en tient à l'estompage simple.
-local UpdateCenter
 
 local function IsFar(unit)
 	if not db.farHint or not UnitIsVisible then return false end
@@ -832,10 +860,20 @@ function Z.SampleCenter(cell, shown)
 	cell.sampleClock = clock
 end
 
-local function SummonIcon(unit)
-	local status = SummonStatus and SummonStatus(unit)
-	if issecret(status) then return nil end
-	return SUMMON_ICONS[status or 0]
+-- Invocation proposée (étape 37) : le moment où le jeu l'a annoncée, par joueur, pour le temps qui reste.
+-- Une invocation attend 2 minutes l'accord du joueur. Seules les invocations en attente sont gardées.
+-- status : réponse lisible du jeu (jamais secrète). Renvoie la fin de l'attente et sa durée, ou nil.
+local SummonEnds
+do
+	local WAIT, summonSince = 120, {}
+	function SummonEnds(unit, status)
+		if status ~= 1 and next(summonSince) == nil then return nil end -- (aucune invocation en attente)
+		local guid = Guid(unit)
+		if not guid then return nil end
+		if status ~= 1 then summonSince[guid] = nil return nil end
+		if not summonSince[guid] then summonSince[guid] = GetTime() end
+		return summonSince[guid] + WAIT, WAIT
+	end
 end
 
 -- Dans une autre phase : à côté de moi en apparence, mais hors d'atteinte. Seulement pour un joueur connecté.
@@ -847,40 +885,90 @@ local function InOtherPhase(unit)
 	return reason ~= nil and not issecret(reason)
 end
 
--- Icône centrale : réponse à l'appel, résurrection en cours, soin refusé car hors de vue, invocation,
--- autre phase, joueur très loin
+-- Icône centrale : réponse à l'appel, coche du joueur relevé, résurrection en cours ou reçue, soin refusé car
+-- hors de vue, invocation, autre phase, joueur très loin
 local LOS_ICON = "Interface\\Icons\\Ability_EyeOfTheOwl"
 local FAR_ICON = "Interface\\Icons\\Ability_Tracking"
 
-function UpdateCenter(b)
-	if not db.showCenter then return b.center:Hide() end -- réglage « Icône au centre de la case »
+-- L'icône à montrer, puis, quand une attente se compte (réglage centerTimers), sa fin et sa durée
+local function CenterIcon(b)
 	local unit = b.unit
 	local ready = b.readyCheck and GetReadyCheckStatus(unit)
+	if ready == "ready" then return READY_CHECK_READY_TEXTURE end
+	if ready == "notready" then return READY_CHECK_NOT_READY_TEXTURE end
+	if ready == "waiting" then return READY_CHECK_WAITING_TEXTURE end
+	local timers = db.centerTimers
+	-- relevé depuis moins de 3 secondes (UpdateState) : la coche verte
+	if timers and b.arrivedUntil and GetTime() < b.arrivedUntil and b.arrivedGuid == Guid(unit) then
+		return READY_CHECK_READY_TEXTURE
+	end
 	local res = UnitHasIncomingResurrection(unit)
 	if issecret(res) or not res then res = Z.ResComing and Z.ResComing(unit) end -- ma résurrection en cours (Comm.lua)
-	local summon = db.showSummonPhase and SummonIcon(unit)
-	b.center:SetTexCoord(0, 1, 0, 1) -- un atlas posé avant laisse son découpage : une image entière ensuite
-	if ready == "ready" then
-		SetGameIcon(b.center, READY_CHECK_READY_TEXTURE)
-	elseif ready == "notready" then
-		SetGameIcon(b.center, READY_CHECK_NOT_READY_TEXTURE)
-	elseif ready == "waiting" then
-		SetGameIcon(b.center, READY_CHECK_WAITING_TEXTURE)
-	elseif res then
-		SetGameIcon(b.center, REZ_ICON)
-	elseif b.losUntil and GetTime() < b.losUntil then
-		b.center:SetTexture(LOS_ICON)
-	elseif summon then
-		SetGameIcon(b.center, summon)
-	elseif db.showSummonPhase and InOtherPhase(unit) then
-		b.center:SetTexture("Interface\\TargetingFrame\\UI-PhasingIcon")
-	elseif b.far then
-		b.center:SetTexture(FAR_ICON)
-	else
-		b.center:Hide()
-		return
+	if res then return REZ_ICON end
+	if timers and Z.ResOffer then -- résurrection reçue : le temps qu'il reste pour l'accepter
+		local ends, length = Z.ResOffer(unit)
+		if ends then return REZ_ICON, ends, length end
 	end
-	b.center:Show()
+	if b.losUntil and GetTime() < b.losUntil then return LOS_ICON end
+	if db.showSummonPhase then
+		local status = SummonStatus and SummonStatus(unit)
+		if issecret(status) then status = nil end -- (secrète : le départ noté reste, rien n'est effacé)
+		local ends, length
+		if status ~= nil then ends, length = SummonEnds(unit, status) end
+		local icon = SUMMON_ICONS[status or 0]
+		if icon then
+			if timers and ends then return icon, ends, length end
+			return icon
+		end
+		if InOtherPhase(unit) then return "Interface\\TargetingFrame\\UI-PhasingIcon" end
+	end
+	if b.far then return FAR_ICON end
+end
+
+-- Temps qui reste (étape 37) : le cadran du jeu se vide sur l'icône, le nombre de secondes est écrit dessus.
+-- Le cadran relit ses chiffres lui-même, au moment où ils changent : il ne tourne que tant qu'il se voit.
+local SetClock
+do
+	local function Tick(clock, delta)
+		clock.wait = clock.wait - delta
+		if clock.wait > 0 then return end
+		local left = clock.ends - GetTime()
+		if left <= 0 then clock:Hide() clock.ends = nil return end
+		clock.text:SetText(math.ceil(left))
+		clock.wait = left - math.floor(left) -- jusqu'au prochain changement de chiffre
+	end
+	function SetClock(b, ends, length)
+		local clock = b.centerClock
+		if not ends or ends <= GetTime() then
+			if clock then clock:Hide() clock.ends = nil end
+			return
+		end
+		if not clock then
+			clock = CreateFrame("Cooldown", nil, b.center:GetParent(), "CooldownFrameTemplate")
+			clock:SetAllPoints(b.center)
+			clock:SetHideCountdownNumbers(true) -- (nos chiffres, toujours là, quel que soit le réglage du jeu)
+			clock:SetDrawEdge(false)
+			clock.text = UI.Text(clock, 10, "OUTLINE")
+			clock.text:SetPoint("CENTER")
+			clock:SetScript("OnUpdate", Tick)
+			b.centerClock = clock
+		end
+		if clock.ends ~= ends then clock:SetCooldown(ends - length, length) clock.ends = ends end
+		clock:Show()
+		clock.wait = 0
+		Tick(clock, 0)
+	end
+end
+
+function UpdateCenter(b)
+	local icon, ends, length
+	if db.showCenter then icon, ends, length = CenterIcon(b) end -- réglage « Icône au centre de la case »
+	if icon then
+		b.center:SetTexCoord(0, 1, 0, 1) -- un atlas posé avant laisse son découpage : une image entière ensuite
+		SetGameIcon(b.center, icon)
+	end
+	b.center:SetShown(icon ~= nil)
+	SetClock(b, ends, length)
 end
 
 -- Bordure blanche : c'est ma cible

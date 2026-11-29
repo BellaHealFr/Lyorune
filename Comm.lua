@@ -209,6 +209,16 @@ function Z.ResComing(unit)
 	return entry.from == Key(UnitName("player")) or (Z.db.syncEnabled and Z.db.resSync) or false
 end
 
+-- Résurrection reçue (étape 37) : la fin de l'attente de l'accord du joueur et sa durée, ou nil. La mienne
+-- toujours, celles des autres soigneurs seulement avec la synchronisation (même règle que ResComing).
+function Z.ResOffer(unit)
+	local entry = EntryFor(unit)
+	if not (entry and entry.done) then return nil end
+	if entry.from == Key(UnitName("player")) or (Z.db.syncEnabled and Z.db.resSync) then
+		return entry.ends, RES_DONE
+	end
+end
+
 -- Le joueur est debout : son entrée ne sert plus (s'il retombe, l'ancien nom ne doit pas revenir)
 function Z.ClearResFor(unit)
 	if rezzerCount == 0 then return end

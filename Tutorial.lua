@@ -204,6 +204,7 @@ local steps = {
 			.. "Ces icônes sont dessinées par le jeu : elles restent visibles en plein combat.\n\n"
 			.. "|cffffd140Contour doré|r : un affaiblissement important (boss, ou votre liste, toujours en tête de la rangée). "
 			.. "Liseré |cff73ccffbleu|r : un gros défensif posé sur lui ; liseré |cffff4d33rouge|r au centre : il est étourdi, apeuré ou métamorphosé. "
+			.. "Au centre, une résurrection ou une invocation qu'il attend, avec le temps qu'il lui reste pour l'accepter ; une coche verte : il vient de se relever. "
 			.. "Survolez une case hors combat : l'infobulle rappelle vos clics ; survolez un de ses affaiblissements, même en combat : ce qu'il fait (toutes ses icônes : chapitre Affaiblissements).",
 		target = Cell,
 		around = Block,

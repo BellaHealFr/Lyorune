@@ -88,7 +88,8 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Auras privées des boss.
 - Gros défensifs des joueurs (Mur protecteur, Bouclier divin, Écorce...).
 - Joueurs étourdis, apeurés ou métamorphosés.
-- Invocation.
+- Résurrection et invocation : en cours, reçue avec le temps qu'il reste pour accepter, coche verte quand le
+  joueur se relève.
 - Menace.
 - Portée en trois paliers.
 - Chef de groupe (jamais sur l'icône de rôle).
