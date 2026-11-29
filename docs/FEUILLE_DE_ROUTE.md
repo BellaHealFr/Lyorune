@@ -75,6 +75,7 @@ d'un autre addon ; le guide des joueurs et la traduction anglaise suivent chaque
 | 36 | 1.53.0 à 1.56.0 | Soins vivants : barres fluides, mon soin en direct pendant l'incantation, soins sur la durée sur la barre | 36 a à 36 c publiées (v1.53.0 à v1.55.0), 36 d à faire |
 | 37 | 1.58.0 | Relevés vivants : rez en cours, rez reçu avec le temps qu'il reste pour accepter, coche à l'arrivée ; invocation proposée, acceptée ou refusée avec son temps ; images du jeu | Publiée (v1.58.0) |
 | 38 | 1.57.0 | Infobulles des icônes : au survol d'une icône d'aura sur une case, l'infobulle du jeu dit ce que fait l'aura ; affaiblissements seulement par défaut, ou toutes | Publiée (v1.57.0) |
+| 39 | 1.59.0 | Surbrillance de la barre de menace : halo fixe de la couleur du trait, intensité réglable, barre allumée pour tous | **Prioritaire** (demande de l'auteur, 30/11/2026), à faire sur sa propre branche |
 
 États possibles : **À faire**, **En cours**, **Prête, à publier**, **Publiée (vX.Y.Z)**, **Abandonnée** (avec la raison).
 
@@ -1312,6 +1313,19 @@ l'essai en jeu. Aucune boucle permanente ajoutée, chaque nouveauté a son inter
 - [x] Le cadran relit ses chiffres lui-même, au moment où ils changent, seulement tant qu'il se voit (aucune boucle).
 - [x] Tests (étape 11), visite (carte des cases), tutoriel, guides, Notes, README, plateformes.
 - [x] Essai en jeu : concluant (auteur, 30 novembre 2026). Publiée en 1.58.0.
+
+## Étape 39 : surbrillance de la barre de menace (prioritaire)
+
+Demande de l'auteur (30 novembre 2026) : la barre fine de menace n'est pas assez visible.
+- Halo doux autour du trait, de la même couleur (jaune 1, orange 2, rouge 3 : `THREAT_COLORS`, Frames.lua), fixe,
+  sans clignotement (photosensibilité : Xbox guide 118, WCAG 2.3.1), textures du jeu, montré et caché avec le trait.
+- Réglage « Intensité de la surbrillance » (`threatGlow`, Z.defaults, Z.limits) sous « Barre fine de menace » :
+  0 (éteinte), 25, 50, 75, 100 %. **Défaut 50 %** (choix de l'auteur).
+- **Barre fine de menace allumée pour tous** (choix de l'auteur) : défaut `threatBar = true` et migration unique
+  dans Core.lua (`last < 15900`, comme manaBars en 1.7.0) ; ceux qui l'avaient éteinte la voient s'allumer une fois.
+- Corriger l'aide du réglage `threatBar` : jaune = il va prendre le monstre (niveau 1), orange = il l'a mais va
+  le perdre (niveau 2), rouge = il l'a solidement (niveau 3). Même correction dans le tutoriel et les guides.
+- Notes de version courtes (une ligne par changement).
 
 ## Étape 38 : infobulles des icônes (prioritaire, avant l'étape 37)
 
