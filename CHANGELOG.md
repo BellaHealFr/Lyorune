@@ -6,6 +6,13 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.58.0] - 2026-11-30
+
+### Ajouté
+
+- Résurrection et invocation : le temps restant pour accepter s'affiche sur la case (Options › Joueurs).
+- Coche verte quand un joueur se relève.
+
 ## [1.57.0] - 2026-11-29
 
 ### Ajouté
@@ -1067,6 +1074,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.58.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.57.0...v1.58.0
 [1.57.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.56.1...v1.57.0
 [1.56.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.56.0...v1.56.1
 [1.56.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.3...v1.56.0

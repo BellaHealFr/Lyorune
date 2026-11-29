@@ -6,6 +6,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.58.0] - 2026-11-30
+
+### Added
+
+- Resurrection and summon: the time left to accept shows on the cell (Options › Players).
+- Green check mark when a player gets back up.
+
 ## [1.57.0] - 2026-11-29
 
 ### Added
@@ -1067,6 +1074,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.58.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.57.0...v1.58.0
 [1.57.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.56.1...v1.57.0
 [1.56.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.56.0...v1.56.1
 [1.56.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.3...v1.56.0
