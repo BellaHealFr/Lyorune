@@ -1329,8 +1329,9 @@ une petite infobulle du jeu dit ce que l'aura fait au joueur. Allumée par défa
 - **Essai en jeu de la version codée réussi** (29 novembre 2026, l'auteur).
 - **À faire en priorité, avant la publication** (demande de l'auteur, 29 novembre 2026) : le joueur choisit les
   icônes qui ont une infobulle. Second réglage `auraTooltipsWhich`, juste sous « Infos des icônes » (même partie,
-  une seule place) : « Toutes » (par défaut) ou « Affaiblissements seulement » (rangée des affaiblissements,
-  contrôle subi, sort que je ne peux pas relancer, image du type à dissiper) ; mes soins, défensifs, boisson, buffs
+  une seule place) : « Affaiblissements seulement » (par défaut, décision de l'auteur) ou « Toutes » (à choisir
+  par le joueur qui veut toutes les voir) ; affaiblissements = rangée des affaiblissements,
+  contrôle subi, sort que je ne peux pas relancer, image du type à dissiper ; mes soins, défensifs, boisson, buffs
   uniques et coins restent alors muets. Grisé si « Infos des icônes » vaut « Non ». Changement : reconstruit les
   conteneurs hors combat (comme le premier réglage). Suivent aussi : cases d'exemple, test, tutoriel, guide
   anglais, traduction.
