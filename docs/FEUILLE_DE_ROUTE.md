@@ -74,6 +74,7 @@ d'un autre addon ; le guide des joueurs et la traduction anglaise suivent chaque
 | 35 | à fixer | Échange de builds de talents entre soigneurs, avec vote pour les meilleurs | À faire (recherche d'abord) |
 | 36 | 1.53.0 à 1.56.0 | Soins vivants : barres fluides, mon soin en direct pendant l'incantation, soins sur la durée sur la barre | 36 a à 36 c publiées (v1.53.0 à v1.55.0), 36 d à faire |
 | 37 | à fixer | Relevés vivants : rez en cours, rez reçu avec le temps qu'il reste pour accepter, coche à l'arrivée ; invocation proposée, acceptée ou refusée avec son temps ; images du jeu | **Prioritaire** (décidé le 29/11/2026) : correctif C45 d'abord (icônes d'invocation, mes rez en cours), puis l'étape |
+| 38 | à fixer | Infobulles des icônes : au survol d'une icône d'aura sur une case, l'infobulle du jeu dit ce que fait le sort (affaiblissement, soin, buff) ; allumée par défaut, avec son interrupteur | **Prioritaire, avant l'étape 37** (demande de l'auteur, 29/11/2026) : recherche faite, essai de la souris en jeu avant le code |
 
 États possibles : **À faire**, **En cours**, **Prête, à publier**, **Publiée (vX.Y.Z)**, **Abandonnée** (avec la raison).
 
@@ -1295,6 +1296,40 @@ l'essai en jeu. Aucune boucle permanente ajoutée, chaque nouveauté a son inter
   soin, les autres, soins sur la durée, bouclier.
 - [ ] 36 d (1.56.0, selon la vérification) : vie max réduite au bout de la barre ; soins sur la durée des autres
   joueurs de Lyorune par la synchronisation.
+
+## Étape 38 : infobulles des icônes (prioritaire, avant l'étape 37)
+
+Demande de l'auteur (29 novembre 2026) : en passant la souris sur une icône d'une case (un affaiblissement surtout),
+une petite infobulle du jeu dit ce que l'aura fait au joueur. Allumée par défaut, désactivable.
+
+- **Recherche faite** (code de l'interface du jeu Forever 1.60.1 et addons portés sur Forever) :
+  - les icônes de Lyorune sont déjà celles du jeu (conteneurs d'auras, `Containers.lua`, modèle
+    `CustomAuraButtonTemplate`) ; le jeu y a mis lui-même l'infobulle : au survol, il l'ouvre, la remplit et la tient à
+    jour, même quand l'aura est secrète. Lyorune l'éteint aujourd'hui (`Silent` : souris coupée sur chaque icône) ;
+  - cette infobulle (`AuraButtonTooltip`) est protégée et cachée aux addons : impossible de la redimensionner, et
+    son style est commun à tous les cadres du jeu (règle : ne jamais modifier un cadre du jeu). Elle est déjà plus
+    petite que l'infobulle ordinaire : c'est sa taille d'origine qui la rend lisible à côté d'une case ;
+  - réglages permis par icône : `SetMouseMotionEnabled` (la souris est vue), `SetMouseClickEnabled(false)` (le clic
+    passe à la case : clic-soin intact), `SetHideTooltipInCombat`, `SetTooltipAnchorPoint` ;
+  - les autres addons : un seul allume la souris sur les icônes du jeu (choix Toujours, Hors combat, Jamais), les
+    autres la coupent comme Lyorune ou ouvrent l'infobulle ordinaire à partir du numéro de l'aura.
+- **Point à vérifier en jeu avant tout code** (décision de l'auteur) : les touches au survol passent par
+  `_onenter` et `_onleave` de la case. Si l'icône prend la souris, la case peut se croire quittée : les touches au
+  survol et `@mouseover` ne marcheraient plus sur l'icône. Le jeu interdit sur ces boutons la propagation forcée
+  (`AlwaysPropagateInput`) ; `SetPropagateMouseMotion` est peut-être refusé. Essai : une commande `/run` sur une
+  icône, puis une touche au survol posée sur l'icône.
+- **Plan** (après l'essai) :
+  - réglage unique `auraTooltips` dans `Z.defaults` : « Toujours » (par défaut), « Hors combat », « Non » ;
+    une seule place dans les options, près des icônes d'auras ; appliqué hors combat (comme les autres réglages de
+    souris), et dès leur création pour les icônes nouvelles ;
+  - concernées : mes soins sur la durée, affaiblissements, gros défensifs, contrôle subi, buffs uniques, carrés de
+    coin ; jamais la bordure ni le voile de dissipation (ils couvrent toute la case) ; le grand affaiblissement
+    seulement si son bouton peut être réduit à son icône ;
+  - pendant le survol d'une icône, l'infobulle de la case (nom, clics) se retire pour ne pas en avoir deux ;
+  - cases d'exemple des options : même comportement avec une infobulle du sort (`SetSpellByID`) ;
+  - si l'essai montre que les touches au survol se perdent : « Hors combat » par défaut, ou abandon motivé ;
+  - tests hors jeu (réglage, icônes réglées, case jamais bloquée), tutoriel, visite (une phrase sur une carte
+    existante), Notes, README, description du dépôt.
 
 ## Fin d'une étape
 1. Tests hors jeu : `python tests/run.py .`, avec une étape de test pour chaque fonction nouvelle.
