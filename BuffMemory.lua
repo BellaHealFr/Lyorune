@@ -277,6 +277,7 @@ local function UnitNamed(target)
 	end
 	if not many then return loose end
 end
+Z.UnitNamed = UnitNamed -- (Comm.lua : le mort que je relève)
 
 -- Qui reçoit mon sort annoncé par le jeu (UNIT_SPELLCAST_SENT, au moment at) : le joueur nommé, sinon le dernier
 -- clic sur ce buff (Buffs.lua), sinon la case cliquée à ce moment (Frames.lua, seulement avec at : à appeler à la
