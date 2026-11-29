@@ -1318,6 +1318,14 @@ une petite infobulle du jeu dit ce que l'aura fait au joueur. Allumée par défa
   survol et `@mouseover` ne marcheraient plus sur l'icône. Le jeu interdit sur ces boutons la propagation forcée
   (`AlwaysPropagateInput`) ; `SetPropagateMouseMotion` est peut-être refusé. Essai : une commande `/run` sur une
   icône, puis une touche au survol posée sur l'icône.
+- **Essai en jeu fait** (29 novembre 2026) : le jeu accepte la propagation ; infobulle du jeu ouverte à côté de la
+  case, sans la couvrir ; clic, touches au survol et macros en `@mouseover` intacts sur l'icône, en combat aussi.
+- **Codé** (29 novembre 2026, en attente de publication) : réglage « Infos des icônes » (chapitre Affaiblissements,
+  partie Icônes) ; icônes de mes soins, affaiblissements, défensifs, contrôle, boisson, buffs uniques, coins et
+  image du type ; bordure, voile, barres fines et grande icône restent muets ; cases d'exemple avec une infobulle
+  d'essai réduite ; `/lyorune diag`. Choix après l'essai : la propagation suffit, le code sécurisé des touches au
+  survol reste tel quel ; la place de l'infobulle reste celle du jeu (vue en jeu, elle ne couvre pas la case) ;
+  propagation refusée : icônes muettes (plus sûr qu'un passage à « Hors combat »).
 - **Plan** (après l'essai) :
   - réglage unique `auraTooltips` dans `Z.defaults` : « Toujours » (par défaut), « Hors combat », « Non » ;
     une seule place dans les options, près des icônes d'auras ; appliqué hors combat (comme les autres réglages de

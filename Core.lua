@@ -124,6 +124,7 @@ Z.defaults = {
 	threatBar = false,         -- barre fine de menace en haut de la vie (jaune, orange, rouge)
 	showDebuffs = true, debuffMode = "ALL",
 	debuffCountdown = true,    -- secondes restantes sur les affaiblissements, le contrôle subi et la grande icône
+	auraTooltips = "ALWAYS",  -- infobulle du jeu au survol d'une icône d'aura (Toujours, Hors combat, Non), clic-soin intact (Containers.lua)
 	debuffCount = 2,           -- nombre d'icônes d'affaiblissements par case (celui à dissiper d'abord, puis les autres)
 	dispelCount = 2,           -- affaiblissements que je peux dissiper montrés avant les autres (le plus important d'abord)
 	bossDebuffs = true,        -- affaiblissement important en grand
@@ -269,6 +270,7 @@ Z.choices = {
 	castIndicator = { { "OFF", "Aucun" }, { "BAR", "Barre sous les cadres" }, { "RING", "Anneau au curseur" } },
 	cooldownShow = { { "ALL", "Tous mes sorts" }, { "COOLING", "En recharge seulement" } },
 	debuffMode = { { "ALL", "Tous" }, { "USEFUL", "Utiles" }, { "DISPEL", "Ceux que je dissipe" } },
+	auraTooltips = { { "ALWAYS", "Toujours" }, { "OOC", "Hors combat" }, { "NO", "Non" } },
 	manaBars = { { "OFF", "Personne" }, { "HEALERS", "Soigneurs" }, { "ALL", "Tous" } },
 	manaColor = { { "BLUE", "Bleu" }, { "SKY", "Bleu ciel" }, { "PURPLE", "Violet" }, { "TEAL", "Turquoise" }, { "WHITE", "Blanc" } },
 	privateAuraPoint = { { "CENTER", "Au centre" }, { "TOP", "En haut" }, { "BOTTOM", "En bas" }, { "LEFT", "À gauche" }, { "RIGHT", "À droite" } },

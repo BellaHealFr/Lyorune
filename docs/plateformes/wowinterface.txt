@@ -23,7 +23,7 @@ Simple à régler, léger en combat, agréable à regarder. Je l'ai fait pour to
 [list]
 [*][b]Soigner d'un clic[/b] : chaque clic lance le sort et le rang de votre choix, sans cibler.
 [*][b]Tout voir d'un coup d'œil[/b] : vie, soins en route, boucliers, mana, menace et portée, même en combat.
-[*][b]Dissiper sans chercher[/b] : la case se colore quand vous pouvez retirer un affaiblissement.
+[*][b]Dissiper sans chercher[/b] : la case se colore quand vous pouvez retirer un affaiblissement ; survolez une icône, même en combat, pour savoir ce que fait l'aura.
 [*][b]Relever sans changer de touche[/b] : sur un joueur mort, votre clic de soin lance votre résurrection.
 [*][b]À votre goût[/b] : cinq thèmes, quatre formes de case, chaque élément placé à votre idée.
 [*][b]Mode test[/b] : un faux groupe de 5 à 40 joueurs pour tout régler tranquillement.
@@ -116,7 +116,7 @@ Easy to set up, light in combat, pleasant to look at. I made it for everyone who
 [list]
 [*][b]Heal with one click[/b]: every click casts the spell and rank of your choice, no targeting.
 [*][b]Everything at a glance[/b]: health, incoming heals, shields, mana, threat and range, even in combat.
-[*][b]Dispel without searching[/b]: the frame lights up when you can remove a debuff.
+[*][b]Dispel without searching[/b]: the frame lights up when you can remove a debuff; hover an icon, even in combat, to see what the aura does.
 [*][b]Resurrect with the same click[/b]: on a dead player, your heal click casts your resurrection.
 [*][b]Your style[/b]: five themes, four cell shapes, every element placed as you like.
 [*][b]Test mode[/b]: a fake group of 5 to 40 players to tune everything in peace.

@@ -295,6 +295,33 @@ local function Silent(button)
 	Call(button, "SetMouseMotionEnabled", false)
 end
 
+-- Infobulle du jeu au survol d'une icône (étape 38, réglage « auraTooltips ») : le jeu l'ouvre, la remplit et la
+-- tient à jour lui-même, même quand l'aura est secrète. Le clic reste coupé (il va à la case : clic-soin intact) ;
+-- seul le mouvement de la souris est vu, et il est rendu à la case (propagation) : elle se sait toujours survolée,
+-- ses touches au survol et « @mouseover » marchent sur l'icône (essai en jeu du 29/11/2026, en combat aussi).
+-- Si le jeu refuse la propagation, l'icône reste muette : jamais une touche au survol perdue en silence.
+-- Z.auraPropagation : nil (aucune icône encore réglée), true (acceptée) ou false (refusée), dit par /lyorune diag.
+local function Hover(button)
+	Silent(button)
+	local mode = Z.db.auraTooltips
+	if mode ~= "ALWAYS" and mode ~= "OOC" then return end
+	local propagate = type(button) == "table" and button.SetPropagateMouseMotion
+	local accepted = propagate and pcall(propagate, button, true)
+	-- un refus sans erreur (action bloquée) se voit à la relecture : la propagation n'est pas allumée
+	local read = accepted and button.GetPropagateMouseMotion
+	if read then
+		local ok, on = pcall(read, button)
+		accepted = ok and on == true
+	end
+	if not accepted then
+		Z.auraPropagation = false
+		return
+	end
+	Z.auraPropagation = true
+	Call(button, "SetMouseMotionEnabled", true)
+	Call(button, "SetHideTooltipInCombat", mode == "OOC")
+end
+
 -- Secondes restantes d'un groupe d'icônes qui n'est pas celui de mes soins (1.43.0) : affaiblissements et contrôle
 -- subi (« debuffCountdown »), sort que je ne peux pas relancer (« lockoutCountdown ») ; jamais les gros défensifs
 local function Numbers(key)
@@ -321,7 +348,7 @@ end
 -- dark = assombrie (un sort que je ne peux pas relancer) ; numbers = secondes restantes (StyleIcon) ; typed =
 -- liseré à la couleur du type de l'affaiblissement, posée par le jeu (même en combat), noir sans type
 local function DressIcon(button, mine, size, edge, dark, numbers, typed)
-	Silent(button)
+	Hover(button)
 	if typed then
 		Call(button.Edge, "SetColorTexture", 1, 1, 1, 1)
 		Call(button.Edge, "SetVertexColor", 0, 0, 0, 1)
@@ -398,7 +425,7 @@ end
 
 local function DressCorner(b, point)
 	return function(button)
-		Silent(button)
+		Hover(button)
 		local color = Z.CORNER_COLORS[point]
 		Call(button.Fill, "SetVertexColor", color[1], color[2], color[3], 1)
 		Call(button, "SetDurationCooldown", button.Cooldown)
@@ -426,10 +453,11 @@ local function DressDispel(b)
 	end
 end
 
--- Le jeu y pose l'image du type du premier affaiblissement que je peux dissiper (style « Icon »)
+-- Le jeu y pose l'image du type du premier affaiblissement que je peux dissiper (style « Icon ») ; son infobulle
+-- dit lequel dissiper (Hover)
 local function DressType(b)
 	return function(button)
-		Silent(button)
+		Hover(button)
 		Call(button, "AddDispelTypeTexture", button.Type, {
 			style = Enum.CustomAuraButtonDispelTypeTextureStyle.Icon, showWhenHarmful = true, showWhenHelpful = false,
 		})
@@ -519,7 +547,7 @@ local function Plan(b)
 	local hots, corners, ignored, important, defensives, lockouts, listedIds, rowIgnored, uniques = Wanted()
 	-- Ce que le jeu ne laisse régler qu'à la création d'un bouton (il le protège ensuite) : place et taille de la
 	-- grande icône, taille des coins, largeur des barres, taille et coin de départ des rangées (Z.AuraRows),
-	-- réglages des icônes. Un changement reconstruit les conteneurs (en combat : à la fin du combat).
+	-- réglages des icônes, leur infobulle (Hover). Un changement reconstruit les conteneurs (en combat : à la fin du combat).
 	local rows = b.rows or Z.AuraRows()
 	local bigX, bigY = Z.Offset("big")
 	local drinkSize = select(3, Z.DrinkPlace(b))
@@ -527,7 +555,7 @@ local function Plan(b)
 		rows.homes.big.x, rows.homes.big.y, Z.CornerSize(b), math.floor(Z.CellSize() * 0.45), drinkSize,
 		rows.hots.size, rows.hots.point, rows.debuffs.size, rows.debuffs.point, rows.defensives.size, rows.controls.size,
 		tostring(db.hotSwipe), tostring(db.hotCountdown), tostring(db.hotFade), tostring(db.hotCharges),
-		tostring(db.bossDebuffs), tostring(db.importantGlow) }, ",")
+		tostring(db.bossDebuffs), tostring(db.importantGlow), tostring(db.auraTooltips) }, ",")
 	local plan = { look = look, groups = {}, slots = {}, rows = rows }
 	local function Group(box, key, filter, candidates, max, index, template, dress, size)
 		size = size or rows[box] and rows[box].size or 12 -- barres fines : leur taille est donnée à part (Build)

@@ -19,6 +19,39 @@ local CLASS_POWER = Z.classPower -- ressource de chaque classe quand ce n'est pa
 local DISPEL_COLORS = { { 0.20, 0.60, 1.00 }, { 0.65, 0.20, 1.00 }, { 0.10, 0.85, 0.20 } }
 local DISPEL_KINDS = { "Magic", "Curse", "Poison" } -- les mêmes types, pour l'icône du type à dissiper
 
+-- Infobulle d'essai sur les icônes des fausses cases (étape 38, réglage « auraTooltips ») : le réglage se voit tout
+-- de suite, dans le mode test et sur la case témoin. Petite, comme celle que le jeu ouvre sur les vraies icônes :
+-- un cadre d'infobulle propre à Lyorune, réduit (jamais l'infobulle du jeu retouchée). Le clic reste à la case,
+-- le mouvement de la souris lui est rendu. what : numéro d'un sort, ou nom déjà traduit ; nil : pas d'infobulle
+-- (grande icône : sur une vraie case, son bouton couvre toute la case, il reste muet).
+local TIP_SCALE = 0.8
+local tip
+local function TipEnter(icon)
+	if not icon.zTip then return end
+	if not tip then
+		tip = CreateFrame("GameTooltip", "LyoruneIconTooltip", UIParent, "GameTooltipTemplate")
+		tip:SetScale(TIP_SCALE)
+	end
+	tip:SetOwner(icon, "ANCHOR_TOP")
+	if type(icon.zTip) == "number" then tip:SetSpellByID(icon.zTip) else tip:SetText(icon.zTip, 1, 1, 1) end
+	tip:AddLine(Z.L["Exemple : sur une vraie case, l'infobulle du jeu dit ce que fait l'aura et son temps restant."], 0.8, 0.8, 0.8, true)
+	tip:Show()
+end
+local function TipLeave() if tip then tip:Hide() end end
+
+local function Tip(icon, what)
+	icon.zTip = what
+	if not icon.zTipReady then
+		icon.zTipReady = true
+		icon:SetScript("OnEnter", TipEnter)
+		icon:SetScript("OnLeave", TipLeave)
+		if icon.SetPropagateMouseMotion then pcall(icon.SetPropagateMouseMotion, icon, true) end
+	end
+	icon:SetMouseClickEnabled(false)
+	icon:SetMouseMotionEnabled(what ~= nil and Z.db.auraTooltips ~= "NO")
+end
+Z.SampleTip = Tip -- (pour les tests)
+
 -- Remplit une fausse case avec un état d'exemple. sample : la case témoin des options, à mon nom, où chaque
 -- indicateur allumé dans les options se voit. Renvoie le nombre de soins sur la durée montrés.
 local function Fill(cell, index, sample)
@@ -166,7 +199,10 @@ local function Fill(cell, index, sample)
 
 	-- Soins sur la durée d'exemple, avec les icônes de mes vrais sorts
 	Z.HideAuras(cell)
-	if db.dispelIcon and toDispel then Z.ShowDispelType(cell, DISPEL_KINDS[kind]) end
+	if db.dispelIcon and toDispel then
+		Z.ShowDispelType(cell, DISPEL_KINDS[kind])
+		if cell.dispelTypeIcon then Tip(cell.dispelTypeIcon, L["Type à dissiper"]) end
+	end
 	local mine = not dead and (sample or index % 3 ~= 0) -- joueurs qui portent mes soins
 	local shown = 0
 	if db.showHots and mine then
@@ -184,6 +220,7 @@ local function Fill(cell, index, sample)
 				bar:Show()
 			else
 				local icon = Z.HotIcon(cell, shown)
+				Tip(icon, id)
 				icon.texture:SetTexture(C_Spell.GetSpellTexture(id))
 				icon.texture:SetDesaturated(false) -- la place a pu porter l'Âme affaiblie, assombrie
 				icon.texture:SetVertexColor(1, 1, 1)
@@ -195,7 +232,8 @@ local function Fill(cell, index, sample)
 	end
 	-- Âme affaiblie (prêtre) : assombrie au bout de mes soins, sur la case témoin et un joueur sur quatre
 	if Z.ShowsLockouts() and not dead and (sample or index % 4 == 1) then
-		local texture = C_Spell.GetSpellTexture(next(Z.lockoutIds))
+		local lockout = next(Z.lockoutIds)
+		local texture = C_Spell.GetSpellTexture(lockout)
 		if db.hotStyle == "BARS" then
 			local bar = Z.HotBar(cell, shown + 1)
 			bar:SetStatusBarColor(Z.LOCKOUT_BAR[1], Z.LOCKOUT_BAR[2], Z.LOCKOUT_BAR[3])
@@ -204,6 +242,7 @@ local function Fill(cell, index, sample)
 			bar:Show()
 		elseif texture then
 			local icon = Z.HotIcon(cell, shown + 1)
+			Tip(icon, lockout)
 			icon.texture:SetTexture(texture)
 			Z.DarkenIcon(icon)
 			icon.cooldown:Clear()
@@ -214,6 +253,7 @@ local function Fill(cell, index, sample)
 	-- Boisson sur le soigneur à court de mana (comme en vrai : sur les soigneurs seulement)
 	if db.drinkHealers and role == "HEALER" and index % 10 == 2 and not dead then
 		local icon = Z.DrinkIcon(cell)
+		Tip(icon, L["Boisson"])
 		icon.texture:SetTexture("Interface\\Icons\\INV_Drink_18")
 		icon.texture:SetDesaturated(false)
 		icon.texture:SetVertexColor(1, 1, 1)
@@ -226,6 +266,7 @@ local function Fill(cell, index, sample)
 		for point, name in pairs(Z.MyCorners()) do
 			if name ~= "" then
 				local square = Z.CornerSquare(cell, point)
+				Tip(square, name)
 				square.cooldown:Clear()
 				square:Show()
 			end
@@ -238,6 +279,7 @@ local function Fill(cell, index, sample)
 		-- case témoin : toute la rangée réglée, ceux à dissiper d'abord (comme la case d'exemple du placement)
 		for i = 1, sample and Z.DebuffSlots() or 1 do
 			local icon = Z.DebuffIcon(cell, i)
+			Tip(icon, L["Affaiblissement"])
 			icon.texture:SetTexture(textures[(i - 1) % #textures + 1])
 			-- liseré à la couleur du type quand ils sont à dissiper, noir sinon
 			local edge = (dispel and (not sample or i <= Z.DispelCount())) and dispel or { 0, 0, 0 }
@@ -249,7 +291,8 @@ local function Fill(cell, index, sample)
 	end
 	-- Gros défensif (Mur protecteur) sur la case témoin et un joueur sur huit ; contrôle subi (métamorphose) sur
 	-- la case témoin et un joueur sur onze du faux groupe
-	local function Sample(icon, texture)
+	local function Sample(icon, texture, what)
+		Tip(icon, what)
 		icon.texture:SetTexture(texture)
 		icon.texture:SetDesaturated(false)
 		icon.cooldown:Clear()
@@ -258,10 +301,10 @@ local function Fill(cell, index, sample)
 	end
 	if db.showDefensives and not dead and (sample or index % 8 == 4) then
 		local textures = { "Interface\\Icons\\Ability_Warrior_ShieldWall", "Interface\\Icons\\Spell_Holy_DivineIntervention" }
-		for i = 1, sample and Z.DEFENSIVE_COUNT or 1 do Sample(Z.DefensiveIcon(cell, i), textures[(i - 1) % #textures + 1]) end
+		for i = 1, sample and Z.DEFENSIVE_COUNT or 1 do Sample(Z.DefensiveIcon(cell, i), textures[(i - 1) % #textures + 1], L["Gros défensif"]) end
 	end
 	if db.showControls and not dead and (sample or index % 11 == 3) then
-		Sample(Z.ControlIcon(cell), "Interface\\Icons\\Spell_Nature_Polymorph")
+		Sample(Z.ControlIcon(cell), "Interface\\Icons\\Spell_Nature_Polymorph", L["Joueur sous contrôle"])
 	end
 	-- Case témoin : chaque élément allumé que l'on place dans « Placer les éléments de la case », à sa place et à
 	-- sa taille (retour d'essai du 28/11/2026 : ce qu'on y plaçait ne se voyait pas toujours ici)
@@ -270,7 +313,7 @@ local function Fill(cell, index, sample)
 		if db.missingBuffs and not dead then -- mes buffs à reposer : gris à bord rouge, comme sur les vraies cases
 			for i, texture in ipairs({ "Interface\\Icons\\Spell_Holy_WordFortitude", "Interface\\Icons\\Spell_Holy_MagicalSentry" }) do
 				local icon = Z.BuffIcon(cell, i)
-				Sample(icon, texture)
+				Sample(icon, texture) -- (cadre de Lyorune sur les vraies cases : muet, pas d'infobulle du jeu)
 				icon.texture:SetDesaturated(true)
 				icon.border:SetColor(1, 0.2, 0.2, 1)
 			end
