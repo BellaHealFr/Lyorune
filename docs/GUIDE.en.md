@@ -81,7 +81,7 @@ Every player in your group has a frame. The coloured bar is their health: the sh
 | Bar under the health | Their resource, in the game's colour: mana in blue, rage in red, energy in yellow, focus in orange; it follows the druid's form (everyone, by default; "Healers" shows only their mana; height from 2 to 60 pixels and colour adjustable in the Look chapter, fine settings of the Mana bar part; the health always keeps at least 10 pixels of the cell; mana colour: blue, sky blue, purple, teal or white). With "Mana percentage in the bar", the % is written in it, even in combat |
 | Red overlay (it flashes for a few seconds when health changes) | Their health is low |
 | Red border | They are being attacked |
-| Coloured line at the top of the health (if you turn it on) | Their threat: yellow, they build threat on a monster; orange, the monster is about to turn on them; red, the monster is attacking them |
+| Coloured line at the top of the health, with a soft glow | Their threat: yellow, they are about to pull the monster; orange, they have it but are about to lose it; red, they hold it firmly. On at first ("Thin threat bar", Players chapter, Threat part). The glow is steady, never flashing: "Glow intensity" sets it from 0 (off) to 100 %, 50 % at first |
 | Small coloured square in a corner | A spell you placed in that corner (My heals chapter): it drains over time |
 | White border | They are your target |
 | Blue, purple, brown or green outline and light tint | A magic effect, a curse, a disease or a poison that YOU can remove (the name and health stay readable) |
@@ -332,7 +332,7 @@ Every element of the cell has its switch, filed according to what it shows. Noth
 - **Look**: player name, health text, mana bar.
 - **My heals**: your heals over time, the cell corners, your tracked spells, the global cooldown and the channel line, your cooldowns and the group's, your totems.
 - **Debuffs**: dispelling, type picture and sound, icons and their seconds, important debuffs, crowd-controlled player, boss private auras.
-- **Players**: role icon, DPS icon (sword, off at first), druid role from talents (fine setting, on at first), class icon (off at first), raid marker, group leader, big defensives, icon in the middle of the cell (ready check, resurrection, out of sight, summon, very far away), summon and phase, time left and check mark on arrival, who resurrects whom, threat, healers' low mana and drinking, tooltip.
+- **Players**: role icon, DPS icon (sword, off at first), druid role from talents (fine setting, on at first), class icon (off at first), raid marker, group leader, big defensives, icon in the middle of the cell (ready check, resurrection, out of sight, summon, very far away), summon and phase, time left and check mark on arrival, who resurrects whom, threat (border, thin bar on at first and its glow intensity), healers' low mana and drinking, tooltip.
 - **Buffs and assignments**: your buffs on the cells, the missing buffs to cast, my players (healer assignments), buff assignments.
 
 ### Range (Health and range chapter)

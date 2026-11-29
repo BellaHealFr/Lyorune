@@ -1466,10 +1466,17 @@ step("etape 5 : soins sur la duree, coins, mana en %, menace", function()
   -- barre fine de menace : couleur selon le niveau, cachee si le niveau est secret ou le reglage coupe
   Z.db.threatBar = true Z:Refresh() FireEvent("UNIT_THREAT_SITUATION_UPDATE", "player")
   assert(b.threatBar:IsShown(), "barre de menace")
+  -- 39 : halo fixe de la meme couleur, intensite reglable (50 % au depart), cache avec le trait
+  assert(Z.defaults.threatBar == true and Z.defaults.threatGlow == 50 and Z.limits.threatGlow, "39 : defauts de la menace")
+  assert(b.threatGlowDown:IsShown() and b.threatGlowUp:IsShown(), "39 : halo avec le trait")
+  assert(b.threatGlowDown:GetHeight() == 3 * b.threatBar:GetHeight(), "39 : halo plus haut que le trait")
+  Z.db.threatGlow = 0 Z:Refresh() FireEvent("UNIT_THREAT_SITUATION_UPDATE", "player")
+  assert(b.threatBar:IsShown() and not b.threatGlowDown:IsShown() and not b.threatGlowUp:IsShown(), "39 : intensite 0, trait seul")
+  Z.db.threatGlow = 50 Z:Refresh() FireEvent("UNIT_THREAT_SITUATION_UPDATE", "player")
   SECRET = true FireEvent("UNIT_THREAT_SITUATION_UPDATE", "player") SECRET = false
-  assert(not b.threatBar:IsShown(), "menace secrete : rien d'invente")
+  assert(not b.threatBar:IsShown() and not b.threatGlowDown:IsShown(), "menace secrete : rien d'invente")
   Z.db.threatBar = false Z:Refresh() FireEvent("UNIT_THREAT_SITUATION_UPDATE", "player")
-  assert(not b.threatBar:IsShown())
+  assert(not b.threatBar:IsShown() and not b.threatGlowUp:IsShown())
   -- #16 icones de mes soins : cercle, decompte, fondu, charges, combinables
   AURAS["HELPFUL|PLAYER"] = { { name = "Rénovation", icon = 1, auraInstanceID = 41, spellId = 139 } }
   Z.db.hotSwipe, Z.db.hotCountdown, Z.db.hotFade, Z.db.hotCharges = false, true, true, false
@@ -1727,6 +1734,11 @@ step("etape 2 : reprise des anciens reglages", function()
   assert(db.manaBars == "HEALERS", "un choix fait apres la 1.7.0 est respecte")
   LyoruneCharDB.optionChapter = "Clics" FireEvent("ADDON_LOADED", "Lyorune")
   assert(LyoruneCharDB.optionChapter == nil, "dernier chapitre des options plus sauve (1.26.0)")
+  -- 39 (1.59.0) : barre fine de menace allumee une seule fois pour ceux qui l'avaient eteinte
+  db.threatBar, db.lastVersion = false, "1.58.0" FireEvent("ADDON_LOADED", "Lyorune")
+  assert(db.threatBar == true, "39 : barre de menace allumee a la mise a jour")
+  db.threatBar, db.lastVersion = false, "1.59.0" FireEvent("ADDON_LOADED", "Lyorune")
+  assert(db.threatBar == false, "39 : un choix fait apres la 1.59.0 est respecte")
   LyoruneDB, LyoruneCharDB = savedDB, savedChar
   FireEvent("ADDON_LOADED", "Lyorune")
 end)
@@ -2002,7 +2014,7 @@ step("etape 10 : panneau des buffs manquants, assistant de depart", function()
   -- « Passer » : rien ne change
   Z:StartWizard()
   Z:ApplyWizard("HEALER", "SMALL")
-  assert(Z.db.debuffMode == "ALL" and not Z.db.threatBar and not Z.db.autoShrink and Z.db.manaBars == "ALL", "soigneur : reglages d'origine")
+  assert(Z.db.debuffMode == "ALL" and Z.db.threatBar and not Z.db.autoShrink and Z.db.manaBars == "ALL", "soigneur : reglages d'origine")
   w.close:Run("OnClick")
   assert(not w:IsShown() and Z.db.debuffMode == "ALL")
   -- lot 13 : « Passer » apres la page des formes rend la forme et les tailles d'avant

@@ -80,7 +80,7 @@ Chaque joueur de votre groupe a une case. La barre colorée est sa vie : plus el
 | Barre sous la vie | Sa ressource, à la couleur du jeu : mana en bleu, rage en rouge, énergie en jaune, focalisation en orange ; elle suit la forme du druide (pour tous, par défaut ; « Soigneurs » ne montre que leur mana ; hauteur de 2 à 60 pixels et couleur réglables dans le chapitre Apparence, réglages fins de la partie Barre de mana ; la vie garde toujours au moins 10 pixels de la case ; couleur de la mana : bleu, bleu ciel, violet, turquoise ou blanc). Avec « Pourcentage de mana dans la barre », le % s'y écrit, même en combat |
 | Liseré rouge fixe, en combat | Sa vie est basse |
 | Bordure rouge | Il est attaqué |
-| Trait de couleur en haut de la vie (si vous l'allumez) | Sa menace : jaune, il prend de la menace sur un monstre ; orange, le monstre va se tourner vers lui ; rouge, le monstre s'en prend à lui |
+| Trait de couleur en haut de la vie, entouré d'un halo doux | Sa menace : jaune, il va prendre le monstre ; orange, il l'a mais va le perdre ; rouge, il l'a solidement. Allumé au départ (« Barre fine de menace », chapitre Joueurs, partie Menace). Le halo est fixe, sans clignotement : « Intensité de la surbrillance » le règle de 0 (éteint) à 100 %, 50 % au départ |
 | Petit carré de couleur dans un coin | Un sort que vous avez placé dans ce coin (chapitre Mes soins) : il se vide avec le temps |
 | Bordure blanche | C'est votre cible |
 | Contour et léger voile bleu, violet, brun ou vert | Une magie, une malédiction, une maladie ou un poison que VOUS pouvez retirer (le nom et la vie restent lisibles) |
@@ -331,7 +331,7 @@ Chaque élément de la case a son interrupteur, rangé selon ce qu'il montre. Ri
 - **Apparence** : nom du joueur, texte de vie, barre de mana.
 - **Mes soins** : vos soins sur la durée, les coins de la case, vos sorts suivis, la recharge globale et le trait de canalisation, vos recharges et celles du groupe, vos totems.
 - **Affaiblissements** : dissipation, image du type et son, icônes et leurs secondes, affaiblissements importants, joueur sous contrôle, auras privées des boss.
-- **Joueurs** : icône de rôle, icône des DPS (épée, éteinte au départ), rôle du druide d'après ses talents (réglage fin, allumé au départ), icône de classe (éteinte au départ), marqueur de raid, chef de groupe, gros défensifs, icône au centre de la case (appel, résurrection, hors de vue, invocation, très loin), invocation et phase, temps restant et coche à l'arrivée, qui relève qui, menace, mana basse et boisson des soigneurs, infobulle.
+- **Joueurs** : icône de rôle, icône des DPS (épée, éteinte au départ), rôle du druide d'après ses talents (réglage fin, allumé au départ), icône de classe (éteinte au départ), marqueur de raid, chef de groupe, gros défensifs, icône au centre de la case (appel, résurrection, hors de vue, invocation, très loin), invocation et phase, temps restant et coche à l'arrivée, qui relève qui, menace (bordure, barre fine allumée au départ et intensité de sa surbrillance), mana basse et boisson des soigneurs, infobulle.
 - **Buffs et répartition** : vos buffs sur les cases, les buffs manquants à poser, mes joueurs (répartition entre soigneurs), répartition des buffs.
 
 ### La portée (chapitre Vie et portée)

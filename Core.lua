@@ -121,7 +121,8 @@ Z.defaults = {
 	showLockouts = true,       -- affaiblissement qui bloque un de mes sorts (Âme affaiblie, Longanimité, Z.lockouts) : assombri après mes soins
 	lockoutCountdown = true,   -- ses secondes restantes, écrites par le jeu (même en combat)
 	cornerSpells = {},         -- un de mes sorts par coin de case, par classe : cornerSpells.DRUID.TOPLEFT = "Récupération"
-	threatBar = false,         -- barre fine de menace en haut de la vie (jaune, orange, rouge)
+	threatBar = true,          -- barre fine de menace en haut de la vie (jaune, orange, rouge), allumée pour tous (1.59.0)
+	threatGlow = 50,           -- intensité du halo autour de cette barre, en % (0 : éteint ; fixe, sans clignotement)
 	showDebuffs = true, debuffMode = "ALL",
 	debuffCountdown = true,    -- secondes restantes sur les affaiblissements, le contrôle subi et la grande icône
 	auraTooltips = "ALWAYS",  -- infobulle du jeu au survol d'une icône d'aura (Toujours, Hors combat, Non), clic-soin intact (Containers.lua)
@@ -242,7 +243,7 @@ Z.limits = {
 	width = { 50, 180, 2 }, height = { 24, 90, 2 }, spacing = { 0, 12, 1 }, fontSize = { 8, 16, 1 },
 	frameAlpha = { 30, 100, 5 }, brightness = { 40, 100, 5 }, rangeAlpha = { 10, 100, 5 },
 	scale = { 50, 200, 5 }, petSize = { 40, 100, 5 }, gridSize = { 2, 20, 1 }, placement = { -180, 180, 1, size = { 50, 300, 10 } }, -- placement : décalage d'un élément dans chaque sens (jusqu'à la plus grande largeur de case, 1.49.0), et sa taille en % de sa taille d'origine
-	lowHealthAt = { 10, 60, 5 }, healthyFadeAt = { 50, 100, 5 }, powerHeight = { 2, 60, 1 }, privateAuraSize = { 12, 40, 2 }, hotCount = { 1, 6, 1 }, debuffCount = { 2, 5, 1 }, dispelCount = { 1, 3, 1 }, manaThreshold = { 5, 80, 5 }, regenThreshold = { 50, 100, 5 },
+	lowHealthAt = { 10, 60, 5 }, threatGlow = { 0, 100, 25 }, healthyFadeAt = { 50, 100, 5 }, powerHeight = { 2, 60, 1 }, privateAuraSize = { 12, 40, 2 }, hotCount = { 1, 6, 1 }, debuffCount = { 2, 5, 1 }, dispelCount = { 1, 3, 1 }, manaThreshold = { 5, 80, 5 }, regenThreshold = { 50, 100, 5 },
 	buffRenew = { 0, 900, 15 }, buffGroupAt = { 2, 5, 1 },
 }
 
@@ -483,6 +484,8 @@ local function Migrate(db)
 	end
 	-- 1.7.0 : la barre de mana passe à « Tous » par défaut, une seule fois, pour ceux qui gardaient l'ancien défaut
 	if last and last < 10700 and db.manaBars == "HEALERS" then db.manaBars = "ALL" end
+	-- 1.59.0 : la barre fine de menace s'allume pour tous, une seule fois (choix de l'auteur) ; un choix fait ensuite est gardé
+	if last and last < 15900 then db.threatBar = true end
 	-- Visite guidée coupée sur la carte « Placer les cadres » (/reload, déconnexion) : le déplacement des cadres que
 	-- le joueur avait choisi revient, sauf s'il en a pris un autre pendant la carte (Tutorial.lua). Champ hors de
 	-- Z.defaults : jamais partagé, jamais copié dans un profil.

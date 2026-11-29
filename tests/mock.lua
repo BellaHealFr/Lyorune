@@ -154,7 +154,13 @@ function CreateFrame(kind, name, parent)
 	end
 	return o
 end
-function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a, GetRGB = function() return r, g, b end, GetRGBA = function() return r, g, b, a end } end
+function CreateColor(r, g, b, a)
+  local c = { r = r, g = g, b = b, a = a }
+  function c:GetRGB() return self.r, self.g, self.b end
+  function c:GetRGBA() return self.r, self.g, self.b, self.a end
+  function c:SetRGBA(nr, ng, nb, na) self.r, self.g, self.b, self.a = nr, ng, nb, na end
+  return c
+end
 function CopyTable(t) local c = {} for k, v in pairs(t) do c[k] = type(v) == "table" and CopyTable(v) or v end return c end
 PixelUtil = {
 	SetWidth = function(t, w, pixels) t._w, t._pixels = w, pixels end,

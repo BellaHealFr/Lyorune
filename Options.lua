@@ -3012,7 +3012,8 @@ local function Chapters()
 			} },
 			{ "Menace", {
 				{ "check", "showThreat", "Bordure rouge quand il est attaqué" },
-				{ "check", "threatBar", "Barre fine de menace", "Trait de couleur en haut de la barre de vie : jaune quand le joueur prend de la menace sur un monstre, orange quand le monstre va se tourner vers lui, rouge quand le monstre s'en prend à lui.", fine = true },
+				{ "check", "threatBar", "Barre fine de menace", "Trait de couleur en haut de la barre de vie : jaune quand le joueur va prendre le monstre, orange quand il l'a mais va le perdre, rouge quand il l'a solidement.", fine = true },
+				{ "step", "threatGlow", "Intensité de la surbrillance (%)", "Halo doux de la même couleur autour du trait, pour le voir d'un coup d'œil. Fixe, sans clignotement. 0 : pas de halo.", fine = true, dep = { "threatBar", true } },
 			} },
 			{ "Mana des soigneurs", {
 				{ "cycle", "lowManaHealers", "Mana basse des soigneurs", nil, "Une icône de boisson sur la case d'un soigneur dont la mana passe sous ce seuil. Le jeu la calcule lui-même : elle marche en combat, même quand la mana est cachée.", desc = "Une icône de boisson, même en combat." },
