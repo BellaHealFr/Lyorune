@@ -409,11 +409,22 @@ local function UpdatePrediction(b)
 	end
 end
 
+-- Connecté ? Seul un joueur a une connexion : un familier, même en cible ou en focalisation, est dit « hors ligne »
+-- par le jeu (C54), il compte donc toujours comme connecté (mort ou absent, le jeu le dit à part). Réponse secrète :
+-- connecté.
+local function IsConnected(unit)
+	if unit:find("pet", 1, true) then return true end -- pet, partypet1, raidpet3
+	local player = UnitIsPlayer(unit)
+	if issecret(player) or not player then return true end
+	local connected = UnitIsConnected(unit)
+	if issecret(connected) then return true end
+	return connected
+end
+
 -- Mort, fantôme, hors ligne : la case devient grise et affiche l'état
 local function UpdateState(b)
 	local unit = b.unit
-	local connected = UnitIsConnected(unit)
-	if issecret(connected) then connected = true end
+	local connected = IsConnected(unit)
 	local dead = UnitIsDeadOrGhost(unit)
 	if issecret(dead) then dead = false end
 	if b.dead and not dead then Z.ClearResFor(unit) end -- relevé : le nom du soigneur ne sert plus
@@ -556,8 +567,8 @@ local UpdateCenter
 
 local function IsFar(unit)
 	if not db.farHint or not UnitIsVisible then return false end
-	local visible, connected = UnitIsVisible(unit), UnitIsConnected(unit)
-	if issecret(visible) or issecret(connected) or not connected then return false end
+	local visible = UnitIsVisible(unit)
+	if issecret(visible) or not IsConnected(unit) then return false end
 	return not visible
 end
 
@@ -764,13 +775,30 @@ local function UpdateLeader(b)
 	b.leader:SetShown(leader or assist or false)
 end
 
+-- Icônes du jeu pour la résurrection et l'invocation (C45) : l'atlas des cadres de raid quand ce client le connaît
+-- (vérifié par C_Texture.GetAtlasInfo, une seule fois par nom), sinon le fichier du même dessin. L'ancien nom
+-- « Raid-Icon-Summon... » ne dessinait rien sur WoW Forever.
+local REZ_ICON = { "RaidFrame-Icon-Rez", "Interface\\RaidFrame\\Raid-Icon-Rez" }
 -- Invocation en cours : 1 proposée, 2 acceptée, 3 refusée (0 : aucune)
-local SUMMON_ATLAS = { "Raid-Icon-SummonPending", "Raid-Icon-SummonAccepted", "Raid-Icon-SummonDeclined" }
+local SUMMON_ICONS = {
+	{ "RaidFrame-Icon-SummonPending", "Interface\\RaidFrame\\Raid-Icon-SummonPending" },
+	{ "RaidFrame-Icon-SummonAccepted", "Interface\\RaidFrame\\Raid-Icon-SummonAccepted" },
+	{ "RaidFrame-Icon-SummonDeclined", "Interface\\RaidFrame\\Raid-Icon-SummonDeclined" },
+}
+local atlasKnown = {}
 
-local function SummonAtlas(unit)
+local function SetGameIcon(tex, icon)
+	local atlas = icon[1]
+	if atlasKnown[atlas] == nil then
+		atlasKnown[atlas] = (C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)) and true or false
+	end
+	if atlasKnown[atlas] then tex:SetAtlas(atlas) else tex:SetTexture(icon[2]) end
+end
+
+local function SummonIcon(unit)
 	local status = SummonStatus and SummonStatus(unit)
 	if issecret(status) then return nil end
-	return SUMMON_ATLAS[status or 0]
+	return SUMMON_ICONS[status or 0]
 end
 
 -- Dans une autre phase : à côté de moi en apparence, mais hors d'atteinte. Seulement pour un joueur connecté.
@@ -792,19 +820,21 @@ function UpdateCenter(b)
 	local unit = b.unit
 	local ready = b.readyCheck and GetReadyCheckStatus(unit)
 	local res = UnitHasIncomingResurrection(unit)
-	local summon = db.showSummonPhase and SummonAtlas(unit)
+	if issecret(res) or not res then res = Z.ResComing and Z.ResComing(unit) end -- ma résurrection en cours (Comm.lua)
+	local summon = db.showSummonPhase and SummonIcon(unit)
+	b.center:SetTexCoord(0, 1, 0, 1) -- un atlas posé avant laisse son découpage : une image entière ensuite
 	if ready == "ready" then
 		b.center:SetTexture(READY_CHECK_READY_TEXTURE)
 	elseif ready == "notready" then
 		b.center:SetTexture(READY_CHECK_NOT_READY_TEXTURE)
 	elseif ready == "waiting" then
 		b.center:SetTexture(READY_CHECK_WAITING_TEXTURE)
-	elseif not issecret(res) and res then
-		b.center:SetTexture("Interface\\RaidFrame\\Raid-Icon-Rez")
+	elseif res then
+		SetGameIcon(b.center, REZ_ICON)
 	elseif b.losUntil and GetTime() < b.losUntil then
 		b.center:SetTexture(LOS_ICON)
 	elseif summon then
-		b.center:SetAtlas(summon)
+		SetGameIcon(b.center, summon)
 	elseif db.showSummonPhase and InOtherPhase(unit) then
 		b.center:SetTexture("Interface\\TargetingFrame\\UI-PhasingIcon")
 	elseif b.far then
@@ -2659,7 +2689,8 @@ function Z:CreateFrames()
 	Z:On("UNIT_TARGET", RefreshExtra("targettarget"))
 	Z:On("RAID_TARGET_UPDATE", ForVisible(UpdateMarker))
 	Z:On("INCOMING_SUMMON_CHANGED", ForVisible(UpdateCenter))
-	Z.RefreshResBy = ForVisible(UpdateState) -- qui relève qui : une résurrection annoncée ou finie (Comm.lua)
+	-- qui relève qui : une résurrection annoncée ou finie (Comm.lua), nom sur la case et icône au centre
+	Z.RefreshResBy = ForVisible(function(b) UpdateState(b) UpdateCenter(b) end)
 	-- Entrée et sortie de combat : les buffs manquants ne se lisent que hors combat
 	Z:On("PLAYER_REGEN_ENABLED", ForVisible(Z.QueueAuras))
 	Z:On("PLAYER_REGEN_DISABLED", ForVisible(Z.QueueAuras))

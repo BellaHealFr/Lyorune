@@ -38,7 +38,7 @@ local newerVotes = {}         -- version plus récente annoncée -> joueurs qui 
 local members = {}            -- joueurs du groupe qui ont Lyorune : clé du nom -> { name, version }
 local traffic, trafficSize = {}, 0 -- débit de chaque expéditeur
 local rezzers, rezzerCount = {}, 0 -- clé du nom du mort -> { by = soigneur (nom court), from = clé du soigneur, ends, done }
-local myRes                   -- ma résurrection en cours : { guid, key }
+local myRes                   -- ma résurrection en cours : { guid } (identifiant du sort lancé)
 local newerSeen, lastAnnounce, lastReply = false, -60, -REPLY_DELAY
 local prompt
 
@@ -184,13 +184,29 @@ local function ExpireLater(delay)
 	C_Timer.After(delay + 0.1, RefreshCells)
 end
 
--- Le nom (court) du soigneur qui relève ce joueur, ou nil
-function Z.ResBy(unit)
-	if not (Z.db.syncEnabled and Z.db.resSync) or rezzerCount == 0 then return nil end
+-- La résurrection notée pour ce joueur, encore valable, ou nil
+local function EntryFor(unit)
+	if rezzerCount == 0 then return nil end
 	local name = GetUnitName(unit, true)
 	if not name or issecret(name) then return nil end
 	local entry = rezzers[Key(name)]
-	if entry and GetTime() < entry.ends then return entry.by end
+	if entry and GetTime() < entry.ends then return entry end
+end
+
+-- Le nom (court) du soigneur qui relève ce joueur, ou nil
+function Z.ResBy(unit)
+	if not (Z.db.syncEnabled and Z.db.resSync) then return nil end
+	local entry = EntryFor(unit)
+	return entry and entry.by
+end
+
+-- Une résurrection est-elle en train d'être lancée sur ce joueur (icône du centre, C45) ? La mienne toujours :
+-- sur WoW Forever, UnitHasIncomingResurrection reste faux pendant le sort. Celles des autres soigneurs seulement
+-- avec la synchronisation. Finie (le joueur décide d'accepter) : plus d'icône, le nom du soigneur reste.
+function Z.ResComing(unit)
+	local entry = EntryFor(unit)
+	if not entry or entry.done then return false end
+	return entry.from == Key(UnitName("player")) or (Z.db.syncEnabled and Z.db.resSync) or false
 end
 
 -- Le joueur est debout : son entrée ne sert plus (s'il retombe, l'ancien nom ne doit pas revenir)
@@ -203,8 +219,8 @@ function Z.ClearResFor(unit)
 end
 
 -- Les résurrections en cours d'un soigneur : arrêtées (« - ») ou réussies (« + »). Une résurrection réussie
--- reste affichée pendant que le joueur relevé décide d'accepter.
-local function EndRes(from, success)
+-- reste affichée pendant que le joueur relevé décide d'accepter. quiet : les cases seront relues juste après.
+local function EndRes(from, success, quiet)
 	local now = GetTime()
 	for key, entry in pairs(rezzers) do
 		if entry.from == from and not entry.done then
@@ -216,11 +232,11 @@ local function EndRes(from, success)
 		end
 	end
 	if success then ExpireLater(RES_DONE) end
-	RefreshCells()
+	if not quiet then RefreshCells() end
 end
 
 local function StartRes(target, from, by)
-	EndRes(from, false) -- un soigneur relève un seul joueur à la fois
+	EndRes(from, false, true) -- un soigneur relève un seul joueur à la fois
 	local key = Key(target)
 	if not rezzers[key] and rezzerCount >= MAX_ENTRIES then
 		-- liste pleine : les entrées périmées partent d'abord (un mort qui a quitté le groupe ne se relève
@@ -239,29 +255,41 @@ local function StartRes(target, from, by)
 	RefreshCells()
 end
 
+local function Announce() return Z.db.syncEnabled and Z.db.resSync end
+
+-- Le nom du mort tel que le groupe le connaît : l'annonce du jeu dit « Prénom Nom » sur WoW Forever, la case
+-- retrouvée par ce nom (BuffMemory.lua) donne le nom de son joueur, comme sur la case et chez les autres soigneurs
+local function TargetName(target)
+	local unit = Z.UnitNamed and Z.UnitNamed(target)
+	local name = unit and unit ~= "player" and GetUnitName(unit, true)
+	if name and not issecret(name) then return name end
+	return target
+end
+
 local resWatch = CreateFrame("Frame")
 local function OnResEvent(event, a, b, c)
 	if event == "UNIT_SPELLCAST_SENT" then -- a : cible, b : identifiant du sort lancé, c : sort
 		if issecret(c) or not c or issecret(a) or not a or a == "" or issecret(b) or not b then return end
 		local spell = C_Spell.GetSpellName(c)
 		if not spell or not (Z.resNames and Z.resNames[spell]) then return end
-		local me = UnitName("player")
+		local me, target = UnitName("player"), TargetName(a)
 		myRes = { guid = b }
-		StartRes(a, Key(me), Short(me))
-		SendGroup("R:" .. Full(a))
+		StartRes(target, Key(me), Short(me))
+		if Announce() then SendGroup("R:" .. Key(target)) end -- sans espace (royaume composé) : refusé sinon
 	elseif myRes and not issecret(a) and a == myRes.guid then -- a : identifiant du sort qui s'arrête ou réussit
 		local success = event == "UNIT_SPELLCAST_SUCCEEDED"
 		myRes = nil
 		EndRes(Key(UnitName("player")), success)
-		SendGroup(success and "R:+" or "R:-")
+		if Announce() then SendGroup(success and "R:+" or "R:-") end
 	end
 end
 resWatch:SetScript("OnEvent", function(_, event, _, a, b, c) Z:Try("qui relève qui", OnResEvent, event, a, b, c) end)
 
--- N'écoute mes sorts que si l'option est active
+-- N'écoute mes sorts que si l'une des deux options en a besoin : qui relève qui, ou l'icône au centre de la case
+-- (mes propres résurrections, que le jeu ne signale pas sur WoW Forever)
 function Z:RefreshComm()
 	resWatch:UnregisterAllEvents()
-	if Z.db.syncEnabled and Z.db.resSync then
+	if Announce() or Z.db.showCenter then
 		for _, event in ipairs({ "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED" }) do
 			pcall(resWatch.RegisterUnitEvent, resWatch, event, "player")
 		end

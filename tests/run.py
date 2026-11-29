@@ -1178,8 +1178,13 @@ step("etape 3 : auras privees, absorption de soins, invocation, phase, infobulle
   b.center.SetAtlas = function(_, a) atlas = a end
   b.center.SetTexture = function(_, t) texture = t end
   b.readyCheck = false
+  -- C45 : sans l'atlas, le fichier du jeu ; avec, l'atlas des cadres de raid (nom moderne)
   SUMMON = 1 FireEvent("INCOMING_SUMMON_CHANGED", "player")
-  assert(atlas == "Raid-Icon-SummonPending" and b.center:IsShown(), "invocation proposee")
+  assert(atlas == nil and texture and texture:find("Raid-Icon-SummonPending", 1, true) and b.center:IsShown(), "invocation proposee : fichier")
+  C_Texture = { GetAtlasInfo = function(name) return name:find("^RaidFrame%-Icon%-") and {} or nil end }
+  SUMMON = 3 FireEvent("INCOMING_SUMMON_CHANGED", "player")
+  assert(atlas == "RaidFrame-Icon-SummonDeclined" and b.center:IsShown(), "invocation refusee : atlas")
+  C_Texture = nil
   SUMMON = 0 PHASE = 2 FireEvent("UNIT_PHASE", "player")
   assert(texture and texture:find("PhasingIcon"), "autre phase")
   Z.db.showSummonPhase = false Z:Refresh() assert(not b.center:IsShown(), "interrupteur invocation et phase")
@@ -2059,6 +2064,19 @@ step("etape 11 : synchronisation entre joueurs", function()
   FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "guid1", 2006)
   assert(ADDON_SENT[#ADDON_SENT].text == "R:-" and b.text:GetText() == "Mort", "arret non annonce")
   FireEvent("UNIT_SPELLCAST_SENT", "player", "Anduin", "guid2", 2061) assert(ADDON_SENT[#ADDON_SENT].text == "R:-", "un soin annonce comme resurrection")
+  -- C45 : ma resurrection en cours allume l'icone du jeu au centre, meme sans synchronisation, et rien n'est envoye
+  local rezTex, ready = nil, b.readyCheck b.readyCheck = false b.center.SetTexture = function(_, t) rezTex = t end
+  Z.db.syncEnabled = false Z:RefreshAlerts() n = #ADDON_SENT
+  FireEvent("UNIT_SPELLCAST_SENT", "player", "Anduin", "guid3", 2006)
+  assert(b.center:IsShown() and rezTex and rezTex:find("Raid-Icon-Rez", 1, true), "ma resurrection sans icone")
+  assert(#ADDON_SENT == n and b.text:GetText() == "Mort", "synchronisation coupee mais resurrection annoncee")
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid3", 2006)
+  assert(not b.center:IsShown(), "icone de resurrection restee apres le sort")
+  FireEvent("UNIT_SPELLCAST_SENT", "player", "Anduin", "guid4", 2006)
+  Z.db.showCenter = false Z:Refresh() assert(not b.center:IsShown(), "interrupteur de l'icone au centre")
+  Z.db.showCenter = true FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "guid4", 2006)
+  assert(not b.center:IsShown(), "icone de resurrection restee apres l'arret")
+  Z.db.syncEnabled = true Z:RefreshAlerts() b.center.SetTexture, b.readyCheck = nil, ready
   FireEvent("UNIT_SPELLCAST_SENT", "player", MakeSecret(), MakeSecret(), 2006)
   FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", MakeSecret(), 2006)
   -- debit : un expediteur trop bavard est ignore un moment
@@ -10641,6 +10659,10 @@ step("C26 : familiers en colonne a part, en face de leur maitre, plus petits ; c
   raidPet:SetAttribute("unit", "raidpet3") raidPet:Show()
   assert(raidPet.isPet and not raidPet.owner and raidPet.name:GetText() == "Joueur-raid3", "nom du maitre en raid")
   assert(pet.name:GetText() == "Joueur-partypet1", "en groupe, en face du maitre : son propre nom")
+  -- C54 : le jeu dit un familier « hors ligne » ; jamais « Deco » sur sa case (mort ou absent : dit a part)
+  OFFLINE = true Z.cellUpdates.all(raidPet) Z.cellUpdates.all(pet)
+  assert(raidPet.status == nil and pet.status == nil, "familier montre deconnecte")
+  OFFLINE = nil Z.cellUpdates.all(raidPet) Z.cellUpdates.all(pet)
   Z.db.color = "CLASS" Z.cellUpdates.all(raidPet)
   local r, g = Z.ClassColor("PRIEST")
   local c = raidPet.hp._barColor
