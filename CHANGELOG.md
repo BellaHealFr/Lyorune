@@ -6,6 +6,16 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.56.1] - 2026-11-29
+
+### Corrigé
+
+- Icônes de résurrection et d'invocation : les images du jeu s'affichent enfin sur les cases (elles ne dessinaient rien sur WoW Forever), et votre propre résurrection en cours se voit sur la case du mort, même sans synchronisation.
+- Un familier n'est plus jamais affiché « Déco ».
+- Appel : la coche, la croix et le sablier s'affichent de nouveau au centre des cases (un « ? » rouge les remplaçait).
+- Case témoin et « Placer les éléments » : l'icône centrale montre tour à tour l'appel, la résurrection et l'invocation.
+- « Placer les éléments » : un élément décoché reste en transparence, il ne semble plus revenir à l'ouverture de la fenêtre.
+
 ## [1.56.0] - 2026-11-29
 
 ### Amélioré
@@ -1051,6 +1061,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.56.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.56.0...v1.56.1
 [1.56.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.3...v1.56.0
 [1.55.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.2...v1.55.3
 [1.55.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.1...v1.55.2

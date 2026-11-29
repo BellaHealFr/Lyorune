@@ -8,6 +8,20 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.56.1", date = "2026-11-29",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Icônes de résurrection et d'invocation : les images du jeu s'affichent enfin sur les cases (elles ne dessinaient rien sur WoW Forever), et votre propre résurrection en cours se voit sur la case du mort, même sans synchronisation.",
+			"Un familier n'est plus jamais affiché « Déco ».",
+			"Appel : la coche, la croix et le sablier s'affichent de nouveau au centre des cases (un « ? » rouge les remplaçait).",
+			"Case témoin et « Placer les éléments » : l'icône centrale montre tour à tour l'appel, la résurrection et l'invocation.",
+			"« Placer les éléments » : un élément décoché reste en transparence, il ne semble plus revenir à l'ouverture de la fenêtre.",
+		},
+	},
+	{
 		version = "1.56.0", date = "2026-11-29",
 		added = {
 		},

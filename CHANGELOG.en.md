@@ -6,6 +6,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.56.1] - 2026-11-29
+
+### Fixed
+
+- Resurrection and summon icons: the game's own images now show on the cells (they drew nothing on WoW Forever), and your own resurrection in progress shows on the dead player's cell, even without sync.
+- A pet is never shown as "Offline" any more.
+- Ready check: the check mark, cross and hourglass show again in the middle of the cells (a red "?" replaced them).
+- Preview cell and "Place the elements": the center icon shows the ready check, resurrection and summon in turn.
+- "Place the elements": an unchecked element stays faded, it no longer seems to come back when the window opens.
+
 ## [1.56.0] - 2026-11-29
 
 ### Improved
@@ -1051,6 +1061,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.56.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.56.0...v1.56.1
 [1.56.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.3...v1.56.0
 [1.55.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.2...v1.55.3
 [1.55.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.55.1...v1.55.2
