@@ -1331,7 +1331,14 @@ une petite infobulle du jeu dit ce que l'aura fait au joueur. Allumée par défa
     dissipation dit quel affaiblissement dissiper ; le grand affaiblissement montre son infobulle sur sa seule
     icône, jamais sur toute la case ; infobulle placée au-dessus de l'icône, sans couvrir la case ni l'infobulle
     de la case ; survol d'essai sur la case témoin des options ;
-  - si l'essai montre que les touches au survol se perdent : « Hors combat » par défaut, ou abandon motivé ;
+  - clic-soin : le clic traverse l'icône (clic coupé sur l'icône) et part sur la case ;
+  - touches au survol solides, sans dépendre de la propagation du jeu : `_onleave` de la case ne retire les
+    touches que si la case n'est plus sous la souris (`IsUnderMouse`) ; une seule case garde les touches ; un
+    pilote d'état sur `@mouseover` retire celles d'une case quittée depuis une icône du bord ;
+  - macros de Lyorune en `@mouseover` (rez au clic, objets) : vérifiées sur une icône ; sinon elles visent la
+    case par son attribut `unit` ;
+  - `/lyorune diag` dit si le jeu accepte la propagation ; s'il la refuse et qu'un essai montre une touche perdue,
+    « Toujours » passe à « Hors combat » avec une ligne d'explication : jamais un clic-soin cassé en silence ;
   - tests hors jeu (réglage, icônes réglées, case jamais bloquée), tutoriel, visite (une phrase sur une carte
     existante), Notes, README, description du dépôt.
 
