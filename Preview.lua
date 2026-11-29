@@ -22,9 +22,8 @@ local DISPEL_KINDS = { "Magic", "Curse", "Poison" } -- les mêmes types, pour l'
 -- Infobulle d'essai sur les icônes des fausses cases (étape 38, réglage « auraTooltips ») : le réglage se voit tout
 -- de suite, dans le mode test et sur la case témoin. Petite, comme celle que le jeu ouvre sur les vraies icônes :
 -- un cadre d'infobulle propre à Lyorune, réduit (jamais l'infobulle du jeu retouchée). Le clic reste à la case,
--- le mouvement de la souris lui est rendu. what : numéro d'un sort, ou nom déjà traduit ; nil : pas d'infobulle
--- (grande icône : sur une vraie case, son bouton couvre toute la case, il reste muet). harmful : un affaiblissement
--- (les autres icônes n'ont l'infobulle qu'avec « Toutes », réglage « auraTooltipsWhich », comme sur les vraies cases).
+-- le mouvement de la souris lui est rendu. what : numéro d'un sort, ou nom déjà traduit ; nil : pas d'infobulle.
+-- harmful : un affaiblissement (les autres icônes n'ont l'infobulle qu'avec « Toutes », réglage « auraTooltipsWhich », comme sur les vraies cases).
 local TIP_SCALE = 0.8
 local tip
 local function TipEnter(icon)
@@ -311,7 +310,7 @@ local function Fill(cell, index, sample)
 	-- Case témoin : chaque élément allumé que l'on place dans « Placer les éléments de la case », à sa place et à
 	-- sa taille (retour d'essai du 28/11/2026 : ce qu'on y plaçait ne se voyait pas toujours ici)
 	if sample then
-		if db.bossDebuffs and not dead then Sample(Z.BigIcon(cell), "Interface\\Icons\\Spell_Shadow_ShadowWordPain") end
+		if db.bossDebuffs and not dead then Sample(Z.BigIcon(cell), "Interface\\Icons\\Spell_Shadow_ShadowWordPain", L["Affaiblissement"], true) end
 		if db.missingBuffs and not dead then -- mes buffs à reposer : gris à bord rouge, comme sur les vraies cases
 			for i, texture in ipairs({ "Interface\\Icons\\Spell_Holy_WordFortitude", "Interface\\Icons\\Spell_Holy_MagicalSentry" }) do
 				local icon = Z.BuffIcon(cell, i)

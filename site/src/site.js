@@ -96,7 +96,7 @@
   };
   // Le premier groupe reprend les joueurs des captures de Lyorune ; les autres noms sont inventés
   var JOUEURS = [
-    ['Bella', 'DRUID', 'HEALER'], ['Yops', 'WARRIOR', 'TANK'], ['Traqueuse', 'HUNTER', 'DAMAGER'], ['Orion', 'WARLOCK', 'DAMAGER'], ['Azuriel', 'SHAMAN', 'HEALER'],
+    ['Bella', 'DRUID', 'HEALER'], ['Yops', 'WARRIOR', 'TANK'], ['Traqueuse', 'HUNTER', 'DAMAGER'], ['Orion', 'WARLOCK', 'DAMAGER'], ['Azuriel', 'SHAMAN', 'DAMAGER'],
     ['Sylvane', 'PRIEST', 'HEALER'], ['Grimdor', 'PALADIN', 'TANK'], ['Elandra', 'MAGE', 'DAMAGER'], ['Vorik', 'ROGUE', 'DAMAGER'], ['Maëlis', 'HUNTER', 'DAMAGER'],
     ['Torvald', 'WARRIOR', 'DAMAGER'], ['Isendre', 'PALADIN', 'HEALER'], ['Kazrak', 'SHAMAN', 'DAMAGER'], ['Lunelle', 'MAGE', 'DAMAGER'], ['Fendrin', 'DRUID', 'DAMAGER'],
     ['Oriane', 'PRIEST', 'DAMAGER'], ['Brumeval', 'WARLOCK', 'DAMAGER'], ['Séraphe', 'PRIEST', 'HEALER'], ['Talrik', 'ROGUE', 'DAMAGER'], ['Nyssa', 'HUNTER', 'DAMAGER'],
@@ -158,7 +158,7 @@
     s.setProperty('--couleur-bouclier', rgba(th.absorb));
     s.setProperty('--relief-haut', String(th.shade[1] || 0));
     s.setProperty('--relief-bas', String(th.shade[0] || 0));
-    s.setProperty('--echelle', String(r.taille / 100 * this.base));
+    this.ajuster();
     s.setProperty('--alpha', String(r.alpha / 100));
     this.racine.className = this.racine.className.replace(/\s*(texture-\w+|contour|haut-contraste)/g, '') +
       ' texture-' + th.texture + (th.outline ? ' contour' : '') + (r.contraste ? ' haut-contraste' : '');
@@ -176,13 +176,30 @@
         var titre = document.createElement('div');
         titre.className = 'colonne-titre';
         titre.setAttribute('aria-hidden', 'true');
-        titre.textContent = r.rangement === 'GROUP' ? format(T.groupe, { n: c / 5 + 1 }) : '';
         colonne.appendChild(titre);
       }
       liste.slice(c, c + 5).forEach(function (j) { colonne.appendChild(self.creerCase(j)); });
       this.racine.appendChild(colonne);
     }
+    this.ajuster();
     this.compter();
+  };
+
+  // Comme en jeu, les groupes restent côte à côte : la démo réduit ses cases pour tenir dans la largeur
+  // (téléphone compris). Trop petites pour du texte, elles ne gardent que la couleur.
+  Groupe.prototype.ajuster = function () {
+    var e = this.reglages.taille / 100 * this.base, serre = false;
+    if (this.interactif && this.racine.clientWidth) {
+      var n = Math.ceil(this.actifs().length / 5);
+      e = Math.max(0.35, Math.min(e, (this.racine.clientWidth - 4 * n) / (96 * n - 10)));
+      serre = e < 0.6;
+    }
+    this.racine.style.setProperty('--echelle', String(e));
+    this.racine.classList.toggle('serre', serre);
+    var r = this.reglages;
+    this.racine.querySelectorAll('.colonne-titre').forEach(function (t, i) {
+      t.textContent = r.rangement !== 'GROUP' ? '' : serre ? String(i + 1) : format(T.groupe, { n: i + 1 });
+    });
   };
 
   Groupe.prototype.creerCase = function (j) {
@@ -420,6 +437,11 @@
     lireReglages(); // un navigateur peut avoir gardé les choix d'avant un rechargement
     if (CALME) { demo.pause = true; boutonPause.textContent = T.reprendre; }
     demo.lancer(650);
+    var attente = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(attente);
+      attente = setTimeout(function () { demo.ajuster(); }, 150);
+    });
 
     // « Voir dans la démo » d'un profil : ses réglages appliqués à la démo
     document.querySelectorAll('[data-essayer]').forEach(function (lien) {

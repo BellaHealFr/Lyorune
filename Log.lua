@@ -249,6 +249,9 @@ function Z:Diagnose()
 		Z:Print(accepted and L["infobulles des icônes : acceptées par le jeu, le clic et les touches au survol passent à la case."]
 			or accepted == false and L["infobulles des icônes : refusées par le jeu, les icônes restent muettes (clic-soin et touches au survol intacts)."]
 			or L["infobulles des icônes : aucune icône encore posée sur une case."])
+		if Z.auraTipRefused then
+			Z:Print(L["infobulle de la grande icône : refusée par le jeu, la grande icône reste muette."])
+		end
 	end
 	Z:Print(Z.L["%d erreur(s) dans le journal (/lyorune erreurs)."]:format(Z.ErrorCount()))
 end

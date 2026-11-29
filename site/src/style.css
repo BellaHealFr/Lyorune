@@ -122,11 +122,12 @@ input[type=radio], input[type=checkbox] { accent-color: var(--or); }
 .compteur { margin: 16px 0 0; text-align: right; color: var(--doux); font-size: 15px; }
 
 /* Cases de soin : couleurs posées par la démo (thème lu dans Themes.lua) */
-.demo-groupe { justify-content: center; }
-.demo-groupe, .mini-groupe { display: flex; gap: calc(10px * var(--echelle, 1)); align-items: flex-start; flex-wrap: wrap; }
+.demo-groupe { justify-content: safe center; flex-wrap: nowrap; }
+.demo-groupe, .mini-groupe { display: flex; gap: calc(10px * var(--echelle, 1)); align-items: flex-start; }
 .mini-groupe { --echelle: 1.05; flex-direction: column; }
 .colonne { display: grid; gap: calc(var(--espace, 3px) * var(--echelle, 1)); }
-.colonne-titre { font: 12px "Alegreya Sans", sans-serif; color: var(--doux); text-align: center; }
+.colonne-titre { font: 12px "Alegreya Sans", sans-serif; color: var(--doux); text-align: center; white-space: nowrap; }
+.serre .case .nom, .serre .case .chiffre, .serre .case .role { display: none; }
 .case {
   position: relative; width: calc(86px * var(--echelle, 1)); height: calc(42px * var(--echelle, 1));
   padding: 0; border: var(--bord-taille, 1px) solid var(--bord, #000); background: var(--fond, #121217);
@@ -374,7 +375,7 @@ footer .visites small { display: block; font-size: 13px; }
   .phares .infobulle:nth-child(even) { margin-top: 0; }
   .couronne { width: 150px; }
   section { padding: 44px 0; }
-  .demo-scene { padding: 14px; }
+  .demo-scene { padding: 14px; min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
