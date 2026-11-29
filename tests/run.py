@@ -12931,6 +12931,7 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
       "infobulle de la grande icone refusee : case cassee")
     refuseTip = false
     Z.db.auraTooltips = "ALWAYS" Z:Refresh()
+    assert(c.slots.bossTip and Z.auraTipRefused == nil, "infobulle de la grande icone acceptee : refus encore dit")
     -- 2. Hors combat : boutons refaits (le jeu les protege apres leur creation), infobulle cachee en combat
     count = #buttons
     Z.db.auraTooltips = "OOC" Z:Refresh()
@@ -12968,6 +12969,15 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
     icon:Run("OnEnter")
     assert(LyoruneIconTooltip, "infobulle d'essai absente")
     icon:Run("OnLeave")
+    -- Hors combat : pas d'infobulle d'essai en combat (comme les vraies icones)
+    local fight = InCombatLockdown
+    Z.db.auraTooltips = "OOC"
+    InCombatLockdown = function() return true end
+    LyoruneIconTooltip:Hide()
+    icon:Run("OnEnter")
+    InCombatLockdown = fight
+    assert(not LyoruneIconTooltip:IsShown(), "Hors combat : infobulle d'essai ouverte en combat")
+    Z.db.auraTooltips = "ALWAYS"
     Z.SampleTip(icon, nil)
     assert(icon.motion == false, "sans texte : pas d'infobulle")
     Z.db.auraTooltipsWhich = "DEBUFFS"

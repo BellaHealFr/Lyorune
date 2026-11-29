@@ -308,7 +308,7 @@ local function Hover(button, harmful)
 	local mode = Z.db.auraTooltips
 	if mode ~= "ALWAYS" and mode ~= "OOC" then return end
 	if not harmful and Z.db.auraTooltipsWhich ~= "ALL" then return end
-	local propagate = type(button) == "table" and button.SetPropagateMouseMotion
+	local propagate = button.SetPropagateMouseMotion
 	local accepted = propagate and pcall(propagate, button, true)
 	-- un refus sans erreur (action bloquée) se voit à la relecture : la propagation n'est pas allumée
 	local read = accepted and button.GetPropagateMouseMotion
@@ -320,7 +320,7 @@ local function Hover(button, harmful)
 		Z.auraPropagation = false
 		return
 	end
-	Z.auraPropagation = true
+	Z.auraPropagation = Z.auraPropagation ~= false -- un refus déjà vu reste dit (/lyorune diag)
 	Call(button, "SetMouseMotionEnabled", true)
 	Call(button, "SetHideTooltipInCombat", mode == "OOC")
 end
@@ -393,10 +393,15 @@ local function PlaceCorner(b, button, point)
 	Call(button, "SetPoint", point, b.boxes.slots, point, sign[1] * 2, sign[2] * 2)
 end
 
+-- Place de la grande image dans la case : la même pour la grande icône (PlaceBig) et son infobulle (PlaceTip)
+local function BigHome(b)
+	local dx, dy = Z.Offset("big")
+	return (b.rows or Z.AuraRows()).homes.big, dx, dy
+end
+
 local function PlaceBig(b, button)
 	local db = Z.db
-	local dx, dy = Z.Offset("big")
-	local home = (b.rows or Z.AuraRows()).homes.big
+	local home, dx, dy = BigHome(b)
 	local big = home.w
 	Call(button, "SetAllPoints", b.boxes.slots)
 	Call(button.Face, "SetSize", big, big)
@@ -413,8 +418,7 @@ end
 -- Infobulle de la grande icône (étape 38) : un bouton sans image exactement sur la grande image (même place que
 -- Face dans PlaceBig), jamais sur toute la case
 local function PlaceTip(b, button)
-	local dx, dy = Z.Offset("big")
-	local home = (b.rows or Z.AuraRows()).homes.big
+	local home, dx, dy = BigHome(b)
 	Call(button, "SetSize", home.w, home.w)
 	Call(button, "ClearAllPoints")
 	Call(button, "SetPoint", "LEFT", b.boxes.slots, "LEFT", home.x + dx, home.y + dy)
@@ -898,7 +902,9 @@ local function Build(b, plan)
 		})
 		if not ok then error("AddAuraGroup " .. entry.key .. " : " .. tostring(err)) end
 	end
+	local tips, tipRefused = false, nil -- infobulle de la grande icône : réponse du jeu à cette construction
 	for _, entry in ipairs(plan.slots) do
+		tips = tips or entry.dress == "tip"
 		local dress = Dresser(b, entry)
 		local box = boxes.slots
 		local ok, button = pcall(box.AddAuraSlot, box, entry.key, entry.filter, {
@@ -908,13 +914,14 @@ local function Build(b, plan)
 		})
 		-- infobulle de la grande icône refusée (deux places sur la même aura) : la case se fait sans elle
 		if not ok and entry.dress == "tip" then
-			Z.auraTipRefused = true
+			tipRefused = true
 		elseif not ok then
 			error("AddAuraSlot " .. entry.key .. " : " .. tostring(button))
 		else
 			b.slots[entry.key] = button
 		end
 	end
+	if tips then Z.auraTipRefused = tipRefused end
 	-- 4. en dernier : le jeu se met à suivre les auras
 	EachBox(b, "SetEnabled", true)
 	Visibility(b)

@@ -27,7 +27,7 @@ local DISPEL_KINDS = { "Magic", "Curse", "Poison" } -- les mêmes types, pour l'
 local TIP_SCALE = 0.8
 local tip
 local function TipEnter(icon)
-	if not icon.zTip then return end
+	if not icon.zTip or (Z.db.auraTooltips == "OOC" and InCombatLockdown()) then return end
 	if not tip then
 		tip = CreateFrame("GameTooltip", "LyoruneIconTooltip", UIParent, "GameTooltipTemplate")
 		tip:SetScale(TIP_SCALE)
@@ -46,8 +46,8 @@ local function Tip(icon, what, harmful)
 		icon:SetScript("OnEnter", TipEnter)
 		icon:SetScript("OnLeave", TipLeave)
 		if icon.SetPropagateMouseMotion then pcall(icon.SetPropagateMouseMotion, icon, true) end
+		icon:SetMouseClickEnabled(false)
 	end
-	icon:SetMouseClickEnabled(false)
 	local db = Z.db
 	icon:SetMouseMotionEnabled(what ~= nil and db.auraTooltips ~= "NO" and (harmful or db.auraTooltipsWhich == "ALL"))
 end
