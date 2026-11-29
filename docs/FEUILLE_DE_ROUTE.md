@@ -74,7 +74,7 @@ d'un autre addon ; le guide des joueurs et la traduction anglaise suivent chaque
 | 35 | à fixer | Échange de builds de talents entre soigneurs, avec vote pour les meilleurs | À faire (recherche d'abord) |
 | 36 | 1.53.0 à 1.56.0 | Soins vivants : barres fluides, mon soin en direct pendant l'incantation, soins sur la durée sur la barre | 36 a à 36 c publiées (v1.53.0 à v1.55.0), 36 d à faire |
 | 37 | à fixer | Relevés vivants : rez en cours, rez reçu avec le temps qu'il reste pour accepter, coche à l'arrivée ; invocation proposée, acceptée ou refusée avec son temps ; images du jeu | **Prioritaire** (décidé le 29/11/2026) : correctif C45 d'abord (icônes d'invocation, mes rez en cours), puis l'étape |
-| 38 | à fixer | Infobulles des icônes : au survol d'une icône d'aura sur une case, l'infobulle du jeu dit ce que fait le sort (affaiblissement, soin, buff) ; allumée par défaut, avec son interrupteur | **Prioritaire, avant l'étape 37** (demande de l'auteur, 29/11/2026) : recherche faite, essai de la souris en jeu avant le code |
+| 38 | 1.57.0 | Infobulles des icônes : au survol d'une icône d'aura sur une case, l'infobulle du jeu dit ce que fait l'aura ; affaiblissements seulement par défaut, ou toutes | Publiée (v1.57.0) |
 
 États possibles : **À faire**, **En cours**, **Prête, à publier**, **Publiée (vX.Y.Z)**, **Abandonnée** (avec la raison).
 
@@ -1339,7 +1339,8 @@ une petite infobulle du jeu dit ce que l'aura fait au joueur. Allumée par défa
   icônes », grisé sur « Non » ; cases d'exemple, test, tutoriel, guides, traduction. Grande icône des
   affaiblissements importants (demande de l'auteur : un affaiblissement de boss doit toujours se lire) : un bouton
   sans image, sur la seule grande image, suit la même aura et porte l'infobulle ; si le jeu refuse deux places sur
-  la même aura, la case se fait sans lui (`/lyorune diag` le dit). En attente de l'essai en jeu.
+  la même aura, la case se fait sans lui (`/lyorune diag` le dit). Essai en jeu réussi, publiée en 1.57.0
+  (29 novembre 2026).
 - **Plan** (après l'essai) :
   - réglage unique `auraTooltips` dans `Z.defaults` : « Toujours » (par défaut), « Hors combat », « Non » ;
     une seule place dans les options, près des icônes d'auras ; appliqué hors combat (comme les autres réglages de
