@@ -670,7 +670,7 @@ local function UpdateAssign(b)
 end
 
 -- Menace : bordure rouge quand ce joueur a l'attention d'un monstre, et barre fine en haut de la vie
--- (jaune : il monte dans la liste, orange : il va la prendre, rouge : il l'a)
+-- (jaune : il va prendre le monstre, orange : il l'a mais va le perdre, rouge : il l'a solidement)
 local THREAT_COLORS = { { 1, 0.85, 0.25 }, { 1, 0.50, 0.10 }, { 1, 0.12, 0.12 } }
 local function UpdateThreat(b)
 	local situation = (db.showThreat or db.threatBar) and UnitThreatSituation(b.unit)
@@ -679,6 +679,17 @@ local function UpdateThreat(b)
 	local color = db.threatBar and situation and THREAT_COLORS[situation]
 	if color then b.threatBar:SetColorTexture(color[1], color[2], color[3], 0.95) end
 	b.threatBar:SetShown(color and true or false)
+	-- Halo fixe de la même couleur, sans clignotement (photosensibilité) : dégradé qui s'efface en s'éloignant du trait
+	local glow = color and (tonumber(db.threatGlow) or 0) / 100 * 0.7 or 0
+	if glow > 0 then
+		local clear, lit = b.threatGlowClear, b.threatGlowLit -- deux couleurs par case, réutilisées
+		clear:SetRGBA(color[1], color[2], color[3], 0)
+		lit:SetRGBA(color[1], color[2], color[3], glow)
+		b.threatGlowDown:SetGradient("VERTICAL", clear, lit)
+		b.threatGlowUp:SetGradient("VERTICAL", lit, clear)
+	end
+	b.threatGlowDown:SetShown(glow > 0)
+	b.threatGlowUp:SetShown(glow > 0 and b.threatGlowUpRoom)
 end
 
 -- Place la barre de vie selon le thème, et la barre de mana si elle est affichée
@@ -1357,7 +1368,12 @@ local function Style(b)
 	b.power:SetStatusBarColor(Z.PowerColor(b.powerType or MANA, b.powerToken))
 	b.power:SetHeight(Z.PowerHeight())
 	b.powerText:SetFont(theme.font, PERCENT_HEIGHT, "OUTLINE")
-	b.threatBar:SetHeight(math.max(2, math.floor(height / 18)))
+	local threatHeight = math.max(2, math.floor(height / 18))
+	b.threatBar:SetHeight(threatHeight)
+	b.threatGlowDown:SetHeight(threatHeight * 3)
+	-- Au-dessus du trait, le halo reste dans la marge de la case : jamais sur la bordure ni sur la case voisine
+	b.threatGlowUpRoom = inset > 0
+	b.threatGlowUp:SetHeight(math.max(1, math.min(threatHeight, inset)))
 	b.bg:SetVertexColor(unpack(theme.bg))
 	b.bgRound:SetVertexColor(unpack(theme.bg))
 	b.bg:SetShown(not rounded)
@@ -1711,6 +1727,20 @@ function Z.BuildVisuals(b)
 	b.threatBar:SetPoint("TOPRIGHT", hp, "TOPRIGHT")
 	b.threatBar:SetHeight(2)
 	b.threatBar:Hide()
+	-- Son halo (réglage « Intensité de la surbrillance ») : sous le trait et un peu au-dessus, en lumière ajoutée
+	b.threatGlowDown = over:CreateTexture(nil, "ARTWORK", nil, -1)
+	b.threatGlowDown:SetTexture("Interface\\Buttons\\WHITE8x8")
+	b.threatGlowDown:SetBlendMode("ADD")
+	b.threatGlowDown:SetPoint("TOPLEFT", b.threatBar, "BOTTOMLEFT")
+	b.threatGlowDown:SetPoint("TOPRIGHT", b.threatBar, "BOTTOMRIGHT")
+	b.threatGlowDown:Hide()
+	b.threatGlowUp = over:CreateTexture(nil, "ARTWORK", nil, -1)
+	b.threatGlowUp:SetTexture("Interface\\Buttons\\WHITE8x8")
+	b.threatGlowUp:SetBlendMode("ADD")
+	b.threatGlowUp:SetPoint("BOTTOMLEFT", b.threatBar, "TOPLEFT")
+	b.threatGlowUp:SetPoint("BOTTOMRIGHT", b.threatBar, "TOPRIGHT")
+	b.threatGlowUp:Hide()
+	b.threatGlowClear, b.threatGlowLit = CreateColor(1, 1, 1, 0), CreateColor(1, 1, 1, 0)
 	b.dispel = UI.Border(over, 2)
 	b.dispel:Hide()
 	-- Voile léger de la couleur du type, posé SOUS le nom et la vie : ils restent toujours lisibles
