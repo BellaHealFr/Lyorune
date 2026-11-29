@@ -1335,6 +1335,8 @@ une petite infobulle du jeu dit ce que l'aura fait au joueur. Allumée par défa
   uniques et coins restent alors muets. Grisé si « Infos des icônes » vaut « Non ». Changement : reconstruit les
   conteneurs hors combat (comme le premier réglage). Suivent aussi : cases d'exemple, test, tutoriel, guide
   anglais, traduction.
+- **Codé** (29 novembre 2026) : réglage « Icônes avec une infobulle » (`auraTooltipsWhich`), sous « Infos des
+  icônes », grisé sur « Non » ; cases d'exemple, test, tutoriel, guides, traduction. En attente de l'essai en jeu.
 - **Plan** (après l'essai) :
   - réglage unique `auraTooltips` dans `Z.defaults` : « Toujours » (par défaut), « Hors combat », « Non » ;
     une seule place dans les options, près des icônes d'auras ; appliqué hors combat (comme les autres réglages de

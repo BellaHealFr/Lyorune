@@ -301,10 +301,13 @@ end
 -- ses touches au survol et « @mouseover » marchent sur l'icône (essai en jeu du 29/11/2026, en combat aussi).
 -- Si le jeu refuse la propagation, l'icône reste muette : jamais une touche au survol perdue en silence.
 -- Z.auraPropagation : nil (aucune icône encore réglée), true (acceptée) ou false (refusée), dit par /lyorune diag.
-local function Hover(button)
+-- harmful : un affaiblissement (rangée des affaiblissements, contrôle subi, sort que je ne peux pas relancer, image
+-- du type à dissiper) ; les autres icônes n'ont l'infobulle qu'avec « Toutes » (réglage « auraTooltipsWhich »).
+local function Hover(button, harmful)
 	Silent(button)
 	local mode = Z.db.auraTooltips
 	if mode ~= "ALWAYS" and mode ~= "OOC" then return end
+	if not harmful and Z.db.auraTooltipsWhich ~= "ALL" then return end
 	local propagate = type(button) == "table" and button.SetPropagateMouseMotion
 	local accepted = propagate and pcall(propagate, button, true)
 	-- un refus sans erreur (action bloquée) se voit à la relecture : la propagation n'est pas allumée
@@ -346,9 +349,10 @@ end
 
 -- Icône d'aura ; mine = un de mes soins ; size = taille de sa rangée ; edge = couleur du liseré (noir sinon) ;
 -- dark = assombrie (un sort que je ne peux pas relancer) ; numbers = secondes restantes (StyleIcon) ; typed =
--- liseré à la couleur du type de l'affaiblissement, posée par le jeu (même en combat), noir sans type
-local function DressIcon(button, mine, size, edge, dark, numbers, typed)
-	Hover(button)
+-- liseré à la couleur du type de l'affaiblissement, posée par le jeu (même en combat), noir sans type ;
+-- harmful = un affaiblissement (Hover)
+local function DressIcon(button, mine, size, edge, dark, numbers, typed, harmful)
+	Hover(button, harmful)
 	if typed then
 		Call(button.Edge, "SetColorTexture", 1, 1, 1, 1)
 		Call(button.Edge, "SetVertexColor", 0, 0, 0, 1)
@@ -457,7 +461,7 @@ end
 -- dit lequel dissiper (Hover)
 local function DressType(b)
 	return function(button)
-		Hover(button)
+		Hover(button, true)
 		Call(button, "AddDispelTypeTexture", button.Type, {
 			style = Enum.CustomAuraButtonDispelTypeTextureStyle.Icon, showWhenHarmful = true, showWhenHelpful = false,
 		})
@@ -555,7 +559,8 @@ local function Plan(b)
 		rows.homes.big.x, rows.homes.big.y, Z.CornerSize(b), math.floor(Z.CellSize() * 0.45), drinkSize,
 		rows.hots.size, rows.hots.point, rows.debuffs.size, rows.debuffs.point, rows.defensives.size, rows.controls.size,
 		tostring(db.hotSwipe), tostring(db.hotCountdown), tostring(db.hotFade), tostring(db.hotCharges),
-		tostring(db.bossDebuffs), tostring(db.importantGlow), tostring(db.auraTooltips) }, ",")
+		tostring(db.bossDebuffs), tostring(db.importantGlow), tostring(db.auraTooltips),
+		tostring(db.auraTooltipsWhich) }, ",")
 	local plan = { look = look, groups = {}, slots = {}, rows = rows }
 	local function Group(box, key, filter, candidates, max, index, template, dress, size)
 		size = size or rows[box] and rows[box].size or 12 -- barres fines : leur taille est donnée à part (Build)
@@ -688,13 +693,15 @@ local function Dresser(b, entry)
 	if how == "other" then return function(button) DressIcon(button, false, entry.size) end end
 	if how == "debuff" then
 		local numbers, typed = Numbers(entry.key), Z.db.showDispel and true or false
-		return function(button) DressIcon(button, false, entry.size, nil, false, numbers, typed) end
+		return function(button) DressIcon(button, false, entry.size, nil, false, numbers, typed, true) end
 	end
 	if how == "defensive" then return function(button) DressIcon(button, false, entry.size, Z.DEFENSIVE_EDGE) end end
 	if how == "control" then
-		return function(button) DressIcon(button, false, entry.size, Z.CONTROL_EDGE, false, Numbers("controls")) end
+		return function(button) DressIcon(button, false, entry.size, Z.CONTROL_EDGE, false, Numbers("controls"), nil, true) end
 	end
-	if how == "lockout" then return function(button) DressIcon(button, false, entry.size, nil, true, Numbers("lockouts")) end end
+	if how == "lockout" then
+		return function(button) DressIcon(button, false, entry.size, nil, true, Numbers("lockouts"), nil, true) end
+	end
 	if how == "bar" then return DressBar end
 	if how == "lockbar" then return function(button, index) DressBar(button, index, Z.LOCKOUT_BAR) end end
 	if how == "corner" then return DressCorner(b, entry.key) end

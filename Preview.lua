@@ -23,7 +23,8 @@ local DISPEL_KINDS = { "Magic", "Curse", "Poison" } -- les mêmes types, pour l'
 -- de suite, dans le mode test et sur la case témoin. Petite, comme celle que le jeu ouvre sur les vraies icônes :
 -- un cadre d'infobulle propre à Lyorune, réduit (jamais l'infobulle du jeu retouchée). Le clic reste à la case,
 -- le mouvement de la souris lui est rendu. what : numéro d'un sort, ou nom déjà traduit ; nil : pas d'infobulle
--- (grande icône : sur une vraie case, son bouton couvre toute la case, il reste muet).
+-- (grande icône : sur une vraie case, son bouton couvre toute la case, il reste muet). harmful : un affaiblissement
+-- (les autres icônes n'ont l'infobulle qu'avec « Toutes », réglage « auraTooltipsWhich », comme sur les vraies cases).
 local TIP_SCALE = 0.8
 local tip
 local function TipEnter(icon)
@@ -39,7 +40,7 @@ local function TipEnter(icon)
 end
 local function TipLeave() if tip then tip:Hide() end end
 
-local function Tip(icon, what)
+local function Tip(icon, what, harmful)
 	icon.zTip = what
 	if not icon.zTipReady then
 		icon.zTipReady = true
@@ -48,7 +49,8 @@ local function Tip(icon, what)
 		if icon.SetPropagateMouseMotion then pcall(icon.SetPropagateMouseMotion, icon, true) end
 	end
 	icon:SetMouseClickEnabled(false)
-	icon:SetMouseMotionEnabled(what ~= nil and Z.db.auraTooltips ~= "NO")
+	local db = Z.db
+	icon:SetMouseMotionEnabled(what ~= nil and db.auraTooltips ~= "NO" and (harmful or db.auraTooltipsWhich == "ALL"))
 end
 Z.SampleTip = Tip -- (pour les tests)
 
@@ -201,7 +203,7 @@ local function Fill(cell, index, sample)
 	Z.HideAuras(cell)
 	if db.dispelIcon and toDispel then
 		Z.ShowDispelType(cell, DISPEL_KINDS[kind])
-		if cell.dispelTypeIcon then Tip(cell.dispelTypeIcon, L["Type à dissiper"]) end
+		if cell.dispelTypeIcon then Tip(cell.dispelTypeIcon, L["Type à dissiper"], true) end
 	end
 	local mine = not dead and (sample or index % 3 ~= 0) -- joueurs qui portent mes soins
 	local shown = 0
@@ -242,7 +244,7 @@ local function Fill(cell, index, sample)
 			bar:Show()
 		elseif texture then
 			local icon = Z.HotIcon(cell, shown + 1)
-			Tip(icon, lockout)
+			Tip(icon, lockout, true)
 			icon.texture:SetTexture(texture)
 			Z.DarkenIcon(icon)
 			icon.cooldown:Clear()
@@ -279,7 +281,7 @@ local function Fill(cell, index, sample)
 		-- case témoin : toute la rangée réglée, ceux à dissiper d'abord (comme la case d'exemple du placement)
 		for i = 1, sample and Z.DebuffSlots() or 1 do
 			local icon = Z.DebuffIcon(cell, i)
-			Tip(icon, L["Affaiblissement"])
+			Tip(icon, L["Affaiblissement"], true)
 			icon.texture:SetTexture(textures[(i - 1) % #textures + 1])
 			-- liseré à la couleur du type quand ils sont à dissiper, noir sinon
 			local edge = (dispel and (not sample or i <= Z.DispelCount())) and dispel or { 0, 0, 0 }
@@ -291,8 +293,8 @@ local function Fill(cell, index, sample)
 	end
 	-- Gros défensif (Mur protecteur) sur la case témoin et un joueur sur huit ; contrôle subi (métamorphose) sur
 	-- la case témoin et un joueur sur onze du faux groupe
-	local function Sample(icon, texture, what)
-		Tip(icon, what)
+	local function Sample(icon, texture, what, harmful)
+		Tip(icon, what, harmful)
 		icon.texture:SetTexture(texture)
 		icon.texture:SetDesaturated(false)
 		icon.cooldown:Clear()
@@ -304,7 +306,7 @@ local function Fill(cell, index, sample)
 		for i = 1, sample and Z.DEFENSIVE_COUNT or 1 do Sample(Z.DefensiveIcon(cell, i), textures[(i - 1) % #textures + 1], L["Gros défensif"]) end
 	end
 	if db.showControls and not dead and (sample or index % 11 == 3) then
-		Sample(Z.ControlIcon(cell), "Interface\\Icons\\Spell_Nature_Polymorph", L["Joueur sous contrôle"])
+		Sample(Z.ControlIcon(cell), "Interface\\Icons\\Spell_Nature_Polymorph", L["Joueur sous contrôle"], true)
 	end
 	-- Case témoin : chaque élément allumé que l'on place dans « Placer les éléments de la case », à sa place et à
 	-- sa taille (retour d'essai du 28/11/2026 : ce qu'on y plaçait ne se voyait pas toujours ici)
