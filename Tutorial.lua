@@ -151,7 +151,7 @@ local steps = {
 			if db.channelMark then
 				text = text .. "\n\n" .. L["Un trait qui se vide en haut d'une case : le soin que vous canalisez sur ce joueur (Pénitence)."]
 			end
-			if db.threatBar then -- étape 39
+			if db.threatShow == "BAR" or db.threatShow == "BOTH" then -- étape 39
 				text = text .. "\n\n" .. L["Un trait lumineux en haut de la vie : sa menace. Jaune, il va prendre le monstre ; orange, il l'a mais va le perdre ; rouge, il l'a solidement."]
 			end
 			-- Mana (étape 23) : seulement ce qui est allumé, et rien sur ma mana pour une classe sans mana

@@ -15,9 +15,9 @@ local pages = {}
 
 -- Ce que chaque réponse change. Un soigneur garde les réglages d'origine, pensés pour lui.
 Z.wizardRoles = {
-	HEALER  = { debuffMode = "ALL", manaBars = "ALL", threatBar = true },
-	TANK    = { debuffMode = "DISPEL", manaBars = "HEALERS", threatBar = true },
-	DAMAGER = { debuffMode = "DISPEL", manaBars = "HEALERS", threatBar = true }, -- seulement ce que je peux dissiper
+	HEALER  = { debuffMode = "ALL", manaBars = "ALL" },
+	TANK    = { debuffMode = "DISPEL", manaBars = "HEALERS" },
+	DAMAGER = { debuffMode = "DISPEL", manaBars = "HEALERS" }, -- seulement ce que je peux dissiper
 }
 Z.wizardSizes = {
 	SMALL  = { autoShrink = false, showSolo = true, layout = "GROUP", shape = "TILE" },

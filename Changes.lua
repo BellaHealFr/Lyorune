@@ -1381,7 +1381,7 @@ Z.changeShows = {
 	["1.15.0"] = { added = { "layout", "sortOrder", "keepGroupPlace" } },
 	["1.14.0"] = { added = { false, "autoProfile", "showTarget" } },
 	["1.12.0"] = { added = { "scale" } },
-	["1.11.0"] = { added = { "showHots", false, "threatBar", "manaPercent" } },
+	["1.11.0"] = { added = { "showHots", false, "threatShow", "manaPercent" } },
 	["1.10.0"] = { added = { "manaColor", "windowTheme", false, "reduceMotion", "magicEffects" } },
 	["1.9.0"] = { added = { "shape", "corners", "groupPanel" }, improved = { "classIntensity" } },
 	["1.8.0"] = { added = { "privateAuras", "showHealAbsorb", "showSummonPhase", "showTooltip", "importantGlow" } },

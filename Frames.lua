@@ -673,10 +673,12 @@ end
 -- (jaune : il va prendre le monstre, orange : il l'a mais va le perdre, rouge : il l'a solidement)
 local THREAT_COLORS = { { 1, 0.85, 0.25 }, { 1, 0.50, 0.10 }, { 1, 0.12, 0.12 } }
 local function UpdateThreat(b)
-	local situation = (db.showThreat or db.threatBar) and UnitThreatSituation(b.unit)
+	local show = db.threatShow
+	local bar, border = show == "BAR" or show == "BOTH", show == "BORDER" or show == "BOTH"
+	local situation = (bar or border) and UnitThreatSituation(b.unit)
 	if issecret(situation) then situation = nil end
-	b.threat:SetShown(db.showThreat and situation and situation >= 2 or false)
-	local color = db.threatBar and situation and THREAT_COLORS[situation]
+	b.threat:SetShown(border and situation and situation >= 2 or false)
+	local color = bar and situation and THREAT_COLORS[situation]
 	if color then b.threatBar:SetColorTexture(color[1], color[2], color[3], 0.95) end
 	b.threatBar:SetShown(color and true or false)
 	-- Halo fixe de la même couleur, sans clignotement (photosensibilité) : dégradé qui s'efface en s'éloignant du trait
