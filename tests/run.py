@@ -1853,6 +1853,10 @@ step("etape 8 : profils automatiques, cible et focalisation", function()
   assert(focus._point[5] == -(Z.db.height + Z.db.spacing), "focalisation sous la cible")
   assert(STATE_DRIVERS[LyoruneExtra] == "show", "cadre affiche")
   target:Show() focus:Show() -- dans le jeu : RegisterUnitWatch, quand l'unite existe
+  -- (audit B006) la focalisation est la 3e case, sans 2e : elle suit quand même le changement de focalisation
+  focus.name:SetText("")
+  FireEvent("PLAYER_FOCUS_CHANGED")
+  assert(focus.name:GetText() ~= "", "case de focalisation pas redessinee quand la focalisation change")
   -- ennemi : couleur de son camp, aucune icone d'aura
   local isPlayer = UnitIsPlayer
   UnitIsPlayer = function(u) return u ~= "target" end

@@ -2861,7 +2861,7 @@ function Z:CreateFrames()
 		local units = { ... }
 		return function(unit)
 			if unit and unit ~= "target" then return end -- UNIT_TARGET : seul le changement de cible de ma cible compte
-			for _, b in ipairs(extraButtons) do
+			for _, b in pairs(extraButtons) do -- (rangées à leur place : la focalisation seule est la 3e, sans 1re ni 2e)
 				for _, wanted in ipairs(units) do
 					-- (la case garde son unité, le joueur change : ses barres sautent au lieu de glisser)
 					if b.unit == wanted and b:IsVisible() then UpdateAll(b) SnapBars(b) end
