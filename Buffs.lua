@@ -140,6 +140,14 @@ local function Bare(name)
 	return name:match("^[^-]+") or name
 end
 
+-- Le sort est-il parti sur un autre que ce joueur ? Seulement si les deux noms se lisent et ne concordent ni sans
+-- royaume, ni comme prénom et nom de famille de Forever (l'annonce dit « Prénom Nom », Z.NameMatch, BuffMemory.lua)
+local function OtherTarget(target, unit)
+	local wanted, sent = Bare(UnitName(unit)), Bare(target)
+	if not (wanted and sent) or wanted == sent then return false end
+	return not (Z.NameMatch and (Z.NameMatch(target, unit) > 0 or sent ~= target and Z.NameMatch(sent, unit) > 0))
+end
+
 local castWatch = CreateFrame("Frame")
 castWatch:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 castWatch:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
@@ -164,8 +172,7 @@ castWatch:SetScript("OnEvent", function(_, event, a, b, c, d)
 			tried.sent = true
 			-- parti sur quelqu'un d'autre que le joueur visé : hors de vue, le jeu l'a lancé sur moi (C30). Sans
 			-- mise de côté, ce joueur resterait en tête et chaque clic me rebufferait.
-			local wanted, target = Bare(UnitName(tried.unit)), Bare(b)
-			if tried.unit ~= "player" and wanted and target and wanted ~= target then SetAside(ASIDE_SHORT, "SPELL_FAILED_LINE_OF_SIGHT") end
+			if tried.unit ~= "player" and OtherTarget(b, tried.unit) then SetAside(ASIDE_SHORT, "SPELL_FAILED_LINE_OF_SIGHT") end
 		else
 			tried.other = true
 		end
