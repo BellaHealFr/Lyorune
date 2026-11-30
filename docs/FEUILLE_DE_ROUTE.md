@@ -75,7 +75,7 @@ d'un autre addon ; le guide des joueurs et la traduction anglaise suivent chaque
 | 36 | 1.53.0 à 1.56.0 | Soins vivants : barres fluides, mon soin en direct pendant l'incantation, soins sur la durée sur la barre | 36 a à 36 c publiées (v1.53.0 à v1.55.0), 36 d à faire |
 | 37 | 1.58.0 | Relevés vivants : rez en cours, rez reçu avec le temps qu'il reste pour accepter, coche à l'arrivée ; invocation proposée, acceptée ou refusée avec son temps ; images du jeu | Publiée (v1.58.0) |
 | 38 | 1.57.0 | Infobulles des icônes : au survol d'une icône d'aura sur une case, l'infobulle du jeu dit ce que fait l'aura ; affaiblissements seulement par défaut, ou toutes | Publiée (v1.57.0) |
-| 39 | 1.59.0 | Surbrillance de la barre de menace : halo fixe de la couleur du trait, intensité réglable, barre allumée pour tous | **Prioritaire** (demande de l'auteur, 30/11/2026), à faire sur sa propre branche |
+| 39 | 1.59.0 | Surbrillance de la barre de menace : halo fixe de la couleur du trait, intensité réglable, barre allumée pour tous | Publiée (v1.59.0) |
 
 États possibles : **À faire**, **En cours**, **Prête, à publier**, **Publiée (vX.Y.Z)**, **Abandonnée** (avec la raison).
 
@@ -1314,7 +1314,7 @@ l'essai en jeu. Aucune boucle permanente ajoutée, chaque nouveauté a son inter
 - [x] Tests (étape 11), visite (carte des cases), tutoriel, guides, Notes, README, plateformes.
 - [x] Essai en jeu : concluant (auteur, 30 novembre 2026). Publiée en 1.58.0.
 
-## Étape 39 : surbrillance de la barre de menace (prioritaire)
+## Étape 39 : surbrillance de la barre de menace (publiée en 1.59.0)
 
 Demande de l'auteur (30 novembre 2026) : la barre fine de menace n'est pas assez visible.
 - Halo doux autour du trait, de la même couleur (jaune 1, orange 2, rouge 3 : `THREAT_COLORS`, Frames.lua), fixe,
