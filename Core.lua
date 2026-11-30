@@ -485,7 +485,7 @@ local function Migrate(db)
 	-- 1.7.0 : la barre de mana passe à « Tous » par défaut, une seule fois, pour ceux qui gardaient l'ancien défaut
 	if last and last < 10700 and db.manaBars == "HEALERS" then db.manaBars = "ALL" end
 	-- 1.59.0 : la barre fine de menace s'allume pour tous, une seule fois (choix de l'auteur) ; un choix fait ensuite est gardé
-	if last and last < 15900 then db.threatBar = true end
+	if last and last < 15900 and now >= 15900 then db.threatBar = true end
 	-- Visite guidée coupée sur la carte « Placer les cadres » (/reload, déconnexion) : le déplacement des cadres que
 	-- le joueur avait choisi revient, sauf s'il en a pris un autre pendant la carte (Tutorial.lua). Champ hors de
 	-- Z.defaults : jamais partagé, jamais copié dans un profil.
