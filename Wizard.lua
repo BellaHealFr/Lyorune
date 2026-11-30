@@ -15,9 +15,9 @@ local pages = {}
 
 -- Ce que chaque réponse change. Un soigneur garde les réglages d'origine, pensés pour lui.
 Z.wizardRoles = {
-	HEALER  = { debuffMode = "ALL", manaBars = "ALL", threatBar = false },
-	TANK    = { debuffMode = "DISPEL", manaBars = "HEALERS", threatBar = true },  -- qui prend l'attention du monstre
-	DAMAGER = { debuffMode = "DISPEL", manaBars = "HEALERS", threatBar = false }, -- seulement ce que je peux dissiper
+	HEALER  = { debuffMode = "ALL", manaBars = "ALL" },
+	TANK    = { debuffMode = "DISPEL", manaBars = "HEALERS" },
+	DAMAGER = { debuffMode = "DISPEL", manaBars = "HEALERS" }, -- seulement ce que je peux dissiper
 }
 Z.wizardSizes = {
 	SMALL  = { autoShrink = false, showSolo = true, layout = "GROUP", shape = "TILE" },
@@ -158,7 +158,7 @@ local function Build()
 	local questions = {
 		{ "role", "Quel rôle jouez-vous le plus souvent ?", {
 			{ "HEALER", "Soigneur", "Tous les affaiblissements et la mana de chacun." },
-			{ "TANK", "Tank", "Les affaiblissements que vous pouvez dissiper, la mana des soigneurs et une barre de menace sur chaque case." },
+			{ "TANK", "Tank", "Les affaiblissements que vous pouvez dissiper et la mana des soigneurs." },
 			{ "DAMAGER", "Dégâts", "Les affaiblissements que vous pouvez dissiper et la mana des soigneurs." },
 		} },
 		{ "size", "Dans quel groupe jouez-vous le plus souvent ?", {
