@@ -2755,6 +2755,7 @@ function Z:Refresh()
 	rangeAlpha = db.rangeAlpha / 100
 	BuildCurves()
 	Z:Safe("layout", ApplyLayout)
+	if Z.BeginAuraPass then Z.BeginAuraPass() end -- filtres des conteneurs d'auras calculés une fois (Containers.lua)
 	for _, b in ipairs(buttons) do
 		Style(b)
 		if b:IsVisible() then
@@ -2762,6 +2763,7 @@ function Z:Refresh()
 			if Z.CastFill then Z.CastFill(b) end -- (Style efface le voile : mon incantation en cours le garde)
 		end
 	end
+	if Z.EndAuraPass then Z.EndAuraPass() end
 	if ClickModeChanged() then Z:Safe("sens des clics", ApplyClickMode) end
 	if Z.RefreshPreview then Z:RefreshPreview() end
 	if Z.RefreshMinimap then Z:RefreshMinimap() end

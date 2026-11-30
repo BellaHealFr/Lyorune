@@ -203,6 +203,24 @@ local function Wanted()
 	return hots, corners, ignored, important, defensives, lockouts, listed, rowIgnored, uniques
 end
 
+-- Passage sur toutes les cases (Z:Refresh, Z.RefreshAuraBoxes) : les numéros voulus ne dépendent pas de la case,
+-- ils sont calculés une fois, ainsi que leur empreinte (Signature). Valable pendant cette image seulement, même si le
+-- passage s'interrompt sur une erreur. Les tables rendues par Wanted ne sont jamais modifiées ensuite.
+local pass
+function Z.BeginAuraPass() pass = { time = GetTime(), sorted = {} } end
+function Z.EndAuraPass() pass = nil end
+local function Pass()
+	if pass and pass.time ~= GetTime() then pass = nil end
+	return pass
+end
+
+local function WantedOnce()
+	local current = Pass()
+	if not current then return Wanted() end
+	current.wanted = current.wanted or { Wanted() }
+	return unpack(current.wanted, 1, 9)
+end
+
 -- Un nom qui intéresse Lyorune (soins suivis, coins, listes) : son numéro vaut la peine d'être retenu
 local function Interesting(name)
 	local db = Z.db
@@ -549,6 +567,20 @@ local function Comparable(set)
 	return exact, lockoutLike
 end
 
+-- Même chose, une fois par passage sur toutes les cases pour une liste de Wanted (la table rendue est alors partagée,
+-- jamais modifiée, et son empreinte n'est triée qu'une fois)
+local function ComparableOnce(set)
+	local current = Pass()
+	if not current then return Comparable(set) end
+	current.comparable = current.comparable or {}
+	local known = current.comparable[set]
+	if not known then
+		known = { Comparable(set) }
+		current.comparable[set] = known
+	end
+	return known[1], known[2]
+end
+
 -- Âme affaiblie et Longanimité reconnues à ce qu'elles sont quand le jeu cache leur numéro : affaiblissement posé
 -- par un joueur, sans type de dissipation, court, pas une aura de boss ni de rôle. Un autre de ce genre (Récemment
 -- bandé) peut prendre leur place. Durée large : Âme affaiblie 15 s, Longanimité de 30 s à 2 min selon les versions.
@@ -570,7 +602,7 @@ end
 -- Chaque entrée : conteneur, clé, filtre du jeu, filtres de candidats, nombre (groupes) ou place fixe.
 local function Plan(b)
 	local db = Z.db
-	local hots, corners, ignored, important, defensives, lockouts, listedIds, rowIgnored, uniques = Wanted()
+	local hots, corners, ignored, important, defensives, lockouts, listedIds, rowIgnored, uniques = WantedOnce()
 	-- Ce que le jeu ne laisse régler qu'à la création d'un bouton (il le protège ensuite) : place et taille de la
 	-- grande icône, taille des coins, largeur des barres, taille et coin de départ des rangées (Z.AuraRows),
 	-- réglages des icônes, leur infobulle (Hover). Un changement reconstruit les conteneurs (en combat : à la fin du combat).
@@ -601,7 +633,7 @@ local function Plan(b)
 	-- jeu (C50) : reconnue à ce qu'elle est, dans tous les modes (sa place est comptée dans la rangée ; en « Tous »,
 	-- les autres affaiblissements peuvent la montrer aussi, le jeu n'écartant pas son numéro). Un seul groupe ainsi :
 	-- celui-ci passe avant ma liste.
-	local lockExact, lockByLook = Comparable(lockouts)
+	local lockExact, lockByLook = ComparableOnce(lockouts)
 	local lockCandidates = lockByLook and LOCKOUT_LOOK or not Empty(lockExact) and { includeSpellIDs = lockExact }
 	if lockCandidates then
 		Group("hots", "lockouts", "HARMFUL", lockCandidates, Z.LOCKOUT_COUNT, 2, "LyoruneAuraIcon", "lockout")
@@ -633,7 +665,7 @@ local function Plan(b)
 		local othersAll = others > 0 and (db.debuffMode == "ALL" or db.debuffMode == "USEFUL" and not Z.UsefulPolicy())
 		local made = false
 		if listed > 0 and not Empty(listedIds) then
-			local exact, like = Comparable(listedIds)
+			local exact, like = ComparableOnce(listedIds)
 			local candidates = like and not othersAll and not lockByLook and LOCKOUT_LOOK
 				or not Empty(exact) and { includeSpellIDs = exact }
 			if candidates then
@@ -680,7 +712,7 @@ local function Plan(b)
 		Slot("boss", "HARMFUL", { isBossAura = true }, "LyoruneAuraBig", "big")
 		if tip then Slot("bossTip", "HARMFUL", { isBossAura = true }, "LyoruneAuraTip", "tip") end
 		-- seulement les numéros que le jeu compare (C52) : les autres laisseraient la place vide
-		local exact = Comparable(important)
+		local exact = ComparableOnce(important)
 		if not Empty(exact) then
 			Slot("listed", "HARMFUL", { includeSpellIDs = exact }, "LyoruneAuraBig", "big")
 			if tip then Slot("listedTip", "HARMFUL", { includeSpellIDs = exact }, "LyoruneAuraTip", "tip") end
@@ -699,13 +731,25 @@ local function Sorted(set)
 	return table.concat(list, ",")
 end
 
+-- Une liste de numéros (table de Wanted, partagée par les cases d'un même passage) : triée une fois par passage
+local function SortedSet(set)
+	local current = Pass()
+	if not current then return Sorted(set) end
+	local text = current.sorted[set]
+	if not text then
+		text = Sorted(set)
+		current.sorted[set] = text
+	end
+	return text
+end
+
 local function Signature(plan)
 	local parts = { plan.look }
 	for _, list in ipairs({ plan.groups, plan.slots }) do
 		for _, entry in ipairs(list) do
-			local candidates = { ids = entry.ids and "{" .. Sorted(entry.ids) .. "}" or nil }
+			local candidates = {}
 			for key, value in pairs(entry.candidates or {}) do
-				candidates[key] = type(value) == "table" and "{" .. Sorted(value) .. "}" or tostring(value)
+				candidates[key] = type(value) == "table" and "{" .. SortedSet(value) .. "}" or tostring(value)
 			end
 			parts[#parts + 1] = (entry.box or "slot") .. ":" .. entry.key .. ":" .. entry.filter .. ":" .. tostring(entry.max)
 				.. ":" .. Sorted(candidates)
@@ -843,10 +887,12 @@ local function EachBox(b, method, ...)
 	for _, box in pairs(b.boxes) do Call(box, method, ...) end
 end
 
--- Anciens conteneurs : cachés et oubliés (le jeu ne sait pas retirer un groupe)
+-- Anciens conteneurs : cachés, éteints (le jeu cesse de suivre leurs auras) et oubliés (le jeu ne sait pas retirer
+-- un groupe). Jamais en combat (Rebuild attend la fin du combat avant d'appeler Drop).
 local function Drop(b)
 	if not b.boxes then return end
 	EachBox(b, "Hide")
+	EachBox(b, "SetEnabled", false)
 	b.boxes, b.boxButtons, b.slots, b.boxesSig, b.boxesRefused = nil, nil, nil, nil, nil
 end
 
@@ -945,7 +991,8 @@ local function Probe(b)
 	b.rows = Z.AuraRows()
 end
 
--- Construit ou reconstruit les conteneurs si le plan a changé ; en combat, attend la fin du combat
+-- Construit ou reconstruit les conteneurs si le plan a changé ; en combat, attend la fin du combat.
+-- Rend vrai si les conteneurs viennent d'être faits (Build les a déjà placés et montrés)
 local function Rebuild(b)
 	if b.boxesFailed or not Z.HasAuraBoxes() or not b.unit or not b.over then return end
 	Probe(b)
@@ -967,6 +1014,7 @@ local function Rebuild(b)
 	b.boxesSig, b.boxRows = signature, plan.rows
 	Z.HideAuras(b)
 	Z.ShowDispel(b, false)
+	return true
 end
 
 Z:On("PLAYER_REGEN_ENABLED", function()
@@ -999,8 +1047,7 @@ end
 
 -- Réglages changés (Frames.lua, Style) : reconstruction si les filtres ont changé, sinon les places
 function Z.StyleAuraBoxes(b)
-	Rebuild(b)
-	if not b.boxes then return end
+	if Rebuild(b) or not b.boxes then return end
 	local ok, err = pcall(Place, b)
 	if not ok then Z:Log("Conteneur d'auras", tostring(err), "") end
 	Visibility(b)
@@ -1008,7 +1055,9 @@ end
 
 -- Toutes les cases : nouveau numéro de sort appris, sorts de la classe changés
 function Z.RefreshAuraBoxes()
+	Z.BeginAuraPass()
 	for _, b in ipairs(Z.buttons or {}) do Z.StyleAuraBoxes(b) end
+	Z.EndAuraPass()
 end
 
 -- Le rôle du joueur a changé (Frames.lua) : la boisson ne se montre que sur un soigneur
