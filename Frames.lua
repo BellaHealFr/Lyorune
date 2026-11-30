@@ -474,7 +474,6 @@ local function UpdateState(b)
 	if status ~= b.status and Z.QueueBuffPanel then Z:QueueBuffPanel() end
 	b.status = status
 
-	local r, g, bl = ClassColor(unit, b.extra, b.isPet)
 	if status then
 		b.hp:SetStatusBarColor(0.25, 0.25, 0.28)
 		b.name:SetTextColor(0.65, 0.65, 0.68)
@@ -484,6 +483,7 @@ local function UpdateState(b)
 		b.low.fill:SetAlpha(0)
 	else
 		b.text:SetTextColor(1, 1, 1)
+		local r, g, bl = ClassColor(unit, b.extra, b.isPet)
 		if db.color == "CLASS" then
 			b.hp:SetStatusBarColor(r, g, bl)
 			if db.showIncoming then
@@ -977,10 +977,7 @@ end
 function UpdateCenter(b)
 	local icon, ends, length
 	if db.showCenter then icon, ends, length = CenterIcon(b) end -- réglage « Icône au centre de la case »
-	if icon then
-		b.center:SetTexCoord(0, 1, 0, 1) -- un atlas posé avant laisse son découpage : une image entière ensuite
-		SetGameIcon(b.center, icon)
-	end
+	if icon then SetGameIcon(b.center, icon) end -- (le découpage d'un atlas d'avant y est remis à zéro)
 	b.center:SetShown(icon ~= nil)
 	SetClock(b, ends, length)
 end
