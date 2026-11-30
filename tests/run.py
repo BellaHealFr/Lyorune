@@ -6415,16 +6415,16 @@ step("etape 23, lot 4 : liseré de ma mana basse au bord de l'écran (courbe du 
     assert(seen and seen.unit == "player" and seen.kind == 0 and seen.curve, "courbe non passee au jeu")
     UnitPowerPercent = power
     -- une classe sans mana (guerrier) n'a jamais de liseré
-    Z.class = "WARRIOR" Z:RefreshManaEdge()
+    Z.class, POWER_TYPE = "WARRIOR", 1 Z:RefreshManaEdge()
     assert(not edge:IsShown(), "lisere pour une classe sans mana")
-    Z.class = class
+    Z.class, POWER_TYPE = class, nil
     Z.db.manaEdge = 0 Z:Refresh()
     assert(not edge:IsShown(), "interrupteur du lisere")
     for _, text in ipairs({ "Liseré de ma mana basse", "Un liseré bleu doux au bord de l'écran." }) do
       assert(Z.translations.enUS[text], "sans traduction : " .. text)
     end
   end)
-  Z.db.manaEdge, Z.class, UnitPowerPercent = kept, class, power
+  Z.db.manaEdge, Z.class, UnitPowerPercent, POWER_TYPE = kept, class, power, nil
   Z:Refresh()
   assert(ok, err)
 end)
@@ -6465,10 +6465,10 @@ step("etape 23, lot 5 : regle des 5 secondes, un trait qui se vide sur ma case a
     assert(not b.fiveLine:IsShown(), "interrupteur : trait reste")
     FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2061)
     assert(not b.fiveLine:IsShown(), "interrupteur : trait relance")
-    Z.db.fiveSecondRule, Z.class = true, "ROGUE" Z:Refresh()
+    Z.db.fiveSecondRule, Z.class, POWER_TYPE = true, "ROGUE", 3 Z:Refresh()
     FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2061)
     assert(not b.fiveLine:IsShown(), "classe sans mana : trait")
-    Z.class = class
+    Z.class, POWER_TYPE = class, nil
     for _, text in ipairs({ "Règle des 5 secondes sur ma case", "Un trait qui se vide jusqu'au retour de la régénération." }) do
       assert(Z.translations.enUS[text], "sans traduction : " .. text)
     end
@@ -6491,7 +6491,7 @@ step("etape 23, lot 5 : regle des 5 secondes, un trait qui se vide sur ma case a
     FireEvent("ADDON_LOADED", "Lyorune")
     assert(fine, why)
   end)
-  Z.db.fiveSecondRule, UnitIsUnit, C_Spell.GetSpellPowerCost, Z.class = kept, isUnit, cost, class
+  Z.db.fiveSecondRule, UnitIsUnit, C_Spell.GetSpellPowerCost, Z.class, POWER_TYPE = kept, isUnit, cost, class, nil
   Z:Refresh()
   assert(ok, err)
 end)
@@ -6718,7 +6718,7 @@ step("etape 23, lot 6 : visite guidee, phrases de mana selon les reglages et la 
     body = CellText()
     assert(not body:find(five, 1, true) and not body:find(edge, 1, true) and not body:find(drink, 1, true), "phrase d'un reglage eteint")
     -- classe sans mana : rien sur ma mana, la boisson des soigneurs reste
-    Z.class = "WARRIOR" Z.db.fiveSecondRule, Z.db.manaEdge, Z.db.drinkHealers = true, 20, true
+    Z.class, POWER_TYPE = "WARRIOR", 1 Z.db.fiveSecondRule, Z.db.manaEdge, Z.db.drinkHealers = true, 20, true
     body = CellText()
     assert(not body:find(five, 1, true) and not body:find(edge, 1, true) and body:find(drink, 1, true), "classe sans mana")
     for _, text in ipairs({ "Après un sort payé en mana, un trait fin sur votre case se vide en 5 secondes : ensuite, votre mana repart.",
@@ -6727,7 +6727,7 @@ step("etape 23, lot 6 : visite guidee, phrases de mana selon les reglages et la 
     end
   end, debug.traceback)
   for key, value in pairs(form) do Z.db[key] = value end
-  Z.class = class
+  Z.class, POWER_TYPE = class, nil
   Z:Refresh()
   assert(ok, err)
 end)
@@ -13308,6 +13308,330 @@ step("audit lot 2c : entree et sortie de combat, un seul passage sur les cases",
   Z.QueueAuras, Z.UnitRole = oldQueue, oldRole
   COMBAT = false
   for k, v in pairs(saved) do Z.db[k] = v end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("audit lot 3 : macro longue et sort hors combat, rangs revus sur les seules cases utiles", function()
+  local old = { clicks = CopyTable(Z:GetClicks()), choice = Z.db.rankChoice, auto = Z.db.macroAutoTarget, res = Z.db.autoRes,
+    target = Z.db.showTarget, role = UnitGroupRolesAssigned, name = C_Spell.GetSpellName, known = C_SpellBook.IsSpellKnown,
+    fit = Z.FitRanks, macros = #Z:GetMacros() }
+  local b = Z.buttons[1]
+  local saved = b.SetAttribute
+  local ok, err = pcall(function()
+    Z.db.autoRes, Z.db.macroAutoTarget = false, false
+    -- B007 : une macro de 250 caracteres et un sort hors combat depassaient 255 : la macro part entiere, sans lui
+    local body = "/cast [@mouseover] Soins\n/s " .. ("x"):rep(222)
+    assert(#body == 250, "longueur du test")
+    local macros = Z:GetMacros()
+    macros[#macros + 1] = { name = "Longue lot 3", body = body }
+    local three = { kind = "click", key = "3" }
+    Z:SetClick("3", "@macro:Longue lot 3")
+    Z:SetVariant(three, "ooc", "Rénovation")
+    local text = b:GetAttribute("macrotext3")
+    assert(#text <= 255 and text == body, "macro trop longue : " .. #text)
+    -- les bijoux restent quand ils tiennent avec la macro seule
+    local short = "/cast [@mouseover] Soins\n/s " .. ("x"):rep(172)
+    macros[#macros].body = short
+    Z:ToggleTrinket(three, 1)
+    text = b:GetAttribute("macrotext3")
+    assert(text == "/use [@mouseover,nodead] 13\n" .. short, "bijou perdu : " .. text)
+    Z:ToggleTrinket(three, 1)
+    Z:SetVariant(three, "ooc", nil)
+    -- O011 et O012 : un rang choisi sur le clic gauche, la case « Cible » montree
+    C_Spell.GetSpellName = function(id) return id == 2061 and "Soins rapides" or old.name(id) end
+    C_SpellBook.IsSpellKnown = function(id) return id == 2061 or (old.known and old.known(id)) end
+    Z.db.rankChoice, Z.db.showTarget = true, true
+    Z:Refresh()
+    Z:SetClick("1", "#2061")
+    Z:SetVariant({ kind = "click", key = "1" }, "tank", "Soins supérieurs")
+    local target, extras = LyoruneExtra1, 0
+    for _, cell in ipairs(Z.buttons) do if cell.extra then extras = extras + 1 end end
+    assert(target and target.extra and extras >= 1 and extras < #Z.buttons, "cases Cible")
+    assert(b:GetAttribute("spell1") == 2061, "rang choisi : " .. tostring(b:GetAttribute("spell1")))
+    local fitted = {}
+    Z.FitRanks = function(self, cell) fitted[#fitted + 1] = cell return old.fit(self, cell) end
+    -- O011 : une autre cible revoit seulement les cases « Cible »
+    UnitGroupRolesAssigned = function(u) return u == "target" and "TANK" or "DAMAGER" end
+    FireEvent("PLAYER_TARGET_CHANGED")
+    assert(#fitted == extras, "cases revues pour une autre cible : " .. #fitted .. " au lieu de " .. extras)
+    for _, cell in ipairs(fitted) do assert(cell.extra, "une case de groupe revue") end
+    assert(target:GetAttribute("spell1") == "Soins supérieurs", "la case Cible ne suit pas sa cible (tank)")
+    UnitGroupRolesAssigned = function() return "DAMAGER" end
+    fitted = {}
+    FireEvent("PLAYER_FOCUS_CHANGED")
+    assert(#fitted == extras, "cases revues pour une autre focalisation : " .. #fitted)
+    -- en combat : rien, puis tout est revu a la fin du combat
+    FireEvent("PLAYER_TARGET_CHANGED")
+    UnitGroupRolesAssigned = function(u) return u == "target" and "TANK" or "DAMAGER" end
+    COMBAT = true fitted = {}
+    FireEvent("PLAYER_TARGET_CHANGED")
+    assert(#fitted == 0 and target:GetAttribute("spell1") == 2061, "change en combat")
+    COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
+    assert(target:GetAttribute("spell1") == "Soins supérieurs", "pas revu a la fin du combat")
+    -- O012 : un attribut deja juste n'est pas repose
+    local sets = 0
+    b.SetAttribute = function(self, ...) sets = sets + 1 return saved(self, ...) end
+    Z:FitAllRanks()
+    assert(sets == 0, "attributs reposes sans changement : " .. sets)
+    -- ma cible change de cible : la case « Cible de ma cible » revoit son rang
+    fitted = {}
+    FireEvent("UNIT_TARGET", "target")
+    assert(#fitted == extras, "cible de ma cible : " .. #fitted)
+  end)
+  b.SetAttribute = saved
+  Z.FitRanks, UnitGroupRolesAssigned, C_Spell.GetSpellName, C_SpellBook.IsSpellKnown = old.fit, old.role, old.name, old.known
+  COMBAT = false
+  local macros = Z:GetMacros()
+  for i = #macros, old.macros + 1, -1 do table.remove(macros, i) end
+  Z.db.clickVariants = {}
+  Z.db.rankChoice, Z.db.macroAutoTarget, Z.db.autoRes, Z.db.showTarget = old.choice, old.auto, old.res, old.target
+  Z.db.clicks[Z:ClickSet()] = old.clicks
+  Z:Refresh()
+  Z:ApplyClicks()
+  assert(ok, err)
+end)
+
+step("audit lot 4 : son de ma liste sur un nom secret, coins gardes, listes d'auras lues une fois", function()
+  local b = Z.buttons[1]
+  local old = { boxes = b.boxes, corners = Z.db.cornerSpells[Z.class], important = Z.db.importantNames,
+    sound = Z.db.importantSound, defensives = Z.db.showDefensives, isUnit = UnitIsUnit, play = PlaySound,
+    defensiveIds = Z.defensiveIds, drink = b.drinkShown }
+  local ok, err = pcall(function()
+    b.boxes = nil -- lecture par Lyorune (cases sans conteneurs du jeu)
+    -- B009 : affaiblissement de ma liste reconnu par son numero, nom secret : deux relectures sans erreur
+    local sounds = 0
+    PlaySound = function() sounds = sounds + 1 end
+    Z.db.importantNames, Z.db.importantSound = { ["12345"] = true }, true
+    AURAS = { HARMFUL = { { name = MakeSecret(), icon = 1, auraInstanceID = 77, spellId = 12345 } } }
+    Z.UpdateAurasNow(b) Z.UpdateAurasNow(b)
+    assert(b.alertedName == "12345", "affaiblissement de ma liste : " .. tostring(b.alertedName))
+    assert(sounds <= 1, "son repete : " .. sounds)
+    -- meme cle hors combat, nom lisible : aucun nouveau son pour le meme affaiblissement
+    AURAS = { HARMFUL = { { name = "Corruption", icon = 1, auraInstanceID = 77, spellId = 12345 } } }
+    Z.UpdateAurasNow(b)
+    assert(b.alertedName == "12345", "cle du son changee : " .. tostring(b.alertedName))
+    Z.db.importantNames, Z.db.importantSound = old.important, old.sound
+    -- B010 : les auras des autres ne chassent pas mon soin pose avant le combat (coin garde)
+    Z.db.cornerSpells[Z.class] = { TOPLEFT = "Rénovation" }
+    Z.NoteAuraChanges(b, { addedAuras = { { auraInstanceID = 900, name = "Rénovation" } } })
+    for i = 1, 450 do Z.NoteAuraChanges(b, { addedAuras = { { auraInstanceID = 1000 + i, name = "Autre " .. i } } }) end
+    COMBAT = true
+    AURAS = { ["HELPFUL|PLAYER"] = { { name = MakeSecret(), icon = 1, auraInstanceID = 900, spellId = MakeSecret() } } }
+    Z.UpdateAurasNow(b)
+    assert(b.corners and b.corners.TOPLEFT and b.corners.TOPLEFT:IsShown(), "coin perdu apres 450 auras des autres")
+    COMBAT = false
+    -- O013 : sans coin, une seule table vide partagee
+    Z.db.cornerSpells[Z.class] = nil
+    assert(Z.MyCorners() == Z.MyCorners() and next(Z.MyCorners()) == nil, "table des coins refaite a chaque appel")
+    -- O014 : hors combat, chaque liste n'est lue qu'une fois par mise a jour (defensifs, boisson, buffs : HELPFUL)
+    Z.db.showDefensives, Z.defensiveIds, b.drinkShown = true, { [871] = true }, true
+    local base, reads = { HELPFUL = {}, ["HELPFUL|PLAYER"] = {} }, {}
+    AURAS = setmetatable({}, { __index = function(_, filter) reads[filter] = (reads[filter] or 0) + 1 return base[filter] end })
+    Z.UpdateAurasNow(b)
+    for filter, n in pairs(reads) do assert(n == 1, filter .. " lu " .. n .. " fois") end
+    assert(reads.HELPFUL == 1, "HELPFUL non lu")
+    -- la liste suivante est relue : rien ne reste d'une mise a jour a l'autre
+    base.HELPFUL = { { name = "Prière de robustesse", icon = 9, auraInstanceID = 31 } }
+    Z.UpdateAurasNow(b)
+    assert(reads.HELPFUL == 2, "liste gardee d'une mise a jour a l'autre")
+    -- B008 : /lyorune auras quand « est-ce moi ? » est secret (le simulateur ne voit pas « if secret », sans erreur ici)
+    UnitIsUnit = function() return MakeSecret() end
+    Z.DiagnoseAuras()
+  end)
+  AURAS, COMBAT, PlaySound, UnitIsUnit = {}, false, old.play, old.isUnit
+  b.boxes, Z.db.cornerSpells[Z.class], Z.db.importantNames = old.boxes, old.corners, old.important
+  Z.db.importantSound, Z.db.showDefensives = old.sound, old.defensives
+  Z.defensiveIds, b.drinkShown = old.defensiveIds, old.drink
+  Z:Refresh() RunUpdates()
+  assert(ok, err)
+end)
+
+step("audit lot 5 : joueur refuse par les conteneurs, anciens conteneurs eteints, filtres calcules une fois", function()
+  local old = { create = CreateFrame, shownOff = Z.ShownOff, countdown = Z.db.hotCountdown }
+  local made, boxes, refuse = {}, {}, 0
+  local ok, err = pcall(function()
+    -- faux conteneurs : SetUnit refuse tant que « refuse » est positif, passage a la ligne compte (un par Place)
+    CreateFrame = function(kind, name, parent, template)
+      local f = old.create(kind, name, parent, template)
+      if kind ~= "AuraContainer" then return f end
+      boxes[#boxes + 1] = f
+      f.lines = 0
+      function f:AddAuraGroup() end
+      function f:AddAuraSlot() return old.create("Button", nil, self) end
+      function f:SetEnabled(on) assert(not COMBAT, "SetEnabled en combat") self.enabled = on end
+      function f:SetUnit(unit)
+        if refuse > 0 then refuse = refuse - 1 error("refuse") end
+        self.unit = unit
+      end
+      function f:UpdateAllAuras() end
+      function f:SetFlowLayoutMaximumLineSize() self.lines = self.lines + 1 end
+      return f
+    end
+    AuraContainerSortMethod = { Default = 0 }
+    AnchorUtil = { FlowDirection = { Right = 1, Left = 2, Up = 3, Down = 4 }, FlowLayoutAxis = { Horizontal = 1, Vertical = 2 } }
+    Enum.CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 1 }
+    Z.boxWrap = nil
+    for i = 1, 3 do
+      local c = CreateFrame("Button", "LyoruneHeaderUnitButton50" .. i, Z.header)
+      Z.header:InitButton(c:GetName())
+      made[i] = c
+      c:SetAttribute("unit", "player")
+    end
+    Z:Refresh() RunUpdates()
+    local c = made[1]
+    assert(c.boxes and c.boxes.hots and c.boxes.slots:IsShown(), "conteneurs absents")
+    -- O017 : la meme empreinte dans un passage et hors passage (rien n'est refait sans changement)
+    local count = #boxes
+    Z:Refresh()
+    assert(#boxes == count, "conteneurs refaits sans aucun changement : " .. (#boxes - count))
+    -- O016 : un reglage change refait les conteneurs ; les anciens sont eteints
+    local function Enabled()
+      local n = 0
+      for _, f in ipairs(boxes) do if f.enabled then n = n + 1 end end
+      return n
+    end
+    local before = Enabled()
+    assert(before >= 21, "conteneurs allumes : " .. before)
+    -- O017 : les numeros voulus calcules une fois par passage, quel que soit le nombre de cases
+    local calls = 0
+    Z.ShownOff = function() calls = calls + 1 return old.shownOff() end
+    Z.db.hotCountdown = not Z.db.hotCountdown
+    Z:Refresh()
+    assert(calls == 1, "numeros voulus calcules " .. calls .. " fois pour un passage")
+    assert(Enabled() == before, "anciens conteneurs encore allumes : " .. Enabled() .. " au lieu de " .. before)
+    -- O015 : une case refaite n'est placee qu'une fois
+    assert(c.boxes.hots.lines == 1, "rangee placee " .. c.boxes.hots.lines .. " fois a la construction")
+    calls = 0
+    Z.RefreshAuraBoxes()
+    assert(calls == 1, "Z.RefreshAuraBoxes : " .. calls .. " calculs")
+    calls = 0
+    Z.StyleAuraBoxes(c) Z.StyleAuraBoxes(c)
+    assert(calls == 2, "numeros voulus gardes hors d'un passage")
+    Z.ShownOff = old.shownOff
+    -- B011 : joueur refuse en combat, la mise a jour suivante des auras ne remontre pas l'ancien joueur
+    COMBAT = true
+    refuse = 1
+    Z.BindAuraBoxes(c)
+    assert(not c.boxes.slots:IsShown(), "conteneurs montres apres un refus")
+    Z.ShowAuraBoxes(c, true) -- ce que fait chaque mise a jour des auras (UpdateWithBoxes)
+    assert(not c.boxes.slots:IsShown(), "B011 : l'ancien joueur remontre par la mise a jour des auras")
+    -- relecture : un joueur suivant accepte par tous les conteneurs, la case se montre de nouveau
+    Z.BindAuraBoxes(c)
+    assert(c.boxes.slots:IsShown() and not c.boxesRefused, "case cachee alors que le joueur suivant est accepte")
+    refuse = 1
+    Z.BindAuraBoxes(c)
+    assert(not c.boxes.slots:IsShown(), "second refus non cache")
+    COMBAT = false
+    FireEvent("PLAYER_REGEN_ENABLED")
+    assert(c.boxes and c.boxes.slots:IsShown() and not c.boxesRefused, "conteneurs non refaits a la fin du combat")
+    -- hors combat : refaits tout de suite
+    local hots = c.boxes.hots
+    refuse = 1
+    Z.BindAuraBoxes(c)
+    assert(c.boxes and c.boxes.hots ~= hots and c.boxes.slots:IsShown() and not c.boxesFailed, "refus hors combat non repare")
+  end)
+  CreateFrame, Z.ShownOff, Z.db.hotCountdown, COMBAT = old.create, old.shownOff, old.countdown, false
+  AuraContainerSortMethod, AnchorUtil, Enum.CustomAuraButtonDispelTypeTextureStyle, Z.boxWrap = nil, nil, nil, nil
+  for _, c in ipairs(made) do pcall(c.SetAttribute, c, "unit", nil) end
+  Z:Refresh() RunUpdates()
+  assert(ok, err)
+end)
+
+step("audit lot 6 : mana du chasseur demandee au jeu, bas des cadres secret, liseré et trait sans travail inutile", function()
+  local b = Z.buttons[1]
+  local old = { edge = Z.db.manaEdge, rule = Z.db.fiveSecondRule, cast = Z.db.castIndicator, class = Z.class,
+    power = UnitPowerPercent, isUnit = UnitIsUnit, cost = C_Spell.GetSpellPowerCost, log = Z.Log,
+    cooldown = C_Spell.GetSpellCooldown, after = C_Timer.After, powerShown = b.powerShown }
+  local saved = {}
+  local ok, err = pcall(function()
+    local errors = {}
+    Z.Log = function(self, kind, text, ...) errors[#errors + 1] = tostring(text) return old.log(self, kind, text, ...) end
+    -- B012 : un chasseur a de la mana si le jeu le dit (comme Z.UsesMana) ; focalisation ou reponse secrete : non
+    Z.db.manaEdge = 30
+    Z.class, POWER_TYPE = "HUNTER", 0 Z:RefreshManaEdge()
+    local edge = Z:ManaEdge()
+    assert(edge and edge:IsShown(), "B012 : chasseur a mana sans lisere")
+    POWER_TYPE = 2 Z:RefreshManaEdge()
+    assert(not edge:IsShown(), "chasseur a focalisation : lisere")
+    POWER_TYPE = MakeSecret() Z:RefreshManaEdge()
+    assert(not edge:IsShown(), "ressource secrete sans reponse lisible avant : lisere")
+    POWER_TYPE = 0 Z:RefreshManaEdge()
+    POWER_TYPE = MakeSecret() Z:RefreshManaEdge()
+    assert(edge:IsShown() and Z.HasMyMana(), "relecture : reponse secrete en combat, lisere eteint")
+    b:SetAttribute("unit", "player") b.unit = "player"
+    UnitIsUnit = function(a, c) return a == "player" and c == "player" end
+    C_Spell.GetSpellPowerCost = function() return { { type = 0, cost = 50 } } end
+    POWER_TYPE = 0 Z.db.fiveSecondRule = true Z:RefreshFiveSecondRule()
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2061)
+    assert(b.fiveLine and b.fiveLine:IsShown(), "B012 : chasseur a mana sans trait des 5 secondes")
+    Z.class, POWER_TYPE = old.class, nil
+    -- O020 : le trait n'est repose que si la barre de mana apparait ou disparait
+    local line, clears = b.fiveLine, 0
+    local clear = line.ClearAllPoints
+    line.ClearAllPoints = function(self) clears = clears + 1 return clear(self) end
+    b.powerShown = false
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2061)
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2061)
+    assert(clears <= 1, "trait repose a chaque sort : " .. clears)
+    clears = 0
+    b.powerShown = true
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2061)
+    assert(clears == 1 and line._point[2] == b.power, "trait non pose au-dessus de la barre de mana")
+    b.powerShown = false
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2061)
+    assert(clears == 2 and line._point[2] == b.hp, "trait non revenu au bas de la vie")
+    -- O019 : la courbe du lisere n'est refaite que si le seuil change ; O018 : une autre ressource ne relit rien
+    local curve, calls
+    UnitPowerPercent = function(unit, kind, predicted, c)
+      if unit == "player" and kind == 0 and c and c ~= CurveConstants.ScaleTo100 then
+        if not curve then curve = c end
+        if c == curve then calls = (calls or 0) + 1 end
+      end
+      return old.power(unit, kind, predicted, c)
+    end
+    Z:RefreshManaEdge()
+    local first = curve
+    assert(first, "courbe du lisere non passee au jeu")
+    calls = 0 Z:RefreshManaEdge()
+    assert(calls == 1, "O019 : courbe refaite sans changement de seuil")
+    calls = 0
+    FireEvent("UNIT_POWER_UPDATE", "player", "ENERGY")
+    assert(calls == 0, "O018 : lisere relu pour une autre ressource")
+    FireEvent("UNIT_POWER_UPDATE", "player", "MANA")
+    assert(calls == 1, "lisere non relu quand ma mana change : " .. calls)
+    calls = 0 FireEvent("UNIT_POWER_UPDATE", "player", MakeSecret())
+    assert(calls == 1, "ressource secrete : lisere non relu")
+    Z.db.manaEdge = 40 curve = nil Z:RefreshManaEdge()
+    assert(curve and curve ~= first, "courbe gardee malgre un nouveau seuil")
+    UnitPowerPercent = old.power
+    -- B013 : bas d'un cadre secret, la barre d'incantation se place sans erreur
+    local headers = 0
+    for _, h in ipairs(Z.headers or {}) do
+      if h.def and h.def.pos == "pos" then
+        headers = headers + 1
+        saved[h] = { h.GetLeft, h.GetRight, h.GetBottom, h.IsVisible }
+        h.GetLeft = function() return 10 end
+        h.GetRight = function() return 110 end
+        h.GetBottom = function() return MakeSecret() end
+        h.IsVisible = function() return true end
+      end
+    end
+    assert(headers > 0, "aucun cadre de groupe")
+    C_Timer.After = function() end
+    C_Spell.GetSpellCooldown = function() return { startTime = GetTime(), duration = 1.5 } end
+    Z.db.castIndicator = "BAR" Z:RefreshCastIndicator()
+    local before = #errors
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2061)
+    assert(#errors == before, "B013 : " .. tostring(errors[#errors]))
+    local bar = Z:CastIndicator()
+    assert(bar and bar:IsShown(), "barre de recharge absente")
+  end)
+  for h, f in pairs(saved) do h.GetLeft, h.GetRight, h.GetBottom, h.IsVisible = f[1], f[2], f[3], f[4] end
+  Z.db.manaEdge, Z.db.fiveSecondRule, Z.db.castIndicator, Z.class = old.edge, old.rule, old.cast, old.class
+  UnitPowerPercent, UnitIsUnit, C_Spell.GetSpellPowerCost, Z.Log = old.power, old.isUnit, old.cost, old.log
+  C_Spell.GetSpellCooldown, C_Timer.After, b.powerShown, POWER_TYPE = old.cooldown, old.after, old.powerShown, nil
+  if b.fiveLine then b.fiveLine.ClearAllPoints = nil b.fiveLine.drain:Stop() b.fiveLine:Hide() end
   Z:Refresh()
   assert(ok, err)
 end)
