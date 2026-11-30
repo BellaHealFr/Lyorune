@@ -1488,4 +1488,10 @@ Z.translations.enUS = {
 	["La remise à zéro de la position garde le canal rejoint et le porteur des buffs."] = "Resetting the position keeps the joined channel and the buff holder.",
 	["Journal d'erreurs plus fiable : l'erreur qui revient passe en tête, plus de blocage sur une entrée incomplète."] = "More reliable error log: a repeated error moves to the top, no more stall on an incomplete entry.",
 	["Plus léger : changement de spécialisation, vie, arrivée des joueurs, entrée et sortie de combat demandent moins de calculs."] = "Lighter: specialization change, health, players joining, entering and leaving combat need fewer computations.",
+	["Plus léger : clics, auras, icônes des cases et mana demandent moins de calculs."] = "Lighter: clicks, auras, frame icons and mana need fewer calculations.",
+	["Une macro longue avec un sort « Hors combat » part de nouveau : le sort hors combat est retiré si la macro devient trop longue."] = "A long macro with an out-of-combat spell casts again: the out-of-combat spell is dropped when the macro would be too long.",
+	["En raid, les coins de mes soins posés avant le combat restent pendant le combat (Options › Mes soins › Coins de la case)."] = "In raids, the corners of my heals cast before combat stay during combat (Options › My heals › Cell corners).",
+	["Un affaiblissement de ma liste ne fige plus les icônes en combat et ne sonne qu'une fois (Options › Affaiblissements › Son pour ceux de ma liste)."] = "A debuff from my list no longer freezes the icons in combat and plays its sound only once (Options › Debuffs › Sound for those in my list).",
+	["Les icônes d'une case ne montrent plus l'ancien joueur quand le jeu refuse le nouveau."] = "A frame's icons no longer show the previous player when the game refuses the new one.",
+	["Liseré de ma mana basse et règle des 5 secondes aussi pour un chasseur qui a de la mana (Options › Alertes)."] = "Low mana edge and five-second rule also for a hunter who has mana (Options › Alerts).",
 }

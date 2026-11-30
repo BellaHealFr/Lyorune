@@ -6,6 +6,20 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.59.2] - 2026-11-30
+
+### Amélioré
+
+- Plus léger : clics, auras, icônes des cases et mana demandent moins de calculs.
+
+### Corrigé
+
+- Une macro longue avec un sort « Hors combat » part de nouveau : le sort hors combat est retiré si la macro devient trop longue.
+- En raid, les coins de mes soins posés avant le combat restent pendant le combat (Options › Mes soins › Coins de la case).
+- Un affaiblissement de ma liste ne fige plus les icônes en combat et ne sonne qu'une fois (Options › Affaiblissements › Son pour ceux de ma liste).
+- Les icônes d'une case ne montrent plus l'ancien joueur quand le jeu refuse le nouveau.
+- Liseré de ma mana basse et règle des 5 secondes aussi pour un chasseur qui a de la mana (Options › Alertes).
+
 ## [1.59.1] - 2026-11-30
 
 ### Amélioré
@@ -1102,6 +1116,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.59.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.1...v1.59.2
 [1.59.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.0...v1.59.1
 [1.59.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.58.0...v1.59.0
 [1.58.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.57.0...v1.58.0

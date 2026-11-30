@@ -8,6 +8,21 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.59.2", date = "2026-11-30",
+		added = {
+		},
+		improved = {
+			"Plus léger : clics, auras, icônes des cases et mana demandent moins de calculs.",
+		},
+		fixed = {
+			"Une macro longue avec un sort « Hors combat » part de nouveau : le sort hors combat est retiré si la macro devient trop longue.",
+			"En raid, les coins de mes soins posés avant le combat restent pendant le combat (Options › Mes soins › Coins de la case).",
+			"Un affaiblissement de ma liste ne fige plus les icônes en combat et ne sonne qu'une fois (Options › Affaiblissements › Son pour ceux de ma liste).",
+			"Les icônes d'une case ne montrent plus l'ancien joueur quand le jeu refuse le nouveau.",
+			"Liseré de ma mana basse et règle des 5 secondes aussi pour un chasseur qui a de la mana (Options › Alertes).",
+		},
+	},
+	{
 		version = "1.59.1", date = "2026-11-30",
 		added = {
 		},

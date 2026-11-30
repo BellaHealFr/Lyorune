@@ -6,6 +6,20 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.59.2] - 2026-11-30
+
+### Improved
+
+- Lighter: clicks, auras, frame icons and mana need fewer calculations.
+
+### Fixed
+
+- A long macro with an out-of-combat spell casts again: the out-of-combat spell is dropped when the macro would be too long.
+- In raids, the corners of my heals cast before combat stay during combat (Options › My heals › Cell corners).
+- A debuff from my list no longer freezes the icons in combat and plays its sound only once (Options › Debuffs › Sound for those in my list).
+- A frame's icons no longer show the previous player when the game refuses the new one.
+- Low mana edge and five-second rule also for a hunter who has mana (Options › Alerts).
+
 ## [1.59.1] - 2026-11-30
 
 ### Improved
@@ -1102,6 +1116,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.59.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.1...v1.59.2
 [1.59.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.0...v1.59.1
 [1.59.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.58.0...v1.59.0
 [1.58.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.57.0...v1.58.0
