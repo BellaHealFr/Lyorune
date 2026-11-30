@@ -711,12 +711,19 @@ Z:On("PLAYER_LOGIN", function()
 end)
 
 -- Sorts appris, changement de spécialisation ou de talents : Lyorune relit ce que le joueur sait faire
--- et repose ses clics, sans /reload (à la fin du combat si besoin).
-local function SpellsChanged()
-	if not Z.header then return end
+-- et repose ses clics, sans /reload (à la fin du combat si besoin). Un changement de spécialisation envoie ces
+-- quatre événements d'un coup, et SPELLS_CHANGED plusieurs fois : un seul passage, à l'image suivante.
+local spellsQueued = false
+local function ReadSpells()
+	spellsQueued = false
 	Z:BuildData()
 	Z:ApplyClicks()
 	Z:QueueNewSpells()
+end
+local function SpellsChanged()
+	if not Z.header or spellsQueued then return end
+	spellsQueued = true
+	C_Timer.After(0, function() Z:Try("sorts changés", ReadSpells) end)
 end
 for _, event in ipairs({ "SPELLS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "PLAYER_TALENT_UPDATE" }) do
 	Z:On(event, SpellsChanged)

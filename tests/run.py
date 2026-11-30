@@ -13106,6 +13106,24 @@ step("audit lot 1 : /lyorune reset ne touche que les positions, journal jamais b
   assert(ok, err)
 end)
 
+step("audit lot 1, O001 : changement de specialisation lu en un seul passage", function()
+  local oldAfter, oldBuild, queue, builds = C_Timer.After, Z.BuildData, {}, 0
+  local ok, err = pcall(function()
+    C_Timer.After = function(_, f) queue[#queue + 1] = f end
+    Z.BuildData = function(...) builds = builds + 1 return oldBuild(...) end
+    for _, e in ipairs({ "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "SPELLS_CHANGED",
+      "PLAYER_TALENT_UPDATE", "SPELLS_CHANGED" }) do FireEvent(e) end
+    assert(builds == 0, "lu avant l'image suivante : " .. builds)
+    C_Timer.After = oldAfter
+    for _, f in ipairs(queue) do f() end
+    assert(builds == 1, "passages pour 5 evenements : " .. builds .. " (avant : 5)")
+    FireEvent("SPELLS_CHANGED")
+    assert(builds == 2, "un changement suivant n'est plus lu")
+  end)
+  C_Timer.After, Z.BuildData = oldAfter, oldBuild
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
