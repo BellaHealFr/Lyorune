@@ -803,7 +803,7 @@ local function CellWidth()
 	local eff = block:GetEffectiveScale()
 	for _, b in ipairs(Z.buttons) do
 		local w = MainCell(b) and b:GetWidth()
-		if w and w > 0 and eff > 0 then return math.floor(w * b:GetEffectiveScale() / eff + 0.5) end
+		if w and not issecret(w) and w > 0 and eff > 0 then return math.floor(w * b:GetEffectiveScale() / eff + 0.5) end
 	end
 	return (Z.CellSize())
 end
@@ -900,7 +900,7 @@ local function MainCells()
 	for _, b in ipairs(Z.buttons) do
 		if MainCell(b) then
 			local l, bt, t, r = b:GetLeft(), b:GetBottom(), b:GetTop(), b:GetRight()
-			if not issecret(l) and l and bt and t then
+			if l and bt and t and not issecret(l) and not issecret(bt) and not issecret(t) then
 				local s = b:GetEffectiveScale()
 				l, bt, t = l * s, bt * s, t * s
 				left = left and math.min(left, l) or l
