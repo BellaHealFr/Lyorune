@@ -63,10 +63,11 @@ local function Write(db, kind, message, stack, diagnostic)
 		end
 		for i = #old, 1, -1 do table.remove(db.errors, old[i]) end
 	end
-	for _, entry in ipairs(db.errors) do
-		if entry.message == message then -- même erreur : on compte au lieu de remplir le journal
-			entry.count = (tonumber(entry.count) or 0) + 1
+	for i, entry in ipairs(db.errors) do
+		if entry.message == message then -- même erreur : on compte au lieu de remplir le journal, et elle
+			entry.count = (tonumber(entry.count) or 0) + 1 -- remonte en tête (le plus récent d'abord)
 			entry.last = now
+			if i > 1 then table.insert(db.errors, 1, table.remove(db.errors, i)) end
 			if not entry.diagnostic then Z.firstError = Z.firstError or entry end
 			return
 		end
