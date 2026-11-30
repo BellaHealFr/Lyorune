@@ -13725,6 +13725,63 @@ step("audit lot 7 : annonce « Prénom Nom », groupe de raid de « player », b
   assert(ok, err)
 end)
 
+step("audit lot 8 : macro glissee de /macro sur la liste, rang choisi dans l'assistant, target={cible}, texte converti une fois", function()
+  local old = { rank = Z.db.rankChoice, subtext = C_Spell.GetSpellSubtext, resolve = Z.ResolveMacro, auto = Z.db.macroAutoTarget }
+  local count = #MACROS
+  local win, wizard
+  local ok, err = pcall(function()
+    win = Z:OpenMacros()
+    -- B018 : une macro de /macro glissee sur la liste est copiee dans la bibliotheque et ouverte
+    MACROS[#MACROS + 1] = { name = "Du jeu lot8", icon = 1, body = "/cast Soins" }
+    CURSOR_INFO = { "macro", 120 + #MACROS }
+    win.rows[1]:Run("OnReceiveDrag")
+    local imported = Z:FindMacro("Du jeu lot8")
+    assert(imported and imported.body == "/cast Soins" and win.macro == imported, "B018 : macro de /macro non importee")
+    assert(not CURSOR_INFO, "B018 : curseur garde")
+    -- B019 : un rang choisi au clic droit dans l'assistant s'ecrit comme dans une macro
+    Z.db.rankChoice = true
+    C_Spell.GetSpellSubtext = function(id) return id == 2061 and "Rang 2" or "" end
+    wizard = Z:OpenMacroWizard()
+    wizard.spell:Run("OnClick")
+    LyorunePicker.Choose("#2061")
+    assert(wizard.opts.spell == "Soins rapides(Rang 2)", "B019 : rang ecrit " .. tostring(wizard.opts.spell))
+    assert(Z:MacroFromWizard(wizard.opts):find("[@cible] Soins rapides(Rang 2)", 1, true), "B019 : macro de l'assistant")
+    wizard.spell:Run("OnClick")
+    LyorunePicker.Choose("Rénovation")
+    assert(wizard.opts.spell == "Rénovation", "B019 : sort sans rang change")
+    -- B020 : « target={cible} » vise le joueur survole, sans « @ »
+    Z.db.macroAutoTarget = true
+    assert(Z:ResolveMacro("/cast [target={cible},help] Soins") == "/cast [target=mouseover,help] Soins", Z:ResolveMacro("/cast [target={cible},help] Soins"))
+    assert(Z:ResolveMacro("/cast [Target = {target}] Soins") == "/cast [target=mouseover] Soins", "B020 : {target}")
+    assert(Z:ResolveMacro("/cast [{cible},help] Soins; [@{cible}] Rénovation") == "/cast [@mouseover,help] Soins; [@mouseover] Rénovation", "B020 : formes courtes")
+    -- O024 : a chaque frappe, le texte n'est converti qu'une fois ; verification identique
+    local long = "/cast [@cible] Soins rapides\n" .. ("/cast [@cible,nodead,help] Rénovation\n"):rep(5)
+    for _, body in ipairs({ "/cast [@cible] Soins rapides", long, ("/cast Soins rapides\n"):rep(20), "/cast [@cible] renovation" }) do
+      local n = 0
+      local expected = Z:CheckMacro(body)
+      Z.ResolveMacro = function(self, b) n = n + 1 return old.resolve(self, b) end
+      win.edit:SetText(body)
+      n = 0
+      win.Live()
+      Z.ResolveMacro = old.resolve
+      local got = Z:CheckMacro(body, Z:ResolveMacro(body))
+      assert(n == 1, "O024 : texte converti " .. n .. " fois")
+      assert(#got == #expected and (got.fixes == nil) == (expected.fixes == nil), "O024 : verification changee")
+      for i = 1, #got do assert(got[i][1] == expected[i][1] and got[i][2] == expected[i][2], "O024 : " .. got[i][2]) end
+    end
+  end)
+  Z.ResolveMacro, C_Spell.GetSpellSubtext = old.resolve, old.subtext
+  Z.db.rankChoice, Z.db.macroAutoTarget = old.rank, old.auto
+  if wizard then wizard.opts.spell = nil wizard:Hide() end
+  if LyorunePicker then LyorunePicker:Hide() end
+  local imported = Z:FindMacro("Du jeu lot8")
+  if imported then Z:RemoveMacro(imported) end
+  for i = #MACROS, count + 1, -1 do table.remove(MACROS, i) end
+  CURSOR_INFO = false
+  if win then win.macro = nil win:Hide() end
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
