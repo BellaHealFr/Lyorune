@@ -1479,4 +1479,8 @@ Z.translations.enUS = {
 	["Barre lumineuse en haut de la vie, bordure rouge, ou les deux."] = "Glowing line at the top of the health, red border, or both.",
 	["Barre lumineuse : un trait en haut de la vie, jaune quand le joueur va prendre le monstre, orange quand il l'a mais va le perdre, rouge quand il l'a solidement. Bordure rouge : le tour de la case, seulement quand il a le monstre."] = "Glowing line: a line at the top of the health, yellow when the player is about to pull the monster, orange when they have it but are about to lose it, red when they hold it firmly. Red border: around the cell, only when they have the monster.",
 	["Barre lumineuse"] = "Glowing line", ["Bordure rouge"] = "Red border", ["Les deux"] = "Both",
+	["Halo fixe autour de la barre de menace, de sa couleur, sans clignotement (Options › Joueurs › Intensité de la surbrillance)."] = "Steady glow around the threat bar, in its colour, never flashing (Options › Players › Glow intensity).",
+	["Bordure et barre de menace réunies : barre lumineuse pour tous au départ, bordure rouge, les deux ou non (Options › Joueurs › Montrer la menace)."] = "Threat border and bar merged: glowing line for everyone at first, red border, both or no (Options › Players › Show threat).",
+	["Aide de la menace : jaune, il va prendre le monstre ; orange, il l'a mais va le perdre ; rouge, il l'a solidement."] = "Threat help: yellow, they are about to pull the monster; orange, they have it but are about to lose it; red, they hold it firmly.",
+	["Plus d'« Action interdite » en ouvrant les options en combat."] = "No more 'action blocked' error when opening the options in combat.",
 }
