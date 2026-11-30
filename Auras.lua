@@ -34,10 +34,16 @@ Z.BAR_COLORS = BAR_COLORS
 Z.LOCKOUT_SHADE = 0.55
 Z.LOCKOUT_BAR = { 0.45, 0.45, 0.50 }
 
--- Liste des auras d'un joueur pour un filtre donné (nil si le client refuse le filtre)
+-- Liste des auras d'un joueur pour un filtre donné (nil si le client refuse le filtre). Pendant la mise à jour
+-- d'une case (UpdateAuras), une même liste n'est lue qu'une fois : soins, défensifs, boisson, buffs manquants et
+-- buffs uniques la partagent (aucune n'est modifiée par ceux qui la lisent).
+local reading, read, readCount = nil, {}, {} -- unité en cours de mise à jour, listes lues (false : refusée), tailles
 local function Auras(unit, filter, count)
+	if reading == unit and readCount[filter] == count then return read[filter] or nil end
 	local ok, list = pcall(GetUnitAuras, unit, filter, count, SORT, 1)
-	return ok and list or nil
+	list = ok and list or nil
+	if reading == unit then read[filter], readCount[filter] = list or false, count end
+	return list
 end
 
 -- Couleur selon le type : 1 magie, 2 malédiction, 3 maladie, 4 poison. Le jeu fait la correspondance,
@@ -295,9 +301,11 @@ Z.CORNER_COLORS = CORNER_COLORS
 local CORNER_SIGN = { TOPLEFT = { 1, -1 }, TOPRIGHT = { -1, -1 }, BOTTOMLEFT = { 1, 1 }, BOTTOMRIGHT = { -1, 1 } }
 Z.CORNER_SIGN = CORNER_SIGN
 
--- Mes coins pour la classe jouée : { TOPLEFT = "Récupération", ... }
+-- Mes coins pour la classe jouée : { TOPLEFT = "Récupération", ... } ; sans coin, une table vide partagée (lue
+-- seulement), pas une nouvelle à chaque appel
+local NO_CORNERS = {}
 function Z.MyCorners()
-	return Z.db.cornerSpells[Z.class] or {}
+	return Z.db.cornerSpells[Z.class] or NO_CORNERS
 end
 
 -- Taille des carrés, et place que les autres icônes laissent libre quand un coin est pris
@@ -475,8 +483,18 @@ local known, knownCount = {}, 0       -- numéro d'aura -> nom de mon sort
 local lastCast, lastCastTime = nil, 0
 local CAST_WINDOW = 0.3               -- secondes entre mon sort et l'aura qu'il pose
 
+-- Un de mes sorts suivis (soins suivis ou coins) ? Seuls ceux-là sont retenus, ici et à mon lancer
+local function Wanted(name)
+	if Z.trackedNames[name] or Z.db.extraTracked[name] then return true end
+	for _, wanted in pairs(Z.MyCorners()) do
+		if wanted == name then return true end
+	end
+end
+
+-- Seuls mes sorts suivis entrent dans la table (tout le groupe passe par NoteAuraChanges) : à 400, elle était vidée,
+-- et mes soins posés avant le combat perdaient leur coin
 local function Remember(id, name)
-	if not id or not name or issecret(id) or issecret(name) then return end
+	if issecret(id) or issecret(name) or not id or not name or known[id] == name or not Z.db or not Wanted(name) then return end
 	if not known[id] then
 		knownCount = knownCount + 1
 		if knownCount > 400 then wipe(known) knownCount = 1 end -- garde-fou : jamais plus de 400 numéros
@@ -522,7 +540,8 @@ function Z.NoteAuraChanges(b, info)
 			if not id then
 				-- aura secrète : rien à retenir
 			elseif not issecret(aura.name) then
-				Remember(id, aura.name)
+				-- le même soin posé par un autre joueur de ma classe n'est pas le mien
+				if Z.db and Wanted(aura.name) and IsMine(b.unit, id) then Remember(id, aura.name) end
 			elseif recent and IsMine(b.unit, id) then
 				Remember(id, lastCast)
 			end
@@ -530,19 +549,10 @@ function Z.NoteAuraChanges(b, info)
 	end
 end
 
--- Mes sorts lancés : seul le nom de ceux que je suis (soins suivis ou coins) est gardé
-local function Wanted(name)
-	if Z.trackedNames[name] or Z.db.extraTracked[name] then return true end
-	for _, wanted in pairs(Z.MyCorners()) do
-		if wanted == name then return true end
-	end
-end
-
 local castWatcher = CreateFrame("Frame")
 castWatcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 local function OnMyCast(spellID)
 	if not spellID or issecret(spellID) or not GetSpellName or not Z.db then return end
-	-- enchantement d'arme lancé (chaman) : c'est lui que le panneau des buffs proposera ensuite
 	-- enchantement d'arme ou aura lancé : c'est lui que le panneau des buffs proposera ensuite
 	local line = Z.choiceIds and Z.choiceIds[spellID]
 	if line and Z.char then
@@ -748,7 +758,14 @@ end
 -- Son d'alerte : une fois par affaiblissement de ma liste posé sur un joueur, au plus toutes les 2 secondes
 local lastAlert = 0
 local function ImportantSound(b, aura, fromList)
-	local name = fromList and aura.name or nil
+	-- clé stable, en combat comme hors combat : le numéro s'il se lit, sinon le nom lisible ; jamais une valeur
+	-- secrète testée, gardée ni comparée
+	local name
+	if fromList then
+		local id, text = aura.spellId, aura.name
+		if not issecret(id) and id ~= nil then name = tostring(id)
+		elseif not issecret(text) then name = text end
+	end
 	if name and name ~= b.alertedName and Z.db.importantSound and GetTime() - lastAlert > 2 then
 		lastAlert = GetTime()
 		PlaySound(SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959, "Master")
@@ -1358,8 +1375,10 @@ local function UpdateWithBoxes(b)
 end
 
 UpdateAuras = function(b)
-	if b.boxes then return UpdateWithBoxes(b) end
-	return UpdateWithReading(b)
+	wipe(read) wipe(readCount)
+	reading = b.unit
+	if b.boxes then UpdateWithBoxes(b) else UpdateWithReading(b) end
+	reading = nil
 end
 
 -- Porteur de chaque buff unique (Z.UniqueBearer, Buffs.lua), cherché une fois par image pour toutes les cases
@@ -1605,6 +1624,7 @@ function Z.SelfHidden()
 end
 
 function Z.UpdateHiddenSelf()
+	reading = nil -- (une mise à jour de case arrêtée par une erreur ne prête pas ses listes)
 	local b = hiddenSelf
 	local list, key, uniques, renew, others
 	if Z.db and Z.SelfHidden() then
@@ -1648,7 +1668,9 @@ end
 local function Diagnose(Add)
 	local b
 	for _, button in ipairs(Z.buttons) do
-		if button.unit and UnitIsUnit(button.unit, "player") then b = button break end
+		-- « est-ce moi ? » peut être secret en instance : la case est alors sautée, pas le diagnostic
+		local me = button.unit and UnitIsUnit(button.unit, "player")
+		if not issecret(me) and me then b = button break end
 	end
 	b = b or Z.buttons[1]
 	Add("combat " .. tostring(InCombatLockdown()) .. ", auras lisibles " .. tostring(Readable()))

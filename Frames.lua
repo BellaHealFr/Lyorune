@@ -2052,6 +2052,7 @@ local EXTRA_SLOTS = {
 	{ unit = "focus", option = "showFocus" },
 }
 local extraButtons = {}
+Z.extraButtons = extraButtons -- rangées à leur place, avec des trous (Clicks.lua : leur rang choisi)
 
 local raidHeaders = {}
 local anchors = {}   -- un point d'attache invisible par position enregistrée (cadre principal, tanks, épinglés...)
@@ -2754,6 +2755,7 @@ function Z:Refresh()
 	rangeAlpha = db.rangeAlpha / 100
 	BuildCurves()
 	Z:Safe("layout", ApplyLayout)
+	if Z.BeginAuraPass then Z.BeginAuraPass() end -- filtres des conteneurs d'auras calculés une fois (Containers.lua)
 	for _, b in ipairs(buttons) do
 		Style(b)
 		if b:IsVisible() then
@@ -2761,6 +2763,7 @@ function Z:Refresh()
 			if Z.CastFill then Z.CastFill(b) end -- (Style efface le voile : mon incantation en cours le garde)
 		end
 	end
+	if Z.EndAuraPass then Z.EndAuraPass() end
 	if ClickModeChanged() then Z:Safe("sens des clics", ApplyClickMode) end
 	if Z.RefreshPreview then Z:RefreshPreview() end
 	if Z.RefreshMinimap then Z:RefreshMinimap() end
@@ -2875,7 +2878,10 @@ function Z:CreateFrames()
 	local targetWatch = CreateFrame("Frame")
 	pcall(targetWatch.RegisterUnitEvent, targetWatch, "UNIT_TARGET", "target")
 	local refreshTargetTarget = RefreshExtra("targettarget")
-	targetWatch:SetScript("OnEvent", function(_, event) Z:Try(event, refreshTargetTarget) end)
+	targetWatch:SetScript("OnEvent", function(_, event)
+		Z:Try(event, refreshTargetTarget)
+		if Z.FitExtra then Z:Try(event, Z.FitExtra) end -- son rang choisi et sa version tank suivent aussi
+	end)
 	Z:On("RAID_TARGET_UPDATE", ForVisible(UpdateMarker))
 	Z:On("INCOMING_SUMMON_CHANGED", ForVisible(UpdateCenter))
 	-- qui relève qui : une résurrection annoncée ou finie (Comm.lua), nom sur la case et icône au centre
