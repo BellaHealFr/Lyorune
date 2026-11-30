@@ -1464,10 +1464,10 @@ step("etape 5 : soins sur la duree, coins, mana en %, menace", function()
   Z.db.manaPercent = false Z:Refresh() FireEvent("UNIT_POWER_UPDATE", "player")
   assert(Z.PowerHeight() == 4 and not b.powerText:IsShown(), "barre simple")
   -- barre fine de menace : couleur selon le niveau, cachee si le niveau est secret ou le reglage coupe
-  Z.db.threatBar = true Z:Refresh() FireEvent("UNIT_THREAT_SITUATION_UPDATE", "player")
-  assert(b.threatBar:IsShown(), "barre de menace")
+  Z.db.threatShow = "BAR" Z:Refresh() FireEvent("UNIT_THREAT_SITUATION_UPDATE", "player")
+  assert(b.threatBar:IsShown() and not b.threat:IsShown(), "barre de menace seule")
   -- 39 : halo fixe de la meme couleur, intensite reglable (50 % au depart), cache avec le trait
-  assert(Z.defaults.threatBar == true and Z.defaults.threatGlow == 50 and Z.limits.threatGlow, "39 : defauts de la menace")
+  assert(Z.defaults.threatShow == "BAR" and Z.defaults.threatGlow == 50 and Z.limits.threatGlow, "39 : defauts de la menace")
   assert(b.threatGlowDown:IsShown() and b.threatGlowUp:IsShown(), "39 : halo avec le trait")
   assert(b.threatGlowDown:GetHeight() == 3 * b.threatBar:GetHeight(), "39 : halo plus haut que le trait")
   Z.db.threatGlow = 0 Z:Refresh() FireEvent("UNIT_THREAT_SITUATION_UPDATE", "player")
@@ -1475,8 +1475,14 @@ step("etape 5 : soins sur la duree, coins, mana en %, menace", function()
   Z.db.threatGlow = 50 Z:Refresh() FireEvent("UNIT_THREAT_SITUATION_UPDATE", "player")
   SECRET = true FireEvent("UNIT_THREAT_SITUATION_UPDATE", "player") SECRET = false
   assert(not b.threatBar:IsShown() and not b.threatGlowDown:IsShown(), "menace secrete : rien d'invente")
-  Z.db.threatBar = false Z:Refresh() FireEvent("UNIT_THREAT_SITUATION_UPDATE", "player")
-  assert(not b.threatBar:IsShown() and not b.threatGlowUp:IsShown())
+  -- un seul reglage : bordure seule, les deux, rien (le joueur de test a le monstre : niveau 3)
+  Z.db.threatShow = "BORDER" Z:Refresh() FireEvent("UNIT_THREAT_SITUATION_UPDATE", "player")
+  assert(not b.threatBar:IsShown() and not b.threatGlowUp:IsShown() and b.threat:IsShown(), "39 : bordure seule")
+  Z.db.threatShow = "BOTH" Z:Refresh() FireEvent("UNIT_THREAT_SITUATION_UPDATE", "player")
+  assert(b.threatBar:IsShown() and b.threat:IsShown(), "39 : les deux")
+  Z.db.threatShow = "OFF" Z:Refresh() FireEvent("UNIT_THREAT_SITUATION_UPDATE", "player")
+  assert(not b.threatBar:IsShown() and not b.threat:IsShown() and not b.threatGlowDown:IsShown(), "39 : menace cachee")
+  Z.db.threatShow = "BAR" Z:Refresh()
   -- #16 icones de mes soins : cercle, decompte, fondu, charges, combinables
   AURAS["HELPFUL|PLAYER"] = { { name = "Rénovation", icon = 1, auraInstanceID = 41, spellId = 139 } }
   Z.db.hotSwipe, Z.db.hotCountdown, Z.db.hotFade, Z.db.hotCharges = false, true, true, false
@@ -1531,7 +1537,7 @@ step("etape 5 : soins sur la duree, coins, mana en %, menace", function()
   -- options : les quatre coins et les nouveaux reglages sont trouvables par la recherche
   Z:ToggleOptions("Indicateurs") Z:ToggleOptions()
   local labels = table.concat(Z:OptionLabels(), "|")
-  for _, label in ipairs({ "Pourcentage de mana dans la barre", "Barre fine de menace", "Décompte en secondes", "Icône qui s'efface à la fin", "En haut à gauche", "En bas à droite" }) do
+  for _, label in ipairs({ "Pourcentage de mana dans la barre", "Montrer la menace", "Décompte en secondes", "Icône qui s'efface à la fin", "En haut à gauche", "En bas à droite" }) do
     assert(labels:find(label, 1, true), "option absente : " .. label)
   end
 end)
@@ -1735,15 +1741,15 @@ step("etape 2 : reprise des anciens reglages", function()
   LyoruneCharDB.optionChapter = "Clics" FireEvent("ADDON_LOADED", "Lyorune")
   assert(LyoruneCharDB.optionChapter == nil, "dernier chapitre des options plus sauve (1.26.0)")
   -- 39 (1.59.0) : barre fine de menace allumee une seule fois pour ceux qui l'avaient eteinte
-  -- (la garde « now >= 15900 » evite de la rallumer a chaque /reload tant que la version installee reste 1.58.0)
-  local version = Z.version
-  db.threatBar, db.lastVersion, Z.version = false, "1.58.0", "1.58.0" FireEvent("ADDON_LOADED", "Lyorune")
-  assert(db.threatBar == false, "39 : rien avant la 1.59.0 (essai en jeu)")
-  db.threatBar, db.lastVersion, Z.version = false, "1.58.0", "1.59.0" FireEvent("ADDON_LOADED", "Lyorune")
-  assert(db.threatBar == true, "39 : barre de menace allumee a la mise a jour")
-  db.threatBar, db.lastVersion = false, "1.59.0" FireEvent("ADDON_LOADED", "Lyorune")
-  Z.version = version
-  assert(db.threatBar == false, "39 : un choix fait apres la 1.59.0 est respecte")
+  -- bordure et barre reunies en « Montrer la menace » : les deux allumees gardees, sinon la barre lumineuse
+  db.threatShow, db.showThreat, db.threatBar = nil, true, false FireEvent("ADDON_LOADED", "Lyorune")
+  assert(db.threatShow == "BAR" and db.showThreat == nil and db.threatBar == nil, "39 : ancien defaut -> barre")
+  db.threatShow, db.showThreat, db.threatBar = nil, true, true FireEvent("ADDON_LOADED", "Lyorune")
+  assert(db.threatShow == "BOTH", "39 : les deux gardees")
+  db.threatShow, db.showThreat, db.threatBar = nil, false, false FireEvent("ADDON_LOADED", "Lyorune")
+  assert(db.threatShow == "BAR", "39 : barre pour tous")
+  db.threatShow = "OFF" FireEvent("ADDON_LOADED", "Lyorune")
+  assert(db.threatShow == "OFF", "39 : un choix fait ensuite est respecte")
   LyoruneDB, LyoruneCharDB = savedDB, savedChar
   FireEvent("ADDON_LOADED", "Lyorune")
 end)
@@ -2013,13 +2019,13 @@ step("etape 10 : panneau des buffs manquants, assistant de depart", function()
   assert(Z.db.shape == "BAR")
   w.next:Run("OnClick")
   assert(not w:IsShown() and Z.db.wizardDone, "fin de l'assistant")
-  assert(Z.db.debuffMode == "DISPEL" and Z.db.threatBar and Z.db.manaBars == "HEALERS" and Z.db.autoShrink, "reponses appliquees")
+  assert(Z.db.debuffMode == "DISPEL" and Z.db.manaBars == "HEALERS" and Z.db.autoShrink, "reponses appliquees")
   assert(LyoruneTutorial and LyoruneTutorial:IsShown(), "visite guidee apres l'assistant")
   LyoruneTutorial.close:Run("OnClick")
   -- « Passer » : rien ne change
   Z:StartWizard()
   Z:ApplyWizard("HEALER", "SMALL")
-  assert(Z.db.debuffMode == "ALL" and Z.db.threatBar and not Z.db.autoShrink and Z.db.manaBars == "ALL", "soigneur : reglages d'origine")
+  assert(Z.db.debuffMode == "ALL" and not Z.db.autoShrink and Z.db.manaBars == "ALL", "soigneur : reglages d'origine")
   w.close:Run("OnClick")
   assert(not w:IsShown() and Z.db.debuffMode == "ALL")
   -- lot 13 : « Passer » apres la page des formes rend la forme et les tailles d'avant
@@ -9123,7 +9129,7 @@ end)
 step("1.41.0 : afficher ou masquer chaque element dans l'editeur de placement, meme reglage que les options", function()
   local keys = { "showName", "text", "showRole", "showMarker", "showLeader", "showCenter", "lowManaHealers", "showHots",
     "showDebuffs", "bossDebuffs", "showControls", "showDefensives", "missingBuffs", "privateAuras", "manaBars",
-    "showAbsorb", "showIncoming", "lowHealth", "showThreat", "showDispel", "showSummonPhase", "readyCheck" }
+    "showAbsorb", "showIncoming", "lowHealth", "threatShow", "showDispel", "showSummonPhase", "readyCheck" }
   local old = { placement = CopyTable(Z.db.placement), shape = Z.db.shape }
   for _, key in ipairs(keys) do old[key] = Z.db[key] end
   local ok, err = pcall(function()
@@ -9192,8 +9198,9 @@ step("1.41.0 : afficher ou masquer chaque element dans l'editeur de placement, m
     Z.db.manaBars = "HEALERS" Z:Refresh()
     Click(w.also[1]) assert(Z.db.manaBars == "OFF", "barre de mana pas a Personne")
     Click(w.also[1]) assert(Z.db.manaBars == "HEALERS", "choix d'avant de la barre de mana perdu")
-    Click(w.also[5]) assert(Z.db.showThreat == false, "bordure de menace")
-    Click(w.also[5]) assert(Z.db.showThreat == true, "bordure de menace (retour)")
+    Z.db.threatShow = "BOTH" Z:Refresh()
+    Click(w.also[5]) assert(Z.db.threatShow == "OFF", "menace")
+    Click(w.also[5]) assert(Z.db.threatShow == "BOTH", "menace : choix d'avant")
 
     -- tout afficher : chaque element revient, d'un seul changement
     Z.db.showRole, Z.db.showHots, Z.db.privateAuras, Z.db.text, Z.db.showName = false, false, false, "NONE", false

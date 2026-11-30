@@ -101,7 +101,6 @@ Z.defaults = {
 	showAbsorb = true,         -- bouclier
 	absorbStyle = "BAND",      -- place du bouclier : bande en bas de la case, ou à la suite de la vie (comme les cadres du jeu)
 	absorbText = false,        -- chiffre du bouclier : ce qui reste à absorber (« +1,2k »), même en combat
-	showThreat = true,         -- bordure rouge de menace
 	showName = true,           -- nom du joueur sur la case
 	showRole = true,           -- icône de rôle
 	showDpsRole = false,       -- icône de rôle aussi pour les DPS (C25, éteinte au départ)
@@ -121,7 +120,7 @@ Z.defaults = {
 	showLockouts = true,       -- affaiblissement qui bloque un de mes sorts (Âme affaiblie, Longanimité, Z.lockouts) : assombri après mes soins
 	lockoutCountdown = true,   -- ses secondes restantes, écrites par le jeu (même en combat)
 	cornerSpells = {},         -- un de mes sorts par coin de case, par classe : cornerSpells.DRUID.TOPLEFT = "Récupération"
-	threatBar = true,          -- barre fine de menace en haut de la vie (jaune, orange, rouge), allumée pour tous (1.59.0)
+	threatShow = "BAR",        -- menace : barre lumineuse en haut de la vie (jaune, orange, rouge), bordure rouge, les deux, ou rien (1.59.0)
 	threatGlow = 50,           -- intensité du halo autour de cette barre, en % (0 : éteint ; fixe, sans clignotement)
 	showDebuffs = true, debuffMode = "ALL",
 	debuffCountdown = true,    -- secondes restantes sur les affaiblissements, le contrôle subi et la grande icône
@@ -257,6 +256,7 @@ Z.choices = {
 	},
 	horizontal = { { false, "En colonnes" }, { true, "En lignes" } },
 	manaEdge = { { 0, "Non" }, { 10, "Sous 10 %" }, { 20, "Sous 20 %" }, { 30, "Sous 30 %" }, { 40, "Sous 40 %" } },
+	threatShow = { { "BAR", "Barre lumineuse" }, { "BORDER", "Bordure rouge" }, { "BOTH", "Les deux" }, { "OFF", "Non" } },
 	lowManaHealers = { { 0, "Non" }, { 10, "Sous 10 %" }, { 20, "Sous 20 %" }, { 30, "Sous 30 %" }, { 40, "Sous 40 %" } },
 	absorbStyle = { { "BAND", "Bande en bas" }, { "FOLLOW", "À la suite de la vie" } },
 	incomingSplit = { { "SPLIT", "Séparés" }, { "MINE", "Les miens" }, { "ALL", "Tous ensemble" } },
@@ -484,8 +484,12 @@ local function Migrate(db)
 	end
 	-- 1.7.0 : la barre de mana passe à « Tous » par défaut, une seule fois, pour ceux qui gardaient l'ancien défaut
 	if last and last < 10700 and db.manaBars == "HEALERS" then db.manaBars = "ALL" end
-	-- 1.59.0 : la barre fine de menace s'allume pour tous, une seule fois (choix de l'auteur) ; un choix fait ensuite est gardé
-	if last and last < 15900 and now >= 15900 then db.threatBar = true end
+	-- 1.59.0 : bordure de menace et barre fine réunies en un seul réglage, la barre lumineuse pour tous (choix de
+	-- l'auteur) ; qui avait les deux allumées les garde. Une seule fois : les deux anciens réglages s'effacent.
+	if db.threatShow == nil and (db.showThreat ~= nil or db.threatBar ~= nil) then
+		db.threatShow = (db.showThreat and db.threatBar) and "BOTH" or "BAR"
+	end
+	db.showThreat, db.threatBar = nil, nil
 	-- Visite guidée coupée sur la carte « Placer les cadres » (/reload, déconnexion) : le déplacement des cadres que
 	-- le joueur avait choisi revient, sauf s'il en a pris un autre pendant la carte (Tutorial.lua). Champ hors de
 	-- Z.defaults : jamais partagé, jamais copié dans un profil.
