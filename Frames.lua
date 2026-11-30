@@ -389,9 +389,9 @@ local function UpdateHots(b, max)
 	b.hotNext:SetValue(soon, smoothing)
 end
 
-local function UpdatePrediction(b)
+-- max : la vie max déjà lue par UpdateHealth (une seule lecture par changement de vie)
+local function Predict(b, max)
 	local unit = b.unit
-	local max = UnitHealthMax(unit)
 	UpdateHots(b, max)
 	if not (db.showIncoming or db.showAbsorb or db.showHealAbsorb) then return end
 	if healCalculator.ResetPredictedValues then healCalculator:ResetPredictedValues() end -- rien de la case précédente
@@ -408,6 +408,7 @@ local function UpdatePrediction(b)
 		b.healAbsorb:SetValue((healCalculator:GetHealAbsorbs()), smoothing)
 	end
 end
+local function UpdatePrediction(b) Predict(b, UnitHealthMax(b.unit)) end
 
 local UpdateCenter
 
@@ -473,7 +474,6 @@ local function UpdateState(b)
 	if status ~= b.status and Z.QueueBuffPanel then Z:QueueBuffPanel() end
 	b.status = status
 
-	local r, g, bl = ClassColor(unit, b.extra, b.isPet)
 	if status then
 		b.hp:SetStatusBarColor(0.25, 0.25, 0.28)
 		b.name:SetTextColor(0.65, 0.65, 0.68)
@@ -483,6 +483,7 @@ local function UpdateState(b)
 		b.low.fill:SetAlpha(0)
 	else
 		b.text:SetTextColor(1, 1, 1)
+		local r, g, bl = ClassColor(unit, b.extra, b.isPet)
 		if db.color == "CLASS" then
 			b.hp:SetStatusBarColor(r, g, bl)
 			if db.showIncoming then
@@ -501,10 +502,11 @@ end
 local fighting = InCombatLockdown() and true or false
 -- Jamais sur un familier : sa vie basse n'aide pas le soigneur, et mort en combat (état parfois secret), il
 -- restait cerclé de rouge.
-local function UpdateLow(b)
+-- known : max est la vie max déjà lue par UpdateHealth ; sinon elle est lue ici
+local function UpdateLow(b, max, known)
 	if not db.lowHealth then return end
 	if b.status or b.isPet or not fighting then return b.low.fill:SetAlpha(0) end
-	local max = UnitHealthMax(b.unit)
+	if not known then max = UnitHealthMax(b.unit) end
 	-- vie maximale lisible à 0 (joueur que le jeu ne connaît pas encore, en chargement) : jamais de liseré
 	if not issecret(max) and (tonumber(max) or 0) <= 0 then
 		b.low.fill:SetAlpha(0)
@@ -522,6 +524,7 @@ local function UpdateHealth(b)
 	local hp, max = b.hp, UnitHealthMax(unit)
 	hp:SetMinMaxValues(0, max)
 	hp:SetValue(UnitHealth(unit), smoothing)
+	local healthy = 1 -- opacité de bonne santé (réglage healthyFade)
 
 	if not b.status then
 		if db.color == "HEALTH" then
@@ -531,8 +534,10 @@ local function UpdateHealth(b)
 				if b.incomingOthers:IsShown() then b.incomingOthers:SetStatusBarColor(UnitHealthPercent(unit, true, othersCurve):GetRGBA()) end
 			end
 		end
-		UpdateLow(b)
+		UpdateLow(b, max, true)
 		local fade = db.healthyFade and not b.hovered
+		-- estompage de bonne santé : la courbe lue une fois, pour le chiffre et pour la case
+		if fade then healthy = UnitHealthPercent(unit, true, healthyCurve).a end
 		if b.isPet then
 			b.text:SetText("") -- familier : case étroite, le chiffre de vie cachait son nom (C35) ; « Mort » reste
 		elseif db.text == "DEFICIT" then
@@ -541,17 +546,13 @@ local function UpdateHealth(b)
 			b.text:SetAlpha(UnitHealthPercent(unit, true, fade and healthyDeficitCurve or hideWhenFullCurve).a)
 		elseif db.text == "PERCENT" and CurveConstants and CurveConstants.ScaleTo100 then
 			b.text:SetFormattedText("%.0f%%", UnitHealthPercent(unit, true, CurveConstants.ScaleTo100))
-			if fade then b.text:SetAlpha(UnitHealthPercent(unit, true, healthyCurve).a) else b.text:SetAlpha(1) end
+			b.text:SetAlpha(healthy)
 		else
 			b.text:SetText("")
 		end
 	end
-	if db.healthyFade and not b.status and not b.hovered then
-		Z.SetHealthyAlpha(b, UnitHealthPercent(unit, true, healthyCurve).a)
-	else
-		Z.SetHealthyAlpha(b, 1)
-	end
-	UpdatePrediction(b)
+	Z.SetHealthyAlpha(b, healthy)
+	Predict(b, max)
 end
 
 -- Hauteur réelle de la barre de mana : 8 pixels au moins quand le pourcentage y est écrit, pour qu'il se lise.
@@ -976,10 +977,7 @@ end
 function UpdateCenter(b)
 	local icon, ends, length
 	if db.showCenter then icon, ends, length = CenterIcon(b) end -- réglage « Icône au centre de la case »
-	if icon then
-		b.center:SetTexCoord(0, 1, 0, 1) -- un atlas posé avant laisse son découpage : une image entière ensuite
-		SetGameIcon(b.center, icon)
-	end
+	if icon then SetGameIcon(b.center, icon) end -- (le découpage d'un atlas d'avant y est remis à zéro)
 	b.center:SetShown(icon ~= nil)
 	SetClock(b, ends, length)
 end
@@ -1431,29 +1429,39 @@ Z.StyleButton = Style
 -- Une touche au survol (SetBindingClick) part selon « useOnKeyDown », ou à défaut selon le réglage « lancer à
 -- l'appui » du jeu : posé au même sens que la case, sinon la touche ne lance rien quand les deux diffèrent (C11).
 -- Les clics de souris ne lisent pas cet attribut (SecureActionButton_OnClick du jeu).
-local function ClickMode()
-	return db.castOnDown and "AnyDown" or "AnyUp"
-end
-
--- Une case déjà réglée a-t-elle un autre sens que celui voulu ? (une case créée en combat attend la fin du
--- combat sans compter ici : changer un autre réglage en combat n'affiche donc aucun message)
-local function ClickModeChanged()
-	local mode = ClickMode()
-	for _, b in ipairs(buttons) do
-		if b.clickMode and b.clickMode ~= mode then return true end
+local ClickModeChanged, ApplyClickMode, ClickModeFor
+do
+	local function ClickMode()
+		return db.castOnDown and "AnyDown" or "AnyUp"
 	end
-	return false
-end
 
-local function ApplyClickMode()
-	if InCombatLockdown() then return end
-	local mode = ClickMode()
-	for _, b in ipairs(buttons) do
+	-- Une case déjà réglée a-t-elle un autre sens que celui voulu ? (une case créée en combat attend la fin du
+	-- combat sans compter ici : changer un autre réglage en combat n'affiche donc aucun message)
+	function ClickModeChanged()
+		local mode = ClickMode()
+		for _, b in ipairs(buttons) do
+			if b.clickMode and b.clickMode ~= mode then return true end
+		end
+		return false
+	end
+
+	local function SetClickMode(b, mode)
 		if b.clickMode ~= mode and b.RegisterForClicks then
 			b:RegisterForClicks(mode)
 			b:SetAttribute("useOnKeyDown", mode == "AnyDown")
 			b.clickMode = mode
 		end
+	end
+
+	function ApplyClickMode()
+		if InCombatLockdown() then return end
+		local mode = ClickMode()
+		for _, b in ipairs(buttons) do SetClickMode(b, mode) end
+	end
+
+	-- Une case qui vient d'être créée : les autres ont déjà le leur ; en combat, la fin du combat le donne
+	function ClickModeFor(b)
+		if not InCombatLockdown() then SetClickMode(b, ClickMode()) end
 	end
 end
 
@@ -1806,17 +1814,32 @@ function Z.StylePanel(panel, first, last)
 	panel.border:SetRounded(rounded)
 end
 
--- Une case apparaît ou disparaît : l'étiquette de son groupe suit (pas d'étiquette sur un groupe vide)
-local function MembersChanged() if Z.UpdateHandles then Z.UpdateHandles() end end
+-- Une case apparaît ou disparaît : l'étiquette de son groupe suit (pas d'étiquette sur un groupe vide).
+-- Un raid qui se forme montre des dizaines de cases d'un coup : les étiquettes sont revues une fois, à l'image suivante.
+local MembersChanged
+do
+	local queued = false
+	local function HandlesNow()
+		queued = false
+		if Z.UpdateHandles then Z:Try("étiquettes des cadres", Z.UpdateHandles) end
+	end
+	function MembersChanged()
+		if queued then return end
+		queued = true
+		C_Timer.After(0, HandlesNow)
+	end
+end
 
 -- Soin refusé car hors de vue (réglage « losHint ») : le jeu ne dit pas d'avance qu'un joueur est derrière un
 -- pilier, mais il le dit quand il refuse le sort. Lyorune retient la case cliquée (clic ou touche au survol),
 -- garde ce lien pendant l'incantation qui suit, et pose un œil au centre de cette case pendant 3 secondes.
+-- castCell : la case de l'incantation en cours (ou finie depuis castEndAt). Un nouveau clic pendant l'incantation
+-- (sort refusé, clics répétés) ne la change pas.
 local LOS_SECONDS, CLICK_WINDOW = 3, 0.5
-local clicked, clickedAt, casting, castEndAt = nil, 0, false, nil
+local clicked, clickedAt, castCell, castEndAt = nil, 0, nil, nil
 
 local function NoteClick(b, button)
-	clicked, clickedAt, casting, castEndAt = b, GetTime(), false, nil
+	clicked, clickedAt = b, GetTime()
 	if db.clickStats then Z:Try("compte des clics", Z.CountClick, Z, button) end -- statistiques de mes clics (Clicks.lua)
 end
 
@@ -1831,11 +1854,13 @@ end
 
 -- Mes incantations : celle qui part juste après un clic sur une case est liée à cette case
 local function CastStarted(unit)
-	if unit == "player" and clicked then casting = GetTime() - clickedAt <= CLICK_WINDOW end
+	if unit ~= "player" then return end
+	castCell = clicked and GetTime() - clickedAt <= CLICK_WINDOW and clicked or nil
+	castEndAt = nil
 end
 
 local function CastEnded(unit)
-	if unit == "player" and casting then casting, castEndAt = false, GetTime() end
+	if unit == "player" and castCell and not castEndAt then castEndAt = GetTime() end
 end
 
 function Z.MarkOutOfSight(b)
@@ -1851,11 +1876,14 @@ function Z.MarkOutOfSight(b)
 end
 
 local function OnGameError(_, message)
-	if not clicked or issecret(message) or message ~= SPELL_FAILED_LINE_OF_SIGHT then return end
+	if issecret(message) or message ~= SPELL_FAILED_LINE_OF_SIGHT then return end
 	local now = GetTime()
-	-- refus immédiat (sort instantané ou début d'incantation), ou à la fin d'une incantation partie de ce clic
-	if now - clickedAt <= CLICK_WINDOW or casting or (castEndAt and now - castEndAt <= CLICK_WINDOW) then
+	-- refus immédiat (sort instantané ou début d'incantation) : la case cliquée ; sinon, pendant ou à la fin d'une
+	-- incantation partie d'un clic : la case de cette incantation
+	if clicked and now - clickedAt <= CLICK_WINDOW then
 		Z.MarkOutOfSight(clicked)
+	elseif castCell and (not castEndAt or now - castEndAt <= CLICK_WINDOW) then
+		Z.MarkOutOfSight(castCell)
 	end
 end
 
@@ -1975,7 +2003,7 @@ local function InitButton(h, name)
 	b:HookScript("OnClick", NoteClick) -- après le clic, sans toucher au sort lancé
 
 	Style(b)
-	ApplyClickMode() -- en combat, attend la fin du combat
+	ClickModeFor(b)
 	Z:RegisterExternalClicks(b)
 	OnAttributeChanged(b, "unit", b:GetAttribute("unit"))
 
@@ -2831,9 +2859,8 @@ function Z:CreateFrames()
 	-- Cases cible et focalisation : leur unité change de personne sans que la case se cache ni s'affiche
 	local function RefreshExtra(...)
 		local units = { ... }
-		return function(unit)
-			if unit and unit ~= "target" then return end -- UNIT_TARGET : seul le changement de cible de ma cible compte
-			for _, b in ipairs(extraButtons) do
+		return function()
+			for _, b in pairs(extraButtons) do -- (rangées à leur place : la focalisation seule est la 3e, sans 1re ni 2e)
 				for _, wanted in ipairs(units) do
 					-- (la case garde son unité, le joueur change : ses barres sautent au lieu de glisser)
 					if b.unit == wanted and b:IsVisible() then UpdateAll(b) SnapBars(b) end
@@ -2843,20 +2870,23 @@ function Z:CreateFrames()
 	end
 	Z:On("PLAYER_TARGET_CHANGED", RefreshExtra("target", "targettarget"))
 	Z:On("PLAYER_FOCUS_CHANGED", RefreshExtra("focus"))
-	Z:On("UNIT_TARGET", RefreshExtra("targettarget"))
+	-- Changement de cible de ma cible : écouté pour ma cible seulement (le jeu l'enverrait sinon pour chaque joueur
+	-- du raid et chaque plaque de nom)
+	local targetWatch = CreateFrame("Frame")
+	pcall(targetWatch.RegisterUnitEvent, targetWatch, "UNIT_TARGET", "target")
+	local refreshTargetTarget = RefreshExtra("targettarget")
+	targetWatch:SetScript("OnEvent", function(_, event) Z:Try(event, refreshTargetTarget) end)
 	Z:On("RAID_TARGET_UPDATE", ForVisible(UpdateMarker))
 	Z:On("INCOMING_SUMMON_CHANGED", ForVisible(UpdateCenter))
 	-- qui relève qui : une résurrection annoncée ou finie (Comm.lua), nom sur la case et icône au centre
 	Z.RefreshResBy = ForVisible(function(b) UpdateState(b) UpdateCenter(b) end)
-	-- Entrée et sortie de combat : les buffs manquants ne se lisent que hors combat
-	Z:On("PLAYER_REGEN_ENABLED", ForVisible(Z.QueueAuras))
-	Z:On("PLAYER_REGEN_DISABLED", ForVisible(Z.QueueAuras))
-	-- Vie basse : liseré en combat seulement (C32)
-	local updateLow = ForVisible(UpdateLow)
-	Z:On("PLAYER_REGEN_DISABLED", function() fighting = true updateLow() end)
-	Z:On("PLAYER_REGEN_ENABLED", function() fighting = false updateLow() end)
-	-- Sortie de combat : la ressource de chacun relue, si une forme a changé pendant une réponse secrète
-	Z:On("PLAYER_REGEN_ENABLED", ForVisible(UpdateRole))
+	-- Entrée et sortie de combat, un seul passage sur les cases : les buffs manquants (lus hors combat seulement), le
+	-- liseré de vie basse (en combat seulement, C32) et, à la sortie, la ressource de chacun relue (une forme a pu
+	-- changer pendant une réponse secrète)
+	local enterCombat = ForVisible(function(b) Z.QueueAuras(b) UpdateLow(b) end)
+	local leaveCombat = ForVisible(function(b) Z.QueueAuras(b) UpdateLow(b) UpdateRole(b) end)
+	Z:On("PLAYER_REGEN_DISABLED", function() fighting = true enterCombat() end)
+	Z:On("PLAYER_REGEN_ENABLED", function() fighting = false leaveCombat() end)
 	-- Étiquettes : masquées pendant un combat si elles ne servaient qu'au déplacement, revenues ensuite ;
 	-- en mode « Alt, Ctrl ou Maj », elles apparaissent le temps de maintenir la touche
 	Z:On("PLAYER_REGEN_DISABLED", UpdateHandles)
@@ -2952,10 +2982,14 @@ function Z:CreateFrames()
 		"UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_SUCCEEDED" }) do
 		pcall(casts.RegisterUnitEvent, casts, event, "player")
 	end
-	-- Un sort refusé pendant une incantation (clic répété) envoie aussi FAILED : l'incantation continue
-	local function StillCasting()
-		local name = UnitCastingInfo and UnitCastingInfo("player")
+	-- Un sort refusé pendant une incantation ou une canalisation (clic répété) envoie aussi FAILED : elle continue,
+	-- avec son voile et son lien à la case cliquée (œil « hors de vue » à sa fin)
+	local function Busy(info)
+		local name = info and info("player")
 		return issecret(name) or name ~= nil
+	end
+	local function StillCasting()
+		return Busy(UnitCastingInfo) or Busy(UnitChannelInfo)
 	end
 	casts:SetScript("OnEvent", function(_, event, unit, guid)
 		if event == "UNIT_SPELLCAST_SUCCEEDED" then return Z:Try(event, landingStart, guid) end
@@ -2965,9 +2999,10 @@ function Z:CreateFrames()
 			return
 		end
 		if event == "UNIT_SPELLCAST_DELAYED" then return Z:Try(event, castFillStart) end -- incantation repoussée
+		if event == "UNIT_SPELLCAST_FAILED" and StillCasting() then return end
 		if event == "UNIT_SPELLCAST_START" then
 			Z:Try(event, castFillStart)
-		elseif not (event == "UNIT_SPELLCAST_FAILED" and StillCasting()) then
+		else
 			Z:Try(event, castFillStop)
 		end
 		if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
