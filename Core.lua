@@ -720,10 +720,11 @@ local function ReadSpells()
 	Z:ApplyClicks()
 	Z:QueueNewSpells()
 end
+local function RunSpells() Z:Try("sorts changés", ReadSpells) end
 local function SpellsChanged()
 	if not Z.header or spellsQueued then return end
 	spellsQueued = true
-	C_Timer.After(0, function() Z:Try("sorts changés", ReadSpells) end)
+	C_Timer.After(0, RunSpells)
 end
 for _, event in ipairs({ "SPELLS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "PLAYER_TALENT_UPDATE" }) do
 	Z:On(event, SpellsChanged)
