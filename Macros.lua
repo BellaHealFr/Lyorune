@@ -159,7 +159,11 @@ end
 function Z:ResolveMacro(body)
 	local text = tostring(body or "")
 	text = text:gsub("@{cible}", "@mouseover"):gsub("@{target}", "@mouseover"):gsub("@cible%f[^%w_]", "@mouseover")
-	text = text:gsub("%b[]", function(group) return (group:gsub("{cible}", "@mouseover"):gsub("{target}", "@mouseover")) end)
+	-- « [target={cible}] » -> « [target=mouseover] » (et non « target=@mouseover », qui ne vise personne)
+	text = text:gsub("%b[]", function(group)
+		return (group:gsub("[Tt]arget%s*=%s*{cible}", "target=mouseover"):gsub("[Tt]arget%s*=%s*{target}", "target=mouseover")
+			:gsub("{cible}", "@mouseover"):gsub("{target}", "@mouseover"))
+	end)
 	text = text:gsub("{cible}", "mouseover"):gsub("{target}", "mouseover")
 	if not Z.db.macroAutoTarget then return text end
 	local lines = {}
