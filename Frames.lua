@@ -2880,15 +2880,13 @@ function Z:CreateFrames()
 	Z:On("INCOMING_SUMMON_CHANGED", ForVisible(UpdateCenter))
 	-- qui relève qui : une résurrection annoncée ou finie (Comm.lua), nom sur la case et icône au centre
 	Z.RefreshResBy = ForVisible(function(b) UpdateState(b) UpdateCenter(b) end)
-	-- Entrée et sortie de combat : les buffs manquants ne se lisent que hors combat
-	Z:On("PLAYER_REGEN_ENABLED", ForVisible(Z.QueueAuras))
-	Z:On("PLAYER_REGEN_DISABLED", ForVisible(Z.QueueAuras))
-	-- Vie basse : liseré en combat seulement (C32)
-	local updateLow = ForVisible(UpdateLow)
-	Z:On("PLAYER_REGEN_DISABLED", function() fighting = true updateLow() end)
-	Z:On("PLAYER_REGEN_ENABLED", function() fighting = false updateLow() end)
-	-- Sortie de combat : la ressource de chacun relue, si une forme a changé pendant une réponse secrète
-	Z:On("PLAYER_REGEN_ENABLED", ForVisible(UpdateRole))
+	-- Entrée et sortie de combat, un seul passage sur les cases : les buffs manquants (lus hors combat seulement), le
+	-- liseré de vie basse (en combat seulement, C32) et, à la sortie, la ressource de chacun relue (une forme a pu
+	-- changer pendant une réponse secrète)
+	local enterCombat = ForVisible(function(b) Z.QueueAuras(b) UpdateLow(b) end)
+	local leaveCombat = ForVisible(function(b) Z.QueueAuras(b) UpdateLow(b) UpdateRole(b) end)
+	Z:On("PLAYER_REGEN_DISABLED", function() fighting = true enterCombat() end)
+	Z:On("PLAYER_REGEN_ENABLED", function() fighting = false leaveCombat() end)
 	-- Étiquettes : masquées pendant un combat si elles ne servaient qu'au déplacement, revenues ensuite ;
 	-- en mode « Alt, Ctrl ou Maj », elles apparaissent le temps de maintenir la touche
 	Z:On("PLAYER_REGEN_DISABLED", UpdateHandles)

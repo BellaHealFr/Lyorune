@@ -13270,6 +13270,48 @@ step("audit lot 2c : UNIT_TARGET ecoute pour ma cible seulement", function()
   assert(seen ~= "", "cible de ma cible pas redessinee")
 end)
 
+step("audit lot 2c : entree et sortie de combat, un seul passage sur les cases", function()
+  local saved = { lowHealth = Z.db.lowHealth }
+  local oldQueue, oldRole = Z.QueueAuras, Z.UnitRole
+  local spied = {}
+  local ok, err = pcall(function()
+    -- O010 : buffs, vie basse et ressource revus dans le meme passage, chacun une fois par case
+    Z.db.lowHealth = true
+    local log, visible = {}, {}
+    for _, b in ipairs(Z.buttons) do
+      if b.unit and b:IsVisible() then
+        visible[#visible + 1] = b
+        spied[#spied + 1] = b.low.fill
+      end
+    end
+    assert(#visible >= 2, "deux cases visibles")
+    local index = {}
+    for i, b in ipairs(visible) do index[b] = i end
+    Z.QueueAuras = function(b) if index[b] then log[#log + 1] = "Q" .. index[b] end return oldQueue(b) end
+    Z.UnitRole = function(unit) for i, b in ipairs(visible) do if b.unit == unit then log[#log + 1] = "R" .. i break end end return oldRole(unit) end
+    -- (chaque SetAlpha note le numero de sa case)
+    for i, b in ipairs(visible) do
+      b.low.fill.SetAlpha = function(self, a) log[#log + 1] = "L" .. i return getmetatable(self).__index(self, "SetAlpha")(self, a) end
+    end
+    local function expect(event, kinds)
+      log = {}
+      COMBAT = event == "PLAYER_REGEN_DISABLED"
+      FireEvent(event)
+      local want = {}
+      for i = 1, #visible do for _, k in ipairs(kinds) do want[#want + 1] = k .. i end end
+      assert(table.concat(log, " ") == table.concat(want, " "), event .. " : " .. table.concat(log, " "))
+    end
+    expect("PLAYER_REGEN_DISABLED", { "Q", "L" })
+    expect("PLAYER_REGEN_ENABLED", { "Q", "L", "R" })
+  end)
+  for _, fill in ipairs(spied) do fill.SetAlpha = nil end
+  Z.QueueAuras, Z.UnitRole = oldQueue, oldRole
+  COMBAT = false
+  for k, v in pairs(saved) do Z.db[k] = v end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
