@@ -763,7 +763,10 @@ function Z.Command(msg)
 		Z:Refresh()
 		Z:Print(Z.db.lockMode == "LOCKED" and Z.L["position verrouillée."] or Z.L["position déverrouillée : faites glisser une étiquette « Groupe »."])
 	elseif msg == "reset" then
-		for key, value in pairs(Z.charDefaults) do Z.char[key] = CopyTable(value) end
+		-- les positions seulement (pos, tankPos...) : les canaux rejoints et le porteur des buffs restent
+		for key, value in pairs(Z.charDefaults) do
+			if key == "pos" or key:find("Pos$") then Z.char[key] = CopyTable(value) end
+		end
 		Z:Refresh()
 		Z:Print(Z.L["position réinitialisée."])
 	elseif pin then
