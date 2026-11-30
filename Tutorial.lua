@@ -156,7 +156,7 @@ local steps = {
 			end
 			-- Mana (étape 23) : seulement ce qui est allumé, et rien sur ma mana pour une classe sans mana
 			local mana = {}
-			local mine = Z.class ~= nil and not (Z.classPower and Z.classPower[Z.class])
+			local mine = Z.HasMyMana and Z.HasMyMana() -- (Mana.lua : le chasseur à mana compris)
 			if mine and db.fiveSecondRule then
 				mana[#mana + 1] = L["Après un sort payé en mana, un trait fin sur votre case se vide en 5 secondes : ensuite, votre mana repart."]
 			end

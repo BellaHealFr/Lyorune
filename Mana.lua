@@ -20,11 +20,19 @@ local EDGE_COLOR = { 0.35, 0.62, 1 } -- bleu doux
 
 local edge, edgeCurve, edgeEvents
 
--- Ma classe a-t-elle de la mana ? (Z.classPower, Data.lua : les classes à rage, énergie...). Un druide en forme
--- d'ours ou de félin garde sa mana : le liseré la suit.
+-- Ai-je de la mana ? Une classe absente de Z.classPower (Data.lua) en a ; pour les autres, le jeu tranche (le
+-- chasseur en a peut-être sur Forever, comme Z.UsesMana). Réponse secrète (en combat) : la dernière réponse lisible,
+-- sinon non. Un druide en forme d'ours ou de félin garde sa mana : le liseré la suit. Aussi pour la visite guidée.
+local knownMana -- dernière réponse lisible du jeu
 local function HasMana()
-	return Z.class ~= nil and not (Z.classPower and Z.classPower[Z.class])
+	if Z.class == nil then return false end
+	if not (Z.classPower and Z.classPower[Z.class]) then return true end
+	local kind = UnitPowerType("player")
+	if issecret(kind) then return knownMana or false end
+	knownMana = kind == MANA
+	return knownMana
 end
+Z.HasMyMana = HasMana
 
 local function Threshold()
 	return tonumber(Z.db and Z.db.manaEdge) or 0
