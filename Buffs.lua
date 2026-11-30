@@ -261,7 +261,7 @@ local function Away(unit, spell)
 	if not issecret(me) and me then return false end
 	-- hors de vue (une centaine de mètres) : le jeu ne peut pas le cibler, le sort partirait sur moi
 	local visible = UnitIsVisible and UnitIsVisible(unit)
-	if visible == false then return true end
+	if not issecret(visible) and visible == false then return true end
 	if spell and UnitDistanceSquared then
 		local distance, checked = UnitDistanceSquared(unit)
 		if not issecret(distance) and not issecret(checked) and checked and type(distance) == "number"
