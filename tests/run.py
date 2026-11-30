@@ -13312,6 +13312,86 @@ step("audit lot 2c : entree et sortie de combat, un seul passage sur les cases",
   assert(ok, err)
 end)
 
+step("audit lot 3 : macro longue et sort hors combat, rangs revus sur les seules cases utiles", function()
+  local old = { clicks = CopyTable(Z:GetClicks()), choice = Z.db.rankChoice, auto = Z.db.macroAutoTarget, res = Z.db.autoRes,
+    target = Z.db.showTarget, role = UnitGroupRolesAssigned, name = C_Spell.GetSpellName, known = C_SpellBook.IsSpellKnown,
+    fit = Z.FitRanks, macros = #Z:GetMacros() }
+  local b = Z.buttons[1]
+  local saved = b.SetAttribute
+  local ok, err = pcall(function()
+    Z.db.autoRes, Z.db.macroAutoTarget = false, false
+    -- B007 : une macro de 250 caracteres et un sort hors combat depassaient 255 : la macro part entiere, sans lui
+    local body = "/cast [@mouseover] Soins\n/s " .. ("x"):rep(222)
+    assert(#body == 250, "longueur du test")
+    local macros = Z:GetMacros()
+    macros[#macros + 1] = { name = "Longue lot 3", body = body }
+    local three = { kind = "click", key = "3" }
+    Z:SetClick("3", "@macro:Longue lot 3")
+    Z:SetVariant(three, "ooc", "Rénovation")
+    local text = b:GetAttribute("macrotext3")
+    assert(#text <= 255 and text == body, "macro trop longue : " .. #text)
+    -- les bijoux restent quand ils tiennent avec la macro seule
+    local short = "/cast [@mouseover] Soins\n/s " .. ("x"):rep(172)
+    macros[#macros].body = short
+    Z:ToggleTrinket(three, 1)
+    text = b:GetAttribute("macrotext3")
+    assert(text == "/use [@mouseover,nodead] 13\n" .. short, "bijou perdu : " .. text)
+    Z:ToggleTrinket(three, 1)
+    Z:SetVariant(three, "ooc", nil)
+    -- O011 et O012 : un rang choisi sur le clic gauche, la case « Cible » montree
+    C_Spell.GetSpellName = function(id) return id == 2061 and "Soins rapides" or old.name(id) end
+    C_SpellBook.IsSpellKnown = function(id) return id == 2061 or (old.known and old.known(id)) end
+    Z.db.rankChoice, Z.db.showTarget = true, true
+    Z:Refresh()
+    Z:SetClick("1", "#2061")
+    Z:SetVariant({ kind = "click", key = "1" }, "tank", "Soins supérieurs")
+    local target, extras = LyoruneExtra1, 0
+    for _, cell in ipairs(Z.buttons) do if cell.extra then extras = extras + 1 end end
+    assert(target and target.extra and extras >= 1 and extras < #Z.buttons, "cases Cible")
+    assert(b:GetAttribute("spell1") == 2061, "rang choisi : " .. tostring(b:GetAttribute("spell1")))
+    local fitted = {}
+    Z.FitRanks = function(self, cell) fitted[#fitted + 1] = cell return old.fit(self, cell) end
+    -- O011 : une autre cible revoit seulement les cases « Cible »
+    UnitGroupRolesAssigned = function(u) return u == "target" and "TANK" or "DAMAGER" end
+    FireEvent("PLAYER_TARGET_CHANGED")
+    assert(#fitted == extras, "cases revues pour une autre cible : " .. #fitted .. " au lieu de " .. extras)
+    for _, cell in ipairs(fitted) do assert(cell.extra, "une case de groupe revue") end
+    assert(target:GetAttribute("spell1") == "Soins supérieurs", "la case Cible ne suit pas sa cible (tank)")
+    UnitGroupRolesAssigned = function() return "DAMAGER" end
+    fitted = {}
+    FireEvent("PLAYER_FOCUS_CHANGED")
+    assert(#fitted == extras, "cases revues pour une autre focalisation : " .. #fitted)
+    -- en combat : rien, puis tout est revu a la fin du combat
+    FireEvent("PLAYER_TARGET_CHANGED")
+    UnitGroupRolesAssigned = function(u) return u == "target" and "TANK" or "DAMAGER" end
+    COMBAT = true fitted = {}
+    FireEvent("PLAYER_TARGET_CHANGED")
+    assert(#fitted == 0 and target:GetAttribute("spell1") == 2061, "change en combat")
+    COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
+    assert(target:GetAttribute("spell1") == "Soins supérieurs", "pas revu a la fin du combat")
+    -- O012 : un attribut deja juste n'est pas repose
+    local sets = 0
+    b.SetAttribute = function(self, ...) sets = sets + 1 return saved(self, ...) end
+    Z:FitAllRanks()
+    assert(sets == 0, "attributs reposes sans changement : " .. sets)
+    -- ma cible change de cible : la case « Cible de ma cible » revoit son rang
+    fitted = {}
+    FireEvent("UNIT_TARGET", "target")
+    assert(#fitted == extras, "cible de ma cible : " .. #fitted)
+  end)
+  b.SetAttribute = saved
+  Z.FitRanks, UnitGroupRolesAssigned, C_Spell.GetSpellName, C_SpellBook.IsSpellKnown = old.fit, old.role, old.name, old.known
+  COMBAT = false
+  local macros = Z:GetMacros()
+  for i = #macros, old.macros + 1, -1 do table.remove(macros, i) end
+  Z.db.clickVariants = {}
+  Z.db.rankChoice, Z.db.macroAutoTarget, Z.db.autoRes, Z.db.showTarget = old.choice, old.auto, old.res, old.target
+  Z.db.clicks[Z:ClickSet()] = old.clicks
+  Z:Refresh()
+  Z:ApplyClicks()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
