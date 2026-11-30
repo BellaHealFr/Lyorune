@@ -628,7 +628,8 @@ local function BuildWindow()
 		win.Refresh()
 	end)
 	local function ReceiveGameMacro()
-		local kind, index = GetCursorInfo and GetCursorInfo()
+		if not GetCursorInfo then return end
+		local kind, index = GetCursorInfo() -- (« GetCursorInfo and GetCursorInfo() » ne rendrait que la première valeur)
 		if kind ~= "macro" then return end
 		local macro = Z:ImportGameMacro(index)
 		if ClearCursor then ClearCursor() end
