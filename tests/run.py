@@ -13447,6 +13447,97 @@ step("audit lot 4 : son de ma liste sur un nom secret, coins gardes, listes d'au
   assert(ok, err)
 end)
 
+step("audit lot 5 : joueur refuse par les conteneurs, anciens conteneurs eteints, filtres calcules une fois", function()
+  local old = { create = CreateFrame, shownOff = Z.ShownOff, countdown = Z.db.hotCountdown }
+  local made, boxes, refuse = {}, {}, 0
+  local ok, err = pcall(function()
+    -- faux conteneurs : SetUnit refuse tant que « refuse » est positif, passage a la ligne compte (un par Place)
+    CreateFrame = function(kind, name, parent, template)
+      local f = old.create(kind, name, parent, template)
+      if kind ~= "AuraContainer" then return f end
+      boxes[#boxes + 1] = f
+      f.lines = 0
+      function f:AddAuraGroup() end
+      function f:AddAuraSlot() return old.create("Button", nil, self) end
+      function f:SetEnabled(on) assert(not COMBAT, "SetEnabled en combat") self.enabled = on end
+      function f:SetUnit(unit)
+        if refuse > 0 then refuse = refuse - 1 error("refuse") end
+        self.unit = unit
+      end
+      function f:UpdateAllAuras() end
+      function f:SetFlowLayoutMaximumLineSize() self.lines = self.lines + 1 end
+      return f
+    end
+    AuraContainerSortMethod = { Default = 0 }
+    AnchorUtil = { FlowDirection = { Right = 1, Left = 2, Up = 3, Down = 4 }, FlowLayoutAxis = { Horizontal = 1, Vertical = 2 } }
+    Enum.CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 1 }
+    Z.boxWrap = nil
+    for i = 1, 3 do
+      local c = CreateFrame("Button", "LyoruneHeaderUnitButton50" .. i, Z.header)
+      Z.header:InitButton(c:GetName())
+      made[i] = c
+      c:SetAttribute("unit", "player")
+    end
+    Z:Refresh() RunUpdates()
+    local c = made[1]
+    assert(c.boxes and c.boxes.hots and c.boxes.slots:IsShown(), "conteneurs absents")
+    -- O017 : la meme empreinte dans un passage et hors passage (rien n'est refait sans changement)
+    local count = #boxes
+    Z:Refresh()
+    assert(#boxes == count, "conteneurs refaits sans aucun changement : " .. (#boxes - count))
+    -- O016 : un reglage change refait les conteneurs ; les anciens sont eteints
+    local function Enabled()
+      local n = 0
+      for _, f in ipairs(boxes) do if f.enabled then n = n + 1 end end
+      return n
+    end
+    local before = Enabled()
+    assert(before >= 21, "conteneurs allumes : " .. before)
+    -- O017 : les numeros voulus calcules une fois par passage, quel que soit le nombre de cases
+    local calls = 0
+    Z.ShownOff = function() calls = calls + 1 return old.shownOff() end
+    Z.db.hotCountdown = not Z.db.hotCountdown
+    Z:Refresh()
+    assert(calls == 1, "numeros voulus calcules " .. calls .. " fois pour un passage")
+    assert(Enabled() == before, "anciens conteneurs encore allumes : " .. Enabled() .. " au lieu de " .. before)
+    -- O015 : une case refaite n'est placee qu'une fois
+    assert(c.boxes.hots.lines == 1, "rangee placee " .. c.boxes.hots.lines .. " fois a la construction")
+    calls = 0
+    Z.RefreshAuraBoxes()
+    assert(calls == 1, "Z.RefreshAuraBoxes : " .. calls .. " calculs")
+    calls = 0
+    Z.StyleAuraBoxes(c) Z.StyleAuraBoxes(c)
+    assert(calls == 2, "numeros voulus gardes hors d'un passage")
+    Z.ShownOff = old.shownOff
+    -- B011 : joueur refuse en combat, la mise a jour suivante des auras ne remontre pas l'ancien joueur
+    COMBAT = true
+    refuse = 1
+    Z.BindAuraBoxes(c)
+    assert(not c.boxes.slots:IsShown(), "conteneurs montres apres un refus")
+    Z.ShowAuraBoxes(c, true) -- ce que fait chaque mise a jour des auras (UpdateWithBoxes)
+    assert(not c.boxes.slots:IsShown(), "B011 : l'ancien joueur remontre par la mise a jour des auras")
+    -- relecture : un joueur suivant accepte par tous les conteneurs, la case se montre de nouveau
+    Z.BindAuraBoxes(c)
+    assert(c.boxes.slots:IsShown() and not c.boxesRefused, "case cachee alors que le joueur suivant est accepte")
+    refuse = 1
+    Z.BindAuraBoxes(c)
+    assert(not c.boxes.slots:IsShown(), "second refus non cache")
+    COMBAT = false
+    FireEvent("PLAYER_REGEN_ENABLED")
+    assert(c.boxes and c.boxes.slots:IsShown() and not c.boxesRefused, "conteneurs non refaits a la fin du combat")
+    -- hors combat : refaits tout de suite
+    local hots = c.boxes.hots
+    refuse = 1
+    Z.BindAuraBoxes(c)
+    assert(c.boxes and c.boxes.hots ~= hots and c.boxes.slots:IsShown() and not c.boxesFailed, "refus hors combat non repare")
+  end)
+  CreateFrame, Z.ShownOff, Z.db.hotCountdown, COMBAT = old.create, old.shownOff, old.countdown, false
+  AuraContainerSortMethod, AnchorUtil, Enum.CustomAuraButtonDispelTypeTextureStyle, Z.boxWrap = nil, nil, nil, nil
+  for _, c in ipairs(made) do pcall(c.SetAttribute, c, "unit", nil) end
+  Z:Refresh() RunUpdates()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
