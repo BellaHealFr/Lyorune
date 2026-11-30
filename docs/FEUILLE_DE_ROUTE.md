@@ -71,7 +71,7 @@ d'un autre addon ; le guide des joueurs et la traduction anglaise suivent chaque
 | 33 ter | 1.48.0 | **Priorité absolue** (avant toute autre étape) : vie basse en liseré rouge fixe, en combat seulement ; Bouclier de terre et buffs uniques en temps réel avec charges, gris dès qu'ils tombent | Publiée (24 novembre 2026) |
 | 33 quater | 1.49.0 | **Prioritaire** (après la 33 ter) : meilleur placement et taille des icônes par défaut, adaptés à la forme, sans toucher aux déplacements du joueur ; placements propres à chaque personnage | Publiée (v1.49.0) |
 | 34 | 1.50.0 | Canal des soigneurs : canaux du jeu « LyoruneFR » et « LyoruneEN », rejoints sur une case de la page « Les amis de Lyorune », éteints au départ | Publiée (v1.50.0) |
-| 35 | à fixer | Échange de builds de talents entre soigneurs, avec vote pour les meilleurs | À faire (recherche d'abord) |
+| 35 | à fixer | Échange de builds de talents entre soigneurs, avec vote pour les meilleurs | Reportée (30/11/2026) |
 | 36 | 1.53.0 à 1.56.0 | Soins vivants : barres fluides, mon soin en direct pendant l'incantation, soins sur la durée sur la barre | 36 a à 36 c publiées (v1.53.0 à v1.55.0), 36 d à faire |
 | 37 | 1.58.0 | Relevés vivants : rez en cours, rez reçu avec le temps qu'il reste pour accepter, coche à l'arrivée ; invocation proposée, acceptée ou refusée avec son temps ; images du jeu | Publiée (v1.58.0) |
 | 38 | 1.57.0 | Infobulles des icônes : au survol d'une icône d'aura sur une case, l'infobulle du jeu dit ce que fait l'aura ; affaiblissements seulement par défaut, ou toutes | Publiée (v1.57.0) |
@@ -1265,7 +1265,7 @@ difficultés ou de l'addon.
 ## Étape 35 : échange de builds de talents, avec vote
 Demande de l'auteur (23 novembre 2026), placée après les étapes 32 et 33. Idée : les soigneurs s'échangent leurs
 builds de talents et votent pour les meilleurs.
-- Étape abandonnée par l'auteur (30 novembre 2026) : rien de plus ne sera fait.
+- Étape reportée par l'auteur (30 novembre 2026) : pas abandonnée, reprise plus tard sur sa demande.
 - [ ] 35 a, recherche (demande de l'auteur) : télécharger les addons qui partagent des builds ou des talents
   (dans `essais/`, rien repris) et les analyser. Questions à trancher avec l'auteur : forme des talents sur
   Forever (arbres de l'époque ou système récent, code d'export du jeu ou non) ; un addon n'a pas internet, donc
@@ -1438,5 +1438,5 @@ buffs manquants, appel « Prêt ? », résurrection en cours, alertes de mana, p
   l'étape 22 sous la forme du rang adapté au niveau du joueur soigné.
 - Demande d'Innervation ou d'Infusion de puissance : le jeu bloque les messages entre addons pendant un combat de
   boss et le JcJ coté (vérifié le 17 novembre 2026).
-- Échange de builds (étape 35) et fin des soins vivants (36 d : vie max réduite, soins sur la durée des autres
-  joueurs de Lyorune) : abandonnés par l'auteur le 30 novembre 2026.
+- Fin des soins vivants (36 d : vie max réduite, soins sur la durée des autres joueurs de Lyorune) : abandonnée
+  par l'auteur le 30 novembre 2026. L'échange de builds (étape 35) est seulement reporté.
