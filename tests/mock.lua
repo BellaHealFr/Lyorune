@@ -359,9 +359,12 @@ local function S(value)
 end
 
 function UnitHealth() return S(800) end
-function UnitHealthMax() return S(HEALTH_MAX or 1000) end -- HEALTH_MAX : vie inconnue (0) pour un test
+-- READS : un test qui compte les lectures de la vie y pose une table (nombre d'appels par fonction)
+local function Count(name) if READS then READS[name] = (READS[name] or 0) + 1 end end
+function UnitHealthMax() Count("max") return S(HEALTH_MAX or 1000) end -- HEALTH_MAX : vie inconnue (0) pour un test
 function UnitHealthMissing() return S(200) end
 function UnitHealthPercent(u, p, curve)
+	Count("percent")
 	-- HEALTH_PCT (0 à 1) : un test qui veut une vraie courbe l'évalue lui-même (curve.Evaluate posé par le test)
 	if HEALTH_PCT and type(curve) == "table" and rawget(curve, "Evaluate") then return curve:Evaluate(HEALTH_PCT) end
 	if curve == CurveConstants.ScaleTo100 then return S(80) end
@@ -442,6 +445,7 @@ function IsControlKeyDown() return CTRL or false end
 function IsShiftKeyDown() return false end
 rawset(_G, "CTRL", false)
 rawset(_G, "HEALTH_PCT", false)
+rawset(_G, "READS", false)
 rawset(_G, "LyorunePreview", false)
 
 

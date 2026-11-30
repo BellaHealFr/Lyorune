@@ -1853,6 +1853,10 @@ step("etape 8 : profils automatiques, cible et focalisation", function()
   assert(focus._point[5] == -(Z.db.height + Z.db.spacing), "focalisation sous la cible")
   assert(STATE_DRIVERS[LyoruneExtra] == "show", "cadre affiche")
   target:Show() focus:Show() -- dans le jeu : RegisterUnitWatch, quand l'unite existe
+  -- (audit B006) la focalisation est la 3e case, sans 2e : elle suit quand même le changement de focalisation
+  focus.name:SetText("")
+  FireEvent("PLAYER_FOCUS_CHANGED")
+  assert(focus.name:GetText() ~= "", "case de focalisation pas redessinee quand la focalisation change")
   -- ennemi : couleur de son camp, aucune icone d'aura
   local isPlayer = UnitIsPlayer
   UnitIsPlayer = function(u) return u ~= "target" end
@@ -13070,6 +13074,241 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
   for _, c in ipairs(made) do pcall(c.SetAttribute, c, "unit", nil) end
   for key, value in pairs(form) do Z.db[key] = value end
   Z:Refresh() RunUpdates()
+  assert(ok, err)
+end)
+
+step("audit lot 1 : /lyorune reset ne touche que les positions, journal jamais bloque", function()
+  local oldChannels, oldTarget, oldPos = Z.char.channels, Z.char.buffTarget, Z.char.pos
+  local oldErrors, oldFirst, oldSpec = Z.db.errors, Z.firstError, Z.SpecName
+  local ok, err = pcall(function()
+    Z.char.channels = { FR = "LyoruneFR" }
+    Z.char.buffTarget = { name = "Thrall" }
+    Z.char.pos = { "TOPLEFT", 5, 5 }
+    Z.Command("reset")
+    assert(Z.char.pos[1] == "CENTER" and Z.char.pos[2] == -320, "position non remise")
+    assert(Z.char.channels.FR == "LyoruneFR", "canaux rejoints oublies")
+    assert(Z.char.buffTarget.name == "Thrall", "porteur des buffs oublie")
+    -- message secret : remplace, jamais compare ; entree abimee (sans compte) : le journal continue
+    Z.db.errors = { { kind = "Erreur Lua", message = "abimee", first = "", last = "" } }
+    Z:Log("Erreur Lua", MakeSecret("x"), nil)
+    assert(Z.db.errors[1].message:find("valeur secrète", 1, true), "message secret enregistre")
+    Z:Log("Erreur Lua", "abimee", nil)
+    assert(Z.db.errors[1].message == "abimee" and Z.db.errors[1].count == 1, "erreur revenue : ni en tete, ni comptee")
+    assert(Z.LastError().message == "abimee", "derniere erreur : pas la plus recente")
+    -- rapport : l'entree abimee (sans compte ni dates) ne le bloque pas
+    Z.db.errors[#Z.db.errors + 1] = { message = "sans champs" }
+    assert(Z:LogText():find("sans champs", 1, true), "rapport bloque par une entree abimee")
+    -- vrai accident pendant l'ecriture : le journal repart ensuite
+    Z.SpecName = function() error("accident") end
+    Z:Log("Erreur Lua", "pendant", nil)
+    Z.SpecName = oldSpec
+    Z:Log("Erreur Lua", "apres", nil)
+    assert(Z.db.errors[1].message == "apres", "journal bloque apres un accident")
+  end)
+  Z.SpecName = oldSpec
+  Z.char.channels, Z.char.buffTarget, Z.char.pos = oldChannels, oldTarget, oldPos
+  Z.db.errors, Z.firstError = oldErrors, oldFirst
+  assert(ok, err)
+end)
+
+step("audit lot 1, O001 : changement de specialisation lu en un seul passage", function()
+  local oldAfter, oldBuild, queue, builds = C_Timer.After, Z.BuildData, {}, 0
+  local ok, err = pcall(function()
+    C_Timer.After = function(_, f) queue[#queue + 1] = f end
+    Z.BuildData = function(...) builds = builds + 1 return oldBuild(...) end
+    for _, e in ipairs({ "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "SPELLS_CHANGED",
+      "PLAYER_TALENT_UPDATE", "SPELLS_CHANGED" }) do FireEvent(e) end
+    assert(builds == 0, "lu avant l'image suivante : " .. builds)
+    C_Timer.After = oldAfter
+    for _, f in ipairs(queue) do f() end
+    assert(builds == 1, "passages pour 5 evenements : " .. builds .. " (avant : 5)")
+    FireEvent("SPELLS_CHANGED")
+    assert(builds == 2, "un changement suivant n'est plus lu")
+  end)
+  C_Timer.After, Z.BuildData = oldAfter, oldBuild
+  assert(ok, err)
+end)
+
+step("audit lot 2a : une case lit la vie max une seule fois par changement de vie", function()
+  local b = Z.buttons[1]
+  local kept = { text = Z.db.text, healthyFade = Z.db.healthyFade, lowHealth = Z.db.lowHealth, color = Z.db.color,
+    showCenter = Z.db.showCenter }
+  local ok, err = pcall(function()
+    b:SetAttribute("unit", "player") b.unit = "player"
+    Z.db.lowHealth, Z.db.healthyFade, Z.db.text, Z.db.color = true, true, "PERCENT", "CLASS"
+    Z:Refresh()
+    FireEvent("PLAYER_REGEN_DISABLED") -- liseré de vie basse : en combat seulement
+    READS = {}
+    Z.cellUpdates.health(b)
+    assert(READS.max == 1, "vie max lue " .. tostring(READS.max) .. " fois (avant : 3)")
+    -- liseré, estompage (chiffre et case, une seule courbe), pourcentage écrit
+    assert(READS.percent == 3, "courbes de vie lues " .. tostring(READS.percent) .. " fois (avant : 4)")
+    assert(b.low.fill:GetAlpha() == 1 and b.hp:GetAlpha() == 1 and b.text:GetAlpha() == 1, "liseré ou estompage perdus")
+    -- soins en route seuls (événement du jeu, avec le nom du joueur en plus) : la vie max lue elle-même
+    READS = {}
+    b:Run("OnEvent", "UNIT_HEAL_PREDICTION", "player")
+    assert(READS.max == 1, "soins en route : vie max lue " .. tostring(READS.max) .. " fois")
+    -- mort : couleur de classe inutile, état écrit
+    READS = false
+    rawset(_G, "DEAD", true) Z.cellUpdates.health(b)
+    assert(b.status and b.text:GetText() == b.status, "mort : etat absent")
+    rawset(_G, "DEAD", false) Z.cellUpdates.health(b)
+    assert(not b.status, "relevé : etat reste")
+    -- icône centrale toujours posée en image entière (appel)
+    Z.db.showCenter = true
+    b.readyCheck = true
+    Z.cellUpdates.all(b)
+    assert(b.center:IsShown(), "appel : icone centrale absente")
+  end)
+  READS = false
+  b.readyCheck = nil
+  rawset(_G, "DEAD", false)
+  FireEvent("PLAYER_REGEN_ENABLED")
+  for key, value in pairs(kept) do Z.db[key] = value end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("audit lot 2b : oeil hors de vue malgre un sort refuse pendant l'incantation, etiquettes et sens des clics", function()
+  local oldAfter, oldHandles, oldCast, oldChannel = C_Timer.After, Z.UpdateHandles, rawget(_G, "UnitCastingInfo"), rawget(_G, "UnitChannelInfo")
+  local losHint, castOnDown, losText = Z.db.losHint, Z.db.castOnDown, rawget(_G, "SPELL_FAILED_LINE_OF_SIGHT")
+  local ok, err = pcall(function()
+    -- B005 : un 2e sort refuse pendant l'incantation (FAILED) ne coupe plus le lien a la case cliquee
+    local b for _, x in ipairs(Z.buttons) do if x.unit and x.unit ~= "player" and x:IsVisible() and not x.extra then b = x break end end
+    assert(b, "case d'un autre joueur")
+    local o for _, x in ipairs(Z.buttons) do if x ~= b and x.unit and x:IsVisible() and not x.extra then o = x break end end
+    assert(o, "deuxieme case")
+    Z.db.losHint = true
+    SPELL_FAILED_LINE_OF_SIGHT = "Cible hors du champ de vision"
+    for _, kind in ipairs({ "incantation", "canalisation" }) do
+      b.losUntil, o.losUntil = nil, nil
+      b:Run("OnClick", "LeftButton")
+      FireEvent(kind == "incantation" and "UNIT_SPELLCAST_START" or "UNIT_SPELLCAST_CHANNEL_START", "player")
+      NOW = NOW + 1
+      o:Run("OnClick", "LeftButton") -- clic repete sur une autre case : son sort est refuse, l'incantation continue
+      rawset(_G, kind == "incantation" and "UnitCastingInfo" or "UnitChannelInfo", function() return "Soin" end)
+      FireEvent("UNIT_SPELLCAST_FAILED", "player")
+      rawset(_G, "UnitCastingInfo", oldCast) rawset(_G, "UnitChannelInfo", oldChannel)
+      NOW = NOW + 1.5
+      FireEvent("UI_ERROR_MESSAGE", 50, SPELL_FAILED_LINE_OF_SIGHT)
+      assert(b.losUntil, kind .. " : lien a la case perdu par un sort refuse")
+      assert(not o.losUntil, kind .. " : oeil sur la case du clic refuse")
+      FireEvent(kind == "incantation" and "UNIT_SPELLCAST_STOP" or "UNIT_SPELLCAST_CHANNEL_STOP", "player")
+    end
+    -- un sort refuse sans incantation en cours met toujours fin au lien
+    b.losUntil = nil
+    b:Run("OnClick", "LeftButton")
+    FireEvent("UNIT_SPELLCAST_START", "player")
+    NOW = NOW + 1
+    FireEvent("UNIT_SPELLCAST_FAILED", "player")
+    NOW = NOW + 1.5
+    FireEvent("UI_ERROR_MESSAGE", 50, SPELL_FAILED_LINE_OF_SIGHT)
+    assert(not b.losUntil, "lien garde apres la fin de l'incantation")
+    -- O007 : des cases montrees et cachees d'un coup, les etiquettes revues une seule fois
+    local queue, handles = {}, 0
+    C_Timer.After = function(_, f) queue[#queue + 1] = f end
+    Z.UpdateHandles = function(...) handles = handles + 1 return oldHandles(...) end
+    local shown = {}
+    for _, x in ipairs(Z.buttons) do if x:IsShown() and #shown < 3 then shown[#shown + 1] = x end end
+    assert(#shown == 3, "trois cases montrees")
+    for _, x in ipairs(shown) do x:Hide() x:Show() end
+    assert(handles == 0, "etiquettes revues avant l'image suivante : " .. handles)
+    C_Timer.After = oldAfter
+    for _, f in ipairs(queue) do f() end
+    assert(handles == 1, "etiquettes revues " .. handles .. " fois pour 6 changements (avant : 6)")
+    -- O008 : une case creee hors combat recoit son sens des clics, les autres ne sont pas reprises
+    local calls = {}
+    local function spy(x) x.RegisterForClicks = function(self, mode) calls[#calls + 1] = { self, mode } end end
+    for _, x in ipairs(Z.buttons) do spy(x) end
+    -- (sens change sans rafraichir : l'ancien code reprenait alors toutes les cases a chaque creation)
+    Z.db.castOnDown = not Z.db.castOnDown
+    local mode = Z.db.castOnDown and "AnyDown" or "AnyUp"
+    local c = CreateFrame("Button", "LyoruneHeaderUnitButton98", Z.header)
+    spy(c) c:Hide()
+    Z.header:InitButton(c:GetName())
+    assert(#calls == 1 and calls[1][1] == c and calls[1][2] == mode, "sens des clics : " .. #calls .. " appels")
+    assert(c:GetAttribute("useOnKeyDown") == (mode == "AnyDown"), "touche au survol au meme sens")
+    -- en combat : rien, la fin du combat le donne
+    calls = {}
+    COMBAT = true FireEvent("PLAYER_REGEN_DISABLED")
+    local d = CreateFrame("Button", "LyoruneHeaderUnitButton99", Z.header)
+    spy(d) d:Hide()
+    Z.header:InitButton(d:GetName())
+    assert(#calls == 0, "sens des clics donne en combat")
+    COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
+    assert(d.clickMode == mode, "sens des clics pas donne a la fin du combat")
+  end)
+  C_Timer.After, Z.UpdateHandles = oldAfter, oldHandles
+  rawset(_G, "UnitCastingInfo", oldCast) rawset(_G, "UnitChannelInfo", oldChannel)
+  Z.db.losHint, Z.db.castOnDown = losHint, castOnDown
+  rawset(_G, "SPELL_FAILED_LINE_OF_SIGHT", losText)
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("audit lot 2c : UNIT_TARGET ecoute pour ma cible seulement", function()
+  -- O009 : le jeu l'enverrait sinon pour chaque joueur du raid et chaque plaque de nom
+  local all
+  for i = 1, 50 do
+    local name, value = debug.getupvalue(FireEvent, i)
+    if not name then break end
+    if name == "frames" then all = value break end
+  end
+  assert(all, "liste des cadres du faux client")
+  local units = {}
+  for _, f in ipairs(all) do if f._events.UNIT_TARGET then units[#units + 1] = tostring(f._events.UNIT_TARGET) end end
+  assert(#units == 1 and units[1] == "target", "UNIT_TARGET ecoute pour : " .. table.concat(units, ","))
+  -- la case « cible de ma cible » suit toujours le changement de cible de ma cible
+  local saved = Z.db.showTargetTarget
+  Z.db.showTargetTarget = true Z:Refresh()
+  local tot = LyoruneExtra2
+  tot:Show()
+  tot.name:SetText("")
+  FireEvent("UNIT_TARGET", "target")
+  local seen = tot.name:GetText()
+  Z.db.showTargetTarget = saved Z:Refresh()
+  assert(seen ~= "", "cible de ma cible pas redessinee")
+end)
+
+step("audit lot 2c : entree et sortie de combat, un seul passage sur les cases", function()
+  local saved = { lowHealth = Z.db.lowHealth }
+  local oldQueue, oldRole = Z.QueueAuras, Z.UnitRole
+  local spied = {}
+  local ok, err = pcall(function()
+    -- O010 : buffs, vie basse et ressource revus dans le meme passage, chacun une fois par case
+    Z.db.lowHealth = true
+    local log, visible = {}, {}
+    for _, b in ipairs(Z.buttons) do
+      if b.unit and b:IsVisible() then
+        visible[#visible + 1] = b
+        spied[#spied + 1] = b.low.fill
+      end
+    end
+    assert(#visible >= 2, "deux cases visibles")
+    local index = {}
+    for i, b in ipairs(visible) do index[b] = i end
+    Z.QueueAuras = function(b) if index[b] then log[#log + 1] = "Q" .. index[b] end return oldQueue(b) end
+    Z.UnitRole = function(unit) for i, b in ipairs(visible) do if b.unit == unit then log[#log + 1] = "R" .. i break end end return oldRole(unit) end
+    -- (chaque SetAlpha note le numero de sa case)
+    for i, b in ipairs(visible) do
+      b.low.fill.SetAlpha = function(self, a) log[#log + 1] = "L" .. i return getmetatable(self).__index(self, "SetAlpha")(self, a) end
+    end
+    local function expect(event, kinds)
+      log = {}
+      COMBAT = event == "PLAYER_REGEN_DISABLED"
+      FireEvent(event)
+      local want = {}
+      for i = 1, #visible do for _, k in ipairs(kinds) do want[#want + 1] = k .. i end end
+      assert(table.concat(log, " ") == table.concat(want, " "), event .. " : " .. table.concat(log, " "))
+    end
+    expect("PLAYER_REGEN_DISABLED", { "Q", "L" })
+    expect("PLAYER_REGEN_ENABLED", { "Q", "L", "R" })
+  end)
+  for _, fill in ipairs(spied) do fill.SetAlpha = nil end
+  Z.QueueAuras, Z.UnitRole = oldQueue, oldRole
+  COMBAT = false
+  for k, v in pairs(saved) do Z.db[k] = v end
+  Z:Refresh()
   assert(ok, err)
 end)
 

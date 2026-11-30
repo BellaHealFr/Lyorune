@@ -48,13 +48,9 @@ end
 -- Enregistrement
 ----------------------------------------------------------------------------------------------------
 local warned, logging
+local HIDDEN_MESSAGE = "(message caché par le jeu : valeur secrète)"
 
--- diagnostic : le résultat d'une commande de vérification (/lyorune soins, /lyorune auras), pas une erreur : ni
--- alerte, ni « première erreur » de /lyorune bug, et seuls ses deux derniers passages restent au journal
-function Z:Log(kind, message, stack, diagnostic)
-	local db = Z.db
-	if not db or logging then return end
-	logging = true
+local function Write(db, kind, message, stack, diagnostic)
 	db.errors = db.errors or {}
 	local now = date("%Y-%m-%d %H:%M:%S")
 	if diagnostic then -- (le plus récent d'abord : le passage d'avant reste, les plus anciens partent)
@@ -67,12 +63,12 @@ function Z:Log(kind, message, stack, diagnostic)
 		end
 		for i = #old, 1, -1 do table.remove(db.errors, old[i]) end
 	end
-	for _, entry in ipairs(db.errors) do
-		if entry.message == message then -- même erreur : on compte au lieu de remplir le journal
-			entry.count = entry.count + 1
+	for i, entry in ipairs(db.errors) do
+		if entry.message == message then -- même erreur : on compte au lieu de remplir le journal, et elle
+			entry.count = (tonumber(entry.count) or 0) + 1 -- remonte en tête (le plus récent d'abord)
 			entry.last = now
+			if i > 1 then table.insert(db.errors, 1, table.remove(db.errors, i)) end
 			if not entry.diagnostic then Z.firstError = Z.firstError or entry end
-			logging = false
 			return
 		end
 	end
@@ -102,6 +98,19 @@ function Z:Log(kind, message, stack, diagnostic)
 			Z:Print(Z.L["Lyorune a rencontré un problème. Tapez |cff33dd88/lyorune bug|r pour le signaler."])
 		end
 	end
+end
+
+-- diagnostic : le résultat d'une commande de vérification (/lyorune soins, /lyorune auras), pas une erreur : ni
+-- alerte, ni « première erreur » de /lyorune bug, et seuls ses deux derniers passages restent au journal.
+-- Un message ou une pile devenus secrets (valeur du jeu glissée dans le texte) ne se comparent ni ne s'enregistrent :
+-- remplacés. Un accident pendant l'écriture ne bloque jamais le journal pour le reste de la session.
+function Z:Log(kind, message, stack, diagnostic)
+	local db = Z.db
+	if not db or logging then return end
+	logging = true
+	if Z.IsSecret(message) then message = HIDDEN_MESSAGE end
+	if Z.IsSecret(stack) then stack = nil end
+	pcall(Write, db, kind, message, stack, diagnostic)
 	logging = false
 end
 
@@ -176,9 +185,10 @@ function Z:LogText()
 		.. (#errors > count and (", diagnostics : " .. (#errors - count)) or "")
 	for i, e in ipairs(errors) do
 		lines[#lines + 1] = ""
-		lines[#lines + 1] = ("--- %d. %s (x%d) ---"):format(i, e.kind, e.count)
+		-- une entrée abîmée dans la sauvegarde (champ absent) ne bloque pas le rapport
+		lines[#lines + 1] = ("--- %d. %s (x%d) ---"):format(i, tostring(e.kind), tonumber(e.count) or 1)
 		lines[#lines + 1] = "Message : " .. tostring(e.message)
-		lines[#lines + 1] = ("Première fois : %s, dernière fois : %s"):format(e.first, e.last)
+		lines[#lines + 1] = ("Première fois : %s, dernière fois : %s"):format(tostring(e.first), tostring(e.last))
 		lines[#lines + 1] = ("Contexte : Lyorune %s, jeu %s, %s niveau %s spé %s, %s, %s, %s (%s)"):format(tostring(e.lyorune), tostring(e.game),
 			tostring(e.class), tostring(e.level), tostring(e.spec), e.combat and "en combat" or "hors combat", tostring(e.group), tostring(e.zone),
 			tostring(e.instance or "?"))
