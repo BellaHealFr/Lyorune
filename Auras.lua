@@ -748,7 +748,14 @@ end
 -- Son d'alerte : une fois par affaiblissement de ma liste posé sur un joueur, au plus toutes les 2 secondes
 local lastAlert = 0
 local function ImportantSound(b, aura, fromList)
-	local name = fromList and aura.name or nil
+	-- clé stable, en combat comme hors combat : le numéro s'il se lit, sinon le nom lisible ; jamais une valeur
+	-- secrète testée, gardée ni comparée
+	local name
+	if fromList then
+		local id, text = aura.spellId, aura.name
+		if not issecret(id) and id ~= nil then name = tostring(id)
+		elseif not issecret(text) then name = text end
+	end
 	if name and name ~= b.alertedName and Z.db.importantSound and GetTime() - lastAlert > 2 then
 		lastAlert = GetTime()
 		PlaySound(SOUNDKIT and SOUNDKIT.RAID_WARNING or 8959, "Master")
