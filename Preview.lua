@@ -41,6 +41,9 @@ local function TipLeave() if tip then tip:Hide() end end
 
 local function Tip(icon, what, harmful)
 	icon.zTip = what
+	-- (C56) En combat, le jeu interdit de régler la souris des icônes d'auras (fenêtre d'options ouverte en combat :
+	-- « Action interdite ») : elles gardent le réglage d'avant, remis à jour au prochain dessin hors combat
+	if InCombatLockdown() then return end
 	if not icon.zTipReady then
 		icon.zTipReady = true
 		icon:SetScript("OnEnter", TipEnter)
