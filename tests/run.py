@@ -13073,6 +13073,30 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
   assert(ok, err)
 end)
 
+step("audit lot 1 : /lyorune reset ne touche que les positions, journal jamais bloque", function()
+  local oldChannels, oldTarget, oldPos = Z.char.channels, Z.char.buffTarget, Z.char.pos
+  local oldErrors, oldFirst = Z.db.errors, Z.firstError
+  local ok, err = pcall(function()
+    Z.char.channels = { FR = "LyoruneFR" }
+    Z.char.buffTarget = { name = "Thrall" }
+    Z.char.pos = { "TOPLEFT", 5, 5 }
+    Z.Command("reset")
+    assert(Z.char.pos[1] == "CENTER" and Z.char.pos[2] == -320, "position non remise")
+    assert(Z.char.channels.FR == "LyoruneFR", "canaux rejoints oublies")
+    assert(Z.char.buffTarget.name == "Thrall", "porteur des buffs oublie")
+    -- message secret : remplace, jamais compare ; entree abimee (sans compte) : le journal continue
+    Z.db.errors = { { kind = "Erreur Lua", message = "abimee", first = "", last = "" } }
+    Z:Log("Erreur Lua", MakeSecret("x"), nil)
+    assert(Z.db.errors[1].message:find("valeur secrète", 1, true), "message secret enregistre")
+    Z:Log("Erreur Lua", "abimee", nil)
+    Z:Log("Erreur Lua", "apres", nil)
+    assert(Z.db.errors[1].message == "apres", "journal bloque apres un accident")
+  end)
+  Z.char.channels, Z.char.buffTarget, Z.char.pos = oldChannels, oldTarget, oldPos
+  Z.db.errors, Z.firstError = oldErrors, oldFirst
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
