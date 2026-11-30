@@ -13089,7 +13089,8 @@ step("audit lot 1 : /lyorune reset ne touche que les positions, journal jamais b
     Z:Log("Erreur Lua", MakeSecret("x"), nil)
     assert(Z.db.errors[1].message:find("valeur secrète", 1, true), "message secret enregistre")
     Z:Log("Erreur Lua", "abimee", nil)
-    assert(Z.db.errors[2].count == 1, "compte absent non repare")
+    assert(Z.db.errors[1].message == "abimee" and Z.db.errors[1].count == 1, "erreur revenue : ni en tete, ni comptee")
+    assert(Z.LastError().message == "abimee", "derniere erreur : pas la plus recente")
     -- rapport : l'entree abimee (sans compte ni dates) ne le bloque pas
     Z.db.errors[#Z.db.errors + 1] = { message = "sans champs" }
     assert(Z:LogText():find("sans champs", 1, true), "rapport bloque par une entree abimee")
