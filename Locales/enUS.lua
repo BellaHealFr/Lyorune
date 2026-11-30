@@ -1483,4 +1483,9 @@ Z.translations.enUS = {
 	["Bordure et barre de menace réunies : barre lumineuse pour tous au départ, bordure rouge, les deux ou non (Options › Joueurs › Montrer la menace)."] = "Threat border and bar merged: glowing line for everyone at first, red border, both or no (Options › Players › Show threat).",
 	["Aide de la menace : jaune, il va prendre le monstre ; orange, il l'a mais va le perdre ; rouge, il l'a solidement."] = "Threat help: yellow, they are about to pull the monster; orange, they have it but are about to lose it; red, they hold it firmly.",
 	["Plus d'« Action interdite » en ouvrant les options en combat."] = "No more 'action blocked' error when opening the options in combat.",
+	["La case de ma focalisation suit le changement de focalisation, même sans la case de la cible de ma cible (Options › Disposition › Case de ma focalisation)."] = "The focus cell follows a focus change, even without the target of target cell (Options › Layout › My focus cell).",
+	["L'œil « hors de vue » vient aussi quand un second sort est refusé pendant l'incantation."] = "The line of sight eye also shows when a second spell is refused during a cast.",
+	["La remise à zéro de la position garde le canal rejoint et le porteur des buffs."] = "Resetting the position keeps the joined channel and the buff holder.",
+	["Journal d'erreurs plus fiable : l'erreur qui revient passe en tête, plus de blocage sur une entrée incomplète."] = "More reliable error log: a repeated error moves to the top, no more stall on an incomplete entry.",
+	["Plus léger : changement de spécialisation, vie, arrivée des joueurs, entrée et sortie de combat demandent moins de calculs."] = "Lighter: specialization change, health, players joining, entering and leaving combat need fewer computations.",
 }

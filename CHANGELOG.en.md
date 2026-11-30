@@ -6,6 +6,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.59.1] - 2026-11-30
+
+### Improved
+
+- Lighter: specialization change, health, players joining, entering and leaving combat need fewer computations.
+
+### Fixed
+
+- The focus cell follows a focus change, even without the target of target cell (Options › Layout › My focus cell).
+- The line of sight eye also shows when a second spell is refused during a cast.
+- Resetting the position keeps the joined channel and the buff holder.
+- More reliable error log: a repeated error moves to the top, no more stall on an incomplete entry.
+
 ## [1.59.0] - 2026-11-30
 
 ### Added
@@ -1089,6 +1102,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.59.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.0...v1.59.1
 [1.59.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.58.0...v1.59.0
 [1.58.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.57.0...v1.58.0
 [1.57.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.56.1...v1.57.0
