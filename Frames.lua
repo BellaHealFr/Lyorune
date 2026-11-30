@@ -2859,8 +2859,7 @@ function Z:CreateFrames()
 	-- Cases cible et focalisation : leur unité change de personne sans que la case se cache ni s'affiche
 	local function RefreshExtra(...)
 		local units = { ... }
-		return function(unit)
-			if unit and unit ~= "target" then return end -- UNIT_TARGET : seul le changement de cible de ma cible compte
+		return function()
 			for _, b in pairs(extraButtons) do -- (rangées à leur place : la focalisation seule est la 3e, sans 1re ni 2e)
 				for _, wanted in ipairs(units) do
 					-- (la case garde son unité, le joueur change : ses barres sautent au lieu de glisser)
@@ -2871,7 +2870,12 @@ function Z:CreateFrames()
 	end
 	Z:On("PLAYER_TARGET_CHANGED", RefreshExtra("target", "targettarget"))
 	Z:On("PLAYER_FOCUS_CHANGED", RefreshExtra("focus"))
-	Z:On("UNIT_TARGET", RefreshExtra("targettarget"))
+	-- Changement de cible de ma cible : écouté pour ma cible seulement (le jeu l'enverrait sinon pour chaque joueur
+	-- du raid et chaque plaque de nom)
+	local targetWatch = CreateFrame("Frame")
+	pcall(targetWatch.RegisterUnitEvent, targetWatch, "UNIT_TARGET", "target")
+	local refreshTargetTarget = RefreshExtra("targettarget")
+	targetWatch:SetScript("OnEvent", function(_, event) Z:Try(event, refreshTargetTarget) end)
 	Z:On("RAID_TARGET_UPDATE", ForVisible(UpdateMarker))
 	Z:On("INCOMING_SUMMON_CHANGED", ForVisible(UpdateCenter))
 	-- qui relève qui : une résurrection annoncée ou finie (Comm.lua), nom sur la case et icône au centre

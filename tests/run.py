@@ -13246,6 +13246,30 @@ step("audit lot 2b : oeil hors de vue malgre un sort refuse pendant l'incantatio
   assert(ok, err)
 end)
 
+step("audit lot 2c : UNIT_TARGET ecoute pour ma cible seulement", function()
+  -- O009 : le jeu l'enverrait sinon pour chaque joueur du raid et chaque plaque de nom
+  local all
+  for i = 1, 50 do
+    local name, value = debug.getupvalue(FireEvent, i)
+    if not name then break end
+    if name == "frames" then all = value break end
+  end
+  assert(all, "liste des cadres du faux client")
+  local units = {}
+  for _, f in ipairs(all) do if f._events.UNIT_TARGET then units[#units + 1] = tostring(f._events.UNIT_TARGET) end end
+  assert(#units == 1 and units[1] == "target", "UNIT_TARGET ecoute pour : " .. table.concat(units, ","))
+  -- la case « cible de ma cible » suit toujours le changement de cible de ma cible
+  local saved = Z.db.showTargetTarget
+  Z.db.showTargetTarget = true Z:Refresh()
+  local tot = LyoruneExtra2
+  tot:Show()
+  tot.name:SetText("")
+  FireEvent("UNIT_TARGET", "target")
+  local seen = tot.name:GetText()
+  Z.db.showTargetTarget = saved Z:Refresh()
+  assert(seen ~= "", "cible de ma cible pas redessinee")
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
