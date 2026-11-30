@@ -13125,6 +13125,46 @@ step("audit lot 1, O001 : changement de specialisation lu en un seul passage", f
   assert(ok, err)
 end)
 
+step("audit lot 2a : une case lit la vie max une seule fois par changement de vie", function()
+  local b = Z.buttons[1]
+  local kept = { text = Z.db.text, healthyFade = Z.db.healthyFade, lowHealth = Z.db.lowHealth, color = Z.db.color,
+    showCenter = Z.db.showCenter }
+  local ok, err = pcall(function()
+    b:SetAttribute("unit", "player") b.unit = "player"
+    Z.db.lowHealth, Z.db.healthyFade, Z.db.text, Z.db.color = true, true, "PERCENT", "CLASS"
+    Z:Refresh()
+    FireEvent("PLAYER_REGEN_DISABLED") -- liseré de vie basse : en combat seulement
+    READS = {}
+    Z.cellUpdates.health(b)
+    assert(READS.max == 1, "vie max lue " .. tostring(READS.max) .. " fois (avant : 3)")
+    -- liseré, estompage (chiffre et case, une seule courbe), pourcentage écrit
+    assert(READS.percent == 3, "courbes de vie lues " .. tostring(READS.percent) .. " fois (avant : 4)")
+    assert(b.low.fill:GetAlpha() == 1 and b.hp:GetAlpha() == 1 and b.text:GetAlpha() == 1, "liseré ou estompage perdus")
+    -- soins en route seuls (événement du jeu, avec le nom du joueur en plus) : la vie max lue elle-même
+    READS = {}
+    b:Run("OnEvent", "UNIT_HEAL_PREDICTION", "player")
+    assert(READS.max == 1, "soins en route : vie max lue " .. tostring(READS.max) .. " fois")
+    -- mort : couleur de classe inutile, état écrit
+    READS = false
+    rawset(_G, "DEAD", true) Z.cellUpdates.health(b)
+    assert(b.status and b.text:GetText() == b.status, "mort : etat absent")
+    rawset(_G, "DEAD", false) Z.cellUpdates.health(b)
+    assert(not b.status, "relevé : etat reste")
+    -- icône centrale toujours posée en image entière (appel)
+    Z.db.showCenter = true
+    b.readyCheck = true
+    Z.cellUpdates.all(b)
+    assert(b.center:IsShown(), "appel : icone centrale absente")
+  end)
+  READS = false
+  b.readyCheck = nil
+  rawset(_G, "DEAD", false)
+  FireEvent("PLAYER_REGEN_ENABLED")
+  for key, value in pairs(kept) do Z.db[key] = value end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,

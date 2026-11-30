@@ -389,9 +389,9 @@ local function UpdateHots(b, max)
 	b.hotNext:SetValue(soon, smoothing)
 end
 
-local function UpdatePrediction(b)
+-- max : la vie max déjà lue par UpdateHealth (une seule lecture par changement de vie)
+local function Predict(b, max)
 	local unit = b.unit
-	local max = UnitHealthMax(unit)
 	UpdateHots(b, max)
 	if not (db.showIncoming or db.showAbsorb or db.showHealAbsorb) then return end
 	if healCalculator.ResetPredictedValues then healCalculator:ResetPredictedValues() end -- rien de la case précédente
@@ -408,6 +408,7 @@ local function UpdatePrediction(b)
 		b.healAbsorb:SetValue((healCalculator:GetHealAbsorbs()), smoothing)
 	end
 end
+local function UpdatePrediction(b) Predict(b, UnitHealthMax(b.unit)) end
 
 local UpdateCenter
 
@@ -501,10 +502,11 @@ end
 local fighting = InCombatLockdown() and true or false
 -- Jamais sur un familier : sa vie basse n'aide pas le soigneur, et mort en combat (état parfois secret), il
 -- restait cerclé de rouge.
-local function UpdateLow(b)
+-- known : max est la vie max déjà lue par UpdateHealth ; sinon elle est lue ici
+local function UpdateLow(b, max, known)
 	if not db.lowHealth then return end
 	if b.status or b.isPet or not fighting then return b.low.fill:SetAlpha(0) end
-	local max = UnitHealthMax(b.unit)
+	if not known then max = UnitHealthMax(b.unit) end
 	-- vie maximale lisible à 0 (joueur que le jeu ne connaît pas encore, en chargement) : jamais de liseré
 	if not issecret(max) and (tonumber(max) or 0) <= 0 then
 		b.low.fill:SetAlpha(0)
@@ -522,6 +524,7 @@ local function UpdateHealth(b)
 	local hp, max = b.hp, UnitHealthMax(unit)
 	hp:SetMinMaxValues(0, max)
 	hp:SetValue(UnitHealth(unit), smoothing)
+	local healthy = 1 -- opacité de bonne santé (réglage healthyFade)
 
 	if not b.status then
 		if db.color == "HEALTH" then
@@ -531,8 +534,10 @@ local function UpdateHealth(b)
 				if b.incomingOthers:IsShown() then b.incomingOthers:SetStatusBarColor(UnitHealthPercent(unit, true, othersCurve):GetRGBA()) end
 			end
 		end
-		UpdateLow(b)
+		UpdateLow(b, max, true)
 		local fade = db.healthyFade and not b.hovered
+		-- estompage de bonne santé : la courbe lue une fois, pour le chiffre et pour la case
+		if fade then healthy = UnitHealthPercent(unit, true, healthyCurve).a end
 		if b.isPet then
 			b.text:SetText("") -- familier : case étroite, le chiffre de vie cachait son nom (C35) ; « Mort » reste
 		elseif db.text == "DEFICIT" then
@@ -541,17 +546,13 @@ local function UpdateHealth(b)
 			b.text:SetAlpha(UnitHealthPercent(unit, true, fade and healthyDeficitCurve or hideWhenFullCurve).a)
 		elseif db.text == "PERCENT" and CurveConstants and CurveConstants.ScaleTo100 then
 			b.text:SetFormattedText("%.0f%%", UnitHealthPercent(unit, true, CurveConstants.ScaleTo100))
-			if fade then b.text:SetAlpha(UnitHealthPercent(unit, true, healthyCurve).a) else b.text:SetAlpha(1) end
+			b.text:SetAlpha(healthy)
 		else
 			b.text:SetText("")
 		end
 	end
-	if db.healthyFade and not b.status and not b.hovered then
-		Z.SetHealthyAlpha(b, UnitHealthPercent(unit, true, healthyCurve).a)
-	else
-		Z.SetHealthyAlpha(b, 1)
-	end
-	UpdatePrediction(b)
+	Z.SetHealthyAlpha(b, healthy)
+	Predict(b, max)
 end
 
 -- Hauteur réelle de la barre de mana : 8 pixels au moins quand le pourcentage y est écrit, pour qu'il se lise.
