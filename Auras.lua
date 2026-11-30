@@ -475,8 +475,18 @@ local known, knownCount = {}, 0       -- numéro d'aura -> nom de mon sort
 local lastCast, lastCastTime = nil, 0
 local CAST_WINDOW = 0.3               -- secondes entre mon sort et l'aura qu'il pose
 
+-- Un de mes sorts suivis (soins suivis ou coins) ? Seuls ceux-là sont retenus, ici et à mon lancer
+local function Wanted(name)
+	if Z.trackedNames[name] or Z.db.extraTracked[name] then return true end
+	for _, wanted in pairs(Z.MyCorners()) do
+		if wanted == name then return true end
+	end
+end
+
+-- Seuls mes sorts suivis entrent dans la table (tout le groupe passe par NoteAuraChanges) : à 400, elle était vidée,
+-- et mes soins posés avant le combat perdaient leur coin
 local function Remember(id, name)
-	if not id or not name or issecret(id) or issecret(name) then return end
+	if issecret(id) or issecret(name) or not id or not name or known[id] == name or not Z.db or not Wanted(name) then return end
 	if not known[id] then
 		knownCount = knownCount + 1
 		if knownCount > 400 then wipe(known) knownCount = 1 end -- garde-fou : jamais plus de 400 numéros
@@ -522,7 +532,8 @@ function Z.NoteAuraChanges(b, info)
 			if not id then
 				-- aura secrète : rien à retenir
 			elseif not issecret(aura.name) then
-				Remember(id, aura.name)
+				-- le même soin posé par un autre joueur de ma classe n'est pas le mien
+				if Z.db and Wanted(aura.name) and IsMine(b.unit, id) then Remember(id, aura.name) end
 			elseif recent and IsMine(b.unit, id) then
 				Remember(id, lastCast)
 			end
@@ -530,19 +541,10 @@ function Z.NoteAuraChanges(b, info)
 	end
 end
 
--- Mes sorts lancés : seul le nom de ceux que je suis (soins suivis ou coins) est gardé
-local function Wanted(name)
-	if Z.trackedNames[name] or Z.db.extraTracked[name] then return true end
-	for _, wanted in pairs(Z.MyCorners()) do
-		if wanted == name then return true end
-	end
-end
-
 local castWatcher = CreateFrame("Frame")
 castWatcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 local function OnMyCast(spellID)
 	if not spellID or issecret(spellID) or not GetSpellName or not Z.db then return end
-	-- enchantement d'arme lancé (chaman) : c'est lui que le panneau des buffs proposera ensuite
 	-- enchantement d'arme ou aura lancé : c'est lui que le panneau des buffs proposera ensuite
 	local line = Z.choiceIds and Z.choiceIds[spellID]
 	if line and Z.char then
