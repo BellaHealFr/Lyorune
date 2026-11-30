@@ -198,7 +198,7 @@ end
 -- Cases des joueurs à qui le buff revient : la cible, ou tout son groupe (vivants et à portée) pour la version de
 -- groupe
 local function Receivers(target, spell, group)
-	if not group then return { target } end
+	if not group then return { target, [target] = true } end
 	local units, sub = {}, Z.BuffSubGroup(target)
 	for _, b in ipairs(Z.buttons or {}) do
 		local unit = b.unit
@@ -209,14 +209,15 @@ local function Receivers(target, spell, group)
 			end
 		end
 	end
-	if #units == 0 then units[1] = target end
+	if #units == 0 then units[1], units[target] = target, true end
 	return units
 end
 
 local function Remember(target, name)
 	local _, group, own = Watched(name)
 	local ends = GetTime() + Duration(name)
-	for _, unit in ipairs(Receivers(target, name, group)) do
+	local units = Receivers(target, name, group)
+	for _, unit in ipairs(units) do
 		local key = Key(unit)
 		seen[key] = seen[key] or {}
 		seen[key][name] = ends
@@ -224,10 +225,11 @@ local function Remember(target, name)
 			mine[key] = mine[key] or {}
 			mine[key][name] = ends
 		end
-		for _, b in ipairs(Z.buttons or {}) do
-			if b.unit == unit then Z.QueueAuras(b) end
-		end
 		if unit == "player" and Z.hiddenSelf then Z.QueueAuras(Z.hiddenSelf) end
+	end
+	-- leurs cases relues, en un seul passage sur les cases (et non un par joueur)
+	for _, b in ipairs(Z.buttons or {}) do
+		if b.unit and units[b.unit] then Z.QueueAuras(b) end
 	end
 	Z:QueueBuffPanel()
 end

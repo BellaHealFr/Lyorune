@@ -195,14 +195,18 @@ nextBuff:Hide()
 local function SetNextBuff(entry)
 	if InCombatLockdown() then return end
 	-- une touche part selon « useOnKeyDown », posé au même sens que les clics (comme les cases, C11)
-	local castOnDown = Z.db and Z.db.castOnDown
-	nextBuff:RegisterForClicks(castOnDown and "AnyDown" or "AnyUp")
-	nextBuff:SetAttribute("useOnKeyDown", castOnDown and true or false)
-	nextBuff:SetAttribute("unit", entry and entry.unit)
-	nextBuff:SetAttribute("type", entry and "spell")
-	nextBuff:SetAttribute("spell", entry and CastFor(entry.spell, entry.unit))
-	nextBuff:SetAttribute("macrotext", nil)
+	local down = Z.db and Z.db.castOnDown and true or false
+	local unit, spell = entry and entry.unit, entry and CastFor(entry.spell, entry.unit)
 	nextBuff.entry, nextBuff.combat = entry, nil
+	-- le panneau se relit souvent hors combat : les attributs du jeu ne sont posés que s'ils changent
+	if nextBuff.armed and nextBuff.armUnit == unit and nextBuff.armSpell == spell and nextBuff.armDown == down then return end
+	nextBuff:RegisterForClicks(down and "AnyDown" or "AnyUp")
+	nextBuff:SetAttribute("useOnKeyDown", down)
+	nextBuff:SetAttribute("unit", unit)
+	nextBuff:SetAttribute("type", entry and "spell")
+	nextBuff:SetAttribute("spell", spell)
+	nextBuff:SetAttribute("macrotext", nil)
+	nextBuff.armed, nextBuff.armUnit, nextBuff.armSpell, nextBuff.armDown = true, unit, spell, down
 end
 
 -- En combat (choix de l'auteur, 22 novembre 2026), la même touche relance mon premier buff unique suivi sur son
@@ -219,7 +223,7 @@ local function CombatKey()
 			if name then
 				nextBuff:SetAttribute("type", "macro")
 				nextBuff:SetAttribute("macrotext", "/cast [@" .. name .. "] " .. check.spell)
-				nextBuff.combat = { name = name, spell = check.spell }
+				nextBuff.combat, nextBuff.armed = { name = name, spell = check.spell }, false -- reposé hors combat
 				return
 			end
 		end
@@ -538,19 +542,23 @@ function Z.GroupCover(unit, check)
 end
 
 function Z.BuffRows()
-	local missing, result, covered = Missing(), {}, {}
+	local result, covered, byCheck = {}, {}, {}
 	wipe(watched)
-	for _, check in ipairs(Z.buffChecks) do
-		local byGroup, order = {}, {}
-		for _, entry in ipairs(missing) do
-			if entry.check == check then
-				if not byGroup[entry.group] then
-					byGroup[entry.group] = {}
-					order[#order + 1] = entry.group
-				end
-				table.insert(byGroup[entry.group], entry)
-			end
+	-- les entrées de chaque buff, par groupe, dans l'ordre de la liste (groupe puis nom), en une seule passe
+	for _, entry in ipairs(Missing()) do
+		local sorted = byCheck[entry.check]
+		if not sorted then sorted = { byGroup = {}, order = {} } byCheck[entry.check] = sorted end
+		local players = sorted.byGroup[entry.group]
+		if not players then
+			players = {}
+			sorted.byGroup[entry.group] = players
+			sorted.order[#sorted.order + 1] = entry.group
 		end
+		players[#players + 1] = entry
+	end
+	local none = { byGroup = {}, order = {} }
+	for _, check in ipairs(Z.buffChecks) do
+		local byGroup, order = (byCheck[check] or none).byGroup, (byCheck[check] or none).order
 		-- « Mes buffs » : version de groupe décochée = la version simple seulement ; version simple décochée = la
 		-- version de groupe seulement, dès un joueur du groupe sans le buff (un familier seul, groupe 0 : rien).
 		-- Sans le composant de la version de groupe : la version simple, comme si elle était seule cochée.
@@ -733,15 +741,23 @@ end
 local function Arm(button, entry)
 	-- le jeu ne garde qu'un temps du clic, selon « useOnKeyDown » (sinon son réglage « lancer à l'appui ») : posé au
 	-- même sens que RegisterForClicks, sinon un clic n'y lance rien quand les deux réglages diffèrent (C27, comme C11)
-	button:RegisterForClicks(Z.db.castOnDown and "AnyDown" or "AnyUp")
-	button:SetAttribute("useOnKeyDown", Z.db.castOnDown and true or false)
+	local down = Z.db.castOnDown and true or false
+	local unit = not entry.sample and entry.unit or nil -- l'exemple ne lance rien
+	local spell1 = not entry.sample and CastFor(entry.spell, entry.unit) or nil
+	local spell2 = not entry.sample and CastFor(entry.spell2, entry.unit) or nil
 	button.sample = entry.sample
-	button:SetAttribute("unit", not entry.sample and entry.unit or nil) -- l'exemple ne lance rien
-	button:SetAttribute("type1", not entry.sample and "spell" or nil)
-	button:SetAttribute("spell1", not entry.sample and CastFor(entry.spell, entry.unit) or nil)
-	button:SetAttribute("type2", not entry.sample and entry.spell2 and "spell" or nil)
-	button:SetAttribute("spell2", not entry.sample and CastFor(entry.spell2, entry.unit) or nil)
 	button.unitToken, button.spellName, button.spell2Name, button.why = entry.unit, entry.spell, entry.spell2, entry.why
+	-- attributs du jeu posés seulement s'ils changent (la même ligne revient à chaque relecture du panneau)
+	if button.armed and button.armUnit == unit and button.armSpell1 == spell1 and button.armSpell2 == spell2
+		and button.armDown == down then return end
+	button:RegisterForClicks(down and "AnyDown" or "AnyUp")
+	button:SetAttribute("useOnKeyDown", down)
+	button:SetAttribute("unit", unit)
+	button:SetAttribute("type1", spell1 and "spell" or nil)
+	button:SetAttribute("spell1", spell1)
+	button:SetAttribute("type2", spell2 and "spell" or nil)
+	button:SetAttribute("spell2", spell2)
+	button.armed, button.armUnit, button.armSpell1, button.armSpell2, button.armDown = true, unit, spell1, spell2, down
 end
 
 ----------------------------------------------------------------------------------------------------
