@@ -184,9 +184,10 @@ function Z:LogText()
 		.. (#errors > count and (", diagnostics : " .. (#errors - count)) or "")
 	for i, e in ipairs(errors) do
 		lines[#lines + 1] = ""
-		lines[#lines + 1] = ("--- %d. %s (x%d) ---"):format(i, e.kind, e.count)
+		-- une entrée abîmée dans la sauvegarde (champ absent) ne bloque pas le rapport
+		lines[#lines + 1] = ("--- %d. %s (x%d) ---"):format(i, tostring(e.kind), tonumber(e.count) or 1)
 		lines[#lines + 1] = "Message : " .. tostring(e.message)
-		lines[#lines + 1] = ("Première fois : %s, dernière fois : %s"):format(e.first, e.last)
+		lines[#lines + 1] = ("Première fois : %s, dernière fois : %s"):format(tostring(e.first), tostring(e.last))
 		lines[#lines + 1] = ("Contexte : Lyorune %s, jeu %s, %s niveau %s spé %s, %s, %s, %s (%s)"):format(tostring(e.lyorune), tostring(e.game),
 			tostring(e.class), tostring(e.level), tostring(e.spec), e.combat and "en combat" or "hors combat", tostring(e.group), tostring(e.zone),
 			tostring(e.instance or "?"))

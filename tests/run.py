@@ -13075,7 +13075,7 @@ end)
 
 step("audit lot 1 : /lyorune reset ne touche que les positions, journal jamais bloque", function()
   local oldChannels, oldTarget, oldPos = Z.char.channels, Z.char.buffTarget, Z.char.pos
-  local oldErrors, oldFirst = Z.db.errors, Z.firstError
+  local oldErrors, oldFirst, oldSpec = Z.db.errors, Z.firstError, Z.SpecName
   local ok, err = pcall(function()
     Z.char.channels = { FR = "LyoruneFR" }
     Z.char.buffTarget = { name = "Thrall" }
@@ -13089,9 +13089,18 @@ step("audit lot 1 : /lyorune reset ne touche que les positions, journal jamais b
     Z:Log("Erreur Lua", MakeSecret("x"), nil)
     assert(Z.db.errors[1].message:find("valeur secrète", 1, true), "message secret enregistre")
     Z:Log("Erreur Lua", "abimee", nil)
+    assert(Z.db.errors[2].count == 1, "compte absent non repare")
+    -- rapport : l'entree abimee (sans compte ni dates) ne le bloque pas
+    Z.db.errors[#Z.db.errors + 1] = { message = "sans champs" }
+    assert(Z:LogText():find("sans champs", 1, true), "rapport bloque par une entree abimee")
+    -- vrai accident pendant l'ecriture : le journal repart ensuite
+    Z.SpecName = function() error("accident") end
+    Z:Log("Erreur Lua", "pendant", nil)
+    Z.SpecName = oldSpec
     Z:Log("Erreur Lua", "apres", nil)
     assert(Z.db.errors[1].message == "apres", "journal bloque apres un accident")
   end)
+  Z.SpecName = oldSpec
   Z.char.channels, Z.char.buffTarget, Z.char.pos = oldChannels, oldTarget, oldPos
   Z.db.errors, Z.firstError = oldErrors, oldFirst
   assert(ok, err)
