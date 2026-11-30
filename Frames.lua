@@ -1810,11 +1810,13 @@ local function MembersChanged() if Z.UpdateHandles then Z.UpdateHandles() end en
 -- Soin refusé car hors de vue (réglage « losHint ») : le jeu ne dit pas d'avance qu'un joueur est derrière un
 -- pilier, mais il le dit quand il refuse le sort. Lyorune retient la case cliquée (clic ou touche au survol),
 -- garde ce lien pendant l'incantation qui suit, et pose un œil au centre de cette case pendant 3 secondes.
+-- castCell : la case de l'incantation en cours (ou finie depuis castEndAt). Un nouveau clic pendant l'incantation
+-- (sort refusé, clics répétés) ne la change pas.
 local LOS_SECONDS, CLICK_WINDOW = 3, 0.5
-local clicked, clickedAt, casting, castEndAt = nil, 0, false, nil
+local clicked, clickedAt, castCell, castEndAt = nil, 0, nil, nil
 
 local function NoteClick(b, button)
-	clicked, clickedAt, casting, castEndAt = b, GetTime(), false, nil
+	clicked, clickedAt = b, GetTime()
 	if db.clickStats then Z:Try("compte des clics", Z.CountClick, Z, button) end -- statistiques de mes clics (Clicks.lua)
 end
 
@@ -1829,11 +1831,13 @@ end
 
 -- Mes incantations : celle qui part juste après un clic sur une case est liée à cette case
 local function CastStarted(unit)
-	if unit == "player" and clicked then casting = GetTime() - clickedAt <= CLICK_WINDOW end
+	if unit ~= "player" then return end
+	castCell = clicked and GetTime() - clickedAt <= CLICK_WINDOW and clicked or nil
+	castEndAt = nil
 end
 
 local function CastEnded(unit)
-	if unit == "player" and casting then casting, castEndAt = false, GetTime() end
+	if unit == "player" and castCell and not castEndAt then castEndAt = GetTime() end
 end
 
 function Z.MarkOutOfSight(b)
@@ -1849,11 +1853,14 @@ function Z.MarkOutOfSight(b)
 end
 
 local function OnGameError(_, message)
-	if not clicked or issecret(message) or message ~= SPELL_FAILED_LINE_OF_SIGHT then return end
+	if issecret(message) or message ~= SPELL_FAILED_LINE_OF_SIGHT then return end
 	local now = GetTime()
-	-- refus immédiat (sort instantané ou début d'incantation), ou à la fin d'une incantation partie de ce clic
-	if now - clickedAt <= CLICK_WINDOW or casting or (castEndAt and now - castEndAt <= CLICK_WINDOW) then
+	-- refus immédiat (sort instantané ou début d'incantation) : la case cliquée ; sinon, pendant ou à la fin d'une
+	-- incantation partie d'un clic : la case de cette incantation
+	if clicked and now - clickedAt <= CLICK_WINDOW then
 		Z.MarkOutOfSight(clicked)
+	elseif castCell and (not castEndAt or now - castEndAt <= CLICK_WINDOW) then
+		Z.MarkOutOfSight(castCell)
 	end
 end
 
@@ -2950,10 +2957,14 @@ function Z:CreateFrames()
 		"UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_SUCCEEDED" }) do
 		pcall(casts.RegisterUnitEvent, casts, event, "player")
 	end
-	-- Un sort refusé pendant une incantation (clic répété) envoie aussi FAILED : l'incantation continue
-	local function StillCasting()
-		local name = UnitCastingInfo and UnitCastingInfo("player")
+	-- Un sort refusé pendant une incantation ou une canalisation (clic répété) envoie aussi FAILED : elle continue,
+	-- avec son voile et son lien à la case cliquée (œil « hors de vue » à sa fin)
+	local function Busy(info)
+		local name = info and info("player")
 		return issecret(name) or name ~= nil
+	end
+	local function StillCasting()
+		return Busy(UnitCastingInfo) or Busy(UnitChannelInfo)
 	end
 	casts:SetScript("OnEvent", function(_, event, unit, guid)
 		if event == "UNIT_SPELLCAST_SUCCEEDED" then return Z:Try(event, landingStart, guid) end
@@ -2963,9 +2974,10 @@ function Z:CreateFrames()
 			return
 		end
 		if event == "UNIT_SPELLCAST_DELAYED" then return Z:Try(event, castFillStart) end -- incantation repoussée
+		if event == "UNIT_SPELLCAST_FAILED" and StillCasting() then return end
 		if event == "UNIT_SPELLCAST_START" then
 			Z:Try(event, castFillStart)
-		elseif not (event == "UNIT_SPELLCAST_FAILED" and StillCasting()) then
+		else
 			Z:Try(event, castFillStop)
 		end
 		if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
