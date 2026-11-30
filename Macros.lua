@@ -231,7 +231,8 @@ local function Split(text)
 	return lines
 end
 
-function Z:CheckMacro(body)
+-- resolved : Z:ResolveMacro(body) déjà calculé par l'appelant (facultatif)
+function Z:CheckMacro(body, resolved)
 	local problems = {}
 	local function add(level, text, ...) problems[#problems + 1] = { level, L[text]:format(...) } end
 	body = body or ""
@@ -239,11 +240,12 @@ function Z:CheckMacro(body)
 		add("err", "La macro est vide.")
 		return problems
 	end
-	local resolved = Z:ResolveMacro(body)
-	if #resolved > Z.MACRO_MAX then
+	resolved = resolved or Z:ResolveMacro(body)
+	local bar = #resolved <= Z.MACRO_MAX and #Z:BarText(body, resolved)
+	if not bar then
 		add("err", "Trop longue : %d caractères, %d au plus.", #resolved, Z.MACRO_MAX)
-	elseif #Z:BarText(body) > Z.MACRO_MAX then -- la copie pour une barre ajoute la cible : elle peut dépasser
-		add("warn", "Trop longue pour une barre de sorts du jeu : %d caractères, %d au plus. Elle reste bonne pour vos clics.", #Z:BarText(body), Z.MACRO_MAX)
+	elseif bar > Z.MACRO_MAX then -- la copie pour une barre ajoute la cible : elle peut dépasser
+		add("warn", "Trop longue pour une barre de sorts du jeu : %d caractères, %d au plus. Elle reste bonne pour vos clics.", bar, Z.MACRO_MAX)
 	end
 	local real, commands = Split(resolved), 0
 	for n, line in ipairs(Split(body)) do
@@ -394,9 +396,10 @@ local function BarClause(clause, cast)
 	return lead .. out .. (rest ~= "" and " " .. rest or "")
 end
 
-function Z:BarText(body)
+-- resolved : Z:ResolveMacro(body) déjà calculé par l'appelant (facultatif)
+function Z:BarText(body, resolved)
 	local lines = {}
-	for line in (Z:ResolveMacro(body) .. "\n"):gmatch("([^\n]*)\n") do
+	for line in ((resolved or Z:ResolveMacro(body)) .. "\n"):gmatch("([^\n]*)\n") do
 		local slash, command, rest = line:match("^(%s*/)(%S+)(.*)$")
 		local lower = command and command:lower()
 		if lower and AIMED[lower] and not UNIT_COMMANDS[lower] then
@@ -781,7 +784,7 @@ local function BuildWindow()
 		local resolved = Z:ResolveMacro(body)
 		win.count:SetText(#resolved .. " / " .. Z.MACRO_MAX)
 		local lines = {}
-		local problems = Z:CheckMacro(body)
+		local problems = Z:CheckMacro(body, resolved)
 		win.fix:SetShown(problems.fixes ~= nil)
 		for _, problem in ipairs(problems) do
 			lines[#lines + 1] = (problem[1] == "err" and "|cffff6060" or "|cffffd060") .. problem[2] .. "|r"
