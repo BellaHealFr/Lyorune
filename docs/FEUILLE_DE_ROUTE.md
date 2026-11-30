@@ -1326,6 +1326,15 @@ Demande de l'auteur (30 novembre 2026) : la barre fine de menace n'est pas assez
 - Corriger l'aide du réglage `threatBar` : jaune = il va prendre le monstre (niveau 1), orange = il l'a mais va
   le perdre (niveau 2), rouge = il l'a solidement (niveau 3). Même correction dans le tutoriel et les guides.
 - Notes de version courtes (une ligne par changement).
+- **Codé** (30 novembre 2026, branche `surbrillance-menace`) : deux dégradés en lumière ajoutée, sous le trait (3 fois
+  sa hauteur) et au-dessus (dans la marge de la case seulement, jamais sur la bordure ni sur la case voisine) ;
+  réglage grisé quand la barre est éteinte ; assistant : barre allumée pour tous les rôles ; une phrase sur la carte
+  de la vie de la visite guidée ; tests, tutoriel, guide anglais, Notes, README. Relecture faite. À essayer en jeu.
+- **Décision de l'auteur après l'essai** (30 novembre 2026) : bordure et barre faisaient doublon. Un seul réglage
+  « Montrer la menace » (`threatShow`) : Barre lumineuse (au départ), Bordure rouge, Les deux, Non ; l'intensité
+  dessous, grisée sans la barre. Reprise unique : les deux allumées gardent « Les deux », sinon la barre lumineuse ;
+  `showThreat` et `threatBar` s'effacent. « Aussi sur la case » (éditeur de placement) : ligne « Menace ».
+  À la publication : ajouter `["1.59.0"] = { added = { "threatGlow" }, improved = { "threatShow" } }` à `Z.changeShows`.
 
 ## Étape 38 : infobulles des icônes (prioritaire, avant l'étape 37)
 

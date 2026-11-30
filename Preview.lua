@@ -177,7 +177,7 @@ local function Fill(cell, index, sample)
 	-- Marqueur de raid : seulement sur la case témoin (le faux groupe en serait couvert)
 	if sample and db.showMarker then SetRaidTargetIconTexture(cell.marker, 1) end
 	cell.marker:SetShown(sample and db.showMarker and true or false)
-	cell.threat:SetShown(db.showThreat and (sample or slot == 0) and not dead)
+	cell.threat:SetShown((db.threatShow == "BORDER" or db.threatShow == "BOTH") and (sample or slot == 0) and not dead)
 	local low = db.lowHealth and not dead and not cell.isPet and health <= db.lowHealthAt
 	cell.low.fill:SetAlpha(low and 1 or 0) -- liseré fixe ; montré ici même hors combat, pour le voir (C32)
 	cell.selected:SetAlpha((index == 2 and not sample) and 1 or 0)

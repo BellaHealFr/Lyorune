@@ -92,6 +92,8 @@ local function Bench(cells, count)
 		cell.marker:Hide()
 		cell.center:Hide()
 		cell.threatBar:Hide()
+		cell.threatGlowDown:Hide()
+		cell.threatGlowUp:Hide()
 		cell.healAbsorb:SetValue(0)
 	end
 	local rangeChecks = Z.db.perfMode and 1 or 2

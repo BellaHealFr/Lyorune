@@ -61,7 +61,7 @@ Z.alsoOnCell = {
 	{ "showAbsorb", "Bouclier" },
 	{ "showIncoming", "Soins en route" },
 	{ "lowHealth", "Liseré de vie basse" },
-	{ "showThreat", "Bordure de menace" },
+	{ { "threatShow", "OFF" }, "Menace" },
 	{ "showDispel", "Cadre de dissipation" },
 }
 local before = {} -- choix d'avant d'un réglage à choix masqué, le temps de la session

@@ -2434,6 +2434,10 @@ end
 local function DepOk(dep)
 	local want, have = dep[2], Z.db[dep[1]]
 	if type(want) == "string" and want:sub(1, 1) == "!" then return have ~= want:sub(2) end
+	if type(want) == "table" then -- un des choix de la liste
+		for _, value in ipairs(want) do if have == value then return true end end
+		return false
+	end
 	return have == want
 end
 
@@ -3011,8 +3015,8 @@ local function Chapters()
 				{ "check", "resSync", "Montrer qui relève qui", "Quand un soigneur commence une résurrection, son nom remplace « Mort » sur la case, chez tous ceux qui ont Lyorune. Pendant un combat de boss ou un match JcJ, le jeu bloque ces messages.", dep = { "syncEnabled", true } },
 			} },
 			{ "Menace", {
-				{ "check", "showThreat", "Bordure rouge quand il est attaqué" },
-				{ "check", "threatBar", "Barre fine de menace", "Trait de couleur en haut de la barre de vie : jaune quand le joueur prend de la menace sur un monstre, orange quand le monstre va se tourner vers lui, rouge quand le monstre s'en prend à lui.", fine = true },
+				{ "cycle", "threatShow", "Montrer la menace", nil, "Barre lumineuse : un trait en haut de la vie, jaune quand le joueur va prendre le monstre, orange quand il l'a mais va le perdre, rouge quand il l'a solidement. Bordure rouge : le tour de la case, seulement quand il a le monstre.", desc = "Barre lumineuse en haut de la vie, bordure rouge, ou les deux." },
+				{ "step", "threatGlow", "Intensité de la surbrillance (%)", "Halo doux de la même couleur autour du trait, pour le voir d'un coup d'œil. Fixe, sans clignotement. 0 : pas de halo.", fine = true, dep = { "threatShow", { "BAR", "BOTH" } } },
 			} },
 			{ "Mana des soigneurs", {
 				{ "cycle", "lowManaHealers", "Mana basse des soigneurs", nil, "Une icône de boisson sur la case d'un soigneur dont la mana passe sous ce seuil. Le jeu la calcule lui-même : elle marche en combat, même quand la mana est cachée.", desc = "Une icône de boisson, même en combat." },
