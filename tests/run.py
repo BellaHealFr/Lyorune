@@ -6415,16 +6415,16 @@ step("etape 23, lot 4 : liseré de ma mana basse au bord de l'écran (courbe du 
     assert(seen and seen.unit == "player" and seen.kind == 0 and seen.curve, "courbe non passee au jeu")
     UnitPowerPercent = power
     -- une classe sans mana (guerrier) n'a jamais de liseré
-    Z.class = "WARRIOR" Z:RefreshManaEdge()
+    Z.class, POWER_TYPE = "WARRIOR", 1 Z:RefreshManaEdge()
     assert(not edge:IsShown(), "lisere pour une classe sans mana")
-    Z.class = class
+    Z.class, POWER_TYPE = class, nil
     Z.db.manaEdge = 0 Z:Refresh()
     assert(not edge:IsShown(), "interrupteur du lisere")
     for _, text in ipairs({ "Liseré de ma mana basse", "Un liseré bleu doux au bord de l'écran." }) do
       assert(Z.translations.enUS[text], "sans traduction : " .. text)
     end
   end)
-  Z.db.manaEdge, Z.class, UnitPowerPercent = kept, class, power
+  Z.db.manaEdge, Z.class, UnitPowerPercent, POWER_TYPE = kept, class, power, nil
   Z:Refresh()
   assert(ok, err)
 end)
@@ -6465,10 +6465,10 @@ step("etape 23, lot 5 : regle des 5 secondes, un trait qui se vide sur ma case a
     assert(not b.fiveLine:IsShown(), "interrupteur : trait reste")
     FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2061)
     assert(not b.fiveLine:IsShown(), "interrupteur : trait relance")
-    Z.db.fiveSecondRule, Z.class = true, "ROGUE" Z:Refresh()
+    Z.db.fiveSecondRule, Z.class, POWER_TYPE = true, "ROGUE", 3 Z:Refresh()
     FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2061)
     assert(not b.fiveLine:IsShown(), "classe sans mana : trait")
-    Z.class = class
+    Z.class, POWER_TYPE = class, nil
     for _, text in ipairs({ "Règle des 5 secondes sur ma case", "Un trait qui se vide jusqu'au retour de la régénération." }) do
       assert(Z.translations.enUS[text], "sans traduction : " .. text)
     end
@@ -6491,7 +6491,7 @@ step("etape 23, lot 5 : regle des 5 secondes, un trait qui se vide sur ma case a
     FireEvent("ADDON_LOADED", "Lyorune")
     assert(fine, why)
   end)
-  Z.db.fiveSecondRule, UnitIsUnit, C_Spell.GetSpellPowerCost, Z.class = kept, isUnit, cost, class
+  Z.db.fiveSecondRule, UnitIsUnit, C_Spell.GetSpellPowerCost, Z.class, POWER_TYPE = kept, isUnit, cost, class, nil
   Z:Refresh()
   assert(ok, err)
 end)
@@ -6718,7 +6718,7 @@ step("etape 23, lot 6 : visite guidee, phrases de mana selon les reglages et la 
     body = CellText()
     assert(not body:find(five, 1, true) and not body:find(edge, 1, true) and not body:find(drink, 1, true), "phrase d'un reglage eteint")
     -- classe sans mana : rien sur ma mana, la boisson des soigneurs reste
-    Z.class = "WARRIOR" Z.db.fiveSecondRule, Z.db.manaEdge, Z.db.drinkHealers = true, 20, true
+    Z.class, POWER_TYPE = "WARRIOR", 1 Z.db.fiveSecondRule, Z.db.manaEdge, Z.db.drinkHealers = true, 20, true
     body = CellText()
     assert(not body:find(five, 1, true) and not body:find(edge, 1, true) and body:find(drink, 1, true), "classe sans mana")
     for _, text in ipairs({ "Après un sort payé en mana, un trait fin sur votre case se vide en 5 secondes : ensuite, votre mana repart.",
@@ -6727,7 +6727,7 @@ step("etape 23, lot 6 : visite guidee, phrases de mana selon les reglages et la 
     end
   end, debug.traceback)
   for key, value in pairs(form) do Z.db[key] = value end
-  Z.class = class
+  Z.class, POWER_TYPE = class, nil
   Z:Refresh()
   assert(ok, err)
 end)
@@ -13535,6 +13535,104 @@ step("audit lot 5 : joueur refuse par les conteneurs, anciens conteneurs eteints
   AuraContainerSortMethod, AnchorUtil, Enum.CustomAuraButtonDispelTypeTextureStyle, Z.boxWrap = nil, nil, nil, nil
   for _, c in ipairs(made) do pcall(c.SetAttribute, c, "unit", nil) end
   Z:Refresh() RunUpdates()
+  assert(ok, err)
+end)
+
+step("audit lot 6 : mana du chasseur demandee au jeu, bas des cadres secret, liseré et trait sans travail inutile", function()
+  local b = Z.buttons[1]
+  local old = { edge = Z.db.manaEdge, rule = Z.db.fiveSecondRule, cast = Z.db.castIndicator, class = Z.class,
+    power = UnitPowerPercent, isUnit = UnitIsUnit, cost = C_Spell.GetSpellPowerCost, log = Z.Log,
+    cooldown = C_Spell.GetSpellCooldown, after = C_Timer.After, powerShown = b.powerShown }
+  local saved = {}
+  local ok, err = pcall(function()
+    local errors = {}
+    Z.Log = function(self, kind, text, ...) errors[#errors + 1] = tostring(text) return old.log(self, kind, text, ...) end
+    -- B012 : un chasseur a de la mana si le jeu le dit (comme Z.UsesMana) ; focalisation ou reponse secrete : non
+    Z.db.manaEdge = 30
+    Z.class, POWER_TYPE = "HUNTER", 0 Z:RefreshManaEdge()
+    local edge = Z:ManaEdge()
+    assert(edge and edge:IsShown(), "B012 : chasseur a mana sans lisere")
+    POWER_TYPE = 2 Z:RefreshManaEdge()
+    assert(not edge:IsShown(), "chasseur a focalisation : lisere")
+    POWER_TYPE = MakeSecret() Z:RefreshManaEdge()
+    assert(not edge:IsShown(), "ressource secrete sans reponse lisible avant : lisere")
+    POWER_TYPE = 0 Z:RefreshManaEdge()
+    POWER_TYPE = MakeSecret() Z:RefreshManaEdge()
+    assert(edge:IsShown() and Z.HasMyMana(), "relecture : reponse secrete en combat, lisere eteint")
+    b:SetAttribute("unit", "player") b.unit = "player"
+    UnitIsUnit = function(a, c) return a == "player" and c == "player" end
+    C_Spell.GetSpellPowerCost = function() return { { type = 0, cost = 50 } } end
+    POWER_TYPE = 0 Z.db.fiveSecondRule = true Z:RefreshFiveSecondRule()
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2061)
+    assert(b.fiveLine and b.fiveLine:IsShown(), "B012 : chasseur a mana sans trait des 5 secondes")
+    Z.class, POWER_TYPE = old.class, nil
+    -- O020 : le trait n'est repose que si la barre de mana apparait ou disparait
+    local line, clears = b.fiveLine, 0
+    local clear = line.ClearAllPoints
+    line.ClearAllPoints = function(self) clears = clears + 1 return clear(self) end
+    b.powerShown = false
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2061)
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2061)
+    assert(clears <= 1, "trait repose a chaque sort : " .. clears)
+    clears = 0
+    b.powerShown = true
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2061)
+    assert(clears == 1 and line._point[2] == b.power, "trait non pose au-dessus de la barre de mana")
+    b.powerShown = false
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2061)
+    assert(clears == 2 and line._point[2] == b.hp, "trait non revenu au bas de la vie")
+    -- O019 : la courbe du lisere n'est refaite que si le seuil change ; O018 : une autre ressource ne relit rien
+    local curve, calls
+    UnitPowerPercent = function(unit, kind, predicted, c)
+      if unit == "player" and kind == 0 and c and c ~= CurveConstants.ScaleTo100 then
+        if not curve then curve = c end
+        if c == curve then calls = (calls or 0) + 1 end
+      end
+      return old.power(unit, kind, predicted, c)
+    end
+    Z:RefreshManaEdge()
+    local first = curve
+    assert(first, "courbe du lisere non passee au jeu")
+    calls = 0 Z:RefreshManaEdge()
+    assert(calls == 1, "O019 : courbe refaite sans changement de seuil")
+    calls = 0
+    FireEvent("UNIT_POWER_UPDATE", "player", "ENERGY")
+    assert(calls == 0, "O018 : lisere relu pour une autre ressource")
+    FireEvent("UNIT_POWER_UPDATE", "player", "MANA")
+    assert(calls == 1, "lisere non relu quand ma mana change : " .. calls)
+    calls = 0 FireEvent("UNIT_POWER_UPDATE", "player", MakeSecret())
+    assert(calls == 1, "ressource secrete : lisere non relu")
+    Z.db.manaEdge = 40 curve = nil Z:RefreshManaEdge()
+    assert(curve and curve ~= first, "courbe gardee malgre un nouveau seuil")
+    UnitPowerPercent = old.power
+    -- B013 : bas d'un cadre secret, la barre d'incantation se place sans erreur
+    local headers = 0
+    for _, h in ipairs(Z.headers or {}) do
+      if h.def and h.def.pos == "pos" then
+        headers = headers + 1
+        saved[h] = { h.GetLeft, h.GetRight, h.GetBottom, h.IsVisible }
+        h.GetLeft = function() return 10 end
+        h.GetRight = function() return 110 end
+        h.GetBottom = function() return MakeSecret() end
+        h.IsVisible = function() return true end
+      end
+    end
+    assert(headers > 0, "aucun cadre de groupe")
+    C_Timer.After = function() end
+    C_Spell.GetSpellCooldown = function() return { startTime = GetTime(), duration = 1.5 } end
+    Z.db.castIndicator = "BAR" Z:RefreshCastIndicator()
+    local before = #errors
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 2061)
+    assert(#errors == before, "B013 : " .. tostring(errors[#errors]))
+    local bar = Z:CastIndicator()
+    assert(bar and bar:IsShown(), "barre de recharge absente")
+  end)
+  for h, f in pairs(saved) do h.GetLeft, h.GetRight, h.GetBottom, h.IsVisible = f[1], f[2], f[3], f[4] end
+  Z.db.manaEdge, Z.db.fiveSecondRule, Z.db.castIndicator, Z.class = old.edge, old.rule, old.cast, old.class
+  UnitPowerPercent, UnitIsUnit, C_Spell.GetSpellPowerCost, Z.Log = old.power, old.isUnit, old.cost, old.log
+  C_Spell.GetSpellCooldown, C_Timer.After, b.powerShown, POWER_TYPE = old.cooldown, old.after, old.powerShown, nil
+  if b.fiveLine then b.fiveLine.ClearAllPoints = nil b.fiveLine.drain:Stop() b.fiveLine:Hide() end
+  Z:Refresh()
   assert(ok, err)
 end)
 

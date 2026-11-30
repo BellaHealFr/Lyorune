@@ -19,6 +19,7 @@ local EDGE_ALPHA = 0.5       -- opacité du liseré au plus fort (mana vide)
 local EDGE_COLOR = { 0.35, 0.62, 1 } -- bleu doux
 
 local edge, edgeCurve, edgeEvents
+local curveFor -- seuil de la courbe en place : refaite seulement quand il change
 
 -- Ai-je de la mana ? Une classe absente de Z.classPower (Data.lua) en a ; pour les autres, le jeu tranche (le
 -- chasseur en a peut-être sur Forever, comme Z.UsesMana). Réponse secrète (en combat) : la dernière réponse lisible,
@@ -91,17 +92,22 @@ local EDGE_EVENTS = { "UNIT_POWER_UPDATE", "UNIT_MAXPOWER", "UNIT_DISPLAYPOWER" 
 
 -- Réglage changé : le liseré n'existe et n'écoute ma mana que s'il est voulu
 function Z:RefreshManaEdge()
-	local wanted = Threshold() > 0 and HasMana() and UnitPowerPercent ~= nil
+	local threshold = Threshold()
+	local wanted = threshold > 0 and HasMana() and UnitPowerPercent ~= nil
 	if not wanted then
 		if edgeEvents then edgeEvents:UnregisterAllEvents() end
 		if edge then edge:Hide() end
 		return
 	end
 	if not edge then BuildEdge() end
-	edgeCurve = BuildCurve()
+	if curveFor ~= threshold then edgeCurve, curveFor = BuildCurve(), threshold end
 	if not edgeEvents then
 		edgeEvents = CreateFrame("Frame")
-		edgeEvents:SetScript("OnEvent", function() Z:Try("liseré de mana", UpdateEdge) end)
+		edgeEvents:SetScript("OnEvent", function(_, event, _, kind)
+			-- une autre ressource que la mana (énergie, rage d'un druide en forme) : ma mana n'a pas bougé
+			if event == "UNIT_POWER_UPDATE" and kind ~= nil and not issecret(kind) and kind ~= "MANA" then return end
+			Z:Try("liseré de mana", UpdateEdge)
+		end)
 	end
 	for _, event in ipairs(EDGE_EVENTS) do pcall(edgeEvents.RegisterUnitEvent, edgeEvents, event, "player") end
 	for _, event in ipairs({ "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_ENTERING_WORLD" }) do
@@ -159,19 +165,22 @@ local function RuleLine(b)
 		drain:SetDuration(RULE_SECONDS)
 		group:SetScript("OnFinished", function() line:Hide() end)
 		line.drain = group
+		line:SetHeight(RULE_HEIGHT)
 		b.fiveLine = line
 	end
-	local bar = b.powerShown and b.power or b.hp
+	-- reposé seulement quand la barre de mana apparaît ou disparaît (les barres d'une case ne changent jamais)
+	local onPower = b.powerShown and true or false
+	if line.onPower == onPower then return line end
+	line.onPower = onPower
 	line:ClearAllPoints()
-	if b.powerShown then
+	if onPower then
 		-- Juste au-dessus de la barre de mana, collé à elle, sans la recouvrir (demande de l'auteur, 1.29.1)
-		line:SetPoint("BOTTOMLEFT", bar, "TOPLEFT", 0, 0)
-		line:SetPoint("BOTTOMRIGHT", bar, "TOPRIGHT", 0, 0)
+		line:SetPoint("BOTTOMLEFT", b.power, "TOPLEFT", 0, 0)
+		line:SetPoint("BOTTOMRIGHT", b.power, "TOPRIGHT", 0, 0)
 	else
-		line:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 0, 0)
-		line:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 0, 0)
+		line:SetPoint("BOTTOMLEFT", b.hp, "BOTTOMLEFT", 0, 0)
+		line:SetPoint("BOTTOMRIGHT", b.hp, "BOTTOMRIGHT", 0, 0)
 	end
-	line:SetHeight(RULE_HEIGHT)
 	return line
 end
 
