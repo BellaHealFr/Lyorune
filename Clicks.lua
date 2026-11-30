@@ -1423,28 +1423,43 @@ function Z:FitRanks(b)
 	if #list == 0 then return end
 	local level = Z.db.rankAdapt and b.unit and UnitLevel(b.unit)
 	for _, entry in ipairs(list) do
-		b:SetAttribute(entry.key, entry.parts and Build(entry.parts, level) or Z.FitRank(entry.id, level))
+		local value = entry.parts and Build(entry.parts, level) or Z.FitRank(entry.id, level)
+		if b:GetAttribute(entry.key) ~= value then b:SetAttribute(entry.key, value) end -- le plus souvent, rien ne change
 	end
 end
 
+-- Rien à revoir maintenant : aucun rang choisi ni variante « Sur un tank » (sauf raccourcis reposés, fresh), ou
+-- combat en cours (revu à la fin du combat)
 local fitAfterCombat
-function Z:FitAllRanks(fresh)
-	if fresh then ranksByName = nil end
-	if not fresh and not sets.tank and #rankLists.base == 0 then return end
+local function NothingToFit(fresh)
+	if not fresh and not sets.tank and #rankLists.base == 0 then return true end
 	if InCombatLockdown() then
 		fitAfterCombat = true -- sans message : rien n'a été demandé par le joueur
-		return
+		return true
 	end
+end
+
+function Z:FitAllRanks(fresh)
+	if fresh then ranksByName = nil end
+	if NothingToFit(fresh) then return end
 	fitAfterCombat = false
 	PushHeaders() -- un cadre devenu « Tanks » ou par rôle (disposition changée)
 	for _, b in ipairs(Z.buttons) do Z:FitRanks(b) end
 end
--- Un autre joueur dans la case, un niveau gagné, un rôle changé, une autre cible ou focalisation : sa version des
--- raccourcis et son rang suivent, hors combat (sinon à la fin du combat)
+-- Un autre joueur dans la case, un niveau gagné, un rôle changé : sa version des raccourcis et son rang suivent,
+-- hors combat (sinon à la fin du combat)
 Z:OnRosterSettled(function() Z:FitAllRanks() end) -- une fois la rafale du groupe finie (C17)
-for _, event in ipairs({ "UNIT_LEVEL", "PLAYER_ROLES_ASSIGNED", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED" }) do
+for _, event in ipairs({ "UNIT_LEVEL", "PLAYER_ROLES_ASSIGNED" }) do
 	Z:On(event, function() Z:FitAllRanks() end)
 end
+-- Une autre cible ou focalisation : seules les cases « Cible » changent de joueur
+-- (et la case « Cible de ma cible » quand ma cible change de cible, Frames.lua)
+function Z.FitExtra()
+	if NothingToFit() or not Z.extraButtons then return end
+	for _, b in pairs(Z.extraButtons) do Z:FitRanks(b) end -- (avec des trous : la focalisation seule est la 3e)
+end
+Z:On("PLAYER_TARGET_CHANGED", Z.FitExtra)
+Z:On("PLAYER_FOCUS_CHANGED", Z.FitExtra)
 Z:On("PLAYER_REGEN_ENABLED", function()
 	if fitAfterCombat then Z:FitAllRanks() end
 end)

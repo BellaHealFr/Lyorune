@@ -2052,6 +2052,7 @@ local EXTRA_SLOTS = {
 	{ unit = "focus", option = "showFocus" },
 }
 local extraButtons = {}
+Z.extraButtons = extraButtons -- rangées à leur place, avec des trous (Clicks.lua : leur rang choisi)
 
 local raidHeaders = {}
 local anchors = {}   -- un point d'attache invisible par position enregistrée (cadre principal, tanks, épinglés...)
@@ -2875,7 +2876,10 @@ function Z:CreateFrames()
 	local targetWatch = CreateFrame("Frame")
 	pcall(targetWatch.RegisterUnitEvent, targetWatch, "UNIT_TARGET", "target")
 	local refreshTargetTarget = RefreshExtra("targettarget")
-	targetWatch:SetScript("OnEvent", function(_, event) Z:Try(event, refreshTargetTarget) end)
+	targetWatch:SetScript("OnEvent", function(_, event)
+		Z:Try(event, refreshTargetTarget)
+		if Z.FitExtra then Z:Try(event, Z.FitExtra) end -- son rang choisi et sa version tank suivent aussi
+	end)
 	Z:On("RAID_TARGET_UPDATE", ForVisible(UpdateMarker))
 	Z:On("INCOMING_SUMMON_CHANGED", ForVisible(UpdateCenter))
 	-- qui relève qui : une résurrection annoncée ou finie (Comm.lua), nom sur la case et icône au centre
