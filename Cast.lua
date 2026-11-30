@@ -67,7 +67,7 @@ local function PlaceBar()
 	for _, h in ipairs(Z.headers or {}) do
 		if h.def and h.def.pos == "pos" and h:IsVisible() then
 			local l, r, b = h:GetLeft(), h:GetRight(), h:GetBottom()
-			if l and r and b and not issecret(l) and not issecret(r) and r > l then
+			if l and r and b and not issecret(l) and not issecret(r) and not issecret(b) and r > l then
 				local ratio = h:GetEffectiveScale() / uiScale
 				l, r, b = l * ratio, RightEdge(h, r) * ratio, b * ratio
 				left = left and math.min(left, l) or l
