@@ -38,7 +38,8 @@ end
 -- Cette case a-t-elle la place du jeu de mon buff unique numéro « index », montrée ? (case refaite à la fin du
 -- combat, conteneurs refusés, joueur pas encore suivi : non, et son repère gris ne serait couvert par rien)
 function Z.HasUniquePlace(b, index)
-	return (b.slots and b.slots["unique" .. index] and b.boxesShown ~= false and Z.UniqueLive()) and true or false
+	return (b.slots and b.slots["unique" .. index] and b.boxesShown ~= false and not b.boxesRefused and Z.UniqueLive())
+		and true or false
 end
 
 -- Une rangée peut-elle passer à la ligne (Carré) ? Le jeu le fait avec SetFlowLayoutMaximumLineSize, en pixels.
@@ -827,7 +828,7 @@ end
 -- Montrés ou cachés : pas de joueur, ennemi visé, style d'icônes (icônes ou barres), boisson des soigneurs
 local function Visibility(b)
 	if not b.boxes then return end
-	local shown = b.unit ~= nil and b.boxesShown ~= false
+	local shown = b.unit ~= nil and b.boxesShown ~= false and not b.boxesRefused
 	local bars = Z.db.hotStyle == "BARS"
 	Call(b.boxes.slots, "SetShown", shown)
 	Call(b.boxes.debuffs, "SetShown", shown)
@@ -846,7 +847,7 @@ end
 local function Drop(b)
 	if not b.boxes then return end
 	EachBox(b, "Hide")
-	b.boxes, b.boxButtons, b.slots, b.boxesSig = nil, nil, nil, nil
+	b.boxes, b.boxButtons, b.slots, b.boxesSig, b.boxesRefused = nil, nil, nil, nil, nil
 end
 
 local function Build(b, plan)
@@ -979,12 +980,17 @@ end)
 function Z.BindAuraBoxes(b)
 	if not b.boxes then return Rebuild(b) end
 	if b.unit then
+		-- refusé : ne jamais montrer les auras de l'ancien joueur (b.boxesRefused, que la mise à jour suivante des
+		-- auras ne rallume pas), conteneurs refaits à la fin du combat, tout de suite hors combat. Revu à chaque
+		-- joueur : accepté par tous les conteneurs, la case se montre de nouveau.
+		local refused = false
 		for _, box in pairs(b.boxes) do
-			if not pcall(box.SetUnit, box, b.unit) then
-				-- refusé : ne jamais montrer les auras de l'ancien joueur
-				b.boxesShown, b.boxesSig = false, nil
-				waiting[b] = true
-			end
+			if not pcall(box.SetUnit, box, b.unit) then refused = true break end
+		end
+		b.boxesRefused = refused or nil
+		if refused then
+			b.boxesSig, waiting[b] = nil, true
+			if not InCombatLockdown() then return Rebuild(b) end
 		end
 	end
 	Visibility(b)
