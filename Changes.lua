@@ -8,6 +8,20 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.59.1", date = "2026-11-30",
+		added = {
+		},
+		improved = {
+			"Plus léger : changement de spécialisation, vie, arrivée des joueurs, entrée et sortie de combat demandent moins de calculs.",
+		},
+		fixed = {
+			"La case de ma focalisation suit le changement de focalisation, même sans la case de la cible de ma cible (Options › Disposition › Case de ma focalisation).",
+			"L'œil « hors de vue » vient aussi quand un second sort est refusé pendant l'incantation.",
+			"La remise à zéro de la position garde le canal rejoint et le porteur des buffs.",
+			"Journal d'erreurs plus fiable : l'erreur qui revient passe en tête, plus de blocage sur une entrée incomplète.",
+		},
+	},
+	{
 		version = "1.59.0", date = "2026-11-30",
 		added = {
 			"Halo fixe autour de la barre de menace, de sa couleur, sans clignotement (Options › Joueurs › Intensité de la surbrillance).",
