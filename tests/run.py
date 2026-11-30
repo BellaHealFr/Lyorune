@@ -1735,9 +1735,14 @@ step("etape 2 : reprise des anciens reglages", function()
   LyoruneCharDB.optionChapter = "Clics" FireEvent("ADDON_LOADED", "Lyorune")
   assert(LyoruneCharDB.optionChapter == nil, "dernier chapitre des options plus sauve (1.26.0)")
   -- 39 (1.59.0) : barre fine de menace allumee une seule fois pour ceux qui l'avaient eteinte
-  db.threatBar, db.lastVersion = false, "1.58.0" FireEvent("ADDON_LOADED", "Lyorune")
+  -- (la garde « now >= 15900 » evite de la rallumer a chaque /reload tant que la version installee reste 1.58.0)
+  local version = Z.version
+  db.threatBar, db.lastVersion, Z.version = false, "1.58.0", "1.58.0" FireEvent("ADDON_LOADED", "Lyorune")
+  assert(db.threatBar == false, "39 : rien avant la 1.59.0 (essai en jeu)")
+  db.threatBar, db.lastVersion, Z.version = false, "1.58.0", "1.59.0" FireEvent("ADDON_LOADED", "Lyorune")
   assert(db.threatBar == true, "39 : barre de menace allumee a la mise a jour")
   db.threatBar, db.lastVersion = false, "1.59.0" FireEvent("ADDON_LOADED", "Lyorune")
+  Z.version = version
   assert(db.threatBar == false, "39 : un choix fait apres la 1.59.0 est respecte")
   LyoruneDB, LyoruneCharDB = savedDB, savedChar
   FireEvent("ADDON_LOADED", "Lyorune")
