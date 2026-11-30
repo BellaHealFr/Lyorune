@@ -13023,6 +13023,16 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
     Z.db.auraTooltips = "NO"
     Z.SampleTip(icon, "Affaiblissement")
     assert(icon.motion == false, "Non : infobulle d'essai encore la")
+    -- C56 : options ouvertes en combat, la souris des icones n'est jamais reglee (action interdite par le jeu)
+    local fresh = old.create("Frame")
+    function fresh:SetMouseClickEnabled() error("C56 : clic regle en combat") end
+    function fresh:SetMouseMotionEnabled() error("C56 : souris reglee en combat") end
+    function fresh:SetPropagateMouseMotion() error("C56 : propagation reglee en combat") end
+    InCombatLockdown = function() return true end
+    local okFight, errFight = pcall(Z.SampleTip, fresh, "Affaiblissement", true)
+    InCombatLockdown = fight
+    assert(okFight, errFight)
+    assert(fresh.zTip == "Affaiblissement" and not fresh.zTipReady, "C56 : reglee au prochain dessin hors combat")
     -- 7. une seule place dans les options
     local labels = table.concat(Z:OptionLabels(), "|")
     local _, places = labels:gsub("Infos des icônes", "")
