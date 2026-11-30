@@ -13165,6 +13165,83 @@ step("audit lot 2a : une case lit la vie max une seule fois par changement de vi
   assert(ok, err)
 end)
 
+step("audit lot 2b : oeil hors de vue malgre un sort refuse pendant l'incantation, etiquettes et sens des clics", function()
+  local oldAfter, oldHandles, oldCast, oldChannel = C_Timer.After, Z.UpdateHandles, rawget(_G, "UnitCastingInfo"), rawget(_G, "UnitChannelInfo")
+  local losHint, castOnDown, losText = Z.db.losHint, Z.db.castOnDown, rawget(_G, "SPELL_FAILED_LINE_OF_SIGHT")
+  local ok, err = pcall(function()
+    -- B005 : un 2e sort refuse pendant l'incantation (FAILED) ne coupe plus le lien a la case cliquee
+    local b for _, x in ipairs(Z.buttons) do if x.unit and x.unit ~= "player" and x:IsVisible() and not x.extra then b = x break end end
+    assert(b, "case d'un autre joueur")
+    local o for _, x in ipairs(Z.buttons) do if x ~= b and x.unit and x:IsVisible() and not x.extra then o = x break end end
+    assert(o, "deuxieme case")
+    Z.db.losHint = true
+    SPELL_FAILED_LINE_OF_SIGHT = "Cible hors du champ de vision"
+    for _, kind in ipairs({ "incantation", "canalisation" }) do
+      b.losUntil, o.losUntil = nil, nil
+      b:Run("OnClick", "LeftButton")
+      FireEvent(kind == "incantation" and "UNIT_SPELLCAST_START" or "UNIT_SPELLCAST_CHANNEL_START", "player")
+      NOW = NOW + 1
+      o:Run("OnClick", "LeftButton") -- clic repete sur une autre case : son sort est refuse, l'incantation continue
+      rawset(_G, kind == "incantation" and "UnitCastingInfo" or "UnitChannelInfo", function() return "Soin" end)
+      FireEvent("UNIT_SPELLCAST_FAILED", "player")
+      rawset(_G, "UnitCastingInfo", oldCast) rawset(_G, "UnitChannelInfo", oldChannel)
+      NOW = NOW + 1.5
+      FireEvent("UI_ERROR_MESSAGE", 50, SPELL_FAILED_LINE_OF_SIGHT)
+      assert(b.losUntil, kind .. " : lien a la case perdu par un sort refuse")
+      assert(not o.losUntil, kind .. " : oeil sur la case du clic refuse")
+      FireEvent(kind == "incantation" and "UNIT_SPELLCAST_STOP" or "UNIT_SPELLCAST_CHANNEL_STOP", "player")
+    end
+    -- un sort refuse sans incantation en cours met toujours fin au lien
+    b.losUntil = nil
+    b:Run("OnClick", "LeftButton")
+    FireEvent("UNIT_SPELLCAST_START", "player")
+    NOW = NOW + 1
+    FireEvent("UNIT_SPELLCAST_FAILED", "player")
+    NOW = NOW + 1.5
+    FireEvent("UI_ERROR_MESSAGE", 50, SPELL_FAILED_LINE_OF_SIGHT)
+    assert(not b.losUntil, "lien garde apres la fin de l'incantation")
+    -- O007 : des cases montrees et cachees d'un coup, les etiquettes revues une seule fois
+    local queue, handles = {}, 0
+    C_Timer.After = function(_, f) queue[#queue + 1] = f end
+    Z.UpdateHandles = function(...) handles = handles + 1 return oldHandles(...) end
+    local shown = {}
+    for _, x in ipairs(Z.buttons) do if x:IsShown() and #shown < 3 then shown[#shown + 1] = x end end
+    assert(#shown == 3, "trois cases montrees")
+    for _, x in ipairs(shown) do x:Hide() x:Show() end
+    assert(handles == 0, "etiquettes revues avant l'image suivante : " .. handles)
+    C_Timer.After = oldAfter
+    for _, f in ipairs(queue) do f() end
+    assert(handles == 1, "etiquettes revues " .. handles .. " fois pour 6 changements (avant : 6)")
+    -- O008 : une case creee hors combat recoit son sens des clics, les autres ne sont pas reprises
+    local calls = {}
+    local function spy(x) x.RegisterForClicks = function(self, mode) calls[#calls + 1] = { self, mode } end end
+    for _, x in ipairs(Z.buttons) do spy(x) end
+    -- (sens change sans rafraichir : l'ancien code reprenait alors toutes les cases a chaque creation)
+    Z.db.castOnDown = not Z.db.castOnDown
+    local mode = Z.db.castOnDown and "AnyDown" or "AnyUp"
+    local c = CreateFrame("Button", "LyoruneHeaderUnitButton98", Z.header)
+    spy(c) c:Hide()
+    Z.header:InitButton(c:GetName())
+    assert(#calls == 1 and calls[1][1] == c and calls[1][2] == mode, "sens des clics : " .. #calls .. " appels")
+    assert(c:GetAttribute("useOnKeyDown") == (mode == "AnyDown"), "touche au survol au meme sens")
+    -- en combat : rien, la fin du combat le donne
+    calls = {}
+    COMBAT = true FireEvent("PLAYER_REGEN_DISABLED")
+    local d = CreateFrame("Button", "LyoruneHeaderUnitButton99", Z.header)
+    spy(d) d:Hide()
+    Z.header:InitButton(d:GetName())
+    assert(#calls == 0, "sens des clics donne en combat")
+    COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
+    assert(d.clickMode == mode, "sens des clics pas donne a la fin du combat")
+  end)
+  C_Timer.After, Z.UpdateHandles = oldAfter, oldHandles
+  rawset(_G, "UnitCastingInfo", oldCast) rawset(_G, "UnitChannelInfo", oldChannel)
+  Z.db.losHint, Z.db.castOnDown = losHint, castOnDown
+  rawset(_G, "SPELL_FAILED_LINE_OF_SIGHT", losText)
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,

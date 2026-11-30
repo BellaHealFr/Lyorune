@@ -1429,29 +1429,39 @@ Z.StyleButton = Style
 -- Une touche au survol (SetBindingClick) part selon « useOnKeyDown », ou à défaut selon le réglage « lancer à
 -- l'appui » du jeu : posé au même sens que la case, sinon la touche ne lance rien quand les deux diffèrent (C11).
 -- Les clics de souris ne lisent pas cet attribut (SecureActionButton_OnClick du jeu).
-local function ClickMode()
-	return db.castOnDown and "AnyDown" or "AnyUp"
-end
-
--- Une case déjà réglée a-t-elle un autre sens que celui voulu ? (une case créée en combat attend la fin du
--- combat sans compter ici : changer un autre réglage en combat n'affiche donc aucun message)
-local function ClickModeChanged()
-	local mode = ClickMode()
-	for _, b in ipairs(buttons) do
-		if b.clickMode and b.clickMode ~= mode then return true end
+local ClickModeChanged, ApplyClickMode, ClickModeFor
+do
+	local function ClickMode()
+		return db.castOnDown and "AnyDown" or "AnyUp"
 	end
-	return false
-end
 
-local function ApplyClickMode()
-	if InCombatLockdown() then return end
-	local mode = ClickMode()
-	for _, b in ipairs(buttons) do
+	-- Une case déjà réglée a-t-elle un autre sens que celui voulu ? (une case créée en combat attend la fin du
+	-- combat sans compter ici : changer un autre réglage en combat n'affiche donc aucun message)
+	function ClickModeChanged()
+		local mode = ClickMode()
+		for _, b in ipairs(buttons) do
+			if b.clickMode and b.clickMode ~= mode then return true end
+		end
+		return false
+	end
+
+	local function SetClickMode(b, mode)
 		if b.clickMode ~= mode and b.RegisterForClicks then
 			b:RegisterForClicks(mode)
 			b:SetAttribute("useOnKeyDown", mode == "AnyDown")
 			b.clickMode = mode
 		end
+	end
+
+	function ApplyClickMode()
+		if InCombatLockdown() then return end
+		local mode = ClickMode()
+		for _, b in ipairs(buttons) do SetClickMode(b, mode) end
+	end
+
+	-- Une case qui vient d'être créée : les autres ont déjà le leur ; en combat, la fin du combat le donne
+	function ClickModeFor(b)
+		if not InCombatLockdown() then SetClickMode(b, ClickMode()) end
 	end
 end
 
@@ -1993,7 +2003,7 @@ local function InitButton(h, name)
 	b:HookScript("OnClick", NoteClick) -- après le clic, sans toucher au sort lancé
 
 	Style(b)
-	ApplyClickMode() -- en combat, attend la fin du combat
+	ClickModeFor(b)
 	Z:RegisterExternalClicks(b)
 	OnAttributeChanged(b, "unit", b:GetAttribute("unit"))
 
