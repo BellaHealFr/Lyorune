@@ -992,7 +992,8 @@ function Z:OpenMacroWizard()
 		Field(wizard, "Sort lancé sur le joueur", 14, y)
 		wizard.spell = UI.Button(wizard, "", 200, 22, function()
 			Z.OpenPicker(L["Sort lancé sur le joueur"], function(value)
-				if value and value:sub(1, 1) ~= "@" then opts.spell = value end
+				-- un rang choisi au clic droit (« #12345 ») s'écrit comme dans une macro : « Soins(Rang 2) »
+				if value and value:sub(1, 1) ~= "@" then opts.spell = Z.MacroSpell(value) end
 				wizard.Update()
 			end, true)
 		end)
