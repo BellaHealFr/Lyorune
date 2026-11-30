@@ -286,15 +286,11 @@ local function Fighting(unit)
 	return not issecret(fighting) and fighting or false
 end
 
--- Groupe de raid d'une unité (1 en groupe de 5 ; 0 pour un familier, toujours sur sa propre ligne)
+-- Groupe de raid d'une unité (1 en groupe de 5 ; 0 pour un familier, toujours sur sa propre ligne). « player » en
+-- raid : son vrai groupe (Z.UnitRaidGroup, Assign.lua), pas le groupe 1.
 local function SubGroup(unit)
-	local index = unit:match("^raid(%d+)$")
-	if index and GetRaidRosterInfo then
-		local group = select(3, GetRaidRosterInfo(tonumber(index)))
-		return tonumber(group) or 1
-	end
 	if unit:find("pet", 1, true) then return 0 end
-	return 1
+	return Z.UnitRaidGroup and Z.UnitRaidGroup(unit) or 1
 end
 
 -- Nom à montrer : celui du jeu, sinon (nom secret, match JcJ) celui de la liste du raid, sinon sa classe et son
