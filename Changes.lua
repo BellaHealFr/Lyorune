@@ -8,6 +8,19 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.59.0", date = "2026-11-30",
+		added = {
+			"Halo fixe autour de la barre de menace, de sa couleur, sans clignotement (Options › Joueurs › Intensité de la surbrillance).",
+		},
+		improved = {
+			"Bordure et barre de menace réunies : barre lumineuse pour tous au départ, bordure rouge, les deux ou non (Options › Joueurs › Montrer la menace).",
+		},
+		fixed = {
+			"Aide de la menace : jaune, il va prendre le monstre ; orange, il l'a mais va le perdre ; rouge, il l'a solidement.",
+			"Plus d'« Action interdite » en ouvrant les options en combat.",
+		},
+	},
+	{
 		version = "1.58.0", date = "2026-11-30",
 		added = {
 			"Résurrection et invocation : le temps restant pour accepter s'affiche sur la case (Options › Joueurs).",
@@ -1338,6 +1351,7 @@ Z.changes = {
 -- Par version, puis par rubrique : le réglage de chaque ligne, dans l'ordre des lignes (false : pas de réglage).
 -- Une clé qui n'a plus de ligne dans les options est simplement ignorée. Tenu à la main, vérifié par les tests.
 Z.changeShows = {
+	["1.59.0"] = { added = { "threatGlow" }, improved = { "threatShow" } },
 	["1.55.0"] = { added = { "hotPrediction", "hotPending" }, improved = { "overhealWarn" } },
 	["1.54.0"] = { added = { "incomingSplit", "overhealWarn", "castFill", "incomingText" } },
 	["1.50.0"] = { added = { "channelFR" } },

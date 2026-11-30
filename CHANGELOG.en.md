@@ -6,6 +6,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.59.0] - 2026-11-30
+
+### Added
+
+- Steady glow around the threat bar, in its colour, never flashing (Options › Players › Glow intensity).
+
+### Improved
+
+- Threat border and bar merged: glowing line for everyone at first, red border, both or no (Options › Players › Show threat).
+
+### Fixed
+
+- Threat help: yellow, they are about to pull the monster; orange, they have it but are about to lose it; red, they hold it firmly.
+- No more 'action blocked' error when opening the options in combat.
+
 ## [1.58.0] - 2026-11-30
 
 ### Added
@@ -1074,6 +1089,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.59.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.58.0...v1.59.0
 [1.58.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.57.0...v1.58.0
 [1.57.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.56.1...v1.57.0
 [1.56.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.56.0...v1.56.1

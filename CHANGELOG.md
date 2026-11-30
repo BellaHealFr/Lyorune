@@ -6,6 +6,21 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.59.0] - 2026-11-30
+
+### Ajouté
+
+- Halo fixe autour de la barre de menace, de sa couleur, sans clignotement (Options › Joueurs › Intensité de la surbrillance).
+
+### Amélioré
+
+- Bordure et barre de menace réunies : barre lumineuse pour tous au départ, bordure rouge, les deux ou non (Options › Joueurs › Montrer la menace).
+
+### Corrigé
+
+- Aide de la menace : jaune, il va prendre le monstre ; orange, il l'a mais va le perdre ; rouge, il l'a solidement.
+- Plus d'« Action interdite » en ouvrant les options en combat.
+
 ## [1.58.0] - 2026-11-30
 
 ### Ajouté
@@ -1074,6 +1089,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.59.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.58.0...v1.59.0
 [1.58.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.57.0...v1.58.0
 [1.57.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.56.1...v1.57.0
 [1.56.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.56.0...v1.56.1
