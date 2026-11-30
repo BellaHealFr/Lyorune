@@ -1265,6 +1265,7 @@ difficultés ou de l'addon.
 ## Étape 35 : échange de builds de talents, avec vote
 Demande de l'auteur (23 novembre 2026), placée après les étapes 32 et 33. Idée : les soigneurs s'échangent leurs
 builds de talents et votent pour les meilleurs.
+- Étape abandonnée par l'auteur (30 novembre 2026) : rien de plus ne sera fait.
 - [ ] 35 a, recherche (demande de l'auteur) : télécharger les addons qui partagent des builds ou des talents
   (dans `essais/`, rien repris) et les analyser. Questions à trancher avec l'auteur : forme des talents sur
   Forever (arbres de l'époque ou système récent, code d'export du jeu ou non) ; un addon n'a pas internet, donc
@@ -1295,7 +1296,7 @@ l'essai en jeu. Aucune boucle permanente ajoutée, chaque nouveauté a son inter
   fin signalée dans les 3 dernières secondes ; Prière de guérison « en attente », suivie quand elle saute (réglage) ;
   part perdue en rayures au bout de la vie et de la mana, soins sur la durée compris. Ordre sur la barre : vie, mon
   soin, les autres, soins sur la durée, bouclier.
-- [ ] 36 d (1.56.0, selon la vérification) : vie max réduite au bout de la barre ; soins sur la durée des autres
+- [ ] 36 d, abandonnée par l'auteur (30 novembre 2026) : vie max réduite au bout de la barre ; soins sur la durée des autres
   joueurs de Lyorune par la synchronisation.
 
 ## Étape 37 : relevés vivants (1.58.0)
@@ -1437,3 +1438,5 @@ buffs manquants, appel « Prêt ? », résurrection en cours, alertes de mana, p
   l'étape 22 sous la forme du rang adapté au niveau du joueur soigné.
 - Demande d'Innervation ou d'Infusion de puissance : le jeu bloque les messages entre addons pendant un combat de
   boss et le JcJ coté (vérifié le 17 novembre 2026).
+- Échange de builds (étape 35) et fin des soins vivants (36 d : vie max réduite, soins sur la durée des autres
+  joueurs de Lyorune) : abandonnés par l'auteur le 30 novembre 2026.
