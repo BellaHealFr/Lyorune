@@ -13392,6 +13392,61 @@ step("audit lot 3 : macro longue et sort hors combat, rangs revus sur les seules
   assert(ok, err)
 end)
 
+step("audit lot 4 : son de ma liste sur un nom secret, coins gardes, listes d'auras lues une fois", function()
+  local b = Z.buttons[1]
+  local old = { boxes = b.boxes, corners = Z.db.cornerSpells[Z.class], important = Z.db.importantNames,
+    sound = Z.db.importantSound, defensives = Z.db.showDefensives, isUnit = UnitIsUnit, play = PlaySound,
+    defensiveIds = Z.defensiveIds, drink = b.drinkShown }
+  local ok, err = pcall(function()
+    b.boxes = nil -- lecture par Lyorune (cases sans conteneurs du jeu)
+    -- B009 : affaiblissement de ma liste reconnu par son numero, nom secret : deux relectures sans erreur
+    local sounds = 0
+    PlaySound = function() sounds = sounds + 1 end
+    Z.db.importantNames, Z.db.importantSound = { ["12345"] = true }, true
+    AURAS = { HARMFUL = { { name = MakeSecret(), icon = 1, auraInstanceID = 77, spellId = 12345 } } }
+    Z.UpdateAurasNow(b) Z.UpdateAurasNow(b)
+    assert(b.alertedName == "12345", "affaiblissement de ma liste : " .. tostring(b.alertedName))
+    assert(sounds <= 1, "son repete : " .. sounds)
+    -- meme cle hors combat, nom lisible : aucun nouveau son pour le meme affaiblissement
+    AURAS = { HARMFUL = { { name = "Corruption", icon = 1, auraInstanceID = 77, spellId = 12345 } } }
+    Z.UpdateAurasNow(b)
+    assert(b.alertedName == "12345", "cle du son changee : " .. tostring(b.alertedName))
+    Z.db.importantNames, Z.db.importantSound = old.important, old.sound
+    -- B010 : les auras des autres ne chassent pas mon soin pose avant le combat (coin garde)
+    Z.db.cornerSpells[Z.class] = { TOPLEFT = "Rénovation" }
+    Z.NoteAuraChanges(b, { addedAuras = { { auraInstanceID = 900, name = "Rénovation" } } })
+    for i = 1, 450 do Z.NoteAuraChanges(b, { addedAuras = { { auraInstanceID = 1000 + i, name = "Autre " .. i } } }) end
+    COMBAT = true
+    AURAS = { ["HELPFUL|PLAYER"] = { { name = MakeSecret(), icon = 1, auraInstanceID = 900, spellId = MakeSecret() } } }
+    Z.UpdateAurasNow(b)
+    assert(b.corners and b.corners.TOPLEFT and b.corners.TOPLEFT:IsShown(), "coin perdu apres 450 auras des autres")
+    COMBAT = false
+    -- O013 : sans coin, une seule table vide partagee
+    Z.db.cornerSpells[Z.class] = nil
+    assert(Z.MyCorners() == Z.MyCorners() and next(Z.MyCorners()) == nil, "table des coins refaite a chaque appel")
+    -- O014 : hors combat, chaque liste n'est lue qu'une fois par mise a jour (defensifs, boisson, buffs : HELPFUL)
+    Z.db.showDefensives, Z.defensiveIds, b.drinkShown = true, { [871] = true }, true
+    local base, reads = { HELPFUL = {}, ["HELPFUL|PLAYER"] = {} }, {}
+    AURAS = setmetatable({}, { __index = function(_, filter) reads[filter] = (reads[filter] or 0) + 1 return base[filter] end })
+    Z.UpdateAurasNow(b)
+    for filter, n in pairs(reads) do assert(n == 1, filter .. " lu " .. n .. " fois") end
+    assert(reads.HELPFUL == 1, "HELPFUL non lu")
+    -- la liste suivante est relue : rien ne reste d'une mise a jour a l'autre
+    base.HELPFUL = { { name = "Prière de robustesse", icon = 9, auraInstanceID = 31 } }
+    Z.UpdateAurasNow(b)
+    assert(reads.HELPFUL == 2, "liste gardee d'une mise a jour a l'autre")
+    -- B008 : /lyorune auras quand « est-ce moi ? » est secret (le simulateur ne voit pas « if secret », sans erreur ici)
+    UnitIsUnit = function() return MakeSecret() end
+    Z.DiagnoseAuras()
+  end)
+  AURAS, COMBAT, PlaySound, UnitIsUnit = {}, false, old.play, old.isUnit
+  b.boxes, Z.db.cornerSpells[Z.class], Z.db.importantNames = old.boxes, old.corners, old.important
+  Z.db.importantSound, Z.db.showDefensives = old.sound, old.defensives
+  Z.defensiveIds, b.drinkShown = old.defensiveIds, old.drink
+  Z:Refresh() RunUpdates()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,

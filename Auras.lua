@@ -34,10 +34,16 @@ Z.BAR_COLORS = BAR_COLORS
 Z.LOCKOUT_SHADE = 0.55
 Z.LOCKOUT_BAR = { 0.45, 0.45, 0.50 }
 
--- Liste des auras d'un joueur pour un filtre donné (nil si le client refuse le filtre)
+-- Liste des auras d'un joueur pour un filtre donné (nil si le client refuse le filtre). Pendant la mise à jour
+-- d'une case (UpdateAuras), une même liste n'est lue qu'une fois : soins, défensifs, boisson, buffs manquants et
+-- buffs uniques la partagent (aucune n'est modifiée par ceux qui la lisent).
+local reading, read, readCount = nil, {}, {} -- unité en cours de mise à jour, listes lues (false : refusée), tailles
 local function Auras(unit, filter, count)
+	if reading == unit and readCount[filter] == count then return read[filter] or nil end
 	local ok, list = pcall(GetUnitAuras, unit, filter, count, SORT, 1)
-	return ok and list or nil
+	list = ok and list or nil
+	if reading == unit then read[filter], readCount[filter] = list or false, count end
+	return list
 end
 
 -- Couleur selon le type : 1 magie, 2 malédiction, 3 maladie, 4 poison. Le jeu fait la correspondance,
@@ -295,9 +301,11 @@ Z.CORNER_COLORS = CORNER_COLORS
 local CORNER_SIGN = { TOPLEFT = { 1, -1 }, TOPRIGHT = { -1, -1 }, BOTTOMLEFT = { 1, 1 }, BOTTOMRIGHT = { -1, 1 } }
 Z.CORNER_SIGN = CORNER_SIGN
 
--- Mes coins pour la classe jouée : { TOPLEFT = "Récupération", ... }
+-- Mes coins pour la classe jouée : { TOPLEFT = "Récupération", ... } ; sans coin, une table vide partagée (lue
+-- seulement), pas une nouvelle à chaque appel
+local NO_CORNERS = {}
 function Z.MyCorners()
-	return Z.db.cornerSpells[Z.class] or {}
+	return Z.db.cornerSpells[Z.class] or NO_CORNERS
 end
 
 -- Taille des carrés, et place que les autres icônes laissent libre quand un coin est pris
@@ -1367,8 +1375,10 @@ local function UpdateWithBoxes(b)
 end
 
 UpdateAuras = function(b)
-	if b.boxes then return UpdateWithBoxes(b) end
-	return UpdateWithReading(b)
+	wipe(read) wipe(readCount)
+	reading = b.unit
+	if b.boxes then UpdateWithBoxes(b) else UpdateWithReading(b) end
+	reading = nil
 end
 
 -- Porteur de chaque buff unique (Z.UniqueBearer, Buffs.lua), cherché une fois par image pour toutes les cases
@@ -1614,6 +1624,7 @@ function Z.SelfHidden()
 end
 
 function Z.UpdateHiddenSelf()
+	reading = nil -- (une mise à jour de case arrêtée par une erreur ne prête pas ses listes)
 	local b = hiddenSelf
 	local list, key, uniques, renew, others
 	if Z.db and Z.SelfHidden() then
