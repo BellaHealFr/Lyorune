@@ -1648,7 +1648,9 @@ end
 local function Diagnose(Add)
 	local b
 	for _, button in ipairs(Z.buttons) do
-		if button.unit and UnitIsUnit(button.unit, "player") then b = button break end
+		-- « est-ce moi ? » peut être secret en instance : la case est alors sautée, pas le diagnostic
+		local me = button.unit and UnitIsUnit(button.unit, "player")
+		if not issecret(me) and me then b = button break end
 	end
 	b = b or Z.buttons[1]
 	Add("combat " .. tostring(InCombatLockdown()) .. ", auras lisibles " .. tostring(Readable()))
