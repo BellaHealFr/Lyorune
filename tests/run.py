@@ -13636,6 +13636,95 @@ step("audit lot 6 : mana du chasseur demandee au jeu, bas des cadres secret, lis
   assert(ok, err)
 end)
 
+step("audit lot 7 : annonce « Prénom Nom », groupe de raid de « player », bords et visibilité secrets, attributs posés une fois", function()
+  local old = { name = UnitName, raid = RAID, inRaid = UnitInRaid, roster = GetRaidRosterInfo, visible = UnitIsVisible,
+    panel = Z.db.buffPanel, place = Z.db.buffPlace, down = Z.db.castOnDown }
+  local saved, nextBuff, counted = {}, LyoruneNextBuff, {}
+  local ok, err = pcall(function()
+    local other
+    for _, b in ipairs(Z.buttons) do
+      if b.unit and b.unit ~= "player" and not b.extra and b:IsVisible() and not b.unit:find("pet") then other = other or b end
+    end
+    assert(other, "case d'un autre joueur")
+    local unit = other.unit
+    -- B014 : sur Forever, l'annonce du jeu dit « Prénom Nom » ; le joueur visé n'est pas mis de côté
+    UnitName = function(u) if u == unit then return "Bella", "Droode" end return old.name(u) end
+    local function Try(target)
+      NOW = NOW + 10
+      nextBuff.entry = nil
+      nextBuff:SetAttribute("unit", unit) nextBuff:SetAttribute("spell", "Mot de pouvoir : Robustesse")
+      nextBuff:Run("PreClick", "LeftButton")
+      FireEvent("UNIT_SPELLCAST_SENT", "player", target, "lot7", 1243)
+      local n = #Z.AsideReport()
+      Z.ForgetAside(unit)
+      return n
+    end
+    assert(Try("Bella Droode") == 0, "B014 : joueur vise mis de cote, annonce au prenom et nom de famille")
+    assert(Try("Bella Droode-Royaume") == 0, "annonce avec royaume prise pour un autre joueur")
+    assert(Try("Quelqu'un") == 1, "sort parti sur un autre : joueur vise toujours propose")
+    assert(Try(MakeSecret()) == 0, "annonce secrete prise pour un autre joueur")
+    UnitName = old.name
+    NOW = NOW + 10
+    nextBuff.armed = false -- attributs poses a la main ci-dessus
+    -- B015 : en raid, « player » est dans son vrai groupe (version de groupe lancee sur moi retenue pour lui)
+    RAID = true
+    UnitInRaid = function(u) if u == "player" then return 7 end end
+    GetRaidRosterInfo = function(i) return "Nom" .. i, 0, i == 7 and 3 or 1 end
+    assert(Z.BuffSubGroup("player") == 3, "B015 : groupe de « player » en raid : " .. tostring(Z.BuffSubGroup("player")))
+    assert(Z.BuffSubGroup("raid7") == 3 and Z.BuffSubGroup("raid2") == 1 and Z.BuffSubGroup("raidpet7") == 0, "groupes du raid")
+    UnitInRaid = function() return MakeSecret() end
+    assert(Z.BuffSubGroup("player") == 1, "indice secret : groupe 1")
+    RAID = false
+    assert(Z.BuffSubGroup("player") == 1 and Z.BuffSubGroup("partypet1") == 0, "hors raid")
+    RAID, UnitInRaid, GetRaidRosterInfo = old.raid, old.inRaid, old.roster
+    -- B016 : bas ou haut d'une case secret, la largeur des cadres se calcule sans erreur
+    local reached = 0
+    for _, b in ipairs(Z.buttons) do
+      saved[b] = { b.GetBottom, b.GetTop, b.GetLeft }
+      b.GetLeft = function() return 10 end
+      b.GetBottom = function() reached = reached + 1 return MakeSecret() end
+      b.GetTop = function() return MakeSecret() end
+    end
+    local okW, width = pcall(Z.CellsWidth, CreateFrame("Frame"))
+    assert(reached > 0, "aucune case du groupe lue")
+    assert(okW and type(width) == "number", "B016 : " .. tostring(width))
+    for b, f in pairs(saved) do b.GetBottom, b.GetTop, b.GetLeft = f[1], f[2], f[3] end
+    saved = {}
+    -- B017 : visibilite secrete, la portee se lit sans erreur (le faux client ne sait pas refuser « == false »)
+    UnitIsVisible = function() return MakeSecret() end
+    local okA = pcall(Z.BuffAway, unit, "Mot de pouvoir : Robustesse")
+    assert(okA, "B017 : visibilite secrete")
+    UnitIsVisible = old.visible
+    -- O021 : une relecture du panneau sans changement ne repose aucun attribut des boutons du jeu
+    Z.db.buffPanel, Z.db.buffPlace = true, "FREE"
+    AURAS = {} Z:Refresh() RunUpdates() Z:UpdateBuffPanel()
+    local row = LyoruneBuffsRow1
+    assert(row and row:IsShown(), "aucune ligne au panneau")
+    local sets = 0
+    for _, f in ipairs({ row, nextBuff }) do
+      counted[#counted + 1] = f
+      local set = f.SetAttribute
+      f.SetAttribute = function(self, k, v) sets = sets + 1 return set(self, k, v) end
+    end
+    Z:UpdateBuffPanel()
+    assert(sets == 0, "O021 : attributs reposes sans changement : " .. sets)
+    Z.db.castOnDown = not Z.db.castOnDown Z:UpdateBuffPanel()
+    local down = Z.db.castOnDown and true or false
+    assert(sets > 0 and row:GetAttribute("useOnKeyDown") == down and nextBuff:GetAttribute("useOnKeyDown") == down, "sens du clic non suivi")
+    -- touche preparee pour le combat : la relecture suivante remet le sort
+    nextBuff:SetAttribute("type", "macro") nextBuff:SetAttribute("macrotext", "/cast x") nextBuff.armed = false
+    Z:UpdateBuffPanel()
+    assert(nextBuff:GetAttribute("type") == "spell" and nextBuff:GetAttribute("macrotext") == nil, "touche de combat gardee hors combat")
+  end)
+  for b, f in pairs(saved) do b.GetBottom, b.GetTop, b.GetLeft = f[1], f[2], f[3] end
+  for _, f in ipairs(counted) do f.SetAttribute = nil end
+  UnitName, RAID, UnitInRaid, GetRaidRosterInfo, UnitIsVisible = old.name, old.raid, old.inRaid, old.roster, old.visible
+  Z.db.buffPanel, Z.db.buffPlace, Z.db.castOnDown = old.panel, old.place, old.down
+  nextBuff.armed = false
+  Z:Refresh() RunUpdates()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
