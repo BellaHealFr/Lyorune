@@ -623,10 +623,21 @@ local function AddAction(attributes, prefix, suffix, value, options)
 				parts[#parts + 1] = Piece(ooc)
 				parts[#parts + 1] = "\n/stopmacro [nocombat]\n"
 			end
-			parts[#parts + 1] = Z:ResolveMacro(body)
-			if #Build(parts) > Z.MACRO_MAX then parts[1] = "" end -- 255 caractères au plus : sans les bijoux, elle part
+			local macroText = Z:ResolveMacro(body)
+			parts[#parts + 1] = macroText
+			-- 255 caractères au plus : d'abord sans les bijoux ; encore trop longue (la macro seule va jusqu'à 255),
+			-- sans le sort hors combat, les bijoux revenant s'ils tiennent avec la macro
+			local text = Build(parts)
+			if #text > Z.MACRO_MAX then
+				parts[1] = ""
+				text = Build(parts)
+				if ooc and #text > Z.MACRO_MAX then
+					parts = { #use + #macroText <= Z.MACRO_MAX and use or "", macroText }
+					text = parts[1] .. macroText
+				end
+			end
 			attributes[prefix .. "type" .. suffix] = "macro"
-			attributes[prefix .. "macrotext" .. suffix] = Build(parts)
+			attributes[prefix .. "macrotext" .. suffix] = text
 			if not options.enemy then NoteParts(prefix .. "macrotext" .. suffix, parts) end
 		end
 	elseif not Z.CastOf(value) then -- numéro de sort que le jeu ne connaît pas : rien
