@@ -1804,8 +1804,21 @@ function Z.StylePanel(panel, first, last)
 	panel.border:SetRounded(rounded)
 end
 
--- Une case apparaît ou disparaît : l'étiquette de son groupe suit (pas d'étiquette sur un groupe vide)
-local function MembersChanged() if Z.UpdateHandles then Z.UpdateHandles() end end
+-- Une case apparaît ou disparaît : l'étiquette de son groupe suit (pas d'étiquette sur un groupe vide).
+-- Un raid qui se forme montre des dizaines de cases d'un coup : les étiquettes sont revues une fois, à l'image suivante.
+local MembersChanged
+do
+	local queued = false
+	local function HandlesNow()
+		queued = false
+		if Z.UpdateHandles then Z:Try("étiquettes des cadres", Z.UpdateHandles) end
+	end
+	function MembersChanged()
+		if queued then return end
+		queued = true
+		C_Timer.After(0, HandlesNow)
+	end
+end
 
 -- Soin refusé car hors de vue (réglage « losHint ») : le jeu ne dit pas d'avance qu'un joueur est derrière un
 -- pilier, mais il le dit quand il refuse le sort. Lyorune retient la case cliquée (clic ou touche au survol),
