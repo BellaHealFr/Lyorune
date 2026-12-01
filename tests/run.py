@@ -15006,6 +15006,93 @@ step("audit lot 14b : ligne Entre joueurs, commandes et bas des options", functi
   assert(ok, err)
 end)
 
+step("audit lot 15 : visite, assistant et en-tete des options", function()
+  local savedShape, savedLock = Z.db.shape, Z.db.lockMode
+  local cell = Z.buttons[1]
+  local getters = { "GetLeft", "GetRight", "GetTop", "GetBottom", "GetCenter" }
+  local ok, err = pcall(function()
+    -- B037 : bords d'une case caches par le jeu : la carte de la visite se pose quand meme
+    if Z.previewActive then Z:TogglePreview() end
+    for _, name in ipairs(getters) do cell[name] = function() return MakeSecret(), MakeSecret() end end
+    local visible = cell.IsVisible
+    cell.IsVisible = function() return true end
+    Z:StartTutorial()
+    local card = LyoruneTutorial
+    card.next:Run("OnClick")
+    assert(card:IsShown(), "carte des cases")
+    cell.IsVisible = visible
+    for _, name in ipairs(getters) do cell[name] = nil end
+    card.close:Run("OnClick")
+    -- B038 : assistant relance pendant la page des formes : « Passer » rend la forme d'avant
+    Z:ApplyShape("TILE")
+    local w
+    Z:StartWizard() w = Z:WizardWindow()
+    w.pages[1].buttons[1]:Run("OnClick") w.next:Run("OnClick")
+    w.pages[2].buttons[3]:Run("OnClick") w.next:Run("OnClick")
+    assert(Z.db.shape == "SQUARE", "forme posee en direct")
+    SlashCmdList.LYORUNE("assistant")
+    w.close:Run("OnClick")
+    assert(Z.db.shape == "TILE", "B038 : forme apres relance " .. tostring(Z.db.shape))
+    -- B039 : le mode test ouvert par le joueur reste ; celui de « Voir en vrai » se ferme
+    Z:TogglePreview(5)
+    Z:StartWizard() w.close:Run("OnClick")
+    assert(Z.previewActive, "B039 : mode test du joueur ferme par l'assistant")
+    Z:TogglePreview()
+    Z:StartWizard()
+    w.pages[3].real:Run("OnClick")
+    assert(Z.previewActive, "Voir en vrai")
+    w.close:Run("OnClick")
+    assert(not Z.previewActive, "faux groupe de l'assistant pas ferme")
+    -- O041 : options fermees, un changement de reglage ne refait pas l'en-tete
+    local opt = Z:OptionsWindow()
+    if opt:IsShown() then Z:ToggleOptions() end
+    local update, calls = opt.magic.Update, 0
+    opt.magic.Update = function(...) calls = calls + 1 return update(...) end
+    Z:Refresh()
+    assert(calls == 0, "O041 : en-tete refait " .. calls .. " fois fenetre fermee")
+    Z:ToggleOptions()
+    Z:Refresh()
+    opt.magic.Update = update
+    assert(calls >= 1, "en-tete pas suivi fenetre ouverte")
+    Z:ToggleOptions()
+  end)
+  for _, name in ipairs(getters) do cell[name] = nil end
+  if LyoruneTutorial and LyoruneTutorial:IsShown() then LyoruneTutorial.close:Run("OnClick") end
+  local wiz = Z:WizardWindow()
+  if wiz and wiz:IsShown() then wiz.close:Run("OnClick") end
+  if Z.previewActive then Z:TogglePreview() end
+  if Z:OptionsWindow():IsShown() then Z:ToggleOptions() end
+  Z:ApplyShape(savedShape)
+  Z.db.lockMode = savedLock
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("audit lot 16 : carnet remis a zero dans un donjon", function()
+  local saved = { notebook = Z.db.notebook, tallyExit = Z.db.tallyExit, tally = Z.char.tally, tonight = Z.char.tonight, outing = Z.char.outing }
+  local ok, err = pcall(function()
+    Z.db.notebook, Z.db.tallyExit = true, true Z:RefreshAlerts()
+    INSTANCE, INSTANCE_TYPE, INSTANCE_NAME = false, "none", nil
+    FireEvent("PLAYER_ENTERING_WORLD", true, false)
+    for i = 1, 5 do FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-l16-" .. i, 2061) end
+    -- B040 : entree dans un donjon avec 5 soins, carnet remis a zero dedans, 1 soin, sortie : 1 soin, pas -4
+    INSTANCE, INSTANCE_TYPE, INSTANCE_NAME = true, "party", "Donjon 16"
+    FireEvent("PLAYER_ENTERING_WORLD", false, false)
+    assert(Z.char.outing and Z.char.outing.heals == 5, "entree du donjon")
+    Z.ResetTally()
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-l16-x", 2061)
+    local n = #PRINTED
+    INSTANCE, INSTANCE_TYPE = false, "none" FireEvent("PLAYER_ENTERING_WORLD", false, false)
+    local said = PRINTED[n + 1] or ""
+    assert(said:find("Donjon 16 (1 min) : 1 soins, 0 résurrections, 0 buffs.", 1, true), "B040 : " .. said)
+  end)
+  INSTANCE, INSTANCE_TYPE, INSTANCE_NAME = false, "none", nil
+  Z.db.notebook, Z.db.tallyExit = saved.notebook, saved.tallyExit
+  Z.char.tally, Z.char.tonight, Z.char.outing = saved.tally, saved.tonight, saved.outing
+  Z:RefreshAlerts()
+  assert(ok, err)
+end)
+
 step("C57 : pile sous le faux groupe en mode test, pas sur le Joueur 1", function()
   local ok, err = pcall(function()
     Z:TogglePreview(10)
@@ -15332,6 +15419,70 @@ for f in files:
     for n, ligne in enumerate(sans_commentaires(read(os.path.join(addon, f))).split('\n'), 1):
         if re.search(r'UI\.Window\(\s*"[^"]*"\s*,\s*"(?!"|Lyorune")', ligne): # sauf titre vide ou nom de l'addon
             revue.append('titre de fenetre sans traduction dans %s, ligne %d' % (f, n))
+# Audit lot 16 : une clé de traduction écrite deux fois (la seconde remplace la première sans rien dire)
+vues = set()
+for cle in re.findall(r'\[\s*"((?:[^"\\]|\\.)*)"\s*\]\s*=', sans_commentaires(read(os.path.join(addon, 'Locales', 'enUS.lua')))):
+    if cle in vues:
+        revue.append('cle de traduction en double : %s' % cle[:60])
+    vues.add(cle)
+# Audit lot 17 (passe finale) : chaque fichier de l'addon est chargé par le .toc (Bindings.xml l'est par le jeu),
+# chaque .xml est bien formé, chaque modèle Lyorune cité par le code existe dans un .xml
+import glob, xml.dom.minidom
+toc_tout = [l.strip().replace('\\', '/') for l in read(os.path.join(addon, 'Lyorune.toc')).splitlines() if l.strip() and not l.startswith('#')]
+for f in toc_tout:
+    if not os.path.exists(os.path.join(addon, f)):
+        revue.append('fichier du .toc absent : %s' % f)
+fichiers_xml = glob.glob(os.path.join(addon, '*.xml'))
+for chemin in glob.glob(os.path.join(addon, '*.lua')) + fichiers_xml + glob.glob(os.path.join(addon, 'Locales', '*.lua')):
+    f = os.path.relpath(chemin, addon).replace('\\', '/')
+    if f not in toc_tout and f != 'Bindings.xml':
+        revue.append('fichier absent du .toc : %s' % f)
+modeles = set()
+for chemin in fichiers_xml:
+    try:
+        modeles |= set(re.findall(r'name="(Lyorune\w+)"', read(chemin)))
+        xml.dom.minidom.parse(chemin)
+    except Exception as e:
+        revue.append('xml mal forme %s : %s' % (os.path.basename(chemin), e))
+# Écritures de variables globales dans tout le code, même jamais exécuté par les tests (lues dans le bytecode LuaJIT)
+import lupa.luajit21 as _lj
+_gset = _lj.LuaRuntime(encoding='utf-8').eval(r'''function(src, name)
+  local jutil, out = require("jit.util"), {}
+  local f, err = loadstring(src, name)
+  if not f then return "?" .. err end
+  local function walk(fn)
+    local pc = 1
+    while true do
+      local ins = jutil.funcbc(fn, pc)
+      if not ins then break end
+      if ins % 256 == 55 then out[#out + 1] = jutil.funck(fn, -math.floor(ins / 65536) - 1) end -- GSET
+      pc = pc + 1
+    end
+    local i = -1
+    while true do
+      local k = jutil.funck(fn, i)
+      if k == nil then break end
+      if type(k) == "proto" then walk(k) end
+      i = i - 1
+    end
+  end
+  walk(f)
+  return table.concat(out, " ")
+end''')
+_globales_permises = {'ClickCastFrames', 'LyoruneCharDB', 'LyoruneDB', 'Lyorune_Binding', 'Lyorune_OnAddonCompartmentClick',
+                      'SLASH_LYORUNE1', 'SLASH_LYORUNE2'}
+for f in files: # un seul passage par fichier : modèles cités, puis écritures globales
+    texte = read(os.path.join(addon, f))
+    for modele in re.findall(r'\b(LyoruneAura\w+|Lyorune\w*Template)\b', texte):
+        if modele not in modeles:
+            revue.append('modele %s absent des .xml (%s)' % (modele, f))
+    noms = _gset(texte, '@' + f)
+    if noms.startswith('?'):
+        revue.append('syntaxe de %s : %s' % (f, noms[1:]))
+        continue
+    for nom in noms.split():
+        if nom not in _globales_permises:
+            revue.append('variable globale ecrite dans %s : %s' % (f, nom))
 # 1.26.0 : mot d'ouverture de la page de publication (docs/annonces), français et anglais ensemble, sans tiret long
 annonces = os.path.join(addon, 'docs', 'annonces')
 for f in (sorted(os.listdir(annonces)) if os.path.isdir(annonces) else []):
