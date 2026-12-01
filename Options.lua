@@ -2291,8 +2291,15 @@ local function SyncWho(page, width)
 		who.text:SetText(not on and L["Synchronisation coupée."] or count == 0 and L["Pas de groupe : personne avec qui se synchroniser."]
 			or (L["Avec Lyorune dans le groupe : %d (survolez)."]):format(count))
 	end
+	-- L'interrupteur se redessine après un clic, mais aussi quand sa rune d'or le rétablit (sans clic) : la ligne suit
 	local master = page.settings and page.settings.syncEnabled
-	if master then master:HookScript("OnClick", who.Update) end
+	if master then
+		local update = master.Update
+		master.Update = function(self, ...)
+			update(self, ...)
+			who:Update()
+		end
+	end
 	who:SetScript("OnShow", who.Update)
 	-- Le groupe change, ou un joueur annonce sa version (Comm.lua), page ouverte : le nombre suit.
 	-- Rien n'est fait quand la ligne n'est pas à l'écran.
