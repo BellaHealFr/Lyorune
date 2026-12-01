@@ -476,12 +476,14 @@ end
 local MIGRATED_SIZES = { "role", "leader", "buff", "class", "dispelType", "lowMana", "big", "center",
 	"hots", "debuffs", "defensives", "controls" }
 
--- Mesure d'un élément avec les règles d'aujourd'hui : taille d'une icône des rangées, sinon largeur
-local function NewMeasure(key)
+-- Mesure d'un élément sur la case (éditeur, passage à la 1.49.0) : taille d'une icône des rangées, sinon sa
+-- largeur ; la couronne du chef à sa vraie taille (bornée par le coin)
+local function Measure(key)
 	local rows = Z.AuraRows()
 	if rows[key] then return rows[key].size end
 	if key == "leader" then return rows.leaderW end
 	if key == "buff" then return rows.buffW end
+	if key == "marker" then return Z.ElementSize("marker", Z.IconSize()) end
 	return rows.homes[key] and rows.homes[key].w
 end
 
@@ -489,13 +491,13 @@ end
 local function MatchSize(key, target)
 	local limit = Z.limits.placement.size
 	Z.SetElementSize(key, 100)
-	local base = NewMeasure(key)
+	local base = Measure(key)
 	if not (base and base > 0 and target) then return end
 	local guess = math.max(limit[1], math.min(limit[2], math.floor(100 * target / base + 0.5)))
 	local best, bestGap
 	for size = math.max(limit[1], guess - 15), math.min(limit[2], guess + 15) do
 		Z.SetElementSize(key, size)
-		local gap = math.abs(NewMeasure(key) - target)
+		local gap = math.abs(Measure(key) - target)
 		if not bestGap or gap < bestGap or (gap == bestGap and math.abs(size - guess) < math.abs(best - guess)) then
 			best, bestGap = size, gap
 		end
@@ -824,15 +826,6 @@ local function Nudge(dx, dy)
 	Changed()
 	local newX, newY = Z.Offset(selected)
 	if newX == x and newY == y then win.coords:SetText(L["Au bord de la case : %d, %d"]:format(x, y)) end
-end
-
--- Taille de l'élément sur la case : celle d'une icône de la rangée, ou la largeur de l'icône
-local function Measure(key)
-	local row = Z.AuraRows()[key]
-	if row then return row.size end
-	local spec = Ranges().specs[key]
-	if spec then return spec[4] end
-	return Z.AuraRows().leaderW -- la couronne, accrochée à l'icône de rôle, à sa vraie taille (bornée par le coin)
 end
 
 
