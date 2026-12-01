@@ -6,6 +6,26 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.59.3] - 2026-12-01
+
+### Amélioré
+
+- Plus léger : buffs, macros et synchronisation demandent moins de calculs.
+
+### Corrigé
+
+- Un buff cliqué sur un joueur à nom de famille ne le met plus « hors de vue ». (Options › Buffs et répartition)
+- En raid, un buff de groupe lancé sur moi compte pour mon propre groupe. (Options › Buffs et répartition)
+- Bandeau des buffs, Mes recharges et Mes totems restent à leur place quand le jeu cache la position des cases.
+- Une macro de /macro glissée sur Mes macros est de nouveau copiée. (Options › Sorts et raccourcis)
+- Assistant de macro : le rang choisi au clic droit est bien lancé. (Options › Sorts et raccourcis)
+- Une macro « [target={cible}] » vise bien la case cliquée. (Options › Sorts et raccourcis)
+- En raid, je ne me compte plus moi-même parmi ceux qui ont Lyorune.
+- Répartir les soigneurs : toutes les colonnes tiennent, même avec 8 groupes et 5 tanks. (Options › Buffs et répartition)
+- Effacer pour tous refusé en combat de boss : les cases cochées restent. (Options › Buffs et répartition)
+- Répartitions de plus de 10 joueurs et configuration envoyée en instance arrivent en entier. (Options › Buffs et répartition)
+- Une configuration reçue incomplète n'est plus proposée. (Options › Profils et partage)
+
 ## [1.59.2] - 2026-11-30
 
 ### Amélioré
@@ -1116,6 +1136,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.59.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.2...v1.59.3
 [1.59.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.1...v1.59.2
 [1.59.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.0...v1.59.1
 [1.59.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.58.0...v1.59.0
