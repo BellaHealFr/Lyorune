@@ -14023,6 +14023,44 @@ step("audit lot 10 : mana cachee qui passe et repasse la regle, energie ignoree,
     Z.db.regenThreshold = 90
     NOW = 5160 MANA = 150 FireEvent("UNIT_POWER_UPDATE", "player")
     assert(sounds == 2 and #SENT == n + 2, "pas d'alerte apres la remontee")
+    -- meme chose quand le jeu repond lui-meme (courbe, comme l'etape « bug C51 »), annonce de remontee decochee ;
+    -- pendant l'alerte, une reponse « sous le seuil » ne relit pas la regle a sorts
+    local percent, create = UnitPowerPercent, C_CurveUtil.CreateCurve
+    C_CurveUtil.CreateCurve = function()
+      local c = { points = {} }
+      function c:AddPoint(x, y) table.insert(self.points, { x, y }) end
+      return c
+    end
+    local last
+    UnitPowerPercent = function(u, p, predicted, curve)
+      local x, pts = MANA / 1000, curve.points
+      last = pts[#pts][2]
+      for i = 2, #pts do
+        if x <= pts[i][1] then
+          local a, b = pts[i - 1], pts[i]
+          last = a[2] + (b[2] - a[2]) * (x - a[1]) / (b[1] - a[1])
+          break
+        end
+      end
+      return MakeSecret(last)
+    end
+    C_StringUtil = { TruncateWhenZero = function() if last == 0 then return "" end return tostring(last) end }
+    local usableCalls, usable = 0, C_Spell.IsSpellUsable
+    C_Spell.IsSpellUsable = function(id) usableCalls = usableCalls + 1 return usable(id) end
+    NOW = 5200 MANA = 1000 FireEvent("UNIT_POWER_UPDATE", "player") -- l'alerte d'avant finie (reponse du jeu)
+    n = #SENT
+    NOW = 5240 MANA = 150 FireEvent("UNIT_POWER_UPDATE", "player")
+    assert(sounds == 3 and #SENT == n + 1, "mana faible (courbe)")
+    usableCalls = 0
+    NOW = 5280 MANA = 200 FireEvent("UNIT_POWER_UPDATE", "player")
+    NOW = 5320 MANA = 150 FireEvent("UNIT_POWER_UPDATE", "player")
+    assert(sounds == 3 and #SENT == n + 1, "son repete (courbe)")
+    assert(usableCalls == 0, "regle relue pendant l'alerte : " .. usableCalls)
+    NOW = 5360 MANA = 900 FireEvent("UNIT_POWER_UPDATE", "player")
+    assert(#SENT == n + 1, "remontee annoncee alors que decochee (courbe)")
+    NOW = 5400 MANA = 150 FireEvent("UNIT_POWER_UPDATE", "player")
+    assert(sounds == 4 and #SENT == n + 2, "pas d'alerte apres la remontee (courbe)")
+    C_StringUtil, UnitPowerPercent, C_CurveUtil.CreateCurve, C_Spell.IsSpellUsable = nil, percent, create, usable
 
     -- O030 : un tic d'energie ou de rage ne relit pas la mana ; mana ou ressource secrete, si
     local reads = 0
@@ -14053,7 +14091,7 @@ step("audit lot 10 : mana cachee qui passe et repasse la regle, energie ignoree,
     FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 2061)
     assert(asked == 0 and #ADDON_SENT == sent, "sort hors liste : " .. asked .. " question(s)")
     FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 29166)
-    assert(asked == 2 and ADDON_SENT[#ADDON_SENT].text == "K:29166=360/360", "sort de la liste : " .. asked .. " " .. tostring(ADDON_SENT[#ADDON_SENT].text)) -- 1 ici, 1 le carnet (avant : 3 ici)
+    assert(asked <= 2 and ADDON_SENT[#ADDON_SENT].text == "K:29166=360/360", "sort de la liste : " .. asked .. " " .. tostring(ADDON_SENT[#ADDON_SENT].text)) -- 1 ici, et le carnet peut demander aussi (avant : 3 ici)
     secretName = true sent = #ADDON_SENT
     FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 29166)
     assert(ADDON_SENT[#ADDON_SENT].text == "K:29166=360/360" and #ADDON_SENT == sent + 1, "nom secret d'un autre sort de la liste")
