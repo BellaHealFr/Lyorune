@@ -64,8 +64,9 @@ def interface_of(version):
     return major * 10000 + minor * 100 + patch
 
 
-def parse_blizzard(text):
-    """Réponse du serveur de versions (tableau séparé par des |) -> interface de la ligne « us », ou None."""
+def blizzard_version(text):
+    """Réponse du serveur de versions (tableau séparé par des |) -> version de la ligne « us »
+    (par exemple 1.60.1.71139), ou None. Aussi utilisé par outils/impact_api.py."""
     lines = [l for l in (text or '').splitlines() if l.strip() and not l.startswith('#')]
     if not lines:
         return None
@@ -76,8 +77,13 @@ def parse_blizzard(text):
     for line in lines[1:]:
         cells = line.split('|')
         if len(cells) == len(columns) and cells[region] == 'us':
-            return interface_of(cells[name])
+            return cells[name]
     return None
+
+
+def parse_blizzard(text):
+    """Réponse du serveur de versions -> interface de la ligne « us », ou None."""
+    return interface_of(blizzard_version(text))
 
 
 def parse_wowi(text):
