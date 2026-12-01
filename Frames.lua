@@ -1198,12 +1198,21 @@ local function SmallTextSize()
 	return math.floor(size * 3.4), size + 4
 end
 
--- Recul du chiffre de vie en Barre et Bandeau : la place des petits chiffres posés à sa droite (Placement.lua
--- garde aussi cette place dans la case quand le texte de vie est poussé vers la gauche)
-function Z.TextRecul()
-	if not (db and Z:Shape().inline) then return 0 end
+-- Petits chiffres du bouclier et des soins en route. Barre, Bandeau : à droite du texte de vie, qui recule d'autant
+-- (Placement.lua garde aussi cette place dans la case). Une case trop étroite ne garde que ceux qui tiennent sans
+-- serrer le texte de vie sous sa largeur la plus petite (Z.TextLeast), les soins en route d'abord : le texte de
+-- vie n'est jamais caché. rows : Z.AuraRows de la case. Rend shield, heal (montrés) et le recul du texte de vie.
+function Z.SmallTexts(rows)
+	if not db then return false, false, 0 end
+	local shield = (db.showAbsorb and db.absorbText) and true or false
+	local heal = (db.showIncoming and db.incomingText) and true or false
+	if not Z:Shape().inline then return shield, heal, 0 end
 	local step = SmallTextSize() + 2
-	return ((db.showAbsorb and db.absorbText) and step or 0) + ((db.showIncoming and db.incomingText) and step or 0)
+	local text = rows.homes.text
+	local room = rows.textEdge - Z.TextLeast(text.w, text.h)
+	heal = heal and step <= room
+	shield = shield and (heal and 2 or 1) * step <= room
+	return shield, heal, (shield and step or 0) + (heal and step or 0)
 end
 
 local function PlaceSmallText(b, switch, inline, shift)
@@ -1244,8 +1253,7 @@ local function PlaceHome(b, region, key, home, dx)
 end
 
 local function PlaceTexts(b)
-	local shield = db.showAbsorb and db.absorbText
-	local heal = db.showIncoming and db.incomingText
+	local shield, heal, recul = Z.SmallTexts(b.rows)
 	local inline = Z:Shape().inline
 	local homes = b.rows.homes
 	local step = SmallTextSize() + 2
@@ -1253,7 +1261,7 @@ local function PlaceTexts(b)
 	PlaceHome(b, b.class, "class", homes.class)
 	PlaceHome(b, b.name, "name", homes.name)
 	-- Barre, Bandeau : le chiffre de vie recule devant ceux du bouclier et des soins
-	PlaceHome(b, b.text, "text", homes.text, inline and -((shield and step or 0) + (heal and step or 0)) or 0) -- = Z.TextRecul
+	PlaceHome(b, b.text, "text", homes.text, -recul)
 	b.name:SetJustifyH(inline and "LEFT" or "CENTER")
 	b.text:SetJustifyH(inline and "RIGHT" or "CENTER")
 	b.name:SetWidth(Z.TextWidth("name"))
@@ -1261,6 +1269,8 @@ local function PlaceTexts(b)
 	Place(b.marker, "marker", "CENTER", b.over, "TOP", 0, -1)
 	PlaceHome(b, b.center, "center", homes.center)
 	PlaceHome(b, b.lowMana, "lowMana", homes.lowMana)
+	b.absorbSwitch:SetShown(shield)
+	b.incomingSwitch:SetShown(heal)
 	if shield then PlaceSmallText(b, b.absorbSwitch, inline, 0) end
 	if heal then PlaceSmallText(b, b.incomingSwitch, inline, shield and -step or 0) end
 end
@@ -1314,7 +1324,6 @@ local function Style(b)
 	b.landing:SetWidth(width - 2 * inset)
 	b.landingFlash:Stop()
 	b.landing:SetAlpha(0)
-	b.incomingSwitch:SetShown(db.showIncoming and db.incomingText)
 	-- Mes soins sur la durée, à la suite des soins en route (ou de la vie s'ils sont coupés)
 	local afterIncoming = b.incomingOthers:IsShown() and b.incomingOthers:GetStatusBarTexture()
 		or db.showIncoming and b.incoming:GetStatusBarTexture() or b.hp:GetStatusBarTexture()
@@ -1365,7 +1374,6 @@ local function Style(b)
 	end
 	b.overAbsorb:SetShown(db.showAbsorb and follow)
 	b.overAbsorb:SetAlpha(0)
-	b.absorbSwitch:SetShown(db.showAbsorb and db.absorbText)
 	b.healAbsorb:SetStatusBarTexture(texture)
 	SetLayer(b.healAbsorb, LAYER.healAbsorb)
 	b.healAbsorb:SetStatusBarColor(unpack(theme.healAbsorb or HEAL_ABSORB_COLOR))

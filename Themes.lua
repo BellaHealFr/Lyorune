@@ -415,6 +415,7 @@ local function Build(W, H, mode)
 			end
 		end
 		rows.textX, rows.textW = textX, textW -- chiffre du bouclier, gros défensifs
+		rows.textEdge = W - inset + textX -- bord droit du texte de vie, en pixels de la case (petits chiffres, Frames.lua)
 		homes.role = Home("LEFT", "HP", "LEFT", 3, roleY, roleW)
 		homes.lowMana = Home("LEFT", "HP", "LEFT", 3, roleY, lowW)
 		homes.class = Home("LEFT", "HP", "LEFT", classX, 0, classW)
