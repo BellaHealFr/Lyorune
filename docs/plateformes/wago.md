@@ -14,6 +14,8 @@ Visuels : docs/images/pages (boutons, barres de runes, cartes par classe aux qua
 
 *La lumière qui guide chaque soigneur.*
 
+[![Toutes les fonctionnalités](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-fonctionnalites-fr.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FONCTIONNALITES.md) [![Guide du joueur](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-guide-fr.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/TUTORIEL.md) [![Discord](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-discord-fr.png)](https://discord.gg/uRaEPTGePu) [![Signaler un bug](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-bug-fr.png)](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug.yml)
+
 Le tank qui survit par miracle. Le mage qui « voulait juste voir ». Le soin qui arrive à la toute dernière seconde, et tout le groupe qui respire à nouveau.
 
 **C'est pour ces moments-là qu'on joue soigneur.** Lyorune est là pour que vous en viviez encore plus.
@@ -27,8 +29,6 @@ Le tank qui survit par miracle. Le mage qui « voulait juste voir ». Le soin qu
 ![Un clic sur la case, le soin part : sans cibler](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/clic-soin.gif)
 
 *Un clic sur la case, le soin part : sans cibler.*
-
-[![Toutes les fonctionnalités](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-fonctionnalites-fr.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FONCTIONNALITES.md) [![Guide du joueur](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-guide-fr.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/TUTORIEL.md) [![Discord](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-discord-fr.png)](https://discord.gg/uRaEPTGePu) [![Signaler un bug](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-bug-fr.png)](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug.yml)
 
 ![](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/runes-druide.png)
 
@@ -152,6 +152,8 @@ Copyright © 2026 BellaDroode, tous droits réservés : utilisation et partage g
 
 *The light that guides every healer.*
 
+[![All features](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-fonctionnalites-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FEATURES.en.md) [![Player guide](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-guide-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/GUIDE.en.md) [![Discord](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-discord-en.png)](https://discord.gg/uRaEPTGePu) [![Report a bug](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-bug-en.png)](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug_en.yml)
+
 The tank who survives by a miracle. The mage who "just wanted to see". The heal that lands at the very last second, and the whole group breathing again.
 
 **Those are the moments we play healers for.** Lyorune is here so you live more of them.
@@ -165,8 +167,6 @@ The tank who survives by a miracle. The mage who "just wanted to see". The heal 
 ![Click a frame, the heal goes out: no targeting](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/clic-soin.gif)
 
 *Click a frame, the heal goes out: no targeting.*
-
-[![All features](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-fonctionnalites-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FEATURES.en.md) [![Player guide](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-guide-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/GUIDE.en.md) [![Discord](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-discord-en.png)](https://discord.gg/uRaEPTGePu) [![Report a bug](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-bug-en.png)](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug_en.yml)
 
 ![](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/runes-druide.png)
 

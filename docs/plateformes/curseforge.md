@@ -3,10 +3,8 @@ CurseForge (projet « Lyorune Healing », onglet Description, format Markdown) :
 Résumé (champ « Summary », 160 caractères au plus, en anglais) :
   EN (137) : Healing frames for WoW Forever: your heals on every click from the first login, HoTs and dispels at a glance, light in combat. EN and FR.
 Visuels : docs/images/pages (boutons, barres de runes, cartes par classe aux quatre thèmes), docs/images/captures (GIF du clic-soin, case annotée).
-Ordre : anglais d'abord, exigé par CurseForge (voir docs/PUBLICATION.md), puis français.
+Anglais seulement (décision de l'auteur, 1er décembre 2026) ; le français est sur Wago, WoWInterface et GitHub.
 -->
-
-**English first. Version française plus bas.**
 
 ![Lyorune](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/banniere.jpg)
 
@@ -14,21 +12,23 @@ Ordre : anglais d'abord, exigé par CurseForge (voir docs/PUBLICATION.md), puis 
 
 *The light that guides every healer.*
 
+**Available in English and in French.** Lyorune follows your game's language: options, guided tour, news and chat messages, everything switches on its own.
+
+[![All features](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-fonctionnalites-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FEATURES.en.md) [![Player guide](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-guide-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/GUIDE.en.md) [![Discord](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-discord-en.png)](https://discord.gg/uRaEPTGePu) [![Report a bug](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-bug-en.png)](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug_en.yml)
+
 The tank who survives by a miracle. The mage who "just wanted to see". The heal that lands at the very last second, and the whole group breathing again.
 
 **Those are the moments we play healers for.** Lyorune is here so you live more of them.
 
 **Install it, log in, click: you are already healing.** Priests, druids, paladins and shamans find their heals on their mouse buttons from the very first login, always at the highest rank they know. No setup required. Everything else waits for you, whenever you feel like exploring.
 
-- **Free, no account, nothing else to install.** In English and in French.
+- **Free, no account, nothing else to install.**
 - **Light by design.** Nothing runs in a loop: Lyorune only wakes up when something changes on a player.
 - **A good neighbour.** It never touches a frame that is not its own. ElvUI, Clique and the game's frames stay exactly as they are.
 
 ![Click a frame, the heal goes out: no targeting](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/clic-soin.gif)
 
 *Click a frame, the heal goes out: no targeting.*
-
-[![All features](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-fonctionnalites-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FEATURES.en.md) [![Player guide](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-guide-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/GUIDE.en.md) [![Discord](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-discord-en.png)](https://discord.gg/uRaEPTGePu) [![Report a bug](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-bug-en.png)](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug_en.yml)
 
 ![](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/runes-druide.png)
 
@@ -141,139 +141,3 @@ Every bug report, every idea, every "it saved my run" makes Lyorune better for e
 **Official sources only:** [GitHub](https://github.com/BellaHealFr/Lyorune/releases/latest), [CurseForge](https://www.curseforge.com/wow/addons/lyorune-healing), [Wago](https://addons.wago.io/addons/lyorune), [WoWInterface](https://www.wowinterface.com/downloads/info27323-Lyorune.html). On CurseForge the project is called "Lyorune Healing"; in game it stays Lyorune.
 
 Copyright © 2026 BellaDroode, all rights reserved: free to use and share as is, without modifying, renaming or selling it.
-
----
-
-![Lyorune](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/logo.png)
-
-# Lyorune : des cadres de soin pour World of Warcraft: Forever
-
-*La lumière qui guide chaque soigneur.*
-
-Le tank qui survit par miracle. Le mage qui « voulait juste voir ». Le soin qui arrive à la toute dernière seconde, et tout le groupe qui respire à nouveau.
-
-**C'est pour ces moments-là qu'on joue soigneur.** Lyorune est là pour que vous en viviez encore plus.
-
-**Installez, connectez-vous, cliquez : vous soignez déjà.** Prêtres, druides, paladins et chamans trouvent leurs soins sur les boutons de la souris dès la première connexion, toujours au plus haut rang connu. Rien à régler. Tout le reste vous attend, quand vous aurez envie d'explorer.
-
-- **Gratuit, sans compte, rien d'autre à installer.** En français et en anglais.
-- **Léger par conception.** Rien ne tourne en boucle : Lyorune ne se réveille que quand quelque chose change sur un joueur.
-- **Un bon voisin.** Il ne touche à aucun cadre qui n'est pas le sien. ElvUI, Clique et les cadres du jeu restent exactement comme ils sont.
-
-![Un clic sur la case, le soin part : sans cibler](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/clic-soin.gif)
-
-*Un clic sur la case, le soin part : sans cibler.*
-
-[![Toutes les fonctionnalités](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-fonctionnalites-fr.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FONCTIONNALITES.md) [![Guide du joueur](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-guide-fr.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/TUTORIEL.md) [![Discord](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-discord-fr.png)](https://discord.gg/uRaEPTGePu) [![Signaler un bug](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-bug-fr.png)](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug.yml)
-
-![](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/runes-druide.png)
-
-## Avant le combat : se préparer tranquillement
-
-- **Vos clics, prêts à servir.** Chaque bouton de la souris, seul ou avec Maj, Ctrl ou Alt, lance le sort choisi. Sans cibler, sans jongler. Alt + clic gauche cible toujours, Alt + clic droit ouvre toujours le menu du joueur.
-- **Le rang que vous voulez.** Le plus haut par défaut (il vous suit pendant que vous montez de niveau), ou un rang plus bas pour économiser la mana, avec le niveau et le coût de chaque rang sous les yeux.
-- **Un clic, plusieurs idées.** Un autre sort sur un ennemi, en champ de bataille, sur le tank ou hors combat. Et jamais un soin sur un ennemi par erreur.
-- **Touches au survol.** La molette, les boutons 4 et 5 ou une touche du clavier lancent un sort sur la case sous la souris.
-- **Les buffs en un clic.** Un bandeau fin sous les cadres montre le prochain buff manquant : un clic, c'est fait. Une touche fait pareil.
-- **Des paladins qui s'entendent.** Les paladins qui ont Lyorune ne se marchent plus dessus : chacun pose sa bénédiction, sans avoir à en discuter.
-
-![](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/runes-pretre.png)
-
-## Pendant le combat : tout voir, moins paniquer
-
-![Les cases de Lyorune : portée, rôle, soins sur la durée, dissipation, familier, buff manquant et recharges d'un coup d'œil](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/case-annotee-fr.png)
-
-**Vie et soins**
-- Des soins en route qui glissent en douceur : le vôtre d'abord, celui des autres soigneurs ensuite, un peu plus pâle.
-- Votre soin se remplit pendant l'incantation, puis un court éclat montre où il arrive.
-- Alerte de gaspillage : la part perdue se voit au bout de la barre.
-- **Vos soins sur la durée, directement sur la barre :** ce qu'ils rendront encore, le prochain coup plus vif, votre Prière de guérison prête à sauter. Même en combat.
-- Les boucliers, et ce qu'ils peuvent encore absorber, même en combat.
-
-**Dissipations et dangers**
-- La case s'allume quand vous pouvez dissiper, avec l'image et la couleur du type. Jusqu'à 3 affaiblissements par case, avec leurs secondes.
-- Un doute sur un affaiblissement ? Survolez-le, même en combat : l'infobulle du jeu vous le dit. Vos clics soignent toujours.
-- Âme affaiblie et Longanimité toujours montrées, quel que soit leur lanceur : fini les boucliers gaspillés.
-- Gros défensifs (Mur protecteur, Bouclier divin, Écorce...), étourdissements, peurs, métamorphoses et auras de boss, tout est sous vos yeux.
-
-**Mana et rythme**
-- Vous voyez quand un autre soigneur manque de mana, et quand il s'assoit pour boire.
-- Un liseré bleu doux au bord de l'écran quand votre mana baisse, et un trait qui compte la règle des 5 secondes.
-- Recharge globale, vos recharges, vos totems, et les gros sauvetages des alliés qui ont Lyorune (Renaissance, Innervation, Imposition des mains...) sous les cadres.
-- Un trait qui se vide doucement sur le joueur qui reçoit votre soin canalisé (Pénitence).
-
-**Menace et portée**
-- Une barre de menace lumineuse (jaune, orange, rouge), fixe, jamais clignotante. La portée en trois niveaux. Les joueurs en bonne santé s'estompent un peu pour que les blessés sautent aux yeux.
-
-![](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/runes-paladin.png)
-
-## Après le combat : respirer
-
-- **Relever avec le même clic.** Sur un ami tombé, votre clic de soin lance votre résurrection. La case montre le temps qu'il lui reste pour accepter, puis une coche verte quand il se relève. Les invocations aussi.
-- **Les annonces de mana, même avec la mana cachée.** WoW Forever cache la mana aux addons. Lyorune prévient quand même votre groupe quand vous êtes à court, et quand vous êtes de nouveau en forme.
-- **Un carnet de soigneur.** Vos soins, résurrections et buffs, par personnage, avec un bilan en sortant d'un donjon. Il reste sur votre ordinateur, rien que pour vous.
-- **Un canal des soigneurs**, en français et en anglais, pour parler entre soigneurs de vos façons de jouer. Seulement si vous en avez envie.
-
-![](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/runes-chaman.png)
-
-## Fait pour chaque soigneur
-
-![Prêtre: Prière de guérison prête à sauter, Âme affaiblie montrée avant de gaspiller un bouclier, trait de Pénitence, Robustesse et Esprit divin en un clic; Druide: Vos soins sur la durée sur la barre, rôle lu dans vos talents (un druide Restauration reste soigneur en félin ou en ours), Croissance sauvage et Renaissance sur un clic; Paladin: Une bénédiction par type de joueur et la paix entre paladins, Longanimité montrée, Imposition des mains sur un clic; Chaman: Charges du Bouclier de terre en temps réel, totems avec leur temps, boucliers et arme enchantée en un clic](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/classes-fr.png)
-
-Vous jouez une autre classe ? Vous pouvez aussi placer vos propres sorts, et le mage a Délivrance de la malédiction mineure sur un clic.
-
-## À votre goût
-
-![Les options : chaque réglage a sa case à cocher](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/options.png)
-
-- **Treize chapitres, une recherche et une case témoin** qui change en direct pendant que vous réglez.
-- **Cinq thèmes, quatre formes de case.** Déplacez, agrandissez ou cachez chaque élément d'une case ; les autres se poussent pour faire de la place.
-- **Un profil par taille de groupe, champ de bataille et spécialisation**, changé pour vous tout seul.
-- **Partagez vos réglages** avec un ami de guilde, par un code ou directement en jeu.
-- **Mode test :** un faux groupe de 5 à 40 joueurs, blessés et affaiblis, pour tout essayer sans déranger personne.
-- **Rien n'est obligatoire.** Chaque élément a son interrupteur.
-
-## Léger, et franc à ce sujet
-
-- Lyorune ne réagit que quand un joueur change. Le seul contrôle régulier est la portée, deux fois par seconde (une fois en mode performance).
-- Tapez `/lyorune mesure` hors combat : Lyorune montre le temps exact qu'il prend sur **votre** ordinateur pour 5, 25 et 40 joueurs.
-- WoW Forever cache certaines informations aux addons pendant le combat. Lyorune suit ces règles et vous dit quand elles s'appliquent : un buff dissipé en plein combat se voit à la fin du combat, et les cadres ne bougent jamais en combat.
-
-## Prêt en une minute
-
-1. Installez avec l'application CurseForge (mises à jour automatiques), ou décompressez dans `World of Warcraft\_forever_\Interface\AddOns\`.
-2. Connectez-vous : un tutoriel d'une minute vous accueille.
-3. Pas de groupe sous la main ? Tapez `/lyorune test`.
-
-| Commande | Ce qu'elle fait |
-|---|---|
-| `/lyorune` | Ouvrir les options |
-| `/lyorune test` | Afficher ou masquer le faux groupe |
-| `/lyorune sorts` | Voir vos sorts, et pourquoi il en manque un |
-| `/lyorune nouveautes` | Les nouveautés, avec « Me montrer » pour aller au réglage |
-| `/lyorune bug` | Signaler un problème en trois questions |
-
-## Questions
-
-**Mes clics ne lancent rien.** Dans « Sorts et raccourcis », décochez « Laisser Clique ou le jeu gérer les clics ».
-
-**Un de mes sorts manque.** Tapez `/lyorune sorts` : Lyorune vous dit pourquoi (pas encore appris, autre spécialisation, passif).
-
-**J'utilise Clique ou ElvUI.** Aucun souci : Lyorune vit à côté d'eux et ne change jamais leurs cadres ni les raccourcis du jeu. Il vous prévient même si le clic-soin du jeu utilise la même combinaison.
-
-**Le jeu ralentit en grand raid.** Allumez le mode performance, puis comparez avec `/lyorune mesure`.
-
-## Qui fait Lyorune
-
-Ici Bella. Je joue druide soigneur depuis mes tout débuts, en 2009. Une classe qui m'a toujours apporté énormément de plaisir : de belles sensations, et des combats intenses qui m'ont marqué au fil des années.
-
-Je construis Lyorune sur mon temps libre, pour tous ceux qui aiment veiller sur les autres.
-
-Chaque bug signalé, chaque idée, chaque « ça a sauvé ma soirée » rend Lyorune meilleur pour tout le monde.
-
-- [Signaler un bug](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug.yml) · [Proposer une idée](https://github.com/BellaHealFr/Lyorune/issues/new?template=idee.yml)
-- [Discord](https://discord.gg/uRaEPTGePu) · [Site](https://bellahealfr.github.io/Lyorune/) · [Guide du joueur](https://github.com/BellaHealFr/Lyorune/blob/main/docs/TUTORIEL.md) · [Toutes les fonctionnalités](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FONCTIONNALITES.md)
-
-**Sources officielles seulement :** [GitHub](https://github.com/BellaHealFr/Lyorune/releases/latest), [CurseForge](https://www.curseforge.com/wow/addons/lyorune-healing), [Wago](https://addons.wago.io/addons/lyorune), [WoWInterface](https://www.wowinterface.com/downloads/info27323-Lyorune.html). Sur CurseForge, le projet s'appelle « Lyorune Healing » ; en jeu, il reste Lyorune.
-
-Copyright © 2026 BellaDroode, tous droits réservés : utilisation et partage gratuits tels quels, sans le modifier, le renommer ni le vendre.
