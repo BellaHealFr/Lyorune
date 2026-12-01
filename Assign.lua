@@ -67,6 +67,13 @@ local function Members()
 end
 Z.AssignMembers = Members -- aussi pour la répartition des buffs (BuffAssign.lua)
 
+-- L'unité d'un seul membre, par clé de nom, ou nil (moi compris)
+local function MemberUnit(key)
+	if key == MyKey() then return "player" end
+	return Z.CommGroupUnit(key)
+end
+Z.AssignMemberUnit = MemberUnit
+
 -- Chef du groupe, ou assistant en raid. Réponse secrète : non (on ne devine jamais un droit).
 local function MayShare(unit)
 	if not unit then return false end
@@ -254,8 +261,7 @@ function Z.AssignReceive(text, sender)
 	index, total = tonumber(index), tonumber(total)
 	local from = Key(sender)
 	if from == MyKey() then return end -- mon propre envoi, revenu du groupe : déjà appliqué
-	local member = Members()[from]
-	if not member or not MayShare(member.unit) then return end -- seulement le chef ou un assistant du groupe
+	if not MayShare(MemberUnit(from)) then return end -- seulement le chef ou un assistant du groupe
 	if total == 0 then -- effacée par celui qui l'avait envoyée
 		local shared = Z.char.assignShared
 		if shared and shared.from == from then
@@ -568,8 +574,6 @@ local function BuildWindow()
 		self.empty:ClearAllPoints()
 		self.empty:SetPoint("TOPLEFT", 18, top - 18)
 		self.empty:SetText(#healers == 0 and L["Aucun soigneur dans le groupe."] or (#columns == 0 and L["Aucun groupe de raid ni tank à répartir."] or ""))
-		-- (8 groupes et 5 tanks : les dernières colonnes sortaient de la fenêtre, large de 600 seulement)
-		self:SetWidth(math.max(600, 36 + NAME_W + #columns * (COL_W + 6) + 20))
 		-- (8 groupes et 5 tanks : les dernières colonnes sortaient de la fenêtre, large de 600 seulement)
 		self:SetWidth(math.max(600, 36 + NAME_W + #columns * (COL_W + 6) + 20))
 		self:SetHeight(-top + 18 + math.max(1, #healers) * ROW_H + 88)
