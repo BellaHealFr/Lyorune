@@ -138,6 +138,8 @@ function RunUpdates()
 end
 
 UIParent = new("Frame", "UIParent")
+WorldFrame = new("Frame", "WorldFrame")
+function Obj:SetParent(p) self._parent = p end
 Minimap = new("Frame", "Minimap")
 function Obj:GetCenter() return 400, 300 end
 function Obj:GetEffectiveScale() return 1 end
