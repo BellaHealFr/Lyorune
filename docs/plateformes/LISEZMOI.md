@@ -16,8 +16,10 @@ d'en-tête (`<!-- ... -->` ou les lignes au-dessus de « à coller ci-dessous »
 pointent vers `docs/FONCTIONNALITES.md` et `docs/FEATURES.en.md` sur `main` ; les images pointent vers des fichiers
 déjà présents sur `main`.
 
-**Captures à venir :** clic-soin en action, raid à 40, JcJ, les 5 thèmes (liste dans
-`docs/images/captures/LISEZMOI.md`). Les ajouter dans les trois textes, après « Les options », quand elles existent.
+**Visuels :** GIF du clic-soin et case annotée (`docs/images/captures/`), boutons, barres de runes et cartes par
+classe aux quatre thèmes (druide, prêtre, paladin, chaman) dans `docs/images/pages/`, en français et en anglais. Les
+runes gardent le tracé de Lyorune ; seules la couleur et la matière changent selon la classe. Captures à venir
+(cinq thèmes côte à côte, raid à 40) : les ajouter dans les trois textes quand elles existent.
 
 ## CurseForge
 
@@ -27,6 +29,10 @@ déjà présents sur `main`.
 3. Onglet **Description** : choisir le format **Markdown**, puis coller tout `curseforge.md` à partir de la ligne
    « **English first...** ».
 4. Enregistrer, puis ouvrir la page publique pour vérifier que les images s'affichent.
+5. Liens du haut de la page (réglages du projet) : Website = https://bellahealfr.github.io/Lyorune/en/ ;
+   Discord = https://discord.gg/uRaEPTGePu ; Issues = https://github.com/BellaHealFr/Lyorune/issues ;
+   Source = https://github.com/BellaHealFr/Lyorune ; Wiki = https://github.com/BellaHealFr/Lyorune/blob/main/docs/GUIDE.en.md ;
+   Donation : vide.
 
 ## Wago
 

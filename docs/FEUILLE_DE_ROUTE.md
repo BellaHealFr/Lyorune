@@ -1405,6 +1405,63 @@ une petite infobulle du jeu dit ce que l'aura fait au joueur. Allumée par défa
   - tests hors jeu (réglage, icônes réglées, case jamais bloquée), tutoriel, visite (une phrase sur une carte
     existante), Notes, README, description du dépôt.
 
+## Étapes 40 à 46 : futures améliorations de l'addon
+
+Décision de l'auteur (1er décembre 2026). Une étape par session, dans cet ordre. La refonte des pages de
+publication (CurseForge, Wago, WoWInterface) est suivie à part.
+
+### Étape 40 : prêt à soigner dès la première connexion (déjà fait)
+- [x] Vérifié le 1er décembre 2026 : déjà fait. Prêtre, druide, paladin, chaman (et mage pour la dissipation) ont
+  leurs soins sur les clics dès le premier lancement (`Z.clickDefaults`, Data.lua), au rang le plus haut qui suit les
+  nouveaux rangs, avec tutoriel d'une minute.
+- [ ] Reste : sur une carte existante de la visite, montrer où cliquer (une phrase, pas de carte en plus).
+
+### Étape 41 : trois préréglages
+- [ ] Sobre, Standard, Complet en haut des options : de simples jeux de valeurs appliqués sur `Z.defaults`, aucun
+  réglage en double ; le joueur règle ensuite chaque détail comme avant.
+
+### Étape 42 : disposition par taille de groupe (en grande partie faite)
+- [x] Déjà fait : un profil par taille de groupe, champ de bataille et spécialisation, appliqué tout seul ; groupes
+  en colonnes ou en lignes (`horizontal`) ; cadre à part pour les tanks.
+- [ ] À vérifier : option « en raid seulement » (cadres cachés en solo et en groupe) ; retour à la ligne des grands
+  raids au-delà d'un nombre de groupes choisi.
+
+### Étape 43 : thème « Forever »
+- [ ] Sixième thème fait avec les textures du jeu, assorti aux nouveaux cadres de Forever (éléments natifs).
+
+### Étape 44 : soigner hors du groupe (en grande partie faite)
+- [x] Déjà fait : cases de la cible, de la cible de la cible et de la focalisation (`showTarget`, `showFocus`),
+  variante d'un autre sort sur un ennemi, aucun soin envoyé sur un ennemi ; touche pour masquer les cadres et bouton
+  de la minimap.
+- [ ] À vérifier en jeu : clic-soin sur un PNJ amical (escorte) par la case de la cible.
+
+### Étape 45 : à vérifier avec l'auteur avant tout code
+- [ ] Placement des cadres par le mode Édition du jeu (sans toucher aux cadres du jeu).
+- [ ] Coût du sort sur sa propre barre de mana pendant l'incantation : la mana est secrète, seule une courbe est
+  possible ; faisabilité à vérifier.
+- [ ] Dire au joueur où masquer les cadres de groupe et de raid du jeu dans les options du jeu, sans y toucher
+  nous-mêmes.
+
+### Étape 46 : cases et buffs, compléments
+Point fait le 1er décembre 2026 sur ce que Lyorune fait déjà :
+- [x] Âme affaiblie posée par un autre prêtre : déjà montrée, assombrie, juste après mes soins, quel que soit le mode
+  des affaiblissements, même au numéro caché par le jeu (`showLockouts`, Auras.lua, Containers.lua).
+- [x] Buff rapide : déjà là (« Poser le prochain buff manquant », `LyoruneNextBuff`, Buffs.lua).
+- [x] Bénédiction supérieure d'un autre paladin : déjà reconnue, la simple n'est plus proposée par-dessus.
+
+À faire :
+- [ ] Soins sur la durée des autres soigneurs sur la case, après les miens, avec une bordure grise (Rénovation,
+  Récupération, Prière de guérison...), réglage à part, éteint au départ. Aujourd'hui seuls les miens
+  (`HELPFUL|PLAYER`, Containers.lua). **À vérifier avec l'auteur avant tout code** : le filtre du jeu doit garder
+  les soins des autres sans les miens, en combat et au numéro caché ; liste dans `Data.lua` pour toutes les classes.
+  Différent de la 36 d abandonnée (par la synchronisation) : ici, lu sur les auras, pour tous les soigneurs.
+- [ ] Texte de vie « Vie et total » (1400 / 2000) en plus de Vie manquante, Pourcentage, Aucun (`Z.choices.text`,
+  Core.lua). Vie secrète en combat : vérifier que le jeu écrit les deux nombres sans comparaison ni calcul.
+- [ ] Esprit divin : choix « joueurs à mana » (comme aujourd'hui, `mana = true`, Data.lua) ou « tout le monde ».
+- [ ] Bénédictions supérieures lancées par le buff rapide et le bloc des buffs : une par classe, pour les groupes où
+  toute une classe reçoit la même bénédiction ; case à cocher sous les bénédictions, éteinte au départ ; entente
+  entre paladins respectée (une classe = un paladin).
+
 ## Fin d'une étape
 1. Tests hors jeu : `python tests/run.py .`, avec une étape de test pour chaque fonction nouvelle.
 2. Guide des joueurs (`docs/TUTORIEL.md`, `docs/GUIDE.en.md`), visite guidée en jeu, traduction anglaise.
