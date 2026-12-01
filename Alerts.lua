@@ -321,8 +321,9 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 		Z:Try("annonce de mana", CheckOutOfMana, ...)
 	elseif event == "SPELLS_CHANGED" then
 		manaSpells = nil -- grimoire relu à la prochaine mesure
-	else
-		Z:Try("annonce de mana", CheckMana)
+	else -- UNIT_POWER_UPDATE : « MANA », « ENERGY »... ; un druide en forme de félin ne relit pas sa mana à chaque tic
+		local _, kind = ...
+		if issecret(kind) or kind == nil or kind == "MANA" then Z:Try("annonce de mana", CheckMana) end
 	end
 end)
 
