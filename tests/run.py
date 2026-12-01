@@ -14927,7 +14927,7 @@ step("audit lot 14a : chaque reglage qui a une aide la montre en bulle", functio
   assert(seen > 100, "reglages avec aide trouves : " .. seen)
 end)
 
-step("audit lot 14a : bas des options compare une fois par clic change", function()
+step("audit lot 14a : bas des options compare une fois par clic change, depart des benedictions", function()
   local ok, err = pcall(function()
     -- O038 : liste des clics visible, Z.RefreshClicks ne compare plus deux fois tous les réglages
     Z:ToggleOptions("Sorts et raccourcis")
@@ -14937,6 +14937,12 @@ step("audit lot 14a : bas des options compare une fois par clic change", functio
     Z.RefreshClicks()
     undo.SetShown = setShown
     assert(calls == 1, "O038 : bas des options compare " .. calls .. " fois")
+    -- O039 : le départ de chaque ligne de la grille vient de BuffAssign.lua, même résultat que l'ancien calcul
+    for _, slot in ipairs(Z.blessingSlots) do
+      local mana = slot == "HEALER" or (slot ~= "TANK" and not Z.classPower[slot])
+      local before = Z.blessingFor[slot] or (slot == "HEALER" or mana) and Z.blessingFor.MANA or Z.blessingFor.OTHER
+      assert(Z.BlessingDefault(slot) == before, "O039 : depart de " .. slot)
+    end
   end)
   Z:ToggleOptions()
   assert(ok, err)
