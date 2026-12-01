@@ -1506,4 +1506,9 @@ Z.translations.enUS = {
 	["Effacer pour tous refusé en combat de boss : les cases cochées restent. (Options › Buffs et répartition)"] = "Clear for everyone refused during a boss fight: checked boxes stay. (Options › Buffs and assignments)",
 	["Répartitions de plus de 10 joueurs et configuration envoyée en instance arrivent en entier. (Options › Buffs et répartition)"] = "Assignments of more than 10 players and configs sent in instances arrive complete. (Options › Buffs and assignments)",
 	["Une configuration reçue incomplète n'est plus proposée. (Options › Profils et partage)"] = "An incomplete received configuration is no longer offered. (Options › Profiles and sharing)",
+	["Plus léger : recharges, alertes de mana et placement des éléments demandent moins de calculs."] = "Lighter: cooldowns, mana alerts and element placement need fewer calculations.",
+	["Mana cachée : l'alerte de mana faible ne sonne plus à chaque passage, elle dure jusqu'à la remontée. (Options › Alertes)"] = "Hidden mana: the low mana alert no longer sounds again and again, it lasts until mana is back. (Options › Alerts)",
+	["Barre et Bandeau : le texte de vie poussé à gauche et les petits chiffres restent dans la case. (Options › Apparence)"] = "Bar and Banner: health text pushed to the left and the small numbers stay inside the frame. (Options › Look)",
+	["Barre ou Bandeau étroits : seuls les petits chiffres qui tiennent restent, celui des soins d'abord. (Options › Vie et portée)"] = "Narrow Bar or Banner: only the small numbers that fit stay, heals first. (Options › Health and range)",
+	["Placement : « Remplir la place » donne bien sa plus grande taille à la couronne du chef. (Options › Apparence)"] = "Placement: 'Fill the room' gives the leader crown its largest size. (Options › Look)",
 }

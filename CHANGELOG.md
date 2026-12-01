@@ -6,6 +6,19 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.59.4] - 2026-12-01
+
+### Amélioré
+
+- Plus léger : recharges, alertes de mana et placement des éléments demandent moins de calculs.
+
+### Corrigé
+
+- Mana cachée : l'alerte de mana faible ne sonne plus à chaque passage, elle dure jusqu'à la remontée. (Options › Alertes)
+- Barre et Bandeau : le texte de vie poussé à gauche et les petits chiffres restent dans la case. (Options › Apparence)
+- Barre ou Bandeau étroits : seuls les petits chiffres qui tiennent restent, celui des soins d'abord. (Options › Vie et portée)
+- Placement : « Remplir la place » donne bien sa plus grande taille à la couronne du chef. (Options › Apparence)
+
 ## [1.59.3] - 2026-12-01
 
 ### Amélioré
@@ -1136,6 +1149,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.59.4]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.3...v1.59.4
 [1.59.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.2...v1.59.3
 [1.59.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.1...v1.59.2
 [1.59.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.0...v1.59.1
