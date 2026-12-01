@@ -25,6 +25,66 @@ local DEFENSIVE_TEXTURES = { "Interface\\Icons\\Ability_Warrior_ShieldWall", "In
 local NONE, BLACK = {}, { 0, 0, 0 }
 local BUFF_TEXTURES = { "Interface\\Icons\\Spell_Holy_WordFortitude", "Interface\\Icons\\Spell_Holy_MagicalSentry" }
 
+-- Faux groupe vivant : l'état de chaque faux joueur avance une fois par seconde, porté par le contrôle de portée
+-- déjà en place (Frames.lua) : aucun minuteur de plus, et rien du tout quand le mode test est fermé.
+-- live[numéro] = { health, shield, others (soin en route d'un autre soigneur), debuff (secondes), kind,
+-- hots = { [place] = { start, left } } } ; nil quand le mode test est fermé (la case témoin garde l'état fixe).
+local live
+local cellOf = {} -- fausse case qui montre chaque faux joueur (refait à chaque rangement)
+local HOT_TIME = 12 -- durée d'un faux soin sur la durée, en secondes
+
+local function NewLive()
+	live = {}
+	local now = GetTime()
+	for i = 1, 40 do
+		local s = { health = HEALTH[(i - 1) % #HEALTH + 1], hots = {}, others = 0 }
+		local alive = s.health > 0
+		s.shield = (alive and i % 5 == 2) and 30 or 0
+		s.others = (alive and s.health < 90 and i % 4 == 0) and 6 or 0
+		if alive and i % 3 ~= 0 then -- mes soins sur la durée, à des moments différents
+			s.hots[1] = { start = now - i % HOT_TIME, left = HOT_TIME - i % HOT_TIME }
+			if i % 2 == 0 then s.hots[2] = { start = now, left = HOT_TIME } end
+		end
+		if alive and (i % 6 == 3 or i % 7 == 5) then
+			s.debuff, s.kind = 6 + i % 9, math.floor(i / 6) % #DISPEL_COLORS + 1
+			s.dispel = i % 6 == 3
+		end
+		live[i] = s
+	end
+end
+
+-- Une seconde de vie du faux groupe. Renvoie true quand l'état du faux joueur a changé.
+local function Live(s, slot)
+	if s.health <= 0 then return false end -- le mort attend qu'on le relève
+	local before = s.health
+	local changed = false
+	if s.others > 0 then -- le soin d'un autre soigneur arrive
+		s.health, s.others, changed = s.health + s.others, 0, true
+	end
+	for place, hot in pairs(s.hots) do
+		s.health, hot.left, changed = s.health + 2, hot.left - 1, true
+		if hot.left <= 0 then s.hots[place] = nil end
+	end
+	-- Dégâts : le tank en prend souvent, les autres de temps en temps ; le bouclier passe d'abord.
+	-- Jamais sous 5 % : le faux groupe ne meurt pas tout seul.
+	if math.random() < (slot == 0 and 0.7 or 0.3) then
+		local damage = math.random(2, slot == 0 and 9 or 7)
+		local absorbed = math.min(s.shield, damage)
+		s.shield, damage, changed = s.shield - absorbed, damage - absorbed, true
+		s.health = math.max(5, s.health - damage)
+	end
+	if s.health < 60 and s.others == 0 and math.random() < 0.3 then s.others, changed = math.random(8, 20), true end
+	if s.debuff then
+		s.debuff, changed = s.debuff - 1, true
+		if s.debuff <= 0 then s.debuff, s.dispel = nil, nil end
+	elseif math.random() < 0.02 then
+		s.debuff, s.kind, s.dispel, changed = math.random(8, 15), math.random(#DISPEL_COLORS), math.random() < 0.6, true
+	end
+	if not next(s.hots) and math.random() < 0.05 then s.hots[1], changed = { start = GetTime(), left = HOT_TIME }, true end
+	s.health = math.min(100, s.health)
+	return changed or s.health ~= before
+end
+
 -- Infobulle d'essai sur les icônes des fausses cases (étape 38, réglage « auraTooltips ») : le réglage se voit tout
 -- de suite, dans le mode test et sur la case témoin. Petite, comme celle que le jeu ouvre sur les vraies icônes :
 -- un cadre d'infobulle propre à Lyorune, réduit (jamais l'infobulle du jeu retouchée). Le clic reste à la case,
@@ -68,7 +128,9 @@ local function Fill(cell, index, sample)
 	local db, L = Z.db, Z.L
 	local class = (sample and Z.class) or CLASSES[(index - 1) % #CLASSES + 1]
 	local r, g, b = Z.ClassColor(class)
-	local health = cell.fakeHealth or HEALTH[(index - 1) % #HEALTH + 1] -- (faux familier : en pleine forme)
+	-- état vivant du faux joueur (mode test ouvert), sinon l'état fixe d'exemple
+	local state = not sample and not cell.isPet and live and live[index]
+	local health = state and state.health or cell.fakeHealth or HEALTH[(index - 1) % #HEALTH + 1] -- (faux familier : en pleine forme)
 	local dead = health == 0
 
 	cell.hp:SetMinMaxValues(0, 100)
@@ -109,21 +171,27 @@ local function Fill(cell, index, sample)
 	-- Soins en route et bouclier sur quelques joueurs blessés
 	cell.incoming:SetMinMaxValues(0, 100)
 	-- soins en route : le mien, puis celui d'un autre soigneur sur une case sur quatre (réglage incomingSplit)
-	local healed = not dead and health < 90 and index % 2 == 0
-	local others = healed and index % 4 == 0 and db.incomingSplit ~= "MINE" and 6 or 0
-	cell.incoming:SetValue(healed and (db.incomingSplit == "ALL" and 9 + others or 9) or 0)
+	local my, others
+	if state then
+		my, others = state.mine or 0, (not dead and state.others) or 0
+	else
+		local healed = not dead and health < 90 and index % 2 == 0
+		my, others = healed and 9 or 0, healed and index % 4 == 0 and 6 or 0
+	end
+	if db.incomingSplit == "MINE" then others = 0 end
+	cell.incoming:SetValue(db.incomingSplit == "ALL" and my + others or my)
 	if cell.incomingOthers then
 		cell.incomingOthers:SetMinMaxValues(0, 100)
 		cell.incomingOthers:SetValue(db.incomingSplit == "SPLIT" and others or 0)
 	end
 	-- Chiffre des soins en route (incomingText) : ce que montrent les segments
 	if cell.incomingSwitch then
-		local amount = healed and (db.incomingSplit == "MINE" and 9 or 9 + others) or 0
+		local amount = my + others
 		cell.incomingSwitch:SetValue(amount > 0 and 1 or 0)
 		cell.incomingText:SetText(amount > 0 and ("+" .. AbbreviateNumbers(amount * 40)) or "")
 	end
 	cell.absorb:SetMinMaxValues(0, 100)
-	local shield = (not dead and (sample or index % 5 == 2)) and (sample and 18 or 30) or 0
+	local shield = state and (not dead and state.shield or 0) or (not dead and (sample or index % 5 == 2)) and (sample and 18 or 30) or 0
 	cell.absorb:SetValue(shield)
 	-- Chiffre du bouclier (absorbText) : même procédé que les vraies cases, la barre de 0 à 1 le montre ou le cache
 	if cell.absorbSwitch then
@@ -178,7 +246,8 @@ local function Fill(cell, index, sample)
 	-- Un soigneur sur deux est à court de mana ; un bouclier dépasse la vie manquante
 	cell.lowMana:SetAlpha(1)
 	cell.lowMana:SetShown((tonumber(db.lowManaHealers) or 0) > 0 and role == "HEALER" and index % 10 == 2 and not dead)
-	cell.overAbsorb:SetAlpha((index % 5 == 2 and health >= 75) and 1 or 0)
+	local over = state and shield > 0 and health + shield > 100 or not state and index % 5 == 2 and health >= 75
+	cell.overAbsorb:SetAlpha(over and 1 or 0)
 
 	-- Marqueur de raid : seulement sur la case témoin (le faux groupe en serait couvert)
 	if sample and db.showMarker then SetRaidTargetIconTexture(cell.marker, 1) end
@@ -198,8 +267,8 @@ local function Fill(cell, index, sample)
 	cell:SetAlpha(((index % 10 == 9 and not sample) and db.rangeAlpha / 100 or 1) * dim)
 
 	-- Dissipation possible sur un joueur sur six
-	local kind = math.floor(index / 6) % #DISPEL_COLORS + 1
-	local toDispel = not dead and (sample or index % 6 == 3)
+	local kind = state and state.kind or math.floor(index / 6) % #DISPEL_COLORS + 1
+	local toDispel = not dead and (sample or (state and state.dispel) or (not state and index % 6 == 3)) and true or false
 	local dispel = db.showDispel and toDispel and DISPEL_COLORS[kind]
 	if dispel then
 		Z.ShowDispel(cell, true, dispel[1], dispel[2], dispel[3], 1)
@@ -213,7 +282,7 @@ local function Fill(cell, index, sample)
 		Z.ShowDispelType(cell, DISPEL_KINDS[kind])
 		if cell.dispelTypeIcon then Tip(cell.dispelTypeIcon, L["Type à dissiper"], true) end
 	end
-	local mine = not dead and (sample or index % 3 ~= 0) -- joueurs qui portent mes soins
+	local mine = not dead and (sample or (state and next(state.hots) ~= nil) or (not state and index % 3 ~= 0)) -- joueurs qui portent mes soins
 	local shown = 0
 	if db.showHots and mine then
 		-- case témoin : autant que le réglage, sorts repris en boucle (comme la case d'exemple du placement)
@@ -221,22 +290,31 @@ local function Fill(cell, index, sample)
 		local want = sample and Z.HotCount() or math.min(2, Z.HotCount(), #spells)
 		for n = 1, want do
 			local id = spells[(n - 1) % #spells + 1]
-			shown = shown + 1
-			if db.hotStyle == "BARS" then
-				local bar, color = Z.HotBar(cell, shown), Z.BAR_COLORS[shown] or Z.BAR_COLORS[1]
-				bar:SetStatusBarColor(color[1], color[2], color[3])
-				bar:SetMinMaxValues(0, 1)
-				bar:SetValue(shown == 1 and 0.8 or 0.4)
-				bar:Show()
-			else
-				local icon = Z.HotIcon(cell, shown)
-				Tip(icon, id)
-				icon.texture:SetTexture(C_Spell.GetSpellTexture(id))
-				icon.texture:SetDesaturated(false) -- la place a pu porter l'Âme affaiblie, assombrie
-				icon.texture:SetVertexColor(1, 1, 1)
-				icon.cooldown:Clear()
-				icon.count:SetText("")
-				icon:Show()
+			local hot = state and state.hots[n] -- mode test : le soin s'écoule, puis s'efface
+			if hot or not state then
+				shown = shown + 1
+				if db.hotStyle == "BARS" then
+					local bar, color = Z.HotBar(cell, shown), Z.BAR_COLORS[shown] or Z.BAR_COLORS[1]
+					bar:SetStatusBarColor(color[1], color[2], color[3])
+					bar:SetMinMaxValues(0, 1)
+					bar:SetValue(hot and hot.left / HOT_TIME or shown == 1 and 0.8 or 0.4)
+					bar:Show()
+				else
+					local icon = Z.HotIcon(cell, shown)
+					Tip(icon, id)
+					icon.texture:SetTexture(C_Spell.GetSpellTexture(id))
+					icon.texture:SetDesaturated(false) -- la place a pu porter l'Âme affaiblie, assombrie
+					icon.texture:SetVertexColor(1, 1, 1)
+					if hot then -- cercle et décompte dessinés par le jeu, selon les mêmes réglages que les vraies icônes
+						icon.cooldown:SetCooldown(hot.start, HOT_TIME)
+						icon.cooldown:SetDrawSwipe(db.hotSwipe)
+						icon.cooldown:SetHideCountdownNumbers(not db.hotCountdown)
+					else
+						icon.cooldown:Clear()
+					end
+					icon.count:SetText("")
+					icon:Show()
+				end
 			end
 		end
 	end
@@ -283,7 +361,8 @@ local function Fill(cell, index, sample)
 		end
 	end
 	-- Affaiblissements : sur la case témoin, autant à dissiper que le réglage le permet (deux au plus)
-	if db.showDebuffs and (sample or dispel or index % 7 == 5) and not dead then
+	local debuffed = sample or dispel or (state and state.debuff ~= nil) or (not state and index % 7 == 5)
+	if db.showDebuffs and debuffed and not dead then
 		-- case témoin : toute la rangée réglée, ceux à dissiper d'abord (comme la case d'exemple du placement)
 		for i = 1, sample and Z.DebuffSlots() or 1 do
 			local icon = Z.DebuffIcon(cell, i)
@@ -393,6 +472,7 @@ local function Layout()
 	local petRoom = (party and db.pets ~= "OFF") and gapToPets + petWidth or 0
 	local owners = {}
 	local pass = {} -- rangées d'icônes : un seul calcul pour toutes les fausses cases (Z.PassRows, comme Z:Refresh)
+	wipe(cellOf)
 	for place, cell in ipairs(cells) do
 		local shown = place <= size
 		cell:SetShown(shown)
@@ -408,6 +488,7 @@ local function Layout()
 			cell:SetPoint("TOPLEFT", container, "TOPLEFT", x, y)
 			cell.petRoom = petRoom -- le fond de groupe compte la colonne des familiers (Z.StylePanel)
 			Z.DrawFakeCell(cell, order[place], false, width, height, Z.PassRows(pass))
+			cellOf[order[place]] = cell
 			if petsShown and PET_CLASSES[CLASSES[(order[place] - 1) % #CLASSES + 1]] then owners[#owners + 1] = { cell, order[place] } end
 		end
 	end
@@ -479,9 +560,25 @@ function Z:RefreshPreview()
 	if Z.previewActive then Layout() end
 end
 
+-- Une seconde du faux groupe vivant, appelée par le contrôle de portée (Frames.lua) tant que le mode test est
+-- ouvert : seules les cases dont l'état a changé sont redessinées (Fill, rangées déjà calculées)
+function Z.PreviewTick()
+	if not (Z.previewActive and live) or InCombatLockdown() then return end
+	for index = 1, size do
+		local slot = (index - 1) % 5
+		if Live(live[index], slot) and cellOf[index] then Fill(cellOf[index], index, false) end
+	end
+end
+
+-- État vivant des faux joueurs (pour les tests)
+function Z:PreviewLive()
+	return live
+end
+
 local function Stop()
 	if not Z.previewActive then return end
 	Z.previewActive = false
+	live = nil
 	container:Hide()
 	Z:Refresh() -- réaffiche les vrais cadres (à la fin du combat si besoin)
 	if Z.PlaceStack then Z.PlaceStack() end -- la pile retourne sous les vrais cadres (C57)
@@ -543,6 +640,7 @@ function Z:TogglePreview(wanted)
 	container.label:SetText(Z.L["Mode test : faux groupe."])
 	container.banner:SetWidth(container.label:GetStringWidth() + 2)
 	container.banner:EnableMouse(Z.db.lockMode ~= "LOCKED")
+	if not live then NewLive() end -- (un changement de taille garde le faux groupe tel qu'il vit)
 	Z.previewActive = true
 	container:Show()
 	Z:Refresh() -- masque les vrais cadres et dessine les faux
