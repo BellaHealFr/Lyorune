@@ -1113,6 +1113,10 @@ step("tutoriel", function()
   for i = 1, #card.runes do card.next:Run("OnClick") end
   assert(Z.db.tutorialDone and not card:IsShown() and not Z.previewActive)
   Z:StartTutorial() card.next:Run("OnClick") card.back:Run("OnClick") card.close:Run("OnClick")
+  -- etape 40 : la carte « Soigner d'un clic » dit ou cliquer, sur la case encadree
+  Z:StartTutorial() card.next:Run("OnClick") card.next:Run("OnClick")
+  assert(card.body:GetText():find("n'importe où sur une case, comme celle encadrée ici", 1, true), "ou cliquer absent")
+  card.close:Run("OnClick")
   -- lot 13 : l'etape « Placer les cadres » libere les cadres, puis rend le verrou du joueur
   Z.db.lockMode = "LOCKED" Z:StartTutorial()
   for i = 1, 4 do card.next:Run("OnClick") end
@@ -1579,6 +1583,7 @@ step("anglais : visite guidee, nouveautes, messages", function()
     assert(card.title:GetText() == titles[i], "titre " .. i .. " : " .. card.title:GetText())
     local body = card.body:GetText()
     assert(i == 3 or not body:find("[\195][\160-\191]"), "etape " .. i .. " encore en francais : " .. body:sub(1, 60))
+    assert(i ~= 3 or body:find("Click anywhere on a cell, like the framed one here", 1, true), "ou cliquer non traduit")
     assert(card.next.label:GetText() == (i == #titles and "Finish" or "Next"), card.next.label:GetText())
     card.next:Run("OnClick")
   end
