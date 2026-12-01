@@ -112,7 +112,6 @@ local function InGroup(sender)
 	return GroupKeys()[Key(sender)] ~= nil
 end
 
-
 -- Ma clé : mon nom et mon royaume ne changent pas pendant la session, elle est gardée une fois connue
 local myKey
 local function MyKey()
@@ -435,8 +434,10 @@ local function OnConfig(id, index, total, chunk, sender, now)
 	-- Fenêtre déjà ouverte : rien ne la remplace. Inconnu, ou proposition trop rapprochée : ignoré.
 	if (prompt and prompt:IsShown()) or (lastOffer[sender] and now - lastOffer[sender] < PER_SENDER) or not Known(sender) then return end
 	local transfer = incoming[sender]
-	if not transfer or transfer.id ~= id then
-		transfer = { id = id, parts = {}, count = 0, started = now }
+	-- (même envoi annoncé avec un autre nombre de morceaux : on repart de zéro, sinon une configuration trouée
+	-- pouvait être proposée)
+	if not transfer or transfer.id ~= id or transfer.total ~= total then
+		transfer = { id = id, total = total, parts = {}, count = 0, started = now }
 		incoming[sender] = transfer
 	end
 	if not transfer.parts[index] then
