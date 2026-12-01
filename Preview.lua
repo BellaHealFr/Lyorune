@@ -273,7 +273,8 @@ local function Around(s, index)
 	if not s.healAbsorb and math.random() < 0.004 then s.healAbsorb, changed = math.random(8, 20), true end
 	-- les autres soigneurs dépensent leur mana, boivent quand ils n'en ont plus, puis repartent
 	if s.mana then
-		local before, drank, low = s.mana, s.drink, s.mana <= (tonumber(Z.db.lowManaHealers) or 0)
+		local limit = tonumber(Z.db.lowManaHealers) or 0
+		local before, drank, low = s.mana, s.drink, s.mana <= limit
 		if s.drink then
 			s.mana = math.min(100, s.mana + 4)
 			if s.mana >= 100 then s.drink = nil end
@@ -283,7 +284,7 @@ local function Around(s, index)
 		end
 		-- redessin quand la barre (montrée), la mana basse ou la boisson changent ; barre cachée : seulement aux seuils
 		if s.mana ~= before and (Z.db.manaBars ~= "OFF" or drank ~= s.drink
-			or low ~= (s.mana <= (tonumber(Z.db.lowManaHealers) or 0))) then changed = true end
+			or low ~= (s.mana <= limit)) then changed = true end
 	end
 	return changed
 end
@@ -1148,10 +1149,15 @@ local function Land(index, spellID)
 			for _, corner in pairs(Z.MyCorners()) do
 				if corner == name then s.corners[name] = { start = now, duration = duration or CORNER_TIME } end
 			end
-			if lockoutAfter()[name] then s.lockout = now end -- Âme affaiblie, Longanimité (Z.lockoutAfter)
+			if lockoutAfter()[name] then -- Âme affaiblie, Longanimité (Z.lockoutAfter)
+				s.lockout = now
+				-- Bouclier divin, Protection divine : aucun soin (sans montant, ils seraient pris pour un soin direct)
+				if kind == "heal" then return Redraw(index) end
+			end
 		end
 		if kind == "buff" then
-			Redraw(index) -- (le coin, même si le buff ne manquait pas)
+			-- (le coin, même si le buff ne manquait pas ; sinon PreviewBuffed redessine)
+			if not s.buffs[place] then Redraw(index) end
 			if Z.PreviewBuffed then Z.PreviewBuffed({ fake = index, check = place }, name) end
 			return
 		end
