@@ -541,8 +541,11 @@ step("mode test vivant : le faux groupe vit une fois par seconde", function()
   assert(live and live[7].health == 0 and live[1].health == 100, "etat de depart")
   local cells = Z:PreviewCells(10)
   local function cellOf(index)
-    for _, c in ipairs(cells) do if c:IsShown() and c.name:GetText() == Z.L["Joueur"] .. " " .. index then return c end end
+    for _, c in ipairs(cells) do if c:IsShown() and c.zIndex == index then return c end end
   end
+  -- des pseudos connus, et le mien a la place 2 (soigneur)
+  assert(cellOf(1).name:GetText() == "Kungen" and cellOf(7).name:GetText() == "Leeroy", "pseudos du faux groupe")
+  assert(cellOf(2).name:GetText() == UnitName("player"), "mon pseudo dans le faux groupe")
   local random = math.random
   -- des degats a chaque seconde (math.random force), sans autre soin ni nouvel affaiblissement
   math.random = function(a, b) if a then return a end return 0.1 end
@@ -2381,7 +2384,9 @@ step("etape 12 : mode performance, mesure des performances", function()
   Z:TogglePreview(10)
   Z:Measure()
   local first = Z:PreviewCells(1)[1]
-  assert(first.name:GetText():match("^Joueur %d+$"), "mode test abime : " .. tostring(first.name:GetText()))
+  local known = { Kungen = true, Tigole = true, Kalgan = true, Athene = true, Pikaboo = true, Leeroy = true, Venruki = true,
+    Ghostcrawler = true, Swifty = true, Watcher = true, [UnitName("player")] = true }
+  assert(known[first.name:GetText()], "mode test abime : " .. tostring(first.name:GetText()))
   Z:TogglePreview()
   -- fenetre, commande, resume dans le chat, trace limitee
   SlashCmdList.LYORUNE("mesure")
@@ -10925,7 +10930,7 @@ step("C26 : familiers en colonne a part, en face de leur maitre, plus petits ; c
   Z:TogglePreview(5)
   Z:TogglePreview(10)
   fake = Z:PreviewPets()[4]
-  assert(fake:IsShown() and fake.name:GetText() == "Joueur 4" and fake._points.TOPLEFT, "en raid : colonne, nom du maitre")
+  assert(fake:IsShown() and fake.name:GetText() == "Kalgan" and fake._points.TOPLEFT, "en raid : colonne, nom du maitre")
   assert(Z:PreviewPets()[9]:IsShown(), "le demoniste aussi")
   Z.db.pets = "PARTY" Z:RefreshPreview()
   assert(not fake:IsShown(), "familiers du raid coupes : rien en raid")
