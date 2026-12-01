@@ -6,6 +6,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.61.0] - 2026-12-02
+
+### Improved
+
+- Guided tour: the frames card shows where to click on the highlighted frame.
+- Guided tour: the "Placing the frames" card tells where to hide the game's frames ("Hide Groups" eye in raids, Edit Mode in parties).
+
 ## [1.60.2] - 2026-12-01
 
 ### Improved
@@ -1195,6 +1202,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.61.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.2...v1.61.0
 [1.60.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.1...v1.60.2
 [1.60.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.0...v1.60.1
 [1.60.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.5...v1.60.0

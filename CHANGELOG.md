@@ -6,6 +6,13 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.61.0] - 2026-12-02
+
+### Amélioré
+
+- Visite guidée : la carte des cases montre où cliquer sur la case encadrée.
+- Visite guidée : la carte « Placer les cadres » dit où masquer les cadres du jeu (œil « Masquer les groupes » en raid, mode Édition en groupe).
+
 ## [1.60.2] - 2026-12-01
 
 ### Amélioré
@@ -1195,6 +1202,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.61.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.2...v1.61.0
 [1.60.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.1...v1.60.2
 [1.60.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.0...v1.60.1
 [1.60.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.5...v1.60.0
