@@ -14193,6 +14193,27 @@ step("audit lot 11 : bornes du placement et mesures de l'editeur sans calcul en 
   assert(ok, err)
 end)
 
+step("C57 : pile sous le faux groupe en mode test, pas sur le Joueur 1", function()
+  local ok, err = pcall(function()
+    Z:TogglePreview(10)
+    assert(Z.previewActive, "mode test ouvert")
+    local cell = Z:PreviewCells(10)[1]
+    cell.GetLeft = function() return 100 end cell.GetRight = function() return 200 end
+    cell.GetTop = function() return 500 end cell.GetBottom = function() return 400 end
+    cell.GetEffectiveScale = function() return 1 end
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:SetSize(40, 20)
+    Z.PlaceUnderCells(frame)
+    assert(frame.where == "BELOW", "pile posee " .. tostring(frame.where) .. " au lieu de sous le faux groupe")
+    assert(Z.CellsWidth(frame) == 100, "largeur du faux groupe")
+    assert(type(Z.PlaceStack) == "function", "pile replacee par le mode test")
+    Z.PlaceStack()
+    cell.GetLeft, cell.GetRight, cell.GetTop, cell.GetBottom, cell.GetEffectiveScale = nil, nil, nil, nil, nil
+  end)
+  if Z.previewActive then Z:TogglePreview() end
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,

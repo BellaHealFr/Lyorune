@@ -466,6 +466,7 @@ local function Layout()
 	end
 	container:SetAlpha(db.frameAlpha / 100)
 	container:SetScale(db.scale / 100) -- même échelle générale que les vrais cadres
+	if Z.PlaceStack then Z.PlaceStack() end -- bandeau des buffs et « Mes recharges » sous le faux groupe (C57)
 end
 
 function Z:RefreshPreview()
@@ -477,6 +478,7 @@ local function Stop()
 	Z.previewActive = false
 	container:Hide()
 	Z:Refresh() -- réaffiche les vrais cadres (à la fin du combat si besoin)
+	if Z.PlaceStack then Z.PlaceStack() end -- la pile retourne sous les vrais cadres (C57)
 end
 
 function Z:PreviewSize()
