@@ -730,7 +730,8 @@ step("mode test vivant : buffs manquants du faux groupe poses d'un clic", functi
     if row.count and row.group == 2 and row.check == robust then group2 = row end
     if not row.count and row.check == robust then assert(row.fake and row.unit == "player", "ligne d'un faux joueur") end
   end
-  assert(group2 and group2.count == 4 and group2.spell == robust.groupSpell, "ligne Groupe 2")
+  -- (le mort et le deconnecte n'en sont pas)
+  assert(group2 and group2.count == 3 and group2.spell == robust.groupSpell, "ligne Groupe 2")
   -- un clic sur le bandeau : le vrai buff part sur moi, le faux joueur ne le manque plus
   Z:UpdateBuffPanel()
   local tile = LyoruneBuffsTile1
@@ -745,7 +746,7 @@ step("mode test vivant : buffs manquants du faux groupe poses d'un clic", functi
   end
   -- version de groupe : tout le groupe 2 l'a
   Z.PreviewBuffed(group2, robust.groupSpell)
-  for i = 6, 10 do assert(not live[i].buffs[robust], "groupe 2 buffe : " .. i) end
+  for i = 6, 10 do assert(i == 9 or not live[i].buffs[robust], "groupe 2 buffe : " .. i) end -- (9 : deconnecte)
   -- clic droit sur la ligne d'un joueur (version de groupe) : tout son groupe
   live[3].buffs[robust], live[4].buffs[robust] = true, true
   Z.PreviewBuffed({ fake = 3, check = robust }, robust.groupSpell)
@@ -774,7 +775,8 @@ step("mode test vivant : ma vraie mana sur ma case du faux groupe", function()
     if c:IsShown() and c.zIndex == 2 then mine = c elseif c:IsShown() and c.zIndex == 5 then other = c end
   end
   assert(mine.power:GetValue() == UnitPower("player", 0), "ma case : ma vraie mana")
-  assert(mine.powerText:GetText() == "60%" and mine.powerText:IsShown(), "ma case : pourcentage du jeu")
+  assert(mine.powerText:GetText() == "60%" and mine.powerText:IsShown(), "ma case : pourcentage du jeu : "
+    .. tostring(mine.powerText:GetText()) .. " " .. tostring(mine.powerText:IsShown()))
   assert(other.power:GetValue() == 65 and other.powerText:GetText() == "65%", "un autre : mana d'exemple")
   Z.db.manaPercent = false Z:RefreshPreview()
   assert(not other.powerText:IsShown(), "pourcentage eteint")
@@ -784,6 +786,60 @@ step("mode test vivant : ma vraie mana sur ma case du faux groupe", function()
   MANA = 1000
   Z:TogglePreview()
   Z.db.manaBars, Z.db.manaPercent, Z.class = old.bars, old.percent, old.class
+end)
+
+step("mode test vivant : groupe plus vivant (portee, menace, defensifs, absorption, deconnecte, mana)", function()
+  local old = { threat = Z.db.threatShow, low = Z.db.lowManaHealers, drink = Z.db.drinkHealers, bars = Z.db.manaBars,
+    def = Z.db.showDefensives, far = Z.db.farHint, center = Z.db.showCenter, random = math.random }
+  Z.db.threatShow, Z.db.lowManaHealers, Z.db.drinkHealers, Z.db.manaBars = "BOTH", 20, true, "HEALERS"
+  Z.db.showDefensives, Z.db.farHint, Z.db.showCenter = true, true, true
+  Z:TogglePreview(10)
+  local live = Z:PreviewLive()
+  local function cellOf(index)
+    for _, c in ipairs(Z:PreviewCells(10)) do if c:IsShown() and c.zIndex == index then return c end end
+  end
+  -- menace : le tank tient le monstre (barre et bordure), un DPS non
+  assert(cellOf(1).threatBar:IsShown() and cellOf(1).threat:IsShown(), "menace du tank")
+  assert(not cellOf(3).threatBar:IsShown(), "menace sur un DPS")
+  -- deconnecte : grise, « Deco », jamais dans le panneau des buffs, il revient
+  assert(live[9].offline and cellOf(9).text:GetText() == Z.L["Déco"], "deconnecte")
+  for _, e in ipairs(Z.PreviewMissing()) do assert(e.fake ~= 9, "deconnecte dans le panneau") end
+  live[9].offline = 1 Z.PreviewTick()
+  assert(not live[9].offline and cellOf(9).text:GetText() ~= Z.L["Déco"], "reconnecte")
+  -- portee en trois paliers : hors de portee, tres loin (empreintes au centre), revenu
+  live[4].range, live[4].rangeFor = 1, 5 Z:RefreshPreview()
+  assert(math.abs(cellOf(4):GetAlpha() - Z.db.rangeAlpha / 100) < 0.01, "hors de portee : " .. cellOf(4):GetAlpha())
+  live[4].range = 2 Z:RefreshPreview()
+  assert(cellOf(4):GetAlpha() < Z.db.rangeAlpha / 100 and cellOf(4).center:IsShown(), "tres loin")
+  live[4].rangeFor = 1
+  math.random = function(a, b) if a then return b end return 0.99 end -- (aucun evenement au hasard)
+  Z.PreviewTick()
+  assert(not live[4].range and cellOf(4):GetAlpha() == 1 and not cellOf(4).center:IsShown(), "revenu a portee")
+  -- gros defensif qui vient et s'en va
+  live[5].defensive = 1 Z:RefreshPreview()
+  assert(cellOf(5).defensives and cellOf(5).defensives[1]:IsShown(), "defensif")
+  Z.PreviewTick()
+  assert(not live[5].defensive and not cellOf(5).defensives[1]:IsShown(), "defensif fini")
+  -- absorption de soins : mangee par les soins avant la vie
+  live[3].health, live[3].healAbsorb, live[3].others = 50, 10, 15
+  Z.PreviewTick()
+  assert(not live[3].healAbsorb and live[3].health == 55, "absorption mangee d'abord : " .. live[3].health)
+  -- jusqu'a trois affaiblissements
+  live[8].debuff, live[8].debuffs, live[8].dispel = 9, 3, false Z:RefreshPreview()
+  local shown = 0
+  for _, icon in ipairs(cellOf(8).debuffs or {}) do if icon:IsShown() then shown = shown + 1 end end
+  assert(shown == math.min(3, Z.DebuffSlots()), "trois affaiblissements : " .. shown)
+  -- l'autre soigneur du groupe 2 (place 7, releve pour l'essai) : mana basse, il boit, puis repart
+  live[7].health, live[7].mana, live[7].drink = 80, 15, nil Z:RefreshPreview()
+  assert(cellOf(7).lowMana:IsShown(), "mana basse sous le seuil")
+  live[7].mana = 10 Z.PreviewTick()
+  assert(live[7].drink and cellOf(7).drinkIcon and cellOf(7).drinkIcon:IsShown(), "il boit")
+  for _ = 1, 30 do Z.PreviewTick() end
+  assert(not live[7].drink and live[7].mana > 80 and not cellOf(7).lowMana:IsShown(), "il a fini de boire")
+  math.random = old.random
+  Z:TogglePreview()
+  Z.db.threatShow, Z.db.lowManaHealers, Z.db.drinkHealers, Z.db.manaBars = old.threat, old.low, old.drink, old.bars
+  Z.db.showDefensives, Z.db.farHint, Z.db.showCenter = old.def, old.far, old.center
 end)
 
 step("mode test vivant : une invocation proposee puis acceptee", function()

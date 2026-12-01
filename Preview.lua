@@ -214,11 +214,75 @@ local function NewLive()
 			end
 		end
 		s.lockout = (alive and i % 5 == 2) and now - i % 10 or nil
+		s.threat = (alive and (i - 1) % 5 == 0) and 3 or nil -- les tanks tiennent les monstres
+		s.debuffs = s.debuff and (i % 3 + 1) or nil
+		if i ~= 2 and (i - 1) % 5 == 1 then s.mana = i % 10 == 2 and 15 or 60 + i % 40 end -- les autres soigneurs
+		if i == 9 then s.offline, s.debuff, s.dispel, s.debuffs = 25, nil, nil, nil end -- un déconnecté, qui revient
 		live[i] = s
 	end
 end
 
 -- Une seconde de vie du faux groupe. Renvoie true quand l'état du faux joueur a changé.
+-- Un soin reçu par le faux joueur s : l'absorption de soins le mange d'abord (comme en vrai), le reste remonte la vie
+-- (jamais au-delà du maximum). Rend la part qui a soigné.
+local function Heal(s, amount)
+	local eaten = math.min(s.healAbsorb or 0, amount)
+	if eaten > 0 then s.healAbsorb = s.healAbsorb - eaten > 0.5 and s.healAbsorb - eaten or nil end
+	local healed = math.max(0, math.min(amount - eaten, 100 - s.health))
+	s.health = s.health + healed
+	return healed
+end
+
+-- Un compte à rebours d'une seconde sur s[key] : nil quand il arrive au bout. Vrai quand il change.
+local function Count(s, key)
+	if not s[key] then return false end
+	s[key] = s[key] > 1 and s[key] - 1 or nil
+	return true
+end
+
+-- La vie autour du faux joueur (lot 2g) : déconnexion, portée en trois paliers, menace, gros défensif, absorption de
+-- soins, mana des autres soigneurs et leur boisson. Vrai quand la case change.
+local function Around(s, index)
+	local slot, changed = (index - 1) % 5, false
+	if index ~= 2 then
+		-- portée : un joueur s'éloigne de temps en temps (hors de portée, ou très loin), puis revient
+		if s.range then
+			s.rangeFor = s.rangeFor - 1
+			if s.rangeFor <= 0 then s.range, s.rangeFor = nil, nil end
+			changed = changed or not s.range
+		elseif math.random() < 0.01 then
+			s.range, s.rangeFor, changed = math.random() < 0.3 and 2 or 1, math.random(4, 10), true
+		end
+		-- menace : le tank tient les monstres (rouge), il en perd parfois un (orange) ; un autre en attire un, un instant
+		if s.threatFor then
+			changed = Count(s, "threatFor") or changed
+			if not s.threatFor then s.threat = slot == 0 and 3 or nil end
+		elseif math.random() < (slot == 0 and 0.03 or 0.006) then
+			s.threat, s.threatFor, changed = slot == 0 and 2 or math.random(1, 3), math.random(2, 5), true
+		end
+	end
+	-- gros défensif : le tank plus souvent, quelques secondes
+	if s.defensive then
+		changed = Count(s, "defensive") or changed
+	elseif math.random() < (slot == 0 and 0.02 or 0.004) then
+		s.defensive, changed = math.random(8, 12), true
+	end
+	-- absorption de soins (un boss) : il faut la soigner avant que la vie remonte
+	if not s.healAbsorb and math.random() < 0.004 then s.healAbsorb, changed = math.random(8, 20), true end
+	-- les autres soigneurs dépensent leur mana, boivent quand ils n'en ont plus, puis repartent
+	if s.mana then
+		if s.drink then
+			s.mana = math.min(100, s.mana + 4)
+			if s.mana >= 100 then s.drink = nil end
+		else
+			s.mana = math.max(0, s.mana - math.random(0, 3) * 0.5)
+			if s.mana <= 10 then s.drink = true end
+		end
+		changed = true
+	end
+	return changed
+end
+
 -- Résurrection reçue, coche verte, invocation : ce qui se passe au centre de la case. Vrai quand la case change,
 -- puis vrai s'il vient de se relever.
 local function Center(s, index, now)
@@ -244,13 +308,16 @@ local function Center(s, index, now)
 end
 
 local function Live(s, index)
+	if s.offline then return Count(s, "offline") and not s.offline end -- déconnecté : il revient au bout d'un moment
 	local centered, revived = Center(s, index, GetTime())
 	if s.health <= 0 or revived then return centered end -- le mort attend qu'on le relève (relevé : rien d'autre)
+	centered = Around(s, index) or centered
 	local slot = (index - 1) % 5
 	local before = s.health
 	local changed = false
 	if s.others > 0 then -- le soin d'un autre soigneur arrive
-		s.health, s.others, changed = s.health + s.others, 0, true
+		Heal(s, s.others)
+		s.others, changed = 0, true
 	end
 	-- mes soins sur la durée : chaque coup tombé rend sa part du vrai montant ; fini, il s'efface
 	local now, bars = GetTime(), Z.db.hotStyle == "BARS"
@@ -259,7 +326,8 @@ local function Live(s, index)
 		if hot.id and hot.total > 0 and now - hot.start < 2 then hot.total = HotShare(index, Z.HotPlan(hot.id)) end
 		local due = math.min(hot.ticks, math.floor((now - hot.start) / hot.every))
 		if due > hot.done then
-			s.health, hot.done, changed = s.health + (due - hot.done) * hot.total / hot.ticks, due, true
+			Heal(s, (due - hot.done) * hot.total / hot.ticks)
+			hot.done, changed = due, true
 		end
 		local ends = hot.start + hot.duration
 		if now >= ends then s.hots[place], changed = nil, true end
@@ -274,7 +342,7 @@ local function Live(s, index)
 		s.shield, damage, changed = s.shield - absorbed, damage - absorbed, true
 		s.health = math.max(5, s.health - damage)
 		for place, hot in pairs(s.hots) do
-			if hot.wait and damage > 0 then s.health, s.hots[place] = s.health + hot.wait, nil end
+			if hot.wait and damage > 0 then Heal(s, hot.wait) s.hots[place] = nil end
 		end
 	end
 	if s.debuff then
@@ -282,6 +350,7 @@ local function Live(s, index)
 		if s.debuff <= 0 then s.debuff, s.dispel = nil, nil end
 	elseif math.random() < 0.02 then
 		s.debuff, s.kind, s.dispel, changed = math.random(8, 15), math.random(#DISPEL_COLORS), math.random() < 0.6, true
+		s.debuffs = math.random(1, 3) -- jusqu'à trois à la fois
 	end
 	-- contrôle subi (métamorphose) : quelques secondes, de temps en temps, jamais sur le tank
 	if s.control then
@@ -359,7 +428,8 @@ local function Fill(cell, index, sample)
 	local state = not sample and not cell.isPet and live and live[index]
 	tipOff = cell.zClick ~= nil
 	local health = state and state.health or cell.fakeHealth or HEALTH[(index - 1) % #HEALTH + 1] -- (faux familier : en pleine forme)
-	local dead = health <= 0
+	local offline = state and state.offline
+	local dead = health <= 0 or offline -- (déconnecté : grisé comme un mort, « Déco »)
 	local per = (state and MaxOf(index) or FAKE_MAX) / 100 -- points de vie d'un %
 	local function Points(percent) return AbbreviateNumbers(math.floor(percent * per + 0.5)) end
 
@@ -369,7 +439,7 @@ local function Fill(cell, index, sample)
 	if dead then
 		cell.hp:SetStatusBarColor(0.25, 0.25, 0.28)
 		cell.name:SetTextColor(0.65, 0.65, 0.68)
-		cell.text:SetText(L["Mort"])
+		cell.text:SetText(offline and L["Déco"] or L["Mort"])
 		cell.text:SetTextColor(0.95, 0.35, 0.35)
 	else
 		local br, bg, bb = r, g, b -- couleur de la barre : classe, ou vie restante
@@ -437,7 +507,7 @@ local function Fill(cell, index, sample)
 	end
 	-- Absorption de soins : bornes données, sinon le jeu dessine la barre pleine et teinte toute la case en rouge
 	cell.healAbsorb:SetMinMaxValues(0, 100)
-	cell.healAbsorb:SetValue(0)
+	cell.healAbsorb:SetValue(state and not dead and state.healAbsorb or 0)
 	-- Mes soins sur la durée sur la barre (hotPrediction), part perdue, gaspillage et voile de mon incantation :
 	-- en mode test, comme sur une vraie case ; ailleurs vides (rien ne reste de la mesure des performances)
 	local now = GetTime()
@@ -491,24 +561,37 @@ local function Fill(cell, index, sample)
 	end
 	cell.power:SetStatusBarColor(Z.PowerColor(cell.powerType, cell.powerToken))
 	cell.power:SetMinMaxValues(0, 100)
-	cell.power:SetValue(65)
+	local level = state and state.mana or 65 -- (les autres soigneurs du faux groupe dépensent la leur)
+	cell.power:SetValue(level)
 	if cell.powerText then -- pourcentage écrit dans la barre (réglage manaPercent), comme sur les vraies cases
-		cell.powerText:SetText("65%")
+		cell.powerText:SetText(math.floor(level + 0.5) .. "%")
 		cell.powerText:SetShown(db.manaPercent and mana and true or false)
 	end
 	if state and index == 2 then MyPower(cell) end -- ma vraie mana sur ma case
 	-- Un soigneur sur deux est à court de mana ; un bouclier dépasse la vie manquante
 	cell.lowMana:SetAlpha(1)
 	-- (jamais ma case du faux groupe : ma vraie mana n'y est pas, je ne bois pas)
-	local thirsty = role == "HEALER" and index % 10 == 2 and (sample or index ~= 2) and not dead
-	cell.lowMana:SetShown((tonumber(db.lowManaHealers) or 0) > 0 and thirsty)
+	-- mode test : sous le seuil du réglage, comme en vrai ; il boit quand il n'a plus rien
+	local threshold = tonumber(db.lowManaHealers) or 0
+	local thirsty, drinking
+	if state then
+		thirsty = not dead and state.mana ~= nil and state.mana <= threshold
+		drinking = not dead and state.drink
+	else
+		thirsty = role == "HEALER" and index % 10 == 2 and (sample or index ~= 2) and not dead
+		drinking = thirsty
+	end
+	cell.lowMana:SetShown(threshold > 0 and thirsty or false)
 	local over = state and shield > 0 and health + shield > 100 or not state and index % 5 == 2 and health >= 75
 	cell.overAbsorb:SetAlpha(over and 1 or 0)
 
 	-- Marqueur de raid : seulement sur la case témoin (le faux groupe en serait couvert)
 	if sample and db.showMarker then SetRaidTargetIconTexture(cell.marker, 1) end
 	cell.marker:SetShown(sample and db.showMarker and true or false)
-	cell.threat:SetShown((db.threatShow == "BORDER" or db.threatShow == "BOTH") and (sample or slot == 0) and not dead)
+	-- menace : barre et bordure, comme sur les vraies cases (mode test : elle va et vient)
+	local threat
+	if state then threat = state.threat elseif sample or slot == 0 then threat = 3 end
+	Z.PaintThreat(cell, not dead and threat or nil)
 	local low = db.lowHealth and not dead and not cell.isPet and health <= db.lowHealthAt
 	cell.low.fill:SetAlpha(low and 1 or 0) -- liseré fixe ; montré ici même hors combat, pour le voir (C32)
 	cell.selected:SetAlpha((index == 2 and not sample) and 1 or 0)
@@ -520,7 +603,11 @@ local function Fill(cell, index, sample)
 	local mine = sample or (useGroups and groups[math.floor((index - 1) / 5) + 1]) or (next(players) ~= nil and index == 1)
 	cell.assign:SetShown((db.assignMark and active and mine) and true or false)
 	local dim = (db.assignFade and active and not mine) and Z.ASSIGN_DIM or 1
-	cell:SetAlpha(((index % 10 == 9 and not sample) and db.rangeAlpha / 100 or 1) * dim)
+	-- portée en trois paliers (mode test : un joueur s'éloigne puis revient) : à portée, hors de portée, très loin
+	local away = db.rangeAlpha / 100
+	local range = state and (state.range == 2 and math.max(0.1, away * 0.5) or state.range == 1 and away or 1)
+		or ((index % 10 == 9 and not sample) and away or 1)
+	cell:SetAlpha(range * dim)
 
 	-- Dissipation possible sur un joueur sur six
 	local kind = state and state.kind or math.floor(index / 6) % #DISPEL_COLORS + 1
@@ -607,7 +694,7 @@ local function Fill(cell, index, sample)
 		end
 	end
 	-- Boisson sur le soigneur à court de mana (comme en vrai : sur les soigneurs seulement ; jamais moi)
-	if db.drinkHealers and thirsty then
+	if db.drinkHealers and drinking then
 		local icon = Z.DrinkIcon(cell)
 		Tip(icon, L["Boisson"])
 		icon.texture:SetTexture("Interface\\Icons\\INV_Drink_18")
@@ -632,12 +719,12 @@ local function Fill(cell, index, sample)
 	local debuffed = sample or dispel or (state and state.debuff ~= nil) or (not state and index % 7 == 5)
 	if db.showDebuffs and debuffed and not dead then
 		-- case témoin : toute la rangée réglée, ceux à dissiper d'abord (comme la case d'exemple du placement)
-		for i = 1, sample and Z.DebuffSlots() or 1 do
+		for i = 1, sample and Z.DebuffSlots() or math.min(Z.DebuffSlots(), state and state.debuffs or 1) do
 			local icon = Z.DebuffIcon(cell, i)
 			Tip(icon, L["Affaiblissement"], true)
 			icon.texture:SetTexture(DEBUFF_TEXTURES[(i - 1) % #DEBUFF_TEXTURES + 1])
 			-- liseré à la couleur du type quand ils sont à dissiper, noir sinon
-			local edge = (dispel and (not sample or i <= Z.DispelCount())) and dispel or BLACK
+			local edge = (dispel and ((not sample and not state) or i <= Z.DispelCount())) and dispel or BLACK
 			icon.border:SetColor(edge[1], edge[2], edge[3], 1)
 			icon.cooldown:Clear()
 			icon.count:SetText("")
@@ -654,7 +741,7 @@ local function Fill(cell, index, sample)
 		icon.count:SetText("")
 		icon:Show()
 	end
-	if db.showDefensives and not dead and (sample or index % 8 == 4) then
+	if db.showDefensives and not dead and (sample or (state and state.defensive) or (not state and index % 8 == 4)) then
 		for i = 1, sample and Z.DEFENSIVE_COUNT or 1 do
 			Sample(Z.DefensiveIcon(cell, i), DEFENSIVE_TEXTURES[(i - 1) % #DEFENSIVE_TEXTURES + 1], L["Gros défensif"])
 		end
@@ -685,6 +772,7 @@ local function Fill(cell, index, sample)
 		elseif state.offer then Z.FakeCenter(cell, "rez", state.offer + RES_WAIT, RES_WAIT)
 		elseif summon and summon.accepted then Z.FakeCenter(cell, "summoned")
 		elseif summon then Z.FakeCenter(cell, "summon", summon.at + SUMMON_WAIT, SUMMON_WAIT)
+		elseif state.range == 2 then Z.FakeCenter(cell, "far") -- très loin : empreintes (réglage farHint)
 		else Z.FakeCenter(cell, nil) end
 	end
 	if state and db.missingBuffs and not dead then -- mes buffs à reposer sur ce faux joueur, comme en vrai
@@ -888,7 +976,7 @@ function Z.PreviewMissing()
 	if not live then return list end
 	for index = 1, size do
 		local s = live[index]
-		if s.health > 0 then
+		if s.health > 0 and not s.offline then
 			for _, check in ipairs(Z.buffChecks or NONE) do
 				if s.buffs[check] then
 					list[#list + 1] = { unit = "player", fake = index, check = check, spell = check.spell,
@@ -1031,7 +1119,7 @@ end
 local landed -- { index, at } : la fausse case du dernier sort réussi (une canalisation commence juste après)
 local function Land(index, spellID)
 	local s = live and live[index]
-	if not s then return end
+	if not s or s.offline then return end -- (un déconnecté ne reçoit rien)
 	local kind, place, duration = KindOf(spellID)
 	local now = GetTime()
 	landed = { index = index, at = now }
@@ -1070,8 +1158,7 @@ local function Land(index, spellID)
 		elseif kind == "heal" or kind == "after" then
 			-- le soin entier, même en trop : la vie s'arrête au maximum
 			local amount = predicted > 0 and predicted or Estimate(index, spellID)
-			local healed = math.min(amount, 100 - s.health)
-			s.health = s.health + healed
+			local healed = Heal(s, amount)
 			Redraw(index)
 			return Flash(index, healed)
 		end
@@ -1128,7 +1215,7 @@ local function OnCastEvent(event, unit, a, b)
 	local s = live[index]
 	if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
 		local kind = KindOf(spellID)
-		if s and s.health > 0 and (kind == "heal" or kind == "after") then -- soin en route le temps de l'incantation
+		if s and s.health > 0 and not s.offline and (kind == "heal" or kind == "after") then -- soin en route le temps de l'incantation
 			casting = { index = index, guid = guid }
 			s.mine = Estimate(index, spellID)
 			s.veil = Veil(index)
