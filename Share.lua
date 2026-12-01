@@ -134,8 +134,11 @@ local function Validate(key, kind, raw)
 			return math.min(limit[2], limit[1] + math.floor((number - limit[1]) / step + 0.5) * step)
 		end
 		-- un nombre choisi dans une liste (seuils de mana) : seulement l'un de ses choix
-		for _, choice in ipairs(number and Z.choices[key] or {}) do
-			if choice[1] == number then return number end
+		local list = number and Z.choices[key]
+		if list then
+			for _, choice in ipairs(list) do
+				if choice[1] == number then return number end
+			end
 		end
 	elseif kind == "s" then
 		if Z.choices[key] then
