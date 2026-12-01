@@ -908,10 +908,10 @@ step("entre joueurs : version et envoi de configuration", function()
   NOW = opened + 70 Receive("Jaina-MonRoyaume")
   assert(LyoruneConfigPrompt:IsShown(), "proposition refusee apres une minute")
   LyoruneConfigPrompt.refuse:Run("OnClick") assert(Z.db.width == 86)
-  -- membre de la guilde accepté ; un envoi incomplet est oublié après 30 secondes
+  -- membre de la guilde accepté ; un envoi incomplet est oublié après 60 secondes
   GUILD_LIST.Anduin = true
   NOW = 2000 Receive("Anduin-MonRoyaume", first + 1)
-  NOW = 2040 Receive("Anduin-MonRoyaume", first, first)
+  NOW = 2070 Receive("Anduin-MonRoyaume", first, first)
   assert(not LyoruneConfigPrompt:IsShown(), "envoi incomplet garde trop longtemps")
   GROUP_NAMES.party2, GUILD_LIST.Anduin, FRIEND_LIST.Thrall = nil, nil, nil
   Z.db.acceptConfigs = false Z.db.width = 86
@@ -7035,10 +7035,17 @@ step("etape 25, lot 2 : repartition du chef (droits, reception, envoi, blocage, 
     sent, message = Z:AssignSend({ ["Soin-MonRoyaume"] = part })
     assert(not sent and message:find("combat de boss", 1, true), "blocage du jeu : " .. tostring(message))
     C_ChatInfo.InChatMessagingLockdown = lockdown
+    -- freiné : gardé en file, il part dès que le jeu le permet
+    local after, later = C_Timer.After, nil
+    C_Timer.After = function(_, f) later = f end
     C_ChatInfo.SendAddonMessage = function() return 3 end
     sent = Z:AssignSend({ ["Soin-MonRoyaume"] = part })
-    assert(not sent, "envoi freine pris pour reussi")
+    assert(sent and later, "envoi freine refuse au lieu d'attendre")
     C_ChatInfo.SendAddonMessage = send
+    C_Timer.After = after
+    first = #ADDON_SENT + 1
+    later()
+    assert(ADDON_SENT[first] and ADDON_SENT[first].text:match("^A:%d+:1:1:"), "envoi freine jamais parti")
     NOW = NOW + 5
     -- beaucoup de joueurs nommés : 5 au plus, message court
     local many = { name = "Soin", groups = { [1] = true }, players = {} }
@@ -13875,6 +13882,109 @@ step("audit lot 9 : mes messages revenus du raid, fenetre large, brouillon garde
   rawset(_G, "GetRaidRosterInfo", nil)
   if _G.LyoruneAssign then _G.LyoruneAssign:Hide() end
   if _G.LyoruneBuffAssign then _G.LyoruneBuffAssign:Hide() end
+  assert(ok, err)
+end)
+
+step("audit lot 9b : envois en plusieurs morceaux au rythme du jeu (10 d'un coup, puis 1 par seconde)", function()
+  local kept = { sync = Z.db.syncEnabled, shared = Z.char.assignShared, buff = Z.char.buffShared }
+  local keptRaid, keptGrouped, keptMembers, keptLeader, keptNames = RAID, GROUPED, MEMBERS, LEADER, GROUP_NAMES
+  local send, after, now, printed = C_ChatInfo.SendAddonMessage, C_Timer.After, NOW, #PRINTED
+  local allowance, refill, last, code, timers = 10, true, NOW, 0, {}
+  -- faux jeu : 10 messages d'un coup, le droit revient d'un message par seconde ; au-delà, code 3
+  C_ChatInfo.SendAddonMessage = function(prefix, text, channel, target)
+    if refill then allowance = math.min(10, allowance + math.floor(NOW - last)) end
+    last = NOW
+    if code ~= 0 then return code end
+    if allowance < 1 then return 3 end
+    allowance = allowance - 1
+    ADDON_SENT[#ADDON_SENT + 1] = { prefix = prefix, text = text, channel = channel, target = target }
+    return 0
+  end
+  C_Timer.After = function(delay, f) timers[#timers + 1] = { at = NOW + delay, f = f } end
+  local function Wait(seconds)
+    for _ = 1, seconds do
+      NOW = NOW + 1
+      local due = timers
+      timers = {}
+      for _, t in ipairs(due) do if t.at <= NOW then t.f() else timers[#timers + 1] = t end end
+    end
+  end
+  local ok, err = pcall(function()
+    Z.db.syncEnabled = true
+    GROUPED, RAID, MEMBERS, LEADER = true, true, 5, "player"
+    GROUP_NAMES = { raid1 = "Joueur-player", raid2 = "Chef", raid3 = "Soin", raid4 = "Tankou", raid5 = "Autre" }
+    NOW = NOW + 60 last = NOW
+    -- configuration : plus de 10 morceaux, tous partis dans l'ordre, rien de perdu
+    local first = #ADDON_SENT + 1
+    local done, message = Z:SendConfig("Ami")
+    assert(done, message)
+    local whole = Z:Export()
+    local total = math.ceil(#whole / 200)
+    assert(total > 10, "configuration trop courte pour le test : " .. total)
+    assert(#ADDON_SENT - first + 1 == 10, "envoi d'un coup : " .. (#ADDON_SENT - first + 1))
+    Wait(2 * total)
+    local parts = {}
+    for i = first, #ADDON_SENT do
+      local index, chunk = ADDON_SENT[i].text:match("^C:%d+:(%d+):" .. total .. ":(.*)$")
+      assert(index and ADDON_SENT[i].target == "Ami", "message inattendu : " .. ADDON_SENT[i].text)
+      assert(tonumber(index) == #parts + 1, "morceau hors d'ordre")
+      parts[#parts + 1] = chunk
+    end
+    assert(#parts == total and table.concat(parts) == whole, "configuration incomplete : " .. #parts .. "/" .. total)
+    assert(#timers == 0, "minuterie restee apres l'envoi")
+    -- répartition de 12 soigneurs au groupe : les 12 parts arrivent
+    NOW = NOW + 20
+    local healers = {}
+    for i = 1, 12 do healers["Soin" .. i .. "-MonRoyaume"] = { name = "Soin" .. i, groups = { [1] = true }, players = {} } end
+    first = #ADDON_SENT + 1
+    assert(Z:AssignSend(healers))
+    Wait(5)
+    assert(#ADDON_SENT - first + 1 == 12 and ADDON_SENT[#ADDON_SENT].text:match("^A:%d+:12:12:"), "parts des soigneurs : " .. (#ADDON_SENT - first + 1))
+    -- effacée pendant l'envoi : les parts en attente ne partent plus après l'effacement
+    NOW = NOW + 20
+    assert(Z:AssignSend(healers))
+    assert(Z:AssignClear())
+    first = #ADDON_SENT + 1
+    Wait(5)
+    assert(#ADDON_SENT == first and ADDON_SENT[first].text:match(":0:0:$"), "part envoyee apres l'effacement")
+    -- 16 joueurs dans la répartition des buffs
+    NOW = NOW + 20
+    local buffers = {}
+    for i = 1, 16 do buffers["Buff" .. i .. "-MonRoyaume"] = { name = "Buff" .. i, groups = { [i % 8 + 1] = true }, blessing = 0 } end
+    first = #ADDON_SENT + 1
+    assert(Z:BuffAssignSend(buffers))
+    -- freiné : un morceau toutes les 1,5 s, il reste de la place pour un message court
+    Wait(3)
+    assert(Z.CommSendGroup("V:" .. Z.version), "message court prive de place pendant l'envoi")
+    Wait(15)
+    local blessings = 0
+    for i = first, #ADDON_SENT do if ADDON_SENT[i].text:match("^B:") then blessings = blessings + 1 end end
+    assert(blessings == 16 and ADDON_SENT[#ADDON_SENT].text:match("^B:%d+:16:16:"), "parts des buffs : " .. blessings)
+    -- le jeu ne rend jamais le droit : abandon à la date limite, le joueur est prévenu, la minuterie s'arrête
+    NOW = NOW + 20
+    allowance, refill = 0, false
+    assert(Z:SendConfig("Ami"))
+    Wait(120)
+    assert(#timers == 0, "file jamais abandonnee")
+    assert(PRINTED[#PRINTED]:find("Envoi impossible", 1, true), "abandon sans message")
+    -- un autre refus (compte d'essai, joueur hors ligne) : refusé tout de suite, pas de nouvel essai
+    refill, code = true, 9
+    NOW = NOW + 20
+    local sent = Z:SendConfig("Ami")
+    assert(not sent and #timers == 0, "refus du jeu pris pour un frein")
+    -- groupe quitté pendant l'envoi : plus rien ne part, aucun message d'échec
+    code, allowance = 0, 0
+    NOW = NOW + 20 last = NOW
+    assert(Z:AssignSend(healers))
+    GROUPED, RAID = false, false
+    FireEvent("GROUP_ROSTER_UPDATE")
+    local count, said = #ADDON_SENT, #PRINTED
+    Wait(30)
+    assert(#ADDON_SENT == count and #PRINTED == said and #timers == 0, "envoi poursuivi apres le depart du groupe")
+  end)
+  C_ChatInfo.SendAddonMessage, C_Timer.After, NOW = send, after, now
+  RAID, GROUPED, MEMBERS, LEADER, GROUP_NAMES = keptRaid, keptGrouped, keptMembers, keptLeader, keptNames
+  Z.db.syncEnabled, Z.char.assignShared, Z.char.buffShared = kept.sync, kept.shared, kept.buff
   assert(ok, err)
 end)
 
