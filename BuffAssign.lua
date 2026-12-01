@@ -259,8 +259,7 @@ function Z.BlessingReceive(body, sender)
 	if not Z.db.blessingSync or not Z.db.syncEnabled then return end
 	local from = Key(sender)
 	if from == MyKey() then return end
-	local members = Z.AssignMembers()
-	if not members[from] then return end
+	if not Z.AssignMemberUnit(from) then return end
 	if body == "?" then return Announce(true) end -- un paladin revenu (/reload) : il a besoin des annonces
 	if body == "-" then
 		if claims[from] then
@@ -352,8 +351,7 @@ function Z.BuffAssignReceive(text, sender)
 	index, total = tonumber(index), tonumber(total)
 	local from = Key(sender)
 	if from == MyKey() then return end
-	local member = Z.AssignMembers()[from]
-	if not member or not Z.AssignMayShare(member.unit) then return end -- seulement le chef ou un assistant du groupe
+	if not Z.AssignMayShare(Z.AssignMemberUnit(from)) then return end -- seulement le chef ou un assistant du groupe
 	if total == 0 then
 		local shared = Z.char.buffShared
 		if shared and shared.from == from then

@@ -108,8 +108,22 @@ end
 
 Z.CommGroupKeys = GroupKeys -- (Roles.lua : oublier les rôles des joueurs partis)
 
+-- L'unité d'un membre du groupe (sauf moi) par clé de nom, ou nil : arrêt au premier trouvé, sans construire
+-- la liste de tout le groupe (aussi pour Assign.lua, BuffAssign.lua et GroupCooldowns.lua)
+local function GroupUnit(key)
+	local raid = IsInRaid()
+	if not raid and not IsInGroup() then return nil end
+	local prefix = raid and "raid" or "party"
+	for i = 1, raid and 40 or 4 do
+		local unit = prefix .. i
+		local name = UnitExists(unit) and GetUnitName(unit, true)
+		if name and not issecret(name) and Key(name) == key then return unit end
+	end
+end
+Z.CommGroupUnit = GroupUnit
+
 local function InGroup(sender)
-	return GroupKeys()[Key(sender)] ~= nil
+	return GroupUnit(Key(sender)) ~= nil
 end
 
 -- Ma clé : mon nom et mon royaume ne changent pas pendant la session, elle est gardée une fois connue

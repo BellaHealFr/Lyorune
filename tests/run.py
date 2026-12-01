@@ -13782,6 +13782,102 @@ step("audit lot 8 : macro glissee de /macro sur la liste, rang choisi dans l'ass
   assert(ok, err)
 end)
 
+step("audit lot 9 : mes messages revenus du raid, fenetre large, brouillon garde, configuration trouee, un seul membre cherche", function()
+  local kept = { sync = Z.db.syncEnabled, accept = Z.db.assignAccept, configs = Z.db.acceptConfigs, shared = Z.char.assignShared, buff = Z.char.buffShared }
+  local keptRaid, keptGrouped, keptMembers, keptLeader, keptNames = RAID, GROUPED, MEMBERS, LEADER, GROUP_NAMES
+  local lockdown, getName, now = C_ChatInfo.InChatMessagingLockdown, GetUnitName, NOW
+  rawset(_G, "GetRaidRosterInfo", function(i) return "x", 0, i end)
+  local function Msg(text, sender) FireEvent("CHAT_MSG_ADDON", "Lyorune", text, "RAID", sender) end
+  local ok, err = pcall(function()
+    Z.db.syncEnabled, Z.db.assignAccept, Z.db.acceptConfigs = true, true, true
+    GROUPED, RAID, MEMBERS = true, true, 5
+    GROUP_NAMES = { raid1 = "Joueur-player", raid2 = "Chef", raid3 = "Soin", raid4 = "Tankou", raid5 = "Autre" }
+    LEADER = "player"
+    NOW = NOW + 120
+    -- B021 : ma propre annonce revenue du raid ne me compte pas comme un autre membre, et ne déclenche rien
+    local first = #ADDON_SENT + 1
+    Msg("V:" .. Z.version, "Joueur-player")
+    local list = Z:SyncMembers()
+    for i = 2, #list do assert(Z.CommKey(list[i].name) ~= "Joueur-player", "B021 : moi deux fois dans la liste") end
+    assert(#ADDON_SENT == first - 1, "B021 : reponse a ma propre annonce")
+    Msg("V:" .. Z.version, "Soin")
+    assert(#Z:SyncMembers() == 2, "un autre membre oublie")
+    -- O025 et O026 : appartenance au groupe et droit de l'expéditeur sans lire tout le groupe
+    LEADER = "raid2"
+    Msg("A:91:1:1:Joueur-player=4/", "Chef")
+    assert(Z.char.assignShared and Z.char.assignShared.id == "91", "repartition du chef refusee")
+    Msg("V:" .. Z.version, "Chef")
+    local reads = 0
+    GetUnitName = function(u) reads = reads + 1 return getName(u) end
+    Msg("A:95:1:2:Joueur-player=4/", "Chef") -- première part seulement : rien n'est appliqué
+    assert(reads == 2, "O026 : tout le groupe lu pour un expediteur (" .. reads .. ")")
+    reads = 0
+    Msg("V:" .. Z.version, "Chef") -- déjà connu : seule l'appartenance au groupe est lue
+    assert(reads == 2, "O025 : tout le groupe lu pour un expediteur (" .. reads .. ")")
+    Msg("B:92:1:1:Joueur-player=2/0", "Autre") -- sans droit : ignoré
+    assert(Z.char.buffShared == kept.buff or Z.char.buffShared == nil or Z.char.buffShared.id ~= "92", "repartition des buffs d'un joueur sans droit")
+    GetUnitName = getName
+    LEADER = "player"
+    -- B022 : 8 groupes et 5 tanks, la dernière colonne reste dans la fenêtre
+    MEMBERS = 13
+    for i = 6, 13 do GROUP_NAMES["raid" .. i] = "Membre" .. i end
+    local role = Z.UnitRole
+    Z.UnitRole = function(unit)
+      if unit == "raid3" or unit == "player" then return "HEALER" end
+      local n = tonumber(unit:match("%d+") or 0)
+      if n >= 4 and n <= 8 then return "TANK" end
+      return "DAMAGER"
+    end
+    rawset(_G, "GetRaidRosterInfo", function(i) return "x", 0, math.min(i, 8) end)
+    Z:OpenAssign()
+    local w = _G.LyoruneAssign
+    Z.UnitRole = role
+    local row = w.rows[1]
+    local count = 0
+    for _, box in ipairs(row.boxes) do if box:IsShown() then count = count + 1 end end
+    assert(count == 13, "colonnes : " .. count)
+    assert(w:GetWidth() >= 18 + 150 + 13 * 36 + 18, "B022 : fenetre trop etroite (" .. w:GetWidth() .. ")")
+    -- B023 : effacer pour tous refusé pendant le blocage, le brouillon reste
+    Z.char.assignShared = { from = Z.CommKey(UnitName("player")), by = "moi", id = "93", healers = { ["Soin-MonRoyaume"] = { name = "Soin-MonRoyaume", groups = { [1] = true }, players = {} } } }
+    w.draft = { ["Soin-MonRoyaume"] = { name = "Soin-MonRoyaume", groups = { [1] = true }, players = {} } }
+    C_ChatInfo.InChatMessagingLockdown = function() return true end
+    w.clear:Run("OnClick")
+    assert(Z.char.assignShared and w.draft["Soin-MonRoyaume"], "B023 : brouillon efface malgre le refus")
+    C_ChatInfo.InChatMessagingLockdown = lockdown
+    w.clear:Run("OnClick")
+    assert(Z.char.assignShared == nil and next(w.draft) == nil, "effacer pour tous")
+    w:Hide()
+    Z.char.buffShared = { from = Z.CommKey(UnitName("player")), by = "moi", id = "94", buffers = {} }
+    Z:OpenBuffAssign()
+    local bw = _G.LyoruneBuffAssign
+    bw.draft = { x = { name = "x", groups = { [1] = true }, blessing = 0 } }
+    C_ChatInfo.InChatMessagingLockdown = function() return true end
+    bw.clear:Run("OnClick")
+    assert(bw.draft.x, "B023 : brouillon des buffs efface malgre le refus")
+    C_ChatInfo.InChatMessagingLockdown = lockdown
+    bw.clear:Run("OnClick")
+    assert(Z.char.buffShared == nil and next(bw.draft) == nil, "effacer les buffs pour tous")
+    bw:Hide()
+    -- B024 : un envoi de configuration qui change de nombre de morceaux repart de zéro (rien de troué proposé)
+    if LyoruneConfigPrompt then LyoruneConfigPrompt:Hide() end
+    NOW = NOW + 120
+    Msg("C:555:3:3:ccc", "Soin")
+    Msg("C:555:2:2:bbb", "Soin")
+    assert(not (LyoruneConfigPrompt and LyoruneConfigPrompt:IsShown()), "B024 : configuration trouee proposee")
+    Msg("C:555:1:2:aaa", "Soin")
+    assert(LyoruneConfigPrompt and LyoruneConfigPrompt:IsShown() and LyoruneConfigPrompt.code == "aaabbb", "envoi complet non propose")
+    LyoruneConfigPrompt:Hide()
+  end)
+  GetUnitName, C_ChatInfo.InChatMessagingLockdown, NOW = getName, lockdown, now
+  RAID, GROUPED, MEMBERS, LEADER, GROUP_NAMES = keptRaid, keptGrouped, keptMembers, keptLeader, keptNames
+  Z.db.syncEnabled, Z.db.assignAccept, Z.db.acceptConfigs = kept.sync, kept.accept, kept.configs
+  Z.char.assignShared, Z.char.buffShared = kept.shared, kept.buff
+  rawset(_G, "GetRaidRosterInfo", nil)
+  if _G.LyoruneAssign then _G.LyoruneAssign:Hide() end
+  if _G.LyoruneBuffAssign then _G.LyoruneBuffAssign:Hide() end
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
