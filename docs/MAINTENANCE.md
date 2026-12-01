@@ -116,7 +116,7 @@ Outils :
 | `python outils/etiquettes.py` | Crée sur GitHub les étiquettes de `.github/labels.yml` |
 | `python outils/telechargements.py` | Téléchargements par version sur GitHub |
 | `python outils/interface.py --essai` | Numéro d'interface de WoW Forever d'après Blizzard et WoWInterface, comparé à `Lyorune.toc` |
-| `python outils/verifier_api.py` | Compare les fonctions du jeu utilisées par Lyorune à celles des addons de référence installés |
+| `python outils/impact_api.py` (`--depuis 71037`, `--tout`) | Ce que chaque build de WoW Forever change dans l'API du jeu et qui touche Lyorune, avec le fichier et la ligne |
 | `python outils/site.py github` (ou `cloudflare`) | Fabrique le site de présentation (voir `docs/DEPLOIEMENT.md`) ; `python tests/site.py` le vérifie |
 | `python outils/images_partage.py` | Redessine les images de partage du site (1200 sur 630, une par langue) |
 | `outils\tester.bat`, `outils\installer.bat` | Tests, copie dans le dossier AddOns |
