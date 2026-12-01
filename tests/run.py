@@ -14143,6 +14143,30 @@ step("audit lot 11 : texte de vie pousse a gauche en Barre, chiffres du bouclier
   assert(ok, err)
 end)
 
+step("audit lot 11 : bornes du placement et mesures de l'editeur sans calcul en trop", function()
+  local db, rows = Z.db, Z.AuraRows
+  local old = { shape = db.shape, mana = db.manaBars }
+  for _, key in ipairs(Z.shapeKeys) do old[key] = db[key] end
+  local calls = 0
+  local ok, err = pcall(function()
+    Z.AuraRows = function(...) calls = calls + 1 return rows(...) end
+    for _, shape in ipairs({ "TILE", "BAR" }) do
+      Z:ApplyShape(shape)
+      db.manaBars = "HEALERS" Z:Refresh()
+      Z.ForgetPlacementRanges()
+      calls = 0
+      Z.OffsetRange("leader")
+      -- O032 : une disposition par barre de mana (avec, sans), le chef de groupe sans disposition de plus
+      assert(calls == 2, shape .. " : dispositions pour les bornes : " .. calls)
+    end
+  end)
+  Z.AuraRows = rows
+  db.shape, db.manaBars = old.shape, old.mana
+  for _, key in ipairs(Z.shapeKeys) do db[key] = old[key] end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,

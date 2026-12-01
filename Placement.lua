@@ -213,6 +213,17 @@ local function Spot(rect, point, x, y)
 	return px + (x or 0), py + (y or 0)
 end
 
+-- Chef de groupe accroché à l'icône de rôle posée en roleRect : petit badge sur son coin (Barre, Bandeau), sinon à sa
+-- gauche. badge : sa taille (Z.AuraRows, leaderW).
+local function LeaderSpec(roleRect, badge)
+	if Z:Shape().inline then
+		local x, y = Spot(roleRect, "TOPRIGHT", 0, 0)
+		return { "CENTER", x, y, badge, badge }
+	end
+	local x, y = Spot(roleRect, "TOPLEFT", -1, 0)
+	return { "TOPRIGHT", x, y, badge, badge }
+end
+
 -- Place d'origine de chaque élément, avec ou sans barre de mana sous la barre de vie. roleRect : rectangle de
 -- l'icône de rôle, où s'accroche le chef de groupe (absent : pas de chef de groupe). Chaque entrée :
 -- { point, x, y, largeur, hauteur }, plus « text » pour un texte qui peut rétrécir (et « pad » pour le texte de vie :
@@ -242,11 +253,7 @@ local function Origins(power, roleRect)
 	-- Barre, Bandeau : le texte de vie recule devant les chiffres du bouclier et des soins (Frames.lua), qui
 	-- gardent leur place à sa droite : la place d'origine reste celle du bloc, le texte commence pad pixels avant
 	o.text.pad = Z.TextRecul and Z.TextRecul() or 0
-	local badge = rows.leaderW
-	if roleRect then
-		if Z:Shape().inline then Put("leader", "CENTER", roleRect, "TOPRIGHT", 0, 0, badge, badge)
-		else Put("leader", "TOPRIGHT", roleRect, "TOPLEFT", -1, 0, badge, badge) end
-	end
+	if roleRect then o.leader = LeaderSpec(roleRect, rows.leaderW) end
 	local marker = Z.ElementSize("marker", icon)
 	Put("marker", "CENTER", cell, "TOP", 0, -1, marker, marker)
 
@@ -267,7 +274,7 @@ local function Origins(power, roleRect)
 	local spot = Z.PRIVATE_OFFSETS[point] or Z.PRIVATE_OFFSETS.CENTER
 	if not Z.PRIVATE_OFFSETS[point] then point = "CENTER" end
 	Put("private", point, cell, point, spot[1], spot[2], Z.PRIVATE_SLOTS * (size + ICON_GAP) - ICON_GAP, size)
-	return o
+	return o, rows.leaderW
 end
 Z.PlacementOrigins = Origins -- pour les tests (passage à la 1.49.0)
 
@@ -331,8 +338,10 @@ local function Ranges()
 		outer[1], outer[2] = math.min(outer[1], rect[1]), math.max(outer[2], rect[2])
 		outer[3], outer[4] = math.min(outer[3], rect[3]), math.max(outer[4], rect[4])
 	end
+	local byPower, badge = {}, nil -- une seule disposition par barre de mana (Z.AuraRows) ; la couronne n'en dépend pas
 	for _, power in ipairs(powers) do
-		specs = Origins(power)
+		specs, badge = Origins(power)
+		byPower[power] = specs
 		for key, spec in pairs(specs) do
 			ranges[key] = Common(ranges[key], Range(spec, W, H))
 			Reach(spec)
@@ -341,11 +350,11 @@ local function Ranges()
 	-- Le chef de groupe s'accroche à l'icône de rôle, là où son propre décalage l'a posée
 	local roleX, roleY = Clamp(ranges.role, Saved("role"))
 	for _, power in ipairs(powers) do
-		local role = Origins(power).role
+		local role = byPower[power].role
 		local home = Box(role[1], role[2], role[3], role[4], role[5])
 		local moved = Box(role[1], role[2] + roleX, role[3] + roleY, role[4], role[5])
-		local leader = Origins(power, home).leader
-		ranges.leader = Common(ranges.leader, Range(Origins(power, moved).leader, W, H, leader))
+		local leader = LeaderSpec(home, badge)
+		ranges.leader = Common(ranges.leader, Range(LeaderSpec(moved, badge), W, H, leader))
 		Reach(leader)
 	end
 	cache = { db = db, shape = db.shape, W = W, H = H, ranges = ranges, specs = specs, outer = outer }
