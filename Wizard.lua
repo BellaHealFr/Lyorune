@@ -204,12 +204,16 @@ function Z:StartWizard()
 	if not Z.header then return end
 	if not window then Build() end
 	local options = Z:OptionsWindow()
-	if not running then fromOptions = options and options:IsShown() or false end -- relancé : on garde d'où
+	-- Relancé en cours de route (/lyorune assistant) : on garde d'où il était parti, et la forme d'avant, pas
+	-- celle que sa page des formes a posée en direct (« Passer » la rétablit)
+	if not running then fromOptions = options and options:IsShown() or false end
+	if not window:IsShown() then -- (après « Terminer », la visite qui suit compte encore : running)
+		before = { values = { shape = Z.db.shape }, undo = Z.shapeUndo }
+		for _, key in ipairs(Z.shapeKeys) do before.values[key] = Z.db[key] end
+	end
 	running = true
 	if options and options:IsShown() then options:Hide() end -- « Annuler mes changements » garde sa copie
 	answers = { role = GuessRole(), size = "SMALL", shape = Z.db.shape }
-	before = { values = { shape = Z.db.shape }, undo = Z.shapeUndo }
-	for _, key in ipairs(Z.shapeKeys) do before.values[key] = Z.db[key] end
 	Show(1)
 	window:Show()
 end
