@@ -578,7 +578,9 @@ local function Layout()
 		end
 	end
 	container:SetAlpha(db.frameAlpha / 100)
-	container:SetScale(db.scale / 100) -- même échelle générale que les vrais cadres
+	-- même échelle générale que les vrais cadres (posé sur le monde 3D en mode vidéo : même taille à l'écran)
+	local lift = container.zLifted and UIParent:GetEffectiveScale() / WorldFrame:GetEffectiveScale() or 1
+	container:SetScale(db.scale / 100 * lift)
 	if Z.PlaceStack then Z.PlaceStack() end -- bandeau des buffs et « Mes recharges » sous le faux groupe (C57)
 end
 
@@ -754,12 +756,27 @@ local function WatchCasts(on)
 	for _, event in ipairs(CAST_EVENTS) do pcall(clickEvents.RegisterUnitEvent, clickEvents, event, "player") end
 end
 
+-- Mode vidéo : bandeau « Mode test » et bouton Fermer cachés, et le faux groupe posé sur le monde 3D (WorldFrame)
+-- au lieu de l'interface : Alt+Z cache toute l'interface du jeu, le faux groupe reste à l'écran, cliquable, à la
+-- même place (toujours accroché à l'ancre des cadres) et à la même taille. Hors combat seulement (couches de clics).
+local function ShowBanner(on)
+	container.banner:SetShown(on)
+	container.close:SetShown(on)
+	local lifted = not on
+	if container.zLifted == lifted or InCombatLockdown() then return end
+	container.zLifted = lifted
+	container:SetParent(lifted and WorldFrame or UIParent)
+	container:SetFrameStrata("MEDIUM")
+	if Z.previewActive then Layout() end -- (échelle et pile refaites)
+end
+
 local function Stop()
 	if not Z.previewActive then return end
 	Z.previewActive = false
 	live = nil
 	WatchCasts(false)
 	container:Hide()
+	ShowBanner(true) -- retour sur l'interface (avant le combat : Stop part de PLAYER_REGEN_DISABLED)
 	Z:Refresh() -- réaffiche les vrais cadres (à la fin du combat si besoin)
 	if Z.PlaceStack then Z.PlaceStack() end -- la pile retourne sous les vrais cadres (C57)
 end
@@ -807,12 +824,6 @@ end
 -- Faux familiers, par numéro de faux joueur (pour les tests)
 function Z:PreviewPets()
 	return petCells
-end
-
--- Bandeau « Mode test » et bouton Fermer, montrés ou cachés (mode vidéo)
-local function ShowBanner(on)
-	container.banner:SetShown(on)
-	container.close:SetShown(on)
 end
 
 -- Z:TogglePreview() ouvre ou ferme. Z:TogglePreview(25) ouvre avec 25 faux joueurs.
