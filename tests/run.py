@@ -731,7 +731,7 @@ step("mode test vivant : buffs manquants du faux groupe poses d'un clic", functi
     if not row.count and row.check == robust then assert(row.fake and row.unit == "player", "ligne d'un faux joueur") end
   end
   -- (le mort et le deconnecte n'en sont pas)
-  assert(group2 and group2.count == 3 and group2.spell == robust.groupSpell, "ligne Groupe 2")
+  assert(group2 and group2.count == 3 and group2.spell == robust.groupSpell, "ligne Groupe 2 : " .. tostring(group2 and group2.count))
   -- un clic sur le bandeau : le vrai buff part sur moi, le faux joueur ne le manque plus
   Z:UpdateBuffPanel()
   local tile = LyoruneBuffsTile1
@@ -842,6 +842,35 @@ step("mode test vivant : groupe plus vivant (portee, menace, defensifs, absorpti
   Z.db.showDefensives, Z.db.farHint, Z.db.showCenter = old.def, old.far, old.center
 end)
 
+step("mode test vivant : relecture (Longanimite, soigneur sans mana, refus, retour du deconnecte)", function()
+  local old = { class = Z.class, random = math.random }
+  -- Longanimite apres la Benediction de protection du paladin
+  Z.class = "PALADIN" Z:BuildData()
+  Z:TogglePreview(25)
+  local live = Z:PreviewLive()
+  local function cellOf(index)
+    for _, c in ipairs(Z:PreviewCells(25)) do if c:IsShown() and c.zIndex == index then return c end end
+  end
+  -- un soigneur dont la classe n'a pas de mana (chasseur, guerrier) ne la depense pas et ne boit pas
+  for i = 1, 25 do
+    if live[i].mana then assert(i ~= 22 and i ~= 2, "mana donnee a la place " .. i) end
+  end
+  live[4].lockout = nil
+  cellOf(4).zClick:Run("PreClick", "LeftButton")
+  FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), "l1", 1022)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "l1", 1022)
+  assert(live[4].lockout, "Longanimite apres la Benediction de protection")
+  -- le deconnecte revient : le panneau des buffs se relit
+  local queued = 0
+  local queue = Z.QueueBuffPanel
+  Z.QueueBuffPanel = function(self) queued = queued + 1 end
+  live[9].offline = 1 Z.PreviewTick()
+  assert(not live[9].offline and queued > 0, "retour du deconnecte : panneau pas relu")
+  Z.QueueBuffPanel = queue
+  Z:TogglePreview()
+  Z.class = old.class Z:BuildData()
+end)
+
 step("mode test vivant : une invocation proposee puis acceptee", function()
   local old = { phase = Z.db.showSummonPhase, center = Z.db.showCenter, timers = Z.db.centerTimers }
   Z.db.showSummonPhase, Z.db.showCenter, Z.db.centerTimers = true, true, true
@@ -907,6 +936,7 @@ step("mode test vivant : mes clics complets (tank, coins, Ame affaiblie, canalis
   Cast(1, "c3", 402261)
   FireEvent("UNIT_SPELLCAST_CHANNEL_START", "player", "c3", 402261)
   assert(Z.ChannelCell() == cellOf(1) and cellOf(1).channel:IsShown(), "trait de canalisation sur la fausse case")
+  assert((live[1].mine or 0) == 0, "Penitence : soin en route reste apres la reussite")
   FireEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player", "c3", 402261)
   assert(not cellOf(1).channel:IsShown(), "trait fini")
   -- trait des 5 secondes sur ma case du faux groupe
