@@ -813,12 +813,22 @@ local function MainCell(b)
 	return b.unit and not b.extra and not b.isPet and b:IsVisible() and header and header.def and header.def.pos == "pos"
 end
 
+-- Les cases sous lesquelles la pile se pose : celles du faux groupe pendant le mode test (C57 : les vraies y sont
+-- cachées, la pile tombait au point de départ des cadres, sur la case du Joueur 1), sinon les vraies.
+-- Rend la liste et le filtre d'une case à compter.
+local function PreviewCell(b) return b:IsVisible() end
+local function StackCells()
+	if Z.previewActive then return Z:PreviewCells(Z:PreviewSize()), PreviewCell end
+	return Z.buttons, MainCell
+end
+
 -- Largeur d'une case en unités du bandeau : mesurée sur une case visible (échelles des cadres et du bandeau,
 -- grand raid réduit, forme), sinon calculée (seul avec ma case cachée, cadres pas encore placés).
 local function CellWidth()
 	local eff = block:GetEffectiveScale()
-	for _, b in ipairs(Z.buttons) do
-		local w = MainCell(b) and b:GetWidth()
+	local cells, counted = StackCells()
+	for _, b in ipairs(cells) do
+		local w = counted(b) and b:GetWidth()
 		if w and not issecret(w) and w > 0 and eff > 0 then return math.floor(w * b:GetEffectiveScale() / eff + 0.5) end
 	end
 	return (Z.CellSize())
@@ -913,8 +923,9 @@ end
 -- Bord des cases des cadres du groupe (pas les tanks, familiers, épinglés ni la cible), en pixels de l'écran
 local function MainCells()
 	local left, bottom, top, right, scale
-	for _, b in ipairs(Z.buttons) do
-		if MainCell(b) then
+	local cells, counted = StackCells()
+	for _, b in ipairs(cells) do
+		if counted(b) then
 			local l, bt, t, r = b:GetLeft(), b:GetBottom(), b:GetTop(), b:GetRight()
 			if l and bt and t and not issecret(l) and not issecret(bt) and not issecret(t) then
 				local s = b:GetEffectiveScale()
@@ -1012,6 +1023,13 @@ end
 
 local function PlaceBlock()
 	Z.PlaceUnderCells(block)
+end
+
+-- Toute la pile replacée (bandeau, « Mes recharges », totems, recharges du groupe) : le mode test l'appelle à
+-- chaque dessin du faux groupe et à sa fermeture (C57)
+function Z.PlaceStack()
+	if block and block:IsShown() then PlaceBlock() end
+	if Z.PlaceCooldowns then Z.PlaceCooldowns() end
 end
 
 local function BuildBlock()
