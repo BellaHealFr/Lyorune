@@ -14,7 +14,10 @@ Visuels : docs/images/pages (boutons, barres de runes, cartes par classe aux qua
 
 *La lumière qui guide chaque soigneur.*
 
-[![Toutes les fonctionnalités](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-fonctionnalites-fr.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FONCTIONNALITES.md) [![Guide du joueur](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-guide-fr.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/TUTORIEL.md) [![Discord](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-discord-fr.png)](https://discord.gg/uRaEPTGePu) [![Signaler un bug](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-bug-fr.png)](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug.yml)
+**Disponible en français et en anglais.** Lyorune suit la langue de votre jeu : options, visite guidée, nouveautés et messages dans le chat, tout bascule tout seul.
+
+| [![Toutes les fonctionnalités](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-fonctionnalites-fr.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FONCTIONNALITES.md) | [![Guide du joueur](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-guide-fr.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/TUTORIEL.md) | [![Discord](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-discord-fr.png)](https://discord.gg/uRaEPTGePu) | [![Signaler un bug](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-bug-fr.png)](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug.yml) |
+|:-:|:-:|:-:|:-:|
 
 Le tank qui survit par miracle. Le mage qui « voulait juste voir ». Le soin qui arrive à la toute dernière seconde, et tout le groupe qui respire à nouveau.
 
@@ -22,7 +25,7 @@ Le tank qui survit par miracle. Le mage qui « voulait juste voir ». Le soin qu
 
 **Installez, connectez-vous, cliquez : vous soignez déjà.** Prêtres, druides, paladins et chamans trouvent leurs soins sur les boutons de la souris dès la première connexion, toujours au plus haut rang connu. Rien à régler. Tout le reste vous attend, quand vous aurez envie d'explorer.
 
-- **Gratuit, sans compte, rien d'autre à installer.** En français et en anglais.
+- **Gratuit, sans compte, rien d'autre à installer.**
 - **Léger par conception.** Rien ne tourne en boucle : Lyorune ne se réveille que quand quelque chose change sur un joueur.
 - **Un bon voisin.** Il ne touche à aucun cadre qui n'est pas le sien. ElvUI, Clique et les cadres du jeu restent exactement comme ils sont.
 
@@ -146,13 +149,14 @@ Copyright © 2026 BellaDroode, tous droits réservés : utilisation et partage g
 
 ![Lyorune](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/logo.png)
 
-![Lyorune](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/banniere.jpg)
-
 # Lyorune: healing frames for World of Warcraft: Forever
 
 *The light that guides every healer.*
 
-[![All features](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-fonctionnalites-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FEATURES.en.md) [![Player guide](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-guide-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/GUIDE.en.md) [![Discord](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-discord-en.png)](https://discord.gg/uRaEPTGePu) [![Report a bug](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-bug-en.png)](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug_en.yml)
+**Available in English and in French.** Lyorune follows your game's language: options, guided tour, news and chat messages, everything switches on its own.
+
+| [![All features](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-fonctionnalites-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FEATURES.en.md) | [![Player guide](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-guide-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/GUIDE.en.md) | [![Discord](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-discord-en.png)](https://discord.gg/uRaEPTGePu) | [![Report a bug](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-bug-en.png)](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug_en.yml) |
+|:-:|:-:|:-:|:-:|
 
 The tank who survives by a miracle. The mage who "just wanted to see". The heal that lands at the very last second, and the whole group breathing again.
 
@@ -160,7 +164,7 @@ The tank who survives by a miracle. The mage who "just wanted to see". The heal 
 
 **Install it, log in, click: you are already healing.** Priests, druids, paladins and shamans find their heals on their mouse buttons from the very first login, always at the highest rank they know. No setup required. Everything else waits for you, whenever you feel like exploring.
 
-- **Free, no account, nothing else to install.** In English and in French.
+- **Free, no account, nothing else to install.**
 - **Light by design.** Nothing runs in a loop: Lyorune only wakes up when something changes on a player.
 - **A good neighbour.** It never touches a frame that is not its own. ElvUI, Clique and the game's frames stay exactly as they are.
 
