@@ -350,6 +350,11 @@ Z.lockouts = {
 	PRIEST = { { 6788 } },                  -- Âme affaiblie (après Mot de pouvoir : Bouclier)
 	PALADIN = { { 25771 } },                -- Longanimité (après Bouclier divin, Protection divine, Bénédiction de protection)
 }
+-- Les sorts qui les posent (le mode test les fait venir après ces sorts, comparés par leur nom : tous les rangs)
+Z.lockoutAfter = {
+	PRIEST = { 17 },                        -- Mot de pouvoir : Bouclier
+	PALADIN = { 642, 498, 1022 },           -- Bouclier divin, Protection divine, Bénédiction de protection
+}
 Z.LOCKOUT_COUNT = 1 -- affaiblissements de ce genre montrés au plus sur une case
 
 -- Affaiblissements « Toujours montrés » au départ, à toutes les classes et dans les trois modes de « Affaiblissements

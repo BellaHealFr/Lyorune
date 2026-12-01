@@ -46,7 +46,8 @@ local function NoteTry(button, mouse)
 		or (mouse == "RightButton" and button:GetAttribute("spell2") or button:GetAttribute("spell1"))
 	if type(spell) == "number" then spell = C_Spell.GetSpellName(spell) end -- rang lancé par son numéro (CastFor)
 	local key = button.spellName or (button.entry and button.entry.spell) or spell
-	tried = unit and spell and not issecret(spell) and { unit = unit, spell = spell, key = key, at = GetTime() } or nil
+	tried = unit and spell and not issecret(spell) and { unit = unit, spell = spell, key = key, at = GetTime(),
+		fake = button.zFake } or nil
 end
 
 -- Le sort à lancer sur ce joueur : un rang qu'il peut recevoir (règle du jeu : niveau d'apprentissage du rang moins
@@ -124,6 +125,11 @@ function Z.AsideReport()
 	return lines
 end
 
+-- Le faux joueur (mode test, Preview.lua) d'une ligne : le sien, ou le premier d'une ligne « Groupe N » ; sinon nil
+local function FakeOf(entry)
+	return entry.fake or (entry.players and entry.players[1].fake)
+end
+
 -- Le joueur du dernier clic, mis de côté pour ce buff ; le panneau passe au suivant, et le reprend à la fin
 local function SetAside(seconds, kind)
 	local name = UnitName(tried.unit)
@@ -148,6 +154,13 @@ local function OtherTarget(target, unit)
 	return not (Z.NameMatch and (Z.NameMatch(target, unit) > 0 or sent ~= target and Z.NameMatch(sent, unit) > 0))
 end
 
+-- Clic sur une ligne du faux groupe (mode test, Preview.lua) : ce faux joueur (ou son groupe) est servi par spell
+local function ServeFake(spell)
+	local fake = tried.fake
+	tried = nil
+	if Z.PreviewBuffed then Z.PreviewBuffed(fake, spell) end
+end
+
 local castWatch = CreateFrame("Frame")
 castWatch:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 castWatch:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
@@ -160,6 +173,9 @@ castWatch:SetScript("OnEvent", function(_, event, a, b, c, d)
 		if not seconds then return end
 		local age = GetTime() - tried.at
 		if tried.other or age > (tried.sent and 3 or 1) then return end
+		-- mode test : le refus vient de moi (un buff plus fort déjà sur moi...) ; mon vrai buff n'est pas mis de côté,
+		-- et le faux joueur est compté comme servi, sinon sa ligne resterait en tête à jamais
+		if tried.fake then return ServeFake(tried.spell) end
 		SetAside(seconds, kind)
 		return
 	end
@@ -179,6 +195,7 @@ castWatch:SetScript("OnEvent", function(_, event, a, b, c, d)
 		return
 	end
 	if name ~= tried.spell then return end
+	if tried.fake then return ServeFake(name) end -- ligne du faux groupe (mode test) : reçu, rien à mettre de côté
 	recent[tried.unit .. "|" .. tried.key] = GetTime() + RECENT
 	tried = nil
 	Z:QueueBuffPanel()
@@ -198,6 +215,7 @@ local function SetNextBuff(entry)
 	local down = Z.db and Z.db.castOnDown and true or false
 	local unit, spell = entry and entry.unit, entry and CastFor(entry.spell, entry.unit)
 	nextBuff.entry, nextBuff.combat = entry, nil
+	nextBuff.zFake = entry and FakeOf(entry) and entry or nil -- (mode test : le faux joueur visé)
 	-- le panneau se relit souvent hors combat : les attributs du jeu ne sont posés que s'ils changent
 	if nextBuff.armed and nextBuff.armUnit == unit and nextBuff.armSpell == spell and nextBuff.armDown == down then return end
 	nextBuff:RegisterForClicks(down and "AnyDown" or "AnyUp")
@@ -326,7 +344,9 @@ end
 -- joueur et par buff
 local function Missing()
 	local list, seen = {}, {}
-	for _, b in ipairs(Z.buttons) do
+	-- mode test : les buffs du faux groupe (Preview.lua), les vrais cadres sont cachés
+	if Z.previewActive and Z.PreviewMissing then list = Z.PreviewMissing() seen = nil end
+	for _, b in ipairs(seen and Z.buttons or {}) do
 		local unit = b.unit
 		if unit and b.missingBuff and not b.extra and not seen[unit] and b:IsVisible() and not Fighting(unit) then
 			seen[unit] = true
@@ -340,7 +360,7 @@ local function Missing()
 	end
 	-- moi, case cachée (seul) : ma fiche (Auras.lua, Z.hiddenSelf)
 	local me = Z.hiddenSelf
-	local myName = me and me.missingBuffs and UnitName("player")
+	local myName = seen and me and me.missingBuffs and UnitName("player")
 	if myName and not issecret(myName) then
 		for _, missing in ipairs(me.missingBuffs) do
 			list[#list + 1] = { unit = "player", check = missing.check, spell = missing.spell, icon = missing.icon,
@@ -576,14 +596,15 @@ function Z.BuffRows()
 				if simple then reached, rest = {}, {} end
 				for _, entry in ipairs(players) do
 					local away = Away(entry.unit, groupSpell)
-					watched[#watched + 1] = { entry.unit, groupSpell, away and true or false }
+					-- (faux joueur du mode test : rien à surveiller, il est « moi »)
+					if not entry.fake then watched[#watched + 1] = { entry.unit, groupSpell, away and true or false } end
 					entry.away = away or nil
 					if simple then
 						if away then rest[#rest + 1] = entry else reached[#reached + 1] = entry end
 					end
 				end
 				for _, entry in ipairs(reached) do
-					if not Aside(entry.unit, groupSpell) then
+					if entry.fake or not Aside(entry.unit, groupSpell) then -- (faux joueur : ma mise de côté ne compte pas)
 						if not entry.away then near = near or entry end
 						aim = aim or entry
 					end
@@ -595,14 +616,16 @@ function Z.BuffRows()
 				result[#result + 1] = { check = check, spell = groupSpell, icon = check.groupIcon or check.icon, unit = aim.unit,
 					group = group, count = #reached, players = reached }
 				for _, entry in ipairs(reached) do
-					covered[entry.unit] = covered[entry.unit] or {}
-					covered[entry.unit][check] = true
+					if not entry.fake then -- (le faux groupe ne couvre jamais ma vraie case)
+						covered[entry.unit] = covered[entry.unit] or {}
+						covered[entry.unit][check] = true
+					end
 				end
 			end
 			if simple then
 				for _, entry in ipairs(grouped and rest or players) do
 					result[#result + 1] = { check = check, spell = entry.spell, spell2 = groupSpell, icon = entry.icon,
-						unit = entry.unit, name = entry.name, class = entry.class, away = grouped and entry.away }
+						unit = entry.unit, name = entry.name, class = entry.class, away = grouped and entry.away, fake = entry.fake }
 				end
 			end
 		end
@@ -615,7 +638,8 @@ function Z.BuffRows()
 	for _, entry in ipairs(result) do
 		local isMe = not entry.count and UnitIsUnit(entry.unit, "player")
 		if issecret(isMe) then isMe = false end
-		if Recent(entry.unit, entry.spell) then -- je viens de le lui lancer : l'aura arrive
+		if FakeOf(entry) then mine[#mine + 1] = entry -- (mode test : tout est « moi »)
+		elseif Recent(entry.unit, entry.spell) then -- je viens de le lui lancer : l'aura arrive
 		elseif Aside(entry.unit, entry.spell) then -- le jeu l'a refusé sur lui (C30)
 		elseif isMe then mine[#mine + 1] = entry
 		elseif entry.away or Away(entry.unit, entry.spell) then far[#far + 1] = entry else near[#near + 1] = entry end
@@ -746,6 +770,7 @@ local function Arm(button, entry)
 	local spell1 = not entry.sample and CastFor(entry.spell, entry.unit) or nil
 	local spell2 = not entry.sample and CastFor(entry.spell2, entry.unit) or nil
 	button.sample = entry.sample
+	button.zFake = FakeOf(entry) and entry or nil -- (mode test)
 	button.unitToken, button.spellName, button.spell2Name, button.why = entry.unit, entry.spell, entry.spell2, entry.why
 	-- attributs du jeu posés seulement s'ils changent (la même ligne revient à chaque relecture du panneau)
 	if button.armed and button.armUnit == unit and button.armSpell1 == spell1 and button.armSpell2 == spell2
@@ -902,7 +927,7 @@ local function StyleTile(tile, entry, others)
 	local who = entry.name
 	if entry.count then
 		who = L["Groupe %d"]:format(entry.group)
-	elseif entry.unit and not entry.sample then
+	elseif entry.unit and not entry.sample and not entry.fake then
 		local me = UnitIsUnit(entry.unit, "player")
 		if me and not issecret(me) then who = L["Vous"] end
 	end
@@ -1028,8 +1053,27 @@ end
 -- Toute la pile replacée (bandeau, « Mes recharges », totems, recharges du groupe) : le mode test l'appelle à
 -- chaque dessin du faux groupe et à sa fermeture (C57)
 function Z.PlaceStack()
+	-- (mode vidéo : la pile passe sur le monde 3D avec le faux groupe, puis revient ; voir Z.StackScale)
+	for _, frame in ipairs({ block or false, Z.CooldownRow and (Z:CooldownRow()) or false,
+		Z.TotemRow and (Z:TotemRow()) or false, Z.GroupCooldownPanel and (Z:GroupCooldownPanel()) or false }) do
+		if frame then Z.StackScale(frame) end
+	end
 	if block and block:IsShown() then PlaceBlock() end
 	if Z.PlaceCooldowns then Z.PlaceCooldowns() end
+end
+
+-- Échelle d'un cadre de la pile sous les cadres (bandeau des buffs, « Mes recharges », totems, recharges du groupe).
+-- Mode vidéo du mode test (Preview.lua) : le faux groupe est posé sur le monde 3D pour rester à l'écran quand Alt+Z
+-- cache l'interface ; la pile le suit, à la même taille à l'écran. Hors combat seulement (le bandeau porte des
+-- boutons du jeu) ; le mode test se ferme avant le combat et la rend à l'interface.
+function Z.StackScale(frame)
+	local parent = Z.PreviewLifted and Z.PreviewLifted() and WorldFrame or UIParent
+	if frame:GetParent() ~= parent and not InCombatLockdown() then
+		frame:SetParent(parent)
+		frame:SetFrameStrata("MEDIUM")
+	end
+	local lift = frame:GetParent() == WorldFrame and UIParent:GetEffectiveScale() / WorldFrame:GetEffectiveScale() or 1
+	frame:SetScale(Z.db.scale / 100 * lift)
 end
 
 local function BuildBlock()
@@ -1059,7 +1103,7 @@ local function ShowBlock(list)
 	local entry, tile = list[1], Tile(1)
 	Arm(tile, entry)
 	tile:ClearAllPoints()
-	block:SetScale(Z.db.scale / 100) -- avant la mesure de la largeur, qui en dépend
+	Z.StackScale(block) -- avant la mesure de la largeur, qui en dépend
 	local w, h = StyleTile(tile, entry, #list - 1)
 	tile:SetPoint("TOPLEFT", 0, 0)
 	tile:Show()

@@ -225,7 +225,7 @@ function Layout()
 		Z.PlaceCooldowns() -- les recharges du groupe prennent sa place
 		return
 	end
-	row:SetScale(Z.db.scale / 100)
+	Z.StackScale(row) -- (mode vidéo : sur le monde 3D avec le faux groupe)
 	local size = IconSize()
 	local perRow = math.max(1, math.floor((Z.CellsWidth(row) + GAP) / (size + GAP)))
 	local theme = Z:Theme()

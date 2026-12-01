@@ -533,6 +533,530 @@ step("mode test", function()
   Z.db.horizontal = false Z:Refresh()
 end)
 
+step("mode test vivant : le faux groupe vit une fois par seconde", function()
+  assert(Z:PreviewLive() == nil, "rien tant que le mode test est ferme")
+  Z.db.hotStyle = "BARS"
+  Z:TogglePreview(10)
+  local live = Z:PreviewLive()
+  assert(live and live[7].health == 0 and live[1].health == 100, "etat de depart")
+  local cells = Z:PreviewCells(10)
+  local function cellOf(index)
+    for _, c in ipairs(cells) do if c:IsShown() and c.zIndex == index then return c end end
+  end
+  -- des pseudos connus, et le mien a la place 2 (soigneur)
+  assert(cellOf(1).name:GetText() == "Kungen" and cellOf(7).name:GetText() == "Leeroy", "pseudos du faux groupe")
+  assert(cellOf(2).name:GetText() == UnitName("player"), "mon pseudo dans le faux groupe")
+  local random = math.random
+  -- des degats a chaque seconde (math.random force), sans autre soin ni nouvel affaiblissement
+  math.random = function(a, b) if a then return a end return 0.1 end
+  live[1].shield, live[1].others, live[1].hots = 0, 0, {}
+  local hot = live[2].hots[1]
+  assert(hot, "soin sur la duree de depart")
+  Z.PreviewTick()
+  assert(live[1].health == 98 and cellOf(1).hp:GetValue() == 98, "degats sur la case : " .. live[1].health)
+  for _ = 1, 20 do NOW = NOW + 1 Z.PreviewTick() end
+  assert(live[7].health == 0 and cellOf(7).text:GetText() == Z.L["Mort"], "le mort attend qu'on le releve")
+  assert(live[2].hots[1] ~= hot, "le soin sur la duree finit")
+  for i = 1, 10 do if live[i].health > 0 then assert(live[i].health >= 5, "jamais sous 5 %") end end
+  for i = 1, 10 do assert(not live[i].debuff, "les affaiblissements s'en vont") end
+  -- le controle de portee porte la seconde du mode test : un passage sur deux
+  live[1].health, live[1].others = 80, 0
+  local h = live[1].health
+  TICK() TICK()
+  assert(live[1].health < h, "seconde portee par le controle de portee")
+  -- en combat : rien ne bouge, puis tout s'arrete a la fermeture
+  COMBAT = true h = live[1].health Z.PreviewTick() assert(live[1].health == h, "rien en combat")
+  FireEvent("PLAYER_REGEN_DISABLED") COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
+  assert(not Z.previewActive and Z:PreviewLive() == nil, "etat efface a la fermeture")
+  Z.PreviewTick() TICK() TICK() -- sans erreur, ferme
+  math.random = random
+  -- la case temoin des options garde l'etat fixe
+  Z:TogglePreview(5) Z:TogglePreview()
+  assert(Z:PreviewLive() == nil)
+  Z.db.hotStyle = "ICONS" Z:Refresh()
+end)
+
+step("mode test pour filmer : /lyorune test video, sans bandeau", function()
+  SlashCmdList.LYORUNE("test video")
+  assert(Z.previewActive and LyorunePreview.banner:GetAlpha() == 0 and not LyorunePreview.close:IsShown(), "bandeau cache")
+  assert(LyorunePreview.banner:IsShown(), "bandeau invisible mais toujours la : le groupe se deplace")
+  LyorunePreview.banner:Run("OnDragStart") LyorunePreview.banner:Run("OnDragStop")
+  assert(LyorunePreview:GetParent() == WorldFrame, "pose sur le monde 3D : Alt+Z ne le cache pas")
+  SlashCmdList.LYORUNE("test video")
+  assert(not Z.previewActive, "la meme commande le ferme")
+  assert(LyorunePreview:GetParent() == UIParent, "retour sur l'interface a la fermeture")
+  Z:TogglePreview(10)
+  assert(LyorunePreview.banner:GetAlpha() == 1 and LyorunePreview.close:IsShown(), "bandeau revenu en mode test normal")
+  SlashCmdList.LYORUNE("test vidéo")
+  assert(Z.previewActive and LyorunePreview.banner:GetAlpha() == 0, "deja ouvert : cache le bandeau")
+  assert(LyorunePreview:GetParent() == WorldFrame)
+  COMBAT = false FireEvent("PLAYER_REGEN_DISABLED")
+  assert(not Z.previewActive and LyorunePreview:GetParent() == UIParent, "combat : ferme et rendu a l'interface")
+  FireEvent("PLAYER_REGEN_ENABLED")
+  -- la taille dans la commande : /lyorune test video 5, /lyorune test 25
+  SlashCmdList.LYORUNE("test video 5")
+  assert(Z.previewActive and Z:PreviewSize() == 5 and LyorunePreview.banner:GetAlpha() == 0, "video a 5 joueurs")
+  SlashCmdList.LYORUNE("test 25")
+  assert(Z.previewActive and Z:PreviewSize() == 25 and LyorunePreview.banner:GetAlpha() == 1, "25 joueurs, bandeau revenu")
+  SlashCmdList.LYORUNE("test 7")
+  assert(not Z.previewActive, "taille inconnue : la commande ferme comme /lyorune test")
+  Z:TogglePreview(10) Z:TogglePreview()
+end)
+
+step("mode test vivant : un clic lance le vrai sort sur moi et la fausse case reagit", function()
+  local external, autoRes = Z.db.externalClicks, Z.db.autoRes
+  Z.db.externalClicks = false Z:ApplyClicks()
+  Z:TogglePreview(10)
+  local live, cells = Z:PreviewLive(), Z:PreviewCells(10)
+  local function cellOf(index)
+    for _, c in ipairs(cells) do if c:IsShown() and c.zIndex == index then return c end end
+  end
+  -- chaque fausse case porte un bouton securise sur le joueur, avec mes raccourcis
+  local layer = cellOf(4).zClick
+  assert(layer and layer:GetAttribute("unit") == "player", "couche de clics sur le joueur")
+  local keys = 0 for _ in pairs(layer.zKeys) do keys = keys + 1 end
+  assert(keys > 2 and layer:GetAttribute("_onenter"), "raccourcis poses : " .. keys)
+  -- les macros visent le joueur, jamais le survol (la fausse case n'est pas un vrai joueur)
+  local macros = 0
+  for k in pairs(layer.zKeys) do
+    if k:find("macrotext") then
+      macros = macros + 1
+      assert(not layer:GetAttribute(k):find("@mouseover"), "macro au survol sur une fausse case : " .. layer:GetAttribute(k))
+    end
+  end
+  assert(layer:GetFrameLevel() > cellOf(4):GetFrameLevel() + 10, "couche de clics au-dessus de la case")
+  for k in pairs(layer.zKeys) do
+    if k ~= "_onenter" and k ~= "_onleave" and k:find("type") then assert(layer:GetAttribute(k) ~= nil) end
+  end
+  local function Click(index, guid, spell, finish)
+    cellOf(index).zClick:Run("PreClick", "LeftButton")
+    FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), guid, spell)
+    FireEvent("UNIT_SPELLCAST_START", "player", guid, spell)
+    if finish then FireEvent(finish, "player", guid, spell) end
+  end
+  -- soin direct : en route pendant l'incantation, puis la vie monte
+  live[4].health, live[4].mine = 18, 0
+  Click(4, "g1", 2061)
+  assert(live[4].mine == 25 and cellOf(4).incoming:GetValue() > 0, "soin en route")
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g1", 2061)
+  assert(live[4].health == 43 and live[4].mine == 0, "la vie monte : " .. live[4].health)
+  -- raté : le soin en route disparait, rien d'autre
+  Click(4, "g2", 2061, "UNIT_SPELLCAST_FAILED")
+  assert(live[4].health == 43 and live[4].mine == 0, "sort rate")
+  -- soin sur la duree et bouclier : a leur place dans mes sorts suivis
+  live[5].hots = {}
+  Click(5, "g3", 139, "UNIT_SPELLCAST_SUCCEEDED")
+  assert(live[5].hots[1] and live[5].hots[1].total > 0 and live[5].hots[1].duration == 15, "Renovation posee")
+  live[5].shield = 0
+  Click(5, "g4", 17, "UNIT_SPELLCAST_SUCCEEDED")
+  assert(live[5].shield == 25 and live[5].hots[2] and not live[5].hots[2].heals, "bouclier pose")
+  -- dissipation : l'affaiblissement part
+  live[3].debuff, live[3].dispel = 5, true
+  Click(3, "g5", 527, "UNIT_SPELLCAST_SUCCEEDED")
+  assert(not live[3].debuff and not live[3].dispel, "affaiblissement dissipe")
+  -- le mort est releve par le meme clic (resurrection automatique)
+  assert(live[7].health == 0)
+  Z.db.autoRes = false
+  Click(7, "g6", 2061, "UNIT_SPELLCAST_SUCCEEDED")
+  assert(live[7].health == 0, "sans resurrection automatique, le mort reste mort")
+  Z.db.autoRes = true
+  Click(7, "g7", 2061)
+  assert(live[7].rezCast and cellOf(7).center:IsShown(), "resurrection en cours au centre")
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g7", 2061)
+  assert(live[7].health == 0 and live[7].offer and not live[7].rezCast, "resurrection recue, pas encore acceptee")
+  assert(cellOf(7).centerClock and cellOf(7).centerClock:IsShown(), "temps pour accepter")
+  live[7].offer = GetTime() - 10 Z.PreviewTick()
+  assert(live[7].health == 30 and live[7].arrived and cellOf(7).center:IsShown(), "mort releve, coche verte : "
+    .. tostring(live[7].health) .. " " .. tostring(live[7].arrived) .. " " .. tostring(cellOf(7).center:IsShown()))
+  live[7].arrived = GetTime() - 10 Z.PreviewTick()
+  assert(not live[7].arrived and not cellOf(7).center:IsShown(), "coche partie")
+  -- un sort lance ailleurs (barre d'action) ne touche aucune fausse case
+  local h = live[4].health
+  FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), "g8", 2061)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g8", 2061)
+  assert(live[4].health == h, "sort hors du mode test")
+  -- un clic sans sort, puis un sort de la barre d'action sur un autre joueur : pas pour la fausse case
+  cellOf(4).zClick:Run("PreClick", "LeftButton")
+  FireEvent("UNIT_SPELLCAST_SENT", "player", "Quelqu'un", "g10", 2061)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g10", 2061)
+  assert(live[4].health == h, "sort sur un autre joueur")
+  -- deux sorts enchaines (file d'attente du jeu) : chacun sur sa case
+  live[4].health, live[6].health = 40, 40
+  Click(4, "g11", 2061)
+  Click(6, "g12", 2061)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g11", 2061)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g12", 2061)
+  assert(live[4].health == 65 and live[4].mine == 0 and live[6].health == 65, "sorts enchaines")
+  -- icones des cases cliquables : pas d'infobulle d'essai (la souris reste a la couche de clics)
+  for _, c in ipairs(cells) do
+    for _, icon in ipairs(c.debuffIcons or {}) do assert(icon.zTip == nil, "infobulle sur une case cliquable") end
+  end
+  -- en combat : aucun attribut pose sur les couches de clics
+  local set, put = layer.SetAttribute, 0
+  layer.SetAttribute = function(self, ...) put = put + 1 return set(self, ...) end
+  COMBAT = true
+  Z.RefreshPreviewClicks() Z:ApplyClicks()
+  assert(put == 0, "attribut pose en combat")
+  FireEvent("PLAYER_REGEN_DISABLED")
+  assert(not Z.previewActive, "mode test ferme en combat")
+  COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
+  layer.SetAttribute = nil
+  -- ferme : mes sorts ne sont plus ecoutes
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g9", 2061)
+  assert(Z:PreviewLive() == nil)
+  Z.db.externalClicks, Z.db.autoRes = external, autoRes Z:ApplyClicks()
+end)
+
+step("mode test vivant : buffs manquants du faux groupe poses d'un clic", function()
+  local old = { class = Z.class, watch = Z.db.buffWatch, at = Z.db.buffGroupAt, missing = Z.db.missingBuffs,
+    panel = Z.db.buffPanel, place = Z.db.buffPlace, auras = AURAS, res = Z.db.autoRes }
+  Z.class = "PRIEST" Z:BuildData()
+  Z.db.buffWatch, Z.db.buffGroupAt, Z.db.missingBuffs, Z.db.buffPanel, Z.db.buffPlace = {}, 3, true, true, "FRAMES"
+  AURAS = {}
+  Z:TogglePreview(10)
+  local live, cells = Z:PreviewLive(), Z:PreviewCells(10)
+  local function cellOf(index)
+    for _, c in ipairs(cells) do if c:IsShown() and c.zIndex == index then return c end end
+  end
+  local robust = Z.buffChecks[1]
+  assert(robust.id == 1243 and robust.groupSpell, "Robustesse et sa version de groupe")
+  -- tout le groupe 2 sans Robustesse (sauf le mort), des buffs a reposer ailleurs, ma case : mes buffs sur moi seulement
+  for i = 6, 10 do assert((live[i].buffs[robust] ~= nil) == (i ~= 7), "groupe 2 sans Robustesse : " .. i) end
+  for check in pairs(live[2].buffs) do assert(check.self, "ma case : buff de groupe") end
+  assert(cellOf(6).buffList and cellOf(6).buffList[1]:IsShown(), "buff a reposer dessine sur la case")
+  -- le panneau lit le faux groupe : une ligne « Groupe 2 », des lignes a leur nom (jamais « Vous »)
+  local rows, group2 = Z.BuffRows(), nil
+  for _, row in ipairs(rows) do
+    if row.count and row.group == 2 and row.check == robust then group2 = row end
+    if not row.count and row.check == robust then assert(row.fake and row.unit == "player", "ligne d'un faux joueur") end
+  end
+  -- (le mort et le deconnecte n'en sont pas)
+  assert(group2 and group2.count == 3 and group2.spell == robust.groupSpell, "ligne Groupe 2 : " .. tostring(group2 and group2.count))
+  -- un clic sur le bandeau : le vrai buff part sur moi, le faux joueur ne le manque plus
+  Z:UpdateBuffPanel()
+  local tile = LyoruneBuffsTile1
+  assert(tile and tile:GetAttribute("unit") == "player" and tile.zFake, "bandeau arme sur moi")
+  local entry = tile.zFake
+  local id = entry.count and entry.check.groupId or entry.check.id
+  tile:Run("PreClick", "LeftButton")
+  FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), "b1", id)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "b1", id)
+  for _, one in ipairs(entry.players or { entry }) do
+    assert(not live[one.fake].buffs[entry.check], "buff pose : " .. one.fake)
+  end
+  -- version de groupe : tout le groupe 2 l'a
+  Z.PreviewBuffed(group2, robust.groupSpell)
+  for i = 6, 10 do assert(i == 9 or not live[i].buffs[robust], "groupe 2 buffe : " .. i) end -- (9 : deconnecte)
+  -- refus du jeu (un buff plus fort deja sur moi) : le faux joueur est servi, mon vrai buff n'est pas mis de cote
+  rawset(_G, "SPELL_FAILED_AURA_BOUNCED", "Un sort plus puissant est deja actif")
+  live[3].buffs[robust] = true Z:UpdateBuffPanel()
+  local first = LyoruneBuffsTile1.zFake
+  LyoruneBuffsTile1:Run("PreClick", "LeftButton")
+  FireEvent("UI_ERROR_MESSAGE", 50, "Un sort plus puissant est deja actif")
+  for _, one in ipairs(first.players or { first }) do assert(not live[one.fake].buffs[first.check], "refus : ligne bloquee") end
+  assert(#Z.AsideReport() == 0, "refus : mon vrai buff mis de cote")
+  rawset(_G, "SPELL_FAILED_AURA_BOUNCED", nil)
+  -- le faux groupe ne couvre jamais ma vraie case
+  assert(not Z.GroupCover("player", robust), "faux groupe : ma vraie case couverte")
+  -- clic droit sur la ligne d'un joueur (version de groupe) : tout son groupe
+  live[3].buffs[robust], live[4].buffs[robust] = true, true
+  Z.PreviewBuffed({ fake = 3, check = robust }, robust.groupSpell)
+  assert(not live[3].buffs[robust] and not live[4].buffs[robust], "clic droit : groupe entier")
+  -- le mort releve a perdu ses buffs
+  Z.db.autoRes = true
+  live[7].health = 0
+  cellOf(7).zClick:Run("PreClick", "LeftButton")
+  FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), "b2", 2061)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "b2", 2061)
+  live[7].offer = GetTime() - 10 Z.PreviewTick()
+  assert(live[7].health > 0 and live[7].buffs[robust], "releve sans ses buffs")
+  -- mode video (Alt+Z cache l'interface) : le bandeau des buffs suit le faux groupe sur le monde 3D, a la meme taille
+  SlashCmdList.LYORUNE("test video")
+  assert(LyoruneBuffsBlock:GetParent() == WorldFrame, "video : bandeau des buffs cache par Alt+Z")
+  assert(math.abs(LyoruneBuffsBlock:GetScale() - LyorunePreview:GetScale()) < 0.001, "video : bandeau a une autre taille")
+  Z:TogglePreview()
+  assert(LyoruneBuffsBlock:GetParent() == UIParent, "ferme : bandeau rendu a l'interface")
+  assert(#Z.BuffRows() == 0 or not Z.BuffRows()[1].fake, "ferme : plus de faux joueur dans le panneau")
+  Z.class = old.class Z:BuildData()
+  Z.db.buffWatch, Z.db.buffGroupAt, Z.db.missingBuffs, Z.db.buffPanel, Z.db.buffPlace = old.watch, old.at, old.missing, old.panel, old.place
+  AURAS, Z.db.autoRes = old.auras, old.res
+end)
+
+step("mode test vivant : ma vraie mana sur ma case du faux groupe", function()
+  local old = { bars = Z.db.manaBars, percent = Z.db.manaPercent, class = Z.class }
+  Z.class = "PRIEST" Z.db.manaBars, Z.db.manaPercent = "ALL", true
+  Z:TogglePreview(10)
+  local mine, other
+  for _, c in ipairs(Z:PreviewCells(10)) do
+    if c:IsShown() and c.zIndex == 2 then mine = c elseif c:IsShown() and c.zIndex == 5 then other = c end
+  end
+  assert(mine.power:GetValue() == UnitPower("player", 0), "ma case : ma vraie mana")
+  assert(mine.powerText:GetText() == "60%" and mine.powerText:IsShown(), "ma case : pourcentage du jeu : "
+    .. tostring(mine.powerText:GetText()) .. " " .. tostring(mine.powerText:IsShown()))
+  assert(other.power:GetValue() == 65 and other.powerText:GetText() == "65%", "un autre : mana d'exemple")
+  Z.db.manaPercent = false Z:RefreshPreview()
+  assert(not other.powerText:IsShown(), "pourcentage eteint")
+  -- ma mana bouge : ma case suit, sans redessiner tout le faux groupe
+  MANA = 400 FireEvent("UNIT_POWER_UPDATE", "player", "MANA")
+  assert(mine.power:GetValue() == UnitPower("player", 0), "ma case suit ma mana")
+  MANA = 1000
+  Z:TogglePreview()
+  Z.db.manaBars, Z.db.manaPercent, Z.class = old.bars, old.percent, old.class
+end)
+
+step("mode test vivant : groupe plus vivant (portee, menace, defensifs, absorption, deconnecte, mana)", function()
+  local old = { threat = Z.db.threatShow, low = Z.db.lowManaHealers, drink = Z.db.drinkHealers, bars = Z.db.manaBars,
+    def = Z.db.showDefensives, far = Z.db.farHint, center = Z.db.showCenter, random = math.random }
+  Z.db.threatShow, Z.db.lowManaHealers, Z.db.drinkHealers, Z.db.manaBars = "BOTH", 20, true, "HEALERS"
+  Z.db.showDefensives, Z.db.farHint, Z.db.showCenter = true, true, true
+  Z:TogglePreview(10)
+  local live = Z:PreviewLive()
+  local function cellOf(index)
+    for _, c in ipairs(Z:PreviewCells(10)) do if c:IsShown() and c.zIndex == index then return c end end
+  end
+  -- menace : le tank tient le monstre (barre et bordure), un DPS non
+  assert(cellOf(1).threatBar:IsShown() and cellOf(1).threat:IsShown(), "menace du tank")
+  assert(not cellOf(3).threatBar:IsShown(), "menace sur un DPS")
+  -- deconnecte : grise, « Deco », jamais dans le panneau des buffs, il revient
+  assert(live[9].offline and cellOf(9).text:GetText() == Z.L["Déco"], "deconnecte")
+  for _, e in ipairs(Z.PreviewMissing()) do assert(e.fake ~= 9, "deconnecte dans le panneau") end
+  live[9].offline = 1 Z.PreviewTick()
+  assert(not live[9].offline and cellOf(9).text:GetText() ~= Z.L["Déco"], "reconnecte")
+  -- portee en trois paliers : hors de portee, tres loin (empreintes au centre), revenu
+  live[4].range, live[4].rangeFor = 1, 5 Z:RefreshPreview()
+  assert(math.abs(cellOf(4):GetAlpha() - Z.db.rangeAlpha / 100) < 0.01, "hors de portee : " .. cellOf(4):GetAlpha())
+  live[4].range = 2 Z:RefreshPreview()
+  assert(cellOf(4):GetAlpha() < Z.db.rangeAlpha / 100 and cellOf(4).center:IsShown(), "tres loin")
+  live[4].rangeFor = 1
+  math.random = function(a, b) if a then return b end return 0.99 end -- (aucun evenement au hasard)
+  Z.PreviewTick()
+  assert(not live[4].range and cellOf(4):GetAlpha() == 1 and not cellOf(4).center:IsShown(), "revenu a portee")
+  -- gros defensif qui vient et s'en va
+  live[5].defensive = 1 Z:RefreshPreview()
+  assert(cellOf(5).defensives and cellOf(5).defensives[1]:IsShown(), "defensif")
+  Z.PreviewTick()
+  assert(not live[5].defensive and not cellOf(5).defensives[1]:IsShown(), "defensif fini")
+  -- absorption de soins : mangee par les soins avant la vie
+  live[3].health, live[3].healAbsorb, live[3].others = 50, 10, 15
+  Z.PreviewTick()
+  assert(not live[3].healAbsorb and live[3].health == 55, "absorption mangee d'abord : " .. live[3].health)
+  -- jusqu'a trois affaiblissements
+  live[8].debuff, live[8].debuffs, live[8].dispel = 9, 3, false Z:RefreshPreview()
+  local shown = 0
+  for _, icon in ipairs(cellOf(8).debuffs or {}) do if icon:IsShown() then shown = shown + 1 end end
+  assert(shown == math.min(3, Z.DebuffSlots()), "trois affaiblissements : " .. shown)
+  -- l'autre soigneur du groupe 2 (place 7, releve pour l'essai) : mana basse, il boit, puis repart
+  live[7].health, live[7].mana, live[7].drink = 80, 15, nil Z:RefreshPreview()
+  assert(cellOf(7).lowMana:IsShown(), "mana basse sous le seuil")
+  live[7].mana = 10 Z.PreviewTick()
+  assert(live[7].drink and cellOf(7).drinkIcon and cellOf(7).drinkIcon:IsShown(), "il boit")
+  for _ = 1, 30 do Z.PreviewTick() end
+  assert(not live[7].drink and live[7].mana > 80 and not cellOf(7).lowMana:IsShown(), "il a fini de boire")
+  math.random = old.random
+  Z:TogglePreview()
+  Z.db.threatShow, Z.db.lowManaHealers, Z.db.drinkHealers, Z.db.manaBars = old.threat, old.low, old.drink, old.bars
+  Z.db.showDefensives, Z.db.farHint, Z.db.showCenter = old.def, old.far, old.center
+end)
+
+step("mode test vivant : relecture (Longanimite, soigneur sans mana, refus, retour du deconnecte)", function()
+  local old = { class = Z.class, random = math.random }
+  -- Longanimite apres la Benediction de protection du paladin
+  Z.class = "PALADIN" Z:BuildData()
+  Z:TogglePreview(25)
+  local live = Z:PreviewLive()
+  local function cellOf(index)
+    for _, c in ipairs(Z:PreviewCells(25)) do if c:IsShown() and c.zIndex == index then return c end end
+  end
+  -- un soigneur dont la classe n'a pas de mana (chasseur, guerrier) ne la depense pas et ne boit pas
+  for i = 1, 25 do
+    if live[i].mana then assert(i ~= 22 and i ~= 2, "mana donnee a la place " .. i) end
+  end
+  live[4].lockout = nil
+  cellOf(4).zClick:Run("PreClick", "LeftButton")
+  FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), "l1", 1022)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "l1", 1022)
+  assert(live[4].lockout, "Longanimite apres la Benediction de protection")
+  -- Bouclier divin : Longanimite, mais aucun soin sur la fausse case
+  live[5].health, live[5].lockout = 50, nil
+  cellOf(5).zClick:Run("PreClick", "LeftButton")
+  FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), "l2", 642)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "l2", 642)
+  assert(live[5].lockout and live[5].health == 50, "Bouclier divin pris pour un soin : " .. live[5].health)
+  -- le deconnecte revient : le panneau des buffs se relit
+  local queued = 0
+  local queue = Z.QueueBuffPanel
+  Z.QueueBuffPanel = function(self) queued = queued + 1 end
+  live[9].offline = 1 Z.PreviewTick()
+  assert(not live[9].offline and queued > 0, "retour du deconnecte : panneau pas relu")
+  Z.QueueBuffPanel = queue
+  Z:TogglePreview()
+  Z.class = old.class Z:BuildData()
+end)
+
+step("mode test vivant : une invocation proposee puis acceptee", function()
+  local old = { phase = Z.db.showSummonPhase, center = Z.db.showCenter, timers = Z.db.centerTimers }
+  Z.db.showSummonPhase, Z.db.showCenter, Z.db.centerTimers = true, true, true
+  Z:TogglePreview(10)
+  local live = Z:PreviewLive()
+  local cell
+  for _, c in ipairs(Z:PreviewCells(10)) do if c:IsShown() and c.zIndex == 4 then cell = c end end
+  live[4].summon = { at = GetTime(), acceptIn = 5 } Z:RefreshPreview()
+  assert(cell.center:IsShown() and cell.centerClock:IsShown(), "invocation proposee, avec son attente")
+  live[4].summon.at = GetTime() - 6 Z.PreviewTick()
+  assert(live[4].summon.accepted and cell.center:IsShown(), "invocation acceptee")
+  live[4].summon.accepted = GetTime() - 10 Z.PreviewTick()
+  assert(not live[4].summon and not cell.center:IsShown(), "invocation finie")
+  Z.db.showSummonPhase = false
+  live[4].summon = { at = GetTime(), acceptIn = 5 } Z:RefreshPreview()
+  assert(not cell.center:IsShown(), "invocation montree reglage eteint")
+  Z:TogglePreview()
+  Z.db.showSummonPhase, Z.db.showCenter, Z.db.centerTimers = old.phase, old.center, old.timers
+end)
+
+step("mode test vivant : mes clics complets (tank, coins, Ame affaiblie, canalisation, 5 secondes, buff)", function()
+  local set = Z:ClickSet()
+  local old = { clicks = Z.db.clicks[set], variant = Z:GetVariants()["shift-2"], corners = Z.db.cornerSpells.PRIEST,
+    class = Z.class, five = Z.db.fiveSecondRule, cost = C_Spell.GetSpellPowerCost, mark = Z.db.channelMark,
+    external = Z.db.externalClicks, style = Z.db.hotStyle, channel = rawget(_G, "UnitChannelInfo") }
+  Z.class = "PRIEST" Z:BuildData()
+  Z.db.externalClicks, Z.db.hotStyle = false, "ICONS"
+  Z.db.clicks[set] = { ["1"] = "Soins rapides", ["shift-2"] = "Mot de pouvoir : Bouclier" }
+  Z:GetVariants()["shift-2"] = { tank = "Pénitence" }
+  Z.db.cornerSpells.PRIEST = { TOPLEFT = "Rénovation" }
+  Z:ApplyClicks()
+  Z:TogglePreview(10)
+  local live, cells = Z:PreviewLive(), Z:PreviewCells(10)
+  local function cellOf(index)
+    for _, c in ipairs(cells) do if c:IsShown() and c.zIndex == index then return c end end
+  end
+  local function Has(layer, text)
+    for k in pairs(layer.zKeys) do if layer:GetAttribute(k) == text then return true end end
+  end
+  -- le faux tank recoit la variante « Sur un tank », les autres la base
+  assert(Has(cellOf(1).zClick, "Pénitence") and not Has(cellOf(1).zClick, "Mot de pouvoir : Bouclier"), "tank : variante")
+  assert(Has(cellOf(3).zClick, "Mot de pouvoir : Bouclier") and not Has(cellOf(3).zClick, "Pénitence"), "autre : base")
+  local function Cast(index, guid, spell)
+    cellOf(index).zClick:Run("PreClick", "LeftButton")
+    FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), guid, spell)
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", guid, spell)
+  end
+  -- coin : pose par mon sort, avec son temps, il s'en va a la fin
+  live[4].corners = {} Z:RefreshPreview()
+  assert(not (cellOf(4).corners and cellOf(4).corners.TOPLEFT and cellOf(4).corners.TOPLEFT:IsShown()), "coin sans mon sort")
+  Cast(4, "c1", 139)
+  assert(live[4].corners["Rénovation"] and cellOf(4).corners.TOPLEFT:IsShown(), "coin pose par Renovation")
+  live[4].corners["Rénovation"].start = GetTime() - 100
+  Z.PreviewTick()
+  assert(not live[4].corners["Rénovation"], "coin fini")
+  -- Ame affaiblie apres mon bouclier
+  live[6].lockout = nil
+  Cast(6, "c2", 17)
+  assert(live[6].lockout, "Ame affaiblie apres le bouclier")
+  -- canalisation (Penitence) : la reussite arrive avant le debut, le trait suit la fausse case
+  Z.db.channelMark = true
+  rawset(_G, "UnitChannelInfo", function() return "x", "", 1, GetTime() * 1000, (GetTime() + 2) * 1000, false, false, 402261 end)
+  Cast(1, "c3", 402261)
+  FireEvent("UNIT_SPELLCAST_CHANNEL_START", "player", "c3", 402261)
+  assert(Z.ChannelCell() == cellOf(1) and cellOf(1).channel:IsShown(), "trait de canalisation sur la fausse case")
+  assert((live[1].mine or 0) == 0, "Penitence : soin en route reste apres la reussite")
+  FireEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player", "c3", 402261)
+  assert(not cellOf(1).channel:IsShown(), "trait fini")
+  -- trait des 5 secondes sur ma case du faux groupe
+  C_Spell.GetSpellPowerCost = function() return { { type = 0, cost = 100 } } end
+  Z.db.fiveSecondRule = true Z:RefreshFiveSecondRule()
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "c4", 2061)
+  assert(cellOf(2).fiveLine and cellOf(2).fiveLine:IsShown(), "trait des 5 secondes sur ma case")
+  -- un buff lance d'un clic sur la case : pose, jamais pris pour un soin
+  local robust = Z.buffChecks[1]
+  live[8].buffs[robust], live[8].health = true, 50
+  Cast(8, "c5", 1243)
+  assert(not live[8].buffs[robust] and live[8].health == 50, "buff pose sur la case")
+  Z:TogglePreview()
+  Z.db.clicks[set] = old.clicks Z:GetVariants()["shift-2"] = old.variant Z.db.cornerSpells.PRIEST = old.corners
+  Z.db.fiveSecondRule, C_Spell.GetSpellPowerCost, Z.db.channelMark = old.five, old.cost, old.mark
+  Z.db.externalClicks, Z.db.hotStyle = old.external, old.style
+  rawset(_G, "UnitChannelInfo", old.channel)
+  Z.class = old.class Z:BuildData() Z:RefreshFiveSecondRule() Z:ApplyClicks()
+end)
+
+step("mode test vivant : mes soins comme en vrai (montant, gaspillage, soins sur la duree, decompte)", function()
+  local saved = { desc = C_Spell.GetSpellDescription, inc = rawget(_G, "UnitGetIncomingHeals"), amounts = Z.char.hotAmounts,
+    random = math.random, style = Z.db.hotStyle, count = Z.db.hotCountdown, pred = Z.db.hotPrediction, warn = Z.db.overhealWarn }
+  local ok, err = xpcall(function()
+    Z.db.hotStyle, Z.db.hotCountdown, Z.db.hotPrediction, Z.db.overhealWarn = "ICONS", true, true, true
+    Z.db.drinkHealers = true Z.db.showControls = true
+    assert(Z.HealFromText("Rend 400 à 600 points de vie.") == 500 and Z.HealFromText("Heals for 450.") == 450, "montant lu")
+    assert(Z.HealFromText("Absorbe 300 points de dégâts.") == 300 and Z.HealFromText("Increases armor for 30 min.") == nil, "bouclier, jamais une duree")
+    Z:Refresh()
+    Z:TogglePreview(10)
+    local live, cells = Z:PreviewLive(), Z:PreviewCells(10)
+    local function cellOf(index)
+      for _, c in ipairs(cells) do if c:IsShown() and c.zIndex == index then return c end end
+    end
+    local function Click(index, guid, spell)
+      cellOf(index).zClick:Run("PreClick", "LeftButton")
+      FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), guid, spell)
+      FireEvent("UNIT_SPELLCAST_START", "player", guid, spell)
+    end
+    -- le montant de la description du sort, rapporte a la vie du faux joueur
+    C_Spell.GetSpellDescription = function() return "Rend 400 à 600 points de vie à une cible alliée." end
+    live[4].health, live[4].others = 20, 0
+    Click(4, "h1", 2061)
+    local described = live[4].mine
+    assert(described > 0 and described ~= 25, "montant de la description : " .. tostring(described))
+    -- puis celui que le jeu prevoit pendant l'incantation
+    rawset(_G, "UnitGetIncomingHeals", function() return 300 end)
+    FireEvent("UNIT_HEAL_PREDICTION", "player")
+    assert(math.abs(live[4].mine / described - 0.6) < 0.001, "montant prevu par le jeu")
+    local healed = live[4].mine
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "h1", 2061)
+    assert(math.abs(live[4].health - (20 + healed)) < 0.001 and live[4].mine == 0, "la vie monte du vrai montant")
+    -- soin en trop : le segment s'arrete a la vie qui manque, l'alerte de gaspillage s'allume
+    local cell = cellOf(4)
+    live[4].health = 100 - healed / 2
+    Click(4, "h2", 2061)
+    FireEvent("UNIT_HEAL_PREDICTION", "player")
+    assert(math.abs(cell.incoming:GetValue() - healed / 2) < 0.001, "segment borne a la vie qui manque : " .. cell.incoming:GetValue())
+    if cell.overheal:IsShown() then assert(cell.overheal:GetAlpha() == 1, "alerte de gaspillage") end
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "h2", 2061)
+    assert(live[4].health == 100, "la vie s'arrete au maximum")
+    assert(cell.overheal:GetAlpha() == 0, "alerte eteinte apres le soin")
+    -- soin sur la duree : son vrai montant appris, dessine sur la barre, rendu coup apres coup
+    Z.char.hotAmounts = { [139] = { total = 150, duration = 15, from = "bulle" } }
+    math.random = function(a, b) if a then return a end return 0.99 end -- ni degats, ni affaiblissement
+    live[5].health, live[5].hots, live[5].others = 50, {}, 0
+    Click(5, "h3", 139)
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "h3", 139)
+    local hot = live[5].hots[1]
+    assert(hot and hot.total > 0 and hot.ticks == 5, "soin sur la duree appris")
+    local c5 = cellOf(5)
+    assert(c5.hot:GetValue() > 0 and math.abs(c5.hot:GetValue() - hot.total) < 0.001, "soin sur la duree sur la barre")
+    local h = live[5].health
+    NOW = NOW + 3 Z.PreviewTick()
+    assert(math.abs(live[5].health - (h + hot.total / 5)) < 0.001, "un coup rend sa part")
+    assert(math.abs(c5.hot:GetValue() - hot.total * 4 / 5) < 0.001, "la barre baisse d'un coup")
+    -- decompte a la police de la taille de l'icone, comme sur les vraies cases
+    local icon = c5.hots[1]
+    assert(icon:IsShown() and icon.cooldown._countdownFont and icon.cooldown._countdownFont:find("LyoruneCountdown"), "police du decompte")
+    NOW = NOW + 13 Z.PreviewTick()
+    assert(live[5].hots[1] == nil and c5.hot:GetValue() == 0, "soin sur la duree fini")
+    -- ma case : ni boisson ni mana basse
+    assert(not (cellOf(2).drinkIcon and cellOf(2).drinkIcon:IsShown()), "boisson sur ma case")
+    assert(not cellOf(2).lowMana:IsShown(), "mana basse sur ma case")
+    -- la metamorphose passe
+    assert(live[3].control, "controle de depart")
+    for _ = 1, 8 do NOW = NOW + 1 Z.PreviewTick() end
+    assert(not live[3].control, "le controle passe")
+    assert(not (cellOf(3).controlIcon and cellOf(3).controlIcon:IsShown()), "icone de controle effacee")
+  end, debug.traceback)
+  Z:TogglePreview()
+  C_Spell.GetSpellDescription, Z.char.hotAmounts, math.random = saved.desc, saved.amounts, saved.random
+  rawset(_G, "UnitGetIncomingHeals", saved.inc)
+  Z.db.hotStyle, Z.db.hotCountdown, Z.db.hotPrediction, Z.db.overhealWarn = saved.style, saved.count, saved.pred, saved.warn
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("affichage des cadres : toujours, ou en combat seulement", function()
   assert(Z.db.visibility == "ALWAYS" and Z.header:IsShown())
   Z.db.visibility = "COMBAT" Z:Refresh()
@@ -2252,7 +2776,9 @@ step("etape 12 : mode performance, mesure des performances", function()
   Z:TogglePreview(10)
   Z:Measure()
   local first = Z:PreviewCells(1)[1]
-  assert(first.name:GetText():match("^Joueur %d+$"), "mode test abime : " .. tostring(first.name:GetText()))
+  local known = { Kungen = true, Tigole = true, Kalgan = true, Athene = true, Pikaboo = true, Leeroy = true, Venruki = true,
+    Ghostcrawler = true, Swifty = true, Watcher = true, [UnitName("player")] = true }
+  assert(known[first.name:GetText()], "mode test abime : " .. tostring(first.name:GetText()))
   Z:TogglePreview()
   -- fenetre, commande, resume dans le chat, trace limitee
   SlashCmdList.LYORUNE("mesure")
@@ -6688,7 +7214,7 @@ step("etape 23, lot 3 : soigneur qui boit, ancien affichage et mode test", funct
     -- mode test : la boisson sur le soigneur à court de mana
     Z.db.drinkHealers = true
     local cell = Z.FakeCell(UIParent)
-    Z.DrawFakeCell(cell, 2, false)
+    Z.DrawFakeCell(cell, 12, false) -- (un autre soigneur : jamais ma case)
     assert(cell.drinkIcon and cell.drinkIcon:IsShown(), "mode test : boisson absente")
     Z.DrawFakeCell(cell, 3, false)
     assert(not cell.drinkIcon:IsShown(), "mode test : boisson sur un joueur qui n'est pas soigneur")
@@ -10796,7 +11322,7 @@ step("C26 : familiers en colonne a part, en face de leur maitre, plus petits ; c
   Z:TogglePreview(5)
   Z:TogglePreview(10)
   fake = Z:PreviewPets()[4]
-  assert(fake:IsShown() and fake.name:GetText() == "Joueur 4" and fake._points.TOPLEFT, "en raid : colonne, nom du maitre")
+  assert(fake:IsShown() and fake.name:GetText() == "Kalgan" and fake._points.TOPLEFT, "en raid : colonne, nom du maitre")
   assert(Z:PreviewPets()[9]:IsShown(), "le demoniste aussi")
   Z.db.pets = "PARTY" Z:RefreshPreview()
   assert(not fake:IsShown(), "familiers du raid coupes : rien en raid")

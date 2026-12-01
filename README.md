@@ -54,7 +54,7 @@ Easy to set up, light in combat, pleasant to look at. I made it for everyone who
 | <img src="docs/images/runes/d.png" alt="" width="40"> | **Dispel without searching** : the frame lights up when you can remove a debuff; hover an icon, even in combat, to see what the aura does. |
 | <img src="docs/images/runes/r.png" alt="" width="40"> | **Resurrect with the same click** : on a dead player, your heal click casts your resurrection; the cell shows the time they have left to accept it, then a green check mark when they get back up. |
 | <img src="docs/images/runes/g.png" alt="" width="40"> | **Your style** : five themes, four cell shapes, every element placed as you like. |
-| <img src="docs/images/runes/m.png" alt="" width="40"> | **Test mode** : a fake group of 5 to 40 players to tune everything in peace. |
+| <img src="docs/images/runes/m.png" alt="" width="40"> | **Test mode** : a fake group of 5 to 40 players that lives like a real one; your clicks cast your real spells and the cells react. |
 | <img src="docs/images/runes/f.png" alt="" width="40"> | **Easy to set up** : thirteen chapters, sorted by what you look at, and a preview cell showing every setting live. |
 | <img src="docs/images/runes/n.png" alt="" width="40"> | **Nothing is mandatory** : every element has its checkbox. |
 
@@ -102,6 +102,7 @@ No group at hand? Type `/lyorune test`: a fake group appears, with its wounded p
 |---|---|
 | `/lyorune` | Open the options |
 | `/lyorune test` | Show or hide the fake group |
+| `/lyorune test 5` | The fake group with 5 players (or 10, 25, 40) |
 | `/lyorune tuto` | Restart the tutorial |
 | `/lyorune lock` | Lock or unlock the frames' position |
 | `/lyorune bug` | Report a problem |
