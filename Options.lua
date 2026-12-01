@@ -3742,9 +3742,10 @@ local function SaveBox(save)
 		Say(box.status, ok, message)
 		if not ok then return box.edit:SetFocus() end
 		RefreshShownPages() -- Accueil (profil actif), Profils et partage
-		box.done = message
+		local mine = {} -- deux enregistrements de suite sous le même nom : seul le dernier délai ferme la case
+		box.done = mine
 		C_Timer.After(2.5, function()
-			if box.done == message then box:Hide() end
+			if box.done == mine then box:Hide() end
 		end)
 	end
 	box.edit = UI.Edit(box, box:GetWidth() - 16, Save)
