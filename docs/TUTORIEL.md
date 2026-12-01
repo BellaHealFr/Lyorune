@@ -305,7 +305,7 @@ Tapez `/lyorune test`, ou cliquez sur « 5 », « 10 », « 25 » ou « 40 » so
 
 **Vos buffs.** Certains faux joueurs n'ont pas tous vos buffs : ils sont en gris sur leur case, et le bandeau des buffs les propose comme en vrai (« Groupe 2 » quand tout un groupe en manque). Un clic lance le vrai buff sur vous, et le faux joueur (ou tout son groupe pour la version de groupe) ne le manque plus. Un buff finit parfois : de nouveau à reposer.
 
-Faites glisser le bandeau « Mode test » pour déplacer le faux groupe : vos vrais cadres prendront la même place (même verrou que les étiquettes « Groupe »). Pour le quitter, cliquez une seconde fois sur le même nombre, ou sur « Fermer » au bout du bandeau « Mode test », au-dessus des cases (ou retapez `/lyorune test`). Il se ferme aussi tout seul si un combat commence. Pour filmer ou faire des captures, tapez `/lyorune test video` : le même faux groupe, sans le bandeau « Mode test » ni le bouton « Fermer ». Il reste à l'écran et cliquable même quand `Alt+Z` cache toute l'interface du jeu ; pour le déplacer, glissez la zone vide juste au-dessus des cases, là où était le bandeau (retapez la commande, ou `/lyorune test`, pour le quitter).
+Faites glisser le bandeau « Mode test » pour déplacer le faux groupe : vos vrais cadres prendront la même place (même verrou que les étiquettes « Groupe »). Pour le quitter, cliquez une seconde fois sur le même nombre, ou sur « Fermer » au bout du bandeau « Mode test », au-dessus des cases (ou retapez `/lyorune test`). Il se ferme aussi tout seul si un combat commence.
 
 ## 8. Apparence
 
@@ -523,7 +523,6 @@ Cette liste se retrouve en jeu : chapitre Général et aide, « Commandes ».
 | `/lyorune` | Ouvrir les options |
 | `/lyorune test` | Mode test |
 | `/lyorune test 5` | Mode test à 5 joueurs (ou 10, 25, 40) |
-| `/lyorune test video 5` | Mode test sans bandeau, pour filmer ou faire des captures (taille au choix) |
 | `/lyorune tuto` | Tutoriel en jeu |
 | `/lyorune assistant` | Assistant de départ (trois questions) |
 | `/lyorune verrou` | Verrouiller ou libérer la position |

@@ -179,7 +179,6 @@ everything up step by step, see the [player guide](GUIDE.en.md).
   up by the amount of your real heal, overheal, heals over time on the bar, corners, shield and Weakened Soul, dispel,
   "On a tank" variant, channel line, Leeroy's resurrection up to the green check mark.
 - Your missing buffs of the fake group in the buff strip: a click casts them.
-- `/lyorune test video` to film, even with the interface hidden (Alt+Z).
 
 ## Announcements
 

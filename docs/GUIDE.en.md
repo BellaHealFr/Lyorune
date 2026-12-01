@@ -306,7 +306,7 @@ Type `/lyorune test`, or click "5", "10", "25" or "40" under "Test mode", in the
 
 **Your buffs.** Some fake players lack some of your buffs: they show in grey on their cell, and the buff strip offers them as for real ("Group 2" when a whole group lacks one). A click casts the real buff on you, and the fake player (or their whole group for the group version) no longer lacks it. A buff sometimes runs out: to cast again.
 
-Drag the "Test mode" banner to move the fake group: your real frames will take the same place (same lock as the "Group" labels). To leave it, click the same number a second time, or "Close" at the end of the "Test mode" banner above the cells (or type `/lyorune test` again). Test mode also closes by itself if a fight starts. To film or take screenshots, type `/lyorune test video`: the same fake group, without the "Test mode" banner or the "Close" button. It stays on screen and clickable even when `Alt+Z` hides the whole game interface; to move it, drag the empty area just above the cells, where the banner was (type the command again, or `/lyorune test`, to leave it).
+Drag the "Test mode" banner to move the fake group: your real frames will take the same place (same lock as the "Group" labels). To leave it, click the same number a second time, or "Close" at the end of the "Test mode" banner above the cells (or type `/lyorune test` again). Test mode also closes by itself if a fight starts.
 
 ## 8. Look
 
@@ -519,6 +519,7 @@ This list is also in game: General and help chapter, "Commands".
 |---|---|
 | `/lyorune` | Open the options |
 | `/lyorune test` | Test mode |
+| `/lyorune test 5` | Test mode with 5 players (or 10, 25, 40) |
 | `/lyorune tuto` | In-game tour |
 | `/lyorune assistant` | Setup assistant (three questions) |
 | `/lyorune verrou` | Lock or unlock the position |
