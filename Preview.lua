@@ -102,6 +102,41 @@ local function HotSums(s, now)
 	return left, soon, ending, waiting
 end
 
+-- Buffs manquants du faux groupe (lot 2b) : mes buffs suivis (Z.buffChecks, « Mes buffs ») que tel faux joueur n'a
+-- pas. Ma case (place 2) : mes buffs sur moi seulement (Feu intérieur...), lus sur moi (lisibles hors combat) ; les
+-- autres : les buffs de groupe, selon leur classe (mana). Un enchantement d'arme ne se lit pas ainsi : jamais montré.
+local function Concerns(check, index)
+	if check.weapon or not Z.BuffFollowed(check) then return false end
+	if index == 2 then return check.self and true or false end
+	if check.self then return false end
+	return not check.mana or not CLASS_POWER[ClassOf(index)]
+end
+
+local function OnMe(check)
+	if not C_UnitAuras.GetAuraDataBySpellName then return false end
+	for name in pairs(check.names) do
+		local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", name, "HELPFUL")
+		if ok and aura then return true end
+	end
+	return false
+end
+
+-- Les buffs qui manquent au faux joueur index à l'ouverture : quelques-uns ici et là, et tout le groupe 2 sans le
+-- premier (la version de groupe a de quoi servir)
+local function MissingAtStart(index)
+	local missing = {}
+	for k, check in ipairs(Z.buffChecks or NONE) do
+		if Concerns(check, index) then
+			if index == 2 then
+				if not OnMe(check) then missing[check] = true end
+			elseif (index * 7 + k * 3) % 4 == 0 or (k == 1 and index >= 6 and index <= 10) then
+				missing[check] = true
+			end
+		end
+	end
+	return missing
+end
+
 local function NewLive()
 	live = {}
 	local now = GetTime()
@@ -146,6 +181,7 @@ local function NewLive()
 			s.dispel = i % 6 == 3
 		end
 		if alive and i % 11 == 3 then s.control = 6 end -- une métamorphose qui finit par passer
+		s.buffs = alive and MissingAtStart(i) or {}
 		live[i] = s
 	end
 end
@@ -197,8 +233,14 @@ local function Live(s, index)
 	elseif slot ~= 0 and math.random() < 0.01 then
 		s.control, changed = math.random(4, 8), true
 	end
+	-- un de mes buffs finit (rarement) : de nouveau à reposer. Jamais sur ma case (mes vrais buffs).
+	local lost
+	if index ~= 2 and math.random() < 0.006 then
+		local check = (Z.buffChecks or NONE)[math.random(math.max(1, #(Z.buffChecks or NONE)))]
+		if check and Concerns(check, index) and not s.buffs[check] then s.buffs[check], changed, lost = true, true, true end
+	end
 	s.health = math.min(100, s.health)
-	return changed or s.health ~= before
+	return changed or s.health ~= before, lost
 end
 
 -- Infobulle d'essai sur les icônes des fausses cases (étape 38, réglage « auraTooltips ») : le réglage se voit tout
@@ -555,6 +597,17 @@ local function Fill(cell, index, sample)
 			end
 		end
 		Z.SampleCenter(cell, db.showCenter == true) -- appel, rez, invocation, tour à tour
+	elseif state and db.missingBuffs and not dead then -- mes buffs à reposer sur ce faux joueur, comme en vrai
+		local n = 0
+		for _, check in ipairs(Z.buffChecks or NONE) do
+			if state.buffs[check] and n < 3 then
+				n = n + 1
+				local icon = Z.BuffIcon(cell, n)
+				Sample(icon, check.icon)
+				icon.texture:SetDesaturated(true)
+				icon.border:SetColor(1, 0.2, 0.2, 1)
+			end
+		end
 	end
 	return shown
 end
@@ -720,10 +773,11 @@ end
 -- ouvert : seules les cases dont l'état a changé sont redessinées (Fill, rangées déjà calculées)
 function Z.PreviewTick()
 	if not (Z.previewActive and live) or InCombatLockdown() then return end
-	local lowest
+	local lowest, buffs
 	for index = 1, size do
 		local s = live[index]
-		local changed = Live(s, index)
+		local changed, lost = Live(s, index)
+		buffs = buffs or lost
 		-- un autre soigneur soigne le plus blessé du faux groupe, une seconde sur deux environ
 		if s.health > 0 and s.health < 80 and s.others == 0 and (not lowest or s.health < live[lowest].health) then lowest = index end
 		if changed then Redraw(index) end
@@ -732,6 +786,47 @@ function Z.PreviewTick()
 		live[lowest].others = math.random(8, 20)
 		Redraw(lowest)
 	end
+	if buffs then Z:QueueBuffPanel() end
+end
+
+-- Buffs qui manquent au faux groupe, pour le panneau des buffs (Buffs.lua, Missing) : une entrée par faux joueur et
+-- par buff, comme pour un vrai joueur, mais l'unité est moi (le vrai buff part sur moi) et fake dit qui la case est.
+function Z.PreviewMissing()
+	local list = {}
+	if not live then return list end
+	for index = 1, size do
+		local s = live[index]
+		if s.health > 0 then
+			for _, check in ipairs(Z.buffChecks or NONE) do
+				if s.buffs[check] then
+					list[#list + 1] = { unit = "player", fake = index, check = check, spell = check.spell,
+						icon = check.icon, name = NameOf(index), group = math.floor((index - 1) / 5) + 1, class = ClassOf(index) }
+				end
+			end
+		end
+	end
+	return list
+end
+
+-- Mon buff est bien parti depuis une ligne du faux groupe : ce faux joueur (ou tous ceux d'une ligne « Groupe N »)
+-- ne le manque plus. spell : le sort parti ; la version de groupe lancée (clic droit sur la ligne d'un joueur)
+-- touche tout son faux groupe.
+function Z.PreviewBuffed(entry, spell)
+	if not live then return end
+	local check = entry.check
+	local group = not entry.players and entry.fake and spell and spell == check.groupSpell
+		and math.floor((entry.fake - 1) / 5)
+	for index = 1, size do
+		local touched = group and math.floor((index - 1) / 5) == group
+		if not touched then
+			for _, one in ipairs(entry.players or { entry }) do touched = touched or one.fake == index end
+		end
+		if touched and live[index].buffs[check] then
+			live[index].buffs[check] = nil
+			Redraw(index)
+		end
+	end
+	Z:QueueBuffPanel()
 end
 
 -- État vivant des faux joueurs (pour les tests)
@@ -842,6 +937,11 @@ local function Land(index, spellID)
 		-- un mort : relevé par ma résurrection, ou par le même clic (option « résurrection automatique »)
 		if kind == "res" or (Z.db.autoRes and Z.classRes[Z.class]) then
 			s.health, s.hots, s.debuff, s.dispel, s.control = 30, {}, nil, nil, nil
+			s.buffs = {} -- relevé, il a perdu ses buffs : tous à reposer
+			for _, check in ipairs(Z.buffChecks or NONE) do
+				if Concerns(check, index) then s.buffs[check] = true end
+			end
+			Z:QueueBuffPanel()
 		end
 	elseif kind == "dispel" then
 		s.debuff, s.dispel = nil, nil
@@ -968,6 +1068,7 @@ local function Stop()
 	ShowBanner(true) -- retour sur l'interface (avant le combat : Stop part de PLAYER_REGEN_DISABLED)
 	Z:Refresh() -- réaffiche les vrais cadres (à la fin du combat si besoin)
 	if Z.PlaceStack then Z.PlaceStack() end -- la pile retourne sous les vrais cadres (C57)
+	Z:QueueBuffPanel() -- de nouveau les buffs de mon vrai groupe
 end
 
 function Z:PreviewSize()
@@ -1039,4 +1140,5 @@ function Z:TogglePreview(wanted, clean)
 	Z.RefreshPreviewClicks()
 	container:Show()
 	Z:Refresh() -- masque les vrais cadres et dessine les faux
+	Z:QueueBuffPanel() -- les buffs du faux groupe à poser
 end
