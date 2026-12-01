@@ -1435,11 +1435,12 @@ Priorité basse (apparence ou faisabilité incertaine) :
 Hors liste : les défauts laissés par l'audit (sans effet en jeu, `_audit/JOURNAL.md`), repris seulement sur
 signalement d'un joueur.
 
-### Étape 40 : prêt à soigner dès la première connexion (déjà fait)
+### Étape 40 : prêt à soigner dès la première connexion (faite)
 - [x] Vérifié le 1er décembre 2026 : déjà fait. Prêtre, druide, paladin, chaman (et mage pour la dissipation) ont
   leurs soins sur les clics dès le premier lancement (`Z.clickDefaults`, Data.lua), au rang le plus haut qui suit les
   nouveaux rangs, avec tutoriel d'une minute.
-- [ ] Reste : sur une carte existante de la visite, montrer où cliquer (une phrase, pas de carte en plus).
+- [x] Fait : la carte « Soigner d'un clic » dit de cliquer n'importe où sur une case, comme celle qu'elle
+  encadre, icônes comprises (une phrase, pas de carte en plus).
 
 ### Étape 41 : trois préréglages
 - [ ] Sobre, Standard, Complet en haut des options : de simples jeux de valeurs appliqués sur `Z.defaults`, aucun
@@ -1464,8 +1465,10 @@ signalement d'un joueur.
 - [ ] Placement des cadres par le mode Édition du jeu (sans toucher aux cadres du jeu).
 - [ ] Coût du sort sur sa propre barre de mana pendant l'incantation : la mana est secrète, seule une courbe est
   possible ; faisabilité à vérifier.
-- [ ] Dire au joueur où masquer les cadres de groupe et de raid du jeu dans les options du jeu, sans y toucher
-  nous-mêmes.
+- [x] Dire au joueur où masquer les cadres de groupe et de raid du jeu, sans y toucher nous-mêmes. Vérifié dans le
+  code de Forever 1.60.1 (2 décembre 2026) : en raid, bouton en forme d'œil « Masquer les groupes » du gestionnaire de
+  raid ; en groupe, aucune option du jeu, seulement le mode Édition pour les déplacer. Une phrase sur la carte
+  « Placer les cadres » de la visite et dans le guide (chapitre 6), texte validé par l'auteur.
 
 ### Étape 46 : cases et buffs, compléments
 Point fait le 1er décembre 2026 sur ce que Lyorune fait déjà :
