@@ -260,10 +260,15 @@ local function CheckMana()
 		-- (l'estimation en secours) ; jamais de remontée tant que la règle me dit encore basse. Comme pour la
 		-- mana lisible, une alerte dure jusqu'à la remontée : la mana qui passe et repasse le coût du sort
 		-- choisi ne relance ni le son ni l'annonce (la remontée est suivie même annonce décochée)
-		local isLow, percent = Z:ManaByRuler()
-		if isLow and not low then WarnLow(percent) end
+		-- pendant une alerte, la règle n'est lue que si le jeu ne dit pas déjà « sous le seuil de remontée »
+		local ruled, isLow, percent = false, nil, nil
+		if not low then
+			ruled, isLow, percent = true, Z:ManaByRuler()
+			if isLow then WarnLow(percent) end
+		end
 		if waitRegen then
 			local above = ManaAtLeast(regenAt)
+			if above ~= false and not ruled then isLow = Z:ManaByRuler() end
 			if above and not isLow then
 				AnnounceRegen(regenAt)
 			elseif above == nil and not issecret(max) and max and max > 0 then
@@ -336,7 +341,7 @@ function Z:RefreshAlerts()
 	if Z.db.manaAlert or Z.db.soundMana or Z.db.regenAlert then -- règle à sorts et paliers : grimoire relu
 		watcher:RegisterEvent("SPELLS_CHANGED")
 	end
-	if Z.db.regenAlert then -- mana cachée : un sort lancé pendant la remontée
+	if Z.db.manaAlert or Z.db.soundMana or Z.db.regenAlert then -- mana cachée : un sort lancé pendant la remontée (suivie même annonce décochée)
 		watcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 	end
 	if Z.db.manaAlert or Z.db.soundMana then -- sort refusé faute de mana
