@@ -23,6 +23,11 @@ local NAMES = { "Kungen", false, "Tigole", "Kalgan", "Athene", "Pikaboo", "Leero
 local CLASS_OF = { [7] = "PALADIN" }
 local PET_CLASSES = { HUNTER = true, WARLOCK = true }
 
+-- Le faux joueur index tient-il le rôle de tank (le premier de chaque groupe de cinq) ?
+local function IsTank(index)
+	return index ~= nil and (index - 1) % 5 == 0
+end
+
 -- Classe et nom du faux joueur index (place 2 : moi)
 local function ClassOf(index)
 	if index == 2 and Z.class then return Z.class end
@@ -52,6 +57,9 @@ local cellOf = {} -- fausse case qui montre chaque faux joueur (refait à chaque
 local HOT_TIME = 12  -- durée d'un faux soin sur la durée, en secondes, quand mon sort n'en dit rien
 local HOT_SHARE = 15 -- ce qu'il rend, en % de la vie, quand son montant n'est pas encore appris
 local ENDING = 3     -- les 3 dernières secondes d'un soin sur la durée : segment éclairci, comme en vrai
+local CORNER_TIME = 30 -- durée d'un coin quand mon sort n'en dit rien (Z.hotSpells), en secondes
+-- Âme affaiblie (prêtre) après mon bouclier, Longanimité (paladin) : leur durée dans le jeu
+local LOCKOUT_TIME = { PRIEST = 15, PALADIN = 60 }
 
 -- Vie max des faux joueurs : la mienne (lisible hors combat), le tank un peu plus ; sinon 4000
 local FAKE_MAX = 4000
@@ -195,6 +203,14 @@ local function NewLive()
 		end
 		if alive and i % 11 == 3 then s.control = 6 end -- une métamorphose qui finit par passer
 		s.buffs = alive and MissingAtStart(i) or {}
+		-- mes coins et l'Âme affaiblie, déjà là sur quelques joueurs (ensuite, ce sont mes sorts qui les posent)
+		s.corners = {}
+		if alive and i % 3 ~= 0 then
+			for _, name in pairs(Z.MyCorners()) do
+				if name ~= "" then s.corners[name] = { start = now - i % 5, duration = CORNER_TIME } end
+			end
+		end
+		s.lockout = (alive and i % 5 == 2) and now - i % 10 or nil
 		live[i] = s
 	end
 end
@@ -245,6 +261,14 @@ local function Live(s, index)
 		if s.control <= 0 then s.control = nil end
 	elseif slot ~= 0 and math.random() < 0.01 then
 		s.control, changed = math.random(4, 8), true
+	end
+	-- coins et Âme affaiblie qui finissent ; en style barres, la barre de l'Âme affaiblie s'écoule
+	for name, corner in pairs(s.corners) do
+		if now >= corner.start + corner.duration then s.corners[name], changed = nil, true end
+	end
+	if s.lockout then
+		if now >= s.lockout + (LOCKOUT_TIME[Z.class] or 15) then s.lockout = nil end
+		changed = true
 	end
 	-- un de mes buffs finit (rarement) : de nouveau à reposer. Jamais sur ma case (mes vrais buffs).
 	local lost
@@ -527,21 +551,29 @@ local function Fill(cell, index, sample)
 		end
 	end
 	-- Âme affaiblie (prêtre) : assombrie au bout de mes soins, sur la case témoin et un joueur sur quatre
-	if Z.ShowsLockouts() and not dead and (sample or index % 4 == 1) then
-		local lockout = next(Z.lockoutIds)
-		local texture = C_Spell.GetSpellTexture(lockout)
+	local lockout = state and state.lockout
+	if Z.ShowsLockouts() and not dead and (sample or lockout or (not state and index % 4 == 1)) then
+		local lasts = LOCKOUT_TIME[Z.class] or 15
+		local id = next(Z.lockoutIds)
+		local texture = C_Spell.GetSpellTexture(id)
 		if db.hotStyle == "BARS" then
 			local bar = Z.HotBar(cell, shown + 1)
 			bar:SetStatusBarColor(Z.LOCKOUT_BAR[1], Z.LOCKOUT_BAR[2], Z.LOCKOUT_BAR[3])
 			bar:SetMinMaxValues(0, 1)
-			bar:SetValue(0.6)
+			bar:SetValue(lockout and math.max(0, lockout + lasts - now) / lasts or 0.6)
 			bar:Show()
 		elseif texture then
 			local icon = Z.HotIcon(cell, shown + 1)
-			Tip(icon, lockout, true)
+			Tip(icon, id, true)
 			icon.texture:SetTexture(texture)
 			Z.DarkenIcon(icon)
-			icon.cooldown:Clear()
+			if lockout then
+				icon.cooldown:SetCooldown(lockout, lasts)
+				icon.cooldown:SetDrawSwipe(db.hotSwipe)
+				Z.SetCountdown(icon, db.hotCountdown)
+			else
+				icon.cooldown:Clear()
+			end
 			icon.count:SetText("")
 			icon:Show()
 		end
@@ -557,15 +589,15 @@ local function Fill(cell, index, sample)
 		icon.count:SetText("")
 		icon:Show()
 	end
-	-- Coins : un carré par sort choisi, sur les mêmes joueurs (montrés même soins sur la durée coupés, comme en vrai)
-	if mine then
-		for point, name in pairs(Z.MyCorners()) do
-			if name ~= "" then
-				local square = Z.CornerSquare(cell, point)
-				Tip(square, name)
-				square.cooldown:Clear()
-				square:Show()
-			end
+	-- Coins : un carré par sort choisi (montrés même soins sur la durée coupés, comme en vrai). Mode test : posés par
+	-- mes sorts, avec leur temps ; ailleurs, sur les mêmes joueurs que mes soins sur la durée.
+	for point, name in pairs(Z.MyCorners()) do
+		local corner = state and not dead and state.corners[name]
+		if name ~= "" and (corner or (not state and mine)) then
+			local square = Z.CornerSquare(cell, point)
+			Tip(square, name)
+			if corner then square.cooldown:SetCooldown(corner.start, corner.duration) else square.cooldown:Clear() end
+			square:Show()
 		end
 	end
 	-- Affaiblissements : sur la case témoin, autant à dissiper que le réglage le permet (deux au plus)
@@ -709,6 +741,8 @@ local function Layout()
 			Z.DrawFakeCell(cell, order[place], false, width, height, Z.PassRows(pass))
 			cellOf[order[place]] = cell
 			cell.zIndex = order[place] -- (la couche de clics retrouve le faux joueur de sa case)
+			-- un faux tank : la variante « Sur un tank » de mes raccourcis (rien si la couche l'a déjà)
+			if cell.zClick and Z.previewActive then Z:PutBaseClicks(cell.zClick, IsTank(cell.zIndex)) end
 			if petsShown and PET_CLASSES[ClassOf(order[place])] then owners[#owners + 1] = { cell, order[place] } end
 		end
 	end
@@ -847,6 +881,11 @@ function Z.PreviewBuffed(entry, spell)
 	Z:QueueBuffPanel()
 end
 
+-- Ma case du faux groupe (place 2), mode test ouvert : le trait des 5 secondes s'y pose (Mana.lua)
+function Z.PreviewMyCell()
+	return live and cellOf[2] or nil
+end
+
 -- État vivant des faux joueurs (pour les tests)
 function Z:PreviewLive()
 	return live
@@ -888,7 +927,7 @@ function Z.RefreshPreviewClicks()
 	for _, cell in ipairs(cells) do
 		local b = cell.zClick
 		if b then
-			Z:PutBaseClicks(b)
+			Z:PutBaseClicks(b, IsTank(cell.zIndex))
 			Z.SetClickMode(b)
 		end
 	end
@@ -916,6 +955,10 @@ local function KindOf(spellID)
 		for place, id in ipairs(Z.trackedSpells[Z.class] or NONE) do
 			local hot = heals[id]
 			add(id, shields[id] and "shield" or hot and KIND[hot.kind] or hot and "heal" or "aura", place, hot and hot.duration)
+		end
+		-- mes buffs (simple et version de groupe) : posés sur le faux joueur, jamais pris pour un soin
+		for _, check in ipairs(Z.buffChecks or NONE) do
+			for name in pairs(check.names) do kinds[name] = kinds[name] or { "buff", check } end
 		end
 	end
 	local name = spellID and not Z.IsSecret(spellID) and C_Spell.GetSpellName(spellID)
@@ -945,10 +988,28 @@ local function Flash(index, amount)
 end
 
 -- Mon sort a réussi sur la fausse case index : son effet, comme sur une vraie case
+local landed -- { index, at } : la fausse case du dernier sort réussi (une canalisation commence juste après)
 local function Land(index, spellID)
 	local s = live and live[index]
 	if not s then return end
-	local kind, place = KindOf(spellID)
+	local kind, place, duration = KindOf(spellID)
+	local now = GetTime()
+	landed = { index = index, at = now }
+	if s.health > 0 then
+		-- un coin à mon sort : il prend sa place, avec son temps
+		local name = C_Spell.GetSpellName(spellID)
+		for _, corner in pairs(Z.MyCorners()) do
+			if name and not Z.IsSecret(name) and corner == name then
+				s.corners[name] = { start = now, duration = duration or CORNER_TIME }
+			end
+		end
+		if kind == "shield" then s.lockout = now end -- Âme affaiblie après mon bouclier
+		if kind == "buff" then
+			local check = place
+			if Z.PreviewBuffed then Z.PreviewBuffed({ fake = index, check = check }, name) end
+			return
+		end
+	end
 	local predicted = s.mine or 0
 	s.mine, s.veil = 0, nil
 	if s.health <= 0 then
@@ -1020,6 +1081,11 @@ local function OnCastEvent(event, unit, a, b)
 	end
 	local guid, spellID = a, b
 	local index = guid and casts[guid]
+	-- une canalisation (Pénitence) : le jeu dit sa réussite avant son début, le trait suit la case du sort réussi
+	if event == "UNIT_SPELLCAST_CHANNEL_START" then
+		index = index or (landed and GetTime() - landed.at < 0.5 and landed.index)
+		if index and Z.FakeChannel then Z.FakeChannel(cellOf[index]) end
+	end
 	if not index then return end
 	local s = live[index]
 	if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
@@ -1153,7 +1219,8 @@ function Z:TogglePreview(wanted, clean)
 	container.banner:SetWidth(container.label:GetStringWidth() + 2)
 	container.banner:EnableMouse(Z.db.lockMode ~= "LOCKED")
 	ShowBanner(not clean)
-	if not live then NewLive() end -- (un changement de taille garde le faux groupe tel qu'il vit)
+	if not live then kinds = nil NewLive() end -- (un changement de taille garde le faux groupe tel qu'il vit ;
+	-- mes sorts relus à chaque ouverture : nouveau rang, autre spécialisation)
 	for index = 1, size do ClickLayer(cells[index]) end
 	WatchCasts(true)
 	Z.previewActive = true
