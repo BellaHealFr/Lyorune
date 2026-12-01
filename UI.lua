@@ -300,10 +300,13 @@ function UI.Inset(borderSize, rounded)
 end
 
 -- Bordure de « size » pixels autour de parent, décalée de « outset » vers l'extérieur
+-- Appelée à chaque icône d'affaiblissement montrée (combat) : la couleur gardée réutilise sa table, sans en créer
 local function BorderSetColor(self, r, g, b, a)
-	for i = 1, 4 do self[i]:SetVertexColor(r, g, b, a or 1) end
-	if self.round then self.round:SetVertexColor(r, g, b, a or 1) end
-	self.color = { r, g, b, a or 1 }
+	a = a or 1
+	for i = 1, 4 do self[i]:SetVertexColor(r, g, b, a) end
+	if self.round then self.round:SetVertexColor(r, g, b, a) end
+	local c = self.color
+	if c then c[1], c[2], c[3], c[4] = r, g, b, a else self.color = { r, g, b, a } end
 end
 
 -- Trait d'au moins « size » vrais pixels : à une échelle d'interface non entière, un trait de 1 posé entre deux
