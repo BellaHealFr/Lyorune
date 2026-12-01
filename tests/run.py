@@ -676,13 +676,18 @@ step("mana secrete : la regle a sorts annonce la mana faible", function()
   C_Spell.IsSpellUsable = function(id) local c = costs[id] or 0 return MANA >= c, MANA < c end
   FireEvent("SPELLS_CHANGED")
   Z.db.manaThreshold = 20 Z.db.manaAlert = true Z.db.alertChannel = "SAY" Z:RefreshAlerts()
+  local hidden = UnitPower UnitPower = power -- l'alerte de l'etape d'avant finie (mana lisible remontee)
+  MANA = 1000 FireEvent("UNIT_POWER_UPDATE", "player") UnitPower = hidden
   NOW = 1000 local n = #SENT
   MANA = 600 FireEvent("UNIT_POWER_UPDATE", "player") assert(#SENT == n, "annonce trop tot")
   MANA = 150 FireEvent("UNIT_POWER_UPDATE", "player")
   assert(#SENT == n + 1 and SENT[#SENT] == "SAY:Mana faible : 19 % ! Laissez-moi boire.", tostring(SENT[#SENT]))
   MANA = 140 FireEvent("UNIT_POWER_UPDATE", "player") assert(#SENT == n + 1, "annonce repetee")
-  -- sort refuse en combat faute de mana, alors que la regle n'a rien dit (aucun sort assez proche du seuil)
+  -- sort refuse en combat faute de mana, alors que la regle n'a rien dit (aucun sort assez proche du seuil) ;
+  -- l'alerte d'avant finit a la remontee (seuil 30 % : le plancher sur, 450, le prouve), annonce decochee
+  Z.db.regenThreshold = 30
   MANA = 900 FireEvent("UNIT_POWER_UPDATE", "player") NOW = 1100
+  Z.db.regenThreshold = 90
   Z.db.manaThreshold = 80 COMBAT = true
   FireEvent("UNIT_POWER_UPDATE", "player") assert(#SENT == n + 1, "regle sans sort proche du seuil")
   FireEvent("UI_ERROR_MESSAGE", 50, "Hors de vue") assert(#SENT == n + 1, "autre erreur prise pour la mana")
@@ -12003,7 +12008,7 @@ step("36 b, lot 5 : chiffre des soins en route, eclat a l'arrivee de mon soin", 
   local b = CreateFrame("Button", "LyoruneHeaderUnitButton362", Z.header)
   Z.header:InitButton(b:GetName())
   local old = { split = Z.db.incomingSplit, text = Z.db.incomingText, landing = Z.db.healLanding, shape = Z.db.shape,
-    absorb = Z.db.absorbText, incoming = Z.db.showIncoming, after = C_Timer.After }
+    absorb = Z.db.absorbText, incoming = Z.db.showIncoming, after = C_Timer.After, width = Z.db.width }
   local ok, err = pcall(function()
     assert(Z.defaults.incomingText == false and Z.defaults.healLanding == true, "valeurs de depart")
     b:SetAttribute("unit", "party1")
@@ -12016,8 +12021,9 @@ step("36 b, lot 5 : chiffre des soins en route, eclat a l'arrivee de mon soin", 
     Z.db.incomingSplit = "MINE" Z:Refresh()
     Z.cellUpdates.prediction(b)
     assert(b.incomingText:GetText() == "+5", "chiffre : les miens")
-    -- Barre : a gauche du chiffre du bouclier, le texte de vie recule des deux
-    Z.db.shape, Z.db.absorbText = "BAR", true Z:Refresh()
+    -- Barre (a sa largeur : une case etroite ne garde que les chiffres qui tiennent) : a gauche du chiffre du
+    -- bouclier, le texte de vie recule des deux
+    Z.db.shape, Z.db.absorbText, Z.db.width = "BAR", true, Z.shapes.BAR.width Z:Refresh()
     assert(b.incomingSwitch._point[4] < b.absorbSwitch._point[4], "chiffre des soins pas a gauche du bouclier")
     Z.db.showIncoming = false Z:Refresh()
     assert(not b.incomingSwitch:IsShown() and not b.landing:IsShown(), "chiffre ou eclat sans soins en route")
@@ -12064,6 +12070,7 @@ step("36 b, lot 5 : chiffre des soins en route, eclat a l'arrivee de mon soin", 
   end)
   C_Timer.After = old.after
   Z.db.incomingSplit, Z.db.incomingText, Z.db.healLanding, Z.db.shape, Z.db.absorbText = old.split, old.text, old.landing, old.shape, old.absorb
+  Z.db.width = old.width
   Z.db.showIncoming = old.incoming
   b:SetAttribute("unit", nil)
   Z:Refresh()
@@ -13985,6 +13992,204 @@ step("audit lot 9b : envois en plusieurs morceaux au rythme du jeu (10 d'un coup
   C_ChatInfo.SendAddonMessage, C_Timer.After, NOW = send, after, now
   RAID, GROUPED, MEMBERS, LEADER, GROUP_NAMES = keptRaid, keptGrouped, keptMembers, keptLeader, keptNames
   Z.db.syncEnabled, Z.char.assignShared, Z.char.buffShared = kept.sync, kept.shared, kept.buff
+  assert(ok, err)
+end)
+
+step("audit lot 10 : mana cachee qui passe et repasse la regle, energie ignoree, sort lance sans relire toute la liste", function()
+  local old = { power = UnitPower, cost = C_Spell.GetSpellPowerCost, usable = C_Spell.IsSpellUsable, play = PlaySound, now = NOW,
+    name = C_Spell.GetSpellName, known = C_SpellBook.IsSpellKnown, class = Z.class, knows = Z.Knows, grouped = GROUPED,
+    sync = Z.db.syncEnabled, share = Z.db.cooldownShare, show = Z.db.groupCooldowns, durations = Z.db.cooldownDurations }
+  local db = { Z.db.manaThreshold, Z.db.regenThreshold, Z.db.manaAlert, Z.db.regenAlert, Z.db.soundMana, Z.db.alertChannel }
+  local ok, err = pcall(function()
+    -- B026 : mana cachee, une alerte dure jusqu'a la remontee (un seul son, une seule annonce)
+    local costs = { [2061] = 190, [17] = 450 }
+    C_Spell.GetSpellPowerCost = function(id) return costs[id] and { { type = 0, cost = costs[id] } } or {} end
+    C_Spell.IsSpellUsable = function(id) local c = costs[id] or 0 return MANA >= c, MANA < c end
+    local sounds = 0
+    PlaySound = function() sounds = sounds + 1 end
+    FireEvent("SPELLS_CHANGED")
+    Z.db.manaThreshold, Z.db.regenThreshold, Z.db.manaAlert, Z.db.regenAlert, Z.db.soundMana, Z.db.alertChannel = 20, 90, true, false, true, "SAY"
+    Z:RefreshAlerts()
+    MANA = 1000 FireEvent("UNIT_POWER_UPDATE", "player") -- mana lisible : aucune alerte en cours
+    UnitPower = function() return MakeSecret(MANA) end
+    local n = #SENT
+    NOW = 5000 MANA = 150 FireEvent("UNIT_POWER_UPDATE", "player")
+    assert(sounds == 1 and #SENT == n + 1, "mana faible : " .. sounds .. " son(s)")
+    NOW = 5040 MANA = 200 FireEvent("UNIT_POWER_UPDATE", "player") -- au-dessus du sort choisi, loin de la remontee
+    NOW = 5080 MANA = 150 FireEvent("UNIT_POWER_UPDATE", "player")
+    assert(sounds == 1 and #SENT == n + 1, "son ou annonce repetes sans remontee : " .. sounds)
+    -- la remontee (plancher sur 450 au-dessus de 30 %), annonce decochee : l'alerte suivante repart
+    Z.db.regenThreshold = 30
+    NOW = 5120 MANA = 500 FireEvent("UNIT_POWER_UPDATE", "player")
+    assert(#SENT == n + 1, "remontee annoncee alors que decochee")
+    Z.db.regenThreshold = 90
+    NOW = 5160 MANA = 150 FireEvent("UNIT_POWER_UPDATE", "player")
+    assert(sounds == 2 and #SENT == n + 2, "pas d'alerte apres la remontee")
+    -- meme chose quand le jeu repond lui-meme (courbe, comme l'etape « bug C51 »), annonce de remontee decochee ;
+    -- pendant l'alerte, une reponse « sous le seuil » ne relit pas la regle a sorts
+    local percent, create = UnitPowerPercent, C_CurveUtil.CreateCurve
+    C_CurveUtil.CreateCurve = function()
+      local c = { points = {} }
+      function c:AddPoint(x, y) table.insert(self.points, { x, y }) end
+      return c
+    end
+    local last
+    UnitPowerPercent = function(u, p, predicted, curve)
+      local x, pts = MANA / 1000, curve.points
+      last = pts[#pts][2]
+      for i = 2, #pts do
+        if x <= pts[i][1] then
+          local a, b = pts[i - 1], pts[i]
+          last = a[2] + (b[2] - a[2]) * (x - a[1]) / (b[1] - a[1])
+          break
+        end
+      end
+      return MakeSecret(last)
+    end
+    C_StringUtil = { TruncateWhenZero = function() if last == 0 then return "" end return tostring(last) end }
+    local usableCalls, usable = 0, C_Spell.IsSpellUsable
+    C_Spell.IsSpellUsable = function(id) usableCalls = usableCalls + 1 return usable(id) end
+    NOW = 5200 MANA = 1000 FireEvent("UNIT_POWER_UPDATE", "player") -- l'alerte d'avant finie (reponse du jeu)
+    n = #SENT
+    NOW = 5240 MANA = 150 FireEvent("UNIT_POWER_UPDATE", "player")
+    assert(sounds == 3 and #SENT == n + 1, "mana faible (courbe)")
+    usableCalls = 0
+    NOW = 5280 MANA = 200 FireEvent("UNIT_POWER_UPDATE", "player")
+    NOW = 5320 MANA = 150 FireEvent("UNIT_POWER_UPDATE", "player")
+    assert(sounds == 3 and #SENT == n + 1, "son repete (courbe)")
+    assert(usableCalls == 0, "regle relue pendant l'alerte : " .. usableCalls)
+    NOW = 5360 MANA = 900 FireEvent("UNIT_POWER_UPDATE", "player")
+    assert(#SENT == n + 1, "remontee annoncee alors que decochee (courbe)")
+    NOW = 5400 MANA = 150 FireEvent("UNIT_POWER_UPDATE", "player")
+    assert(sounds == 4 and #SENT == n + 2, "pas d'alerte apres la remontee (courbe)")
+    C_StringUtil, UnitPowerPercent, C_CurveUtil.CreateCurve, C_Spell.IsSpellUsable = nil, percent, create, usable
+
+    -- O030 : un tic d'energie ou de rage ne relit pas la mana ; mana ou ressource secrete, si
+    local reads = 0
+    UnitPower = function() reads = reads + 1 return MakeSecret(MANA) end
+    FireEvent("UNIT_POWER_UPDATE", "player", "ENERGY") FireEvent("UNIT_POWER_UPDATE", "player", "RAGE")
+    assert(reads == 0, "mana relue sur un tic d'energie")
+    FireEvent("UNIT_POWER_UPDATE", "player", "MANA") assert(reads == 1, "mana pas relue")
+    FireEvent("UNIT_POWER_UPDATE", "player", MakeSecret("MANA")) assert(reads == 2, "ressource secrete ignoree")
+    UnitPower = old.power
+    MANA = 1000 FireEvent("UNIT_POWER_UPDATE", "player")
+
+    -- O028 : sort lance hors liste, aucun « sort connu ? » ; sort de la liste, meme message qu'avant ; nom secret, sans erreur
+    local extra = { [29166] = "Innervation", [20484] = "Renaissance", [740] = "Tranquillité" }
+    local secretName = false
+    C_Spell.GetSpellName = function(id)
+      if secretName and id == 20484 then return MakeSecret("Renaissance") end
+      return extra[id] or old.name(id)
+    end
+    C_SpellBook.IsSpellKnown = function(id) return id == 29166 or id == 20484 or old.known(id) end
+    local asked = 0
+    Z.Knows = function(id) if extra[id] then asked = asked + 1 end return old.knows(id) end -- les autres modules aussi demandent
+    rawset(_G, "GetSpellBaseCooldown", function(id) return ({ [29166] = 360000, [20484] = 1800000, [740] = 600000 })[id] or 0 end)
+    Z.class, GROUPED = "DRUID", true
+    Z.db.syncEnabled, Z.db.cooldownShare, Z.db.groupCooldowns, Z.db.cooldownDurations = true, true, false, nil
+    Z:RefreshGroupCooldowns()
+    asked = 0
+    local sent = #ADDON_SENT
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 2061)
+    assert(asked == 0 and #ADDON_SENT == sent, "sort hors liste : " .. asked .. " question(s)")
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 29166)
+    assert(asked <= 2 and ADDON_SENT[#ADDON_SENT].text == "K:29166=360/360", "sort de la liste : " .. asked .. " " .. tostring(ADDON_SENT[#ADDON_SENT].text)) -- 1 ici, et le carnet peut demander aussi (avant : 3 ici)
+    secretName = true sent = #ADDON_SENT
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 29166)
+    assert(ADDON_SENT[#ADDON_SENT].text == "K:29166=360/360" and #ADDON_SENT == sent + 1, "nom secret d'un autre sort de la liste")
+  end)
+  UnitPower, C_Spell.GetSpellPowerCost, C_Spell.IsSpellUsable, PlaySound, NOW = old.power, old.cost, old.usable, old.play, old.now
+  C_Spell.GetSpellName, C_SpellBook.IsSpellKnown, Z.class, Z.Knows, GROUPED = old.name, old.known, old.class, old.knows, old.grouped
+  Z.db.syncEnabled, Z.db.cooldownShare, Z.db.groupCooldowns, Z.db.cooldownDurations = old.sync, old.share, old.show, old.durations
+  Z.db.manaThreshold, Z.db.regenThreshold, Z.db.manaAlert, Z.db.regenAlert, Z.db.soundMana, Z.db.alertChannel = (table.unpack or unpack)(db)
+  rawset(_G, "GetSpellBaseCooldown", nil)
+  FireEvent("SPELLS_CHANGED") Z:RefreshAlerts() Z:RefreshGroupCooldowns()
+  MANA = 1000
+  assert(ok, err)
+end)
+
+step("audit lot 11 : texte de vie pousse a gauche en Barre, chiffres du bouclier et des soins dans la case, case etroite", function()
+  local db = Z.db
+  local old = { shape = db.shape, absorb = db.showAbsorb, absorbText = db.absorbText, incoming = db.showIncoming,
+    incomingText = db.incomingText }
+  for _, key in ipairs(Z.shapeKeys) do old[key] = db[key] end
+  local ok, err = pcall(function()
+    Z:ApplyShape("BAR")
+    db.showAbsorb, db.absorbText, db.showIncoming, db.incomingText = true, true, true, true
+    Z:Refresh()
+    local b = Z.buttons[1]
+    local function Check(where)
+      local shield, heal, pad = Z.SmallTexts(Z.AuraRows())
+      Z.SetOffset("text", -400, 0) Z:Refresh()
+      local W = Z.CellSize()
+      for _, power in ipairs({ false, true }) do
+        local spec = Z.PlacementOrigins(power).text
+        local right = spec[2] + Z.Offset("text") - pad -- bord droit du texte, devant les petits chiffres
+        assert(right - Z.TextWidth("text") >= 0, where .. " : texte de vie hors de la case : " .. (right - Z.TextWidth("text")))
+        assert(Z.TextWidth("text") >= Z.TextLeast(spec[4], spec[5]), where .. " : texte de vie trop serre")
+        assert(spec[2] + Z.Offset("text") <= W, where .. " : petits chiffres hors de la case a droite")
+      end
+      -- la vraie case suit : largeur du texte, chiffres montres
+      assert(b.text:GetWidth() == Z.TextWidth("text"), where .. " : largeur du texte de la case : " .. tostring(b.text:GetWidth()))
+      assert(b.absorbSwitch:IsShown() == shield and b.incomingSwitch:IsShown() == heal, where .. " : chiffres montres")
+      Z.SetOffset("text", 0, 0)
+      return shield, heal, pad
+    end
+    local shield, heal, pad = Check("Barre")
+    assert(shield and heal and pad > 0, "Barre : les deux chiffres et le recul")
+    -- Barre etroite : seuls les chiffres qui tiennent, les soins en route d'abord, le texte de vie toujours la
+    db.width = 50 Z:Refresh()
+    shield, heal = Check("Barre de 50")
+    assert(not shield or heal, "bouclier garde avant les soins en route")
+    -- sans chiffre, rien ne recule
+    db.absorbText, db.incomingText = false, false Z:Refresh()
+    assert(select(3, Z.SmallTexts(Z.AuraRows())) == 0, "recul sans chiffre")
+    Z:ApplyShape("TILE")
+    db.absorbText, db.incomingText = true, true Z:Refresh()
+    assert(select(3, Z.SmallTexts(Z.AuraRows())) == 0, "recul en Tuile")
+    assert(b.absorbSwitch:IsShown() and b.incomingSwitch:IsShown(), "Tuile : chiffres montres")
+  end)
+  db.shape, db.showAbsorb, db.absorbText, db.showIncoming, db.incomingText = old.shape, old.absorb, old.absorbText, old.incoming, old.incomingText
+  for _, key in ipairs(Z.shapeKeys) do db[key] = old[key] end
+  if db.placement.BAR then db.placement.BAR.text = nil end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("audit lot 11 : bornes du placement et mesures de l'editeur sans calcul en trop", function()
+  local db, rows = Z.db, Z.AuraRows
+  local old = { shape = db.shape, mana = db.manaBars }
+  for _, key in ipairs(Z.shapeKeys) do old[key] = db[key] end
+  local calls = 0
+  local ok, err = pcall(function()
+    Z.AuraRows = function(...) calls = calls + 1 return rows(...) end
+    for _, shape in ipairs({ "TILE", "BAR" }) do
+      Z:ApplyShape(shape)
+      db.manaBars = "HEALERS" Z:Refresh()
+      Z.ForgetPlacementRanges()
+      calls = 0
+      Z.OffsetRange("leader")
+      -- O032 : une seule disposition (avec et sans barre de mana), le chef de groupe sans disposition de plus
+      assert(calls == 1, shape .. " : dispositions pour les bornes : " .. calls)
+    end
+    -- O033 : « Remplir la place » mesure chaque taille essayee sans recalculer les bornes de tous les elements
+    calls = 0
+    Z.FillSize("center")
+    assert(calls == 26, "dispositions pour remplir : " .. calls)
+    Z.AuraRows = rows
+    -- B028 : « Remplir la place » de la couronne du chef, case haute et étroite (Tuile 50 x 90) : sa vraie taille
+    Z:ApplyShape("TILE")
+    db.width, db.height = 50, 90 Z:Refresh()
+    local best = 0
+    for size = 50, 300, 10 do Z.SetElementSize("leader", size) best = math.max(best, Z.AuraRows().leaderW) end
+    Z.SetElementSize("leader", Z.FillSize("leader"))
+    assert(Z.AuraRows().leaderW == best, "couronne remplie a " .. Z.AuraRows().leaderW .. " au lieu de " .. best)
+    Z.SetElementSize("leader", 100)
+  end)
+  Z.AuraRows = rows
+  db.shape, db.manaBars = old.shape, old.mana
+  for _, key in ipairs(Z.shapeKeys) do db[key] = old[key] end
+  Z:Refresh()
   assert(ok, err)
 end)
 

@@ -248,17 +248,14 @@ Z.LayoutCooldowns = Layout -- pour les tests
 -- recharges
 local function DrawAll()
 	if not row then return end
-	local before = {}
+	local onlyCooling, changed = Z.db.cooldownShow == "COOLING", false
 	for i = 1, #spells do
 		local f = icons[i]
-		before[i] = f.cooling
+		local was = f.cooling
 		Draw(f)
+		if onlyCooling and (f.cooling == false) ~= (was == false) then changed = true end
 	end
-	if Z.db.cooldownShow == "COOLING" then
-		for i = 1, #spells do
-			if (icons[i].cooling == false) ~= (before[i] == false) then return Layout() end
-		end
-	end
+	if changed then Layout() end
 end
 
 -- La liste refaite (hors combat) et les icônes posées
