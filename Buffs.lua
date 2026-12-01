@@ -140,6 +140,14 @@ local function Bare(name)
 	return name:match("^[^-]+") or name
 end
 
+-- Le sort est-il parti sur un autre que ce joueur ? Seulement si les deux noms se lisent et ne concordent ni sans
+-- royaume, ni comme prénom et nom de famille de Forever (l'annonce dit « Prénom Nom », Z.NameMatch, BuffMemory.lua)
+local function OtherTarget(target, unit)
+	local wanted, sent = Bare(UnitName(unit)), Bare(target)
+	if not (wanted and sent) or wanted == sent then return false end
+	return not (Z.NameMatch and (Z.NameMatch(target, unit) > 0 or sent ~= target and Z.NameMatch(sent, unit) > 0))
+end
+
 local castWatch = CreateFrame("Frame")
 castWatch:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 castWatch:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
@@ -164,8 +172,7 @@ castWatch:SetScript("OnEvent", function(_, event, a, b, c, d)
 			tried.sent = true
 			-- parti sur quelqu'un d'autre que le joueur visé : hors de vue, le jeu l'a lancé sur moi (C30). Sans
 			-- mise de côté, ce joueur resterait en tête et chaque clic me rebufferait.
-			local wanted, target = Bare(UnitName(tried.unit)), Bare(b)
-			if tried.unit ~= "player" and wanted and target and wanted ~= target then SetAside(ASIDE_SHORT, "SPELL_FAILED_LINE_OF_SIGHT") end
+			if tried.unit ~= "player" and OtherTarget(b, tried.unit) then SetAside(ASIDE_SHORT, "SPELL_FAILED_LINE_OF_SIGHT") end
 		else
 			tried.other = true
 		end
@@ -188,14 +195,18 @@ nextBuff:Hide()
 local function SetNextBuff(entry)
 	if InCombatLockdown() then return end
 	-- une touche part selon « useOnKeyDown », posé au même sens que les clics (comme les cases, C11)
-	local castOnDown = Z.db and Z.db.castOnDown
-	nextBuff:RegisterForClicks(castOnDown and "AnyDown" or "AnyUp")
-	nextBuff:SetAttribute("useOnKeyDown", castOnDown and true or false)
-	nextBuff:SetAttribute("unit", entry and entry.unit)
-	nextBuff:SetAttribute("type", entry and "spell")
-	nextBuff:SetAttribute("spell", entry and CastFor(entry.spell, entry.unit))
-	nextBuff:SetAttribute("macrotext", nil)
+	local down = Z.db and Z.db.castOnDown and true or false
+	local unit, spell = entry and entry.unit, entry and CastFor(entry.spell, entry.unit)
 	nextBuff.entry, nextBuff.combat = entry, nil
+	-- le panneau se relit souvent hors combat : les attributs du jeu ne sont posés que s'ils changent
+	if nextBuff.armed and nextBuff.armUnit == unit and nextBuff.armSpell == spell and nextBuff.armDown == down then return end
+	nextBuff:RegisterForClicks(down and "AnyDown" or "AnyUp")
+	nextBuff:SetAttribute("useOnKeyDown", down)
+	nextBuff:SetAttribute("unit", unit)
+	nextBuff:SetAttribute("type", entry and "spell")
+	nextBuff:SetAttribute("spell", spell)
+	nextBuff:SetAttribute("macrotext", nil)
+	nextBuff.armed, nextBuff.armUnit, nextBuff.armSpell, nextBuff.armDown = true, unit, spell, down
 end
 
 -- En combat (choix de l'auteur, 22 novembre 2026), la même touche relance mon premier buff unique suivi sur son
@@ -212,7 +223,7 @@ local function CombatKey()
 			if name then
 				nextBuff:SetAttribute("type", "macro")
 				nextBuff:SetAttribute("macrotext", "/cast [@" .. name .. "] " .. check.spell)
-				nextBuff.combat = { name = name, spell = check.spell }
+				nextBuff.combat, nextBuff.armed = { name = name, spell = check.spell }, false -- reposé hors combat
 				return
 			end
 		end
@@ -254,7 +265,7 @@ local function Away(unit, spell)
 	if not issecret(me) and me then return false end
 	-- hors de vue (une centaine de mètres) : le jeu ne peut pas le cibler, le sort partirait sur moi
 	local visible = UnitIsVisible and UnitIsVisible(unit)
-	if visible == false then return true end
+	if not issecret(visible) and visible == false then return true end
 	if spell and UnitDistanceSquared then
 		local distance, checked = UnitDistanceSquared(unit)
 		if not issecret(distance) and not issecret(checked) and checked and type(distance) == "number"
@@ -279,15 +290,11 @@ local function Fighting(unit)
 	return not issecret(fighting) and fighting or false
 end
 
--- Groupe de raid d'une unité (1 en groupe de 5 ; 0 pour un familier, toujours sur sa propre ligne)
+-- Groupe de raid d'une unité (1 en groupe de 5 ; 0 pour un familier, toujours sur sa propre ligne). « player » en
+-- raid : son vrai groupe (Z.UnitRaidGroup, Assign.lua), pas le groupe 1.
 local function SubGroup(unit)
-	local index = unit:match("^raid(%d+)$")
-	if index and GetRaidRosterInfo then
-		local group = select(3, GetRaidRosterInfo(tonumber(index)))
-		return tonumber(group) or 1
-	end
 	if unit:find("pet", 1, true) then return 0 end
-	return 1
+	return Z.UnitRaidGroup and Z.UnitRaidGroup(unit) or 1
 end
 
 -- Nom à montrer : celui du jeu, sinon (nom secret, match JcJ) celui de la liste du raid, sinon sa classe et son
@@ -535,19 +542,23 @@ function Z.GroupCover(unit, check)
 end
 
 function Z.BuffRows()
-	local missing, result, covered = Missing(), {}, {}
+	local result, covered, byCheck = {}, {}, {}
 	wipe(watched)
-	for _, check in ipairs(Z.buffChecks) do
-		local byGroup, order = {}, {}
-		for _, entry in ipairs(missing) do
-			if entry.check == check then
-				if not byGroup[entry.group] then
-					byGroup[entry.group] = {}
-					order[#order + 1] = entry.group
-				end
-				table.insert(byGroup[entry.group], entry)
-			end
+	-- les entrées de chaque buff, par groupe, dans l'ordre de la liste (groupe puis nom), en une seule passe
+	for _, entry in ipairs(Missing()) do
+		local sorted = byCheck[entry.check]
+		if not sorted then sorted = { byGroup = {}, order = {} } byCheck[entry.check] = sorted end
+		local players = sorted.byGroup[entry.group]
+		if not players then
+			players = {}
+			sorted.byGroup[entry.group] = players
+			sorted.order[#sorted.order + 1] = entry.group
 		end
+		players[#players + 1] = entry
+	end
+	local none = { byGroup = {}, order = {} }
+	for _, check in ipairs(Z.buffChecks) do
+		local byGroup, order = (byCheck[check] or none).byGroup, (byCheck[check] or none).order
 		-- « Mes buffs » : version de groupe décochée = la version simple seulement ; version simple décochée = la
 		-- version de groupe seulement, dès un joueur du groupe sans le buff (un familier seul, groupe 0 : rien).
 		-- Sans le composant de la version de groupe : la version simple, comme si elle était seule cochée.
@@ -730,15 +741,23 @@ end
 local function Arm(button, entry)
 	-- le jeu ne garde qu'un temps du clic, selon « useOnKeyDown » (sinon son réglage « lancer à l'appui ») : posé au
 	-- même sens que RegisterForClicks, sinon un clic n'y lance rien quand les deux réglages diffèrent (C27, comme C11)
-	button:RegisterForClicks(Z.db.castOnDown and "AnyDown" or "AnyUp")
-	button:SetAttribute("useOnKeyDown", Z.db.castOnDown and true or false)
+	local down = Z.db.castOnDown and true or false
+	local unit = not entry.sample and entry.unit or nil -- l'exemple ne lance rien
+	local spell1 = not entry.sample and CastFor(entry.spell, entry.unit) or nil
+	local spell2 = not entry.sample and CastFor(entry.spell2, entry.unit) or nil
 	button.sample = entry.sample
-	button:SetAttribute("unit", not entry.sample and entry.unit or nil) -- l'exemple ne lance rien
-	button:SetAttribute("type1", not entry.sample and "spell" or nil)
-	button:SetAttribute("spell1", not entry.sample and CastFor(entry.spell, entry.unit) or nil)
-	button:SetAttribute("type2", not entry.sample and entry.spell2 and "spell" or nil)
-	button:SetAttribute("spell2", not entry.sample and CastFor(entry.spell2, entry.unit) or nil)
 	button.unitToken, button.spellName, button.spell2Name, button.why = entry.unit, entry.spell, entry.spell2, entry.why
+	-- attributs du jeu posés seulement s'ils changent (la même ligne revient à chaque relecture du panneau)
+	if button.armed and button.armUnit == unit and button.armSpell1 == spell1 and button.armSpell2 == spell2
+		and button.armDown == down then return end
+	button:RegisterForClicks(down and "AnyDown" or "AnyUp")
+	button:SetAttribute("useOnKeyDown", down)
+	button:SetAttribute("unit", unit)
+	button:SetAttribute("type1", spell1 and "spell" or nil)
+	button:SetAttribute("spell1", spell1)
+	button:SetAttribute("type2", spell2 and "spell" or nil)
+	button:SetAttribute("spell2", spell2)
+	button.armed, button.armUnit, button.armSpell1, button.armSpell2, button.armDown = true, unit, spell1, spell2, down
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -800,7 +819,7 @@ local function CellWidth()
 	local eff = block:GetEffectiveScale()
 	for _, b in ipairs(Z.buttons) do
 		local w = MainCell(b) and b:GetWidth()
-		if w and w > 0 and eff > 0 then return math.floor(w * b:GetEffectiveScale() / eff + 0.5) end
+		if w and not issecret(w) and w > 0 and eff > 0 then return math.floor(w * b:GetEffectiveScale() / eff + 0.5) end
 	end
 	return (Z.CellSize())
 end
@@ -897,7 +916,7 @@ local function MainCells()
 	for _, b in ipairs(Z.buttons) do
 		if MainCell(b) then
 			local l, bt, t, r = b:GetLeft(), b:GetBottom(), b:GetTop(), b:GetRight()
-			if not issecret(l) and l and bt and t then
+			if l and bt and t and not issecret(l) and not issecret(bt) and not issecret(t) then
 				local s = b:GetEffectiveScale()
 				l, bt, t = l * s, bt * s, t * s
 				left = left and math.min(left, l) or l
