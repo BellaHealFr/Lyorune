@@ -12008,7 +12008,7 @@ step("36 b, lot 5 : chiffre des soins en route, eclat a l'arrivee de mon soin", 
   local b = CreateFrame("Button", "LyoruneHeaderUnitButton362", Z.header)
   Z.header:InitButton(b:GetName())
   local old = { split = Z.db.incomingSplit, text = Z.db.incomingText, landing = Z.db.healLanding, shape = Z.db.shape,
-    absorb = Z.db.absorbText, incoming = Z.db.showIncoming, after = C_Timer.After }
+    absorb = Z.db.absorbText, incoming = Z.db.showIncoming, after = C_Timer.After, width = Z.db.width }
   local ok, err = pcall(function()
     assert(Z.defaults.incomingText == false and Z.defaults.healLanding == true, "valeurs de depart")
     b:SetAttribute("unit", "party1")
@@ -12021,8 +12021,9 @@ step("36 b, lot 5 : chiffre des soins en route, eclat a l'arrivee de mon soin", 
     Z.db.incomingSplit = "MINE" Z:Refresh()
     Z.cellUpdates.prediction(b)
     assert(b.incomingText:GetText() == "+5", "chiffre : les miens")
-    -- Barre : a gauche du chiffre du bouclier, le texte de vie recule des deux
-    Z.db.shape, Z.db.absorbText = "BAR", true Z:Refresh()
+    -- Barre (a sa largeur : une case etroite ne garde que les chiffres qui tiennent) : a gauche du chiffre du
+    -- bouclier, le texte de vie recule des deux
+    Z.db.shape, Z.db.absorbText, Z.db.width = "BAR", true, Z.shapes.BAR.width Z:Refresh()
     assert(b.incomingSwitch._point[4] < b.absorbSwitch._point[4], "chiffre des soins pas a gauche du bouclier")
     Z.db.showIncoming = false Z:Refresh()
     assert(not b.incomingSwitch:IsShown() and not b.landing:IsShown(), "chiffre ou eclat sans soins en route")
@@ -12069,6 +12070,7 @@ step("36 b, lot 5 : chiffre des soins en route, eclat a l'arrivee de mon soin", 
   end)
   C_Timer.After = old.after
   Z.db.incomingSplit, Z.db.incomingText, Z.db.healLanding, Z.db.shape, Z.db.absorbText = old.split, old.text, old.landing, old.shape, old.absorb
+  Z.db.width = old.width
   Z.db.showIncoming = old.incoming
   b:SetAttribute("unit", nil)
   Z:Refresh()
@@ -14106,7 +14108,7 @@ step("audit lot 10 : mana cachee qui passe et repasse la regle, energie ignoree,
   assert(ok, err)
 end)
 
-step("audit lot 11 : texte de vie pousse a gauche en Barre, chiffres du bouclier et des soins dans la case", function()
+step("audit lot 11 : texte de vie pousse a gauche en Barre, chiffres du bouclier et des soins dans la case, case etroite", function()
   local db = Z.db
   local old = { shape = db.shape, absorb = db.showAbsorb, absorbText = db.absorbText, incoming = db.showIncoming,
     incomingText = db.incomingText }
@@ -14115,26 +14117,37 @@ step("audit lot 11 : texte de vie pousse a gauche en Barre, chiffres du bouclier
     Z:ApplyShape("BAR")
     db.showAbsorb, db.absorbText, db.showIncoming, db.incomingText = true, true, true, true
     Z:Refresh()
-    local pad = Z.TextRecul()
-    assert(pad > 0, "pas de recul en Barre avec les deux chiffres")
-    Z.SetOffset("text", -400, 0) Z:Refresh()
-    local W = Z.CellSize()
-    for _, power in ipairs({ false, true }) do
-      local spec = Z.PlacementOrigins(power).text
-      local right = spec[2] + Z.Offset("text") - pad -- bord droit du texte, devant les petits chiffres
-      assert(right - Z.TextWidth("text") >= 0, "texte de vie hors de la case : " .. (right - Z.TextWidth("text")))
-      assert(spec[2] + Z.Offset("text") <= W, "petits chiffres hors de la case a droite")
-    end
-    -- la vraie case suit : largeur du texte et recul
     local b = Z.buttons[1]
-    assert(b.text:GetWidth() == Z.TextWidth("text"), "largeur du texte de la case : " .. tostring(b.text:GetWidth()))
+    local function Check(where)
+      local shield, heal, pad = Z.SmallTexts(Z.AuraRows())
+      Z.SetOffset("text", -400, 0) Z:Refresh()
+      local W = Z.CellSize()
+      for _, power in ipairs({ false, true }) do
+        local spec = Z.PlacementOrigins(power).text
+        local right = spec[2] + Z.Offset("text") - pad -- bord droit du texte, devant les petits chiffres
+        assert(right - Z.TextWidth("text") >= 0, where .. " : texte de vie hors de la case : " .. (right - Z.TextWidth("text")))
+        assert(Z.TextWidth("text") >= Z.TextLeast(spec[4], spec[5]), where .. " : texte de vie trop serre")
+        assert(spec[2] + Z.Offset("text") <= W, where .. " : petits chiffres hors de la case a droite")
+      end
+      -- la vraie case suit : largeur du texte, chiffres montres
+      assert(b.text:GetWidth() == Z.TextWidth("text"), where .. " : largeur du texte de la case : " .. tostring(b.text:GetWidth()))
+      assert(b.absorbSwitch:IsShown() == shield and b.incomingSwitch:IsShown() == heal, where .. " : chiffres montres")
+      Z.SetOffset("text", 0, 0)
+      return shield, heal, pad
+    end
+    local shield, heal, pad = Check("Barre")
+    assert(shield and heal and pad > 0, "Barre : les deux chiffres et le recul")
+    -- Barre etroite : seuls les chiffres qui tiennent, les soins en route d'abord, le texte de vie toujours la
+    db.width = 50 Z:Refresh()
+    shield, heal = Check("Barre de 50")
+    assert(not shield or heal, "bouclier garde avant les soins en route")
     -- sans chiffre, rien ne recule
     db.absorbText, db.incomingText = false, false Z:Refresh()
-    assert(Z.TextRecul() == 0, "recul sans chiffre")
-    Z.SetOffset("text", 0, 0)
+    assert(select(3, Z.SmallTexts(Z.AuraRows())) == 0, "recul sans chiffre")
     Z:ApplyShape("TILE")
     db.absorbText, db.incomingText = true, true Z:Refresh()
-    assert(Z.TextRecul() == 0, "recul en Tuile")
+    assert(select(3, Z.SmallTexts(Z.AuraRows())) == 0, "recul en Tuile")
+    assert(b.absorbSwitch:IsShown() and b.incomingSwitch:IsShown(), "Tuile : chiffres montres")
   end)
   db.shape, db.showAbsorb, db.absorbText, db.showIncoming, db.incomingText = old.shape, old.absorb, old.absorbText, old.incoming, old.incomingText
   for _, key in ipairs(Z.shapeKeys) do db[key] = old[key] end

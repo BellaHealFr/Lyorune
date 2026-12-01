@@ -198,6 +198,11 @@ end
 local ICON_GAP = 2 -- écart entre deux icônes d'une rangée (Auras.lua, Containers.lua)
 local TEXT_MIN = 3 -- largeur la plus petite d'un texte poussé au bord, en tailles de police
 
+-- Largeur la plus petite d'un texte de largeur w et de hauteur h (police + 1 ou 2) près d'un bord
+function Z.TextLeast(w, h)
+	return math.min(w, TEXT_MIN * (h - 2))
+end
+
 -- Rectangle { gauche, droite, bas, haut } d'un élément de taille w × h dont le point « point » est en (x, y).
 -- Coordonnées de la case : (0, 0) en bas à gauche.
 local function Box(point, x, y, w, h)
@@ -253,7 +258,7 @@ local function Origins(power, roleRect, rows)
 	end
 	-- Barre, Bandeau : le texte de vie recule devant les chiffres du bouclier et des soins (Frames.lua), qui
 	-- gardent leur place à sa droite : la place d'origine reste celle du bloc, le texte commence pad pixels avant
-	o.text.pad = Z.TextRecul()
+	o.text.pad = select(3, Z.SmallTexts(rows))
 	if roleRect then o.leader = LeaderSpec(roleRect, rows.leaderW) end
 	local marker = Z.ElementSize("marker", icon)
 	Put("marker", "CENTER", cell, "TOP", 0, -1, marker, marker)
@@ -291,7 +296,7 @@ local function Range(spec, W, H, home)
 	local lowX, highX = math.min(0, origin[1]) - rect[1], math.max(W, origin[2]) - rect[2]
 	local lowY, highY = math.min(0, origin[3]) - rect[3], math.max(H, origin[4]) - rect[4]
 	if spec.text then
-		local least = math.min(w, TEXT_MIN * (h - 2))
+		local least = Z.TextLeast(w, h)
 		if point:find("LEFT") then
 			highX = math.max(0, W - x - least)
 		elseif point:find("RIGHT") then
