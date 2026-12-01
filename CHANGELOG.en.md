@@ -6,6 +6,26 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.59.3] - 2026-12-01
+
+### Improved
+
+- Lighter: buffs, macros and sync need fewer calculations.
+
+### Fixed
+
+- A buff clicked on a player with a surname no longer marks them out of sight. (Options › Buffs and assignments)
+- In a raid, a group buff cast on me counts for my own group. (Options › Buffs and assignments)
+- Buff bar, My cooldowns and My totems stay in place when the game hides frame positions.
+- A macro dragged from /macro onto My macros is copied again. (Options › Spells and bindings)
+- Macro wizard: the rank picked with a right-click is cast. (Options › Spells and bindings)
+- A '[target={cible}]' macro targets the clicked frame. (Options › Spells and bindings)
+- In a raid, I no longer count myself among the players who have Lyorune.
+- Assign healers: every column fits, even with 8 groups and 5 tanks. (Options › Buffs and assignments)
+- Clear for everyone refused during a boss fight: checked boxes stay. (Options › Buffs and assignments)
+- Assignments of more than 10 players and configs sent in instances arrive complete. (Options › Buffs and assignments)
+- An incomplete received configuration is no longer offered. (Options › Profiles and sharing)
+
 ## [1.59.2] - 2026-11-30
 
 ### Improved
@@ -1116,6 +1136,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.59.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.2...v1.59.3
 [1.59.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.1...v1.59.2
 [1.59.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.0...v1.59.1
 [1.59.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.58.0...v1.59.0
