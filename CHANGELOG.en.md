@@ -6,6 +6,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.59.4] - 2026-12-01
+
+### Improved
+
+- Lighter: cooldowns, mana alerts and element placement need fewer calculations.
+
+### Fixed
+
+- Hidden mana: the low mana alert no longer sounds again and again, it lasts until mana is back. (Options › Alerts)
+- Bar and Banner: health text pushed to the left and the small numbers stay inside the frame. (Options › Look)
+- Narrow Bar or Banner: only the small numbers that fit stay, heals first. (Options › Health and range)
+- Placement: 'Fill the room' gives the leader crown its largest size. (Options › Look)
+
 ## [1.59.3] - 2026-12-01
 
 ### Improved
@@ -1136,6 +1149,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.59.4]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.3...v1.59.4
 [1.59.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.2...v1.59.3
 [1.59.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.1...v1.59.2
 [1.59.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.0...v1.59.1

@@ -8,6 +8,20 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.59.4", date = "2026-12-01",
+		added = {
+		},
+		improved = {
+			"Plus léger : recharges, alertes de mana et placement des éléments demandent moins de calculs.",
+		},
+		fixed = {
+			"Mana cachée : l'alerte de mana faible ne sonne plus à chaque passage, elle dure jusqu'à la remontée. (Options › Alertes)",
+			"Barre et Bandeau : le texte de vie poussé à gauche et les petits chiffres restent dans la case. (Options › Apparence)",
+			"Barre ou Bandeau étroits : seuls les petits chiffres qui tiennent restent, celui des soins d'abord. (Options › Vie et portée)",
+			"Placement : « Remplir la place » donne bien sa plus grande taille à la couronne du chef. (Options › Apparence)",
+		},
+	},
+	{
 		version = "1.59.3", date = "2026-12-01",
 		added = {
 		},
