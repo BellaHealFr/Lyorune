@@ -14193,6 +14193,85 @@ step("audit lot 11 : bornes du placement et mesures de l'editeur sans calcul en 
   assert(ok, err)
 end)
 
+step("audit lot 12 : import des seuils de mana, rangees d'icones calculees une fois", function()
+  local db, rows, boxes = Z.db, Z.AuraRows, Z.StyleAuraBoxes
+  local old = { edge = db.manaEdge, healers = db.lowManaHealers, grid = db.gridSize, width = db.width }
+  local function Same(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+    for k, v in pairs(a) do if not Same(v, b[k]) then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+  end
+  local ok, err = pcall(function()
+    -- B029 : un nombre choisi dans une liste (seuils de mana) passe l'export puis l'import ; hors de la liste, refusé
+    db.manaEdge, db.lowManaHealers = 30, 10
+    local code = Z:Export()
+    db.manaEdge, db.lowManaHealers = 0, 0
+    assert(Z:Import(code) and db.manaEdge == 30 and db.lowManaHealers == 10, "seuils de mana importes : " .. db.manaEdge .. " " .. db.lowManaHealers)
+    Z:Import("Lyorune2;manaEdge=n25;lowManaHealers=n-3;width=n90")
+    assert(db.manaEdge == 30 and db.lowManaHealers == 10, "seuil hors de la liste importe")
+    -- O034 : Z:Refresh calcule les rangées une fois pour toutes les cases de joueurs, identiques à un calcul neuf
+    local calls, flip = 0, false
+    Z.AuraRows = function(w, ...)
+      if not w then calls = calls + 1 end
+      return rows(w, ...)
+    end
+    local players = 0
+    for _, b in ipairs(Z.buttons) do if not b.isPet then players = players + 1 end end
+    assert(players >= 5, "cases de joueurs : " .. players)
+    Z:Refresh()
+    local inRefresh = calls
+    calls = 0
+    local fresh, first = rows()
+    for _, b in ipairs(Z.buttons) do
+      if not b.isPet then
+        first = first or b.rows
+        assert(b.rows == first, "rangees partagees")
+      end
+    end
+    assert(Same(first, fresh), "rangees identiques a un calcul neuf")
+    -- (le reste de Z:Refresh en lit aussi : au plus ce que lisent les autres, jamais une fois par case)
+    Z.ForgetPlacementRanges() Z:RefreshPlacement() if Z.RefreshShapes then Z:RefreshShapes() end
+    assert(inRefresh <= calls + 1 and inRefresh < players, "calculs des rangees dans Z:Refresh : " .. inRefresh)
+    -- le premier conteneur dit si le jeu passe à la ligne : les cases suivantes prennent des rangées refaites
+    local wrapBefore = Z.boxWrap
+    -- (comme Probe : la réponse arrive pendant l'habillage de la première case)
+    Z.StyleAuraBoxes = function(...)
+      if not flip then flip = true Z.boxWrap = not Z.boxWrap end
+      return boxes(...)
+    end
+    for _, b in ipairs(Z.buttons) do b.rows = nil end
+    local okWrap, errWrap = pcall(Z.Refresh, Z)
+    Z.StyleAuraBoxes = boxes
+    Z.boxWrap = wrapBefore
+    assert(okWrap, errWrap)
+    local seen = {}
+    for _, b in ipairs(Z.buttons) do if not b.isPet then seen[b.rows] = true end end
+    local kinds = 0 for _ in pairs(seen) do kinds = kinds + 1 end
+    assert(kinds == 2, "rangees refaites apres la reponse du conteneur : " .. kinds)
+    -- mode test : une seule fois pour les 40 fausses cases
+    Z:TogglePreview(40)
+    calls = 0
+    Z:RefreshPreview()
+    assert(calls == 1, "calculs des rangees du mode test : " .. calls)
+    local cells = Z:PreviewCells(40)
+    for i = 2, 40 do assert(cells[i].rows == cells[1].rows, "rangees du mode test partagees") end
+    Z.AuraRows = rows
+    assert(Same(cells[1].rows, rows()), "rangees du mode test identiques")
+    Z:TogglePreview()
+    -- B030 : un nombre reçu suit le pas du réglage (une grille de 2,5 cases n'existe pas)
+    Z:Import("Lyorune2;gridSize=n7.4;width=n91")
+    assert(db.gridSize == 7 and db.width % 2 == 0, "valeurs hors du pas : " .. db.gridSize .. " " .. db.width)
+  end)
+  Z.AuraRows = rows
+  Z.StyleAuraBoxes = boxes
+  if Z.previewActive then Z:TogglePreview() end
+  db.manaEdge, db.lowManaHealers, db.gridSize, db.width = old.edge, old.healers, old.grid, old.width
+  if Z:CanUndoImport() then db.importBackup = nil end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
