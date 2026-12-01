@@ -155,11 +155,13 @@ local function OnCast(spellId)
 	if issecret(spellId) or not spellId then return end
 	local name = C_Spell.GetSpellName(spellId)
 	if not name or issecret(name) then return end
-	for _, spell in ipairs(MySpells()) do
-		if spell.name == name then
-			castAt[spell.id], cooling[spell.id] = GetTime(), true
-			local total = Total(spell.id)
-			local entry = total and Entry(spell.id, total)
+	-- comme MySpells, sans table ni Z.Knows pour chaque sort de la liste (un sort lancé sur deux en combat)
+	for _, id in ipairs((Z.groupCooldowns or {})[Z.class] or {}) do
+		local own = C_Spell.GetSpellName(id)
+		if not issecret(own) and own == name and Z.Knows(id) then
+			castAt[id], cooling[id] = GetTime(), true
+			local total = Total(id)
+			local entry = total and Entry(id, total)
 			if entry then Send(entry) end
 			return
 		end
