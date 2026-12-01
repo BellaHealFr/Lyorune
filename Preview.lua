@@ -42,8 +42,8 @@ local function NewLive()
 		s.shield = (alive and i % 5 == 2) and 30 or 0
 		s.others = (alive and s.health < 90 and i % 4 == 0) and 6 or 0
 		if alive and i % 3 ~= 0 then -- mes soins sur la durée, à des moments différents
-			s.hots[1] = { start = now - i % HOT_TIME, left = HOT_TIME - i % HOT_TIME }
-			if i % 2 == 0 then s.hots[2] = { start = now, left = HOT_TIME } end
+			s.hots[1] = { start = now - i % HOT_TIME, left = HOT_TIME - i % HOT_TIME, heals = true }
+			if i % 2 == 0 then s.hots[2] = { start = now, left = HOT_TIME, heals = true } end
 		end
 		if alive and (i % 6 == 3 or i % 7 == 5) then
 			s.debuff, s.kind = 6 + i % 9, math.floor(i / 6) % #DISPEL_COLORS + 1
@@ -62,7 +62,8 @@ local function Live(s, slot)
 		s.health, s.others, changed = s.health + s.others, 0, true
 	end
 	for place, hot in pairs(s.hots) do
-		s.health, hot.left, changed = s.health + 2, hot.left - 1, true
+		if hot.heals then s.health = s.health + 2 end
+		hot.left, changed = hot.left - 1, true
 		if hot.left <= 0 then s.hots[place] = nil end
 	end
 	-- Dégâts : le tank en prend souvent, les autres de temps en temps ; le bouclier passe d'abord.
@@ -73,14 +74,12 @@ local function Live(s, slot)
 		s.shield, damage, changed = s.shield - absorbed, damage - absorbed, true
 		s.health = math.max(5, s.health - damage)
 	end
-	if s.health < 60 and s.others == 0 and math.random() < 0.3 then s.others, changed = math.random(8, 20), true end
 	if s.debuff then
 		s.debuff, changed = s.debuff - 1, true
 		if s.debuff <= 0 then s.debuff, s.dispel = nil, nil end
 	elseif math.random() < 0.02 then
 		s.debuff, s.kind, s.dispel, changed = math.random(8, 15), math.random(#DISPEL_COLORS), math.random() < 0.6, true
 	end
-	if not next(s.hots) and math.random() < 0.05 then s.hots[1], changed = { start = GetTime(), left = HOT_TIME }, true end
 	s.health = math.min(100, s.health)
 	return changed or s.health ~= before
 end
@@ -105,7 +104,11 @@ local function TipEnter(icon)
 end
 local function TipLeave() if tip then tip:Hide() end end
 
+local tipOff -- fausse case du mode test qui porte sa couche de clics (posé par Fill)
 local function Tip(icon, what, harmful)
+	-- sur une fausse case cliquable, survoler une icône ferait quitter la couche de clics (touches au survol
+	-- effacées, « @mouseover » perdu) : l'icône laisse passer la souris, comme sur une vraie case
+	if tipOff then what = nil end
 	icon.zTip = what
 	-- (C56) En combat, le jeu interdit de régler la souris des icônes d'auras (fenêtre d'options ouverte en combat :
 	-- « Action interdite ») : elles gardent le réglage d'avant, remis à jour au prochain dessin hors combat
@@ -130,6 +133,7 @@ local function Fill(cell, index, sample)
 	local r, g, b = Z.ClassColor(class)
 	-- état vivant du faux joueur (mode test ouvert), sinon l'état fixe d'exemple
 	local state = not sample and not cell.isPet and live and live[index]
+	tipOff = cell.zClick ~= nil
 	local health = state and state.health or cell.fakeHealth or HEALTH[(index - 1) % #HEALTH + 1] -- (faux familier : en pleine forme)
 	local dead = health == 0
 
@@ -287,35 +291,39 @@ local function Fill(cell, index, sample)
 	if db.showHots and mine then
 		-- case témoin : autant que le réglage, sorts repris en boucle (comme la case d'exemple du placement)
 		local spells = Z.trackedSpells[Z.class] or { 139, 774 }
-		local want = sample and Z.HotCount() or math.min(2, Z.HotCount(), #spells)
-		for n = 1, want do
-			local id = spells[(n - 1) % #spells + 1]
-			local hot = state and state.hots[n] -- mode test : le soin s'écoule, puis s'efface
-			if hot or not state then
-				shown = shown + 1
-				if db.hotStyle == "BARS" then
-					local bar, color = Z.HotBar(cell, shown), Z.BAR_COLORS[shown] or Z.BAR_COLORS[1]
-					bar:SetStatusBarColor(color[1], color[2], color[3])
-					bar:SetMinMaxValues(0, 1)
-					bar:SetValue(hot and hot.left / HOT_TIME or shown == 1 and 0.8 or 0.4)
-					bar:Show()
+		local function ShowHot(id, hot)
+			shown = shown + 1
+			if db.hotStyle == "BARS" then
+				local bar, color = Z.HotBar(cell, shown), Z.BAR_COLORS[shown] or Z.BAR_COLORS[1]
+				bar:SetStatusBarColor(color[1], color[2], color[3])
+				bar:SetMinMaxValues(0, 1)
+				bar:SetValue(hot and hot.left / (hot.duration or HOT_TIME) or shown == 1 and 0.8 or 0.4)
+				bar:Show()
+			else
+				local icon = Z.HotIcon(cell, shown)
+				Tip(icon, id)
+				icon.texture:SetTexture(C_Spell.GetSpellTexture(id))
+				icon.texture:SetDesaturated(false) -- la place a pu porter l'Âme affaiblie, assombrie
+				icon.texture:SetVertexColor(1, 1, 1)
+				if hot then -- cercle et décompte dessinés par le jeu, selon les mêmes réglages que les vraies icônes
+					icon.cooldown:SetCooldown(hot.start, hot.duration or HOT_TIME)
+					icon.cooldown:SetDrawSwipe(db.hotSwipe)
+					icon.cooldown:SetHideCountdownNumbers(not db.hotCountdown)
 				else
-					local icon = Z.HotIcon(cell, shown)
-					Tip(icon, id)
-					icon.texture:SetTexture(C_Spell.GetSpellTexture(id))
-					icon.texture:SetDesaturated(false) -- la place a pu porter l'Âme affaiblie, assombrie
-					icon.texture:SetVertexColor(1, 1, 1)
-					if hot then -- cercle et décompte dessinés par le jeu, selon les mêmes réglages que les vraies icônes
-						icon.cooldown:SetCooldown(hot.start, HOT_TIME)
-						icon.cooldown:SetDrawSwipe(db.hotSwipe)
-						icon.cooldown:SetHideCountdownNumbers(not db.hotCountdown)
-					else
-						icon.cooldown:Clear()
-					end
-					icon.count:SetText("")
-					icon:Show()
+					icon.cooldown:Clear()
 				end
+				icon.count:SetText("")
+				icon:Show()
 			end
+		end
+		if state then -- mode test : chaque soin posé à sa place de la liste de mes sorts suivis, il s'écoule puis s'efface
+			local most = Z.HotCount()
+			for n = 1, #spells do
+				if state.hots[n] and shown < most then ShowHot(spells[n], state.hots[n]) end
+			end
+		else
+			local want = sample and Z.HotCount() or math.min(2, Z.HotCount(), #spells)
+			for n = 1, want do ShowHot(spells[(n - 1) % #spells + 1]) end
 		end
 	end
 	-- Âme affaiblie (prêtre) : assombrie au bout de mes soins, sur la case témoin et un joueur sur quatre
@@ -489,6 +497,7 @@ local function Layout()
 			cell.petRoom = petRoom -- le fond de groupe compte la colonne des familiers (Z.StylePanel)
 			Z.DrawFakeCell(cell, order[place], false, width, height, Z.PassRows(pass))
 			cellOf[order[place]] = cell
+			cell.zIndex = order[place] -- (la couche de clics retrouve le faux joueur de sa case)
 			if petsShown and PET_CLASSES[CLASSES[(order[place] - 1) % #CLASSES + 1]] then owners[#owners + 1] = { cell, order[place] } end
 		end
 	end
@@ -560,13 +569,26 @@ function Z:RefreshPreview()
 	if Z.previewActive then Layout() end
 end
 
+-- Redessine la fausse case d'un faux joueur, si elle est montrée
+local function Redraw(index)
+	if cellOf[index] then Fill(cellOf[index], index, false) end
+end
+
 -- Une seconde du faux groupe vivant, appelée par le contrôle de portée (Frames.lua) tant que le mode test est
 -- ouvert : seules les cases dont l'état a changé sont redessinées (Fill, rangées déjà calculées)
 function Z.PreviewTick()
 	if not (Z.previewActive and live) or InCombatLockdown() then return end
+	local lowest
 	for index = 1, size do
-		local slot = (index - 1) % 5
-		if Live(live[index], slot) and cellOf[index] then Fill(cellOf[index], index, false) end
+		local s = live[index]
+		local changed = Live(s, (index - 1) % 5)
+		-- un autre soigneur soigne le plus blessé du faux groupe, une seconde sur deux environ
+		if s.health > 0 and s.health < 80 and s.others == 0 and (not lowest or s.health < live[lowest].health) then lowest = index end
+		if changed then Redraw(index) end
+	end
+	if lowest and math.random() < 0.5 then
+		live[lowest].others = math.random(8, 20)
+		Redraw(lowest)
 	end
 end
 
@@ -575,10 +597,151 @@ function Z:PreviewLive()
 	return live
 end
 
+----------------------------------------------------------------------------------------------------
+-- Clics sur les fausses cases : chaque fausse case porte un bouton sécurisé dont l'unité est le joueur. Le clic
+-- lance donc le vrai sort sur moi (rang, mana, recharge, macro, bijou réellement essayés), avec la version « base »
+-- de mes raccourcis (Clicks.lua). Créé et réglé hors combat seulement ; le mode test se ferme avant le combat.
+-- La fausse case réagit seulement si le sort part vraiment : la case cliquée est retenue avant le clic (PreClick),
+-- puis mes événements de sort disent la suite (en route pendant l'incantation, effet à la réussite, rien sinon).
+----------------------------------------------------------------------------------------------------
+local clicked    -- { index, at } : la fausse case qui vient d'être cliquée
+local casts = {} -- [guid] = numéro du faux joueur : mes sorts partis d'une fausse case (deux peuvent se suivre)
+local clickEvents
+
+local function OnPreClick(self)
+	local index = self:GetParent().zIndex
+	clicked = index and { index = index, at = GetTime() } or nil
+end
+
+local function ClickLayer(cell)
+	if cell.zClick or InCombatLockdown() then return cell.zClick end
+	local b = CreateFrame("Button", nil, cell, "SecureUnitButtonTemplate,SecureHandlerEnterLeaveTemplate")
+	b:SetAllPoints()
+	b:SetFrameLevel(cell:GetFrameLevel()) -- sous les barres et les icônes, qui ne prennent pas le clic
+	b:SetAttribute("unit", "player")
+	b:HookScript("PreClick", OnPreClick)
+	cell.zClick = b
+	return b
+end
+
+-- Mes raccourcis sur chaque couche de clics, et le sens des clics (appui ou relâchement) des vraies cases.
+-- Seulement mode test ouvert : TogglePreview l'appelle à l'ouverture.
+function Z.RefreshPreviewClicks()
+	if not Z.previewActive or InCombatLockdown() then return end
+	for _, cell in ipairs(cells) do
+		local b = cell.zClick
+		if b then
+			Z:PutBaseClicks(b)
+			Z.SetClickMode(b)
+		end
+	end
+end
+
+-- Ce que fait un de mes sorts sur une fausse case, d'après son nom (sur Forever, chaque rang a son numéro) :
+-- "dispel", "res", "shield", "hot" (soin sur la durée), "after" (soin tout de suite puis sur la durée) ou "aura"
+-- (icône seulement), avec sa place dans mes sorts suivis et sa durée ; sinon "heal" (soin direct)
+local kinds
+local KIND = { hot = "hot", group = "hot", after = "after", pending = "aura" } -- genres de Z.hotSpells
+local function KindOf(spellID)
+	if not kinds then
+		kinds = {}
+		local function add(id, kind, place, duration)
+			local name = Z.SpellName(id)
+			if name and not Z.IsSecret(name) and not kinds[name] then kinds[name] = { kind, place, duration } end
+		end
+		for _, ids in pairs(Z.dispelSpells[Z.class] or NONE) do
+			for _, id in ipairs(ids) do add(id, "dispel") end
+		end
+		for _, id in ipairs(Z.resSpells) do add(id, "res") end
+		local heals, shields = {}, {}
+		for _, hot in ipairs(Z.hotSpells[Z.class] or NONE) do heals[hot.id] = hot end
+		for _, id in ipairs(Z.absorbSpells) do shields[id] = true end
+		for place, id in ipairs(Z.trackedSpells[Z.class] or NONE) do
+			local hot = heals[id]
+			add(id, shields[id] and "shield" or hot and KIND[hot.kind] or hot and "heal" or "aura", place, hot and hot.duration)
+		end
+	end
+	local name = spellID and not Z.IsSecret(spellID) and C_Spell.GetSpellName(spellID)
+	local kind = name and not Z.IsSecret(name) and kinds[name]
+	if kind then return kind[1], kind[2], kind[3] end
+	return "heal"
+end
+
+-- Mon sort a réussi sur la fausse case index : son effet, comme sur une vraie case
+local function Land(index, spellID)
+	local s = live and live[index]
+	if not s then return end
+	local kind, place, duration = KindOf(spellID)
+	s.mine = 0
+	if s.health <= 0 then
+		-- un mort : relevé par ma résurrection, ou par le même clic (option « résurrection automatique »)
+		if kind == "res" or (Z.db.autoRes and Z.classRes[Z.class]) then s.health, s.hots, s.debuff, s.dispel = 30, {}, nil, nil end
+	elseif kind == "dispel" then
+		s.debuff, s.dispel = nil, nil
+	elseif kind ~= "res" then
+		local heals = kind == "hot" or kind == "after"
+		if place then s.hots[place] = { start = GetTime(), left = duration or HOT_TIME, duration = duration, heals = heals } end
+		if kind == "shield" then s.shield = 25
+		elseif kind == "heal" or kind == "after" then s.health = math.min(100, s.health + 25) end
+	end
+	Redraw(index)
+end
+
+local function OnCastEvent(event, unit, a, b)
+	if unit ~= "player" or not live or InCombatLockdown() then return end
+	if event == "UNIT_SPELLCAST_SENT" then -- (unit, cible, guid, sort) : le sort part ; d'une fausse case ?
+		-- juste après le clic, et sur moi : un sort de la barre d'action sur un autre n'est pas pris pour le clic
+		local target, guid = a, b
+		local onMe = target == nil or Z.IsSecret(target) or target == "" or target == UnitName("player")
+		if clicked and onMe and guid and GetTime() - clicked.at < 0.5 then casts[guid] = clicked.index end
+		clicked = nil
+		return
+	end
+	local guid, spellID = a, b
+	local index = guid and casts[guid]
+	if not index then return end
+	local s = live[index]
+	if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
+		local kind = KindOf(spellID)
+		if s and s.health > 0 and (kind == "heal" or kind == "after") then -- soin en route le temps de l'incantation
+			s.mine = 20
+			Redraw(index)
+		end
+	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+		casts[guid] = nil
+		Land(index, spellID)
+	else -- raté, interrompu : le soin en route disparaît
+		casts[guid] = nil
+		if s and (s.mine or 0) > 0 then
+			s.mine = 0
+			Redraw(index)
+		end
+	end
+end
+
+local CAST_EVENTS = { "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START",
+	"UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED" }
+
+-- Mes sorts ne sont écoutés que tant que le mode test est ouvert
+local function WatchCasts(on)
+	clicked = nil
+	wipe(casts)
+	if not on then
+		if clickEvents then clickEvents:UnregisterAllEvents() end
+		return
+	end
+	if not clickEvents then
+		clickEvents = CreateFrame("Frame")
+		clickEvents:SetScript("OnEvent", function(_, event, ...) Z:Try("mode test", OnCastEvent, event, ...) end)
+	end
+	for _, event in ipairs(CAST_EVENTS) do pcall(clickEvents.RegisterUnitEvent, clickEvents, event, "player") end
+end
+
 local function Stop()
 	if not Z.previewActive then return end
 	Z.previewActive = false
 	live = nil
+	WatchCasts(false)
 	container:Hide()
 	Z:Refresh() -- réaffiche les vrais cadres (à la fin du combat si besoin)
 	if Z.PlaceStack then Z.PlaceStack() end -- la pile retourne sous les vrais cadres (C57)
@@ -641,7 +804,10 @@ function Z:TogglePreview(wanted)
 	container.banner:SetWidth(container.label:GetStringWidth() + 2)
 	container.banner:EnableMouse(Z.db.lockMode ~= "LOCKED")
 	if not live then NewLive() end -- (un changement de taille garde le faux groupe tel qu'il vit)
+	for index = 1, size do ClickLayer(cells[index]) end
+	WatchCasts(true)
 	Z.previewActive = true
+	Z.RefreshPreviewClicks()
 	container:Show()
 	Z:Refresh() -- masque les vrais cadres et dessine les faux
 end

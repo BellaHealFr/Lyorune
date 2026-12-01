@@ -734,6 +734,21 @@ local function PushHeaders()
 	end
 end
 
+-- Couche de clics d'une fausse case du mode test (Preview.lua) : la version « base » de mes raccourcis, sur un
+-- bouton dont l'unité est le joueur (le sort part sur moi). Hors combat seulement. Chaque bouton garde la liste de
+-- ses attributs posés, effacés avant d'en poser d'autres.
+function Z:PutBaseClicks(b)
+	if InCombatLockdown() or not sets.base or b.zBase == sets.base then return end -- (déjà posée)
+	b.zBase = sets.base
+	for key in pairs(b.zKeys or {}) do b:SetAttribute(key, nil) end
+	b.zKeys = {}
+	for key, value in pairs(sets.base) do
+		b:SetAttribute(key, value)
+		b.zKeys[key] = true
+	end
+	Z:RegisterExternalClicks(b)
+end
+
 function Z:ApplyClicks()
 	if InCombatLockdown() then
 		Z:Safe("clicks", function() Z:ApplyClicks() end)
@@ -804,6 +819,7 @@ function Z:ApplyClicks()
 	-- Cases à venir : chaque en-tête recopie sa version sur ses nouvelles cases, même en combat (PushHeaders, appelé
 	-- par Z:FitAllRanks juste après)
 	for _, h in ipairs(Z.headers) do h.zClickSet = nil end
+	if Z.RefreshPreviewClicks then Z.RefreshPreviewClicks() end -- fausses cases du mode test
 	Z:FitAllRanks(true)
 	Z:SyncBarMacros()
 	Z:WarnClickConflicts()
