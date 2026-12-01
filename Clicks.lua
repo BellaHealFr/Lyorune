@@ -736,13 +736,15 @@ end
 
 -- Couche de clics d'une fausse case du mode test (Preview.lua) : la version « base » de mes raccourcis, sur un
 -- bouton dont l'unité est le joueur (le sort part sur moi). Hors combat seulement. Chaque bouton garde la liste de
--- ses attributs posés, effacés avant d'en poser d'autres.
+-- ses attributs posés, effacés avant d'en poser d'autres. Les macros y visent « @player » au lieu de
+-- « @mouseover » : la fausse case n'est pas un vrai joueur, le sort part sur moi même si le jeu ne voit pas le survol.
 function Z:PutBaseClicks(b)
 	if InCombatLockdown() or not sets.base or b.zBase == sets.base then return end -- (déjà posée)
 	b.zBase = sets.base
 	for key in pairs(b.zKeys or {}) do b:SetAttribute(key, nil) end
 	b.zKeys = {}
 	for key, value in pairs(sets.base) do
+		if type(value) == "string" and key:find("macrotext", 1, true) then value = value:gsub("@mouseover", "@player") end
 		b:SetAttribute(key, value)
 		b.zKeys[key] = true
 	end

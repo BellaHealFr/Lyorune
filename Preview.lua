@@ -636,7 +636,9 @@ local function ClickLayer(cell)
 	if cell.zClick or InCombatLockdown() then return cell.zClick end
 	local b = CreateFrame("Button", nil, cell, "SecureUnitButtonTemplate,SecureHandlerEnterLeaveTemplate")
 	b:SetAllPoints()
-	b:SetFrameLevel(cell:GetFrameLevel()) -- sous les barres et les icônes, qui ne prennent pas le clic
+	-- au-dessus de tout ce que porte la case (conteneurs d'auras du jeu compris) : c'est elle que la souris survole,
+	-- comme le bouton d'une vraie case
+	b:SetFrameLevel(cell:GetFrameLevel() + 50)
 	b:SetAttribute("unit", "player")
 	b:HookScript("PreClick", OnPreClick)
 	cell.zClick = b
@@ -711,7 +713,9 @@ local function OnCastEvent(event, unit, a, b)
 	if event == "UNIT_SPELLCAST_SENT" then -- (unit, cible, guid, sort) : le sort part ; d'une fausse case ?
 		-- juste après le clic, et sur moi : un sort de la barre d'action sur un autre n'est pas pris pour le clic
 		local target, guid = a, b
-		local onMe = target == nil or Z.IsSecret(target) or target == "" or target == UnitName("player")
+		local me = UnitName("player")
+		local onMe = target == nil or Z.IsSecret(target) or target == "" -- (nom seul, ou avec le royaume)
+			or (type(target) == "string" and me and target:sub(1, #me) == me)
 		if clicked and onMe and guid and GetTime() - clicked.at < 0.5 then casts[guid] = clicked.index end
 		clicked = nil
 		return
@@ -759,8 +763,9 @@ end
 -- Mode vidéo : bandeau « Mode test » et bouton Fermer cachés, et le faux groupe posé sur le monde 3D (WorldFrame)
 -- au lieu de l'interface : Alt+Z cache toute l'interface du jeu, le faux groupe reste à l'écran, cliquable, à la
 -- même place (toujours accroché à l'ancre des cadres) et à la même taille. Hors combat seulement (couches de clics).
+-- Le bandeau reste là, invisible : glisser la zone vide au-dessus du groupe le déplace toujours.
 local function ShowBanner(on)
-	container.banner:SetShown(on)
+	container.banner:SetAlpha(on and 1 or 0)
 	container.close:SetShown(on)
 	local lifted = not on
 	if container.zLifted == lifted or InCombatLockdown() then return end
@@ -831,7 +836,7 @@ end
 -- Il se ferme comme d'habitude (même commande, /lyorune test, raccourci, mini-carte, combat).
 function Z:TogglePreview(wanted, clean)
 	if Z.previewActive and (not wanted or wanted == size) then
-		if clean and container.banner:IsShown() then return ShowBanner(false) end
+		if clean and not container.zLifted then return ShowBanner(false) end
 		return Stop()
 	end
 	if InCombatLockdown() then

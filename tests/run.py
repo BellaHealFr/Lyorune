@@ -580,19 +580,29 @@ end)
 
 step("mode test pour filmer : /lyorune test video, sans bandeau", function()
   SlashCmdList.LYORUNE("test video")
-  assert(Z.previewActive and not LyorunePreview.banner:IsShown() and not LyorunePreview.close:IsShown(), "bandeau cache")
+  assert(Z.previewActive and LyorunePreview.banner:GetAlpha() == 0 and not LyorunePreview.close:IsShown(), "bandeau cache")
+  assert(LyorunePreview.banner:IsShown(), "bandeau invisible mais toujours la : le groupe se deplace")
+  LyorunePreview.banner:Run("OnDragStart") LyorunePreview.banner:Run("OnDragStop")
   assert(LyorunePreview:GetParent() == WorldFrame, "pose sur le monde 3D : Alt+Z ne le cache pas")
   SlashCmdList.LYORUNE("test video")
   assert(not Z.previewActive, "la meme commande le ferme")
   assert(LyorunePreview:GetParent() == UIParent, "retour sur l'interface a la fermeture")
   Z:TogglePreview(10)
-  assert(LyorunePreview.banner:IsShown() and LyorunePreview.close:IsShown(), "bandeau revenu en mode test normal")
+  assert(LyorunePreview.banner:GetAlpha() == 1 and LyorunePreview.close:IsShown(), "bandeau revenu en mode test normal")
   SlashCmdList.LYORUNE("test vidéo")
-  assert(Z.previewActive and not LyorunePreview.banner:IsShown(), "deja ouvert : cache le bandeau")
+  assert(Z.previewActive and LyorunePreview.banner:GetAlpha() == 0, "deja ouvert : cache le bandeau")
   assert(LyorunePreview:GetParent() == WorldFrame)
   COMBAT = false FireEvent("PLAYER_REGEN_DISABLED")
   assert(not Z.previewActive and LyorunePreview:GetParent() == UIParent, "combat : ferme et rendu a l'interface")
   FireEvent("PLAYER_REGEN_ENABLED")
+  -- la taille dans la commande : /lyorune test video 5, /lyorune test 25
+  SlashCmdList.LYORUNE("test video 5")
+  assert(Z.previewActive and Z:PreviewSize() == 5 and LyorunePreview.banner:GetAlpha() == 0, "video a 5 joueurs")
+  SlashCmdList.LYORUNE("test 25")
+  assert(Z.previewActive and Z:PreviewSize() == 25 and LyorunePreview.banner:GetAlpha() == 1, "25 joueurs, bandeau revenu")
+  SlashCmdList.LYORUNE("test 7")
+  assert(not Z.previewActive, "taille inconnue : la commande ferme comme /lyorune test")
+  Z:TogglePreview(10) Z:TogglePreview()
 end)
 
 step("mode test vivant : un clic lance le vrai sort sur moi et la fausse case reagit", function()
@@ -608,6 +618,15 @@ step("mode test vivant : un clic lance le vrai sort sur moi et la fausse case re
   assert(layer and layer:GetAttribute("unit") == "player", "couche de clics sur le joueur")
   local keys = 0 for _ in pairs(layer.zKeys) do keys = keys + 1 end
   assert(keys > 2 and layer:GetAttribute("_onenter"), "raccourcis poses : " .. keys)
+  -- les macros visent le joueur, jamais le survol (la fausse case n'est pas un vrai joueur)
+  local macros = 0
+  for k in pairs(layer.zKeys) do
+    if k:find("macrotext") then
+      macros = macros + 1
+      assert(not layer:GetAttribute(k):find("@mouseover"), "macro au survol sur une fausse case : " .. layer:GetAttribute(k))
+    end
+  end
+  assert(layer:GetFrameLevel() > cellOf(4):GetFrameLevel() + 10, "couche de clics au-dessus de la case")
   for k in pairs(layer.zKeys) do
     if k ~= "_onenter" and k ~= "_onleave" and k:find("type") then assert(layer:GetAttribute(k) ~= nil) end
   end
