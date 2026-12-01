@@ -127,6 +127,7 @@ local function DefaultLine(slot, mana)
 	if slot and slot ~= "TANK" then mana = not Z.classPower[slot] end
 	return mana and Z.blessingFor.MANA or Z.blessingFor.OTHER
 end
+Z.BlessingDefault = DefaultLine -- (les options écrivent le départ de chaque ligne de la grille)
 
 -- Le numéro choisi pour une ligne (grille), « nil » au départ, 0 pour aucune
 function Z.BlessingPick(slot)

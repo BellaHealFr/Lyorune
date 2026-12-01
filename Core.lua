@@ -770,6 +770,7 @@ function Z.Command(msg)
 	elseif msg == "verrou" or msg == "lock" then
 		Z.db.lockMode = Z.db.lockMode == "LOCKED" and "FREE" or "LOCKED"
 		Z:Refresh()
+		if Z.RefreshOptionPages then Z.RefreshOptionPages() end -- options ouvertes : « Déplacement des cadres » suit
 		Z:Print(Z.db.lockMode == "LOCKED" and Z.L["position verrouillée."] or Z.L["position déverrouillée : faites glisser une étiquette « Groupe »."])
 	elseif msg == "reset" then
 		-- les positions seulement (pos, tankPos...) : les canaux rejoints et le porteur des buffs restent
@@ -797,7 +798,9 @@ function Z.Command(msg)
 	elseif msg == "groupe" or msg == "group" then
 		Z:PrintSyncMembers()
 	elseif msg == "annuler" or msg == "undo" then
-		Z:Print(select(2, Z:UndoImport()))
+		local ok, message = Z:UndoImport()
+		if ok and Z.RefreshOptionPages then Z.RefreshOptionPages() end -- options ouvertes : les réglages suivent
+		Z:Print(message)
 	elseif msg == "test" or msg:find("^test ") then
 		-- /lyorune test [video] [5|10|25|40] : la taille du faux groupe, et « video » sans bandeau, pour filmer
 		local rest = raw:sub(6)
