@@ -1624,7 +1624,10 @@ function UI.PlaceBeside(w)
 	if not main:IsShown() then return end
 	-- Options déjà glissées pour une autre fenêtre (qui va se fermer) : elles restent où elles sont pour la nouvelle,
 	-- et reviennent à sa fermeture. Sinon la fermeture de l'ancienne les remettait en place sous la nouvelle.
-	if slid then slid.w = w end
+	-- Déplacées par le joueur depuis : leur place d'origine est oubliée, celle qu'il a choisie compte.
+	if slid then
+		if math.abs(left - slid.left) < 1 then slid.w = w else slid = nil end
+	end
 	local width = w:GetWidth() * w:GetEffectiveScale() / UIParent:GetEffectiveScale()
 	w:ClearAllPoints()
 	if screen - right >= width + GAP then
@@ -1633,8 +1636,8 @@ function UI.PlaceBeside(w)
 		w:SetPoint("TOPRIGHT", main, "TOPLEFT", -GAP, 0)
 	elseif screen >= right - left + GAP + width then
 		local x, k = math.floor((screen - (right - left) - GAP - width) / 2), main:GetEffectiveScale() / UIParent:GetEffectiveScale()
-		slid = slid or { w = w, point = { main:GetPoint(1) } }
-		slid.left = x
+		slid = slid or { point = { main:GetPoint(1) } }
+		slid.w, slid.left = w, x
 		main:ClearAllPoints()
 		main:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / k, top / k)
 		w:SetPoint("TOPLEFT", main, "TOPRIGHT", GAP, 0)
