@@ -8,6 +8,17 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.61.0", date = "2026-12-02",
+		added = {
+		},
+		improved = {
+			"Visite guidée : la carte des cases montre où cliquer sur la case encadrée.",
+			"Visite guidée : la carte « Placer les cadres » dit où masquer les cadres du jeu (œil « Masquer les groupes » en raid, mode Édition en groupe).",
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.60.2", date = "2026-12-01",
 		added = {
 		},
