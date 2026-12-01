@@ -11,9 +11,26 @@ local cells = {}
 local petCells = {} -- faux familiers, par numéro de faux joueur (C26)
 local size = 10
 
+-- Le faux groupe : des pseudos connus et appréciés de WoW (développeurs, légendes du jeu, joueurs JcJ et
+-- streamers), un par place, et moi à la place 2 (soigneur), avec ma classe. Kungen tient le rôle de tank,
+-- Leeroy est le mort à relever. Classes en boucle, sauf Leeroy, paladin.
 -- (un chasseur dans les cinq premiers : le faux groupe montre aussi un familier)
 local CLASSES = { "WARRIOR", "PRIEST", "DRUID", "HUNTER", "PALADIN", "ROGUE", "SHAMAN", "MAGE", "WARLOCK" }
+local NAMES = { "Kungen", false, "Tigole", "Kalgan", "Athene", "Pikaboo", "Leeroy", "Venruki", "Ghostcrawler",
+	"Swifty", "Watcher", "Cdew", "Fargo", "Kripparrian", "Hydramist", "Laintime", "Xaryu", "Ziqo", "Bajheera",
+	"Zarhym", "Preach", "Bashiok", "Hansol", "Sodapoppin", "Nethaera", "Maximum", "Sco", "Gingi", "Lylirra",
+	"Naowh", "Scripe", "Kaivax", "Esfand", "Holinka", "Celestalon", "Payo", "Towelliee", "Samwise", "Crendor", "Taliesin" }
+local CLASS_OF = { [7] = "PALADIN" }
 local PET_CLASSES = { HUNTER = true, WARLOCK = true }
+
+-- Classe et nom du faux joueur index (place 2 : moi)
+local function ClassOf(index)
+	if index == 2 and Z.class then return Z.class end
+	return CLASS_OF[index] or CLASSES[(index - 1) % #CLASSES + 1]
+end
+local function NameOf(index)
+	return NAMES[index] or UnitName("player") or Z.L["Joueur"]
+end
 local HEALTH = { 100, 62, 100, 18, 85, 100, 0, 45, 100, 73 } -- vie des faux joueurs, en %
 local CLASS_POWER = Z.classPower -- ressource de chaque classe quand ce n'est pas la mana (Data.lua)
 local DISPEL_COLORS = { { 0.20, 0.60, 1.00 }, { 0.65, 0.20, 1.00 }, { 0.10, 0.85, 0.20 } }
@@ -129,7 +146,7 @@ Z.SampleTip = Tip -- (pour les tests)
 -- indicateur allumé dans les options se voit. Renvoie le nombre de soins sur la durée montrés.
 local function Fill(cell, index, sample)
 	local db, L = Z.db, Z.L
-	local class = (sample and Z.class) or CLASSES[(index - 1) % #CLASSES + 1]
+	local class = (sample and Z.class) or ClassOf(index)
 	local r, g, b = Z.ClassColor(class)
 	-- état vivant du faux joueur (mode test ouvert), sinon l'état fixe d'exemple
 	local state = not sample and not cell.isPet and live and live[index]
@@ -139,7 +156,7 @@ local function Fill(cell, index, sample)
 
 	cell.hp:SetMinMaxValues(0, 100)
 	cell.hp:SetValue(health)
-	cell.name:SetText(sample and UnitName("player") or (L["Joueur"] .. " " .. index))
+	cell.name:SetText(sample and UnitName("player") or NameOf(index))
 	if dead then
 		cell.hp:SetStatusBarColor(0.25, 0.25, 0.28)
 		cell.name:SetTextColor(0.65, 0.65, 0.68)
@@ -442,11 +459,11 @@ local function Order()
 	local db, L = Z.db, Z.L
 	local classRank, rank = {}, 0
 	for class in Z.ClassOrder():gmatch("[^,]+") do rank = rank + 1; classRank[class] = rank end
-	local function name(i) return L["Joueur"] .. " " .. i end
+	local name = NameOf
 	local function before(a, b)
 		if db.sortOrder == "CLASS" then
-			local ca = classRank[CLASSES[(a - 1) % #CLASSES + 1]] or 99
-			local cb = classRank[CLASSES[(b - 1) % #CLASSES + 1]] or 99
+			local ca = classRank[ClassOf(a)] or 99
+			local cb = classRank[ClassOf(b)] or 99
 			if ca ~= cb then return ca < cb end
 		end
 		if db.sortOrder == "INDEX" then return a < b end
@@ -498,7 +515,7 @@ local function Layout()
 			Z.DrawFakeCell(cell, order[place], false, width, height, Z.PassRows(pass))
 			cellOf[order[place]] = cell
 			cell.zIndex = order[place] -- (la couche de clics retrouve le faux joueur de sa case)
-			if petsShown and PET_CLASSES[CLASSES[(order[place] - 1) % #CLASSES + 1]] then owners[#owners + 1] = { cell, order[place] } end
+			if petsShown and PET_CLASSES[ClassOf(order[place])] then owners[#owners + 1] = { cell, order[place] } end
 		end
 	end
 	for _, pet in pairs(petCells) do pet:Hide() end
@@ -513,7 +530,7 @@ local function Layout()
 			petCells[index] = pet
 		end
 		Z.DrawFakeCell(pet, index, false, petWidth, petHeight)
-		if db.color == "CLASS" then pet.hp:SetStatusBarColor(Z.PetColor(CLASSES[(index - 1) % #CLASSES + 1])) end
+		if db.color == "CLASS" then pet.hp:SetStatusBarColor(Z.PetColor(ClassOf(index))) end
 		pet.role:Hide() pet.class:Hide() pet.leader:Hide()
 		pet.text:SetText("") -- pas de chiffre de vie sur un familier, comme sur les vraies cases (C35)
 		pet:ClearAllPoints()
@@ -521,7 +538,7 @@ local function Layout()
 			pet.name:SetText(Z.L["Familier"])
 			pet:SetPoint("LEFT", cell, "RIGHT", gapToPets, 0)
 		else
-			pet.name:SetText(Z.L["Joueur"] .. " " .. index) -- en raid : le nom du maître
+			pet.name:SetText(NameOf(index)) -- en raid : le nom du maître
 			local column, line = math.floor((k - 1) / perColumn), (k - 1) % perColumn -- comme le vrai cadre
 			local x, y
 			if db.horizontal then
