@@ -137,6 +137,19 @@ local function MissingAtStart(index)
 	return missing
 end
 
+-- Ma case du faux groupe (place 2) : ma vraie ressource, comme sur ma vraie case. Valeurs données telles quelles au
+-- jeu (la mana est secrète sur Forever, même hors combat) : jamais comparées ni calculées.
+local function MyPower(cell)
+	if not cell or not cell.powerShown then return end
+	local kind = cell.powerType or 0
+	cell.power:SetMinMaxValues(0, UnitPowerMax("player", kind))
+	cell.power:SetValue(UnitPower("player", kind))
+	if Z.db.manaPercent and UnitPowerPercent and CurveConstants and CurveConstants.ScaleTo100 and cell.powerText then
+		cell.powerText:SetFormattedText("%.0f%%", UnitPowerPercent("player", kind, false, CurveConstants.ScaleTo100))
+		cell.powerText:Show()
+	end
+end
+
 local function NewLive()
 	live = {}
 	local now = GetTime()
@@ -427,6 +440,11 @@ local function Fill(cell, index, sample)
 	cell.power:SetStatusBarColor(Z.PowerColor(cell.powerType, cell.powerToken))
 	cell.power:SetMinMaxValues(0, 100)
 	cell.power:SetValue(65)
+	if cell.powerText then -- pourcentage écrit dans la barre (réglage manaPercent), comme sur les vraies cases
+		cell.powerText:SetText("65%")
+		cell.powerText:SetShown(db.manaPercent and mana and true or false)
+	end
+	if state and index == 2 then MyPower(cell) end -- ma vraie mana sur ma case
 	-- Un soigneur sur deux est à court de mana ; un bouclier dépasse la vie manquante
 	cell.lowMana:SetAlpha(1)
 	-- (jamais ma case du faux groupe : ma vraie mana n'y est pas, je ne bois pas)
@@ -989,6 +1007,7 @@ end
 local function OnCastEvent(event, unit, a, b)
 	if unit ~= "player" or not live or InCombatLockdown() then return end
 	if event == "UNIT_HEAL_PREDICTION" then return Predicted() end
+	if event == "UNIT_POWER_UPDATE" or event == "UNIT_MAXPOWER" then return MyPower(cellOf[2]) end
 	if event == "UNIT_SPELLCAST_SENT" then -- (unit, cible, guid, sort) : le sort part ; d'une fausse case ?
 		-- juste après le clic, et sur moi : un sort de la barre d'action sur un autre n'est pas pris pour le clic
 		local target, guid = a, b
@@ -1027,7 +1046,8 @@ local function OnCastEvent(event, unit, a, b)
 end
 
 local CAST_EVENTS = { "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START",
-	"UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_HEAL_PREDICTION" }
+	"UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_HEAL_PREDICTION",
+	"UNIT_POWER_UPDATE", "UNIT_MAXPOWER" } -- (ma mana sur ma case du faux groupe)
 
 -- Mes sorts ne sont écoutés que tant que le mode test est ouvert
 local function WatchCasts(on)

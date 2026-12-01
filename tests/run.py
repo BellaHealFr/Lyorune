@@ -756,6 +756,27 @@ step("mode test vivant : buffs manquants du faux groupe poses d'un clic", functi
   AURAS, Z.db.autoRes = old.auras, old.res
 end)
 
+step("mode test vivant : ma vraie mana sur ma case du faux groupe", function()
+  local old = { bars = Z.db.manaBars, percent = Z.db.manaPercent, class = Z.class }
+  Z.class = "PRIEST" Z.db.manaBars, Z.db.manaPercent = "ALL", true
+  Z:TogglePreview(10)
+  local mine, other
+  for _, c in ipairs(Z:PreviewCells(10)) do
+    if c:IsShown() and c.zIndex == 2 then mine = c elseif c:IsShown() and c.zIndex == 5 then other = c end
+  end
+  assert(mine.power:GetValue() == UnitPower("player", 0), "ma case : ma vraie mana")
+  assert(mine.powerText:GetText() == "60%" and mine.powerText:IsShown(), "ma case : pourcentage du jeu")
+  assert(other.power:GetValue() == 65 and other.powerText:GetText() == "65%", "un autre : mana d'exemple")
+  Z.db.manaPercent = false Z:RefreshPreview()
+  assert(not other.powerText:IsShown(), "pourcentage eteint")
+  -- ma mana bouge : ma case suit, sans redessiner tout le faux groupe
+  MANA = 400 FireEvent("UNIT_POWER_UPDATE", "player", "MANA")
+  assert(mine.power:GetValue() == UnitPower("player", 0), "ma case suit ma mana")
+  MANA = 1000
+  Z:TogglePreview()
+  Z.db.manaBars, Z.db.manaPercent, Z.class = old.bars, old.percent, old.class
+end)
+
 step("mode test vivant : mes soins comme en vrai (montant, gaspillage, soins sur la duree, decompte)", function()
   local saved = { desc = C_Spell.GetSpellDescription, inc = rawget(_G, "UnitGetIncomingHeals"), amounts = Z.char.hotAmounts,
     random = math.random, style = Z.db.hotStyle, count = Z.db.hotCountdown, pred = Z.db.hotPrediction, warn = Z.db.overhealWarn }
