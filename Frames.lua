@@ -983,6 +983,21 @@ function UpdateCenter(b)
 	SetClock(b, ends, length)
 end
 
+-- Icône centrale d'une fausse case du mode test (Preview.lua), mêmes images et même cadran que les vraies cases :
+-- kind "rez" (résurrection en cours, ou reçue avec ends et length : le temps pour l'accepter), "check" (relevé),
+-- "summon" (invocation proposée, avec son attente) ou "summoned" (acceptée) ; nil : rien. Mêmes réglages
+-- (showCenter, centerTimers, showSummonPhase).
+function Z.FakeCenter(cell, kind, ends, length)
+	local icon = kind == "rez" and REZ_ICON or kind == "check" and (READY_CHECK_READY_TEXTURE or "Interface\\RaidFrame\\ReadyCheck-Ready")
+		or kind == "summon" and SUMMON_ICONS[1] or kind == "summoned" and SUMMON_ICONS[2] or nil
+	if (kind == "summon" or kind == "summoned") and not db.showSummonPhase then icon = nil end
+	if kind == "check" and not db.centerTimers then icon = nil end -- (la coche vient avec les temps, comme en vrai)
+	if not db.showCenter then icon = nil end
+	if icon then SetGameIcon(cell.center, icon) end
+	cell.center:SetShown(icon ~= nil)
+	SetClock(cell, icon and db.centerTimers and ends or nil, length)
+end
+
 -- Bordure blanche : c'est ma cible
 local function UpdateTarget(b)
 	if b.unit == "target" then return b.selected:SetAlpha(0) end -- la case de ma cible n'a pas besoin de le dire

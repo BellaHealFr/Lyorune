@@ -60,6 +60,9 @@ local ENDING = 3     -- les 3 dernières secondes d'un soin sur la durée : segm
 local CORNER_TIME = 30 -- durée d'un coin quand mon sort n'en dit rien (Z.hotSpells), en secondes
 -- Âme affaiblie (prêtre) après mon bouclier, Longanimité (paladin) : leur durée dans le jeu
 local LOCKOUT_TIME = { PRIEST = 15, PALADIN = 60 }
+-- Résurrection et invocation : le jeu laisse 60 secondes pour accepter une résurrection et 120 pour une invocation ;
+-- le faux joueur accepte au bout de quelques secondes. La coche verte du relevé reste 3 secondes, comme en vrai.
+local RES_WAIT, SUMMON_WAIT, ARRIVED = 60, 120, 3
 
 -- Vie max des faux joueurs : la mienne (lisible hors combat), le tank un peu plus ; sinon 4000
 local FAKE_MAX = 4000
@@ -216,8 +219,33 @@ local function NewLive()
 end
 
 -- Une seconde de vie du faux groupe. Renvoie true quand l'état du faux joueur a changé.
+-- Résurrection reçue, coche verte, invocation : ce qui se passe au centre de la case. Vrai quand la case change,
+-- puis vrai s'il vient de se relever.
+local function Center(s, index, now)
+	local changed, revived = false, false
+	if s.offer and now >= s.offer + s.acceptIn then -- il accepte ma résurrection : debout, sans ses buffs
+		s.health, s.offer, s.arrived, changed, revived = 30, nil, now, true, true
+		s.buffs = {}
+		for _, check in ipairs(Z.buffChecks or NONE) do
+			if Concerns(check, index) then s.buffs[check] = true end
+		end
+		Z:QueueBuffPanel()
+	elseif s.offer then
+		changed = true -- (le cadran se lit tout seul ; redessin seulement pour rester juste)
+	end
+	if s.arrived and now >= s.arrived + ARRIVED then s.arrived, changed = nil, true end
+	if s.summon then
+		if s.summon.accepted and now >= s.summon.accepted + ARRIVED then s.summon, changed = nil, true
+		elseif not s.summon.accepted and now >= s.summon.at + s.summon.acceptIn then s.summon.accepted, changed = now, true end
+	elseif s.health > 0 and index ~= 2 and (index - 1) % 5 ~= 0 and math.random() < 0.003 then
+		s.summon, changed = { at = now, acceptIn = math.random(5, 10) }, true -- une invocation de temps en temps
+	end
+	return changed, revived
+end
+
 local function Live(s, index)
-	if s.health <= 0 then return false end -- le mort attend qu'on le relève
+	local centered, revived = Center(s, index, GetTime())
+	if s.health <= 0 or revived then return centered end -- le mort attend qu'on le relève (relevé : rien d'autre)
 	local slot = (index - 1) % 5
 	local before = s.health
 	local changed = false
@@ -277,7 +305,7 @@ local function Live(s, index)
 		if check and Concerns(check, index) and not s.buffs[check] then s.buffs[check], changed, lost = true, true, true end
 	end
 	s.health = math.min(100, s.health)
-	return changed or s.health ~= before, lost
+	return changed or centered or s.health ~= before, lost
 end
 
 -- Infobulle d'essai sur les icônes des fausses cases (étape 38, réglage « auraTooltips ») : le réglage se voit tout
@@ -647,7 +675,19 @@ local function Fill(cell, index, sample)
 			end
 		end
 		Z.SampleCenter(cell, db.showCenter == true) -- appel, rez, invocation, tour à tour
-	elseif state and db.missingBuffs and not dead then -- mes buffs à reposer sur ce faux joueur, comme en vrai
+	elseif cell.center then
+		-- icône au centre, comme sur une vraie case : coche du relevé, ma résurrection en cours, puis reçue avec le
+		-- temps pour l'accepter ; invocation proposée (avec son attente) puis acceptée. Sans état vivant : rien.
+		local summon = state and state.summon
+		if not state then Z.FakeCenter(cell, nil)
+		elseif state.arrived then Z.FakeCenter(cell, "check")
+		elseif state.rezCast then Z.FakeCenter(cell, "rez")
+		elseif state.offer then Z.FakeCenter(cell, "rez", state.offer + RES_WAIT, RES_WAIT)
+		elseif summon and summon.accepted then Z.FakeCenter(cell, "summoned")
+		elseif summon then Z.FakeCenter(cell, "summon", summon.at + SUMMON_WAIT, SUMMON_WAIT)
+		else Z.FakeCenter(cell, nil) end
+	end
+	if state and db.missingBuffs and not dead then -- mes buffs à reposer sur ce faux joueur, comme en vrai
 		local n = 0
 		for _, check in ipairs(Z.buffChecks or NONE) do
 			if state.buffs[check] and n < 3 then
@@ -1014,13 +1054,11 @@ local function Land(index, spellID)
 	s.mine, s.veil = 0, nil
 	if s.health <= 0 then
 		-- un mort : relevé par ma résurrection, ou par le même clic (option « résurrection automatique »)
+		-- (il reçoit la résurrection, l'accepte au bout de quelques secondes : Center)
+		s.rezCast = nil
 		if kind == "res" or (Z.db.autoRes and Z.classRes[Z.class]) then
-			s.health, s.hots, s.debuff, s.dispel, s.control = 30, {}, nil, nil, nil
-			s.buffs = {} -- relevé, il a perdu ses buffs : tous à reposer
-			for _, check in ipairs(Z.buffChecks or NONE) do
-				if Concerns(check, index) then s.buffs[check] = true end
-			end
-			Z:QueueBuffPanel()
+			s.hots, s.debuff, s.dispel, s.control = {}, nil, nil, nil
+			s.offer, s.acceptIn = GetTime(), math.random(3, 6)
 		end
 	elseif kind == "dispel" then
 		s.debuff, s.dispel = nil, nil
@@ -1096,6 +1134,9 @@ local function OnCastEvent(event, unit, a, b)
 			s.veil = Veil(index)
 			Redraw(index)
 			Predicted()
+		elseif s and s.health <= 0 and not s.offer and (kind == "res" or (Z.db.autoRes and Z.classRes[Z.class])) then
+			s.rezCast = true -- ma résurrection en cours sur le mort
+			Redraw(index)
 		end
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
 		casts[guid] = nil
@@ -1104,8 +1145,8 @@ local function OnCastEvent(event, unit, a, b)
 	else -- raté, interrompu : le soin en route disparaît
 		casts[guid] = nil
 		if casting and casting.guid == guid then casting = nil end
-		if s and ((s.mine or 0) > 0 or s.veil) then
-			s.mine, s.veil = 0, nil
+		if s and ((s.mine or 0) > 0 or s.veil or s.rezCast) then
+			s.mine, s.veil, s.rezCast = 0, nil, nil
 			Redraw(index)
 		end
 	end
