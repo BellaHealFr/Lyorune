@@ -2407,6 +2407,22 @@ step("etape 8 : profils automatiques, cible et focalisation", function()
   ENEMIES.target = nil
   FireEvent("PLAYER_TARGET_CHANGED") RunUpdates()
   assert(target.hp._barColor[2] > 0.5, "personnage amical en vert")
+  -- etape 44 : PNJ amical (escorte), hors du groupe : le jeu ne donne pas sa portee, celle du sort du clic gauche
+  local spellRange = C_Spell.IsSpellInRange
+  OUTSIDE = { target = true }
+  C_Spell.IsSpellInRange = function(spell, unit) return unit ~= "target" end
+  NOW = (NOW or 0) + 10
+  Z.cellUpdates.range(target)
+  assert(target:GetAlpha() < 1, "PNJ amical trop loin : case non estompee")
+  C_Spell.IsSpellInRange = function() return true end
+  Z.cellUpdates.range(target)
+  assert(target:GetAlpha() == 1, "PNJ amical a portee : case estompee")
+  C_Spell.IsSpellInRange = function() return nil end
+  Z.cellUpdates.range(target)
+  assert(target:GetAlpha() == 1, "sans reponse du sort : case normale, comme avant")
+  C_Spell.IsSpellInRange, OUTSIDE = spellRange, false
+  local clicked = target:GetAttribute("spell1") or target:GetAttribute("macrotext1")
+  assert(clicked and target:GetAttribute("unit") == "target", "clic-soin sur la case du PNJ amical")
   UnitIsPlayer = isPlayer
   target.hp._snapped = nil
   FireEvent("PLAYER_TARGET_CHANGED") RunUpdates()
