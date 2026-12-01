@@ -6,6 +6,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.60.2] - 2026-12-01
+
+### Improved
+
+- Lighter: less work on each frame update, with options closed.
+
+### Fixed
+
+- /lyorune tuto in combat: the guided tour no longer stops on the cells card.
+- Setup assistant: "Skip" restores the previous shape and leaves test mode open.
+- Notebook reset in a dungeon: no more negative heals when leaving. (Options › Friends of Lyorune)
+
 ## [1.60.1] - 2026-12-01
 
 ### Improved
@@ -1183,6 +1195,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.60.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.1...v1.60.2
 [1.60.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.0...v1.60.1
 [1.60.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.5...v1.60.0
 [1.59.5]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.4...v1.59.5

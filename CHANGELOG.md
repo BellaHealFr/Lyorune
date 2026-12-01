@@ -6,6 +6,18 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.60.2] - 2026-12-01
+
+### Amélioré
+
+- Plus léger : moins de calcul à chaque mise à jour des cadres, options fermées.
+
+### Corrigé
+
+- /lyorune tuto en combat : la visite guidée ne s'arrête plus sur la carte des cases.
+- Assistant de départ : « Passer » rend la forme d'avant et laisse le mode test ouvert.
+- Carnet remis à zéro dans un donjon : plus de soins négatifs à la sortie. (Options › Les amis de Lyorune)
+
 ## [1.60.1] - 2026-12-01
 
 ### Amélioré
@@ -1183,6 +1195,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.60.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.1...v1.60.2
 [1.60.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.0...v1.60.1
 [1.60.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.5...v1.60.0
 [1.59.5]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.4...v1.59.5

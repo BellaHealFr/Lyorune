@@ -1509,4 +1509,8 @@ Z.translations.enUS = {
 	["Bulle d'aide rétablie sur quelques réglages : Taille des familiers, Sort de groupe dès, Icônes montrées..."] = "Tooltip restored on a few settings: Pet size, Group spell from, Shown icons...",
 	["La ligne « Entre joueurs » suit la synchronisation rétablie par sa rune d'or. (Options › Profils et partage)"] = "The \"Between players\" line follows sync restored by its gold rune. (Options › Profiles and sharing)",
 	["/lyorune verrou et /lyorune annuler : les options ouvertes suivent tout de suite."] = "/lyorune lock and /lyorune undo: open options update right away.",
+	["Plus léger : moins de calcul à chaque mise à jour des cadres, options fermées."] = "Lighter: less work on each frame update, with options closed.",
+	["/lyorune tuto en combat : la visite guidée ne s'arrête plus sur la carte des cases."] = "/lyorune tuto in combat: the guided tour no longer stops on the cells card.",
+	["Assistant de départ : « Passer » rend la forme d'avant et laisse le mode test ouvert."] = "Setup assistant: \"Skip\" restores the previous shape and leaves test mode open.",
+	["Carnet remis à zéro dans un donjon : plus de soins négatifs à la sortie. (Options › Les amis de Lyorune)"] = "Notebook reset in a dungeon: no more negative heals when leaving. (Options › Friends of Lyorune)",
 }

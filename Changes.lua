@@ -8,6 +8,19 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.60.2", date = "2026-12-01",
+		added = {
+		},
+		improved = {
+			"Plus léger : moins de calcul à chaque mise à jour des cadres, options fermées.",
+		},
+		fixed = {
+			"/lyorune tuto en combat : la visite guidée ne s'arrête plus sur la carte des cases.",
+			"Assistant de départ : « Passer » rend la forme d'avant et laisse le mode test ouvert.",
+			"Carnet remis à zéro dans un donjon : plus de soins négatifs à la sortie. (Options › Les amis de Lyorune)",
+		},
+	},
+	{
 		version = "1.60.1", date = "2026-12-01",
 		added = {
 		},
