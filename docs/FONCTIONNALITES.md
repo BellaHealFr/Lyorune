@@ -184,7 +184,6 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
   remonte du montant de votre vrai soin, gaspillage, soins sur la durée sur la barre, coins, bouclier et Âme affaiblie,
   dissipation, variante « Sur un tank », trait de canalisation, résurrection de Leeroy jusqu'à la coche verte.
 - Vos buffs manquants du faux groupe dans le bandeau des buffs : un clic les pose.
-- `/lyorune test video` pour filmer, même avec l'interface cachée (Alt+Z).
 
 ## Annonces
 
