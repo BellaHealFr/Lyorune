@@ -102,6 +102,7 @@ No group at hand? Type `/lyorune test`: a fake group appears, with its wounded p
 |---|---|
 | `/lyorune` | Open the options |
 | `/lyorune test` | Show or hide the fake group |
+| `/lyorune test video` | The fake group without its banner, for videos |
 | `/lyorune tuto` | Restart the tutorial |
 | `/lyorune lock` | Lock or unlock the frames' position |
 | `/lyorune bug` | Report a problem |

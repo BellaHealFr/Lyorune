@@ -809,9 +809,20 @@ function Z:PreviewPets()
 	return petCells
 end
 
+-- Bandeau « Mode test » et bouton Fermer, montrés ou cachés (mode vidéo)
+local function ShowBanner(on)
+	container.banner:SetShown(on)
+	container.close:SetShown(on)
+end
+
 -- Z:TogglePreview() ouvre ou ferme. Z:TogglePreview(25) ouvre avec 25 faux joueurs.
-function Z:TogglePreview(wanted)
-	if Z.previewActive and (not wanted or wanted == size) then return Stop() end
+-- clean (/lyorune test video) : sans bandeau ni bouton Fermer, pour filmer ; déjà ouvert, cache le bandeau.
+-- Il se ferme comme d'habitude (même commande, /lyorune test, raccourci, mini-carte, combat).
+function Z:TogglePreview(wanted, clean)
+	if Z.previewActive and (not wanted or wanted == size) then
+		if clean and container.banner:IsShown() then return ShowBanner(false) end
+		return Stop()
+	end
 	if InCombatLockdown() then
 		return Z:Print(Z.L["le mode test n'est pas disponible en combat."])
 	end
@@ -820,6 +831,7 @@ function Z:TogglePreview(wanted)
 	container.label:SetText(Z.L["Mode test : faux groupe."])
 	container.banner:SetWidth(container.label:GetStringWidth() + 2)
 	container.banner:EnableMouse(Z.db.lockMode ~= "LOCKED")
+	ShowBanner(not clean)
 	if not live then NewLive() end -- (un changement de taille garde le faux groupe tel qu'il vit)
 	for index = 1, size do ClickLayer(cells[index]) end
 	WatchCasts(true)
