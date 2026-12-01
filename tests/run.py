@@ -14106,6 +14106,43 @@ step("audit lot 10 : mana cachee qui passe et repasse la regle, energie ignoree,
   assert(ok, err)
 end)
 
+step("audit lot 11 : texte de vie pousse a gauche en Barre, chiffres du bouclier et des soins dans la case", function()
+  local db = Z.db
+  local old = { shape = db.shape, absorb = db.showAbsorb, absorbText = db.absorbText, incoming = db.showIncoming,
+    incomingText = db.incomingText }
+  for _, key in ipairs(Z.shapeKeys) do old[key] = db[key] end
+  local ok, err = pcall(function()
+    Z:ApplyShape("BAR")
+    db.showAbsorb, db.absorbText, db.showIncoming, db.incomingText = true, true, true, true
+    Z:Refresh()
+    local pad = Z.TextRecul()
+    assert(pad > 0, "pas de recul en Barre avec les deux chiffres")
+    Z.SetOffset("text", -400, 0) Z:Refresh()
+    local W = Z.CellSize()
+    for _, power in ipairs({ false, true }) do
+      local spec = Z.PlacementOrigins(power).text
+      local right = spec[2] + Z.Offset("text") - pad -- bord droit du texte, devant les petits chiffres
+      assert(right - Z.TextWidth("text") >= 0, "texte de vie hors de la case : " .. (right - Z.TextWidth("text")))
+      assert(spec[2] + Z.Offset("text") <= W, "petits chiffres hors de la case a droite")
+    end
+    -- la vraie case suit : largeur du texte et recul
+    local b = Z.buttons[1]
+    assert(b.text:GetWidth() == Z.TextWidth("text"), "largeur du texte de la case : " .. tostring(b.text:GetWidth()))
+    -- sans chiffre, rien ne recule
+    db.absorbText, db.incomingText = false, false Z:Refresh()
+    assert(Z.TextRecul() == 0, "recul sans chiffre")
+    Z.SetOffset("text", 0, 0)
+    Z:ApplyShape("TILE")
+    db.absorbText, db.incomingText = true, true Z:Refresh()
+    assert(Z.TextRecul() == 0, "recul en Tuile")
+  end)
+  db.shape, db.showAbsorb, db.absorbText, db.showIncoming, db.incomingText = old.shape, old.absorb, old.absorbText, old.incoming, old.incomingText
+  for _, key in ipairs(Z.shapeKeys) do db[key] = old[key] end
+  if db.placement.BAR then db.placement.BAR.text = nil end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
