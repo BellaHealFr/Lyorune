@@ -15068,6 +15068,31 @@ step("audit lot 15 : visite, assistant et en-tete des options", function()
   assert(ok, err)
 end)
 
+step("audit lot 16 : carnet remis a zero dans un donjon", function()
+  local saved = { notebook = Z.db.notebook, tallyExit = Z.db.tallyExit, tally = Z.char.tally, tonight = Z.char.tonight, outing = Z.char.outing }
+  local ok, err = pcall(function()
+    Z.db.notebook, Z.db.tallyExit = true, true Z:RefreshAlerts()
+    INSTANCE, INSTANCE_TYPE, INSTANCE_NAME = false, "none", nil
+    FireEvent("PLAYER_ENTERING_WORLD", true, false)
+    for i = 1, 5 do FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-l16-" .. i, 2061) end
+    -- B040 : entree dans un donjon avec 5 soins, carnet remis a zero dedans, 1 soin, sortie : 1 soin, pas -4
+    INSTANCE, INSTANCE_TYPE, INSTANCE_NAME = true, "party", "Donjon 16"
+    FireEvent("PLAYER_ENTERING_WORLD", false, false)
+    assert(Z.char.outing and Z.char.outing.heals == 5, "entree du donjon")
+    Z.ResetTally()
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-l16-x", 2061)
+    local n = #PRINTED
+    INSTANCE, INSTANCE_TYPE = false, "none" FireEvent("PLAYER_ENTERING_WORLD", false, false)
+    local said = PRINTED[n + 1] or ""
+    assert(said:find("Donjon 16 (1 min) : 1 soins, 0 résurrections, 0 buffs.", 1, true), "B040 : " .. said)
+  end)
+  INSTANCE, INSTANCE_TYPE, INSTANCE_NAME = false, "none", nil
+  Z.db.notebook, Z.db.tallyExit = saved.notebook, saved.tallyExit
+  Z.char.tally, Z.char.tonight, Z.char.outing = saved.tally, saved.tonight, saved.outing
+  Z:RefreshAlerts()
+  assert(ok, err)
+end)
+
 step("C57 : pile sous le faux groupe en mode test, pas sur le Joueur 1", function()
   local ok, err = pcall(function()
     Z:TogglePreview(10)
@@ -15394,6 +15419,12 @@ for f in files:
     for n, ligne in enumerate(sans_commentaires(read(os.path.join(addon, f))).split('\n'), 1):
         if re.search(r'UI\.Window\(\s*"[^"]*"\s*,\s*"(?!"|Lyorune")', ligne): # sauf titre vide ou nom de l'addon
             revue.append('titre de fenetre sans traduction dans %s, ligne %d' % (f, n))
+# Audit lot 16 : une clé de traduction écrite deux fois (la seconde remplace la première sans rien dire)
+vues = set()
+for cle in re.findall(r'\[\s*"((?:[^"\\]|\\.)*)"\s*\]\s*=', read(os.path.join(addon, 'Locales', 'enUS.lua'))):
+    if cle in vues:
+        revue.append('cle de traduction en double : %s' % cle[:60])
+    vues.add(cle)
 # 1.26.0 : mot d'ouverture de la page de publication (docs/annonces), français et anglais ensemble, sans tiret long
 annonces = os.path.join(addon, 'docs', 'annonces')
 for f in (sorted(os.listdir(annonces)) if os.path.isdir(annonces) else []):
