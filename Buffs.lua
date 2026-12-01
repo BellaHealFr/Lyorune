@@ -1053,8 +1053,27 @@ end
 -- Toute la pile replacée (bandeau, « Mes recharges », totems, recharges du groupe) : le mode test l'appelle à
 -- chaque dessin du faux groupe et à sa fermeture (C57)
 function Z.PlaceStack()
+	-- (mode vidéo : la pile passe sur le monde 3D avec le faux groupe, puis revient ; voir Z.StackScale)
+	for _, frame in ipairs({ block or false, Z.CooldownRow and (Z:CooldownRow()) or false,
+		Z.TotemRow and (Z:TotemRow()) or false, Z.GroupCooldownPanel and (Z:GroupCooldownPanel()) or false }) do
+		if frame then Z.StackScale(frame) end
+	end
 	if block and block:IsShown() then PlaceBlock() end
 	if Z.PlaceCooldowns then Z.PlaceCooldowns() end
+end
+
+-- Échelle d'un cadre de la pile sous les cadres (bandeau des buffs, « Mes recharges », totems, recharges du groupe).
+-- Mode vidéo du mode test (Preview.lua) : le faux groupe est posé sur le monde 3D pour rester à l'écran quand Alt+Z
+-- cache l'interface ; la pile le suit, à la même taille à l'écran. Hors combat seulement (le bandeau porte des
+-- boutons du jeu) ; le mode test se ferme avant le combat et la rend à l'interface.
+function Z.StackScale(frame)
+	local parent = Z.PreviewLifted and Z.PreviewLifted() and WorldFrame or UIParent
+	if frame:GetParent() ~= parent and not InCombatLockdown() then
+		frame:SetParent(parent)
+		frame:SetFrameStrata("MEDIUM")
+	end
+	local lift = frame:GetParent() == WorldFrame and UIParent:GetEffectiveScale() / WorldFrame:GetEffectiveScale() or 1
+	frame:SetScale(Z.db.scale / 100 * lift)
 end
 
 local function BuildBlock()
@@ -1084,7 +1103,7 @@ local function ShowBlock(list)
 	local entry, tile = list[1], Tile(1)
 	Arm(tile, entry)
 	tile:ClearAllPoints()
-	block:SetScale(Z.db.scale / 100) -- avant la mesure de la largeur, qui en dépend
+	Z.StackScale(block) -- avant la mesure de la largeur, qui en dépend
 	local w, h = StyleTile(tile, entry, #list - 1)
 	tile:SetPoint("TOPLEFT", 0, 0)
 	tile:Show()
