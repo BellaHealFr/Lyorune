@@ -15432,26 +15432,24 @@ toc_tout = [l.strip().replace('\\', '/') for l in read(os.path.join(addon, 'Lyor
 for f in toc_tout:
     if not os.path.exists(os.path.join(addon, f)):
         revue.append('fichier du .toc absent : %s' % f)
-for chemin in glob.glob(os.path.join(addon, '*.lua')) + glob.glob(os.path.join(addon, '*.xml')) + glob.glob(os.path.join(addon, 'Locales', '*.lua')):
+fichiers_xml = glob.glob(os.path.join(addon, '*.xml'))
+for chemin in glob.glob(os.path.join(addon, '*.lua')) + fichiers_xml + glob.glob(os.path.join(addon, 'Locales', '*.lua')):
     f = os.path.relpath(chemin, addon).replace('\\', '/')
     if f not in toc_tout and f != 'Bindings.xml':
         revue.append('fichier absent du .toc : %s' % f)
 modeles = set()
-for chemin in glob.glob(os.path.join(addon, '*.xml')):
+for chemin in fichiers_xml:
     try:
         modeles |= set(re.findall(r'name="(Lyorune\w+)"', read(chemin)))
         xml.dom.minidom.parse(chemin)
     except Exception as e:
         revue.append('xml mal forme %s : %s' % (os.path.basename(chemin), e))
-for f in files:
-    for modele in re.findall(r'"(LyoruneAura\w+|Lyorune\w*Template)"', read(os.path.join(addon, f))):
-        if modele not in modeles:
-            revue.append('modele %s absent des .xml (%s)' % (modele, f))
 # Écritures de variables globales dans tout le code, même jamais exécuté par les tests (lues dans le bytecode LuaJIT)
 import lupa.luajit21 as _lj
 _gset = _lj.LuaRuntime(encoding='utf-8').eval(r'''function(src, name)
   local jutil, out = require("jit.util"), {}
-  local f = assert(loadstring(src, name))
+  local f, err = loadstring(src, name)
+  if not f then return "?" .. err end
   local function walk(fn)
     local pc = 1
     while true do
@@ -15473,8 +15471,16 @@ _gset = _lj.LuaRuntime(encoding='utf-8').eval(r'''function(src, name)
 end''')
 _globales_permises = {'ClickCastFrames', 'LyoruneCharDB', 'LyoruneDB', 'Lyorune_Binding', 'Lyorune_OnAddonCompartmentClick',
                       'SLASH_LYORUNE1', 'SLASH_LYORUNE2'}
-for f in files:
-    for nom in _gset(read(os.path.join(addon, f)), '@' + f).split():
+for f in files: # un seul passage par fichier : modèles cités, puis écritures globales
+    texte = read(os.path.join(addon, f))
+    for modele in re.findall(r'\b(LyoruneAura\w+|Lyorune\w*Template)\b', texte):
+        if modele not in modeles:
+            revue.append('modele %s absent des .xml (%s)' % (modele, f))
+    noms = _gset(texte, '@' + f)
+    if noms.startswith('?'):
+        revue.append('syntaxe de %s : %s' % (f, noms[1:]))
+        continue
+    for nom in noms.split():
         if nom not in _globales_permises:
             revue.append('variable globale ecrite dans %s : %s' % (f, nom))
 # 1.26.0 : mot d'ouverture de la page de publication (docs/annonces), français et anglais ensemble, sans tiret long
