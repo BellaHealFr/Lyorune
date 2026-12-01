@@ -14313,6 +14313,22 @@ step("audit lot 13 : options glissees pour une fenetre, puis une autre fenetre a
     -- Fermeture du rapport : les options reviennent à leur place
     LyoruneBug:Hide() LyoruneBug:Run("OnHide")
     assert(o._points and o._points.CENTER, "B032 : options pas rendues apres le rapport de bug")
+    -- Relecture : options glissées pour le journal, puis déplacées par le joueur ; le rapport de bug les fait glisser
+    -- de nouveau. À sa fermeture, elles reviennent là où le joueur les avait mises, pas à leur place d'avant le journal
+    local getPoint = o.GetPoint
+    o.GetPoint = function(self) return unpack(self._point) end
+    left = 142
+    Z:ShowLog()
+    assert(o._points.TOPLEFT, "relecture : options glissees pour le journal")
+    o:ClearAllPoints() o:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 300, 900)
+    left = 300
+    Z:ShowBug()
+    LyoruneLog:Run("OnHide")
+    assert(o._points.TOPLEFT and o._points.TOPLEFT[4] ~= 300, "relecture : options pas glissees pour le rapport")
+    left = o._points.TOPLEFT[4]
+    LyoruneBug:Hide() LyoruneBug:Run("OnHide")
+    o.GetPoint = getPoint
+    assert(o._points.TOPLEFT and o._points.TOPLEFT[4] == 300, "relecture : options pas rendues a la place choisie par le joueur")
   end)
   UI.main.GetLeft, UI.main.GetRight, UI.main.GetTop, UIParent.GetWidth, UIParent.GetHeight = nil, nil, nil, nil, nil
   for _, f in ipairs(UI.Windows()) do UI.Fit(f) end
