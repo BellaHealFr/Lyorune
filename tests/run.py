@@ -15006,6 +15006,68 @@ step("audit lot 14b : ligne Entre joueurs, commandes et bas des options", functi
   assert(ok, err)
 end)
 
+step("audit lot 15 : visite, assistant et en-tete des options", function()
+  local savedShape, savedLock = Z.db.shape, Z.db.lockMode
+  local cell = Z.buttons[1]
+  local getters = { "GetLeft", "GetRight", "GetTop", "GetBottom", "GetCenter" }
+  local ok, err = pcall(function()
+    -- B037 : bords d'une case caches par le jeu : la carte de la visite se pose quand meme
+    if Z.previewActive then Z:TogglePreview() end
+    for _, name in ipairs(getters) do cell[name] = function() return MakeSecret(), MakeSecret() end end
+    local visible = cell.IsVisible
+    cell.IsVisible = function() return true end
+    Z:StartTutorial()
+    local card = LyoruneTutorial
+    card.next:Run("OnClick")
+    assert(card:IsShown(), "carte des cases")
+    cell.IsVisible = visible
+    for _, name in ipairs(getters) do cell[name] = nil end
+    card.close:Run("OnClick")
+    -- B038 : assistant relance pendant la page des formes : « Passer » rend la forme d'avant
+    Z:ApplyShape("TILE")
+    local w
+    Z:StartWizard() w = Z:WizardWindow()
+    w.pages[1].buttons[1]:Run("OnClick") w.next:Run("OnClick")
+    w.pages[2].buttons[3]:Run("OnClick") w.next:Run("OnClick")
+    assert(Z.db.shape == "SQUARE", "forme posee en direct")
+    SlashCmdList.LYORUNE("assistant")
+    w.close:Run("OnClick")
+    assert(Z.db.shape == "TILE", "B038 : forme apres relance " .. tostring(Z.db.shape))
+    -- B039 : le mode test ouvert par le joueur reste ; celui de « Voir en vrai » se ferme
+    Z:TogglePreview(5)
+    Z:StartWizard() w.close:Run("OnClick")
+    assert(Z.previewActive, "B039 : mode test du joueur ferme par l'assistant")
+    Z:TogglePreview()
+    Z:StartWizard()
+    w.pages[3].real:Run("OnClick")
+    assert(Z.previewActive, "Voir en vrai")
+    w.close:Run("OnClick")
+    assert(not Z.previewActive, "faux groupe de l'assistant pas ferme")
+    -- O041 : options fermees, un changement de reglage ne refait pas l'en-tete
+    local opt = Z:OptionsWindow()
+    if opt:IsShown() then Z:ToggleOptions() end
+    local update, calls = opt.magic.Update, 0
+    opt.magic.Update = function(...) calls = calls + 1 return update(...) end
+    Z:Refresh()
+    assert(calls == 0, "O041 : en-tete refait " .. calls .. " fois fenetre fermee")
+    Z:ToggleOptions()
+    Z:Refresh()
+    opt.magic.Update = update
+    assert(calls >= 1, "en-tete pas suivi fenetre ouverte")
+    Z:ToggleOptions()
+  end)
+  for _, name in ipairs(getters) do cell[name] = nil end
+  if LyoruneTutorial and LyoruneTutorial:IsShown() then LyoruneTutorial.close:Run("OnClick") end
+  local wiz = Z:WizardWindow()
+  if wiz and wiz:IsShown() then wiz.close:Run("OnClick") end
+  if Z.previewActive then Z:TogglePreview() end
+  if Z:OptionsWindow():IsShown() then Z:ToggleOptions() end
+  Z:ApplyShape(savedShape)
+  Z.db.lockMode = savedLock
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("C57 : pile sous le faux groupe en mode test, pas sur le Joueur 1", function()
   local ok, err = pcall(function()
     Z:TogglePreview(10)
