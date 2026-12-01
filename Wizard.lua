@@ -11,6 +11,7 @@ local window, page, answers
 local before -- forme et tailles d'avant l'assistant : « Passer » les rétablit
 local fromOptions -- lancé fenêtre d'options ouverte : elle est fermée le temps des questions, puis rendue
 local running     -- vrai pendant l'assistant (la fenêtre d'options fermée par lui garde « Annuler mes changements »)
+local fake        -- vrai quand le faux groupe a été ouvert par « Voir en vrai » : l'assistant le ferme en partant
 local pages = {}
 
 -- Ce que chaque réponse change. Un soigneur garde les réglages d'origine, pensés pour lui.
@@ -103,11 +104,12 @@ local function ShapePage(parent)
 	end
 	local real = UI.Button(parent, Z.L["Voir en vrai"], WIDTH - 36, 26, function()
 		Z:TogglePreview(not Z.previewActive and 10 or nil)
+		fake = Z.previewActive or nil -- ouvert ici (ou celui du joueur refermé : plus rien à rendre)
 	end)
 	real:SetPoint("TOPLEFT", 18, -226)
 	real.label:SetJustifyH("CENTER")
 	real.tip = Z.L["Affiche un faux groupe de 10 joueurs avec la forme choisie. Recliquez pour le fermer."]
-	parent.Update, parent.thumbs = Update, thumbs
+	parent.Update, parent.thumbs, parent.real = Update, thumbs, real
 end
 
 -- La page des formes pose la forme en direct : sans réponse validée, la forme d'avant revient
@@ -124,7 +126,9 @@ end
 -- la fin de la visite si elle suit (premier lancement).
 local function Finish(apply)
 	if apply then Z:ApplyWizard(answers.role, answers.size) else RestoreShape() end
-	if Z.previewActive then Z:TogglePreview() end
+	-- Le faux groupe ouvert par « Voir en vrai » se ferme ; celui que le joueur avait ouvert avant reste
+	if fake and Z.previewActive then Z:TogglePreview() end
+	fake = nil
 	Z.db.wizardDone = true
 	window:Hide()
 	local giveBack = fromOptions and { open = true, chapter = "Accueil" } or nil
