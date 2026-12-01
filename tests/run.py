@@ -14319,6 +14319,48 @@ step("audit lot 13 : options glissees pour une fenetre, puis une autre fenetre a
   assert(ok, err)
 end)
 
+step("audit lot 13 : bordure sans table neuve, choix de rangee habilles une fois", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast }
+  local button = UI.styles.button
+  local ok, err = pcall(function()
+    -- O036 : la couleur gardée par une bordure réutilise sa table ; l'angle arrondi créé ensuite prend la dernière
+    local border = UI.Border(UIParent, 1)
+    border:SetColor(0.1, 0.2, 0.3)
+    local kept = border.color
+    border:SetColor(0.4, 0.5, 0.6, 0.7)
+    assert(border.color == kept, "O036 : table neuve a chaque couleur")
+    assert(kept[1] == 0.4 and kept[3] == 0.6 and kept[4] == 0.7 and border[2]._color[4] == 0.7, "O036 : couleur gardee")
+    border:SetColor(1, 1, 1)
+    assert(kept[4] == 1 and border[1]._color[4] == 1, "O036 : opacite 1 par defaut")
+    border:SetRounded(true)
+    assert(border.round._color[1] == 1 and border.round._color[4] == 1, "O036 : angle arrondi a la derniere couleur")
+    -- O037 : un choix d'une rangée (bouton habillé deux fois) n'est repeint qu'une fois au changement de thème,
+    -- et son allure finale est la même
+    local value = "B"
+    local s = UI.Segmented(UIParent, "x", { { "A", "a" }, { "B", "b" }, { "C", "c" } }, function() return value end, function(v) value = v end)
+    local mine = {}
+    for _, b in ipairs(s.segments) do mine[b] = true end
+    local calls = 0
+    UI.styles.button = function(b, kit) if mine[b] then calls = calls + 1 end return button(b, kit) end
+    for _, theme in ipairs({ "CLASSIC", "MMO", "MODERN" }) do
+      Z.db.windowTheme, Z.db.highContrast = theme, false
+      calls = 0
+      UI.ApplySkin()
+      assert(calls == #s.segments, "O037 : " .. theme .. " : boutons habilles " .. calls .. " fois au lieu de " .. #s.segments)
+      local chosen, other = s.segments[2], s.segments[1]
+      assert(chosen.selected and not other.selected, "O037 : choix")
+      assert(chosen.pill:IsShown() == (theme == "MODERN") and not other.pill:IsShown(), "O037 : pastille " .. theme)
+      assert(other.restKey == nil and (theme == "MODERN" or chosen.restKey ~= nil), "O037 : plaque " .. theme)
+      assert(chosen.gameLook == (theme == "CLASSIC") and not other.gameLook, "O037 : bouton du jeu " .. theme)
+    end
+  end)
+  UI.styles.button = button
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  UI.ApplySkin()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
