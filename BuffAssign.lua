@@ -309,15 +309,12 @@ local function SortedKeys(list)
 	return keys
 end
 
+-- Toutes les parts, à un joueur ou au groupe, au rythme du jeu (Comm.lua)
 local function SendParts(shared, target)
 	local keys = SortedKeys(shared.buffers)
-	for i, key in ipairs(keys) do
-		local text = Encode(("B:%s:%d:%d:"):format(shared.id, i, #keys), shared.buffers[key])
-		local ok
-		if target then ok = Z.CommSend(text, "WHISPER", target) else ok = Z.CommSendGroup(text) end
-		if not ok then return false end
-	end
-	return true
+	local texts = {}
+	for i, key in ipairs(keys) do texts[i] = Encode(("B:%s:%d:%d:"):format(shared.id, i, #keys), shared.buffers[key]) end
+	return Z.CommSendParts("B", texts, target, pending)
 end
 
 -- Ma part, en clair : « groupes 1 et 3, Bénédiction des rois »
@@ -424,8 +421,11 @@ function Z:BuffAssignClear()
 	local shared = Z.char.buffShared
 	if not shared then return true, L["Aucune répartition en cours."] end
 	if shared.from == MyKey() and IsInGroup() then
-		if Z.CommLockdown() or not Z.CommSendGroup(("B:%s:0:0:"):format(shared.id)) then
+		if Z.CommLockdown() then
 			return false, L["Le jeu bloque les messages entre addons pendant un combat de boss ou un match JcJ : envoyez la répartition avant le combat."]
+		end
+		if not Z.CommClear("B", ("B:%s:0:0:"):format(shared.id)) then
+			return false, L["Envoi impossible pour le moment (combat ou messages freinés par le jeu). Réessayez dans un instant."]
 		end
 	end
 	Z.char.buffShared = nil
@@ -442,6 +442,7 @@ local function RosterChanged()
 	if not IsInGroup() then
 		incoming, announced = nil, nil
 		wipe(pending)
+		Z.CommCancel("B") -- plus rien à envoyer
 		local had = next(claims) ~= nil or Z.char.buffShared ~= nil
 		wipe(claims)
 		Z.char.buffShared = nil -- mon choix revient
