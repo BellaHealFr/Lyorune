@@ -142,7 +142,7 @@ end
 --   { "head", "Titre" }                       titre (pages dessinées à part ; ailleurs, le titre de la partie)
 --   { "check", cle, "Libellé", "aide" }       interrupteur
 --   { "seg", cle, "Libellé", nil, "aide" }    choix côte à côte, 2 à 4 possibilités (liste dans Z.choices)
---   { "step", cle, "Libellé" }                nombre (limites dans Z.limits)
+--   { "step", cle, "Libellé", "aide" }        nombre (limites dans Z.limits)
 --   { "cycle", cle, "Libellé", choix, "aide" } choix (liste dans Z.choices, ou fournie)
 --   { "button", "Libellé", fonction, "aide" } bouton
 --   { "buttons", { bouton, bouton... } }      boutons côte à côte (même description que « button »)
@@ -211,6 +211,7 @@ local function BuildItem(page, item, width)
 	elseif kind == "step" then
 		local limit = Z.limits[item[2]]
 		widget = UI.Stepper(page, L[item[3]], limit[1], limit[2], limit[3], Option(item[2]))
+		Tip(widget, item[4])
 		Register(page, L[item[3]], widget, more).key = item[2]
 	elseif kind == "cycle" then
 		widget = UI.Cycle(page, L[item[3]], TranslatedChoices(item[4] or Z.choices[item[2]]), Option(item[2]))
@@ -1157,7 +1158,7 @@ local function BlessingGrid(page, width)
 					local list = Choices(Blessings())
 					local now = Z.BlessingPick(row.slot)
 					local at = 1
-					for k, id in ipairs(list) do if id == (now == nil and false or now) then at = k end end
+					for k, id in ipairs(list) do if id == (now or false) then at = k end end
 					at = mouse == "RightButton" and (at - 2) % #list + 1 or at % #list + 1
 					local value = list[at]
 					Z.db.blessingPick[row.slot] = value ~= false and value or nil
@@ -1182,10 +1183,8 @@ local function BlessingGrid(page, width)
 			elseif pick then
 				text = Z.SpellName(pick) or ("#" .. pick)
 			else
-				local mana = slot == "HEALER" or (slot ~= "TANK" and not Z.classPower[slot])
-				local first = (Z.blessingFor[slot] or (slot == "HEALER" or mana) and Z.blessingFor.MANA or Z.blessingFor.OTHER)
 				local name
-				for _, id in ipairs(first) do
+				for _, id in ipairs(Z.BlessingDefault(slot)) do
 					for _, choice in ipairs(check.choices) do
 						if not name and choice.id == id then name = choice.name end
 					end
@@ -1358,8 +1357,8 @@ function RefreshClicks()
 end
 -- Appelé aussi par ApplyClicks : la liste suit les changements faits ailleurs (macros, partage), si elle est visible
 Z.RefreshClicks = function()
-	if clickList and clickList:IsVisible() then RefreshClicks() end
-	if UpdateFoot then UpdateFoot() end
+	if clickList and clickList:IsVisible() then RefreshClicks() -- « Annuler mes changements » suit aussi
+	elseif UpdateFoot then UpdateFoot() end
 end
 
 -- Prend une macro de Lyorune « en main », pour la déposer dans une barre de sorts
@@ -2292,8 +2291,15 @@ local function SyncWho(page, width)
 		who.text:SetText(not on and L["Synchronisation coupée."] or count == 0 and L["Pas de groupe : personne avec qui se synchroniser."]
 			or (L["Avec Lyorune dans le groupe : %d (survolez)."]):format(count))
 	end
+	-- L'interrupteur se redessine après un clic, mais aussi quand sa rune d'or le rétablit (sans clic) : la ligne suit
 	local master = page.settings and page.settings.syncEnabled
-	if master then master:HookScript("OnClick", who.Update) end
+	if master then
+		local update = master.Update
+		master.Update = function(self, ...)
+			update(self, ...)
+			who:Update()
+		end
+	end
 	who:SetScript("OnShow", who.Update)
 	-- Le groupe change, ou un joueur annonce sa version (Comm.lua), page ouverte : le nombre suit.
 	-- Rien n'est fait quand la ligne n'est pas à l'écran.
@@ -2961,7 +2967,7 @@ local function Chapters()
 			} },
 			{ "Recharges et totems", {
 				{ "check", "cooldownPanel", "Mes recharges", "Une rangée d'icônes sous les cadres (sous les buffs manquants s'ils sont là) : vos sorts de raccourcis dont la recharge dépasse la recharge globale, et vos gros sorts (Pénitence, Innervation, Imposition des mains, Rapidité de la nature...). Le jeu y dessine le balayage et les secondes, même en combat ; l'icône est grisée tant que le sort recharge, nette quand il est prêt. Survolez une icône : son raccourci.", desc = "Vos sorts à recharge sous les cadres, même en combat." },
-				{ "seg", "cooldownShow", "Icônes montrées", "Tous mes sorts : vous voyez aussi ce qui est prêt. En recharge seulement : la rangée n'apparaît que quand un sort recharge.", dep = { "cooldownPanel", true } },
+				{ "seg", "cooldownShow", "Icônes montrées", nil, "Tous mes sorts : vous voyez aussi ce qui est prêt. En recharge seulement : la rangée n'apparaît que quand un sort recharge.", dep = { "cooldownPanel", true } },
 				{ "check", "totemPanel", "Mes totems (chaman)", "Une rangée sous vos recharges : un emplacement par élément (Feu, Terre, Eau, Air), avec l'image du totem posé et le temps qui tourne, même en combat. Un emplacement vide reste pâle ; rien de posé, la rangée disparaît. Sans effet pour une autre classe.", desc = "Vos totems posés et leur temps, sous les cadres." },
 				{ "check", "groupCooldowns", "Recharges du groupe", "Sous vos recharges, une ligne par gros sort de vos alliés (Renaissance, Innervation, Imposition des mains, Totem de vague de mana...) : le nom de chacun, net quand le sort est prêt, avec ses secondes sinon. Seuls les joueurs qui ont Lyorune y figurent (le jeu cache les sorts des autres) ; pendant un combat de boss ou un match JcJ, le jeu bloque les messages : la ligne garde le dernier état connu, marqué « avant le boss », et se met à jour à la fin.", desc = "Les gros sorts de vos alliés qui ont Lyorune.", dep = { "syncEnabled", true } },
 				{ "check", "cooldownShare", "Partager mes recharges", "Vos gros sorts (résurrection en combat, mana, protections, gros soins de groupe) sont annoncés au groupe quand vous les lancez et quand ils sont prêts : vos alliés qui suivent les recharges du groupe les voient sans que vous ayez rien à faire. Aucun message régulier.", dep = { "syncEnabled", true } },
@@ -2979,7 +2985,7 @@ local function Chapters()
 				{ "check", "debuffCountdown", "Secondes restantes", "Sur les icônes d'affaiblissements, celle du contrôle subi et la grande icône des affaiblissements importants : les secondes restantes, écrites par le jeu, même en combat. Vous voyez s'il faut dissiper ou attendre la fin.", desc = "Dissiper tout de suite, ou attendre la fin ?" },
 				{ "seg", "auraTooltips", "Infos des icônes", nil, "Passez la souris sur une icône d'une case : la petite infobulle du jeu dit ce que fait l'aura et son temps restant, même en combat. Le clic et vos touches au survol partent toujours sur la case : le clic-soin reste intact. Toujours : en combat aussi. Hors combat : jamais pendant un combat. Non : les icônes restent muettes. La grande icône des affaiblissements importants (boss, votre liste) l'a sur sa seule image. Essayez sur la case témoin.", desc = "Survolez une icône : ce que fait l'aura." },
 				{ "seg", "auraTooltipsWhich", "Icônes avec une infobulle", nil, "Affaiblissements seulement : les affaiblissements, le contrôle subi, le sort que vous ne pouvez pas relancer et l'image du type à dissiper ; vos soins sur la durée, les défensifs, la boisson, vos buffs et les coins restent muets. Toutes : chaque icône d'aura de la case a son infobulle (les repères gris des buffs à reposer restent muets).", desc = "Les affaiblissements seulement, ou toutes.", dep = { "auraTooltips", "!NO" } },
-				{ "seg", "debuffMode", "Affaiblissements affichés", "Tous : tout ce que porte le joueur. Utiles : ceux que le jeu montre sur ses propres cadres de raid, rien de plus de 5 minutes (Déserteur, Épuisement) ; un affaiblissement de boss plus long reste dans la grande icône. Ceux que je dissipe : seulement ce que vous pouvez retirer. Dans les trois cas, ceux de vos listes « À mettre en avant » et « Toujours montrés » passent en tête (en « Tous », ceux de « Toujours montrés » quand « Nombre d'affaiblissements » vaut 3 ou plus, sinon parmi les autres).", desc = "Tous, Utiles, ou seulement ceux que je dissipe.", dep = { "showDebuffs", true } },
+				{ "seg", "debuffMode", "Affaiblissements affichés", nil, "Tous : tout ce que porte le joueur. Utiles : ceux que le jeu montre sur ses propres cadres de raid, rien de plus de 5 minutes (Déserteur, Épuisement) ; un affaiblissement de boss plus long reste dans la grande icône. Ceux que je dissipe : seulement ce que vous pouvez retirer. Dans les trois cas, ceux de vos listes « À mettre en avant » et « Toujours montrés » passent en tête (en « Tous », ceux de « Toujours montrés » quand « Nombre d'affaiblissements » vaut 3 ou plus, sinon parmi les autres).", desc = "Tous, Utiles, ou seulement ceux que je dissipe.", dep = { "showDebuffs", true } },
 				{ "step", "dispelCount", "Affaiblissements à dissiper", desc = "Montrés avant les autres, le plus important d'abord.", dep = { "showDebuffs", true } },
 				{ "step", "debuffCount", "Nombre d'affaiblissements", fine = true, dep = { "showDebuffs", true } },
 				ShownList("Toujours montrés", "Montrés dans les trois modes (en « Tous », parmi les autres si « Nombre d'affaiblissements » vaut moins de 3), même s'ils ne se dissipent pas, en combat aussi, sans son ni contour. Au départ : Âme affaiblie et Longanimité, pour savoir qu'un bouclier ou une bulle ne peut pas être relancé. Le bouton ouvre la liste : cochez ceux à montrer, elle propose aussi ceux déjà vus sur votre groupe. Tapez un nom ou un numéro pour filtrer la liste ; Entrée, ou Maj-clic sur un sort, pour en ajouter un."),
@@ -3736,9 +3742,10 @@ local function SaveBox(save)
 		Say(box.status, ok, message)
 		if not ok then return box.edit:SetFocus() end
 		RefreshShownPages() -- Accueil (profil actif), Profils et partage
-		box.done = message
+		local mine = {} -- deux enregistrements de suite sous le même nom : seul le dernier délai ferme la case
+		box.done = mine
 		C_Timer.After(2.5, function()
-			if box.done == message then box:Hide() end
+			if box.done == mine then box:Hide() end
 		end)
 	end
 	box.edit = UI.Edit(box, box:GetWidth() - 16, Save)
@@ -3777,9 +3784,10 @@ local function BuildFoot()
 	undo:Hide()
 	window.undo = undo
 
+	-- Le bas est déjà revu par AfterChange, juste avant (crochet de Build) : sans copie, « Annuler » est caché, et
+	-- une copie toute neuve est égale aux réglages. Le comparer encore ici reprenait tous les réglages pour rien.
 	window:HookScript("OnShow", function()
 		if not opened then opened = TakeCopy() end
-		UpdateFoot()
 	end)
 	-- Fermée par le joueur : la copie est lâchée. Effacée par une fenêtre secondaire ou par la visite : gardée.
 	window:HookScript("OnHide", function()
@@ -3862,12 +3870,12 @@ local function Build()
 	window:HookScript("OnShow", function()
 		if not UI.Calm() then window.breath:Play() end
 		AfterChange() -- réglages changés pendant que la fenêtre était fermée (commande, assistant, profil)
+		if Z.QueueBuffPanel then Z:QueueBuffPanel() end -- l'exemple des buffs manquants vient
 	end)
 	window:HookScript("OnHide", function()
 		window.breath:Stop()
 		if Z.QueueBuffPanel then Z:QueueBuffPanel() end -- l'exemple des buffs manquants s'en va
 	end)
-	window:HookScript("OnShow", function() if Z.QueueBuffPanel then Z:QueueBuffPanel() end end)
 
 	-- Bas de la fenêtre : un trait sur toute la largeur, puis l'inscription runique au milieu (Runes.lua)
 	window.foot = UI.Paint(UI.Tex(window, "ARTWORK"), "line")
