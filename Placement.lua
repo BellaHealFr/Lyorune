@@ -832,7 +832,7 @@ local function Measure(key)
 	if row then return row.size end
 	local spec = Ranges().specs[key]
 	if spec then return spec[4] end
-	return Z.ElementSize(key, Z.BadgeSize(Z.IconSize())) -- la couronne, accrochée à l'icône de rôle
+	return Z.AuraRows().leaderW -- la couronne, accrochée à l'icône de rôle, à sa vraie taille (bornée par le coin)
 end
 
 

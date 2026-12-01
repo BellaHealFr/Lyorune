@@ -14159,6 +14159,15 @@ step("audit lot 11 : bornes du placement et mesures de l'editeur sans calcul en 
       -- O032 : une disposition par barre de mana (avec, sans), le chef de groupe sans disposition de plus
       assert(calls == 2, shape .. " : dispositions pour les bornes : " .. calls)
     end
+    Z.AuraRows = rows
+    -- B028 : « Remplir la place » de la couronne du chef, case haute et étroite (Tuile 50 x 90) : sa vraie taille
+    Z:ApplyShape("TILE")
+    db.width, db.height = 50, 90 Z:Refresh()
+    local best = 0
+    for size = 50, 300, 10 do Z.SetElementSize("leader", size) best = math.max(best, Z.AuraRows().leaderW) end
+    Z.SetElementSize("leader", Z.FillSize("leader"))
+    assert(Z.AuraRows().leaderW == best, "couronne remplie a " .. Z.AuraRows().leaderW .. " au lieu de " .. best)
+    Z.SetElementSize("leader", 100)
   end)
   Z.AuraRows = rows
   db.shape, db.manaBars = old.shape, old.mana
