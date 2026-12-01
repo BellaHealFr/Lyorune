@@ -257,11 +257,18 @@ local function CheckMana()
 	local regenAt = math.max(db.regenThreshold, db.manaThreshold + 10)
 	if issecret(mana) or issecret(max) then
 		-- mana cachée : la règle à sorts pour « mana faible », la réponse du jeu pour « mana remontée »
-		-- (l'estimation en secours) ; jamais de remontée tant que la règle me dit encore basse
-		local isLow, percent = Z:ManaByRuler()
-		if isLow and not low then WarnLow(percent) elseif isLow == false then low = false end
-		if waitRegen and db.regenAlert then
+		-- (l'estimation en secours) ; jamais de remontée tant que la règle me dit encore basse. Comme pour la
+		-- mana lisible, une alerte dure jusqu'à la remontée : la mana qui passe et repasse le coût du sort
+		-- choisi ne relance ni le son ni l'annonce (la remontée est suivie même annonce décochée)
+		-- pendant une alerte, la règle n'est lue que si le jeu ne dit pas déjà « sous le seuil de remontée »
+		local ruled, isLow, percent = false, nil, nil
+		if not low then
+			ruled, isLow, percent = true, Z:ManaByRuler()
+			if isLow then WarnLow(percent) end
+		end
+		if waitRegen then
 			local above = ManaAtLeast(regenAt)
+			if above ~= false and not ruled then isLow = Z:ManaByRuler() end
 			if above and not isLow then
 				AnnounceRegen(regenAt)
 			elseif above == nil and not issecret(max) and max and max > 0 then
@@ -319,8 +326,9 @@ watcher:SetScript("OnEvent", function(_, event, ...)
 		Z:Try("annonce de mana", CheckOutOfMana, ...)
 	elseif event == "SPELLS_CHANGED" then
 		manaSpells = nil -- grimoire relu à la prochaine mesure
-	else
-		Z:Try("annonce de mana", CheckMana)
+	else -- UNIT_POWER_UPDATE : « MANA », « ENERGY »... ; un druide en forme de félin ne relit pas sa mana à chaque tic
+		local _, kind = ...
+		if issecret(kind) or kind == nil or kind == "MANA" then Z:Try("annonce de mana", CheckMana) end
 	end
 end)
 
@@ -333,7 +341,7 @@ function Z:RefreshAlerts()
 	if Z.db.manaAlert or Z.db.soundMana or Z.db.regenAlert then -- règle à sorts et paliers : grimoire relu
 		watcher:RegisterEvent("SPELLS_CHANGED")
 	end
-	if Z.db.regenAlert then -- mana cachée : un sort lancé pendant la remontée
+	if Z.db.manaAlert or Z.db.soundMana or Z.db.regenAlert then -- mana cachée : un sort lancé pendant la remontée (suivie même annonce décochée)
 		watcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 	end
 	if Z.db.manaAlert or Z.db.soundMana then -- sort refusé faute de mana
