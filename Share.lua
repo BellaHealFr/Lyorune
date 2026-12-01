@@ -128,7 +128,11 @@ local function Validate(key, kind, raw)
 		if kind == "b" and raw == "false" then return false end
 	elseif type(default) == "number" then
 		local number, limit = kind == "n" and tonumber(raw), Z.limits[key]
-		if number and limit then return math.max(limit[1], math.min(limit[2], number)) end
+		if number and limit then -- dans les bornes, au pas du réglage (comme le curseur des options)
+			number = math.max(limit[1], math.min(limit[2], number))
+			local step = limit[3] or 1
+			return math.min(limit[2], limit[1] + math.floor((number - limit[1]) / step + 0.5) * step)
+		end
 		-- un nombre choisi dans une liste (seuils de mana) : seulement l'un de ses choix
 		for _, choice in ipairs(number and Z.choices[key] or {}) do
 			if choice[1] == number then return number end
