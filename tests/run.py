@@ -14374,6 +14374,9 @@ step("audit lot 13 : bordure sans table neuve, choix de rangee habilles une fois
   UI.styles.button = button
   Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
   UI.ApplySkin()
+  assert(ok, err)
+end)
+
 step("C57 : pile sous le faux groupe en mode test, pas sur le Joueur 1", function()
   local ok, err = pcall(function()
     Z:TogglePreview(10)
