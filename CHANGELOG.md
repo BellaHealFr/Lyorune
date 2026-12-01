@@ -6,6 +6,18 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.60.1] - 2026-12-01
+
+### Amélioré
+
+- Plus léger : la fenêtre d'options calcule moins à l'ouverture et à chaque clic changé.
+
+### Corrigé
+
+- Bulle d'aide rétablie sur quelques réglages : Taille des familiers, Sort de groupe dès, Icônes montrées...
+- La ligne « Entre joueurs » suit la synchronisation rétablie par sa rune d'or. (Options › Profils et partage)
+- /lyorune verrou et /lyorune annuler : les options ouvertes suivent tout de suite.
+
 ## [1.60.0] - 2026-12-01
 
 ### Ajouté
@@ -1171,6 +1183,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.60.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.0...v1.60.1
 [1.60.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.5...v1.60.0
 [1.59.5]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.4...v1.59.5
 [1.59.4]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.3...v1.59.4

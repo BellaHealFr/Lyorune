@@ -6,6 +6,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.60.1] - 2026-12-01
+
+### Improved
+
+- Lighter: the options window does less work when opening and on each changed click.
+
+### Fixed
+
+- Tooltip restored on a few settings: Pet size, Group spell from, Shown icons...
+- The "Between players" line follows sync restored by its gold rune. (Options › Profiles and sharing)
+- /lyorune lock and /lyorune undo: open options update right away.
+
 ## [1.60.0] - 2026-12-01
 
 ### Added
@@ -1171,6 +1183,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.60.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.0...v1.60.1
 [1.60.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.5...v1.60.0
 [1.59.5]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.4...v1.59.5
 [1.59.4]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.3...v1.59.4

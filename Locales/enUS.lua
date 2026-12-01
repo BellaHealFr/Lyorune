@@ -1521,4 +1521,8 @@ Z.translations.enUS = {
 	["Mode test : vos clics lancent vos vrais sorts sur vous, et la fausse case réagit comme une vraie (soin, buff, dissipation, résurrection)."] = "Test mode: your clicks cast your real spells on you, and the fake cell reacts like a real one (heal, buff, dispel, resurrection).",
 	["Mode test : les buffs manquants du faux groupe dans le bandeau, un clic les pose."] = "Test mode: the fake group's missing buffs in the buff strip, one click casts them.",
 	["Mode test : des pseudos connus de WoW, et vous à la place 2 avec votre vraie mana."] = "Test mode: well-known WoW names, and you in second place with your real mana.",
+	["Plus léger : la fenêtre d'options calcule moins à l'ouverture et à chaque clic changé."] = "Lighter: the options window does less work when opening and on each changed click.",
+	["Bulle d'aide rétablie sur quelques réglages : Taille des familiers, Sort de groupe dès, Icônes montrées..."] = "Tooltip restored on a few settings: Pet size, Group spell from, Shown icons...",
+	["La ligne « Entre joueurs » suit la synchronisation rétablie par sa rune d'or. (Options › Profils et partage)"] = "The \"Between players\" line follows sync restored by its gold rune. (Options › Profiles and sharing)",
+	["/lyorune verrou et /lyorune annuler : les options ouvertes suivent tout de suite."] = "/lyorune lock and /lyorune undo: open options update right away.",
 }

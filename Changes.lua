@@ -8,6 +8,19 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.60.1", date = "2026-12-01",
+		added = {
+		},
+		improved = {
+			"Plus léger : la fenêtre d'options calcule moins à l'ouverture et à chaque clic changé.",
+		},
+		fixed = {
+			"Bulle d'aide rétablie sur quelques réglages : Taille des familiers, Sort de groupe dès, Icônes montrées...",
+			"La ligne « Entre joueurs » suit la synchronisation rétablie par sa rune d'or. (Options › Profils et partage)",
+			"/lyorune verrou et /lyorune annuler : les options ouvertes suivent tout de suite.",
+		},
+	},
+	{
 		version = "1.60.0", date = "2026-12-01",
 		added = {
 			"Mode test vivant : le faux groupe prend des coups, se soigne, s'éloigne, boit, se déconnecte, et Leeroy attend d'être relevé.",
