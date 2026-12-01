@@ -163,6 +163,18 @@ function Z.CountdownFont(size)
 	return countdownFonts[height]
 end
 
+-- Décompte d'une icône montré ou caché, à la police de sa taille (vraies cases et mode test)
+function Z.SetCountdown(icon, numbers)
+	icon.cooldown:SetHideCountdownNumbers(not numbers)
+	if numbers and icon.cooldown.SetCountdownFont then
+		local font = Z.CountdownFont(icon:GetWidth())
+		if icon.countdownFont ~= font then
+			icon.countdownFont = font
+			icon.cooldown:SetCountdownFont(font)
+		end
+	end
+end
+
 local function NewIcon(b)
 	local icon = CreateFrame("Frame", nil, b.over)
 	icon.texture = icon:CreateTexture(nil, "ARTWORK")
@@ -222,14 +234,7 @@ local function ShowAura(icon, unit, aura, mine, numbers)
 	-- Cercle et décompte sont dessinés par le jeu : ils marchent en combat, même sur une durée secrète
 	icon.cooldown:SetDrawSwipe(not mine or db.hotSwipe)
 	if mine then numbers = db.hotCountdown end
-	icon.cooldown:SetHideCountdownNumbers(not numbers)
-	if numbers and icon.cooldown.SetCountdownFont then
-		local font = Z.CountdownFont(icon:GetWidth())
-		if icon.countdownFont ~= font then
-			icon.countdownFont = font
-			icon.cooldown:SetCountdownFont(font)
-		end
-	end
+	Z.SetCountdown(icon, numbers)
 	icon.count:SetText(mine and ShieldLeft(aura) or (not mine or db.hotCharges) and GetAuraCount(unit, id, 2, 99) or "")
 	icon:SetAlpha(1)
 	if mine and db.hotFade then Z.FadeIcon(icon) end

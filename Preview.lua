@@ -44,58 +44,158 @@ local BUFF_TEXTURES = { "Interface\\Icons\\Spell_Holy_WordFortitude", "Interface
 
 -- Faux groupe vivant : l'état de chaque faux joueur avance une fois par seconde, porté par le contrôle de portée
 -- déjà en place (Frames.lua) : aucun minuteur de plus, et rien du tout quand le mode test est fermé.
--- live[numéro] = { health, shield, others (soin en route d'un autre soigneur), debuff (secondes), kind,
--- hots = { [place] = { start, left } } } ; nil quand le mode test est fermé (la case témoin garde l'état fixe).
+-- live[numéro] = { health, shield, others (soin en route d'un autre soigneur), mine (le mien), debuff et control
+-- (secondes), kind, hots = { [place] = soin sur la durée, voir NewHot } } ; nil quand le mode test est fermé (la
+-- case témoin garde l'état fixe). Vie, soins et bouclier en % de la vie max du faux joueur (MaxOf).
 local live
 local cellOf = {} -- fausse case qui montre chaque faux joueur (refait à chaque rangement)
-local HOT_TIME = 12 -- durée d'un faux soin sur la durée, en secondes
+local HOT_TIME = 12  -- durée d'un faux soin sur la durée, en secondes, quand mon sort n'en dit rien
+local HOT_SHARE = 15 -- ce qu'il rend, en % de la vie, quand son montant n'est pas encore appris
+local ENDING = 3     -- les 3 dernières secondes d'un soin sur la durée : segment éclairci, comme en vrai
+
+-- Vie max des faux joueurs : la mienne (lisible hors combat), le tank un peu plus ; sinon 4000
+local FAKE_MAX = 4000
+local baseMax = FAKE_MAX
+local function MaxOf(index)
+	return (index - 1) % 5 == 0 and baseMax * 1.5 or baseMax
+end
+
+-- Des points de vie en % de la vie max du faux joueur index
+local function Share(index, points)
+	return points / MaxOf(index) * 100
+end
+
+-- Ce que rend un soin sur la durée en % de la vie du faux joueur index : son montant appris, sinon HOT_SHARE
+local function HotShare(index, plan)
+	return plan and plan.total and Share(index, plan.total) or HOT_SHARE
+end
+
+-- Un de mes soins sur la durée sur un faux joueur, avec le vrai montant appris de mon sort (Z.HotPlan, Hots.lua),
+-- rapporté à sa vie max. heals : il soigne (un sort suivi qui ne soigne pas n'a que son icône). plan : déjà lu
+-- (false : aucun). Champs : id, start, duration, every, ticks, total (% rendu en tout), done (coups tombés),
+-- wait (Prière de guérison : % qui attend).
+local function NewHot(id, start, index, heals, plan)
+	if plan == nil then plan = id and Z.HotPlan and Z.HotPlan(id) end
+	local duration = plan and plan.duration or HOT_TIME
+	local every = plan and plan.every or 3
+	local amount = HotShare(index, plan)
+	local hot = { id = id, start = start, duration = duration, every = every, done = 0,
+		ticks = plan and plan.ticks or math.max(1, math.floor(duration / every + 0.5)), total = 0, heals = heals }
+	if plan and plan.kind == "pending" then hot.wait = amount
+	elseif heals then hot.total = amount end
+	return hot
+end
+
+-- Ce que mes soins sur la durée vont encore rendre (%), ce qu'en rend le prochain coup, l'un d'eux dans ses
+-- dernières secondes, et le soin qui attend (comme Z.HotAmounts sur une vraie case)
+local function HotSums(s, now)
+	local left, soon, ending, waiting = 0, 0, false, 0
+	for _, hot in pairs(s.hots) do
+		if hot.wait then
+			waiting = waiting + hot.wait
+		elseif hot.total > 0 and hot.done < hot.ticks then
+			local each = hot.total / hot.ticks
+			left, soon = left + each * (hot.ticks - hot.done), soon + each
+			ending = ending or now >= hot.start + hot.duration - ENDING
+		end
+	end
+	return left, soon, ending, waiting
+end
 
 local function NewLive()
 	live = {}
 	local now = GetTime()
+	local mine = UnitHealthMax("player")
+	baseMax = (not Z.IsSecret(mine) and type(mine) == "number" and mine > 0) and mine or FAKE_MAX
+	-- mes sorts suivis, au rang dont le montant est appris (sinon le plus haut rang du jeu) : un plan par place
+	local spells, plans = Z.trackedSpells[Z.class] or NONE, {}
+	local learned = Z.char and Z.char.hotAmounts or NONE
+	local ranked = {}
+	for place = 1, 2 do
+		local id = spells[place]
+		local name = id and Z.SpellName(id)
+		-- (rang appris : 2, rang que je connais : 1, autre : 0 ; à égalité, le plus haut)
+		local best, bestScore = id, -1
+		for rank in pairs(name and Z.rankIds and Z.rankIds[name] or NONE) do
+			local known = (C_SpellBook and C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(rank))
+				or (IsPlayerSpell and IsPlayerSpell(rank))
+			local score = learned[rank] and 2 or known and 1 or 0
+			if score > bestScore or (score == bestScore and rank > best) then best, bestScore = rank, score end
+		end
+		ranked[place] = best
+		plans[place] = ranked[place] and Z.HotPlan and Z.HotPlan(ranked[place]) or false
+	end
 	for i = 1, 40 do
 		local s = { health = HEALTH[(i - 1) % #HEALTH + 1], hots = {}, others = 0 }
 		local alive = s.health > 0
 		s.shield = (alive and i % 5 == 2) and 30 or 0
 		s.others = (alive and s.health < 90 and i % 4 == 0) and 6 or 0
 		if alive and i % 3 ~= 0 then -- mes soins sur la durée, à des moments différents
-			s.hots[1] = { start = now - i % HOT_TIME, left = HOT_TIME - i % HOT_TIME, heals = true }
-			if i % 2 == 0 then s.hots[2] = { start = now, left = HOT_TIME, heals = true } end
+			for place = 1, i % 2 == 0 and 2 or 1 do
+				local id, plan = ranked[place], plans[place]
+				if id then
+					local hot = NewHot(id, now, i, plan and plan.kind ~= "pending", plan)
+					if place == 1 then hot.start = now - i % math.max(1, math.floor(hot.duration - 1)) end
+					hot.done = math.min(hot.ticks, math.floor((now - hot.start) / hot.every))
+					s.hots[place] = hot
+				end
+			end
 		end
 		if alive and (i % 6 == 3 or i % 7 == 5) then
 			s.debuff, s.kind = 6 + i % 9, math.floor(i / 6) % #DISPEL_COLORS + 1
 			s.dispel = i % 6 == 3
 		end
+		if alive and i % 11 == 3 then s.control = 6 end -- une métamorphose qui finit par passer
 		live[i] = s
 	end
 end
 
 -- Une seconde de vie du faux groupe. Renvoie true quand l'état du faux joueur a changé.
-local function Live(s, slot)
+local function Live(s, index)
 	if s.health <= 0 then return false end -- le mort attend qu'on le relève
+	local slot = (index - 1) % 5
 	local before = s.health
 	local changed = false
 	if s.others > 0 then -- le soin d'un autre soigneur arrive
 		s.health, s.others, changed = s.health + s.others, 0, true
 	end
+	-- mes soins sur la durée : chaque coup tombé rend sa part du vrai montant ; fini, il s'efface
+	local now, bars = GetTime(), Z.db.hotStyle == "BARS"
 	for place, hot in pairs(s.hots) do
-		if hot.heals then s.health = s.health + 2 end
-		hot.left, changed = hot.left - 1, true
-		if hot.left <= 0 then s.hots[place] = nil end
+		-- montant appris juste après la pose (bulle de l'aura, Hots.lua) : repris les premières secondes
+		if hot.id and hot.total > 0 and now - hot.start < 2 then hot.total = HotShare(index, Z.HotPlan(hot.id)) end
+		local due = math.min(hot.ticks, math.floor((now - hot.start) / hot.every))
+		if due > hot.done then
+			s.health, hot.done, changed = s.health + (due - hot.done) * hot.total / hot.ticks, due, true
+		end
+		local ends = hot.start + hot.duration
+		if now >= ends then s.hots[place], changed = nil, true end
+		-- redessin : ses dernières secondes (segment éclairci), ou sa barre qui s'écoule (le cercle, le jeu l'anime)
+		if bars or (hot.total > 0 and now >= ends - ENDING and now < ends - ENDING + 1) then changed = true end
 	end
-	-- Dégâts : le tank en prend souvent, les autres de temps en temps ; le bouclier passe d'abord.
-	-- Jamais sous 5 % : le faux groupe ne meurt pas tout seul.
+	-- Dégâts : le tank en prend souvent, les autres de temps en temps ; le bouclier passe d'abord, et un soin qui
+	-- attend d'être touché (Prière de guérison) part. Jamais sous 5 % : le faux groupe ne meurt pas tout seul.
 	if math.random() < (slot == 0 and 0.7 or 0.3) then
 		local damage = math.random(2, slot == 0 and 9 or 7)
 		local absorbed = math.min(s.shield, damage)
 		s.shield, damage, changed = s.shield - absorbed, damage - absorbed, true
 		s.health = math.max(5, s.health - damage)
+		for place, hot in pairs(s.hots) do
+			if hot.wait and damage > 0 then s.health, s.hots[place] = s.health + hot.wait, nil end
+		end
 	end
 	if s.debuff then
 		s.debuff, changed = s.debuff - 1, true
 		if s.debuff <= 0 then s.debuff, s.dispel = nil, nil end
 	elseif math.random() < 0.02 then
 		s.debuff, s.kind, s.dispel, changed = math.random(8, 15), math.random(#DISPEL_COLORS), math.random() < 0.6, true
+	end
+	-- contrôle subi (métamorphose) : quelques secondes, de temps en temps, jamais sur le tank
+	if s.control then
+		s.control, changed = s.control - 1, true
+		if s.control <= 0 then s.control = nil end
+	elseif slot ~= 0 and math.random() < 0.01 then
+		s.control, changed = math.random(4, 8), true
 	end
 	s.health = math.min(100, s.health)
 	return changed or s.health ~= before
@@ -152,7 +252,9 @@ local function Fill(cell, index, sample)
 	local state = not sample and not cell.isPet and live and live[index]
 	tipOff = cell.zClick ~= nil
 	local health = state and state.health or cell.fakeHealth or HEALTH[(index - 1) % #HEALTH + 1] -- (faux familier : en pleine forme)
-	local dead = health == 0
+	local dead = health <= 0
+	local per = (state and MaxOf(index) or FAKE_MAX) / 100 -- points de vie d'un %
+	local function Points(percent) return AbbreviateNumbers(math.floor(percent * per + 0.5)) end
 
 	cell.hp:SetMinMaxValues(0, 100)
 	cell.hp:SetValue(health)
@@ -176,9 +278,9 @@ local function Fill(cell, index, sample)
 		end
 		cell.text:SetTextColor(1, 1, 1)
 		if db.text == "DEFICIT" then
-			cell.text:SetText(health < 100 and ("-" .. (100 - health) * 40) or "")
+			cell.text:SetText(health < 100 and ("-" .. Points(100 - health)) or "")
 		elseif db.text == "PERCENT" then
-			cell.text:SetText(health .. "%")
+			cell.text:SetText(math.floor(health + 0.5) .. "%")
 		else
 			cell.text:SetText("")
 		end
@@ -199,6 +301,13 @@ local function Fill(cell, index, sample)
 		local healed = not dead and health < 90 and index % 2 == 0
 		my, others = healed and 9 or 0, healed and index % 4 == 0 and 6 or 0
 	end
+	-- comme le jeu : les segments s'arrêtent à la vie qui manque, le soin en trop devient l'alerte de gaspillage
+	local all = my + (db.incomingSplit == "MINE" and 0 or others)
+	local missing = dead and 0 or 100 - health
+	if state then
+		my = math.min(my, missing)
+		others = math.min(others, missing - my)
+	end
 	if db.incomingSplit == "MINE" then others = 0 end
 	cell.incoming:SetValue(db.incomingSplit == "ALL" and my + others or my)
 	if cell.incomingOthers then
@@ -209,7 +318,7 @@ local function Fill(cell, index, sample)
 	if cell.incomingSwitch then
 		local amount = my + others
 		cell.incomingSwitch:SetValue(amount > 0 and 1 or 0)
-		cell.incomingText:SetText(amount > 0 and ("+" .. AbbreviateNumbers(amount * 40)) or "")
+		cell.incomingText:SetText(amount > 0 and ("+" .. Points(amount)) or "")
 	end
 	cell.absorb:SetMinMaxValues(0, 100)
 	local shield = state and (not dead and state.shield or 0) or (not dead and (sample or index % 5 == 2)) and (sample and 18 or 30) or 0
@@ -217,19 +326,31 @@ local function Fill(cell, index, sample)
 	-- Chiffre du bouclier (absorbText) : même procédé que les vraies cases, la barre de 0 à 1 le montre ou le cache
 	if cell.absorbSwitch then
 		cell.absorbSwitch:SetValue(shield > 0 and 1 or 0)
-		cell.absorbText:SetText(shield > 0 and ("+" .. AbbreviateNumbers(shield * 40)) or "")
+		cell.absorbText:SetText(shield > 0 and ("+" .. Points(shield)) or "")
 	end
 	-- Absorption de soins : bornes données, sinon le jeu dessine la barre pleine et teinte toute la case en rouge
 	cell.healAbsorb:SetMinMaxValues(0, 100)
 	cell.healAbsorb:SetValue(0)
-	-- Mes soins sur la durée, part perdue, gaspillage et voile : vides (rien ne reste de la mesure des performances)
-	cell.hot:SetMinMaxValues(0, 100) cell.hot:SetValue(0)
-	cell.hotNext:SetMinMaxValues(0, 100) cell.hotNext:SetValue(0)
-	cell.pending:SetMinMaxValues(0, 100) cell.pending:SetValue(0)
-	for _, bar in ipairs(cell.lostBars or NONE) do bar:SetValue(0) end
-	for _, bar in ipairs(cell.lostHots or NONE) do bar:SetValue(0) end
-	for _, more in ipairs(cell.lostMores or NONE) do more:SetAlpha(0) end
-	cell.overheal:SetAlpha(0) cell.overhealMore:SetAlpha(0) cell.castFill:SetAlpha(0)
+	-- Mes soins sur la durée sur la barre (hotPrediction), part perdue, gaspillage et voile de mon incantation :
+	-- en mode test, comme sur une vraie case ; ailleurs vides (rien ne reste de la mesure des performances)
+	local now = GetTime()
+	local left, soon, ending, waiting = 0, 0, false, 0
+	if state and not dead then left, soon, ending, waiting = HotSums(state, now) end
+	local alpha = ending and Z.HOT_ENDING_ALPHA or 1
+	cell.hot:SetAlpha(alpha) cell.hotNext:SetAlpha(alpha)
+	cell.hot:SetMinMaxValues(0, 100) cell.hot:SetValue(left)
+	cell.hotNext:SetMinMaxValues(0, 100) cell.hotNext:SetValue(soon)
+	cell.pending:SetMinMaxValues(0, 100) cell.pending:SetValue(waiting)
+	-- gaspillage : les soins en route dépassent la vie qui manque (cuivre : de plus d'un quart de la vie)
+	local over = state and all > 0 and all > missing or false
+	local overMore = over and all > missing + 25
+	-- part perdue, comme sur une vraie case : tous les soins en route bornés à la vie max, depuis le bord droit (rognés
+	-- à la vie), et mes soins sur la durée à leur gauche quand ils sont sur la barre
+	for _, bar in ipairs(cell.lostBars or NONE) do bar:SetMinMaxValues(0, 100) bar:SetValue(state and math.min(all, 100) or 0) end
+	for _, bar in ipairs(cell.lostHots or NONE) do bar:SetMinMaxValues(0, 100) bar:SetValue(cell.hot:IsShown() and left or 0) end
+	for _, more in ipairs(cell.lostMores or NONE) do more:SetAlpha(overMore and 1 or 0) end
+	cell.overheal:SetAlpha(over and 1 or 0) cell.overhealMore:SetAlpha(overMore and 1 or 0)
+	cell.castFill:SetAlpha(state and state.veil and 1 or 0)
 
 	-- Rôles : un tank et un soigneur par groupe de cinq
 	local slot = (index - 1) % 5
@@ -266,7 +387,9 @@ local function Fill(cell, index, sample)
 	cell.power:SetValue(65)
 	-- Un soigneur sur deux est à court de mana ; un bouclier dépasse la vie manquante
 	cell.lowMana:SetAlpha(1)
-	cell.lowMana:SetShown((tonumber(db.lowManaHealers) or 0) > 0 and role == "HEALER" and index % 10 == 2 and not dead)
+	-- (jamais ma case du faux groupe : ma vraie mana n'y est pas, je ne bois pas)
+	local thirsty = role == "HEALER" and index % 10 == 2 and (sample or index ~= 2) and not dead
+	cell.lowMana:SetShown((tonumber(db.lowManaHealers) or 0) > 0 and thirsty)
 	local over = state and shield > 0 and health + shield > 100 or not state and index % 5 == 2 and health >= 75
 	cell.overAbsorb:SetAlpha(over and 1 or 0)
 
@@ -314,7 +437,7 @@ local function Fill(cell, index, sample)
 				local bar, color = Z.HotBar(cell, shown), Z.BAR_COLORS[shown] or Z.BAR_COLORS[1]
 				bar:SetStatusBarColor(color[1], color[2], color[3])
 				bar:SetMinMaxValues(0, 1)
-				bar:SetValue(hot and hot.left / (hot.duration or HOT_TIME) or shown == 1 and 0.8 or 0.4)
+				bar:SetValue(hot and math.max(0, hot.start + hot.duration - now) / hot.duration or shown == 1 and 0.8 or 0.4)
 				bar:Show()
 			else
 				local icon = Z.HotIcon(cell, shown)
@@ -323,9 +446,9 @@ local function Fill(cell, index, sample)
 				icon.texture:SetDesaturated(false) -- la place a pu porter l'Âme affaiblie, assombrie
 				icon.texture:SetVertexColor(1, 1, 1)
 				if hot then -- cercle et décompte dessinés par le jeu, selon les mêmes réglages que les vraies icônes
-					icon.cooldown:SetCooldown(hot.start, hot.duration or HOT_TIME)
+					icon.cooldown:SetCooldown(hot.start, hot.duration)
 					icon.cooldown:SetDrawSwipe(db.hotSwipe)
-					icon.cooldown:SetHideCountdownNumbers(not db.hotCountdown)
+					Z.SetCountdown(icon, db.hotCountdown) -- (police à la taille de l'icône, comme en vrai)
 				else
 					icon.cooldown:Clear()
 				end
@@ -363,8 +486,8 @@ local function Fill(cell, index, sample)
 			icon:Show()
 		end
 	end
-	-- Boisson sur le soigneur à court de mana (comme en vrai : sur les soigneurs seulement)
-	if db.drinkHealers and role == "HEALER" and index % 10 == 2 and not dead then
+	-- Boisson sur le soigneur à court de mana (comme en vrai : sur les soigneurs seulement ; jamais moi)
+	if db.drinkHealers and thirsty then
 		local icon = Z.DrinkIcon(cell)
 		Tip(icon, L["Boisson"])
 		icon.texture:SetTexture("Interface\\Icons\\INV_Drink_18")
@@ -416,7 +539,7 @@ local function Fill(cell, index, sample)
 			Sample(Z.DefensiveIcon(cell, i), DEFENSIVE_TEXTURES[(i - 1) % #DEFENSIVE_TEXTURES + 1], L["Gros défensif"])
 		end
 	end
-	if db.showControls and not dead and (sample or index % 11 == 3) then
+	if db.showControls and not dead and (sample or (state and state.control) or (not state and index % 11 == 3)) then
 		Sample(Z.ControlIcon(cell), "Interface\\Icons\\Spell_Nature_Polymorph", L["Joueur sous contrôle"], true)
 	end
 	-- Case témoin : chaque élément allumé que l'on place dans « Placer les éléments de la case », à sa place et à
@@ -600,7 +723,7 @@ function Z.PreviewTick()
 	local lowest
 	for index = 1, size do
 		local s = live[index]
-		local changed = Live(s, (index - 1) % 5)
+		local changed = Live(s, index)
 		-- un autre soigneur soigne le plus blessé du faux groupe, une seconde sur deux environ
 		if s.health > 0 and s.health < 80 and s.others == 0 and (not lowest or s.health < live[lowest].health) then lowest = index end
 		if changed then Redraw(index) end
@@ -688,28 +811,84 @@ local function KindOf(spellID)
 	return "heal"
 end
 
+-- Ce que rend mon soin direct (ou mon bouclier) sur le faux joueur index, en % de sa vie : le montant prévu par le
+-- jeu pendant l'incantation (UNIT_HEAL_PREDICTION), sinon celui de la description du sort, sinon un quart de la vie
+local HEAL_SHARE = 25
+local function Estimate(index, spellID)
+	local ok, text = pcall(C_Spell.GetSpellDescription, spellID)
+	local amount = ok and Z.HealFromText(text)
+	if not amount and C_Spell.RequestLoadSpellData then pcall(C_Spell.RequestLoadSpellData, spellID) end
+	return amount and Share(index, amount) or HEAL_SHARE
+end
+
+-- Éclat à l'arrivée de mon soin (réglage healLanding), comme sur une vraie case : la part soignée brille
+local function Flash(index, amount)
+	local cell = cellOf[index]
+	if not (cell and cell.landing:IsShown() and amount > 0) then return end
+	cell.landing:SetMinMaxValues(0, 100)
+	cell.landing:SetValue(amount)
+	cell.landingFlash:Stop()
+	cell.landingFlash:Play()
+end
+
 -- Mon sort a réussi sur la fausse case index : son effet, comme sur une vraie case
 local function Land(index, spellID)
 	local s = live and live[index]
 	if not s then return end
-	local kind, place, duration = KindOf(spellID)
-	s.mine = 0
+	local kind, place = KindOf(spellID)
+	local predicted = s.mine or 0
+	s.mine, s.veil = 0, nil
 	if s.health <= 0 then
 		-- un mort : relevé par ma résurrection, ou par le même clic (option « résurrection automatique »)
-		if kind == "res" or (Z.db.autoRes and Z.classRes[Z.class]) then s.health, s.hots, s.debuff, s.dispel = 30, {}, nil, nil end
+		if kind == "res" or (Z.db.autoRes and Z.classRes[Z.class]) then
+			s.health, s.hots, s.debuff, s.dispel, s.control = 30, {}, nil, nil, nil
+		end
 	elseif kind == "dispel" then
 		s.debuff, s.dispel = nil, nil
 	elseif kind ~= "res" then
 		local heals = kind == "hot" or kind == "after"
-		if place then s.hots[place] = { start = GetTime(), left = duration or HOT_TIME, duration = duration, heals = heals } end
-		if kind == "shield" then s.shield = 25
-		elseif kind == "heal" or kind == "after" then s.health = math.min(100, s.health + 25) end
+		if place then s.hots[place] = NewHot(spellID, GetTime(), index, heals) end
+		if kind == "shield" then
+			s.shield = Estimate(index, spellID)
+		elseif kind == "heal" or kind == "after" then
+			-- le soin entier, même en trop : la vie s'arrête au maximum
+			local amount = predicted > 0 and predicted or Estimate(index, spellID)
+			local healed = math.min(amount, 100 - s.health)
+			s.health = s.health + healed
+			Redraw(index)
+			return Flash(index, healed)
+		end
 	end
 	Redraw(index)
 end
 
+-- Voile de mon incantation sur mon soin en route (réglage castFill) : la durée vient du jeu, qui anime la barre
+local function Veil(index)
+	local cell = cellOf[index]
+	if not (cell and cell.castFill:IsShown() and UnitCastingDuration and cell.castFill.SetTimerDuration
+		and Enum.StatusBarTimerDirection and Enum.StatusBarInterpolation) then return false end
+	local duration = UnitCastingDuration("player")
+	if not duration then return false end
+	cell.castFill:SetTimerDuration(duration, Enum.StatusBarInterpolation.Immediate, Enum.StatusBarTimerDirection.ElapsedTime)
+	return true
+end
+
+-- Le soin que le jeu prévoit pour mon incantation en cours (lisible hors combat) : il remplace l'estimation
+local casting -- { index, guid } : mon incantation de soin en cours vers une fausse case
+local function Predicted()
+	if not (casting and live and UnitGetIncomingHeals) then return end
+	local amount = UnitGetIncomingHeals("player", "player")
+	if Z.IsSecret(amount) or type(amount) ~= "number" or amount <= 0 then return end
+	local s = live[casting.index]
+	if s and s.health > 0 then
+		s.mine = Share(casting.index, amount)
+		Redraw(casting.index)
+	end
+end
+
 local function OnCastEvent(event, unit, a, b)
 	if unit ~= "player" or not live or InCombatLockdown() then return end
+	if event == "UNIT_HEAL_PREDICTION" then return Predicted() end
 	if event == "UNIT_SPELLCAST_SENT" then -- (unit, cible, guid, sort) : le sort part ; d'une fausse case ?
 		-- juste après le clic, et sur moi : un sort de la barre d'action sur un autre n'est pas pris pour le clic
 		local target, guid = a, b
@@ -727,27 +906,32 @@ local function OnCastEvent(event, unit, a, b)
 	if event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
 		local kind = KindOf(spellID)
 		if s and s.health > 0 and (kind == "heal" or kind == "after") then -- soin en route le temps de l'incantation
-			s.mine = 20
+			casting = { index = index, guid = guid }
+			s.mine = Estimate(index, spellID)
+			s.veil = Veil(index)
 			Redraw(index)
+			Predicted()
 		end
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
 		casts[guid] = nil
+		if casting and casting.guid == guid then casting = nil end
 		Land(index, spellID)
 	else -- raté, interrompu : le soin en route disparaît
 		casts[guid] = nil
-		if s and (s.mine or 0) > 0 then
-			s.mine = 0
+		if casting and casting.guid == guid then casting = nil end
+		if s and ((s.mine or 0) > 0 or s.veil) then
+			s.mine, s.veil = 0, nil
 			Redraw(index)
 		end
 	end
 end
 
 local CAST_EVENTS = { "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START",
-	"UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED" }
+	"UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_HEAL_PREDICTION" }
 
 -- Mes sorts ne sont écoutés que tant que le mode test est ouvert
 local function WatchCasts(on)
-	clicked = nil
+	clicked, casting = nil, nil
 	wipe(casts)
 	if not on then
 		if clickEvents then clickEvents:UnregisterAllEvents() end

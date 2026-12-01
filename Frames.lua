@@ -362,6 +362,7 @@ end
 -- Éclairci quand l'un d'eux vit ses 3 dernières secondes (à relancer). Ensuite, à part, le soin qui attend que le
 -- joueur soit touché (Prière de guérison, hotPending).
 local HOT_ENDING_ALPHA = 0.45
+Z.HOT_ENDING_ALPHA = HOT_ENDING_ALPHA -- (aussi pour le mode test)
 local function UpdateHots(b, max)
 	if not b.hot:IsShown() then return end
 	local left, soon, ending, waiting = Z.HotAmounts(b.unit)

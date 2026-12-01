@@ -139,6 +139,25 @@ function Z.PendingFromText(text)
 	return nil
 end
 
+-- Soin direct (ou bouclier) lu dans la description d'un sort, pour le mode test : « Rend 1053 à 1206 points de
+-- vie » (la moyenne), « Rend 450 points de vie », « Absorbe 300 points de dégâts », « Heals for 1053 to 1206 ».
+-- Rend le montant, ou nil.
+function Z.HealFromText(text)
+	if type(text) ~= "string" or issecret(text) or text == "" then return nil end
+	text = Joined(text)
+	local low, high = text:match("(%d+)%s*à%s*(%d+)%s*points de vie")
+	if not low then low, high = text:match("(%d+)%s+to%s+(%d+)") end
+	if low then return (tonumber(low) + tonumber(high)) / 2 end
+	local one = text:match("(%d+)%s*points de vie") or text:match("[Aa]bsorb%a*%s+(%d+)")
+	if not one then -- « for 450 », jamais une durée (« for 30 min », « for 10 sec »)
+		local after
+		one, after = text:match("for%s+(%d+)(%s*%a*)")
+		if after and after:find("^%s*[sm]") then one = nil end
+	end
+	one = tonumber(one)
+	return one and one > 0 and one or nil
+end
+
 -- Soin et durée lus dans un texte du jeu, selon la forme du sort
 local function FromText(entry, text, duration)
 	if entry.kind == "pending" then return Z.PendingFromText(text) end
@@ -387,6 +406,20 @@ function Z.MyHots(unit)
 	local list = {}
 	for _, hot in pairs(mine) do list[#list + 1] = hot end
 	return list
+end
+
+-- Ce que rend un de mes soins sur la durée, pour le mode test (Preview.lua) : { total (nil : pas encore appris),
+-- duration, every, ticks, kind }, d'après le montant appris de ce rang (sinon sa description), comme sur une vraie
+-- case. nil : ce n'est pas un de mes soins sur la durée.
+function Z.HotPlan(id)
+	local spell = SpellOf(id)
+	if not spell or spell.aura then return nil end
+	local entry = spell.entry
+	FromDescription(id, entry)
+	local known = Learned(id)
+	local duration = known and known.duration or entry.duration
+	return { total = known and known.total, duration = duration, every = entry.every, ticks = Ticks(entry, duration),
+		kind = entry.kind }
 end
 
 -- Un joueur mort perd mes soins (appelé par Z.ForgetBuffs, BuffMemory.lua)

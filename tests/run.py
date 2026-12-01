@@ -552,11 +552,9 @@ step("mode test vivant : le faux groupe vit une fois par seconde", function()
   live[1].shield, live[1].others, live[1].hots = 0, 0, {}
   local hot = live[2].hots[1]
   assert(hot, "soin sur la duree de depart")
-  local left = hot.left
   Z.PreviewTick()
   assert(live[1].health == 98 and cellOf(1).hp:GetValue() == 98, "degats sur la case : " .. live[1].health)
-  assert(hot.left == left - 1, "le soin sur la duree s'ecoule")
-  for _ = 1, 20 do Z.PreviewTick() end
+  for _ = 1, 20 do NOW = NOW + 1 Z.PreviewTick() end
   assert(live[7].health == 0 and cellOf(7).text:GetText() == Z.L["Mort"], "le mort attend qu'on le releve")
   assert(live[2].hots[1] ~= hot, "le soin sur la duree finit")
   for i = 1, 10 do if live[i].health > 0 then assert(live[i].health >= 5, "jamais sous 5 %") end end
@@ -639,7 +637,7 @@ step("mode test vivant : un clic lance le vrai sort sur moi et la fausse case re
   -- soin direct : en route pendant l'incantation, puis la vie monte
   live[4].health, live[4].mine = 18, 0
   Click(4, "g1", 2061)
-  assert(live[4].mine == 20 and cellOf(4).incoming:GetValue() > 0, "soin en route")
+  assert(live[4].mine == 25 and cellOf(4).incoming:GetValue() > 0, "soin en route")
   FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g1", 2061)
   assert(live[4].health == 43 and live[4].mine == 0, "la vie monte : " .. live[4].health)
   -- raté : le soin en route disparait, rien d'autre
@@ -648,7 +646,7 @@ step("mode test vivant : un clic lance le vrai sort sur moi et la fausse case re
   -- soin sur la duree et bouclier : a leur place dans mes sorts suivis
   live[5].hots = {}
   Click(5, "g3", 139, "UNIT_SPELLCAST_SUCCEEDED")
-  assert(live[5].hots[1] and live[5].hots[1].heals and live[5].hots[1].duration == 15, "Renovation posee")
+  assert(live[5].hots[1] and live[5].hots[1].total > 0 and live[5].hots[1].duration == 15, "Renovation posee")
   live[5].shield = 0
   Click(5, "g4", 17, "UNIT_SPELLCAST_SUCCEEDED")
   assert(live[5].shield == 25 and live[5].hots[2] and not live[5].hots[2].heals, "bouclier pose")
@@ -699,6 +697,84 @@ step("mode test vivant : un clic lance le vrai sort sur moi et la fausse case re
   FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g9", 2061)
   assert(Z:PreviewLive() == nil)
   Z.db.externalClicks, Z.db.autoRes = external, autoRes Z:ApplyClicks()
+end)
+
+step("mode test vivant : mes soins comme en vrai (montant, gaspillage, soins sur la duree, decompte)", function()
+  local saved = { desc = C_Spell.GetSpellDescription, inc = rawget(_G, "UnitGetIncomingHeals"), amounts = Z.char.hotAmounts,
+    random = math.random, style = Z.db.hotStyle, count = Z.db.hotCountdown, pred = Z.db.hotPrediction, warn = Z.db.overhealWarn }
+  local ok, err = xpcall(function()
+    Z.db.hotStyle, Z.db.hotCountdown, Z.db.hotPrediction, Z.db.overhealWarn = "ICONS", true, true, true
+    Z.db.drinkHealers = true Z.db.showControls = true
+    assert(Z.HealFromText("Rend 400 à 600 points de vie.") == 500 and Z.HealFromText("Heals for 450.") == 450, "montant lu")
+    assert(Z.HealFromText("Absorbe 300 points de dégâts.") == 300 and Z.HealFromText("Increases armor for 30 min.") == nil, "bouclier, jamais une duree")
+    Z:Refresh()
+    Z:TogglePreview(10)
+    local live, cells = Z:PreviewLive(), Z:PreviewCells(10)
+    local function cellOf(index)
+      for _, c in ipairs(cells) do if c:IsShown() and c.zIndex == index then return c end end
+    end
+    local function Click(index, guid, spell)
+      cellOf(index).zClick:Run("PreClick", "LeftButton")
+      FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), guid, spell)
+      FireEvent("UNIT_SPELLCAST_START", "player", guid, spell)
+    end
+    -- le montant de la description du sort, rapporte a la vie du faux joueur
+    C_Spell.GetSpellDescription = function() return "Rend 400 à 600 points de vie à une cible alliée." end
+    live[4].health, live[4].others = 20, 0
+    Click(4, "h1", 2061)
+    local described = live[4].mine
+    assert(described > 0 and described ~= 25, "montant de la description : " .. tostring(described))
+    -- puis celui que le jeu prevoit pendant l'incantation
+    rawset(_G, "UnitGetIncomingHeals", function() return 300 end)
+    FireEvent("UNIT_HEAL_PREDICTION", "player")
+    assert(math.abs(live[4].mine / described - 0.6) < 0.001, "montant prevu par le jeu")
+    local healed = live[4].mine
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "h1", 2061)
+    assert(math.abs(live[4].health - (20 + healed)) < 0.001 and live[4].mine == 0, "la vie monte du vrai montant")
+    -- soin en trop : le segment s'arrete a la vie qui manque, l'alerte de gaspillage s'allume
+    local cell = cellOf(4)
+    live[4].health = 100 - healed / 2
+    Click(4, "h2", 2061)
+    FireEvent("UNIT_HEAL_PREDICTION", "player")
+    assert(math.abs(cell.incoming:GetValue() - healed / 2) < 0.001, "segment borne a la vie qui manque : " .. cell.incoming:GetValue())
+    if cell.overheal:IsShown() then assert(cell.overheal:GetAlpha() == 1, "alerte de gaspillage") end
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "h2", 2061)
+    assert(live[4].health == 100, "la vie s'arrete au maximum")
+    assert(cell.overheal:GetAlpha() == 0, "alerte eteinte apres le soin")
+    -- soin sur la duree : son vrai montant appris, dessine sur la barre, rendu coup apres coup
+    Z.char.hotAmounts = { [139] = { total = 150, duration = 15, from = "bulle" } }
+    math.random = function(a, b) if a then return a end return 0.99 end -- ni degats, ni affaiblissement
+    live[5].health, live[5].hots, live[5].others = 50, {}, 0
+    Click(5, "h3", 139)
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "h3", 139)
+    local hot = live[5].hots[1]
+    assert(hot and hot.total > 0 and hot.ticks == 5, "soin sur la duree appris")
+    local c5 = cellOf(5)
+    assert(c5.hot:GetValue() > 0 and math.abs(c5.hot:GetValue() - hot.total) < 0.001, "soin sur la duree sur la barre")
+    local h = live[5].health
+    NOW = NOW + 3 Z.PreviewTick()
+    assert(math.abs(live[5].health - (h + hot.total / 5)) < 0.001, "un coup rend sa part")
+    assert(math.abs(c5.hot:GetValue() - hot.total * 4 / 5) < 0.001, "la barre baisse d'un coup")
+    -- decompte a la police de la taille de l'icone, comme sur les vraies cases
+    local icon = c5.hots[1]
+    assert(icon:IsShown() and icon.cooldown._countdownFont and icon.cooldown._countdownFont:find("LyoruneCountdown"), "police du decompte")
+    NOW = NOW + 13 Z.PreviewTick()
+    assert(live[5].hots[1] == nil and c5.hot:GetValue() == 0, "soin sur la duree fini")
+    -- ma case : ni boisson ni mana basse
+    assert(not (cellOf(2).drinkIcon and cellOf(2).drinkIcon:IsShown()), "boisson sur ma case")
+    assert(not cellOf(2).lowMana:IsShown(), "mana basse sur ma case")
+    -- la metamorphose passe
+    assert(live[3].control, "controle de depart")
+    for _ = 1, 8 do NOW = NOW + 1 Z.PreviewTick() end
+    assert(not live[3].control, "le controle passe")
+    assert(not (cellOf(3).controlIcon and cellOf(3).controlIcon:IsShown()), "icone de controle effacee")
+  end, debug.traceback)
+  Z:TogglePreview()
+  C_Spell.GetSpellDescription, Z.char.hotAmounts, math.random = saved.desc, saved.amounts, saved.random
+  rawset(_G, "UnitGetIncomingHeals", saved.inc)
+  Z.db.hotStyle, Z.db.hotCountdown, Z.db.hotPrediction, Z.db.overhealWarn = saved.style, saved.count, saved.pred, saved.warn
+  Z:Refresh()
+  assert(ok, err)
 end)
 
 step("affichage des cadres : toujours, ou en combat seulement", function()
@@ -6858,7 +6934,7 @@ step("etape 23, lot 3 : soigneur qui boit, ancien affichage et mode test", funct
     -- mode test : la boisson sur le soigneur à court de mana
     Z.db.drinkHealers = true
     local cell = Z.FakeCell(UIParent)
-    Z.DrawFakeCell(cell, 2, false)
+    Z.DrawFakeCell(cell, 12, false) -- (un autre soigneur : jamais ma case)
     assert(cell.drinkIcon and cell.drinkIcon:IsShown(), "mode test : boisson absente")
     Z.DrawFakeCell(cell, 3, false)
     assert(not cell.drinkIcon:IsShown(), "mode test : boisson sur un joueur qui n'est pas soigneur")
