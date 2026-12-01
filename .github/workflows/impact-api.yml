@@ -1,0 +1,80 @@
+# Impact de l'API du jeu : chaque jour, regarde ce que les builds de WoW Forever des 7 derniers jours changent dans
+# l'API du jeu et qui touche Lyorune (outils/impact_api.py), même quand le numéro d'interface ne change pas.
+#   - un build touche Lyorune : une demande (issue) par build, « API du jeu : build NNNNN touche Lyorune », avec
+#     l'élément, le changement et le fichier:ligne ; mise à jour si elle est ouverte, rien de refait si l'auteur l'a
+#     fermée ;
+#   - une source ne suit plus Forever (garde-fou du script) : une seule demande, fermée toute seule au rattrapage ;
+#   - rien ne touche Lyorune : rien du tout.
+# Aucun fichier du dépôt n'est modifié : le circuit relit chaque fois les 7 derniers jours.
+# Lancement à la main (onglet Actions) : la case « essai » (cochée par défaut) lit les sources et dit ce qui serait
+# fait, sans rien écrire.
+name: Impact de l'API du jeu
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+    inputs:
+      essai:
+        description: "Essai : lire les sources et dire ce qui serait fait, sans rien écrire"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: impact-api
+  cancel-in-progress: false
+
+jobs:
+  impact:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONIOENCODING: utf-8
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ESSAI: ${{ inputs.essai }}
+      RETARD: "API du jeu : une source ne suit plus WoW Forever"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Lecture des builds
+        run: |
+          # 0 rien, 1 Lyorune touché, 2 analyse incomplète : tous attendus ; au-delà, le script a planté
+          code=0
+          python outils/impact_api.py --demandes "$RUNNER_TEMP/demandes" || code=$?
+          [ "$code" -le 2 ] || exit "$code"
+      - name: Demandes
+        run: |
+          faire() { if [ "$ESSAI" = "true" ]; then echo "Essai, serait fait : $*"; else "$@"; fi; }
+          existantes() {  # « ETAT numéro » des demandes qui portent ce titre exact
+            TITRE="$1" gh issue list --state all --limit 200 --json number,title,state \
+              --jq '.[] | select(.title == env.TITRE) | "\(.state) \(.number)"'
+          }
+          for corps in "$RUNNER_TEMP"/demandes/build-*.md; do
+            [ -e "$corps" ] || continue
+            build=$(basename "$corps" .md); build=${build#build-}
+            titre="API du jeu : build $build touche Lyorune"
+            demandes=$(existantes "$titre")
+            if echo "$demandes" | grep -q '^CLOSED '; then
+              echo "« $titre » a déjà été fermée par l'auteur : rien n'est refait."
+            elif ouverte=$(echo "$demandes" | awk '$1 == "OPEN" { print $2; exit }') && [ -n "$ouverte" ]; then
+              faire gh issue edit "$ouverte" --body-file "$corps"
+            else
+              faire gh issue create --title "$titre" --body-file "$corps"
+            fi
+          done
+          ouverte=$(existantes "$RETARD" | awk '$1 == "OPEN" { print $2; exit }')
+          if [ -e "$RUNNER_TEMP/demandes/retard.md" ]; then
+            if [ -n "$ouverte" ]; then
+              faire gh issue edit "$ouverte" --body-file "$RUNNER_TEMP/demandes/retard.md"
+            else
+              faire gh issue create --title "$RETARD" --body-file "$RUNNER_TEMP/demandes/retard.md"
+            fi
+          elif [ -n "$ouverte" ]; then
+            faire gh issue close "$ouverte" --comment "Les sources suivent de nouveau WoW Forever : demande fermée par le circuit « Impact de l'API du jeu »."
+          fi

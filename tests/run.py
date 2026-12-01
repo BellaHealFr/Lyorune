@@ -15128,6 +15128,17 @@ _i(_n == 5, 'cinq elements touchent Lyorune (%d)' % _n)
 _i('PIÈGE Essai.lua:2' in _rap, 'appel avec select(...) signale')
 _i('C_Essai.Inconnue' not in _rap and '1 changement(s) sans effet' in _rap, 'nom absent de Lyorune ignore')
 _i(not _imp.multiple_last_argument('C_Essai.Couleur(classe)', 'Couleur'), 'appel simple sans piege')
+# textes des demandes GitHub (circuit impact-api.yml) : une par build touché, retard.md à part
+import tempfile
+with tempfile.TemporaryDirectory() as _dos:
+    _ecrits = _imp.write_requests(_dos, {71200: ('02/12/2026', 71139, _rap.split('\n'))}, ['depot EN RETARD'])
+    _txt = open(os.path.join(_dos, 'build-71200.md'), encoding='utf-8').read()
+    _ret = open(os.path.join(_dos, 'retard.md'), encoding='utf-8').read()
+    _i(_ecrits == ['build-71200.md', 'retard.md'], 'fichiers des demandes')
+    _i('Essai.lua:2' in _txt and '--depuis 71139' in _txt and '/lyorune diag' in _txt and chr(0x2014) not in _txt,
+       'texte de la demande par build')
+    _i('- depot EN RETARD' in _ret, 'texte de la demande de retard')
+    _i(_imp.write_requests(os.path.join(_dos, 'vide'), {}, []) == [], 'rien a signaler, aucune demande')
 # source injoignable : jamais « Lyorune n'est pas touché », code de sortie 2
 _sauve = (_imp.update, _imp.interface.fetch, sys.stdout)
 _imp.update = lambda source: (None, 'depot injoignable : analyse impossible pour cette source.')
