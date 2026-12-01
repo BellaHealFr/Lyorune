@@ -15139,17 +15139,42 @@ with tempfile.TemporaryDirectory() as _dos:
        'texte de la demande par build')
     _i('- depot EN RETARD' in _ret, 'texte de la demande de retard')
     _i(_imp.write_requests(os.path.join(_dos, 'vide'), {}, []) == [], 'rien a signaler, aucune demande')
-# source injoignable : jamais « Lyorune n'est pas touché », code de sortie 2
-_sauve = (_imp.update, _imp.interface.fetch, sys.stdout)
-_imp.update = lambda source: (None, 'depot injoignable : analyse impossible pour cette source.')
-_imp.interface.fetch = lambda *a, **k: None
-sys.stdout = io.StringIO()
-try:
-    _code_sortie = _imp.main([])
-    _sortie = sys.stdout.getvalue()
-finally:
-    _imp.update, _imp.interface.fetch, sys.stdout = _sauve
-_i(_code_sortie == 2 and 'INCOMPLÈTE' in _sortie and 'n\'est pas touché' not in _sortie, 'source injoignable')
+    _i(_imp.write_requests(os.path.join(_dos, 'inc'), {}, [], True) == ['incomplet.txt'], 'analyse incomplete marquee')
+# même fenêtre pour les deux sources : un build récent ailleurs reste comparé ici
+import datetime as _dt
+_maint = _dt.datetime(2026, 12, 4, tzinfo=_dt.timezone.utc)
+_hist = [(71037, 'a', _maint - _dt.timedelta(days=12)), (71139, 'b', _maint - _dt.timedelta(days=9))]
+_i(_imp.pairs(_hist, None, 7, _maint) == [], 'fenetre de 7 jours')
+_i(_imp.pairs(_hist, None, 7, _maint, {71139}) == [(_hist[0], _hist[1])], 'fenetre commune aux deux sources')
+# source injoignable : jamais « Lyorune n'est pas touché », code de sortie 2, pas de demande de retard
+def _main_essai(update, blizzard=None, hist=None):
+    sauve = (_imp.update, _imp.interface.fetch, _imp.builds, sys.stdout)
+    _imp.update = update
+    _imp.interface.fetch = lambda *a, **k: None if blizzard is None else 'x'
+    _imp.interface.blizzard_version, sauve_v = (lambda t: blizzard), _imp.interface.blizzard_version
+    _imp.builds = lambda repo: hist[repo]
+    sys.stdout = io.StringIO()
+    try:
+        with tempfile.TemporaryDirectory() as dos:
+            code = _imp.main(['--jours', '0', '--demandes', dos])
+            return code, sys.stdout.getvalue(), sorted(os.listdir(dos))
+    finally:
+        _imp.update, _imp.interface.fetch, _imp.builds, sys.stdout = sauve
+        _imp.interface.blizzard_version = sauve_v
+_code_sortie, _sortie, _fich = _main_essai(lambda s: (None, 'depot injoignable : analyse impossible.', False))
+_i(_code_sortie == 2 and 'INCOMPLÈTE' in _sortie and 'n\'est pas touché' not in _sortie
+   and _fich == ['incomplet.txt'], 'source injoignable')
+_code_sortie, _sortie, _fich = _main_essai(lambda s: (None, 'branche disparue.', s == 'ketho'))
+_i('retard.md' in _fich, 'source perdue : demande de retard')
+# retard mesuré depuis l'arrivée du build dans l'autre source, pas depuis le dernier build de la source
+_now = _dt.datetime.now(_dt.timezone.utc)
+_h = {'doc': [(71037, 'a', _now - _dt.timedelta(days=20)), (71200, 'b', _now - _dt.timedelta(days=1))],
+      'ketho': [(71037, 'c', _now - _dt.timedelta(days=20))]}
+_code_sortie, _sortie, _fich = _main_essai(lambda s: (s, None, False), '1.60.1.71200', _h)
+_i('retard.md' not in _fich and 'attente normale' in _sortie, 'build arrive hier ailleurs : pas de retard')
+_h['doc'][1] = (71200, 'b', _now - _dt.timedelta(days=20))
+_code_sortie, _sortie, _fich = _main_essai(lambda s: (s, None, False), '1.60.1.71200', _h)
+_i('retard.md' in _fich and 'EN RETARD' in _sortie, 'build present ailleurs depuis 20 jours : retard')
 print(('  OK    impact des builds (retrait, parametre, retour, valeur secrete, evenement, piege, injoignable)')
       if not impact_ko else ('  ERREUR impact des builds : ' + ', '.join(impact_ko)))
 found += impact_ko

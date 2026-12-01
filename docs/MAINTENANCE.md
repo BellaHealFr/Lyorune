@@ -52,6 +52,17 @@ n'est publié. Essai sans rien écrire : `python outils/interface.py --essai` (o
    `Frames.lua` et `Auras.lua`. Toute nouvelle fonction du jeu utilisée doit être ajoutée à `Z.requiredAPI`.
 4. Les événements inconnus du client sont ignorés automatiquement (`Z:On` et la liste `unitEvents`).
 
+## Quand le jeu change de build
+
+Un nouveau build peut changer l'API sans changer le numéro d'interface. Le circuit « Impact de l'API du jeu »
+(`.github/workflows/impact-api.yml`) lance chaque jour `outils/impact_api.py` et ouvre une demande par build qui touche
+Lyorune (élément, changement, fichier:ligne), ou une demande si une de ses sources ne suit plus le jeu. Rien sinon.
+
+1. `python outils/impact_api.py` (ou `--depuis 71037`, le dernier build essayé) : liste ce qui touche Lyorune.
+2. Corriger chaque ligne signalée, puis essayer en jeu : la documentation ne dit pas tout (valeurs secrètes en donjon,
+   boutons sécurisés).
+3. En jeu, `/lyorune diag`, puis `python outils/erreurs.py` pour relire les erreurs.
+
 ## Valeurs secrètes
 
 En combat, le client rend secrètes certaines valeurs (vie, auras, parfois les noms de sorts).

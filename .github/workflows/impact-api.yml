@@ -51,9 +51,12 @@ jobs:
       - name: Demandes
         run: |
           faire() { if [ "$ESSAI" = "true" ]; then echo "Essai, serait fait : $*"; else "$@"; fi; }
+          # une seule lecture, par recherche sur le titre (une liste des dernières demandes peut oublier une
+          # demande fermée ancienne, qui serait alors recréée) ; « ETAT numéro titre » par ligne
+          liste=$(gh issue list --state all --limit 500 --search 'in:title "API du jeu"' --json number,title,state \
+            --jq '.[] | "\(.state) \(.number) \(.title)"')
           existantes() {  # « ETAT numéro » des demandes qui portent ce titre exact
-            TITRE="$1" gh issue list --state all --limit 200 --json number,title,state \
-              --jq '.[] | select(.title == env.TITRE) | "\(.state) \(.number)"'
+            echo "$liste" | TITRE="$1" awk '{ t = $0; sub(/^[^ ]+ [^ ]+ /, "", t) } t == ENVIRON["TITRE"] { print $1, $2 }'
           }
           for corps in "$RUNNER_TEMP"/demandes/build-*.md; do
             [ -e "$corps" ] || continue
@@ -75,6 +78,8 @@ jobs:
             else
               faire gh issue create --title "$RETARD" --body-file "$RUNNER_TEMP/demandes/retard.md"
             fi
+          elif [ -n "$ouverte" ] && [ -e "$RUNNER_TEMP/demandes/incomplet.txt" ]; then
+            echo "Analyse incomplète (source injoignable ou build attendu) : la demande de retard reste ouverte."
           elif [ -n "$ouverte" ]; then
             faire gh issue close "$ouverte" --comment "Les sources suivent de nouveau WoW Forever : demande fermée par le circuit « Impact de l'API du jeu »."
           fi
