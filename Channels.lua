@@ -131,8 +131,11 @@ function Z:RefreshChannels()
 end
 
 -- Le jeu a remis ses canaux personnalisés un peu après l'entrée dans le monde : premier regard à ce moment
+-- (un seul délai : un second écran de chargement pendant l'attente n'en relance pas un autre)
+local settling = false
 Z:On("PLAYER_ENTERING_WORLD", function()
-	if ready then return end
+	if ready or settling then return end
+	settling = true
 	C_Timer.After(SETTLE, function()
 		ready = true
 		Z:RefreshChannels()
