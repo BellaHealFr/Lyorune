@@ -988,7 +988,7 @@ local function Probe(b)
 	if not ok or not box then return end
 	Z.boxWrap = type(box.SetFlowLayoutMaximumLineSize) == "function"
 	Call(box, "Hide")
-	b.rows = Z.AuraRows()
+	b.rows = b.isPet and Z.AuraRows(Z.PetSize()) or Z.AuraRows() -- un familier : à la taille de sa case (comme Style)
 end
 
 -- Construit ou reconstruit les conteneurs si le plan a changé ; en combat, attend la fin du combat.

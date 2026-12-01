@@ -14193,6 +14193,190 @@ step("audit lot 11 : bornes du placement et mesures de l'editeur sans calcul en 
   assert(ok, err)
 end)
 
+step("audit lot 12 : import des seuils de mana, rangees d'icones calculees une fois", function()
+  local db, rows, boxes = Z.db, Z.AuraRows, Z.StyleAuraBoxes
+  local old = { edge = db.manaEdge, healers = db.lowManaHealers, grid = db.gridSize, width = db.width, height = db.height, renew = db.buffRenew }
+  local function Same(a, b)
+    if type(a) ~= "table" or type(b) ~= "table" then return a == b end
+    for k, v in pairs(a) do if not Same(v, b[k]) then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
+  end
+  local ok, err = pcall(function()
+    -- B029 : un nombre choisi dans une liste (seuils de mana) passe l'export puis l'import ; hors de la liste, refusé
+    db.manaEdge, db.lowManaHealers = 30, 10
+    local code = Z:Export()
+    db.manaEdge, db.lowManaHealers = 0, 0
+    assert(Z:Import(code) and db.manaEdge == 30 and db.lowManaHealers == 10, "seuils de mana importes : " .. db.manaEdge .. " " .. db.lowManaHealers)
+    Z:Import("Lyorune2;manaEdge=n25;lowManaHealers=n-3;width=n90")
+    assert(db.manaEdge == 30 and db.lowManaHealers == 10, "seuil hors de la liste importe")
+    -- O034 : Z:Refresh calcule les rangées une fois pour toutes les cases de joueurs, identiques à un calcul neuf
+    local calls, flip = 0, false
+    Z.AuraRows = function(w, ...)
+      if not w then calls = calls + 1 end
+      return rows(w, ...)
+    end
+    local players = 0
+    for _, b in ipairs(Z.buttons) do if not b.isPet then players = players + 1 end end
+    assert(players >= 5, "cases de joueurs : " .. players)
+    local passRows, computed = Z.PassRows, 0
+    Z.PassRows = function(pass)
+      local before = pass.rows
+      local result = passRows(pass)
+      if result ~= before then computed = computed + 1 end
+      return result
+    end
+    local okPass, errPass = pcall(Z.Refresh, Z)
+    Z.PassRows = passRows
+    assert(okPass, errPass)
+    assert(computed == 1, "rangees calculees pour les cases : " .. computed)
+    local inRefresh = calls
+    calls = 0
+    local fresh, first = rows()
+    for _, b in ipairs(Z.buttons) do
+      if not b.isPet then
+        first = first or b.rows
+        assert(b.rows == first, "rangees partagees")
+      end
+    end
+    assert(Same(first, fresh), "rangees identiques a un calcul neuf")
+    -- (le reste de Z:Refresh en lit aussi : au plus ce que lisent les autres, jamais une fois par case)
+    Z.ForgetPlacementRanges() Z:RefreshPlacement() if Z.RefreshShapes then Z:RefreshShapes() end
+    assert(inRefresh <= calls + 1 and inRefresh < players, "calculs des rangees dans Z:Refresh : " .. inRefresh)
+    -- le premier conteneur dit si le jeu passe à la ligne : les cases suivantes prennent des rangées refaites
+    local wrapBefore = Z.boxWrap
+    -- (comme Probe : la réponse arrive pendant l'habillage de la première case)
+    Z.StyleAuraBoxes = function(b, ...)
+      if not flip and not b.isPet then flip = true Z.boxWrap = not Z.boxWrap end
+      return boxes(b, ...)
+    end
+    for _, b in ipairs(Z.buttons) do b.rows = nil end
+    local okWrap, errWrap = pcall(Z.Refresh, Z)
+    Z.StyleAuraBoxes = boxes
+    local flipped = rows() -- (Z.boxWrap encore basculé : les rangées que les cases suivantes doivent avoir)
+    Z.boxWrap = wrapBefore
+    assert(okWrap, errWrap)
+    local seen = {}
+    for _, b in ipairs(Z.buttons) do if not b.isPet then seen[b.rows] = true end end
+    local kinds = 0 for _ in pairs(seen) do kinds = kinds + 1 end
+    assert(kinds == 2, "rangees refaites apres la reponse du conteneur : " .. kinds)
+    local last
+    for _, b in ipairs(Z.buttons) do if not b.isPet then last = b end end
+    assert(Same(last.rows, flipped), "rangees refaites identiques a un calcul neuf")
+    -- mode test : une seule fois pour les 40 fausses cases
+    Z:TogglePreview(40)
+    calls = 0
+    Z:RefreshPreview()
+    assert(calls == 1, "calculs des rangees du mode test : " .. calls)
+    local cells = Z:PreviewCells(40)
+    for i = 2, 40 do assert(cells[i].rows == cells[1].rows, "rangees du mode test partagees") end
+    Z.AuraRows = rows
+    assert(Same(cells[1].rows, rows()), "rangees du mode test identiques")
+    Z:TogglePreview()
+    -- B030 : un nombre reçu suit le pas du réglage (une grille de 2,5 cases n'existe pas)
+    Z:Import("Lyorune2;gridSize=n7.4;width=n91")
+    assert(db.gridSize == 7 and db.width % 2 == 0, "valeurs hors du pas : " .. db.gridSize .. " " .. db.width)
+    Z:Import("Lyorune2;width=n999;height=n-5;buffRenew=n7")
+    assert(db.width == 180 and db.height == 24 and db.buffRenew == 0, "bornes puis pas : " .. db.width .. " " .. db.height .. " " .. db.buffRenew)
+  end)
+  Z.AuraRows = rows
+  Z.StyleAuraBoxes = boxes
+  if Z.previewActive then Z:TogglePreview() end
+  db.manaEdge, db.lowManaHealers, db.gridSize, db.width = old.edge, old.healers, old.grid, old.width
+  db.height, db.buffRenew = old.height, old.renew
+  if Z:CanUndoImport() then db.importBackup = nil end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("audit lot 13 : options glissees pour une fenetre, puis une autre fenetre a cote", function()
+  local UI = Z.UI
+  local ok, err = pcall(function()
+    if not (UI.main and UI.main:IsShown()) then Z:ToggleOptions() end
+    local o = UI.main
+    assert(o and o:IsShown(), "options ouvertes")
+    if LyoruneLog and LyoruneLog:IsShown() then LyoruneLog:Hide() LyoruneLog:Run("OnHide") end
+    if LyoruneBug and LyoruneBug:IsShown() then LyoruneBug:Hide() LyoruneBug:Run("OnHide") end
+    -- Écran de 1760 : le journal (660) ne tient ni à droite ni à gauche des options (1080), mais les deux tiennent :
+    -- les options glissent à gauche
+    local left, width = 142, 1080
+    UIParent.GetWidth = function() return 1760 end UIParent.GetHeight = function() return 1000 end
+    o.GetLeft = function() return left end o.GetRight = function() return left + width end o.GetTop = function() return 900 end
+    o:ClearAllPoints() o:SetPoint("CENTER")
+    Z:ShowLog()
+    assert(not UI.Away() and o:IsShown() and o._points and o._points.TOPLEFT, "options glissees pour le journal")
+    left = o._points.TOPLEFT[4]
+    -- Le rapport de bug (600) tient à droite des options glissées : il ferme le journal, les options restent glissées
+    Z:ShowBug()
+    LyoruneLog:Run("OnHide") -- le faux client ne lance pas OnHide tout seul
+    assert(o._points and o._points.TOPLEFT and not o._points.CENTER, "B032 : options remises en place sous le rapport de bug")
+    -- Fermeture du rapport : les options reviennent à leur place
+    LyoruneBug:Hide() LyoruneBug:Run("OnHide")
+    assert(o._points and o._points.CENTER, "B032 : options pas rendues apres le rapport de bug")
+    -- Relecture : options glissées pour le journal, puis déplacées par le joueur ; le rapport de bug les fait glisser
+    -- de nouveau. À sa fermeture, elles reviennent là où le joueur les avait mises, pas à leur place d'avant le journal
+    local getPoint = o.GetPoint
+    o.GetPoint = function(self) return unpack(self._point) end
+    left = 142
+    Z:ShowLog()
+    assert(o._points.TOPLEFT, "relecture : options glissees pour le journal")
+    o:ClearAllPoints() o:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 300, 900)
+    left = 300
+    Z:ShowBug()
+    LyoruneLog:Run("OnHide")
+    assert(o._points.TOPLEFT and o._points.TOPLEFT[4] ~= 300, "relecture : options pas glissees pour le rapport")
+    left = o._points.TOPLEFT[4]
+    LyoruneBug:Hide() LyoruneBug:Run("OnHide")
+    o.GetPoint = getPoint
+    assert(o._points.TOPLEFT and o._points.TOPLEFT[4] == 300, "relecture : options pas rendues a la place choisie par le joueur")
+  end)
+  UI.main.GetLeft, UI.main.GetRight, UI.main.GetTop, UIParent.GetWidth, UIParent.GetHeight = nil, nil, nil, nil, nil
+  for _, f in ipairs(UI.Windows()) do UI.Fit(f) end
+  assert(ok, err)
+end)
+
+step("audit lot 13 : bordure sans table neuve, choix de rangee habilles une fois", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast }
+  local button = UI.styles.button
+  local ok, err = pcall(function()
+    -- O036 : la couleur gardée par une bordure réutilise sa table ; l'angle arrondi créé ensuite prend la dernière
+    local border = UI.Border(UIParent, 1)
+    border:SetColor(0.1, 0.2, 0.3)
+    local kept = border.color
+    border:SetColor(0.4, 0.5, 0.6, 0.7)
+    assert(border.color == kept, "O036 : table neuve a chaque couleur")
+    assert(kept[1] == 0.4 and kept[3] == 0.6 and kept[4] == 0.7 and border[2]._color[4] == 0.7, "O036 : couleur gardee")
+    border:SetColor(1, 1, 1)
+    assert(kept[4] == 1 and border[1]._color[4] == 1, "O036 : opacite 1 par defaut")
+    border:SetRounded(true)
+    assert(border.round._color[1] == 1 and border.round._color[4] == 1, "O036 : angle arrondi a la derniere couleur")
+    -- O037 : un choix d'une rangée (bouton habillé deux fois) n'est repeint qu'une fois au changement de thème,
+    -- et son allure finale est la même
+    local value = "B"
+    local s = UI.Segmented(UIParent, "x", { { "A", "a" }, { "B", "b" }, { "C", "c" } }, function() return value end, function(v) value = v end)
+    local mine = {}
+    for _, b in ipairs(s.segments) do mine[b] = true end
+    local calls = 0
+    UI.styles.button = function(b, kit) if mine[b] then calls = calls + 1 end return button(b, kit) end
+    for _, theme in ipairs({ "CLASSIC", "MMO", "MODERN" }) do
+      Z.db.windowTheme, Z.db.highContrast = theme, false
+      calls = 0
+      UI.ApplySkin()
+      assert(calls == #s.segments, "O037 : " .. theme .. " : boutons habilles " .. calls .. " fois au lieu de " .. #s.segments)
+      local chosen, other = s.segments[2], s.segments[1]
+      assert(chosen.selected and not other.selected, "O037 : choix")
+      assert(chosen.pill:IsShown() == (theme == "MODERN") and not other.pill:IsShown(), "O037 : pastille " .. theme)
+      assert(other.restKey == nil and (theme == "MODERN" or chosen.restKey ~= nil), "O037 : plaque " .. theme)
+      assert(chosen.gameLook == (theme == "CLASSIC") and not other.gameLook, "O037 : bouton du jeu " .. theme)
+    end
+  end)
+  UI.styles.button = button
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  UI.ApplySkin()
+  assert(ok, err)
+end)
+
 step("C57 : pile sous le faux groupe en mode test, pas sur le Joueur 1", function()
   local ok, err = pcall(function()
     Z:TogglePreview(10)

@@ -175,11 +175,19 @@ end
 
 -- Habillage des éléments selon le thème : UI.Style(élément, "button" | "check" | "heading" | "divider").
 -- Chaque famille construit ses textures à la première utilisation, puis seulement les montre ou les cache.
-local styled = {}
+local styled, styledAt = {}, {} -- { élément, famille } dans l'ordre de création ; élément -> sa place
 UI.styles = {}
 
+-- Un élément habillé une seconde fois (un bouton devenu choix d'une rangée) garde sa place et prend la nouvelle
+-- famille, qui comprend l'ancienne : il n'est repeint qu'une fois au changement de thème.
 function UI.Style(widget, kind)
-	styled[#styled + 1] = { widget, kind }
+	local at = styledAt[widget]
+	if at then
+		styled[at][2] = kind
+	else
+		styled[#styled + 1] = { widget, kind }
+		styledAt[widget] = #styled
+	end
 	UI.styles[kind](widget, UI.Kit())
 	return widget
 end
@@ -300,10 +308,13 @@ function UI.Inset(borderSize, rounded)
 end
 
 -- Bordure de « size » pixels autour de parent, décalée de « outset » vers l'extérieur
+-- Appelée à chaque icône d'affaiblissement montrée (combat) : la couleur gardée réutilise sa table, sans en créer
 local function BorderSetColor(self, r, g, b, a)
-	for i = 1, 4 do self[i]:SetVertexColor(r, g, b, a or 1) end
-	if self.round then self.round:SetVertexColor(r, g, b, a or 1) end
-	self.color = { r, g, b, a or 1 }
+	a = a or 1
+	for i = 1, 4 do self[i]:SetVertexColor(r, g, b, a) end
+	if self.round then self.round:SetVertexColor(r, g, b, a) end
+	local c = self.color
+	if c then c[1], c[2], c[3], c[4] = r, g, b, a else self.color = { r, g, b, a } end
 end
 
 -- Trait d'au moins « size » vrais pixels : à une échelle d'interface non entière, un trait de 1 posé entre deux
@@ -1611,6 +1622,12 @@ function UI.PlaceBeside(w)
 		return Center(w, left, right, top)
 	end
 	if not main:IsShown() then return end
+	-- Options déjà glissées pour une autre fenêtre (qui va se fermer) : elles restent où elles sont pour la nouvelle,
+	-- et reviennent à sa fermeture. Sinon la fermeture de l'ancienne les remettait en place sous la nouvelle.
+	-- Déplacées par le joueur depuis : leur place d'origine est oubliée, celle qu'il a choisie compte.
+	if slid then
+		if math.abs(left - slid.left) < 1 then slid.w = w else slid = nil end
+	end
 	local width = w:GetWidth() * w:GetEffectiveScale() / UIParent:GetEffectiveScale()
 	w:ClearAllPoints()
 	if screen - right >= width + GAP then
@@ -1619,7 +1636,7 @@ function UI.PlaceBeside(w)
 		w:SetPoint("TOPRIGHT", main, "TOPLEFT", -GAP, 0)
 	elseif screen >= right - left + GAP + width then
 		local x, k = math.floor((screen - (right - left) - GAP - width) / 2), main:GetEffectiveScale() / UIParent:GetEffectiveScale()
-		slid = slid or { w = w, point = { main:GetPoint(1) } }
+		slid = slid or { point = { main:GetPoint(1) } }
 		slid.w, slid.left = w, x
 		main:ClearAllPoints()
 		main:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / k, top / k)
