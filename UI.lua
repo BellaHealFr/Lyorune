@@ -175,11 +175,19 @@ end
 
 -- Habillage des éléments selon le thème : UI.Style(élément, "button" | "check" | "heading" | "divider").
 -- Chaque famille construit ses textures à la première utilisation, puis seulement les montre ou les cache.
-local styled = {}
+local styled, styledAt = {}, {} -- { élément, famille } dans l'ordre de création ; élément -> sa place
 UI.styles = {}
 
+-- Un élément habillé une seconde fois (un bouton devenu choix d'une rangée) garde sa place et prend la nouvelle
+-- famille, qui comprend l'ancienne : il n'est repeint qu'une fois au changement de thème.
 function UI.Style(widget, kind)
-	styled[#styled + 1] = { widget, kind }
+	local at = styledAt[widget]
+	if at then
+		styled[at][2] = kind
+	else
+		styled[#styled + 1] = { widget, kind }
+		styledAt[widget] = #styled
+	end
 	UI.styles[kind](widget, UI.Kit())
 	return widget
 end
