@@ -1407,8 +1407,33 @@ une petite infobulle du jeu dit ce que l'aura fait au joueur. Allumée par défa
 
 ## Étapes 40 à 46 : futures améliorations de l'addon
 
-Décision de l'auteur (1er décembre 2026). Une étape par session, dans cet ordre. La refonte des pages de
-publication (CurseForge, Wago, WoWInterface) est suivie à part.
+Décision de l'auteur (1er décembre 2026). Une étape par session. La refonte des pages de publication (CurseForge,
+Wago, WoWInterface) est suivie à part.
+
+**Ordre de priorité** (décision de l'auteur, 1er décembre 2026 ; remplace l'ordre 40 à 46). On suit cette liste,
+pas les numéros d'étape :
+
+Priorité haute (utile tout de suite, peu de travail) :
+1. Étape 40 : montrer où cliquer, une phrase sur une carte existante de la visite.
+2. Étape 45 : dire au joueur où masquer les cadres de groupe et de raid du jeu (texte seul).
+3. Étape 44 : essai en jeu du clic-soin sur un PNJ amical par la case de la cible.
+4. Étape 46 : texte de vie « Vie et total » (vérifier l'écriture de la vie secrète en combat).
+5. Étape 46 : soins sur la durée des autres soigneurs sur la case (filtre à vérifier avec l'auteur avant tout code).
+
+Priorité moyenne (vrai gain, plus de travail) :
+6. Étape 41 : trois préréglages (Sobre, Standard, Complet).
+7. Étape 42 : « en raid seulement » et retour à la ligne des grands raids.
+8. Étape 46 : Bénédictions supérieures par classe (entente entre paladins, relecture high).
+9. Étape 46 : Esprit divin pour tout le monde.
+
+Priorité basse (apparence ou faisabilité incertaine) :
+10. Étape 43 : thème « Forever ».
+11. Étape 45 : placement des cadres par le mode Édition du jeu.
+12. Étape 45 : coût du sort sur la barre de mana (mana secrète, courbe seulement).
+13. Étape 35 : échange de builds avec vote (reportée par l'auteur).
+
+Hors liste : les défauts laissés par l'audit (sans effet en jeu, `_audit/JOURNAL.md`), repris seulement sur
+signalement d'un joueur.
 
 ### Étape 40 : prêt à soigner dès la première connexion (déjà fait)
 - [x] Vérifié le 1er décembre 2026 : déjà fait. Prêtre, druide, paladin, chaman (et mage pour la dissipation) ont
