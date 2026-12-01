@@ -3784,9 +3784,10 @@ local function BuildFoot()
 	undo:Hide()
 	window.undo = undo
 
+	-- Le bas est déjà revu par AfterChange, juste avant (crochet de Build) : sans copie, « Annuler » est caché, et
+	-- une copie toute neuve est égale aux réglages. Le comparer encore ici reprenait tous les réglages pour rien.
 	window:HookScript("OnShow", function()
 		if not opened then opened = TakeCopy() end
-		UpdateFoot()
 	end)
 	-- Fermée par le joueur : la copie est lâchée. Effacée par une fenêtre secondaire ou par la visite : gardée.
 	window:HookScript("OnHide", function()
@@ -3869,12 +3870,12 @@ local function Build()
 	window:HookScript("OnShow", function()
 		if not UI.Calm() then window.breath:Play() end
 		AfterChange() -- réglages changés pendant que la fenêtre était fermée (commande, assistant, profil)
+		if Z.QueueBuffPanel then Z:QueueBuffPanel() end -- l'exemple des buffs manquants vient
 	end)
 	window:HookScript("OnHide", function()
 		window.breath:Stop()
 		if Z.QueueBuffPanel then Z:QueueBuffPanel() end -- l'exemple des buffs manquants s'en va
 	end)
-	window:HookScript("OnShow", function() if Z.QueueBuffPanel then Z:QueueBuffPanel() end end)
 
 	-- Bas de la fenêtre : un trait sur toute la largeur, puis l'inscription runique au milieu (Runes.lua)
 	window.foot = UI.Paint(UI.Tex(window, "ARTWORK"), "line")

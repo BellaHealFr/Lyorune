@@ -14948,6 +14948,64 @@ step("audit lot 14a : bas des options compare une fois par clic change, depart d
   assert(ok, err)
 end)
 
+step("audit lot 14b : ligne Entre joueurs, commandes et bas des options", function()
+  local after, savedSync, savedLock, savedActive = C_Timer.After, Z.db.syncEnabled, Z.db.lockMode, Z.db.activeProfile
+  local ok, err = pcall(function()
+    -- B034 : « Synchronisation entre joueurs » rétablie par sa rune d'or (sans clic) : la ligne suit
+    Z:ToggleOptions("Profils et partage")
+    local page
+    for _, chapter in ipairs(Z:OptionsTabs()) do
+      if chapter.name == "Profils et partage" then page = chapter.page end
+    end
+    local master, who = page.content.settings.syncEnabled, nil
+    for _, part in ipairs(page.parts) do
+      local text = part.widget.text and part.widget.text.GetText and part.widget.text:GetText()
+      if part.item and part.item[1] == "custom" and type(text) == "string"
+        and (text:find("Synchronisation", 1, true) or text:find("groupe", 1, true)) then who = part.widget end
+    end
+    assert(master and who, "ligne Entre joueurs introuvable")
+    Z.db.syncEnabled = true master:Update()
+    master:Run("OnClick", "LeftButton")
+    assert(Z.db.syncEnabled == false and who.text:GetText() == Z.L["Synchronisation coupée."], "clic : ligne pas suivie")
+    master.changed:Run("OnClick")
+    assert(Z.db.syncEnabled == true and who.text:GetText() ~= Z.L["Synchronisation coupée."], "B034 : rune d'or, ligne figée")
+    -- B035 : /lyorune verrou, options ouvertes : « Annuler mes changements » paraît, puis s'en va au retour
+    local w = Z:OptionsWindow()
+    Z:ToggleOptions() w:Run("OnHide") -- fermée : la copie d'ouverture est lâchée
+    Z:ToggleOptions("Disposition")
+    assert(w:IsShown() and not w.undo:IsShown(), "Annuler montre avant la commande")
+    SlashCmdList.LYORUNE("verrou")
+    assert(w.undo:IsShown(), "B035 : options pas suivies apres /lyorune verrou")
+    SlashCmdList.LYORUNE("verrou")
+    assert(not w.undo:IsShown(), "B035 : retour de /lyorune verrou")
+    -- O040 : à l'ouverture, le bas des options n'est comparé qu'une fois
+    Z:ToggleOptions()
+    local setShown, calls = w.undo.SetShown, 0
+    w.undo.SetShown = function(self, ...) calls = calls + 1 return setShown(self, ...) end
+    Z:ToggleOptions()
+    w.undo.SetShown = setShown
+    assert(w:IsShown() and calls == 1, "O040 : bas des options compare " .. calls .. " fois a l'ouverture")
+    -- B036 : deux enregistrements de suite sous le même nom : seul le dernier délai ferme la case
+    local queued = {}
+    C_Timer.After = function(delay, f) if delay == 2.5 then queued[#queued + 1] = f else f() end end
+    w.save:Run("OnClick", "LeftButton")
+    local box = w.saveBox
+    box.edit:SetText("Essai 14b") box.edit:Run("OnEnterPressed")
+    box.edit:SetText("Essai 14b") box.edit:Run("OnEnterPressed")
+    assert(#queued == 2 and box:IsShown(), "deux enregistrements")
+    queued[1]()
+    assert(box:IsShown(), "B036 : case fermee par le premier delai")
+    queued[2]()
+    assert(not box:IsShown(), "case pas fermee par le dernier delai")
+  end)
+  C_Timer.After = after
+  Z:DeleteProfile("Essai 14b")
+  Z.db.syncEnabled, Z.db.lockMode, Z.db.activeProfile = savedSync, savedLock, savedActive
+  Z:Refresh()
+  if Z:OptionsWindow():IsShown() then Z:ToggleOptions() end
+  assert(ok, err)
+end)
+
 step("C57 : pile sous le faux groupe en mode test, pas sur le Joueur 1", function()
   local ok, err = pcall(function()
     Z:TogglePreview(10)
