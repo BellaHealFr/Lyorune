@@ -332,14 +332,20 @@ def multiple_last_argument(line, name):
     return last == '...' or bool(re.search(r'[\w\]\)]\s*\(.*\)$', last))
 
 
+_WORDS = [None, set()]
+
+
 def struct_types(elements, code):
     """Structures que Lyorune reçoit : types des retours et contenus des fonctions et événements employés, puis les
     structures qu'elles contiennent. Sert à ne pas signaler un champ d'une table que Lyorune ne lit jamais."""
-    words = set()
-    for lines in code.values():
-        for line in lines:
-            words.update(re.findall(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*', line))
-            words.update(re.findall(r':([A-Za-z_]\w*)\s*\(', line))
+    if _WORDS[0] is not code:  # mots du code de Lyorune, calculés une fois pour tout le lancement
+        words = set()
+        for lines in code.values():
+            for line in lines:
+                words.update(re.findall(r'[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*', line))
+                words.update(re.findall(r':([A-Za-z_]\w*)\s*\(', line))
+        _WORDS[:] = [code, words]
+    words = _WORDS[1]
     types = set()
     for key, (genre, d) in elements.items():
         if genre in ('fonction', 'événement', 'méthode'):
@@ -370,21 +376,29 @@ def git(repo, *args, data=None):
 
 
 def update(source):
-    """Clone partiel (sans contenu de fichier) au premier lancement, puis mise à jour. Renvoie (dossier, alerte)."""
+    """Clone partiel (sans contenu de fichier) au premier lancement, puis mise à jour. Renvoie (dossier, alerte,
+    perdue) : perdue si GitHub répond que le dépôt ou la branche n'existe plus (pas une simple panne de réseau)."""
     name, url, _ = SOURCES[source]
     repo = os.path.join(CACHE, name + '.git')
     try:
         if not os.path.isdir(repo):
             os.makedirs(CACHE, exist_ok=True)
-            subprocess.run(['git', 'clone', '-q', '--bare', '--filter=blob:none', '--single-branch', '--branch',
-                            BRANCH, url, repo], capture_output=True, timeout=600, check=True)
+            result = subprocess.run(['git', 'clone', '-q', '--bare', '--filter=blob:none', '--single-branch',
+                                     '--branch', BRANCH, url, repo], capture_output=True, timeout=600)
+            if result.returncode:
+                raise RuntimeError(result.stderr.decode('utf-8', 'replace').strip() or 'git a échoué')
         else:
             git(repo, 'fetch', '-q', 'origin', '+refs/heads/%s:refs/heads/%s' % (BRANCH, BRANCH))
-        return repo, None
+        return repo, None, False
     except (subprocess.SubprocessError, RuntimeError, OSError) as error:
+        text = str(error)
+        lost = isinstance(error, RuntimeError) and bool(re.search(r'not found|couldn\'t find remote ref', text, re.I))
+        if lost:
+            return None, ('%s : GitHub répond que le dépôt ou la branche %s n\'existe plus (%s). Analyse impossible '
+                          'pour cette source.' % (name, BRANCH, text.splitlines()[-1][:120])), True
         if os.path.isdir(repo):
-            return repo, '%s injoignable (%s) : copie locale non mise à jour.' % (name, str(error).splitlines()[-1][:120])
-        return None, '%s injoignable : analyse impossible pour cette source.' % name
+            return repo, '%s injoignable (%s) : copie locale non mise à jour.' % (name, text.splitlines()[-1][:120]), False
+        return None, '%s injoignable : analyse impossible pour cette source.' % name, False
 
 
 def builds(repo):
@@ -422,31 +436,9 @@ def prefetch(repo, old, new, paths):
     git(repo, 'diff', '--numstat', old, new, '--', *paths)
 
 
-def doc_pair(repo, old, new):
-    """Éléments avant et après, pour les seuls fichiers de documentation changés. Renvoie (avant, après, nb)."""
-    changed = [p for p in git(repo, 'diff', '--name-only', old, new, '--', DOCS).decode('utf-8').splitlines() if p]
-    if not changed:
-        return {}, {}, 0
-    prefetch(repo, old, new, changed)
-    blobs = read_blobs(repo, ['%s:%s' % (c, p) for c in (old, new) for p in changed])
-    before, after = {}, {}
-    for p in changed:
-        before.update(doc_elements(blobs['%s:%s' % (old, p)]))
-        after.update(doc_elements(blobs['%s:%s' % (new, p)]))
-    return before, after, len(changed)
-
-
-def doc_all(repo, commit):
-    paths = [p for p in git(repo, 'ls-tree', '--name-only', commit, DOCS + '/').decode('utf-8').splitlines() if p]
-    prefetch(repo, EMPTY_TREE, commit, [DOCS])
-    elements = {}
-    for text in read_blobs(repo, ['%s:%s' % (commit, p) for p in paths]).values():
-        elements.update(doc_elements(text))
-    return elements
-
-
-def ketho_pair(repo, old, new):
-    paths = ['Resources/%s.lua' % n for n in KETHO_FILES]
+def read_pair(repo, old, new, paths, parse):
+    """Éléments avant et après, pour les seuls fichiers changés parmi paths ; parse(texte, chemin) lit un fichier.
+    Renvoie (avant, après, nb)."""
     changed = [p for p in git(repo, 'diff', '--name-only', old, new, '--', *paths).decode('utf-8').splitlines() if p]
     if not changed:
         return {}, {}, 0
@@ -454,16 +446,37 @@ def ketho_pair(repo, old, new):
     blobs = read_blobs(repo, ['%s:%s' % (c, p) for c in (old, new) for p in changed])
     before, after = {}, {}
     for p in changed:
-        name = p.split('/')[-1][:-4]
-        before.update(ketho_elements(name, blobs['%s:%s' % (old, p)]))
-        after.update(ketho_elements(name, blobs['%s:%s' % (new, p)]))
+        before.update(parse(blobs['%s:%s' % (old, p)], p))
+        after.update(parse(blobs['%s:%s' % (new, p)], p))
     return before, after, len(changed)
+
+
+PAIR = {  # source -> (chemins lus, lecture d'un fichier)
+    'doc': ([DOCS], lambda text, path: doc_elements(text)),
+    'ketho': (['Resources/%s.lua' % n for n in KETHO_FILES],
+              lambda text, path: ketho_elements(path.split('/')[-1][:-4], text)),
+}
+
+DOC_ALL = {}  # commit -> documentation entière (deux comparaisons qui se suivent partagent un build)
+
+
+def doc_all(repo, commit):
+    if commit not in DOC_ALL:
+        paths = [p for p in git(repo, 'ls-tree', '--name-only', commit, DOCS + '/').decode('utf-8').splitlines() if p]
+        prefetch(repo, EMPTY_TREE, commit, [DOCS])
+        elements = {}
+        for text in read_blobs(repo, ['%s:%s' % (commit, p) for p in paths]).values():
+            elements.update(doc_elements(text))
+        DOC_ALL[commit] = elements
+    return DOC_ALL[commit]
 
 
 # ---------------------------------------------------------------- rapport
 
-def pairs(history, since, days, now):
-    """Comparaisons à faire : [(ancien, nouveau)] parmi [(build, commit, date)]."""
+def pairs(history, since, days, now, recent=None):
+    """Comparaisons à faire : [(ancien, nouveau)] parmi [(build, commit, date)]. recent : builds récents d'après
+    toutes les sources (une source publie parfois un build des jours après l'autre : la fenêtre doit être la même,
+    sinon la demande d'un build perdrait les lignes de la source sortie de la fenêtre)."""
     if not history:
         return []
     if since is not None:
@@ -472,7 +485,8 @@ def pairs(history, since, days, now):
             return [(None, history[-1])]
         return [(base[-1], history[-1])] if base[-1] != history[-1] else []
     limit = now - datetime.timedelta(days=days)
-    return [(history[i - 1], history[i]) for i in range(1, len(history)) if history[i][2] >= limit]
+    return [(history[i - 1], history[i]) for i in range(1, len(history))
+            if history[i][2] >= limit or (recent is not None and history[i][0] in recent)]
 
 
 def report_pair(title, changes, added, count, code, elements_for_struct, show_all, out):
@@ -526,9 +540,10 @@ La documentation ne dit pas tout : un comportement qui change en jeu (valeur sec
 ne se voit qu'à l'essai en jeu.'''
 
 
-def write_requests(folder, per_build, late):
+def write_requests(folder, per_build, late, incomplete=False):
     """Textes des demandes GitHub : build-NNNNN.md par build qui touche Lyorune, retard.md si une source est en
-    retard. per_build = {build: (date, précédent, [lignes])}. Renvoie les noms des fichiers écrits."""
+    retard, incomplet.txt si l'analyse est incomplète. per_build = {build: (date, précédent, [lignes])}.
+    Renvoie les noms des fichiers écrits."""
     os.makedirs(folder, exist_ok=True)
     written = []
     for build, (date, old, lines) in sorted(per_build.items()):
@@ -544,6 +559,10 @@ def write_requests(folder, per_build, late):
                     'analyse à la main). Cette demande se ferme toute seule quand la source a rattrapé son retard.\n'
                     % '\n'.join('- ' + w for w in late))
         written.append('retard.md')
+    if incomplete:  # le circuit ne ferme pas la demande de retard sur une analyse incomplète
+        with open(os.path.join(folder, 'incomplet.txt'), 'w', encoding='utf-8', newline='\n') as f:
+            f.write('analyse incomplète\n')
+        written.append('incomplet.txt')
     return written
 
 
@@ -570,11 +589,14 @@ def main(argv=None):
     if blizzard is None:
         warnings.append('Blizzard injoignable : impossible de savoir si les dépôts suivent le dernier build.')
 
+    readable = []  # (source, dossier, [(build, commit, date)])
     for source in ('doc', 'ketho'):
-        name, _, late_days = SOURCES[source]
-        repo, alert = update(source)
+        name = SOURCES[source][0]
+        repo, alert, lost = update(source)
         if alert:
             warnings.append(alert)
+            if lost:  # source perdue : demande de retard, une panne de réseau d'un jour n'en fait pas
+                late.append(alert)
         if not repo:
             out.append('%s : injoignable' % name)
             continue
@@ -587,18 +609,29 @@ def main(argv=None):
             warnings.append('%s : aucun build trouvé sur la branche %s.' % (name, BRANCH))
             late.append(warnings[-1])
             continue
+        readable.append((source, repo, history))
+    limit = now - datetime.timedelta(days=args.jours)
+    recent = {b for _, _, h in readable for b, _, d in h if d >= limit}
+    # date où un build plus récent que le dernier d'une source est apparu ailleurs : sert à mesurer un retard
+    # depuis l'arrivée du build, pas depuis le dernier build de la source (écart normal de plusieurs jours)
+    known = sorted(e[2] for _, _, h in readable for e in h if blizzard and e[0] >= blizzard)
+
+    for source, repo, history in readable:
+        name, _, late_days = SOURCES[source]
         last = history[-1]
         out.append('%s : dernier build %s' % (name, label(last)))
         if blizzard and blizzard > last[0]:
-            age = (now - last[2]).days
+            age = (now - (known[0] if known else last[2])).days
             if age > late_days:
-                warnings.append('%s EN RETARD : Blizzard annonce %d, le dépôt s\'arrête à %d depuis %d jours. '
-                                'Ce build n\'est pas analysé.' % (name, blizzard, last[0], age))
+                warnings.append('%s EN RETARD : Blizzard annonce %d, le dépôt s\'arrête à %d ; %s. '
+                                'Ce build n\'est pas analysé.' % (name, blizzard, last[0], (
+                                    'l\'autre source l\'a depuis %d jours' % age if known else
+                                    'rien de publié depuis %d jours' % age)))
                 late.append(warnings[-1])
             else:
                 warnings.append('%s ne connaît pas encore le build %d (attente normale jusqu\'à %d jours) : '
                                 'à relancer plus tard.' % (name, blizzard, late_days))
-        todo = pairs(history, args.depuis, args.jours, now)
+        todo = pairs(history, args.depuis, args.jours, now, recent)
         if args.depuis is not None and todo and todo[0][0] is None:
             warnings.append('%s : aucun build connu avant %d, comparaison impossible.' % (name, args.depuis))
             continue
@@ -611,17 +644,11 @@ def main(argv=None):
         for old, new in todo:
             title = '%s : build %s comparé à %d' % (name, label(new), old[0])
             try:
+                before, after, count = read_pair(repo, old[1], new[1], *PAIR[source])
                 if source == 'doc':
-                    before, after, count = doc_pair(repo, old[1], new[1])
-                    cache = {}
-
-                    def all_elements(old=old, new=new, cache=cache):
-                        if not cache:  # champs de structure : documentation entière des deux builds
-                            cache.update(doc_all(repo, old[1]))
-                            cache.update(doc_all(repo, new[1]))
-                        return cache
+                    def all_elements(repo=repo, old=old, new=new):  # champs : documentation entière des deux builds
+                        return {**doc_all(repo, old[1]), **doc_all(repo, new[1])}
                 else:
-                    before, after, count = ketho_pair(repo, old[1], new[1])
                     all_elements = dict
                 changes, added = compare(before, after)
                 if source == 'ketho':  # les listes de Ketho ne disent que présent ou absent : seuls les retraits comptent
@@ -638,7 +665,7 @@ def main(argv=None):
 
     print('\n'.join(out))
     if args.demandes:
-        written = write_requests(args.demandes, per_build, late)
+        written = write_requests(args.demandes, per_build, late, bool(warnings))
         print('\nDemandes GitHub préparées : %s' % (', '.join(written) or 'aucune'))
     if warnings:
         print('\nATTENTION :')
