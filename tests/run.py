@@ -15421,7 +15421,7 @@ for f in files:
             revue.append('titre de fenetre sans traduction dans %s, ligne %d' % (f, n))
 # Audit lot 16 : une clé de traduction écrite deux fois (la seconde remplace la première sans rien dire)
 vues = set()
-for cle in re.findall(r'\[\s*"((?:[^"\\]|\\.)*)"\s*\]\s*=', read(os.path.join(addon, 'Locales', 'enUS.lua'))):
+for cle in re.findall(r'\[\s*"((?:[^"\\]|\\.)*)"\s*\]\s*=', sans_commentaires(read(os.path.join(addon, 'Locales', 'enUS.lua')))):
     if cle in vues:
         revue.append('cle de traduction en double : %s' % cle[:60])
     vues.add(cle)
