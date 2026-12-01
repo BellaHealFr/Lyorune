@@ -1435,11 +1435,12 @@ Priorité basse (apparence ou faisabilité incertaine) :
 Hors liste : les défauts laissés par l'audit (sans effet en jeu, `_audit/JOURNAL.md`), repris seulement sur
 signalement d'un joueur.
 
-### Étape 40 : prêt à soigner dès la première connexion (déjà fait)
+### Étape 40 : prêt à soigner dès la première connexion (faite)
 - [x] Vérifié le 1er décembre 2026 : déjà fait. Prêtre, druide, paladin, chaman (et mage pour la dissipation) ont
   leurs soins sur les clics dès le premier lancement (`Z.clickDefaults`, Data.lua), au rang le plus haut qui suit les
   nouveaux rangs, avec tutoriel d'une minute.
-- [ ] Reste : sur une carte existante de la visite, montrer où cliquer (une phrase, pas de carte en plus).
+- [x] Fait : la carte « Soigner d'un clic » dit de cliquer n'importe où sur une case, comme celle qu'elle
+  encadre, icônes comprises (une phrase, pas de carte en plus).
 
 ### Étape 41 : trois préréglages
 - [ ] Sobre, Standard, Complet en haut des options : de simples jeux de valeurs appliqués sur `Z.defaults`, aucun

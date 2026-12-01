@@ -116,7 +116,7 @@ Hover a frame out of combat: the tooltip shows the player, then the list of your
 
 ## 3. Healing with one click
 
-Click a frame: the spell is cast on that player, without targeting them.
+Click anywhere on a frame, name, health, mana and icons included: the spell is cast on that player, without targeting them. The guided tour shows you one, framed, on its "Heal with one click" card.
 
 **Targeting a player**: Alt + left click on their cell; Alt + right click opens their menu. Both clicks are set at first (and added on update if they were free, in Lyorune and in the game's click casting) and change like any other: "Target" and "Player menu" are at the top of the spell window, for any click or hover key. To target yourself or a group member without the mouse, the game already has its own key bindings: Esc, Options, Keybindings, Targeting section ("Target Self", then each party member).
 

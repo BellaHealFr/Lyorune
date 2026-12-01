@@ -115,7 +115,7 @@ Survolez une case hors combat : l'infobulle montre le joueur, puis la liste de v
 
 ## 3. Soigner d'un clic
 
-Cliquez sur une case : le sort part sur ce joueur, sans le cibler.
+Cliquez n'importe où sur une case, nom, vie, mana et icônes compris : le sort part sur ce joueur, sans le cibler. La visite guidée vous en montre une, encadrée, sur sa carte « Soigner d'un clic ».
 
 **Cibler un joueur** : Alt + clic gauche sur sa case ; Alt + clic droit ouvre son menu. Ces deux clics sont posés au départ (et ajoutés à la mise à jour s'ils étaient libres, chez Lyorune comme dans le clic pour lancer du jeu) et se changent comme les autres : « Cibler » et « Menu du joueur » sont en haut de la fenêtre de choix du sort, pour n'importe quel clic ou touche au survol. Pour vous cibler vous-même ou cibler un membre du groupe sans la souris, le jeu a déjà ses raccourcis : Échap, Options, Raccourcis, rubrique Ciblage (« Cibler soi-même », puis chaque membre du groupe).
 
