@@ -14927,6 +14927,21 @@ step("audit lot 14a : chaque reglage qui a une aide la montre en bulle", functio
   assert(seen > 100, "reglages avec aide trouves : " .. seen)
 end)
 
+step("audit lot 14a : bas des options compare une fois par clic change", function()
+  local ok, err = pcall(function()
+    -- O038 : liste des clics visible, Z.RefreshClicks ne compare plus deux fois tous les réglages
+    Z:ToggleOptions("Sorts et raccourcis")
+    local undo = Z:OptionsWindow().undo
+    local setShown, calls = undo.SetShown, 0
+    undo.SetShown = function(self, ...) calls = calls + 1 return setShown(self, ...) end
+    Z.RefreshClicks()
+    undo.SetShown = setShown
+    assert(calls == 1, "O038 : bas des options compare " .. calls .. " fois")
+  end)
+  Z:ToggleOptions()
+  assert(ok, err)
+end)
+
 step("C57 : pile sous le faux groupe en mode test, pas sur le Joueur 1", function()
   local ok, err = pcall(function()
     Z:TogglePreview(10)

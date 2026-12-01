@@ -1359,8 +1359,8 @@ function RefreshClicks()
 end
 -- Appelé aussi par ApplyClicks : la liste suit les changements faits ailleurs (macros, partage), si elle est visible
 Z.RefreshClicks = function()
-	if clickList and clickList:IsVisible() then RefreshClicks() end
-	if UpdateFoot then UpdateFoot() end
+	if clickList and clickList:IsVisible() then RefreshClicks() -- « Annuler mes changements » suit aussi
+	elseif UpdateFoot then UpdateFoot() end
 end
 
 -- Prend une macro de Lyorune « en main », pour la déposer dans une barre de sorts
