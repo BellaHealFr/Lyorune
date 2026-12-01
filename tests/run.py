@@ -14903,6 +14903,30 @@ step("audit lot 13 : bordure sans table neuve, choix de rangee habilles une fois
   assert(ok, err)
 end)
 
+step("audit lot 14a : chaque reglage qui a une aide la montre en bulle", function()
+  -- B033 : l'aide d'un nombre (step, 4e place) n'était jamais montrée, celle de deux choix côte à côte (seg) était à la
+  -- 4e place au lieu de la 5e : ni bulle ni recherche
+  Z:OptionLabels()
+  local AT = { check = 4, step = 4, seg = 5, cycle = 5 }
+  local seen = 0
+  for _, chapter in ipairs(Z:OptionsTabs()) do
+    for _, part in ipairs(chapter.page.parts) do
+      local item = part.item
+      local at = item and AT[item[1]]
+      if at then
+        if item[1] == "seg" then assert(item[4] == nil, "B033 : aide de " .. item[2] .. " a la 4e place") end
+        if type(item[at]) == "string" then
+          local widget = part.widget
+          local target = widget.button or widget
+          assert(target.tip == Z.L[item[at]], "B033 : pas de bulle pour " .. item[2])
+          seen = seen + 1
+        end
+      end
+    end
+  end
+  assert(seen > 100, "reglages avec aide trouves : " .. seen)
+end)
+
 step("C57 : pile sous le faux groupe en mode test, pas sur le Joueur 1", function()
   local ok, err = pcall(function()
     Z:TogglePreview(10)
