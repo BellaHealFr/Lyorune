@@ -112,6 +112,14 @@ local function InGroup(sender)
 	return GroupKeys()[Key(sender)] ~= nil
 end
 
+
+-- Ma clé : mon nom et mon royaume ne changent pas pendant la session, elle est gardée une fois connue
+local myKey
+local function MyKey()
+	myKey = myKey or Key(UnitName("player"))
+	return myKey
+end
+
 -- Débit : un expéditeur qui envoie trop de messages est ignoré un moment. La table ne grossit pas sans fin.
 local function Flooding(sender, now)
 	local t = traffic[sender]
@@ -206,7 +214,7 @@ end
 function Z.ResComing(unit)
 	local entry = EntryFor(unit)
 	if not entry or entry.done then return false end
-	return entry.from == Key(UnitName("player")) or (Z.db.syncEnabled and Z.db.resSync) or false
+	return entry.from == MyKey() or (Z.db.syncEnabled and Z.db.resSync) or false
 end
 
 -- Résurrection reçue (étape 37) : la fin de l'attente de l'accord du joueur et sa durée, ou nil. La mienne
@@ -214,7 +222,7 @@ end
 function Z.ResOffer(unit)
 	local entry = EntryFor(unit)
 	if not (entry and entry.done) then return nil end
-	if entry.from == Key(UnitName("player")) or (Z.db.syncEnabled and Z.db.resSync) then
+	if entry.from == MyKey() or (Z.db.syncEnabled and Z.db.resSync) then
 		return entry.ends, RES_DONE
 	end
 end
@@ -289,7 +297,7 @@ local function OnResEvent(event, a, b, c)
 	elseif myRes and not issecret(a) and a == myRes.guid then -- a : identifiant du sort qui s'arrête ou réussit
 		local success = event == "UNIT_SPELLCAST_SUCCEEDED"
 		myRes = nil
-		EndRes(Key(UnitName("player")), success)
+		EndRes(MyKey(), success)
 		if Announce() then SendGroup(success and "R:+" or "R:-") end
 	end
 end
@@ -446,6 +454,9 @@ end
 local function OnMessage(prefix, text, _, sender)
 	if prefix ~= PREFIX or issecret(text) or issecret(sender) or type(text) ~= "string" or type(sender) ~= "string" then return end
 	if not Enabled() or sender == "" then return end
+	-- Mes propres messages au groupe me reviennent : en raid, je suis l'une des unités « raidN » et je me
+	-- comptais comme un autre membre qui a Lyorune (deux fois dans /lyorune groupe, répartition renvoyée à moi-même)
+	if Key(sender) == MyKey() then return end
 	local now = GetTime()
 	if Flooding(sender, now) then return end
 
