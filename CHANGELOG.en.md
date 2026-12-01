@@ -6,6 +6,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.59.5] - 2026-12-01
+
+### Improved
+
+- Lighter: test mode, window theme and debuff icons need fewer calculations.
+
+### Fixed
+
+- Test mode: the buff banner and My cooldowns sit below the fake group, no longer on Player 1's frame.
+- Sharing: "My low mana edge" and "Healers' low mana" now come through the import. (Options › Profiles and sharing)
+- Pet: its icons match its frame size from login.
+- Small screen: a window opened beside the options no longer lands on top of them.
+
 ## [1.59.4] - 2026-12-01
 
 ### Improved
@@ -1149,6 +1162,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.59.5]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.4...v1.59.5
 [1.59.4]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.3...v1.59.4
 [1.59.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.2...v1.59.3
 [1.59.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.1...v1.59.2

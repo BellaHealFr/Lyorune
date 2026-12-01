@@ -8,6 +8,20 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.59.5", date = "2026-12-01",
+		added = {
+		},
+		improved = {
+			"Plus léger : mode test, thème des fenêtres et icônes d'affaiblissement demandent moins de calculs.",
+		},
+		fixed = {
+			"Mode test : le bandeau des buffs et Mes recharges se posent sous le faux groupe, plus sur la case du Joueur 1.",
+			"Partage : « Liseré de ma mana basse » et « Mana basse des soigneurs » passent à l'import. (Options › Profils et partage)",
+			"Familier : ses icônes ont la taille de sa case dès la connexion.",
+			"Petit écran : une fenêtre ouverte à côté des options ne se pose plus dessus.",
+		},
+	},
+	{
 		version = "1.59.4", date = "2026-12-01",
 		added = {
 		},
