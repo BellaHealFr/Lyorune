@@ -15425,6 +15425,58 @@ for cle in re.findall(r'\[\s*"((?:[^"\\]|\\.)*)"\s*\]\s*=', sans_commentaires(re
     if cle in vues:
         revue.append('cle de traduction en double : %s' % cle[:60])
     vues.add(cle)
+# Audit lot 17 (passe finale) : chaque fichier de l'addon est chargé par le .toc (Bindings.xml l'est par le jeu),
+# chaque .xml est bien formé, chaque modèle Lyorune cité par le code existe dans un .xml
+import glob, xml.dom.minidom
+toc_tout = [l.strip().replace('\\', '/') for l in read(os.path.join(addon, 'Lyorune.toc')).splitlines() if l.strip() and not l.startswith('#')]
+for f in toc_tout:
+    if not os.path.exists(os.path.join(addon, f)):
+        revue.append('fichier du .toc absent : %s' % f)
+for chemin in glob.glob(os.path.join(addon, '*.lua')) + glob.glob(os.path.join(addon, '*.xml')) + glob.glob(os.path.join(addon, 'Locales', '*.lua')):
+    f = os.path.relpath(chemin, addon).replace('\\', '/')
+    if f not in toc_tout and f != 'Bindings.xml':
+        revue.append('fichier absent du .toc : %s' % f)
+modeles = set()
+for chemin in glob.glob(os.path.join(addon, '*.xml')):
+    try:
+        modeles |= set(re.findall(r'name="(Lyorune\w+)"', read(chemin)))
+        xml.dom.minidom.parse(chemin)
+    except Exception as e:
+        revue.append('xml mal forme %s : %s' % (os.path.basename(chemin), e))
+for f in files:
+    for modele in re.findall(r'"(LyoruneAura\w+|Lyorune\w*Template)"', read(os.path.join(addon, f))):
+        if modele not in modeles:
+            revue.append('modele %s absent des .xml (%s)' % (modele, f))
+# Écritures de variables globales dans tout le code, même jamais exécuté par les tests (lues dans le bytecode LuaJIT)
+import lupa.luajit21 as _lj
+_gset = _lj.LuaRuntime(encoding='utf-8').eval(r'''function(src, name)
+  local jutil, out = require("jit.util"), {}
+  local f = assert(loadstring(src, name))
+  local function walk(fn)
+    local pc = 1
+    while true do
+      local ins = jutil.funcbc(fn, pc)
+      if not ins then break end
+      if ins % 256 == 55 then out[#out + 1] = jutil.funck(fn, -math.floor(ins / 65536) - 1) end -- GSET
+      pc = pc + 1
+    end
+    local i = -1
+    while true do
+      local k = jutil.funck(fn, i)
+      if k == nil then break end
+      if type(k) == "proto" then walk(k) end
+      i = i - 1
+    end
+  end
+  walk(f)
+  return table.concat(out, " ")
+end''')
+_globales_permises = {'ClickCastFrames', 'LyoruneCharDB', 'LyoruneDB', 'Lyorune_Binding', 'Lyorune_OnAddonCompartmentClick',
+                      'SLASH_LYORUNE1', 'SLASH_LYORUNE2'}
+for f in files:
+    for nom in _gset(read(os.path.join(addon, f)), '@' + f).split():
+        if nom not in _globales_permises:
+            revue.append('variable globale ecrite dans %s : %s' % (f, nom))
 # 1.26.0 : mot d'ouverture de la page de publication (docs/annonces), français et anglais ensemble, sans tiret long
 annonces = os.path.join(addon, 'docs', 'annonces')
 for f in (sorted(os.listdir(annonces)) if os.path.isdir(annonces) else []):
