@@ -550,10 +550,11 @@ Z.translations.enUS = {
 			.. "Dans la partie Cadres affichés, « Afficher les cadres » permet de les voir en permanence, ou seulement en combat. "
 			.. "Les familiers peuvent avoir leur colonne, chacun en face de son maître ; en raid, elle suit les groupes."] =
 		"Drag the |cff33dd88Group|r label above the cells to move the frames wherever you like. In a raid, each group has its number, and any of them moves the whole set.\n\nOnce you are happy, pick \"Locked\" in \"Moving the frames\" (Layout chapter, Position part), or \"With Alt\" to move them only while holding the key.\n\nIn the Shown frames part, \"Show the frames\" lets you see them all the time, or only in combat. Pets can have their own column, each facing its owner; in a raid, it follows the groups.",
-	["Le |cff33dd88mode test|r affiche un faux groupe pour régler l'apparence tranquillement : "
-			.. "joueurs blessés, soins en route, dissipation, vie basse.\n\n"
+	["Le |cff33dd88mode test|r affiche un faux groupe qui vit comme un vrai : "
+			.. "joueurs blessés, soins en route, dissipation, vie basse. Cliquez une case : votre vrai sort part sur vous, "
+			.. "et la case réagit (soin, buff, résurrection de Leeroy).\n\n"
 			.. "Ouvrez-le avec |cff33dd88/lyorune test|r, ou avec « 5 », « 10 », « 25 » ou « 40 » sous la case témoin des options. Glissez son bandeau pour le déplacer ; un second clic sur le même nombre, ou le bouton |cff33dd88Fermer|r au bout du bandeau, le quitte ; il se ferme aussi tout seul en combat. Pour filmer, |cff33dd88/lyorune test video|r l'ouvre sans bandeau."] =
-		"|cff33dd88Test mode|r shows a fake group so you can tune the look in peace: wounded players, incoming heals, dispels, low health.\n\nOpen it with |cff33dd88/lyorune test|r, or with \"5\", \"10\", \"25\" or \"40\" under the preview cell of the options. Drag its banner to move it; a second click on the same number, or the |cff33dd88Close|r button at the end of the banner, leaves it; it also closes by itself in combat. To film it, |cff33dd88/lyorune test video|r opens it without the banner.",
+		"|cff33dd88Test mode|r shows a fake group that lives like a real one: wounded players, incoming heals, dispels, low health. Click a cell: your real spell is cast on you, and the cell reacts (heal, buff, Leeroy's resurrection).\n\nOpen it with |cff33dd88/lyorune test|r, or with \"5\", \"10\", \"25\" or \"40\" under the preview cell of the options. Drag its banner to move it; a second click on the same number, or the |cff33dd88Close|r button at the end of the banner, leaves it; it also closes by itself in combat. To film it, |cff33dd88/lyorune test video|r opens it without the banner.",
 	["Tout se règle ici et s'enregistre tout seul. Rien n'est obligatoire : chaque élément a son interrupteur.\n\n"
 			.. "À gauche, un |cff33dd88chapitre|r par sujet ; sa pastille d'or compte vos réglages changés. "
 			.. "Dessous, « Enregistrer mes réglages » les garde sous un nom."] =

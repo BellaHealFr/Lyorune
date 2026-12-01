@@ -290,7 +290,22 @@ La place des cadres se règle dans le chapitre **Disposition**, la taille des ca
 
 ## 7. Essayer sans groupe : le mode test
 
-Tapez `/lyorune test`, ou cliquez sur « 5 », « 10 », « 25 » ou « 40 » sous « Mode test », dans la colonne de droite de la fenêtre d'options (sous la case témoin). Un faux groupe apparaît, avec des blessés, des soins en route, des affaiblissements et les coins que vous avez choisis : réglez l'apparence à votre goût, tout change en direct. Faites glisser le bandeau « Mode test » pour déplacer le faux groupe : vos vrais cadres prendront la même place (même verrou que les étiquettes « Groupe »). Pour le quitter, cliquez une seconde fois sur le même nombre, ou sur « Fermer » au bout du bandeau « Mode test », au-dessus des cases (ou retapez `/lyorune test`). Il se ferme aussi tout seul si un combat commence. Pour filmer ou faire des captures, tapez `/lyorune test video` : le même faux groupe, sans le bandeau « Mode test » ni le bouton « Fermer ». Il reste à l'écran et cliquable même quand `Alt+Z` cache toute l'interface du jeu ; pour le déplacer, glissez la zone vide juste au-dessus des cases, là où était le bandeau (retapez la commande, ou `/lyorune test`, pour le quitter).
+Tapez `/lyorune test`, ou cliquez sur « 5 », « 10 », « 25 » ou « 40 » sous « Mode test », dans la colonne de droite de la fenêtre d'options (sous la case témoin). Un faux groupe apparaît, et il vit comme un vrai : réglez l'apparence à votre goût, tout change en direct.
+
+**Un groupe qui vit.** Vous y êtes à la deuxième place, à votre nom, avec votre vraie mana. Vos coéquipiers portent des pseudos connus de WoW : Kungen tient le rôle de tank, et Leeroy est le mort à relever. Chaque seconde, le tank prend des coups, les autres de temps en temps, et un autre soigneur soigne le plus blessé. Des affaiblissements vont et viennent (jusqu'à trois à la fois), une métamorphose passe. Un joueur s'éloigne puis revient (hors de portée, ou très loin). La menace change, un gros défensif s'allume, une absorption de soins se pose. Un joueur est déconnecté puis revient. Les autres soigneurs dépensent leur mana, boivent, puis repartent. Une invocation arrive de temps en temps.
+
+**Vos clics lancent vos vrais sorts.** Cliquez sur une fausse case comme sur une vraie : le sort de ce clic part sur vous (votre personnage), avec son vrai rang, son vrai coût en mana et sa vraie recharge. La fausse case réagit comme une vraie case :
+- votre soin en route se remplit pendant l'incantation, puis la vie remonte avec un bref éclat, du montant de votre vrai soin ; le soin en trop se voit sur la fin de la barre (alerte de gaspillage) ;
+- vos soins sur la durée se posent à leur place, s'écoulent et se dessinent sur la barre ; vos coins prennent votre sort, avec son temps ;
+- votre bouclier se pose, puis l'Âme affaiblie au bout de vos soins ;
+- votre dissipation retire l'affaiblissement ;
+- sur Kungen, c'est votre variante « Sur un tank » qui part ;
+- votre soin canalisé (Pénitence) vide son trait sur la case, et le trait des 5 secondes passe sur votre case ;
+- sur Leeroy, votre résurrection est en cours au centre de la case, puis reçue avec le temps pour l'accepter ; il se relève quelques secondes plus tard, avec la coche verte, et il a perdu ses buffs.
+
+**Vos buffs.** Certains faux joueurs n'ont pas tous vos buffs : ils sont en gris sur leur case, et le bandeau des buffs les propose comme en vrai (« Groupe 2 » quand tout un groupe en manque). Un clic lance le vrai buff sur vous, et le faux joueur (ou tout son groupe pour la version de groupe) ne le manque plus. Un buff finit parfois : de nouveau à reposer.
+
+Faites glisser le bandeau « Mode test » pour déplacer le faux groupe : vos vrais cadres prendront la même place (même verrou que les étiquettes « Groupe »). Pour le quitter, cliquez une seconde fois sur le même nombre, ou sur « Fermer » au bout du bandeau « Mode test », au-dessus des cases (ou retapez `/lyorune test`). Il se ferme aussi tout seul si un combat commence. Pour filmer ou faire des captures, tapez `/lyorune test video` : le même faux groupe, sans le bandeau « Mode test » ni le bouton « Fermer ». Il reste à l'écran et cliquable même quand `Alt+Z` cache toute l'interface du jeu ; pour le déplacer, glissez la zone vide juste au-dessus des cases, là où était le bandeau (retapez la commande, ou `/lyorune test`, pour le quitter).
 
 ## 8. Apparence
 

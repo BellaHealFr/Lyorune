@@ -244,8 +244,9 @@ local steps = {
 	},
 	{
 		title = "Essayer sans groupe",
-		text = "Le |cff33dd88mode test|r affiche un faux groupe pour régler l'apparence tranquillement : "
-			.. "joueurs blessés, soins en route, dissipation, vie basse.\n\n"
+		text = "Le |cff33dd88mode test|r affiche un faux groupe qui vit comme un vrai : "
+			.. "joueurs blessés, soins en route, dissipation, vie basse. Cliquez une case : votre vrai sort part sur vous, "
+			.. "et la case réagit (soin, buff, résurrection de Leeroy).\n\n"
 			.. "Ouvrez-le avec |cff33dd88/lyorune test|r, ou avec « 5 », « 10 », « 25 » ou « 40 » sous la case témoin des options. Glissez son bandeau pour le déplacer ; un second clic sur le même nombre, ou le bouton |cff33dd88Fermer|r au bout du bandeau, le quitte ; il se ferme aussi tout seul en combat. Pour filmer, |cff33dd88/lyorune test video|r l'ouvre sans bandeau.",
 		target = Cell,
 		around = Block,
