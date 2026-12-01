@@ -660,8 +660,16 @@ step("mode test vivant : un clic lance le vrai sort sur moi et la fausse case re
   Click(7, "g6", 2061, "UNIT_SPELLCAST_SUCCEEDED")
   assert(live[7].health == 0, "sans resurrection automatique, le mort reste mort")
   Z.db.autoRes = true
-  Click(7, "g7", 2061, "UNIT_SPELLCAST_SUCCEEDED")
-  assert(live[7].health == 30, "mort releve")
+  Click(7, "g7", 2061)
+  assert(live[7].rezCast and cellOf(7).center:IsShown(), "resurrection en cours au centre")
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g7", 2061)
+  assert(live[7].health == 0 and live[7].offer and not live[7].rezCast, "resurrection recue, pas encore acceptee")
+  assert(cellOf(7).centerClock and cellOf(7).centerClock:IsShown(), "temps pour accepter")
+  live[7].offer = GetTime() - 10 Z.PreviewTick()
+  assert(live[7].health == 30 and live[7].arrived and cellOf(7).center:IsShown(), "mort releve, coche verte : "
+    .. tostring(live[7].health) .. " " .. tostring(live[7].arrived) .. " " .. tostring(cellOf(7).center:IsShown()))
+  live[7].arrived = GetTime() - 10 Z.PreviewTick()
+  assert(not live[7].arrived and not cellOf(7).center:IsShown(), "coche partie")
   -- un sort lance ailleurs (barre d'action) ne touche aucune fausse case
   local h = live[4].health
   FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), "g8", 2061)
@@ -748,6 +756,7 @@ step("mode test vivant : buffs manquants du faux groupe poses d'un clic", functi
   cellOf(7).zClick:Run("PreClick", "LeftButton")
   FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), "b2", 2061)
   FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "b2", 2061)
+  live[7].offer = GetTime() - 10 Z.PreviewTick()
   assert(live[7].health > 0 and live[7].buffs[robust], "releve sans ses buffs")
   Z:TogglePreview()
   assert(#Z.BuffRows() == 0 or not Z.BuffRows()[1].fake, "ferme : plus de faux joueur dans le panneau")
@@ -775,6 +784,26 @@ step("mode test vivant : ma vraie mana sur ma case du faux groupe", function()
   MANA = 1000
   Z:TogglePreview()
   Z.db.manaBars, Z.db.manaPercent, Z.class = old.bars, old.percent, old.class
+end)
+
+step("mode test vivant : une invocation proposee puis acceptee", function()
+  local old = { phase = Z.db.showSummonPhase, center = Z.db.showCenter, timers = Z.db.centerTimers }
+  Z.db.showSummonPhase, Z.db.showCenter, Z.db.centerTimers = true, true, true
+  Z:TogglePreview(10)
+  local live = Z:PreviewLive()
+  local cell
+  for _, c in ipairs(Z:PreviewCells(10)) do if c:IsShown() and c.zIndex == 4 then cell = c end end
+  live[4].summon = { at = GetTime(), acceptIn = 5 } Z:RefreshPreview()
+  assert(cell.center:IsShown() and cell.centerClock:IsShown(), "invocation proposee, avec son attente")
+  live[4].summon.at = GetTime() - 6 Z.PreviewTick()
+  assert(live[4].summon.accepted and cell.center:IsShown(), "invocation acceptee")
+  live[4].summon.accepted = GetTime() - 10 Z.PreviewTick()
+  assert(not live[4].summon and not cell.center:IsShown(), "invocation finie")
+  Z.db.showSummonPhase = false
+  live[4].summon = { at = GetTime(), acceptIn = 5 } Z:RefreshPreview()
+  assert(not cell.center:IsShown(), "invocation montree reglage eteint")
+  Z:TogglePreview()
+  Z.db.showSummonPhase, Z.db.showCenter, Z.db.centerTimers = old.phase, old.center, old.timers
 end)
 
 step("mode test vivant : mes clics complets (tank, coins, Ame affaiblie, canalisation, 5 secondes, buff)", function()
