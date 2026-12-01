@@ -614,8 +614,9 @@ local ASSIGN_DIM = 0.6
 Z.ASSIGN_DIM = ASSIGN_DIM -- le mode test estompe de la même façon
 
 -- Portée d'un familier (C26) : le jeu ne répond pas pour lui avec UnitInRange (toujours « loin »). La portée du
--- sort de mon clic gauche d'abord, sinon celle de son maître (un familier reste près de lui). Le sort est relu
--- toutes les 5 secondes au plus (clics changés, sort appris).
+-- sort de mon clic gauche d'abord, sinon celle de son maître (un familier reste près de lui). Même sort pour les
+-- cases Cible et focalisation hors du groupe. Le sort est relu toutes les 5 secondes au plus (clics changés,
+-- sort appris).
 local petSpell, petSpellAt = nil, -10
 local function PetSpell()
 	local now = GetTime()
@@ -627,12 +628,15 @@ local function PetSpell()
 	end
 	return petSpell
 end
-local function PetRange(b)
+-- Portée du sort de mon clic gauche ; sans réponse du jeu (sort inconnu, ennemi), rien, sauf pour un familier :
+-- celle de son maître. Sert aussi aux cases Cible et focalisation hors du groupe (UpdateRange).
+local function SpellRange(b)
 	local spell = PetSpell()
 	if spell and C_Spell.IsSpellInRange then
 		local ok, inRange = pcall(C_Spell.IsSpellInRange, spell, b.unit)
 		if ok and (issecret(inRange) or inRange ~= nil) then return inRange, true end
 	end
+	if not b.isPet then return end
 	if b.unit == "pet" then return true, true end -- le mien, sans réponse : près de moi
 	return UnitInRange(OwnerUnit(b.unit))
 end
@@ -648,7 +652,13 @@ local function UpdateRange(b)
 	end
 	SetFar(b, false)
 	local inRange, checked
-	if b.isPet then inRange, checked = PetRange(b) else inRange, checked = UnitInRange(b.unit) end
+	if not b.isPet then inRange, checked = UnitInRange(b.unit) end
+	-- Familier, ou case Cible ou focalisation hors du groupe (PNJ d'escorte, joueur inconnu) : le jeu ne donne pas
+	-- sa portée, celle du sort de mon clic gauche la remplace (étape 44)
+	if b.isPet or (b.extra and not issecret(checked) and not checked) then
+		local spellIn, spellChecked = SpellRange(b)
+		if spellChecked then inRange, checked = spellIn, spellChecked end
+	end
 	if issecret(inRange) then
 		b:SetAlphaFromBoolean(inRange, k, rangeAlpha * k)
 	elseif checked and not inRange then

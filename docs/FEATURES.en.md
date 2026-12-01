@@ -166,7 +166,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - Separate frame for tanks.
 - Pets facing their owner.
 - Pinned players kept apart.
-- Target and focus cells.
+- Target and focus cells: a friendly non-player character (an escort) is healed with a click too.
 
 ## Test mode
 
