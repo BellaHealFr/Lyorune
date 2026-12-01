@@ -14156,8 +14156,8 @@ step("audit lot 11 : bornes du placement et mesures de l'editeur sans calcul en 
       Z.ForgetPlacementRanges()
       calls = 0
       Z.OffsetRange("leader")
-      -- O032 : une disposition par barre de mana (avec, sans), le chef de groupe sans disposition de plus
-      assert(calls == 2, shape .. " : dispositions pour les bornes : " .. calls)
+      -- O032 : une seule disposition (avec et sans barre de mana), le chef de groupe sans disposition de plus
+      assert(calls == 1, shape .. " : dispositions pour les bornes : " .. calls)
     end
     -- O033 : « Remplir la place » mesure chaque taille essayee sans recalculer les bornes de tous les elements
     calls = 0

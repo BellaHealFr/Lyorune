@@ -1253,7 +1253,7 @@ local function PlaceTexts(b)
 	PlaceHome(b, b.class, "class", homes.class)
 	PlaceHome(b, b.name, "name", homes.name)
 	-- Barre, Bandeau : le chiffre de vie recule devant ceux du bouclier et des soins
-	PlaceHome(b, b.text, "text", homes.text, -Z.TextRecul())
+	PlaceHome(b, b.text, "text", homes.text, inline and -((shield and step or 0) + (heal and step or 0)) or 0) -- = Z.TextRecul
 	b.name:SetJustifyH(inline and "LEFT" or "CENTER")
 	b.text:SetJustifyH(inline and "RIGHT" or "CENTER")
 	b.name:SetWidth(Z.TextWidth("name"))

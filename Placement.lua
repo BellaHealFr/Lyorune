@@ -225,10 +225,11 @@ local function LeaderSpec(roleRect, badge)
 end
 
 -- Place d'origine de chaque élément, avec ou sans barre de mana sous la barre de vie. roleRect : rectangle de
--- l'icône de rôle, où s'accroche le chef de groupe (absent : pas de chef de groupe). Chaque entrée :
+-- l'icône de rôle, où s'accroche le chef de groupe (absent : pas de chef de groupe). rows : Z.AuraRows() déjà lu
+-- (il ne dépend pas de la barre de mana). Chaque entrée :
 -- { point, x, y, largeur, hauteur }, plus « text » pour un texte qui peut rétrécir (et « pad » pour le texte de vie :
 -- son recul devant les petits chiffres).
-local function Origins(power, roleRect)
+local function Origins(power, roleRect, rows)
 	local db, theme = Z.db, Z:Theme()
 	local W, H = Z.CellSize()
 	local inset = UI.Inset(theme.borderSize, db.corners == "ROUND")
@@ -237,7 +238,7 @@ local function Origins(power, roleRect)
 	local function Shift(point) return Z.CornerShift(sizes, point) end
 	local hp = { inset, W - inset, inset + (power and Z.PowerHeight() + 1 or 0), H - inset }
 	local cell = { 0, W, 0, H }
-	local rows = Z.AuraRows() -- rangées d'icônes et textes sur une ligne, selon la forme (Themes.lua)
+	rows = rows or Z.AuraRows() -- rangées d'icônes et textes sur une ligne, selon la forme (Themes.lua)
 	local o = {}
 	local function Put(key, point, rect, relative, x, y, w, h, text)
 		local ax, ay = Spot(rect, relative, x, y)
@@ -252,7 +253,7 @@ local function Origins(power, roleRect)
 	end
 	-- Barre, Bandeau : le texte de vie recule devant les chiffres du bouclier et des soins (Frames.lua), qui
 	-- gardent leur place à sa droite : la place d'origine reste celle du bloc, le texte commence pad pixels avant
-	o.text.pad = Z.TextRecul and Z.TextRecul() or 0
+	o.text.pad = Z.TextRecul()
 	if roleRect then o.leader = LeaderSpec(roleRect, rows.leaderW) end
 	local marker = Z.ElementSize("marker", icon)
 	Put("marker", "CENTER", cell, "TOP", 0, -1, marker, marker)
@@ -274,7 +275,7 @@ local function Origins(power, roleRect)
 	local spot = Z.PRIVATE_OFFSETS[point] or Z.PRIVATE_OFFSETS.CENTER
 	if not Z.PRIVATE_OFFSETS[point] then point = "CENTER" end
 	Put("private", point, cell, point, spot[1], spot[2], Z.PRIVATE_SLOTS * (size + ICON_GAP) - ICON_GAP, size)
-	return o, rows.leaderW
+	return o
 end
 Z.PlacementOrigins = Origins -- pour les tests (passage à la 1.49.0)
 
@@ -338,9 +339,11 @@ local function Ranges()
 		outer[1], outer[2] = math.min(outer[1], rect[1]), math.max(outer[2], rect[2])
 		outer[3], outer[4] = math.min(outer[3], rect[3]), math.max(outer[4], rect[4])
 	end
-	local byPower, badge = {}, nil -- une seule disposition par barre de mana (Z.AuraRows) ; la couronne n'en dépend pas
+	-- Une seule disposition (Z.AuraRows) : elle ne dépend pas de la barre de mana
+	local rows, byPower = Z.AuraRows(), {}
+	local badge = rows.leaderW
 	for _, power in ipairs(powers) do
-		specs, badge = Origins(power)
+		specs = Origins(power, nil, rows)
 		byPower[power] = specs
 		for key, spec in pairs(specs) do
 			ranges[key] = Common(ranges[key], Range(spec, W, H))
