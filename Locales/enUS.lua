@@ -1517,4 +1517,8 @@ Z.translations.enUS = {
 	["Partage : « Liseré de ma mana basse » et « Mana basse des soigneurs » passent à l'import. (Options › Profils et partage)"] = "Sharing: \"My low mana edge\" and \"Healers' low mana\" now come through the import. (Options › Profiles and sharing)",
 	["Familier : ses icônes ont la taille de sa case dès la connexion."] = "Pet: its icons match its frame size from login.",
 	["Petit écran : une fenêtre ouverte à côté des options ne se pose plus dessus."] = "Small screen: a window opened beside the options no longer lands on top of them.",
+	["Mode test vivant : le faux groupe prend des coups, se soigne, s'éloigne, boit, se déconnecte, et Leeroy attend d'être relevé."] = "Living test mode: the fake group takes hits, gets healed, wanders off, drinks, disconnects, and Leeroy waits to be raised.",
+	["Mode test : vos clics lancent vos vrais sorts sur vous, et la fausse case réagit comme une vraie (soin, buff, dissipation, résurrection)."] = "Test mode: your clicks cast your real spells on you, and the fake cell reacts like a real one (heal, buff, dispel, resurrection).",
+	["Mode test : les buffs manquants du faux groupe dans le bandeau, un clic les pose."] = "Test mode: the fake group's missing buffs in the buff strip, one click casts them.",
+	["Mode test : des pseudos connus de WoW, et vous à la place 2 avec votre vraie mana."] = "Test mode: well-known WoW names, and you in second place with your real mana.",
 }
