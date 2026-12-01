@@ -116,7 +116,7 @@ Hover a frame out of combat: the tooltip shows the player, then the list of your
 
 ## 3. Healing with one click
 
-Click a frame: the spell is cast on that player, without targeting them.
+Click anywhere on a frame, name, health, mana and icons included: the spell is cast on that player, without targeting them. The guided tour shows you one, framed, on its "Heal with one click" card.
 
 **Targeting a player**: Alt + left click on their cell; Alt + right click opens their menu. Both clicks are set at first (and added on update if they were free, in Lyorune and in the game's click casting) and change like any other: "Target" and "Player menu" are at the top of the spell window, for any click or hover key. To target yourself or a group member without the mouse, the game already has its own key bindings: Esc, Options, Keybindings, Targeting section ("Target Self", then each party member).
 
@@ -287,6 +287,7 @@ Where the frames go is set in the **Layout** chapter, the cell size in the **Loo
 - **Target, target's target, focus**: Shown frames part, "My target's cell", then in the fine settings "My target's target cell" and "My focus cell". They appear in a small "Target" frame, moved by its label like the others. Each cell has your clicks and the same look as the group's. It only appears when the target or focus exists, even in combat. An enemy is red, a friendly non-player character green, and neither shows heal or debuff icons. Your target's target (for example the player the boss is hitting) is checked twice a second, since the game gives no notice when it changes.
 - **When to show them**: "Show the frames" offers "Always" or "In combat only". "Always" keeps the frames on screen, in and out of combat, including when you quest alone (with "My own frame when solo" on). Even without your frame, the missing buffs panel offers your own buffs when you play solo. "In combat only" makes them appear when a fight starts and disappear when it ends. The labels show along with the frames.
 - **A frame stays empty?** Type `/lyorune diag`: Lyorune writes the state of each frame in the chat. Copy those lines into your report (`/lyorune bug`).
+- **The game's frames**: Lyorune never touches the game's frames. In a raid, to keep only Lyorune: eye-shaped "Hide Groups" button in the raid manager, on the left of the screen. In a party, the game cannot hide its frames: move them in Edit Mode (Esc, Edit Mode).
 - **Large raids**: "Shrink cells in large raids" (Look chapter, fine settings of Cell size) makes the frames smaller above 10, then above 25 players.
 
 ## 7. Trying without a group: test mode

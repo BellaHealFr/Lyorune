@@ -183,7 +183,12 @@ local steps = {
 	{
 		title = "Soigner d'un clic",
 		text = function()
-			return Z.L["Cliquez sur une case pour lancer un sort sur ce joueur, sans le cibler."] .. "\n\n" .. ClickSummary()
+			-- Étape 40 : où cliquer, sur la case encadrée (aucune en combat sans case visible : le faux groupe y est refusé)
+			local cell = Cell()
+			local where = cell and cell:IsVisible()
+				and "Cliquez n'importe où sur une case, comme celle encadrée ici, icônes comprises : le sort part sur ce joueur, sans le cibler."
+				or "Cliquez n'importe où sur une case, icônes comprises : le sort part sur ce joueur, sans le cibler."
+			return Z.L[where] .. "\n\n" .. ClickSummary()
 				.. "\n\n" .. Z.L["Un bijou avec un sort ? Chapitre Sorts et raccourcis, réglages fins : « Bijoux avec les sorts »."]
 				.. "\n" .. Z.L["Combien de fois chaque clic a servi ? « Compter mes clics », même chapitre."]
 				.. "\n" .. Z.L["Tous vos soins et buffs y sont, même sans cible (Feu intérieur, totems). Un sort manque ? /lyorune sorts dit pourquoi."]
@@ -221,7 +226,9 @@ local steps = {
 			.. "Une fois satisfait, choisissez « Verrouillé » dans « Déplacement des cadres » (chapitre Disposition, partie Position), "
 			.. "ou « Avec Alt » pour ne les déplacer qu'en maintenant la touche.\n\n"
 			.. "Dans la partie Cadres affichés, « Afficher les cadres » permet de les voir en permanence, ou seulement en combat. "
-			.. "Les familiers peuvent avoir leur colonne, chacun en face de son maître ; en raid, elle suit les groupes.",
+			.. "Les familiers peuvent avoir leur colonne, chacun en face de son maître ; en raid, elle suit les groupes.\n\n"
+			.. "En raid, pour ne garder que Lyorune : bouton en forme d'œil « Masquer les groupes » dans le gestionnaire de raid, à gauche de l'écran. "
+			.. "En groupe, le jeu ne permet pas de cacher ses cadres : déplacez-les dans le mode Édition (Échap, Mode Édition).",
 		target = function() return Z.header.handle end,
 		around = Block,
 		-- Les cadres sont libres le temps de l'étape, puis le choix du joueur revient (verrou compris). L'ancien choix
