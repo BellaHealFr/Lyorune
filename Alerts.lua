@@ -257,10 +257,12 @@ local function CheckMana()
 	local regenAt = math.max(db.regenThreshold, db.manaThreshold + 10)
 	if issecret(mana) or issecret(max) then
 		-- mana cachée : la règle à sorts pour « mana faible », la réponse du jeu pour « mana remontée »
-		-- (l'estimation en secours) ; jamais de remontée tant que la règle me dit encore basse
+		-- (l'estimation en secours) ; jamais de remontée tant que la règle me dit encore basse. Comme pour la
+		-- mana lisible, une alerte dure jusqu'à la remontée : la mana qui passe et repasse le coût du sort
+		-- choisi ne relance ni le son ni l'annonce (la remontée est suivie même annonce décochée)
 		local isLow, percent = Z:ManaByRuler()
-		if isLow and not low then WarnLow(percent) elseif isLow == false then low = false end
-		if waitRegen and db.regenAlert then
+		if isLow and not low then WarnLow(percent) end
+		if waitRegen then
 			local above = ManaAtLeast(regenAt)
 			if above and not isLow then
 				AnnounceRegen(regenAt)

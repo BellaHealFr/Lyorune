@@ -676,13 +676,18 @@ step("mana secrete : la regle a sorts annonce la mana faible", function()
   C_Spell.IsSpellUsable = function(id) local c = costs[id] or 0 return MANA >= c, MANA < c end
   FireEvent("SPELLS_CHANGED")
   Z.db.manaThreshold = 20 Z.db.manaAlert = true Z.db.alertChannel = "SAY" Z:RefreshAlerts()
+  local hidden = UnitPower UnitPower = power -- l'alerte de l'etape d'avant finie (mana lisible remontee)
+  MANA = 1000 FireEvent("UNIT_POWER_UPDATE", "player") UnitPower = hidden
   NOW = 1000 local n = #SENT
   MANA = 600 FireEvent("UNIT_POWER_UPDATE", "player") assert(#SENT == n, "annonce trop tot")
   MANA = 150 FireEvent("UNIT_POWER_UPDATE", "player")
   assert(#SENT == n + 1 and SENT[#SENT] == "SAY:Mana faible : 19 % ! Laissez-moi boire.", tostring(SENT[#SENT]))
   MANA = 140 FireEvent("UNIT_POWER_UPDATE", "player") assert(#SENT == n + 1, "annonce repetee")
-  -- sort refuse en combat faute de mana, alors que la regle n'a rien dit (aucun sort assez proche du seuil)
+  -- sort refuse en combat faute de mana, alors que la regle n'a rien dit (aucun sort assez proche du seuil) ;
+  -- l'alerte d'avant finit a la remontee (seuil 30 % : le plancher sur, 450, le prouve), annonce decochee
+  Z.db.regenThreshold = 30
   MANA = 900 FireEvent("UNIT_POWER_UPDATE", "player") NOW = 1100
+  Z.db.regenThreshold = 90
   Z.db.manaThreshold = 80 COMBAT = true
   FireEvent("UNIT_POWER_UPDATE", "player") assert(#SENT == n + 1, "regle sans sort proche du seuil")
   FireEvent("UI_ERROR_MESSAGE", 50, "Hors de vue") assert(#SENT == n + 1, "autre erreur prise pour la mana")
@@ -13985,6 +13990,81 @@ step("audit lot 9b : envois en plusieurs morceaux au rythme du jeu (10 d'un coup
   C_ChatInfo.SendAddonMessage, C_Timer.After, NOW = send, after, now
   RAID, GROUPED, MEMBERS, LEADER, GROUP_NAMES = keptRaid, keptGrouped, keptMembers, keptLeader, keptNames
   Z.db.syncEnabled, Z.char.assignShared, Z.char.buffShared = kept.sync, kept.shared, kept.buff
+  assert(ok, err)
+end)
+
+step("audit lot 10 : mana cachee qui passe et repasse la regle, energie ignoree, sort lance sans relire toute la liste", function()
+  local old = { power = UnitPower, cost = C_Spell.GetSpellPowerCost, usable = C_Spell.IsSpellUsable, play = PlaySound, now = NOW,
+    name = C_Spell.GetSpellName, known = C_SpellBook.IsSpellKnown, class = Z.class, knows = Z.Knows, grouped = GROUPED,
+    sync = Z.db.syncEnabled, share = Z.db.cooldownShare, show = Z.db.groupCooldowns, durations = Z.db.cooldownDurations }
+  local db = { Z.db.manaThreshold, Z.db.regenThreshold, Z.db.manaAlert, Z.db.regenAlert, Z.db.soundMana, Z.db.alertChannel }
+  local ok, err = pcall(function()
+    -- B026 : mana cachee, une alerte dure jusqu'a la remontee (un seul son, une seule annonce)
+    local costs = { [2061] = 190, [17] = 450 }
+    C_Spell.GetSpellPowerCost = function(id) return costs[id] and { { type = 0, cost = costs[id] } } or {} end
+    C_Spell.IsSpellUsable = function(id) local c = costs[id] or 0 return MANA >= c, MANA < c end
+    local sounds = 0
+    PlaySound = function() sounds = sounds + 1 end
+    FireEvent("SPELLS_CHANGED")
+    Z.db.manaThreshold, Z.db.regenThreshold, Z.db.manaAlert, Z.db.regenAlert, Z.db.soundMana, Z.db.alertChannel = 20, 90, true, false, true, "SAY"
+    Z:RefreshAlerts()
+    MANA = 1000 FireEvent("UNIT_POWER_UPDATE", "player") -- mana lisible : aucune alerte en cours
+    UnitPower = function() return MakeSecret(MANA) end
+    local n = #SENT
+    NOW = 5000 MANA = 150 FireEvent("UNIT_POWER_UPDATE", "player")
+    assert(sounds == 1 and #SENT == n + 1, "mana faible : " .. sounds .. " son(s)")
+    NOW = 5040 MANA = 200 FireEvent("UNIT_POWER_UPDATE", "player") -- au-dessus du sort choisi, loin de la remontee
+    NOW = 5080 MANA = 150 FireEvent("UNIT_POWER_UPDATE", "player")
+    assert(sounds == 1 and #SENT == n + 1, "son ou annonce repetes sans remontee : " .. sounds)
+    -- la remontee (plancher sur 450 au-dessus de 30 %), annonce decochee : l'alerte suivante repart
+    Z.db.regenThreshold = 30
+    NOW = 5120 MANA = 500 FireEvent("UNIT_POWER_UPDATE", "player")
+    assert(#SENT == n + 1, "remontee annoncee alors que decochee")
+    Z.db.regenThreshold = 90
+    NOW = 5160 MANA = 150 FireEvent("UNIT_POWER_UPDATE", "player")
+    assert(sounds == 2 and #SENT == n + 2, "pas d'alerte apres la remontee")
+
+    -- O030 : un tic d'energie ou de rage ne relit pas la mana ; mana ou ressource secrete, si
+    local reads = 0
+    UnitPower = function() reads = reads + 1 return MakeSecret(MANA) end
+    FireEvent("UNIT_POWER_UPDATE", "player", "ENERGY") FireEvent("UNIT_POWER_UPDATE", "player", "RAGE")
+    assert(reads == 0, "mana relue sur un tic d'energie")
+    FireEvent("UNIT_POWER_UPDATE", "player", "MANA") assert(reads == 1, "mana pas relue")
+    FireEvent("UNIT_POWER_UPDATE", "player", MakeSecret("MANA")) assert(reads == 2, "ressource secrete ignoree")
+    UnitPower = old.power
+    MANA = 1000 FireEvent("UNIT_POWER_UPDATE", "player")
+
+    -- O028 : sort lance hors liste, aucun « sort connu ? » ; sort de la liste, meme message qu'avant ; nom secret, sans erreur
+    local extra = { [29166] = "Innervation", [20484] = "Renaissance", [740] = "Tranquillité" }
+    local secretName = false
+    C_Spell.GetSpellName = function(id)
+      if secretName and id == 20484 then return MakeSecret("Renaissance") end
+      return extra[id] or old.name(id)
+    end
+    C_SpellBook.IsSpellKnown = function(id) return id == 29166 or id == 20484 or old.known(id) end
+    local asked = 0
+    Z.Knows = function(id) if extra[id] then asked = asked + 1 end return old.knows(id) end -- les autres modules aussi demandent
+    rawset(_G, "GetSpellBaseCooldown", function(id) return ({ [29166] = 360000, [20484] = 1800000, [740] = 600000 })[id] or 0 end)
+    Z.class, GROUPED = "DRUID", true
+    Z.db.syncEnabled, Z.db.cooldownShare, Z.db.groupCooldowns, Z.db.cooldownDurations = true, true, false, nil
+    Z:RefreshGroupCooldowns()
+    asked = 0
+    local sent = #ADDON_SENT
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 2061)
+    assert(asked == 0 and #ADDON_SENT == sent, "sort hors liste : " .. asked .. " question(s)")
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 29166)
+    assert(asked == 2 and ADDON_SENT[#ADDON_SENT].text == "K:29166=360/360", "sort de la liste : " .. asked .. " " .. tostring(ADDON_SENT[#ADDON_SENT].text)) -- 1 ici, 1 le carnet (avant : 3 ici)
+    secretName = true sent = #ADDON_SENT
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 29166)
+    assert(ADDON_SENT[#ADDON_SENT].text == "K:29166=360/360" and #ADDON_SENT == sent + 1, "nom secret d'un autre sort de la liste")
+  end)
+  UnitPower, C_Spell.GetSpellPowerCost, C_Spell.IsSpellUsable, PlaySound, NOW = old.power, old.cost, old.usable, old.play, old.now
+  C_Spell.GetSpellName, C_SpellBook.IsSpellKnown, Z.class, Z.Knows, GROUPED = old.name, old.known, old.class, old.knows, old.grouped
+  Z.db.syncEnabled, Z.db.cooldownShare, Z.db.groupCooldowns, Z.db.cooldownDurations = old.sync, old.share, old.show, old.durations
+  Z.db.manaThreshold, Z.db.regenThreshold, Z.db.manaAlert, Z.db.regenAlert, Z.db.soundMana, Z.db.alertChannel = (table.unpack or unpack)(db)
+  rawset(_G, "GetSpellBaseCooldown", nil)
+  FireEvent("SPELLS_CHANGED") Z:RefreshAlerts() Z:RefreshGroupCooldowns()
+  MANA = 1000
   assert(ok, err)
 end)
 
