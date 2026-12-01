@@ -114,7 +114,7 @@ end
 local function Layout()
 	local slots = Slots()
 	if not (row and slots) then return end
-	row:SetScale(Z.db.scale / 100)
+	Z.StackScale(row) -- (mode vidéo : sur le monde 3D avec le faux groupe)
 	local size = Z.UnderRowIconSize()
 	local theme = Z:Theme()
 	for index, element in ipairs(slots) do

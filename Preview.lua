@@ -1297,6 +1297,11 @@ local function ShowBanner(on)
 	if Z.previewActive then Layout() end -- (échelle et pile refaites)
 end
 
+-- Mode vidéo en cours : le faux groupe est sur le monde 3D (la pile sous les cadres le suit, Z.StackScale)
+function Z.PreviewLifted()
+	return Z.previewActive and container ~= nil and container.zLifted == true
+end
+
 local function Stop()
 	if not Z.previewActive then return end
 	Z.previewActive = false

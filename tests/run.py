@@ -770,7 +770,12 @@ step("mode test vivant : buffs manquants du faux groupe poses d'un clic", functi
   FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "b2", 2061)
   live[7].offer = GetTime() - 10 Z.PreviewTick()
   assert(live[7].health > 0 and live[7].buffs[robust], "releve sans ses buffs")
+  -- mode video (Alt+Z cache l'interface) : le bandeau des buffs suit le faux groupe sur le monde 3D, a la meme taille
+  SlashCmdList.LYORUNE("test video")
+  assert(LyoruneBuffsBlock:GetParent() == WorldFrame, "video : bandeau des buffs cache par Alt+Z")
+  assert(math.abs(LyoruneBuffsBlock:GetScale() - LyorunePreview:GetScale()) < 0.001, "video : bandeau a une autre taille")
   Z:TogglePreview()
+  assert(LyoruneBuffsBlock:GetParent() == UIParent, "ferme : bandeau rendu a l'interface")
   assert(#Z.BuffRows() == 0 or not Z.BuffRows()[1].fake, "ferme : plus de faux joueur dans le panneau")
   Z.class = old.class Z:BuildData()
   Z.db.buffWatch, Z.db.buffGroupAt, Z.db.missingBuffs, Z.db.buffPanel, Z.db.buffPlace = old.watch, old.at, old.missing, old.panel, old.place
