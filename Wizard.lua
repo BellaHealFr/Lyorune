@@ -11,6 +11,7 @@ local window, page, answers
 local before -- forme et tailles d'avant l'assistant : « Passer » les rétablit
 local fromOptions -- lancé fenêtre d'options ouverte : elle est fermée le temps des questions, puis rendue
 local running     -- vrai pendant l'assistant (la fenêtre d'options fermée par lui garde « Annuler mes changements »)
+local fake        -- vrai quand le faux groupe a été ouvert par « Voir en vrai » : l'assistant le ferme en partant
 local pages = {}
 
 -- Ce que chaque réponse change. Un soigneur garde les réglages d'origine, pensés pour lui.
@@ -103,11 +104,12 @@ local function ShapePage(parent)
 	end
 	local real = UI.Button(parent, Z.L["Voir en vrai"], WIDTH - 36, 26, function()
 		Z:TogglePreview(not Z.previewActive and 10 or nil)
+		fake = Z.previewActive or nil -- ouvert ici (ou celui du joueur refermé : plus rien à rendre)
 	end)
 	real:SetPoint("TOPLEFT", 18, -226)
 	real.label:SetJustifyH("CENTER")
 	real.tip = Z.L["Affiche un faux groupe de 10 joueurs avec la forme choisie. Recliquez pour le fermer."]
-	parent.Update, parent.thumbs = Update, thumbs
+	parent.Update, parent.thumbs, parent.real = Update, thumbs, real
 end
 
 -- La page des formes pose la forme en direct : sans réponse validée, la forme d'avant revient
@@ -124,7 +126,9 @@ end
 -- la fin de la visite si elle suit (premier lancement).
 local function Finish(apply)
 	if apply then Z:ApplyWizard(answers.role, answers.size) else RestoreShape() end
-	if Z.previewActive then Z:TogglePreview() end
+	-- Le faux groupe ouvert par « Voir en vrai » se ferme ; celui que le joueur avait ouvert avant reste
+	if fake and Z.previewActive then Z:TogglePreview() end
+	fake = nil
 	Z.db.wizardDone = true
 	window:Hide()
 	local giveBack = fromOptions and { open = true, chapter = "Accueil" } or nil
@@ -203,13 +207,19 @@ end
 function Z:StartWizard()
 	if not Z.header then return end
 	if not window then Build() end
+	-- « Terminer » vient d'être cliqué, la visite part dans un instant : pas de second assistant par-dessus
+	if running and not window:IsShown() then return end
 	local options = Z:OptionsWindow()
-	if not running then fromOptions = options and options:IsShown() or false end -- relancé : on garde d'où
+	-- Relancé en cours de route (/lyorune assistant) : on garde d'où il était parti, et la forme d'avant, pas
+	-- celle que sa page des formes a posée en direct (« Passer » la rétablit)
+	if not running then fromOptions = options and options:IsShown() or false end
+	if not window:IsShown() then
+		before = { values = { shape = Z.db.shape }, undo = Z.shapeUndo }
+		for _, key in ipairs(Z.shapeKeys) do before.values[key] = Z.db[key] end
+	end
 	running = true
 	if options and options:IsShown() then options:Hide() end -- « Annuler mes changements » garde sa copie
 	answers = { role = GuessRole(), size = "SMALL", shape = Z.db.shape }
-	before = { values = { shape = Z.db.shape }, undo = Z.shapeUndo }
-	for _, key in ipairs(Z.shapeKeys) do before.values[key] = Z.db[key] end
 	Show(1)
 	window:Show()
 end

@@ -1076,6 +1076,5 @@ function Z:OpenMacroWizard()
 end
 
 -- Pour les tests
-function Z:MacroWindow() return win end
 function Z:MacroDragStart(row) StartDrag(row) end
 function Z:MacroDragStop() return StopDrag() end

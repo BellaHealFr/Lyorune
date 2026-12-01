@@ -65,9 +65,12 @@ function Z.Tonight()
 	return tonight
 end
 
--- Le carnet repart de zéro (bouton de la page), la soirée aussi
+-- Le carnet repart de zéro (bouton de la page), la soirée aussi, et le donjon en cours avec elle : sinon sa
+-- ligne de sortie (soirée moins chiffres de l'entrée) serait négative
 function Z.ResetTally()
 	Z.char.tally, Z.char.tonight = nil, nil
+	local outing = Z.char.outing
+	if type(outing) == "table" then outing.heals, outing.res, outing.buffs = 0, 0, 0 end
 	return Z.Tally()
 end
 

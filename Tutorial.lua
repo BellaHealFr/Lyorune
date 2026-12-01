@@ -4,6 +4,7 @@
 
 local _, Z = ...
 local UI = Z.UI
+local issecret = Z.IsSecret
 
 local card, highlight, current
 local fake     -- vrai quand la visite a ouvert elle-même le mode test : elle le ferme en partant (ouvert avant, il reste)
@@ -361,13 +362,13 @@ local function Finish()
 end
 
 -- Bords d'un ou plusieurs cadres (gauche, droite, haut, bas), en points de l'écran, et le premier cadre mesuré ;
--- nil si le jeu ne connaît encore la place d'aucun
+-- nil si le jeu ne connaît encore la place d'aucun. Un bord caché par le jeu (valeur secrète) : cadre sauté.
 local function Box(frames)
 	local base = UIParent:GetEffectiveScale()
 	local left, right, top, bottom, ref
 	for _, f in ipairs(frames) do
 		local l, r, t, b = f:GetLeft(), f:GetRight(), f:GetTop(), f:GetBottom()
-		if l and r and t and b then
+		if l and r and t and b and not (issecret(l) or issecret(r) or issecret(t) or issecret(b)) then
 			local k = f:GetEffectiveScale() / base
 			left, right = math.min(left or l * k, l * k), math.max(right or r * k, r * k)
 			top, bottom = math.max(top or t * k, t * k), math.min(bottom or b * k, b * k)
@@ -398,7 +399,7 @@ local function Place(target, around)
 		return card:SetPoint(best[2], ref.frame, "BOTTOMLEFT", best[3] - ref.left, best[4] - ref.bottom)
 	end
 	local x = target:GetCenter()
-	if x and x * target:GetEffectiveScale() / UIParent:GetEffectiveScale() < width / 2 then
+	if x and not issecret(x) and x * target:GetEffectiveScale() / UIParent:GetEffectiveScale() < width / 2 then
 		card:SetPoint("TOPRIGHT", UIParent, "BOTTOMRIGHT", 0, t)
 	else
 		card:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", 0, t)

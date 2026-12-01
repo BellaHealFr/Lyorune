@@ -1530,12 +1530,13 @@ end
 function Z:NewsText()
 	local L = Z.L
 	local lines = {}
-	local link = " |Hlyorune:show:%s|h|cff" .. Z.UI.Hex("accent") .. "[" .. L["Me montrer"] .. "]|r|h"
+	local accent, dim = Z.UI.Hex("accent"), Z.UI.Hex("dim") -- (lus une fois, pas à chacune des versions)
+	local link = " |Hlyorune:show:%s|h|cff" .. accent .. "[" .. L["Me montrer"] .. "]|r|h"
 	-- versions sorties depuis la dernière lecture de cette fenêtre : une rune d'or et « Nouveau pour vous »
 	local seen = Z.db.newsSeen and Z.VersionNumber(Z.db.newsSeen)
 	local fresh = "  " .. NEW_RUNE .. " |cffffd24d" .. L["Nouveau pour vous"] .. "|r"
 	for _, entry in ipairs(Z.changes) do
-		lines[#lines + 1] = "|cff" .. Z.UI.Hex("accent") .. "Lyorune " .. entry.version .. "|r  |cff" .. Z.UI.Hex("dim") .. entry.date .. "|r"
+		lines[#lines + 1] = "|cff" .. accent .. "Lyorune " .. entry.version .. "|r  |cff" .. dim .. entry.date .. "|r"
 			.. ((seen and Z.VersionNumber(entry.version) > seen) and fresh or "")
 		for _, section in ipairs(Z.changeSections) do
 			local notes = entry[section[1]]
