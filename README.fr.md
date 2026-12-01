@@ -95,6 +95,7 @@ Pas de groupe sous la main ? Tapez `/lyorune test` : un faux groupe apparaît, a
 |---|---|
 | `/lyorune` | Ouvrir les options |
 | `/lyorune test` | Afficher ou masquer le faux groupe |
+| `/lyorune test video` | Le faux groupe sans bandeau, pour filmer |
 | `/lyorune tuto` | Relancer le tutoriel |
 | `/lyorune verrou` | Verrouiller ou libérer la position des cadres |
 | `/lyorune bug` | Signaler un problème |
