@@ -290,7 +290,7 @@ La place des cadres se règle dans le chapitre **Disposition**, la taille des ca
 
 ## 7. Essayer sans groupe : le mode test
 
-Tapez `/lyorune test`, ou cliquez sur « 5 », « 10 », « 25 » ou « 40 » sous « Mode test », dans la colonne de droite de la fenêtre d'options (sous la case témoin). Un faux groupe apparaît, avec des blessés, des soins en route, des affaiblissements et les coins que vous avez choisis : réglez l'apparence à votre goût, tout change en direct. Faites glisser le bandeau « Mode test » pour déplacer le faux groupe : vos vrais cadres prendront la même place (même verrou que les étiquettes « Groupe »). Pour le quitter, cliquez une seconde fois sur le même nombre, ou sur « Fermer » au bout du bandeau « Mode test », au-dessus des cases (ou retapez `/lyorune test`). Il se ferme aussi tout seul si un combat commence. Pour filmer ou faire des captures, tapez `/lyorune test video` : le même faux groupe, sans le bandeau « Mode test » ni le bouton « Fermer ». Il reste à l'écran et cliquable même quand `Alt+Z` cache toute l'interface du jeu (retapez la commande, ou `/lyorune test`, pour le quitter).
+Tapez `/lyorune test`, ou cliquez sur « 5 », « 10 », « 25 » ou « 40 » sous « Mode test », dans la colonne de droite de la fenêtre d'options (sous la case témoin). Un faux groupe apparaît, avec des blessés, des soins en route, des affaiblissements et les coins que vous avez choisis : réglez l'apparence à votre goût, tout change en direct. Faites glisser le bandeau « Mode test » pour déplacer le faux groupe : vos vrais cadres prendront la même place (même verrou que les étiquettes « Groupe »). Pour le quitter, cliquez une seconde fois sur le même nombre, ou sur « Fermer » au bout du bandeau « Mode test », au-dessus des cases (ou retapez `/lyorune test`). Il se ferme aussi tout seul si un combat commence. Pour filmer ou faire des captures, tapez `/lyorune test video` : le même faux groupe, sans le bandeau « Mode test » ni le bouton « Fermer ». Il reste à l'écran et cliquable même quand `Alt+Z` cache toute l'interface du jeu ; pour le déplacer, glissez la zone vide juste au-dessus des cases, là où était le bandeau (retapez la commande, ou `/lyorune test`, pour le quitter).
 
 ## 8. Apparence
 
@@ -507,7 +507,8 @@ Cette liste se retrouve en jeu : chapitre Général et aide, « Commandes ».
 |---|---|
 | `/lyorune` | Ouvrir les options |
 | `/lyorune test` | Mode test |
-| `/lyorune test video` | Mode test sans bandeau, pour filmer ou faire des captures |
+| `/lyorune test 5` | Mode test à 5 joueurs (ou 10, 25, 40) |
+| `/lyorune test video 5` | Mode test sans bandeau, pour filmer ou faire des captures (taille au choix) |
 | `/lyorune tuto` | Tutoriel en jeu |
 | `/lyorune assistant` | Assistant de départ (trois questions) |
 | `/lyorune verrou` | Verrouiller ou libérer la position |

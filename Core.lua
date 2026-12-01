@@ -798,10 +798,13 @@ function Z.Command(msg)
 		Z:PrintSyncMembers()
 	elseif msg == "annuler" or msg == "undo" then
 		Z:Print(select(2, Z:UndoImport()))
-	elseif msg == "test" then
-		Z:TogglePreview()
-	elseif msg == "test video" or raw == "test vidéo" or raw == "test Vidéo" then -- le faux groupe sans bandeau, pour filmer
-		Z:TogglePreview(nil, true)
+	elseif msg == "test" or msg:find("^test ") then
+		-- /lyorune test [video] [5|10|25|40] : la taille du faux groupe, et « video » sans bandeau, pour filmer
+		local rest = raw:sub(6)
+		local video = rest:find("^%s*[Vv]id") ~= nil
+		local wanted = tonumber(rest:match("(%d+)%s*$"))
+		if wanted and wanted ~= 5 and wanted ~= 10 and wanted ~= 25 and wanted ~= 40 then wanted = nil end
+		Z:TogglePreview(wanted, video or nil)
 	elseif msg == "cadres" or msg == "frames" then
 		Z:ToggleFramesShown()
 	elseif msg == "mesure" or msg == "perf" or msg == "measure" then
