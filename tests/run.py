@@ -575,6 +575,93 @@ step("mode test vivant : le faux groupe vit une fois par seconde", function()
   Z.db.hotStyle = "ICONS" Z:Refresh()
 end)
 
+step("mode test vivant : un clic lance le vrai sort sur moi et la fausse case reagit", function()
+  local external, autoRes = Z.db.externalClicks, Z.db.autoRes
+  Z.db.externalClicks = false Z:ApplyClicks()
+  Z:TogglePreview(10)
+  local live, cells = Z:PreviewLive(), Z:PreviewCells(10)
+  local function cellOf(index)
+    for _, c in ipairs(cells) do if c:IsShown() and c.zIndex == index then return c end end
+  end
+  -- chaque fausse case porte un bouton securise sur le joueur, avec mes raccourcis
+  local layer = cellOf(4).zClick
+  assert(layer and layer:GetAttribute("unit") == "player", "couche de clics sur le joueur")
+  local keys = 0 for _ in pairs(layer.zKeys) do keys = keys + 1 end
+  assert(keys > 2 and layer:GetAttribute("_onenter"), "raccourcis poses : " .. keys)
+  for k in pairs(layer.zKeys) do
+    if k ~= "_onenter" and k ~= "_onleave" and k:find("type") then assert(layer:GetAttribute(k) ~= nil) end
+  end
+  local function Click(index, guid, spell, finish)
+    cellOf(index).zClick:Run("PreClick", "LeftButton")
+    FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), guid, spell)
+    FireEvent("UNIT_SPELLCAST_START", "player", guid, spell)
+    if finish then FireEvent(finish, "player", guid, spell) end
+  end
+  -- soin direct : en route pendant l'incantation, puis la vie monte
+  live[4].health, live[4].mine = 18, 0
+  Click(4, "g1", 2061)
+  assert(live[4].mine == 20 and cellOf(4).incoming:GetValue() > 0, "soin en route")
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g1", 2061)
+  assert(live[4].health == 43 and live[4].mine == 0, "la vie monte : " .. live[4].health)
+  -- raté : le soin en route disparait, rien d'autre
+  Click(4, "g2", 2061, "UNIT_SPELLCAST_FAILED")
+  assert(live[4].health == 43 and live[4].mine == 0, "sort rate")
+  -- soin sur la duree et bouclier : a leur place dans mes sorts suivis
+  live[5].hots = {}
+  Click(5, "g3", 139, "UNIT_SPELLCAST_SUCCEEDED")
+  assert(live[5].hots[1] and live[5].hots[1].heals and live[5].hots[1].duration == 15, "Renovation posee")
+  live[5].shield = 0
+  Click(5, "g4", 17, "UNIT_SPELLCAST_SUCCEEDED")
+  assert(live[5].shield == 25 and live[5].hots[2] and not live[5].hots[2].heals, "bouclier pose")
+  -- dissipation : l'affaiblissement part
+  live[3].debuff, live[3].dispel = 5, true
+  Click(3, "g5", 527, "UNIT_SPELLCAST_SUCCEEDED")
+  assert(not live[3].debuff and not live[3].dispel, "affaiblissement dissipe")
+  -- le mort est releve par le meme clic (resurrection automatique)
+  assert(live[7].health == 0)
+  Z.db.autoRes = false
+  Click(7, "g6", 2061, "UNIT_SPELLCAST_SUCCEEDED")
+  assert(live[7].health == 0, "sans resurrection automatique, le mort reste mort")
+  Z.db.autoRes = true
+  Click(7, "g7", 2061, "UNIT_SPELLCAST_SUCCEEDED")
+  assert(live[7].health == 30, "mort releve")
+  -- un sort lance ailleurs (barre d'action) ne touche aucune fausse case
+  local h = live[4].health
+  FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), "g8", 2061)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g8", 2061)
+  assert(live[4].health == h, "sort hors du mode test")
+  -- un clic sans sort, puis un sort de la barre d'action sur un autre joueur : pas pour la fausse case
+  cellOf(4).zClick:Run("PreClick", "LeftButton")
+  FireEvent("UNIT_SPELLCAST_SENT", "player", "Quelqu'un", "g10", 2061)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g10", 2061)
+  assert(live[4].health == h, "sort sur un autre joueur")
+  -- deux sorts enchaines (file d'attente du jeu) : chacun sur sa case
+  live[4].health, live[6].health = 40, 40
+  Click(4, "g11", 2061)
+  Click(6, "g12", 2061)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g11", 2061)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g12", 2061)
+  assert(live[4].health == 65 and live[4].mine == 0 and live[6].health == 65, "sorts enchaines")
+  -- icones des cases cliquables : pas d'infobulle d'essai (la souris reste a la couche de clics)
+  for _, c in ipairs(cells) do
+    for _, icon in ipairs(c.debuffIcons or {}) do assert(icon.zTip == nil, "infobulle sur une case cliquable") end
+  end
+  -- en combat : aucun attribut pose sur les couches de clics
+  local set, put = layer.SetAttribute, 0
+  layer.SetAttribute = function(self, ...) put = put + 1 return set(self, ...) end
+  COMBAT = true
+  Z.RefreshPreviewClicks() Z:ApplyClicks()
+  assert(put == 0, "attribut pose en combat")
+  FireEvent("PLAYER_REGEN_DISABLED")
+  assert(not Z.previewActive, "mode test ferme en combat")
+  COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
+  layer.SetAttribute = nil
+  -- ferme : mes sorts ne sont plus ecoutes
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g9", 2061)
+  assert(Z:PreviewLive() == nil)
+  Z.db.externalClicks, Z.db.autoRes = external, autoRes Z:ApplyClicks()
+end)
+
 step("affichage des cadres : toujours, ou en combat seulement", function()
   assert(Z.db.visibility == "ALWAYS" and Z.header:IsShown())
   Z.db.visibility = "COMBAT" Z:Refresh()

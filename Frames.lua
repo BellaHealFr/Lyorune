@@ -1471,6 +1471,9 @@ do
 		end
 	end
 
+	-- (les couches de clics du mode test aussi, Preview.lua ; hors combat)
+	function Z.SetClickMode(b) SetClickMode(b, ClickMode()) end
+
 	function ApplyClickMode()
 		if InCombatLockdown() then return end
 		local mode = ClickMode()
