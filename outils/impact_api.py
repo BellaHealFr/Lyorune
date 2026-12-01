@@ -15,6 +15,8 @@
 # Seuls les éléments que Lyorune emploie (fichiers chargés par Lyorune.toc, Z.requiredAPI et événements compris)
 # sont détaillés ; les ajouts purs sont seulement comptés. Une source injoignable ou en retard est toujours dite :
 # le script ne conclut jamais « rien n'a changé » sans avoir tout lu.
+#   python outils/impact_api.py --demandes DOSSIER   écrit aussi le texte des demandes GitHub (circuit impact-api.yml) :
+#       build-NNNNN.md pour chaque build qui touche Lyorune, retard.md si une source est en retard
 # Code de sortie : 0 Lyorune n'est pas touché, 1 Lyorune est touché, 2 analyse incomplète (source injoignable ou en
 # retard) sans rien de touché dans ce qui a pu être lu.
 
@@ -514,6 +516,37 @@ def report_pair(title, changes, added, count, code, elements_for_struct, show_al
     return len(touched)
 
 
+REMINDERS = '''À faire :
+- corriger ce qui est listé (fichier:ligne) ;
+- essai en jeu, puis `/lyorune diag` ;
+- `python outils/erreurs.py` pour lire les erreurs du jeu ;
+- détail en local : `python outils/impact_api.py --depuis %s`.
+
+La documentation ne dit pas tout : un comportement qui change en jeu (valeur secrète en donjon, boutons sécurisés)
+ne se voit qu'à l'essai en jeu.'''
+
+
+def write_requests(folder, per_build, late):
+    """Textes des demandes GitHub : build-NNNNN.md par build qui touche Lyorune, retard.md si une source est en
+    retard. per_build = {build: (date, précédent, [lignes])}. Renvoie les noms des fichiers écrits."""
+    os.makedirs(folder, exist_ok=True)
+    written = []
+    for build, (date, old, lines) in sorted(per_build.items()):
+        name = 'build-%d.md' % build
+        with open(os.path.join(folder, name), 'w', encoding='utf-8', newline='\n') as f:
+            f.write('Le build %d de WoW Forever (%s) change dans l\'API du jeu des éléments que Lyorune emploie.\n\n'
+                    '```text\n%s\n```\n\n%s\n' % (build, date, '\n'.join(lines), REMINDERS % old))
+        written.append(name)
+    if late:
+        with open(os.path.join(folder, 'retard.md'), 'w', encoding='utf-8', newline='\n') as f:
+            f.write('Une source de `outils/impact_api.py` ne suit plus WoW Forever : les builds qu\'elle ne connaît '
+                    'pas ne sont pas analysés.\n\n%s\n\nSi cela dure, il faudra en reparler (autre source ou '
+                    'analyse à la main). Cette demande se ferme toute seule quand la source a rattrapé son retard.\n'
+                    % '\n'.join('- ' + w for w in late))
+        written.append('retard.md')
+    return written
+
+
 def label(entry):
     return '%d (%s)' % (entry[0], entry[2].strftime('%d/%m/%Y'))
 
@@ -523,9 +556,11 @@ def main(argv=None):
     parser.add_argument('--depuis', type=int, metavar='BUILD', help='tout ce qui a changé depuis ce build')
     parser.add_argument('--jours', type=int, default=7, help='builds des N derniers jours (7 par défaut)')
     parser.add_argument('--tout', action='store_true', help='montrer aussi ce qui ne touche pas Lyorune')
+    parser.add_argument('--demandes', metavar='DOSSIER', help='écrire le texte des demandes GitHub dans ce dossier')
     args = parser.parse_args(argv)
     now = datetime.datetime.now(datetime.timezone.utc)
-    out, warnings, touched = [], [], 0
+    out, warnings, late, touched = [], [], [], 0
+    per_build = {}  # build qui touche Lyorune -> (date, précédent, lignes du rapport)
     code = lyorune_files()
 
     version = interface.blizzard_version(interface.fetch(interface.BLIZZARD_URL))
@@ -550,6 +585,7 @@ def main(argv=None):
             continue
         if not history:
             warnings.append('%s : aucun build trouvé sur la branche %s.' % (name, BRANCH))
+            late.append(warnings[-1])
             continue
         last = history[-1]
         out.append('%s : dernier build %s' % (name, label(last)))
@@ -558,6 +594,7 @@ def main(argv=None):
             if age > late_days:
                 warnings.append('%s EN RETARD : Blizzard annonce %d, le dépôt s\'arrête à %d depuis %d jours. '
                                 'Ce build n\'est pas analysé.' % (name, blizzard, last[0], age))
+                late.append(warnings[-1])
             else:
                 warnings.append('%s ne connaît pas encore le build %d (attente normale jusqu\'à %d jours) : '
                                 'à relancer plus tard.' % (name, blizzard, late_days))
@@ -589,11 +626,20 @@ def main(argv=None):
                 changes, added = compare(before, after)
                 if source == 'ketho':  # les listes de Ketho ne disent que présent ou absent : seuls les retraits comptent
                     changes = [c for c in changes if c[2] == ['retiré']]
-                touched += report_pair(title, changes, added, count, code, all_elements, args.tout, out)
+                section = []
+                found = report_pair(title, changes, added, count, code, all_elements, args.tout, section)
+                out.extend(section)
+                if found:
+                    touched += found
+                    date, previous, lines = per_build.get(new[0], (new[2].strftime('%d/%m/%Y'), old[0], []))
+                    per_build[new[0]] = (date, min(previous, old[0]), lines + section)
             except (RuntimeError, subprocess.SubprocessError, OSError, ValueError) as error:
                 warnings.append('%s : lecture impossible (%s).' % (title, error))
 
     print('\n'.join(out))
+    if args.demandes:
+        written = write_requests(args.demandes, per_build, late)
+        print('\nDemandes GitHub préparées : %s' % (', '.join(written) or 'aucune'))
     if warnings:
         print('\nATTENTION :')
         for w in warnings:
