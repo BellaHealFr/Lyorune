@@ -238,7 +238,7 @@ function Z:RefreshRunes(window)
 	if window and Z.db.showRunes and not strip then Build(window) end
 	-- Logo de l'en-tête et inscription suivent « Animations réduites » sans attendre la prochaine ouverture.
 	-- Fenêtre fermée : rien à faire, son ouverture relance tout (OnShow) et sa fermeture a tout arrêté.
-	local options = Z.OptionsWindow and Z:OptionsWindow()
+	local options = window
 	if options and options:IsShown() then
 		if options.breath then
 			if UI.Calm() then options.breath:Stop() elseif not options.breath:IsPlaying() then options.breath:Play() end

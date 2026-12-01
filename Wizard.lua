@@ -207,11 +207,13 @@ end
 function Z:StartWizard()
 	if not Z.header then return end
 	if not window then Build() end
+	-- « Terminer » vient d'être cliqué, la visite part dans un instant : pas de second assistant par-dessus
+	if running and not window:IsShown() then return end
 	local options = Z:OptionsWindow()
 	-- Relancé en cours de route (/lyorune assistant) : on garde d'où il était parti, et la forme d'avant, pas
 	-- celle que sa page des formes a posée en direct (« Passer » la rétablit)
 	if not running then fromOptions = options and options:IsShown() or false end
-	if not window:IsShown() then -- (après « Terminer », la visite qui suit compte encore : running)
+	if not window:IsShown() then
 		before = { values = { shape = Z.db.shape }, undo = Z.shapeUndo }
 		for _, key in ipairs(Z.shapeKeys) do before.values[key] = Z.db[key] end
 	end
