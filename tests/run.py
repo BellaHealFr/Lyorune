@@ -908,10 +908,10 @@ step("entre joueurs : version et envoi de configuration", function()
   NOW = opened + 70 Receive("Jaina-MonRoyaume")
   assert(LyoruneConfigPrompt:IsShown(), "proposition refusee apres une minute")
   LyoruneConfigPrompt.refuse:Run("OnClick") assert(Z.db.width == 86)
-  -- membre de la guilde accepté ; un envoi incomplet est oublié après 30 secondes
+  -- membre de la guilde accepté ; un envoi incomplet est oublié après 60 secondes
   GUILD_LIST.Anduin = true
   NOW = 2000 Receive("Anduin-MonRoyaume", first + 1)
-  NOW = 2040 Receive("Anduin-MonRoyaume", first, first)
+  NOW = 2070 Receive("Anduin-MonRoyaume", first, first)
   assert(not LyoruneConfigPrompt:IsShown(), "envoi incomplet garde trop longtemps")
   GROUP_NAMES.party2, GUILD_LIST.Anduin, FRIEND_LIST.Thrall = nil, nil, nil
   Z.db.acceptConfigs = false Z.db.width = 86
@@ -7035,10 +7035,17 @@ step("etape 25, lot 2 : repartition du chef (droits, reception, envoi, blocage, 
     sent, message = Z:AssignSend({ ["Soin-MonRoyaume"] = part })
     assert(not sent and message:find("combat de boss", 1, true), "blocage du jeu : " .. tostring(message))
     C_ChatInfo.InChatMessagingLockdown = lockdown
+    -- freiné : gardé en file, il part dès que le jeu le permet
+    local after, later = C_Timer.After, nil
+    C_Timer.After = function(_, f) later = f end
     C_ChatInfo.SendAddonMessage = function() return 3 end
     sent = Z:AssignSend({ ["Soin-MonRoyaume"] = part })
-    assert(not sent, "envoi freine pris pour reussi")
+    assert(sent and later, "envoi freine refuse au lieu d'attendre")
     C_ChatInfo.SendAddonMessage = send
+    C_Timer.After = after
+    first = #ADDON_SENT + 1
+    later()
+    assert(ADDON_SENT[first] and ADDON_SENT[first].text:match("^A:%d+:1:1:"), "envoi freine jamais parti")
     NOW = NOW + 5
     -- beaucoup de joueurs nommés : 5 au plus, message court
     local many = { name = "Soin", groups = { [1] = true }, players = {} }
@@ -13633,6 +13640,351 @@ step("audit lot 6 : mana du chasseur demandee au jeu, bas des cadres secret, lis
   C_Spell.GetSpellCooldown, C_Timer.After, b.powerShown, POWER_TYPE = old.cooldown, old.after, old.powerShown, nil
   if b.fiveLine then b.fiveLine.ClearAllPoints = nil b.fiveLine.drain:Stop() b.fiveLine:Hide() end
   Z:Refresh()
+  assert(ok, err)
+end)
+
+step("audit lot 7 : annonce « Prénom Nom », groupe de raid de « player », bords et visibilité secrets, attributs posés une fois", function()
+  local old = { name = UnitName, raid = RAID, inRaid = UnitInRaid, roster = GetRaidRosterInfo, visible = UnitIsVisible,
+    panel = Z.db.buffPanel, place = Z.db.buffPlace, down = Z.db.castOnDown }
+  local saved, nextBuff, counted = {}, LyoruneNextBuff, {}
+  local ok, err = pcall(function()
+    local other
+    for _, b in ipairs(Z.buttons) do
+      if b.unit and b.unit ~= "player" and not b.extra and b:IsVisible() and not b.unit:find("pet") then other = other or b end
+    end
+    assert(other, "case d'un autre joueur")
+    local unit = other.unit
+    -- B014 : sur Forever, l'annonce du jeu dit « Prénom Nom » ; le joueur visé n'est pas mis de côté
+    UnitName = function(u) if u == unit then return "Bella", "Droode" end return old.name(u) end
+    local function Try(target)
+      NOW = NOW + 10
+      nextBuff.entry = nil
+      nextBuff:SetAttribute("unit", unit) nextBuff:SetAttribute("spell", "Mot de pouvoir : Robustesse")
+      nextBuff:Run("PreClick", "LeftButton")
+      FireEvent("UNIT_SPELLCAST_SENT", "player", target, "lot7", 1243)
+      local n = #Z.AsideReport()
+      Z.ForgetAside(unit)
+      return n
+    end
+    assert(Try("Bella Droode") == 0, "B014 : joueur vise mis de cote, annonce au prenom et nom de famille")
+    assert(Try("Bella Droode-Royaume") == 0, "annonce avec royaume prise pour un autre joueur")
+    assert(Try("Quelqu'un") == 1, "sort parti sur un autre : joueur vise toujours propose")
+    assert(Try(MakeSecret()) == 0, "annonce secrete prise pour un autre joueur")
+    UnitName = old.name
+    NOW = NOW + 10
+    nextBuff.armed = false -- attributs poses a la main ci-dessus
+    -- B015 : en raid, « player » est dans son vrai groupe (version de groupe lancee sur moi retenue pour lui)
+    RAID = true
+    UnitInRaid = function(u) if u == "player" then return 7 end end
+    GetRaidRosterInfo = function(i) return "Nom" .. i, 0, i == 7 and 3 or 1 end
+    assert(Z.BuffSubGroup("player") == 3, "B015 : groupe de « player » en raid : " .. tostring(Z.BuffSubGroup("player")))
+    assert(Z.BuffSubGroup("raid7") == 3 and Z.BuffSubGroup("raid2") == 1 and Z.BuffSubGroup("raidpet7") == 0, "groupes du raid")
+    UnitInRaid = function() return MakeSecret() end
+    assert(Z.BuffSubGroup("player") == 1, "indice secret : groupe 1")
+    RAID = false
+    assert(Z.BuffSubGroup("player") == 1 and Z.BuffSubGroup("partypet1") == 0, "hors raid")
+    RAID, UnitInRaid, GetRaidRosterInfo = old.raid, old.inRaid, old.roster
+    -- B016 : bas ou haut d'une case secret, la largeur des cadres se calcule sans erreur
+    local reached = 0
+    for _, b in ipairs(Z.buttons) do
+      saved[b] = { b.GetBottom, b.GetTop, b.GetLeft }
+      b.GetLeft = function() return 10 end
+      b.GetBottom = function() reached = reached + 1 return MakeSecret() end
+      b.GetTop = function() return MakeSecret() end
+    end
+    local okW, width = pcall(Z.CellsWidth, CreateFrame("Frame"))
+    assert(reached > 0, "aucune case du groupe lue")
+    assert(okW and type(width) == "number", "B016 : " .. tostring(width))
+    for b, f in pairs(saved) do b.GetBottom, b.GetTop, b.GetLeft = f[1], f[2], f[3] end
+    saved = {}
+    -- B017 : visibilite secrete, la portee se lit sans erreur (le faux client ne sait pas refuser « == false »)
+    UnitIsVisible = function() return MakeSecret() end
+    local okA = pcall(Z.BuffAway, unit, "Mot de pouvoir : Robustesse")
+    assert(okA, "B017 : visibilite secrete")
+    UnitIsVisible = old.visible
+    -- O021 : une relecture du panneau sans changement ne repose aucun attribut des boutons du jeu
+    Z.db.buffPanel, Z.db.buffPlace = true, "FREE"
+    AURAS = {} Z:Refresh() RunUpdates() Z:UpdateBuffPanel()
+    local row = LyoruneBuffsRow1
+    assert(row and row:IsShown(), "aucune ligne au panneau")
+    local sets = 0
+    for _, f in ipairs({ row, nextBuff }) do
+      counted[#counted + 1] = f
+      local set = f.SetAttribute
+      f.SetAttribute = function(self, k, v) sets = sets + 1 return set(self, k, v) end
+    end
+    Z:UpdateBuffPanel()
+    assert(sets == 0, "O021 : attributs reposes sans changement : " .. sets)
+    Z.db.castOnDown = not Z.db.castOnDown Z:UpdateBuffPanel()
+    local down = Z.db.castOnDown and true or false
+    assert(sets > 0 and row:GetAttribute("useOnKeyDown") == down and nextBuff:GetAttribute("useOnKeyDown") == down, "sens du clic non suivi")
+    -- touche preparee pour le combat : la relecture suivante remet le sort
+    nextBuff:SetAttribute("type", "macro") nextBuff:SetAttribute("macrotext", "/cast x") nextBuff.armed = false
+    Z:UpdateBuffPanel()
+    assert(nextBuff:GetAttribute("type") == "spell" and nextBuff:GetAttribute("macrotext") == nil, "touche de combat gardee hors combat")
+  end)
+  for b, f in pairs(saved) do b.GetBottom, b.GetTop, b.GetLeft = f[1], f[2], f[3] end
+  for _, f in ipairs(counted) do f.SetAttribute = nil end
+  UnitName, RAID, UnitInRaid, GetRaidRosterInfo, UnitIsVisible = old.name, old.raid, old.inRaid, old.roster, old.visible
+  Z.db.buffPanel, Z.db.buffPlace, Z.db.castOnDown = old.panel, old.place, old.down
+  nextBuff.armed = false
+  Z:Refresh() RunUpdates()
+  assert(ok, err)
+end)
+
+step("audit lot 8 : macro glissee de /macro sur la liste, rang choisi dans l'assistant, target={cible}, texte converti une fois", function()
+  local old = { rank = Z.db.rankChoice, subtext = C_Spell.GetSpellSubtext, resolve = Z.ResolveMacro, auto = Z.db.macroAutoTarget }
+  local count = #MACROS
+  local win, wizard
+  local ok, err = pcall(function()
+    win = Z:OpenMacros()
+    -- B018 : une macro de /macro glissee sur la liste est copiee dans la bibliotheque et ouverte
+    MACROS[#MACROS + 1] = { name = "Du jeu lot8", icon = 1, body = "/cast Soins" }
+    CURSOR_INFO = { "macro", 120 + #MACROS }
+    win.rows[1]:Run("OnReceiveDrag")
+    local imported = Z:FindMacro("Du jeu lot8")
+    assert(imported and imported.body == "/cast Soins" and win.macro == imported, "B018 : macro de /macro non importee")
+    assert(not CURSOR_INFO, "B018 : curseur garde")
+    -- B019 : un rang choisi au clic droit dans l'assistant s'ecrit comme dans une macro
+    Z.db.rankChoice = true
+    C_Spell.GetSpellSubtext = function(id) return id == 2061 and "Rang 2" or "" end
+    wizard = Z:OpenMacroWizard()
+    wizard.spell:Run("OnClick")
+    LyorunePicker.Choose("#2061")
+    assert(wizard.opts.spell == "Soins rapides(Rang 2)", "B019 : rang ecrit " .. tostring(wizard.opts.spell))
+    assert(Z:MacroFromWizard(wizard.opts):find("[@cible] Soins rapides(Rang 2)", 1, true), "B019 : macro de l'assistant")
+    wizard.spell:Run("OnClick")
+    LyorunePicker.Choose("Rénovation")
+    assert(wizard.opts.spell == "Rénovation", "B019 : sort sans rang change")
+    -- B020 : « target={cible} » vise le joueur survole, sans « @ »
+    Z.db.macroAutoTarget = true
+    assert(Z:ResolveMacro("/cast [target={cible},help] Soins") == "/cast [target=mouseover,help] Soins", Z:ResolveMacro("/cast [target={cible},help] Soins"))
+    assert(Z:ResolveMacro("/cast [Target = {target}] Soins") == "/cast [target=mouseover] Soins", "B020 : {target}")
+    assert(Z:ResolveMacro("/cast [{cible},help] Soins; [@{cible}] Rénovation") == "/cast [@mouseover,help] Soins; [@mouseover] Rénovation", "B020 : formes courtes")
+    -- O024 : a chaque frappe, le texte n'est converti qu'une fois ; verification identique
+    local long = "/cast [@cible] Soins rapides\n" .. ("/cast [@cible,nodead,help] Rénovation\n"):rep(5)
+    for _, body in ipairs({ "/cast [@cible] Soins rapides", long, ("/cast Soins rapides\n"):rep(20), "/cast [@cible] renovation" }) do
+      local n = 0
+      local expected = Z:CheckMacro(body)
+      Z.ResolveMacro = function(self, b) n = n + 1 return old.resolve(self, b) end
+      win.edit:SetText(body)
+      n = 0
+      win.Live()
+      Z.ResolveMacro = old.resolve
+      local got = Z:CheckMacro(body, Z:ResolveMacro(body))
+      assert(n == 1, "O024 : texte converti " .. n .. " fois")
+      assert(#got == #expected and (got.fixes == nil) == (expected.fixes == nil), "O024 : verification changee")
+      for i = 1, #got do assert(got[i][1] == expected[i][1] and got[i][2] == expected[i][2], "O024 : " .. got[i][2]) end
+    end
+  end)
+  Z.ResolveMacro, C_Spell.GetSpellSubtext = old.resolve, old.subtext
+  Z.db.rankChoice, Z.db.macroAutoTarget = old.rank, old.auto
+  if wizard then wizard.opts.spell = nil wizard:Hide() end
+  if LyorunePicker then LyorunePicker:Hide() end
+  local imported = Z:FindMacro("Du jeu lot8")
+  if imported then Z:RemoveMacro(imported) end
+  for i = #MACROS, count + 1, -1 do table.remove(MACROS, i) end
+  CURSOR_INFO = false
+  if win then win.macro = nil win:Hide() end
+  assert(ok, err)
+end)
+
+step("audit lot 9 : mes messages revenus du raid, fenetre large, brouillon garde, configuration trouee, un seul membre cherche", function()
+  local kept = { sync = Z.db.syncEnabled, accept = Z.db.assignAccept, configs = Z.db.acceptConfigs, shared = Z.char.assignShared, buff = Z.char.buffShared }
+  local keptRaid, keptGrouped, keptMembers, keptLeader, keptNames = RAID, GROUPED, MEMBERS, LEADER, GROUP_NAMES
+  local lockdown, getName, now = C_ChatInfo.InChatMessagingLockdown, GetUnitName, NOW
+  rawset(_G, "GetRaidRosterInfo", function(i) return "x", 0, i end)
+  local function Msg(text, sender) FireEvent("CHAT_MSG_ADDON", "Lyorune", text, "RAID", sender) end
+  local ok, err = pcall(function()
+    Z.db.syncEnabled, Z.db.assignAccept, Z.db.acceptConfigs = true, true, true
+    GROUPED, RAID, MEMBERS = true, true, 5
+    GROUP_NAMES = { raid1 = "Joueur-player", raid2 = "Chef", raid3 = "Soin", raid4 = "Tankou", raid5 = "Autre" }
+    LEADER = "player"
+    NOW = NOW + 120
+    -- B021 : ma propre annonce revenue du raid ne me compte pas comme un autre membre, et ne déclenche rien
+    local first = #ADDON_SENT + 1
+    Msg("V:" .. Z.version, "Joueur-player")
+    local list = Z:SyncMembers()
+    for i = 2, #list do assert(Z.CommKey(list[i].name) ~= "Joueur-player", "B021 : moi deux fois dans la liste") end
+    assert(#ADDON_SENT == first - 1, "B021 : reponse a ma propre annonce")
+    Msg("V:" .. Z.version, "Soin")
+    assert(#Z:SyncMembers() == 2, "un autre membre oublie")
+    -- O025 et O026 : appartenance au groupe et droit de l'expéditeur sans lire tout le groupe
+    LEADER = "raid2"
+    Msg("A:91:1:1:Joueur-player=4/", "Chef")
+    assert(Z.char.assignShared and Z.char.assignShared.id == "91", "repartition du chef refusee")
+    Msg("V:" .. Z.version, "Chef")
+    local reads = 0
+    GetUnitName = function(u) reads = reads + 1 return getName(u) end
+    Msg("A:95:1:2:Joueur-player=4/", "Chef") -- première part seulement : rien n'est appliqué
+    assert(reads == 2, "O026 : tout le groupe lu pour un expediteur (" .. reads .. ")")
+    reads = 0
+    Msg("V:" .. Z.version, "Chef") -- déjà connu : seule l'appartenance au groupe est lue
+    assert(reads == 2, "O025 : tout le groupe lu pour un expediteur (" .. reads .. ")")
+    Msg("B:92:1:1:Joueur-player=2/0", "Autre") -- sans droit : ignoré
+    assert(Z.char.buffShared == kept.buff or Z.char.buffShared == nil or Z.char.buffShared.id ~= "92", "repartition des buffs d'un joueur sans droit")
+    GetUnitName = getName
+    LEADER = "player"
+    -- B022 : 8 groupes et 5 tanks, la dernière colonne reste dans la fenêtre
+    MEMBERS = 13
+    for i = 6, 13 do GROUP_NAMES["raid" .. i] = "Membre" .. i end
+    local role = Z.UnitRole
+    Z.UnitRole = function(unit)
+      if unit == "raid3" or unit == "player" then return "HEALER" end
+      local n = tonumber(unit:match("%d+") or 0)
+      if n >= 4 and n <= 8 then return "TANK" end
+      return "DAMAGER"
+    end
+    rawset(_G, "GetRaidRosterInfo", function(i) return "x", 0, math.min(i, 8) end)
+    Z:OpenAssign()
+    local w = _G.LyoruneAssign
+    Z.UnitRole = role
+    local row = w.rows[1]
+    local count = 0
+    for _, box in ipairs(row.boxes) do if box:IsShown() then count = count + 1 end end
+    assert(count == 13, "colonnes : " .. count)
+    assert(w:GetWidth() >= 18 + 150 + 13 * 36 + 18, "B022 : fenetre trop etroite (" .. w:GetWidth() .. ")")
+    -- B023 : effacer pour tous refusé pendant le blocage, le brouillon reste
+    Z.char.assignShared = { from = Z.CommKey(UnitName("player")), by = "moi", id = "93", healers = { ["Soin-MonRoyaume"] = { name = "Soin-MonRoyaume", groups = { [1] = true }, players = {} } } }
+    w.draft = { ["Soin-MonRoyaume"] = { name = "Soin-MonRoyaume", groups = { [1] = true }, players = {} } }
+    C_ChatInfo.InChatMessagingLockdown = function() return true end
+    w.clear:Run("OnClick")
+    assert(Z.char.assignShared and w.draft["Soin-MonRoyaume"], "B023 : brouillon efface malgre le refus")
+    C_ChatInfo.InChatMessagingLockdown = lockdown
+    w.clear:Run("OnClick")
+    assert(Z.char.assignShared == nil and next(w.draft) == nil, "effacer pour tous")
+    w:Hide()
+    Z.char.buffShared = { from = Z.CommKey(UnitName("player")), by = "moi", id = "94", buffers = {} }
+    Z:OpenBuffAssign()
+    local bw = _G.LyoruneBuffAssign
+    bw.draft = { x = { name = "x", groups = { [1] = true }, blessing = 0 } }
+    C_ChatInfo.InChatMessagingLockdown = function() return true end
+    bw.clear:Run("OnClick")
+    assert(bw.draft.x, "B023 : brouillon des buffs efface malgre le refus")
+    C_ChatInfo.InChatMessagingLockdown = lockdown
+    bw.clear:Run("OnClick")
+    assert(Z.char.buffShared == nil and next(bw.draft) == nil, "effacer les buffs pour tous")
+    bw:Hide()
+    -- B024 : un envoi de configuration qui change de nombre de morceaux repart de zéro (rien de troué proposé)
+    if LyoruneConfigPrompt then LyoruneConfigPrompt:Hide() end
+    NOW = NOW + 120
+    Msg("C:555:3:3:ccc", "Soin")
+    Msg("C:555:2:2:bbb", "Soin")
+    assert(not (LyoruneConfigPrompt and LyoruneConfigPrompt:IsShown()), "B024 : configuration trouee proposee")
+    Msg("C:555:1:2:aaa", "Soin")
+    assert(LyoruneConfigPrompt and LyoruneConfigPrompt:IsShown() and LyoruneConfigPrompt.code == "aaabbb", "envoi complet non propose")
+    LyoruneConfigPrompt:Hide()
+  end)
+  GetUnitName, C_ChatInfo.InChatMessagingLockdown, NOW = getName, lockdown, now
+  RAID, GROUPED, MEMBERS, LEADER, GROUP_NAMES = keptRaid, keptGrouped, keptMembers, keptLeader, keptNames
+  Z.db.syncEnabled, Z.db.assignAccept, Z.db.acceptConfigs = kept.sync, kept.accept, kept.configs
+  Z.char.assignShared, Z.char.buffShared = kept.shared, kept.buff
+  rawset(_G, "GetRaidRosterInfo", nil)
+  if _G.LyoruneAssign then _G.LyoruneAssign:Hide() end
+  if _G.LyoruneBuffAssign then _G.LyoruneBuffAssign:Hide() end
+  assert(ok, err)
+end)
+
+step("audit lot 9b : envois en plusieurs morceaux au rythme du jeu (10 d'un coup, puis 1 par seconde)", function()
+  local kept = { sync = Z.db.syncEnabled, shared = Z.char.assignShared, buff = Z.char.buffShared }
+  local keptRaid, keptGrouped, keptMembers, keptLeader, keptNames = RAID, GROUPED, MEMBERS, LEADER, GROUP_NAMES
+  local send, after, now, printed = C_ChatInfo.SendAddonMessage, C_Timer.After, NOW, #PRINTED
+  local allowance, refill, last, code, timers = 10, true, NOW, 0, {}
+  -- faux jeu : 10 messages d'un coup, le droit revient d'un message par seconde ; au-delà, code 3
+  C_ChatInfo.SendAddonMessage = function(prefix, text, channel, target)
+    if refill then allowance = math.min(10, allowance + math.floor(NOW - last)) end
+    last = NOW
+    if code ~= 0 then return code end
+    if allowance < 1 then return 3 end
+    allowance = allowance - 1
+    ADDON_SENT[#ADDON_SENT + 1] = { prefix = prefix, text = text, channel = channel, target = target }
+    return 0
+  end
+  C_Timer.After = function(delay, f) timers[#timers + 1] = { at = NOW + delay, f = f } end
+  local function Wait(seconds)
+    for _ = 1, seconds do
+      NOW = NOW + 1
+      local due = timers
+      timers = {}
+      for _, t in ipairs(due) do if t.at <= NOW then t.f() else timers[#timers + 1] = t end end
+    end
+  end
+  local ok, err = pcall(function()
+    Z.db.syncEnabled = true
+    GROUPED, RAID, MEMBERS, LEADER = true, true, 5, "player"
+    GROUP_NAMES = { raid1 = "Joueur-player", raid2 = "Chef", raid3 = "Soin", raid4 = "Tankou", raid5 = "Autre" }
+    NOW = NOW + 60 last = NOW
+    -- configuration : plus de 10 morceaux, tous partis dans l'ordre, rien de perdu
+    local first = #ADDON_SENT + 1
+    local done, message = Z:SendConfig("Ami")
+    assert(done, message)
+    local whole = Z:Export()
+    local total = math.ceil(#whole / 200)
+    assert(total > 10, "configuration trop courte pour le test : " .. total)
+    assert(#ADDON_SENT - first + 1 == 10, "envoi d'un coup : " .. (#ADDON_SENT - first + 1))
+    Wait(2 * total)
+    local parts = {}
+    for i = first, #ADDON_SENT do
+      local index, chunk = ADDON_SENT[i].text:match("^C:%d+:(%d+):" .. total .. ":(.*)$")
+      assert(index and ADDON_SENT[i].target == "Ami", "message inattendu : " .. ADDON_SENT[i].text)
+      assert(tonumber(index) == #parts + 1, "morceau hors d'ordre")
+      parts[#parts + 1] = chunk
+    end
+    assert(#parts == total and table.concat(parts) == whole, "configuration incomplete : " .. #parts .. "/" .. total)
+    assert(#timers == 0, "minuterie restee apres l'envoi")
+    -- répartition de 12 soigneurs au groupe : les 12 parts arrivent
+    NOW = NOW + 20
+    local healers = {}
+    for i = 1, 12 do healers["Soin" .. i .. "-MonRoyaume"] = { name = "Soin" .. i, groups = { [1] = true }, players = {} } end
+    first = #ADDON_SENT + 1
+    assert(Z:AssignSend(healers))
+    Wait(5)
+    assert(#ADDON_SENT - first + 1 == 12 and ADDON_SENT[#ADDON_SENT].text:match("^A:%d+:12:12:"), "parts des soigneurs : " .. (#ADDON_SENT - first + 1))
+    -- effacée pendant l'envoi : les parts en attente ne partent plus après l'effacement
+    NOW = NOW + 20
+    assert(Z:AssignSend(healers))
+    assert(Z:AssignClear())
+    first = #ADDON_SENT + 1
+    Wait(5)
+    assert(#ADDON_SENT == first and ADDON_SENT[first].text:match(":0:0:$"), "part envoyee apres l'effacement")
+    -- 16 joueurs dans la répartition des buffs
+    NOW = NOW + 20
+    local buffers = {}
+    for i = 1, 16 do buffers["Buff" .. i .. "-MonRoyaume"] = { name = "Buff" .. i, groups = { [i % 8 + 1] = true }, blessing = 0 } end
+    first = #ADDON_SENT + 1
+    assert(Z:BuffAssignSend(buffers))
+    -- freiné : un morceau toutes les 1,5 s, il reste de la place pour un message court
+    Wait(3)
+    assert(Z.CommSendGroup("V:" .. Z.version), "message court prive de place pendant l'envoi")
+    Wait(15)
+    local blessings = 0
+    for i = first, #ADDON_SENT do if ADDON_SENT[i].text:match("^B:") then blessings = blessings + 1 end end
+    assert(blessings == 16 and ADDON_SENT[#ADDON_SENT].text:match("^B:%d+:16:16:"), "parts des buffs : " .. blessings)
+    -- le jeu ne rend jamais le droit : abandon à la date limite, le joueur est prévenu, la minuterie s'arrête
+    NOW = NOW + 20
+    allowance, refill = 0, false
+    assert(Z:SendConfig("Ami"))
+    Wait(120)
+    assert(#timers == 0, "file jamais abandonnee")
+    assert(PRINTED[#PRINTED]:find("Envoi impossible", 1, true), "abandon sans message")
+    -- un autre refus (compte d'essai, joueur hors ligne) : refusé tout de suite, pas de nouvel essai
+    refill, code = true, 9
+    NOW = NOW + 20
+    local sent = Z:SendConfig("Ami")
+    assert(not sent and #timers == 0, "refus du jeu pris pour un frein")
+    -- groupe quitté pendant l'envoi : plus rien ne part, aucun message d'échec
+    code, allowance = 0, 0
+    NOW = NOW + 20 last = NOW
+    assert(Z:AssignSend(healers))
+    GROUPED, RAID = false, false
+    FireEvent("GROUP_ROSTER_UPDATE")
+    local count, said = #ADDON_SENT, #PRINTED
+    Wait(30)
+    assert(#ADDON_SENT == count and #PRINTED == said and #timers == 0, "envoi poursuivi apres le depart du groupe")
+  end)
+  C_ChatInfo.SendAddonMessage, C_Timer.After, NOW = send, after, now
+  RAID, GROUPED, MEMBERS, LEADER, GROUP_NAMES = keptRaid, keptGrouped, keptMembers, keptLeader, keptNames
+  Z.db.syncEnabled, Z.char.assignShared, Z.char.buffShared = kept.sync, kept.shared, kept.buff
   assert(ok, err)
 end)
 

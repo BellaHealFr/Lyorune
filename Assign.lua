@@ -67,6 +67,13 @@ local function Members()
 end
 Z.AssignMembers = Members -- aussi pour la répartition des buffs (BuffAssign.lua)
 
+-- L'unité d'un seul membre, par clé de nom, ou nil (moi compris)
+local function MemberUnit(key)
+	if key == MyKey() then return "player" end
+	return Z.CommGroupUnit(key)
+end
+Z.AssignMemberUnit = MemberUnit
+
 -- Chef du groupe, ou assistant en raid. Réponse secrète : non (on ne devine jamais un droit).
 local function MayShare(unit)
 	if not unit then return false end
@@ -220,16 +227,12 @@ local function SortedKeys(healers)
 	return keys
 end
 
--- Toutes les parts d'une répartition, à un joueur (chuchotement) ou au groupe
+-- Toutes les parts d'une répartition, à un joueur (chuchotement) ou au groupe, au rythme du jeu (Comm.lua)
 local function SendParts(shared, target)
 	local keys = SortedKeys(shared.healers)
-	for i, key in ipairs(keys) do
-		local prefix = ("A:%s:%d:%d:"):format(shared.id, i, #keys)
-		local ok
-		if target then ok = Z.CommSend(Encode(prefix, shared.healers[key]), "WHISPER", target) else ok = Z.CommSendGroup(Encode(prefix, shared.healers[key])) end
-		if not ok then return false end
-	end
-	return true
+	local texts = {}
+	for i, key in ipairs(keys) do texts[i] = Encode(("A:%s:%d:%d:"):format(shared.id, i, #keys), shared.healers[key]) end
+	return Z.CommSendParts("A", texts, target, pending)
 end
 
 -- Une répartition complète, reçue ou envoyée : elle remplace la précédente
@@ -254,8 +257,7 @@ function Z.AssignReceive(text, sender)
 	index, total = tonumber(index), tonumber(total)
 	local from = Key(sender)
 	if from == MyKey() then return end -- mon propre envoi, revenu du groupe : déjà appliqué
-	local member = Members()[from]
-	if not member or not MayShare(member.unit) then return end -- seulement le chef ou un assistant du groupe
+	if not MayShare(MemberUnit(from)) then return end -- seulement le chef ou un assistant du groupe
 	if total == 0 then -- effacée par celui qui l'avait envoyée
 		local shared = Z.char.assignShared
 		if shared and shared.from == from then
@@ -329,8 +331,11 @@ function Z:AssignClear()
 	local shared = Z.char.assignShared
 	if not shared then return true, L["Aucune répartition en cours."] end
 	if shared.from == MyKey() and IsInGroup() then
-		if Z.CommLockdown() or not Z.CommSendGroup(("A:%s:0:0:"):format(shared.id)) then
+		if Z.CommLockdown() then
 			return false, L["Le jeu bloque les messages entre addons pendant un combat de boss ou un match JcJ : envoyez la répartition avant le combat."]
+		end
+		if not Z.CommClear("A", ("A:%s:0:0:"):format(shared.id)) then
+			return false, L["Envoi impossible pour le moment (combat ou messages freinés par le jeu). Réessayez dans un instant."]
 		end
 	end
 	Z.char.assignShared = nil
@@ -347,6 +352,7 @@ local function RosterChanged()
 	if not IsInGroup() then
 		incoming = nil
 		wipe(pending)
+		Z.CommCancel("A") -- plus rien à envoyer
 		if Z.char.assignShared then
 			Z.char.assignShared = nil -- mon choix revient
 			Changed()
@@ -466,8 +472,8 @@ local function BuildWindow()
 	w.send:SetPoint("BOTTOMRIGHT", -14, 14)
 	w.send.label:SetJustifyH("CENTER")
 	w.clear = UI.Button(w, L["Effacer pour tous"], 130, 26, function()
-		local _, message = Z:AssignClear()
-		w.draft = {}
+		local ok, message = Z:AssignClear()
+		if ok then w.draft = {} end -- (refusé pendant un blocage des messages : le brouillon reste)
 		w:Fill()
 		w.status:SetText(message)
 	end)
@@ -568,6 +574,8 @@ local function BuildWindow()
 		self.empty:ClearAllPoints()
 		self.empty:SetPoint("TOPLEFT", 18, top - 18)
 		self.empty:SetText(#healers == 0 and L["Aucun soigneur dans le groupe."] or (#columns == 0 and L["Aucun groupe de raid ni tank à répartir."] or ""))
+		-- (8 groupes et 5 tanks : les dernières colonnes sortaient de la fenêtre, large de 600 seulement)
+		self:SetWidth(math.max(600, 36 + NAME_W + #columns * (COL_W + 6) + 20))
 		self:SetHeight(-top + 18 + math.max(1, #healers) * ROW_H + 88)
 		local can = MayShare("player")
 		self.send:SetEnabled(can)

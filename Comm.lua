@@ -24,7 +24,11 @@ local issecret = Z.IsSecret
 
 local PREFIX = "Lyorune"
 local CHUNK = 200             -- taille d'un morceau de configuration (un message d'addon est limité à 255 caractères)
-local TIMEOUT = 30            -- un envoi incomplet est oublié au bout de 30 secondes
+local TIMEOUT = 60            -- un envoi incomplet est oublié au bout de 60 secondes (40 morceaux au rythme du jeu : 30 s)
+local CONFIG_LIFE = 55        -- un envoi de configuration pas fini 55 secondes après son premier morceau est abandonné
+local PARTS_LIFE = 25         -- même chose pour une répartition (le destinataire attend 30 secondes)
+local SLOW_GAP = 1.5          -- freiné : un morceau toutes les 1,5 seconde (le jeu en rend un par seconde, le reste
+                              -- sert aux messages courts : résurrections, recharges, bénédictions)
 local PER_SENDER = 60         -- une proposition par joueur et par minute, au plus
 local ACCEPT_DELAY = 2        -- le bouton Importer s'active après 2 secondes : pas d'accord donné par mégarde
 local REPLY_DELAY = 10        -- je réponds à un nouveau venu au plus une fois toutes les 10 secondes
@@ -51,11 +55,13 @@ end
 Z.CommLockdown = Lockdown
 
 -- Envoi d'un message. Le jeu rend un code (Enum.SendAddonMessageResult : 0 réussi, 3 et 8 freiné, 11 bloqué) ;
--- un client plus ancien rendait vrai ou rien. Un envoi freiné ou bloqué compte comme raté.
+-- un client plus ancien rendait vrai ou rien. Un envoi freiné ou bloqué compte comme raté ; le second résultat
+-- dit si le message a seulement été freiné (il peut repartir un peu plus tard).
 local function Send(text, channel, target)
 	if Lockdown() then return false end
 	local ok, result = pcall(C_ChatInfo.SendAddonMessage, PREFIX, text, channel, target)
-	return ok and (result == nil or result == true or result == 0)
+	if not ok then return false end
+	return result == nil or result == true or result == 0, result == 3 or result == 8
 end
 
 -- Groupe trouvé par l'outil de recherche (donjon, raid) : le canal d'instance ; sinon le groupe ou le raid.
@@ -74,6 +80,89 @@ local function SendGroup(text)
 end
 Z.CommSend = Send
 Z.CommSendGroup = SendGroup
+
+-- File des envois en plusieurs morceaux (répartitions, configuration). Le jeu accepte quelques messages d'un coup
+-- par préfixe, puis un par seconde (10 par défaut, réglable par le serveur) : la file envoie tant que le jeu
+-- accepte puis, dès qu'il freine, un morceau toutes les 1,5 seconde jusqu'à ce qu'elle soit vide. Pas de boucle
+-- permanente : une minuterie seulement pendant l'attente. Un envoi de même nature vers le même destinataire
+-- remplace celui qui attend encore. Un envoi pas fini à temps est abandonné (le destinataire aurait oublié les
+-- premiers morceaux) : la durée compte depuis son premier morceau, et l'attente dans la file au plus autant.
+local queue, waiting, slow = {}, false, false
+
+local function Flush()
+	waiting = false
+	local sent = 0
+	while queue[1] do
+		local job = queue[1]
+		if slow and sent > 0 then break end -- freiné : un seul morceau à chaque fois
+		local ok, throttled
+		if GetTime() <= job.deadline and (job.target or IsInGroup()) then
+			ok, throttled = Send(job.texts[job.index], job.target and "WHISPER" or GroupChannel(), job.target)
+		end
+		if ok then
+			sent = sent + 1
+			if job.index == 1 then job.deadline = GetTime() + job.life end
+			job.index = job.index + 1
+			if job.index > #job.texts then table.remove(queue, 1) end
+		elseif throttled then
+			slow = true
+			break
+		else -- trop tard, bloqué, hors du groupe, joueur introuvable : rien ne sert de réessayer
+			table.remove(queue, 1)
+			job.dropped = true
+			if job.failed then job.failed() end
+		end
+	end
+	if queue[1] then
+		waiting = true
+		C_Timer.After(SLOW_GAP, Flush)
+	else
+		slow = false
+	end
+end
+
+-- texts : les morceaux, dans l'ordre ; target : le joueur (chuchotement) ou rien (le groupe) ; life : secondes
+-- pour tout envoyer ; failed : appelée si l'envoi échoue plus tard (un refus immédiat est rendu par faux).
+local function Queue(kind, texts, target, life, failed)
+	if #texts == 0 then return true end
+	local job = { kind = kind, texts = texts, target = target, index = 1, life = life, deadline = GetTime() + 2 * life }
+	local placed
+	for i, other in ipairs(queue) do
+		if other.kind == kind and other.target == target then queue[i], placed = job, true break end
+	end
+	if not placed then
+		if #queue >= MAX_ENTRIES then return false end
+		queue[#queue + 1] = job
+	end
+	if not waiting then Flush() end
+	if job.dropped then return false end
+	job.failed = failed
+	return true
+end
+
+-- Oublie les envois d'une nature encore en file (répartition effacée, groupe quitté)
+local function Cancel(kind)
+	for i = #queue, 1, -1 do
+		if queue[i].kind == kind then table.remove(queue, i) end
+	end
+end
+Z.CommCancel = Cancel
+
+local function GroupFailed()
+	Z:Print(Z.L["Envoi impossible pour le moment (combat ou messages freinés par le jeu). Réessayez dans un instant."])
+end
+
+-- Les parts d'une répartition (Assign.lua, BuffAssign.lua), à un joueur ou au groupe. Échec plus tard : le
+-- joueur la recevra dès que le jeu le permet (pending), au groupe on le dit.
+function Z.CommSendParts(kind, texts, target, pending)
+	return Queue(kind, texts, target, PARTS_LIFE, target and function() pending[target] = true end or GroupFailed)
+end
+
+-- Effacement d'une répartition : les parts encore en file arriveraient après lui, elles sont oubliées
+function Z.CommClear(kind, text)
+	Cancel(kind)
+	return Queue(kind, { text }, nil, PARTS_LIFE, GroupFailed)
+end
 
 -- Nom complet « Nom-Royaume » (le jeu omet mon royaume), puis clé de comparaison sans espace ni apostrophe
 local function Full(name)
@@ -108,8 +197,29 @@ end
 
 Z.CommGroupKeys = GroupKeys -- (Roles.lua : oublier les rôles des joueurs partis)
 
+-- L'unité d'un membre du groupe (sauf moi) par clé de nom, ou nil : arrêt au premier trouvé, sans construire
+-- la liste de tout le groupe (aussi pour Assign.lua, BuffAssign.lua et GroupCooldowns.lua)
+local function GroupUnit(key)
+	local raid = IsInRaid()
+	if not raid and not IsInGroup() then return nil end
+	local prefix = raid and "raid" or "party"
+	for i = 1, raid and 40 or 4 do
+		local unit = prefix .. i
+		local name = UnitExists(unit) and GetUnitName(unit, true)
+		if name and not issecret(name) and Key(name) == key then return unit end
+	end
+end
+Z.CommGroupUnit = GroupUnit
+
 local function InGroup(sender)
-	return GroupKeys()[Key(sender)] ~= nil
+	return GroupUnit(Key(sender)) ~= nil
+end
+
+-- Ma clé : mon nom et mon royaume ne changent pas pendant la session, elle est gardée une fois connue
+local myKey
+local function MyKey()
+	myKey = myKey or Key(UnitName("player"))
+	return myKey
 end
 
 -- Débit : un expéditeur qui envoie trop de messages est ignoré un moment. La table ne grossit pas sans fin.
@@ -206,7 +316,7 @@ end
 function Z.ResComing(unit)
 	local entry = EntryFor(unit)
 	if not entry or entry.done then return false end
-	return entry.from == Key(UnitName("player")) or (Z.db.syncEnabled and Z.db.resSync) or false
+	return entry.from == MyKey() or (Z.db.syncEnabled and Z.db.resSync) or false
 end
 
 -- Résurrection reçue (étape 37) : la fin de l'attente de l'accord du joueur et sa durée, ou nil. La mienne
@@ -214,7 +324,7 @@ end
 function Z.ResOffer(unit)
 	local entry = EntryFor(unit)
 	if not (entry and entry.done) then return nil end
-	if entry.from == Key(UnitName("player")) or (Z.db.syncEnabled and Z.db.resSync) then
+	if entry.from == MyKey() or (Z.db.syncEnabled and Z.db.resSync) then
 		return entry.ends, RES_DONE
 	end
 end
@@ -289,7 +399,7 @@ local function OnResEvent(event, a, b, c)
 	elseif myRes and not issecret(a) and a == myRes.guid then -- a : identifiant du sort qui s'arrête ou réussit
 		local success = event == "UNIT_SPELLCAST_SUCCEEDED"
 		myRes = nil
-		EndRes(Key(UnitName("player")), success)
+		EndRes(MyKey(), success)
 		if Announce() then SendGroup(success and "R:+" or "R:-") end
 	end
 end
@@ -318,9 +428,13 @@ function Z:SendConfig(target)
 	local code = Z:Export()
 	local total = math.ceil(#code / CHUNK)
 	local id = math.random(1000, 9999)
+	local texts = {}
 	for i = 1, total do
-		local ok = Send(("C:%d:%d:%d:%s"):format(id, i, total, code:sub((i - 1) * CHUNK + 1, i * CHUNK)), "WHISPER", target)
-		if not ok then return false, L["Envoi impossible pour le moment (combat ou joueur introuvable)."] end
+		texts[i] = ("C:%d:%d:%d:%s"):format(id, i, total, code:sub((i - 1) * CHUNK + 1, i * CHUNK))
+	end
+	local failed = function() Z:Print(L["Envoi impossible pour le moment (combat ou joueur introuvable)."]) end
+	if not Queue("C", texts, target, CONFIG_LIFE, failed) then
+		return false, L["Envoi impossible pour le moment (combat ou joueur introuvable)."]
 	end
 	return true, (L["Configuration envoyée à %s. Il doit avoir Lyorune et l'accepter."]):format(target)
 end
@@ -427,8 +541,10 @@ local function OnConfig(id, index, total, chunk, sender, now)
 	-- Fenêtre déjà ouverte : rien ne la remplace. Inconnu, ou proposition trop rapprochée : ignoré.
 	if (prompt and prompt:IsShown()) or (lastOffer[sender] and now - lastOffer[sender] < PER_SENDER) or not Known(sender) then return end
 	local transfer = incoming[sender]
-	if not transfer or transfer.id ~= id then
-		transfer = { id = id, parts = {}, count = 0, started = now }
+	-- (même envoi annoncé avec un autre nombre de morceaux : on repart de zéro, sinon une configuration trouée
+	-- pouvait être proposée)
+	if not transfer or transfer.id ~= id or transfer.total ~= total then
+		transfer = { id = id, total = total, parts = {}, count = 0, started = now }
 		incoming[sender] = transfer
 	end
 	if not transfer.parts[index] then
@@ -446,6 +562,9 @@ end
 local function OnMessage(prefix, text, _, sender)
 	if prefix ~= PREFIX or issecret(text) or issecret(sender) or type(text) ~= "string" or type(sender) ~= "string" then return end
 	if not Enabled() or sender == "" then return end
+	-- Mes propres messages au groupe me reviennent : en raid, je suis l'une des unités « raidN » et je me
+	-- comptais comme un autre membre qui a Lyorune (deux fois dans /lyorune groupe, répartition renvoyée à moi-même)
+	if Key(sender) == MyKey() then return end
 	local now = GetTime()
 	if Flooding(sender, now) then return end
 

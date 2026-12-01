@@ -195,9 +195,9 @@ local function MyKey() return Z.CommKey(UnitName("player")) end
 
 -- Classe d'un membre du groupe, par sa clé (couleur du nom)
 local function ClassOf(key)
-	local entry = Z.AssignMembers()[key]
-	if not entry then return end
-	local _, class = UnitClass(entry.unit)
+	local unit = Z.AssignMemberUnit(key)
+	if not unit then return end
+	local _, class = UnitClass(unit)
 	if not issecret(class) then return class end
 end
 
@@ -206,8 +206,7 @@ function Z.GroupCooldownReceive(body, sender)
 	if not Z.db.syncEnabled then return end
 	local key = Z.CommKey(sender)
 	if key == MyKey() then return end
-	local members = Z.AssignMembers()
-	if not members[key] then return end
+	if not Z.AssignMemberUnit(key) then return end
 	if body == "?" then
 		if Sharing() then SendFull() end
 		return
