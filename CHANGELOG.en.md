@@ -6,6 +6,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.60.0] - 2026-12-01
+
+### Added
+
+- Living test mode: the fake group takes hits, gets healed, wanders off, drinks, disconnects, and Leeroy waits to be raised.
+- Test mode: your clicks cast your real spells on you, and the fake cell reacts like a real one (heal, buff, dispel, resurrection).
+- Test mode: the fake group's missing buffs in the buff strip, one click casts them.
+- Test mode: well-known WoW names, and you in second place with your real mana.
+
 ## [1.59.5] - 2026-12-01
 
 ### Improved
@@ -1162,6 +1171,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.60.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.5...v1.60.0
 [1.59.5]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.4...v1.59.5
 [1.59.4]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.3...v1.59.4
 [1.59.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.2...v1.59.3

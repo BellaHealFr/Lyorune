@@ -8,6 +8,19 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.60.0", date = "2026-12-01",
+		added = {
+			"Mode test vivant : le faux groupe prend des coups, se soigne, s'éloigne, boit, se déconnecte, et Leeroy attend d'être relevé.",
+			"Mode test : vos clics lancent vos vrais sorts sur vous, et la fausse case réagit comme une vraie (soin, buff, dissipation, résurrection).",
+			"Mode test : les buffs manquants du faux groupe dans le bandeau, un clic les pose.",
+			"Mode test : des pseudos connus de WoW, et vous à la place 2 avec votre vraie mana.",
+		},
+		improved = {
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.59.5", date = "2026-12-01",
 		added = {
 		},

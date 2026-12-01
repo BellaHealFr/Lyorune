@@ -6,6 +6,15 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.60.0] - 2026-12-01
+
+### Ajouté
+
+- Mode test vivant : le faux groupe prend des coups, se soigne, s'éloigne, boit, se déconnecte, et Leeroy attend d'être relevé.
+- Mode test : vos clics lancent vos vrais sorts sur vous, et la fausse case réagit comme une vraie (soin, buff, dissipation, résurrection).
+- Mode test : les buffs manquants du faux groupe dans le bandeau, un clic les pose.
+- Mode test : des pseudos connus de WoW, et vous à la place 2 avec votre vraie mana.
+
 ## [1.59.5] - 2026-12-01
 
 ### Amélioré
@@ -1162,6 +1171,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.60.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.5...v1.60.0
 [1.59.5]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.4...v1.59.5
 [1.59.4]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.3...v1.59.4
 [1.59.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.2...v1.59.3
