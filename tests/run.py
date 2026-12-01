@@ -699,6 +699,63 @@ step("mode test vivant : un clic lance le vrai sort sur moi et la fausse case re
   Z.db.externalClicks, Z.db.autoRes = external, autoRes Z:ApplyClicks()
 end)
 
+step("mode test vivant : buffs manquants du faux groupe poses d'un clic", function()
+  local old = { class = Z.class, watch = Z.db.buffWatch, at = Z.db.buffGroupAt, missing = Z.db.missingBuffs,
+    panel = Z.db.buffPanel, place = Z.db.buffPlace, auras = AURAS, res = Z.db.autoRes }
+  Z.class = "PRIEST" Z:BuildData()
+  Z.db.buffWatch, Z.db.buffGroupAt, Z.db.missingBuffs, Z.db.buffPanel, Z.db.buffPlace = {}, 3, true, true, "FRAMES"
+  AURAS = {}
+  Z:TogglePreview(10)
+  local live, cells = Z:PreviewLive(), Z:PreviewCells(10)
+  local function cellOf(index)
+    for _, c in ipairs(cells) do if c:IsShown() and c.zIndex == index then return c end end
+  end
+  local robust = Z.buffChecks[1]
+  assert(robust.id == 1243 and robust.groupSpell, "Robustesse et sa version de groupe")
+  -- tout le groupe 2 sans Robustesse (sauf le mort), des buffs a reposer ailleurs, ma case : mes buffs sur moi seulement
+  for i = 6, 10 do assert((live[i].buffs[robust] ~= nil) == (i ~= 7), "groupe 2 sans Robustesse : " .. i) end
+  for check in pairs(live[2].buffs) do assert(check.self, "ma case : buff de groupe") end
+  assert(cellOf(6).buffList and cellOf(6).buffList[1]:IsShown(), "buff a reposer dessine sur la case")
+  -- le panneau lit le faux groupe : une ligne « Groupe 2 », des lignes a leur nom (jamais « Vous »)
+  local rows, group2 = Z.BuffRows(), nil
+  for _, row in ipairs(rows) do
+    if row.count and row.group == 2 and row.check == robust then group2 = row end
+    if not row.count and row.check == robust then assert(row.fake and row.unit == "player", "ligne d'un faux joueur") end
+  end
+  assert(group2 and group2.count == 4 and group2.spell == robust.groupSpell, "ligne Groupe 2")
+  -- un clic sur le bandeau : le vrai buff part sur moi, le faux joueur ne le manque plus
+  Z:UpdateBuffPanel()
+  local tile = LyoruneBuffsTile1
+  assert(tile and tile:GetAttribute("unit") == "player" and tile.zFake, "bandeau arme sur moi")
+  local entry = tile.zFake
+  local id = entry.count and entry.check.groupId or entry.check.id
+  tile:Run("PreClick", "LeftButton")
+  FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), "b1", id)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "b1", id)
+  for _, one in ipairs(entry.players or { entry }) do
+    assert(not live[one.fake].buffs[entry.check], "buff pose : " .. one.fake)
+  end
+  -- version de groupe : tout le groupe 2 l'a
+  Z.PreviewBuffed(group2, robust.groupSpell)
+  for i = 6, 10 do assert(not live[i].buffs[robust], "groupe 2 buffe : " .. i) end
+  -- clic droit sur la ligne d'un joueur (version de groupe) : tout son groupe
+  live[3].buffs[robust], live[4].buffs[robust] = true, true
+  Z.PreviewBuffed({ fake = 3, check = robust }, robust.groupSpell)
+  assert(not live[3].buffs[robust] and not live[4].buffs[robust], "clic droit : groupe entier")
+  -- le mort releve a perdu ses buffs
+  Z.db.autoRes = true
+  live[7].health = 0
+  cellOf(7).zClick:Run("PreClick", "LeftButton")
+  FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), "b2", 2061)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "b2", 2061)
+  assert(live[7].health > 0 and live[7].buffs[robust], "releve sans ses buffs")
+  Z:TogglePreview()
+  assert(#Z.BuffRows() == 0 or not Z.BuffRows()[1].fake, "ferme : plus de faux joueur dans le panneau")
+  Z.class = old.class Z:BuildData()
+  Z.db.buffWatch, Z.db.buffGroupAt, Z.db.missingBuffs, Z.db.buffPanel, Z.db.buffPlace = old.watch, old.at, old.missing, old.panel, old.place
+  AURAS, Z.db.autoRes = old.auras, old.res
+end)
+
 step("mode test vivant : mes soins comme en vrai (montant, gaspillage, soins sur la duree, decompte)", function()
   local saved = { desc = C_Spell.GetSpellDescription, inc = rawget(_G, "UnitGetIncomingHeals"), amounts = Z.char.hotAmounts,
     random = math.random, style = Z.db.hotStyle, count = Z.db.hotCountdown, pred = Z.db.hotPrediction, warn = Z.db.overhealWarn }

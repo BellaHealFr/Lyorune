@@ -46,7 +46,8 @@ local function NoteTry(button, mouse)
 		or (mouse == "RightButton" and button:GetAttribute("spell2") or button:GetAttribute("spell1"))
 	if type(spell) == "number" then spell = C_Spell.GetSpellName(spell) end -- rang lancé par son numéro (CastFor)
 	local key = button.spellName or (button.entry and button.entry.spell) or spell
-	tried = unit and spell and not issecret(spell) and { unit = unit, spell = spell, key = key, at = GetTime() } or nil
+	tried = unit and spell and not issecret(spell) and { unit = unit, spell = spell, key = key, at = GetTime(),
+		fake = button.zFake } or nil
 end
 
 -- Le sort à lancer sur ce joueur : un rang qu'il peut recevoir (règle du jeu : niveau d'apprentissage du rang moins
@@ -179,6 +180,12 @@ castWatch:SetScript("OnEvent", function(_, event, a, b, c, d)
 		return
 	end
 	if name ~= tried.spell then return end
+	if tried.fake then -- ligne du faux groupe (mode test) : ce faux joueur l'a reçu, rien à mettre de côté
+		local fake = tried.fake
+		tried = nil
+		if Z.PreviewBuffed then Z.PreviewBuffed(fake, name) end
+		return
+	end
 	recent[tried.unit .. "|" .. tried.key] = GetTime() + RECENT
 	tried = nil
 	Z:QueueBuffPanel()
@@ -198,6 +205,7 @@ local function SetNextBuff(entry)
 	local down = Z.db and Z.db.castOnDown and true or false
 	local unit, spell = entry and entry.unit, entry and CastFor(entry.spell, entry.unit)
 	nextBuff.entry, nextBuff.combat = entry, nil
+	nextBuff.zFake = entry and (entry.fake or (entry.players and entry.players[1].fake)) and entry or nil -- (mode test : le faux joueur visé)
 	-- le panneau se relit souvent hors combat : les attributs du jeu ne sont posés que s'ils changent
 	if nextBuff.armed and nextBuff.armUnit == unit and nextBuff.armSpell == spell and nextBuff.armDown == down then return end
 	nextBuff:RegisterForClicks(down and "AnyDown" or "AnyUp")
@@ -326,7 +334,9 @@ end
 -- joueur et par buff
 local function Missing()
 	local list, seen = {}, {}
-	for _, b in ipairs(Z.buttons) do
+	-- mode test : les buffs du faux groupe (Preview.lua), les vrais cadres sont cachés
+	if Z.previewActive and Z.PreviewMissing then list = Z.PreviewMissing() seen = nil end
+	for _, b in ipairs(seen and Z.buttons or {}) do
 		local unit = b.unit
 		if unit and b.missingBuff and not b.extra and not seen[unit] and b:IsVisible() and not Fighting(unit) then
 			seen[unit] = true
@@ -340,7 +350,7 @@ local function Missing()
 	end
 	-- moi, case cachée (seul) : ma fiche (Auras.lua, Z.hiddenSelf)
 	local me = Z.hiddenSelf
-	local myName = me and me.missingBuffs and UnitName("player")
+	local myName = seen and me and me.missingBuffs and UnitName("player")
 	if myName and not issecret(myName) then
 		for _, missing in ipairs(me.missingBuffs) do
 			list[#list + 1] = { unit = "player", check = missing.check, spell = missing.spell, icon = missing.icon,
@@ -602,7 +612,7 @@ function Z.BuffRows()
 			if simple then
 				for _, entry in ipairs(grouped and rest or players) do
 					result[#result + 1] = { check = check, spell = entry.spell, spell2 = groupSpell, icon = entry.icon,
-						unit = entry.unit, name = entry.name, class = entry.class, away = grouped and entry.away }
+						unit = entry.unit, name = entry.name, class = entry.class, away = grouped and entry.away, fake = entry.fake }
 				end
 			end
 		end
@@ -615,7 +625,9 @@ function Z.BuffRows()
 	for _, entry in ipairs(result) do
 		local isMe = not entry.count and UnitIsUnit(entry.unit, "player")
 		if issecret(isMe) then isMe = false end
-		if Recent(entry.unit, entry.spell) then -- je viens de le lui lancer : l'aura arrive
+		local fake = entry.fake or (entry.players and entry.players[1].fake) -- (mode test : tout est « moi »)
+		if fake then mine[#mine + 1] = entry
+		elseif Recent(entry.unit, entry.spell) then -- je viens de le lui lancer : l'aura arrive
 		elseif Aside(entry.unit, entry.spell) then -- le jeu l'a refusé sur lui (C30)
 		elseif isMe then mine[#mine + 1] = entry
 		elseif entry.away or Away(entry.unit, entry.spell) then far[#far + 1] = entry else near[#near + 1] = entry end
@@ -746,6 +758,7 @@ local function Arm(button, entry)
 	local spell1 = not entry.sample and CastFor(entry.spell, entry.unit) or nil
 	local spell2 = not entry.sample and CastFor(entry.spell2, entry.unit) or nil
 	button.sample = entry.sample
+	button.zFake = (entry.fake or (entry.players and entry.players[1].fake)) and entry or nil -- (mode test)
 	button.unitToken, button.spellName, button.spell2Name, button.why = entry.unit, entry.spell, entry.spell2, entry.why
 	-- attributs du jeu posés seulement s'ils changent (la même ligne revient à chaque relecture du panneau)
 	if button.armed and button.armUnit == unit and button.armSpell1 == spell1 and button.armSpell2 == spell2
@@ -902,7 +915,7 @@ local function StyleTile(tile, entry, others)
 	local who = entry.name
 	if entry.count then
 		who = L["Groupe %d"]:format(entry.group)
-	elseif entry.unit and not entry.sample then
+	elseif entry.unit and not entry.sample and not entry.fake then
 		local me = UnitIsUnit(entry.unit, "player")
 		if me and not issecret(me) then who = L["Vous"] end
 	end
