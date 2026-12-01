@@ -164,7 +164,7 @@ local function Fill(cell, index, sample)
 	if mana ~= cell.powerShown then
 		cell.powerShown = mana
 		cell.power:SetShown(mana)
-		Z.StyleButton(cell)
+		Z.StyleButton(cell, cell.rows) -- (rangées déjà calculées par le dessin de la case)
 	end
 	cell.power:SetStatusBarColor(Z.PowerColor(cell.powerType, cell.powerToken))
 	cell.power:SetMinMaxValues(0, 100)
@@ -336,11 +336,11 @@ function Z.FakeCell(parent)
 end
 
 -- Dessine une fausse case à la taille des vraies, avec l'état du faux joueur index. Renvoie sa largeur, sa hauteur
--- et le nombre de soins sur la durée montrés.
-function Z.DrawFakeCell(cell, index, sample, width, height)
+-- et le nombre de soins sur la durée montrés. rows : Z.AuraRows() déjà calculé (mode test), sinon nil.
+function Z.DrawFakeCell(cell, index, sample, width, height, rows)
 	if not width then width, height = Z.CellSize() end
 	cell:SetSize(width, height)
-	Z.StyleButton(cell)
+	Z.StyleButton(cell, rows)
 	return width, height, Fill(cell, index, sample)
 end
 
@@ -387,6 +387,7 @@ local function Layout()
 	local petsShown = db.pets == "RAID" or (party and db.pets == "PARTY")
 	local petRoom = (party and db.pets ~= "OFF") and gapToPets + petWidth or 0
 	local owners = {}
+	local rows, wrap -- rangées d'icônes : un seul calcul pour toutes les fausses cases (comme Z:Refresh)
 	for place, cell in ipairs(cells) do
 		local shown = place <= size
 		cell:SetShown(shown)
@@ -401,7 +402,8 @@ local function Layout()
 			cell:ClearAllPoints()
 			cell:SetPoint("TOPLEFT", container, "TOPLEFT", x, y)
 			cell.petRoom = petRoom -- le fond de groupe compte la colonne des familiers (Z.StylePanel)
-			Z.DrawFakeCell(cell, order[place], false, width, height)
+			if not rows or wrap ~= Z.boxWrap then rows, wrap = Z.AuraRows(), Z.boxWrap end
+			Z.DrawFakeCell(cell, order[place], false, width, height, rows)
 			if petsShown and PET_CLASSES[CLASSES[(order[place] - 1) % #CLASSES + 1]] then owners[#owners + 1] = { cell, order[place] } end
 		end
 	end
