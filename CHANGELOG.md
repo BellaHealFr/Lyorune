@@ -6,6 +6,12 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.62.0] - 2026-12-02
+
+### Ajouté
+
+- Case de la cible : un personnage non joueur amical (une escorte) s'estompe hors de portée du sort du clic gauche.
+
 ## [1.61.0] - 2026-12-02
 
 ### Amélioré
@@ -1202,6 +1208,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.62.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.61.0...v1.62.0
 [1.61.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.2...v1.61.0
 [1.60.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.1...v1.60.2
 [1.60.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.0...v1.60.1

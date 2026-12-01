@@ -1518,4 +1518,5 @@ Z.translations.enUS = {
 	["Carnet remis à zéro dans un donjon : plus de soins négatifs à la sortie. (Options › Les amis de Lyorune)"] = "Notebook reset in a dungeon: no more negative heals when leaving. (Options › Friends of Lyorune)",
 	["Visite guidée : la carte des cases montre où cliquer sur la case encadrée."] = "Guided tour: the frames card shows where to click on the highlighted frame.",
 	["Visite guidée : la carte « Placer les cadres » dit où masquer les cadres du jeu (œil « Masquer les groupes » en raid, mode Édition en groupe)."] = "Guided tour: the \"Placing the frames\" card tells where to hide the game's frames (\"Hide Groups\" eye in raids, Edit Mode in parties).",
+	["Case de la cible : un personnage non joueur amical (une escorte) s'estompe hors de portée du sort du clic gauche."] = "Target cell: a friendly non-player character (an escort) fades out of range of the left-click spell.",
 }

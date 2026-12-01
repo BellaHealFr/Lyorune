@@ -8,6 +8,16 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.62.0", date = "2026-12-02",
+		added = {
+			"Case de la cible : un personnage non joueur amical (une escorte) s'estompe hors de portée du sort du clic gauche.",
+		},
+		improved = {
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.61.0", date = "2026-12-02",
 		added = {
 		},
