@@ -533,6 +533,48 @@ step("mode test", function()
   Z.db.horizontal = false Z:Refresh()
 end)
 
+step("mode test vivant : le faux groupe vit une fois par seconde", function()
+  assert(Z:PreviewLive() == nil, "rien tant que le mode test est ferme")
+  Z.db.hotStyle = "BARS"
+  Z:TogglePreview(10)
+  local live = Z:PreviewLive()
+  assert(live and live[7].health == 0 and live[1].health == 100, "etat de depart")
+  local cells = Z:PreviewCells(10)
+  local function cellOf(index)
+    for _, c in ipairs(cells) do if c:IsShown() and c.name:GetText() == Z.L["Joueur"] .. " " .. index then return c end end
+  end
+  local random = math.random
+  -- des degats a chaque seconde (math.random force), sans autre soin ni nouvel affaiblissement
+  math.random = function(a, b) if a then return a end return 0.1 end
+  live[1].shield, live[1].others, live[1].hots = 0, 0, {}
+  local hot = live[2].hots[1]
+  assert(hot, "soin sur la duree de depart")
+  local left = hot.left
+  Z.PreviewTick()
+  assert(live[1].health == 98 and cellOf(1).hp:GetValue() == 98, "degats sur la case : " .. live[1].health)
+  assert(hot.left == left - 1, "le soin sur la duree s'ecoule")
+  for _ = 1, 20 do Z.PreviewTick() end
+  assert(live[7].health == 0 and cellOf(7).text:GetText() == Z.L["Mort"], "le mort attend qu'on le releve")
+  assert(live[2].hots[1] ~= hot, "le soin sur la duree finit")
+  for i = 1, 10 do if live[i].health > 0 then assert(live[i].health >= 5, "jamais sous 5 %") end end
+  for i = 1, 10 do assert(not live[i].debuff, "les affaiblissements s'en vont") end
+  -- le controle de portee porte la seconde du mode test : un passage sur deux
+  live[1].health, live[1].others = 80, 0
+  local h = live[1].health
+  TICK() TICK()
+  assert(live[1].health < h, "seconde portee par le controle de portee")
+  -- en combat : rien ne bouge, puis tout s'arrete a la fermeture
+  COMBAT = true h = live[1].health Z.PreviewTick() assert(live[1].health == h, "rien en combat")
+  FireEvent("PLAYER_REGEN_DISABLED") COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
+  assert(not Z.previewActive and Z:PreviewLive() == nil, "etat efface a la fermeture")
+  Z.PreviewTick() TICK() TICK() -- sans erreur, ferme
+  math.random = random
+  -- la case temoin des options garde l'etat fixe
+  Z:TogglePreview(5) Z:TogglePreview()
+  assert(Z:PreviewLive() == nil)
+  Z.db.hotStyle = "ICONS" Z:Refresh()
+end)
+
 step("affichage des cadres : toujours, ou en combat seulement", function()
   assert(Z.db.visibility == "ALWAYS" and Z.header:IsShown())
   Z.db.visibility = "COMBAT" Z:Refresh()

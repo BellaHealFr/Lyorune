@@ -3056,6 +3056,8 @@ function Z:CreateFrames()
 	local ticks = 0
 	C_Timer.NewTicker(0.5, function()
 		ticks = ticks + 1
+		-- mode test ouvert : le faux groupe vit une fois par seconde (Preview.lua), rien quand il est fermé
+		if Z.previewActive and ticks % 2 == 0 then Z:Try("mode test", Z.PreviewTick) end
 		if db.perfMode and ticks % 2 == 0 then return end
 		Z:Try("portée", everyCell)
 	end)
