@@ -171,7 +171,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Cadre séparé pour les tanks.
 - Familiers en face de leur maître.
 - Joueurs épinglés à part.
-- Cases de la cible et de la focalisation.
+- Cases de la cible et de la focalisation : un personnage non joueur amical (une escorte) se soigne aussi d'un clic.
 
 ## Mode test
 

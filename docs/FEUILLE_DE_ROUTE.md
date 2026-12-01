@@ -1455,11 +1455,15 @@ signalement d'un joueur.
 ### Étape 43 : thème « Forever »
 - [ ] Sixième thème fait avec les textures du jeu, assorti aux nouveaux cadres de Forever (éléments natifs).
 
-### Étape 44 : soigner hors du groupe (en grande partie faite)
+### Étape 44 : soigner hors du groupe (faite)
 - [x] Déjà fait : cases de la cible, de la cible de la cible et de la focalisation (`showTarget`, `showFocus`),
   variante d'un autre sort sur un ennemi, aucun soin envoyé sur un ennemi ; touche pour masquer les cadres et bouton
   de la minimap.
-- [ ] À vérifier en jeu : clic-soin sur un PNJ amical (escorte) par la case de la cible.
+- [x] Clic-soin sur un PNJ amical (escorte) par la case de la cible, vérifié dans le code (2 décembre 2026) : la
+  case s'affiche (en vert), mes clics lancent le soin sur `target`, le jeu ne garde la variante ennemie que pour une
+  unité attaquable. Manque corrigé : le jeu ne donne pas la portée d'une unité hors du groupe (`UnitInRange` sans
+  réponse), la case ne s'estompait jamais ; elle suit maintenant la portée du sort du clic gauche, comme un
+  familier. Essai en jeu sur une escorte avant la fusion dans `main`.
 
 ### Étape 45 : à vérifier avec l'auteur avant tout code
 - [ ] Placement des cadres par le mode Édition du jeu (sans toucher aux cadres du jeu).

@@ -377,7 +377,9 @@ function UnitHealthPercent(u, p, curve)
 end
 function AbbreviateNumbers(n) return issecretvalue(n) and n or tostring(n) end
 function UnitIsDeadOrGhost(u) if type(DEAD) == "table" then return S(DEAD[u] or false) end return S(DEAD or false) end
-function UnitInRange() return S(true), S(true) end
+rawset(_G, "OUTSIDE", false)
+-- OUTSIDE : { [unité] = true } hors du groupe, portée inconnue du jeu (PNJ amical en cible)
+function UnitInRange(u) if OUTSIDE and OUTSIDE[u] then return false, false end return S(true), S(true) end
 function UnitThreatSituation() return S(3) end
 function UnitGroupRolesAssigned() return S("HEALER") end
 function GetRaidTargetIndex() return S(4) end
