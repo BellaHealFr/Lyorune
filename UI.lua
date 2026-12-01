@@ -1611,6 +1611,9 @@ function UI.PlaceBeside(w)
 		return Center(w, left, right, top)
 	end
 	if not main:IsShown() then return end
+	-- Options déjà glissées pour une autre fenêtre (qui va se fermer) : elles restent où elles sont pour la nouvelle,
+	-- et reviennent à sa fermeture. Sinon la fermeture de l'ancienne les remettait en place sous la nouvelle.
+	if slid then slid.w = w end
 	local width = w:GetWidth() * w:GetEffectiveScale() / UIParent:GetEffectiveScale()
 	w:ClearAllPoints()
 	if screen - right >= width + GAP then
@@ -1620,7 +1623,7 @@ function UI.PlaceBeside(w)
 	elseif screen >= right - left + GAP + width then
 		local x, k = math.floor((screen - (right - left) - GAP - width) / 2), main:GetEffectiveScale() / UIParent:GetEffectiveScale()
 		slid = slid or { w = w, point = { main:GetPoint(1) } }
-		slid.w, slid.left = w, x
+		slid.left = x
 		main:ClearAllPoints()
 		main:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / k, top / k)
 		w:SetPoint("TOPLEFT", main, "TOPRIGHT", GAP, 0)

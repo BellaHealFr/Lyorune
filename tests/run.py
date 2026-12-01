@@ -14289,6 +14289,36 @@ step("audit lot 12 : import des seuils de mana, rangees d'icones calculees une f
   assert(ok, err)
 end)
 
+step("audit lot 13 : options glissees pour une fenetre, puis une autre fenetre a cote", function()
+  local UI = Z.UI
+  local ok, err = pcall(function()
+    if not (UI.main and UI.main:IsShown()) then Z:ToggleOptions() end
+    local o = UI.main
+    assert(o and o:IsShown(), "options ouvertes")
+    if LyoruneLog and LyoruneLog:IsShown() then LyoruneLog:Hide() LyoruneLog:Run("OnHide") end
+    if LyoruneBug and LyoruneBug:IsShown() then LyoruneBug:Hide() LyoruneBug:Run("OnHide") end
+    -- Écran de 1760 : le journal (660) ne tient ni à droite ni à gauche des options (1080), mais les deux tiennent :
+    -- les options glissent à gauche
+    local left, width = 142, 1080
+    UIParent.GetWidth = function() return 1760 end UIParent.GetHeight = function() return 1000 end
+    o.GetLeft = function() return left end o.GetRight = function() return left + width end o.GetTop = function() return 900 end
+    o:ClearAllPoints() o:SetPoint("CENTER")
+    Z:ShowLog()
+    assert(not UI.Away() and o:IsShown() and o._points and o._points.TOPLEFT, "options glissees pour le journal")
+    left = o._points.TOPLEFT[4]
+    -- Le rapport de bug (600) tient à droite des options glissées : il ferme le journal, les options restent glissées
+    Z:ShowBug()
+    LyoruneLog:Run("OnHide") -- le faux client ne lance pas OnHide tout seul
+    assert(o._points and o._points.TOPLEFT and not o._points.CENTER, "B032 : options remises en place sous le rapport de bug")
+    -- Fermeture du rapport : les options reviennent à leur place
+    LyoruneBug:Hide() LyoruneBug:Run("OnHide")
+    assert(o._points and o._points.CENTER, "B032 : options pas rendues apres le rapport de bug")
+  end)
+  UI.main.GetLeft, UI.main.GetRight, UI.main.GetTop, UIParent.GetWidth, UIParent.GetHeight = nil, nil, nil, nil, nil
+  for _, f in ipairs(UI.Windows()) do UI.Fit(f) end
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
