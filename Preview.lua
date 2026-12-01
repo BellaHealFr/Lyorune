@@ -22,6 +22,7 @@ local DISPEL_KINDS = { "Magic", "Curse", "Poison" } -- les mêmes types, pour l'
 local DEBUFF_TEXTURES = { "Interface\\Icons\\Spell_Shadow_CurseOfTounges", "Interface\\Icons\\Spell_Nature_Slow",
 	"Interface\\Icons\\Spell_Shadow_AbominationExplosion" }
 local DEFENSIVE_TEXTURES = { "Interface\\Icons\\Ability_Warrior_ShieldWall", "Interface\\Icons\\Spell_Holy_DivineIntervention" }
+local NONE, BLACK = {}, { 0, 0, 0 }
 local BUFF_TEXTURES = { "Interface\\Icons\\Spell_Holy_WordFortitude", "Interface\\Icons\\Spell_Holy_MagicalSentry" }
 
 -- Infobulle d'essai sur les icônes des fausses cases (étape 38, réglage « auraTooltips ») : le réglage se voit tout
@@ -136,9 +137,9 @@ local function Fill(cell, index, sample)
 	cell.hot:SetMinMaxValues(0, 100) cell.hot:SetValue(0)
 	cell.hotNext:SetMinMaxValues(0, 100) cell.hotNext:SetValue(0)
 	cell.pending:SetMinMaxValues(0, 100) cell.pending:SetValue(0)
-	for _, bar in ipairs(cell.lostBars or {}) do bar:SetValue(0) end
-	for _, bar in ipairs(cell.lostHots or {}) do bar:SetValue(0) end
-	for _, more in ipairs(cell.lostMores or {}) do more:SetAlpha(0) end
+	for _, bar in ipairs(cell.lostBars or NONE) do bar:SetValue(0) end
+	for _, bar in ipairs(cell.lostHots or NONE) do bar:SetValue(0) end
+	for _, more in ipairs(cell.lostMores or NONE) do more:SetAlpha(0) end
 	cell.overheal:SetAlpha(0) cell.overhealMore:SetAlpha(0) cell.castFill:SetAlpha(0)
 
 	-- Rôles : un tank et un soigneur par groupe de cinq
@@ -289,7 +290,7 @@ local function Fill(cell, index, sample)
 			Tip(icon, L["Affaiblissement"], true)
 			icon.texture:SetTexture(DEBUFF_TEXTURES[(i - 1) % #DEBUFF_TEXTURES + 1])
 			-- liseré à la couleur du type quand ils sont à dissiper, noir sinon
-			local edge = (dispel and (not sample or i <= Z.DispelCount())) and dispel or { 0, 0, 0 }
+			local edge = (dispel and (not sample or i <= Z.DispelCount())) and dispel or BLACK
 			icon.border:SetColor(edge[1], edge[2], edge[3], 1)
 			icon.cooldown:Clear()
 			icon.count:SetText("")
@@ -391,7 +392,7 @@ local function Layout()
 	local petsShown = db.pets == "RAID" or (party and db.pets == "PARTY")
 	local petRoom = (party and db.pets ~= "OFF") and gapToPets + petWidth or 0
 	local owners = {}
-	local rows, wrap -- rangées d'icônes : un seul calcul pour toutes les fausses cases (comme Z:Refresh)
+	local pass = {} -- rangées d'icônes : un seul calcul pour toutes les fausses cases (Z.PassRows, comme Z:Refresh)
 	for place, cell in ipairs(cells) do
 		local shown = place <= size
 		cell:SetShown(shown)
@@ -406,8 +407,7 @@ local function Layout()
 			cell:ClearAllPoints()
 			cell:SetPoint("TOPLEFT", container, "TOPLEFT", x, y)
 			cell.petRoom = petRoom -- le fond de groupe compte la colonne des familiers (Z.StylePanel)
-			if not rows or wrap ~= Z.boxWrap then rows, wrap = Z.AuraRows(), Z.boxWrap end
-			Z.DrawFakeCell(cell, order[place], false, width, height, rows)
+			Z.DrawFakeCell(cell, order[place], false, width, height, Z.PassRows(pass))
 			if petsShown and PET_CLASSES[CLASSES[(order[place] - 1) % #CLASSES + 1]] then owners[#owners + 1] = { cell, order[place] } end
 		end
 	end

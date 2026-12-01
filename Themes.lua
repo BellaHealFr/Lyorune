@@ -517,6 +517,14 @@ function Z.AuraRows(width, height)
 	return Score(band) > Score(line) and band or line
 end
 
+-- Rangées des cases de joueurs pendant un passage sur toutes les cases (Z:Refresh, mode test) : un seul calcul,
+-- refait si le premier conteneur d'auras vient de dire si le jeu passe à la ligne (Containers.lua : Probe).
+-- pass : une table vide au début du passage.
+function Z.PassRows(pass)
+	if not pass.rows or pass.wrap ~= Z.boxWrap then pass.rows, pass.wrap = Z.AuraRows(), Z.boxWrap end
+	return pass.rows
+end
+
 -- Choisit une forme. L'état d'avant est gardé : « Revenir » le rétablit (Z:UndoShape).
 function Z:ApplyShape(id)
 	local shape = Z.shapes[id]

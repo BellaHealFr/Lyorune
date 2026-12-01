@@ -1280,6 +1280,7 @@ local function StyleSmallText(text, theme, c)
 	text:SetTextColor(c[1] + (1 - c[1]) * 0.4, c[2] + (1 - c[2]) * 0.4, c[3] + (1 - c[3]) * 0.4)
 end
 
+local SQUARE_HOMES = { "role", "class", "center", "lowMana" } -- icônes carrées à leur taille d'origine
 -- rows : Z.AuraRows() déjà calculé pour toutes les cases de la taille des joueurs (Z:Refresh, mode test), sinon nil
 local function Style(b, rows)
 	local theme = Z:Theme()
@@ -1429,7 +1430,7 @@ local function Style(b, rows)
 	end
 	-- Tailles d'origine (Z.AuraRows), fois la taille choisie dans l'éditeur de placement (Z.ElementSize)
 	local homes = b.rows.homes
-	for _, key in ipairs({ "role", "class", "center", "lowMana" }) do b[key]:SetSize(homes[key].w, homes[key].w) end
+	for _, key in ipairs(SQUARE_HOMES) do b[key]:SetSize(homes[key].w, homes[key].w) end
 	b.leader:SetSize(b.rows.leaderW, b.rows.leaderW)
 	PlaceLeader(b) -- après les tailles : il mesure les deux icônes
 	local marker = Z.ElementSize("marker", icon)
@@ -2773,12 +2774,9 @@ function Z:Refresh()
 	BuildCurves()
 	Z:Safe("layout", ApplyLayout)
 	if Z.BeginAuraPass then Z.BeginAuraPass() end -- filtres des conteneurs d'auras calculés une fois (Containers.lua)
-	-- Rangées d'icônes des cases de joueurs : un seul calcul pour toutes (Themes.lua), refait si le premier conteneur
-	-- d'auras vient de dire si le jeu passe à la ligne (Containers.lua : Probe)
-	local rows, wrap
+	local pass = {} -- rangées d'icônes des cases de joueurs : un seul calcul pour toutes (Z.PassRows)
 	for _, b in ipairs(buttons) do
-		if not b.isPet and (not rows or wrap ~= Z.boxWrap) then rows, wrap = Z.AuraRows(), Z.boxWrap end
-		Style(b, rows)
+		Style(b, not b.isPet and Z.PassRows(pass) or nil)
 		if b:IsVisible() then
 			UpdateAll(b)
 			if Z.CastFill then Z.CastFill(b) end -- (Style efface le voile : mon incantation en cours le garde)

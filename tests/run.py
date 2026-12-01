@@ -14195,7 +14195,7 @@ end)
 
 step("audit lot 12 : import des seuils de mana, rangees d'icones calculees une fois", function()
   local db, rows, boxes = Z.db, Z.AuraRows, Z.StyleAuraBoxes
-  local old = { edge = db.manaEdge, healers = db.lowManaHealers, grid = db.gridSize, width = db.width }
+  local old = { edge = db.manaEdge, healers = db.lowManaHealers, grid = db.gridSize, width = db.width, height = db.height, renew = db.buffRenew }
   local function Same(a, b)
     if type(a) ~= "table" or type(b) ~= "table" then return a == b end
     for k, v in pairs(a) do if not Same(v, b[k]) then return false end end
@@ -14219,7 +14219,17 @@ step("audit lot 12 : import des seuils de mana, rangees d'icones calculees une f
     local players = 0
     for _, b in ipairs(Z.buttons) do if not b.isPet then players = players + 1 end end
     assert(players >= 5, "cases de joueurs : " .. players)
-    Z:Refresh()
+    local passRows, computed = Z.PassRows, 0
+    Z.PassRows = function(pass)
+      local before = pass.rows
+      local result = passRows(pass)
+      if result ~= before then computed = computed + 1 end
+      return result
+    end
+    local okPass, errPass = pcall(Z.Refresh, Z)
+    Z.PassRows = passRows
+    assert(okPass, errPass)
+    assert(computed == 1, "rangees calculees pour les cases : " .. computed)
     local inRefresh = calls
     calls = 0
     local fresh, first = rows()
@@ -14236,19 +14246,23 @@ step("audit lot 12 : import des seuils de mana, rangees d'icones calculees une f
     -- le premier conteneur dit si le jeu passe à la ligne : les cases suivantes prennent des rangées refaites
     local wrapBefore = Z.boxWrap
     -- (comme Probe : la réponse arrive pendant l'habillage de la première case)
-    Z.StyleAuraBoxes = function(...)
-      if not flip then flip = true Z.boxWrap = not Z.boxWrap end
-      return boxes(...)
+    Z.StyleAuraBoxes = function(b, ...)
+      if not flip and not b.isPet then flip = true Z.boxWrap = not Z.boxWrap end
+      return boxes(b, ...)
     end
     for _, b in ipairs(Z.buttons) do b.rows = nil end
     local okWrap, errWrap = pcall(Z.Refresh, Z)
     Z.StyleAuraBoxes = boxes
+    local flipped = rows() -- (Z.boxWrap encore basculé : les rangées que les cases suivantes doivent avoir)
     Z.boxWrap = wrapBefore
     assert(okWrap, errWrap)
     local seen = {}
     for _, b in ipairs(Z.buttons) do if not b.isPet then seen[b.rows] = true end end
     local kinds = 0 for _ in pairs(seen) do kinds = kinds + 1 end
     assert(kinds == 2, "rangees refaites apres la reponse du conteneur : " .. kinds)
+    local last
+    for _, b in ipairs(Z.buttons) do if not b.isPet then last = b end end
+    assert(Same(last.rows, flipped), "rangees refaites identiques a un calcul neuf")
     -- mode test : une seule fois pour les 40 fausses cases
     Z:TogglePreview(40)
     calls = 0
@@ -14262,11 +14276,14 @@ step("audit lot 12 : import des seuils de mana, rangees d'icones calculees une f
     -- B030 : un nombre reçu suit le pas du réglage (une grille de 2,5 cases n'existe pas)
     Z:Import("Lyorune2;gridSize=n7.4;width=n91")
     assert(db.gridSize == 7 and db.width % 2 == 0, "valeurs hors du pas : " .. db.gridSize .. " " .. db.width)
+    Z:Import("Lyorune2;width=n999;height=n-5;buffRenew=n7")
+    assert(db.width == 180 and db.height == 24 and db.buffRenew == 0, "bornes puis pas : " .. db.width .. " " .. db.height .. " " .. db.buffRenew)
   end)
   Z.AuraRows = rows
   Z.StyleAuraBoxes = boxes
   if Z.previewActive then Z:TogglePreview() end
   db.manaEdge, db.lowManaHealers, db.gridSize, db.width = old.edge, old.healers, old.grid, old.width
+  db.height, db.buffRenew = old.height, old.renew
   if Z:CanUndoImport() then db.importBackup = nil end
   Z:Refresh()
   assert(ok, err)
