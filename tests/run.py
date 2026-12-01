@@ -15074,6 +15074,75 @@ print(('  OK    suivi du numero d\'interface (sources, ecart, 17001, injoignable
       else ('  ERREUR suivi du numero d\'interface : ' + ', '.join(interface_ko)))
 found += interface_ko
 
+# Impact des builds sur Lyorune (outils/impact_api.py) : documentation inventée avant/après, sans réseau.
+_spec = importlib.util.spec_from_file_location('impact_lyorune', os.path.join(addon, 'outils', 'impact_api.py'))
+_imp = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_imp)
+_avant = '''local Doc = { Name = "Essai", Type = "System", Namespace = "C_Essai",
+  Functions = {
+    { Name = "Retiree", Type = "Function", Arguments = {}, Returns = {} },
+    { Name = "Couleur", Type = "Function", Arguments = { { Name = "classe", Type = "cstring", Nilable = false } },
+      Returns = { { Name = "c", Type = "colorRGB", Nilable = false } } },
+    { Name = "Vie", Type = "Function", Arguments = { { Name = "unit", Type = "UnitToken", Nilable = false } },
+      Returns = { { Name = "vie", Type = "number", Nilable = false } } },
+    { Name = "Aura", Type = "Function", Arguments = { { Name = "unit", Type = "UnitToken", Nilable = false } },
+      Returns = {} },
+    { Name = "Inconnue", Type = "Function", Arguments = {}, Returns = {} },
+  },
+  Events = {
+    { Name = "Fin", Type = "Event", LiteralName = "ESSAI_FIN", Payload = {} },
+  },
+  Tables = {},
+}'''
+_apres = '''local Doc = { Name = "Essai", Type = "System", Namespace = "C_Essai",
+  Functions = {
+    { Name = "Couleur", Type = "Function", Arguments = { { Name = "classe", Type = "cstring", Nilable = false },
+      { Name = "alpha", Type = "number", Nilable = true } },
+      Returns = { { Name = "c", Type = "colorRGB", Nilable = false } } },
+    { Name = "Vie", Type = "Function", Arguments = { { Name = "unit", Type = "UnitToken", Nilable = false } },
+      Returns = { { Name = "vie", Type = "string", Nilable = true } } },
+    { Name = "Aura", Type = "Function", SecretArguments = "AllowedWhenUntainted",
+      Arguments = { { Name = "unit", Type = "UnitToken", Nilable = false } }, Returns = {} },
+    { Name = "Nouvelle", Type = "Function", Arguments = {}, Returns = {} },
+  },
+  Events = {},
+  Tables = {},
+}'''
+_code = {'Essai.lua': ['C_Essai.Retiree()', 'local c = C_Essai.Couleur(select(2, UnitClass(u)))',
+                       'local v = C_Essai.Vie(u)', 'C_Essai.Aura(u)', 'f:RegisterEvent("ESSAI_FIN")']}
+_ch, _ajouts = _imp.compare(_imp.doc_elements(_avant), _imp.doc_elements(_apres))
+_par = {k: t for k, _, t, _ in _ch}
+impact_ko = []
+def _i(cond, quoi):
+    if not cond: impact_ko.append(quoi)
+_i(_ajouts == 1, 'ajout pur compte')
+_i(_par.get('C_Essai.Retiree') == ['retiré'], 'fonction retiree')
+_i(any('`alpha` ajouté' in t for t in _par.get('C_Essai.Couleur', [])), 'parametre ajoute')
+_i(any('type number -> string' in t for t in _par.get('C_Essai.Vie', []))
+   and any('peut maintenant être nil' in t for t in _par.get('C_Essai.Vie', [])), 'retour change')
+_i(any(t.startswith('valeur secrète ajoutée : SecretArguments') for t in _par.get('C_Essai.Aura', [])), 'marque secrete')
+_i(_par.get('ESSAI_FIN') == ['retiré'], 'evenement retire')
+_rap = []
+_n = _imp.report_pair('essai', _ch, _ajouts, 1, _code, dict, False, _rap)
+_rap = '\n'.join(_rap)
+_i(_n == 5, 'cinq elements touchent Lyorune (%d)' % _n)
+_i('PIÈGE Essai.lua:2' in _rap, 'appel avec select(...) signale')
+_i('C_Essai.Inconnue' not in _rap and '1 changement(s) sans effet' in _rap, 'nom absent de Lyorune ignore')
+_i(not _imp.multiple_last_argument('C_Essai.Couleur(classe)', 'Couleur'), 'appel simple sans piege')
+# source injoignable : jamais « Lyorune n'est pas touché », code de sortie 2
+_sauve = (_imp.update, _imp.interface.fetch, sys.stdout)
+_imp.update = lambda source: (None, 'depot injoignable : analyse impossible pour cette source.')
+_imp.interface.fetch = lambda *a, **k: None
+sys.stdout = io.StringIO()
+try:
+    _code_sortie = _imp.main([])
+    _sortie = sys.stdout.getvalue()
+finally:
+    _imp.update, _imp.interface.fetch, sys.stdout = _sauve
+_i(_code_sortie == 2 and 'INCOMPLÈTE' in _sortie and 'n\'est pas touché' not in _sortie, 'source injoignable')
+print(('  OK    impact des builds (retrait, parametre, retour, valeur secrete, evenement, piege, injoignable)')
+      if not impact_ko else ('  ERREUR impact des builds : ' + ', '.join(impact_ko)))
+found += impact_ko
+
 # Revue du code (étape 19) : ce qu'un œil rate facilement, vérifié sur tout l'addon à chaque essai.
 #   - une fonction de Z appelée alors qu'elle n'existe nulle part (erreur au premier appel, parfois en combat)
 #   - un champ de Z lu alors que rien ne l'écrit (il vaut toujours nil : code mort ou oubli)

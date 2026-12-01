@@ -49,7 +49,6 @@ Les noms de dossiers ne doivent croiser aucun dossier ignoré par `.pkgmeta` (`t
 | `outils/publier.py` | chemins écrits en dur de `Core.lua` (version), `Changes.lua` et `About.lua` ; `addon_files()` et `check_zip()` lisent le `.toc` et suivent tout seuls |
 | `outils/installer.bat` | **à réécrire** : il ne copie que les `.lua` et `.xml` de la racine ; sans changement, le jeu ne trouverait plus les fichiers rangés |
 | `outils/runes.py` | chemin de `Runes.lua` |
-| `outils/verifier_api.py` | chemin de `Log.lua` (le reste parcourt tous les dossiers) |
 | `docs/MAINTENANCE.md`, notes locales, commentaires du code | chemins cités à mettre à jour |
 
 Les fichiers `.xml` ne chargent aucun script (pas de `<Script file=...>` ni `<Include>`) : rien à y changer.

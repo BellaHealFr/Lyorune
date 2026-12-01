@@ -182,7 +182,7 @@ def body(action, number, current, why, blizzard, wowi, old_mentions):
                  'Modifié : `## Interface:` de Lyorune.toc, `Z.testedInterface` de Log.lua et outils/interface.txt. '
                  'Rien n\'est publié.', '',
                  'Un numéro à jour n\'est pas une preuve de compatibilité. Avant de fusionner :',
-                 '- [ ] `python outils/verifier_api.py` sur l\'ordinateur où le jeu est installé ;',
+                 '- [ ] `python outils/impact_api.py --depuis <dernier build essayé>` : rien ne touche Lyorune ;',
                  '- [ ] essai en jeu, et `/dump select(4, GetBuildInfo())` donne bien %d ;' % number,
                  '- [ ] `/lyorune diag` ne nomme aucune fonction manquante (liste `Z.requiredAPI` de Log.lua) ;',
                  '- [ ] WoWInterface connaît le numéro (sinon l\'envoi de outils/wowinterface.py échoue).']
