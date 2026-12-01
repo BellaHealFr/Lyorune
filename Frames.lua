@@ -362,6 +362,7 @@ end
 -- Éclairci quand l'un d'eux vit ses 3 dernières secondes (à relancer). Ensuite, à part, le soin qui attend que le
 -- joueur soit touché (Prière de guérison, hotPending).
 local HOT_ENDING_ALPHA = 0.45
+Z.HOT_ENDING_ALPHA = HOT_ENDING_ALPHA -- (aussi pour le mode test)
 local function UpdateHots(b, max)
 	if not b.hot:IsShown() then return end
 	local left, soon, ending, waiting = Z.HotAmounts(b.unit)
@@ -673,11 +674,11 @@ end
 -- Menace : bordure rouge quand ce joueur a l'attention d'un monstre, et barre fine en haut de la vie
 -- (jaune : il va prendre le monstre, orange : il l'a mais va le perdre, rouge : il l'a solidement)
 local THREAT_COLORS = { { 1, 0.85, 0.25 }, { 1, 0.50, 0.10 }, { 1, 0.12, 0.12 } }
-local function UpdateThreat(b)
+-- Dessin de la menace d'une case (situation 0 à 3 du jeu, nil : aucune) ; le mode test le prête à ses fausses cases
+local function PaintThreat(b, situation)
 	local show = db.threatShow
 	local bar, border = show == "BAR" or show == "BOTH", show == "BORDER" or show == "BOTH"
-	local situation = (bar or border) and UnitThreatSituation(b.unit)
-	if issecret(situation) then situation = nil end
+	if not (bar or border) then situation = nil end
 	b.threat:SetShown(border and situation and situation >= 2 or false)
 	local color = bar and situation and THREAT_COLORS[situation]
 	if color then b.threatBar:SetColorTexture(color[1], color[2], color[3], 0.95) end
@@ -693,6 +694,14 @@ local function UpdateThreat(b)
 	end
 	b.threatGlowDown:SetShown(glow > 0)
 	b.threatGlowUp:SetShown(glow > 0 and b.threatGlowUpRoom)
+end
+Z.PaintThreat = PaintThreat
+
+local function UpdateThreat(b)
+	local show = db.threatShow
+	local situation = (show == "BAR" or show == "BORDER" or show == "BOTH") and UnitThreatSituation(b.unit)
+	if issecret(situation) then situation = nil end
+	PaintThreat(b, situation or nil)
 end
 
 -- Place la barre de vie selon le thème, et la barre de mana si elle est affichée
@@ -980,6 +989,22 @@ function UpdateCenter(b)
 	if icon then SetGameIcon(b.center, icon) end -- (le découpage d'un atlas d'avant y est remis à zéro)
 	b.center:SetShown(icon ~= nil)
 	SetClock(b, ends, length)
+end
+
+-- Icône centrale d'une fausse case du mode test (Preview.lua), mêmes images et même cadran que les vraies cases :
+-- kind "rez" (résurrection en cours, ou reçue avec ends et length : le temps pour l'accepter), "check" (relevé),
+-- "summon" (invocation proposée, avec son attente) ou "summoned" (acceptée) ; nil : rien. Mêmes réglages
+-- (showCenter, centerTimers, showSummonPhase).
+function Z.FakeCenter(cell, kind, ends, length)
+	local icon = kind == "rez" and REZ_ICON or kind == "check" and (READY_CHECK_READY_TEXTURE or "Interface\\RaidFrame\\ReadyCheck-Ready")
+		or kind == "summon" and SUMMON_ICONS[1] or kind == "summoned" and SUMMON_ICONS[2]
+		or kind == "far" and db.farHint and FAR_ICON or nil
+	if (kind == "summon" or kind == "summoned") and not db.showSummonPhase then icon = nil end
+	if kind == "check" and not db.centerTimers then icon = nil end -- (la coche vient avec les temps, comme en vrai)
+	if not db.showCenter then icon = nil end
+	if icon then SetGameIcon(cell.center, icon) end
+	cell.center:SetShown(icon ~= nil)
+	SetClock(cell, icon and db.centerTimers and ends or nil, length)
 end
 
 -- Bordure blanche : c'est ma cible
@@ -1471,6 +1496,9 @@ do
 		end
 	end
 
+	-- (les couches de clics du mode test aussi, Preview.lua ; hors combat)
+	function Z.SetClickMode(b) SetClickMode(b, ClickMode()) end
+
 	function ApplyClickMode()
 		if InCombatLockdown() then return end
 		local mode = ClickMode()
@@ -1941,20 +1969,24 @@ local function ChannelStopped()
 	end
 end
 
--- Pose (ou remet à jour, update) le trait sur la case de la canalisation qui commence
-local function ChannelStarted(update)
-	local b = update and channelCell or clicked
+-- Pose (ou remet à jour, update) le trait sur la case de la canalisation qui commence. fake : une fausse case du
+-- mode test (Preview.lua) qui a lancé la canalisation sur moi ; pendant le mode test, les vraies cases sont cachées
+-- et seul le mode test pose le trait.
+local function ChannelStarted(update, fake)
+	if not update and not fake and Z.previewActive then return end
+	local b = fake or (update and channelCell or clicked)
 	if not update then
 		ChannelStopped()
-		if not db.channelMark or not b or not b.unit or GetTime() - clickedAt > CLICK_WINDOW or not b:IsVisible() then return end
+		if not db.channelMark or not b or not b:IsVisible() then return end
+		if not fake and (not b.unit or GetTime() - clickedAt > CLICK_WINDOW) then return end
 	end
-	if not b or not b.unit then return end
+	if not b or not (b.unit or b == fake or b.zIndex) then return end
 	local _, _, _, startMS, endMS, _, _, spellID = UnitChannelInfo("player")
 	if not issecret(spellID) and spellID then
 		local name = C_Spell.GetSpellName(spellID)
 		if not issecret(name) and name and Z.untargetedNames and Z.untargetedNames[name] then return end
 	end
-	local enemy = UnitCanAttack and UnitCanAttack("player", b.unit)
+	local enemy = b.unit and UnitCanAttack and UnitCanAttack("player", b.unit)
 	if not issecret(enemy) and enemy then return end
 	local mark = ChannelMark(b)
 	local color = UI.frameAccent
@@ -1977,6 +2009,7 @@ local function ChannelStarted(update)
 	mark:Show()
 end
 Z.ChannelCell = function() return channelCell end -- pour les tests
+Z.FakeChannel = function(cell) ChannelStarted(false, cell) end -- mode test : la fausse case de ma canalisation
 
 -- Familier collé à son maître (C26, modèle LyoruneOwnerTemplate de Pets.xml) : le jeu le montre seulement s'il
 -- existe, en suivant l'unité que le code sécurisé lui donne. Confié au jeu hors combat seulement : une case créée en
@@ -3056,6 +3089,8 @@ function Z:CreateFrames()
 	local ticks = 0
 	C_Timer.NewTicker(0.5, function()
 		ticks = ticks + 1
+		-- mode test ouvert : le faux groupe vit une fois par seconde (Preview.lua), rien quand il est fermé
+		if Z.previewActive and ticks % 2 == 0 then Z:Try("mode test", Z.PreviewTick) end
 		if db.perfMode and ticks % 2 == 0 then return end
 		Z:Try("portée", everyCell)
 	end)

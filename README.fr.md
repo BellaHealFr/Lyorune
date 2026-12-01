@@ -47,7 +47,7 @@ Simple à régler, léger en combat, agréable à regarder. Je l'ai fait pour to
 | <img src="docs/images/runes/d.png" alt="" width="40"> | **Dissiper sans chercher** : la case se colore quand vous pouvez retirer un affaiblissement ; survolez une icône, même en combat, pour savoir ce que fait l'aura. |
 | <img src="docs/images/runes/r.png" alt="" width="40"> | **Relever sans changer de touche** : sur un joueur mort, votre clic de soin lance votre résurrection ; la case montre le temps qu'il lui reste pour l'accepter, puis une coche verte quand il se relève. |
 | <img src="docs/images/runes/g.png" alt="" width="40"> | **À votre goût** : cinq thèmes, quatre formes de case, chaque élément placé à votre idée. |
-| <img src="docs/images/runes/m.png" alt="" width="40"> | **Mode test** : un faux groupe de 5 à 40 joueurs pour tout régler tranquillement. |
+| <img src="docs/images/runes/m.png" alt="" width="40"> | **Mode test** : un faux groupe de 5 à 40 joueurs qui vit comme un vrai ; vos clics y lancent vos vrais sorts et les cases réagissent. |
 | <img src="docs/images/runes/f.png" alt="" width="40"> | **Facile à régler** : treize chapitres, rangés par ce que vous regardez, et une case témoin qui montre chaque réglage en direct. |
 | <img src="docs/images/runes/n.png" alt="" width="40"> | **Rien n'est obligatoire** : chaque élément a sa case à cocher. |
 
@@ -95,6 +95,7 @@ Pas de groupe sous la main ? Tapez `/lyorune test` : un faux groupe apparaît, a
 |---|---|
 | `/lyorune` | Ouvrir les options |
 | `/lyorune test` | Afficher ou masquer le faux groupe |
+| `/lyorune test 5` | Le faux groupe à 5 joueurs (ou 10, 25, 40) |
 | `/lyorune tuto` | Relancer le tutoriel |
 | `/lyorune verrou` | Verrouiller ou libérer la position des cadres |
 | `/lyorune bug` | Signaler un problème |

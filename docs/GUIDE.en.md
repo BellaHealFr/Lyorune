@@ -291,7 +291,22 @@ Where the frames go is set in the **Layout** chapter, the cell size in the **Loo
 
 ## 7. Trying without a group: test mode
 
-Type `/lyorune test`, or click "5", "10", "25" or "40" under "Test mode", in the right column of the options window (below the preview cell). A fake group appears, with wounded players, incoming heals, debuffs and the corners you chose: tune the look to your taste, everything changes live. Drag the "Test mode" banner to move the fake group: your real frames will take the same place (same lock as the "Group" labels). To leave it, click the same number a second time, or "Close" at the end of the "Test mode" banner above the cells (or type `/lyorune test` again). Test mode also closes by itself if a fight starts.
+Type `/lyorune test`, or click "5", "10", "25" or "40" under "Test mode", in the right column of the options window (below the preview cell). A fake group appears, and it lives like a real one: tune the look to your taste, everything changes live.
+
+**A group that lives.** You are in second place, under your own name, with your real mana. Your teammates carry well-known WoW names: Kungen is the tank, and Leeroy is the dead player to raise. Every second the tank takes hits, the others now and then, and another healer heals the most wounded. Debuffs come and go (up to three at a time), a polymorph passes. A player wanders off and comes back (out of range, or very far). Threat changes, a big defensive lights up, a heal absorb lands. A player disconnects and comes back. The other healers spend their mana, drink, then go on. A summon arrives now and then.
+
+**Your clicks cast your real spells.** Click a fake cell like a real one: the spell of that click is cast on you (your character), with its real rank, mana cost and cooldown. The fake cell reacts like a real cell:
+- your incoming heal fills while you cast, then health goes up with a short flash, by the amount of your real heal; overhealing shows on the end of the bar (overheal warning);
+- your heals over time take their place, run down and are drawn on the bar; your corners take your spell, with its time;
+- your shield lands, then Weakened Soul at the end of your heals;
+- your dispel removes the debuff;
+- on Kungen, your "On a tank" variant is the one cast;
+- your channelled heal (Penance) empties its line on the cell, and the five second rule line runs on your own cell;
+- on Leeroy, your resurrection shows in progress at the centre of the cell, then received with the time left to accept; he gets up a few seconds later, with the green check mark, and he has lost his buffs.
+
+**Your buffs.** Some fake players lack some of your buffs: they show in grey on their cell, and the buff strip offers them as for real ("Group 2" when a whole group lacks one). A click casts the real buff on you, and the fake player (or their whole group for the group version) no longer lacks it. A buff sometimes runs out: to cast again.
+
+Drag the "Test mode" banner to move the fake group: your real frames will take the same place (same lock as the "Group" labels). To leave it, click the same number a second time, or "Close" at the end of the "Test mode" banner above the cells (or type `/lyorune test` again). Test mode also closes by itself if a fight starts.
 
 ## 8. Look
 
@@ -504,6 +519,7 @@ This list is also in game: General and help chapter, "Commands".
 |---|---|
 | `/lyorune` | Open the options |
 | `/lyorune test` | Test mode |
+| `/lyorune test 5` | Test mode with 5 players (or 10, 25, 40) |
 | `/lyorune tuto` | In-game tour |
 | `/lyorune assistant` | Setup assistant (three questions) |
 | `/lyorune verrou` | Lock or unlock the position |

@@ -754,6 +754,7 @@ function Z.Command(msg)
 	-- « épingler » est comparé tel quel : lower() ne sait pas mettre en minuscules une lettre accentuée
 	local pinWord, pinName = msg:match("^(%S+)%s*(.-)$")
 	local pin = pinWord == "épingler" or pinWord == "Épingler" or pinWord and (pinWord:lower() == "epingler" or pinWord:lower() == "pin")
+	local raw = msg -- (texte tapé, avant lower(), pour les mots accentués)
 	msg = msg:lower()
 	if msg == "erreurs" or msg == "erreur" or msg == "log" then return Z:ShowLog() end
 	if msg == "diag" then return Z:Diagnose() end
@@ -797,8 +798,13 @@ function Z.Command(msg)
 		Z:PrintSyncMembers()
 	elseif msg == "annuler" or msg == "undo" then
 		Z:Print(select(2, Z:UndoImport()))
-	elseif msg == "test" then
-		Z:TogglePreview()
+	elseif msg == "test" or msg:find("^test ") then
+		-- /lyorune test [video] [5|10|25|40] : la taille du faux groupe, et « video » sans bandeau, pour filmer
+		local rest = raw:sub(6)
+		local video = rest:find("^%s*[Vv]id") ~= nil
+		local wanted = tonumber(rest:match("(%d+)%s*$"))
+		if wanted and wanted ~= 5 and wanted ~= 10 and wanted ~= 25 and wanted ~= 40 then wanted = nil end
+		Z:TogglePreview(wanted, video or nil)
 	elseif msg == "cadres" or msg == "frames" then
 		Z:ToggleFramesShown()
 	elseif msg == "mesure" or msg == "perf" or msg == "measure" then

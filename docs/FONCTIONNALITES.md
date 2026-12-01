@@ -178,6 +178,12 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 <img src="images/runes/m.png" alt="" width="40">
 
 - Un faux groupe de 5 à 40 joueurs pour tout régler tranquillement, sans déranger personne.
+- Un groupe qui vit : dégâts, autres soigneurs, affaiblissements, portée, menace, défensifs, déconnecté, mana et
+  boisson des autres soigneurs, une invocation de temps en temps.
+- Vos clics lancent vos vrais sorts sur vous, et la fausse case réagit comme une vraie : soin en route puis vie qui
+  remonte du montant de votre vrai soin, gaspillage, soins sur la durée sur la barre, coins, bouclier et Âme affaiblie,
+  dissipation, variante « Sur un tank », trait de canalisation, résurrection de Leeroy jusqu'à la coche verte.
+- Vos buffs manquants du faux groupe dans le bandeau des buffs : un clic les pose.
 
 ## Annonces
 

@@ -138,6 +138,8 @@ function RunUpdates()
 end
 
 UIParent = new("Frame", "UIParent")
+WorldFrame = new("Frame", "WorldFrame")
+function Obj:SetParent(p) self._parent = p end
 Minimap = new("Frame", "Minimap")
 function Obj:GetCenter() return 400, 300 end
 function Obj:GetEffectiveScale() return 1 end
@@ -185,7 +187,7 @@ CurveConstants = { ScaleTo100 = new("Curve") }
 SOUNDKIT = { IG_MAINMENU_OPTION_CHECKBOX_ON = 856 }
 
 COMBAT = false
-local names = { [2061] = "Soins rapides", [2060] = "Soins supérieurs", [139] = "Rénovation", [17] = "Mot de pouvoir : Bouclier",
+local names = { [2061] = "Soins rapides", [2060] = "Soins supérieurs", [139] = "Rénovation", [17] = "Mot de pouvoir : Bouclier", [1022] = "Bénédiction de protection", [642] = "Bouclier divin",
 	[527] = "Dissipation de la magie", [552] = "Abolir maladie", [2006] = "Résurrection", [401859] = "Prière de guérison", [6346] = "Gardien de peur", [596] = "Prière de soins",
 	[528] = "Guérison des maladies", [1243] = "Mot de pouvoir : Robustesse", [21562] = "Prière de robustesse", [2054] = "Soins", [2050] = "Soins inférieurs",
 	-- étape 23 : sort externe, Âme affaiblie, boissons (26473 a un autre nom : il doit être écarté)

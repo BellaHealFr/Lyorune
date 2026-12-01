@@ -173,6 +173,12 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 <img src="images/runes/m.png" alt="" width="40">
 
 - A fake group of 5 to 40 players to tune everything in peace.
+- A group that lives: damage, other healers, debuffs, range, threat, defensives, a disconnected player, the other
+  healers' mana and drinking, a summon now and then.
+- Your clicks cast your real spells on you, and the fake cell reacts like a real one: incoming heal then health going
+  up by the amount of your real heal, overheal, heals over time on the bar, corners, shield and Weakened Soul, dispel,
+  "On a tank" variant, channel line, Leeroy's resurrection up to the green check mark.
+- Your missing buffs of the fake group in the buff strip: a click casts them.
 
 ## Announcements
 
