@@ -1465,8 +1465,10 @@ signalement d'un joueur.
 - [ ] Placement des cadres par le mode Édition du jeu (sans toucher aux cadres du jeu).
 - [ ] Coût du sort sur sa propre barre de mana pendant l'incantation : la mana est secrète, seule une courbe est
   possible ; faisabilité à vérifier.
-- [ ] Dire au joueur où masquer les cadres de groupe et de raid du jeu dans les options du jeu, sans y toucher
-  nous-mêmes.
+- [x] Dire au joueur où masquer les cadres de groupe et de raid du jeu, sans y toucher nous-mêmes. Vérifié dans le
+  code de Forever 1.60.1 (2 décembre 2026) : en raid, bouton en forme d'œil « Masquer les groupes » du gestionnaire de
+  raid ; en groupe, aucune option du jeu, seulement le mode Édition pour les déplacer. Une phrase sur la carte
+  « Placer les cadres » de la visite et dans le guide (chapitre 6), texte validé par l'auteur.
 
 ### Étape 46 : cases et buffs, compléments
 Point fait le 1er décembre 2026 sur ce que Lyorune fait déjà :

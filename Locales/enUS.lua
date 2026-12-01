@@ -540,8 +540,10 @@ Z.translations.enUS = {
 			.. "Une fois satisfait, choisissez « Verrouillé » dans « Déplacement des cadres » (chapitre Disposition, partie Position), "
 			.. "ou « Avec Alt » pour ne les déplacer qu'en maintenant la touche.\n\n"
 			.. "Dans la partie Cadres affichés, « Afficher les cadres » permet de les voir en permanence, ou seulement en combat. "
-			.. "Les familiers peuvent avoir leur colonne, chacun en face de son maître ; en raid, elle suit les groupes."] =
-		"Drag the |cff33dd88Group|r label above the cells to move the frames wherever you like. In a raid, each group has its number, and any of them moves the whole set.\n\nOnce you are happy, pick \"Locked\" in \"Moving the frames\" (Layout chapter, Position part), or \"With Alt\" to move them only while holding the key.\n\nIn the Shown frames part, \"Show the frames\" lets you see them all the time, or only in combat. Pets can have their own column, each facing its owner; in a raid, it follows the groups.",
+			.. "Les familiers peuvent avoir leur colonne, chacun en face de son maître ; en raid, elle suit les groupes.\n\n"
+			.. "En raid, pour ne garder que Lyorune : bouton en forme d'œil « Masquer les groupes » dans le gestionnaire de raid, à gauche de l'écran. "
+			.. "En groupe, le jeu ne permet pas de cacher ses cadres : déplacez-les dans le mode Édition (Échap, Mode Édition)."] =
+		"Drag the |cff33dd88Group|r label above the cells to move the frames wherever you like. In a raid, each group has its number, and any of them moves the whole set.\n\nOnce you are happy, pick \"Locked\" in \"Moving the frames\" (Layout chapter, Position part), or \"With Alt\" to move them only while holding the key.\n\nIn the Shown frames part, \"Show the frames\" lets you see them all the time, or only in combat. Pets can have their own column, each facing its owner; in a raid, it follows the groups.\n\nIn a raid, to keep only Lyorune: eye-shaped \"Hide Groups\" button in the raid manager, on the left of the screen. In a party, the game cannot hide its frames: move them in Edit Mode (Esc, Edit Mode).",
 	["Le |cff33dd88mode test|r affiche un faux groupe qui vit comme un vrai : "
 			.. "joueurs blessés, soins en route, dissipation, vie basse. Cliquez une case : votre vrai sort part sur vous, "
 			.. "et la case réagit (soin, buff, résurrection de Leeroy).\n\n"
