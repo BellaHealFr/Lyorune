@@ -7,7 +7,7 @@ la publication automatique envoie seulement l'archive et les notes de version.
 |---|---|---|
 | `curseforge.md` | CurseForge, projet « Lyorune Healing » | Markdown, anglais seulement |
 | `wago.md` | Wago | Markdown, français puis anglais |
-| `wowinterface.txt` | WoWInterface | BBCode, français puis anglais |
+| `wowinterface.txt` | WoWInterface | BBCode, anglais seulement |
 
 En tête de chaque fichier : le résumé d'une ligne, en français et en anglais (160 caractères au plus). Le commentaire
 d'en-tête (`<!-- ... -->` ou les lignes au-dessus de « à coller ci-dessous ») ne se colle pas.

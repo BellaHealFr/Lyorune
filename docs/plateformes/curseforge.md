@@ -14,7 +14,8 @@ Anglais seulement (décision de l'auteur, 1er décembre 2026) ; le français est
 
 **Available in English and in French.** Lyorune follows your game's language: options, guided tour, news and chat messages, everything switches on its own.
 
-[![All features](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-fonctionnalites-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FEATURES.en.md) [![Player guide](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-guide-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/GUIDE.en.md) [![Discord](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-discord-en.png)](https://discord.gg/uRaEPTGePu) [![Report a bug](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-bug-en.png)](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug_en.yml)
+| [![All features](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-fonctionnalites-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FEATURES.en.md) | [![Player guide](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-guide-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/GUIDE.en.md) | [![Discord](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-discord-en.png)](https://discord.gg/uRaEPTGePu) | [![Report a bug](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-bug-en.png)](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug_en.yml) |
+|:-:|:-:|:-:|:-:|
 
 The tank who survives by a miracle. The mage who "just wanted to see". The heal that lands at the very last second, and the whole group breathing again.
 
