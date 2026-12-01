@@ -14159,6 +14159,10 @@ step("audit lot 11 : bornes du placement et mesures de l'editeur sans calcul en 
       -- O032 : une disposition par barre de mana (avec, sans), le chef de groupe sans disposition de plus
       assert(calls == 2, shape .. " : dispositions pour les bornes : " .. calls)
     end
+    -- O033 : « Remplir la place » mesure chaque taille essayee sans recalculer les bornes de tous les elements
+    calls = 0
+    Z.FillSize("center")
+    assert(calls == 26, "dispositions pour remplir : " .. calls)
     Z.AuraRows = rows
     -- B028 : « Remplir la place » de la couronne du chef, case haute et étroite (Tuile 50 x 90) : sa vraie taille
     Z:ApplyShape("TILE")
