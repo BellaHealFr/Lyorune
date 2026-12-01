@@ -5,7 +5,7 @@ la publication automatique envoie seulement l'archive et les notes de version.
 
 | Fichier | Plateforme | Format |
 |---|---|---|
-| `curseforge.md` | CurseForge, projet « Lyorune Healing » | Markdown, anglais d'abord puis français |
+| `curseforge.md` | CurseForge, projet « Lyorune Healing » | Markdown, anglais seulement |
 | `wago.md` | Wago | Markdown, français puis anglais |
 | `wowinterface.txt` | WoWInterface | BBCode, français puis anglais |
 
@@ -26,8 +26,7 @@ runes gardent le tracé de Lyorune ; seules la couleur et la matière changent s
 1. https://authors.curseforge.com, projet « Lyorune Healing ».
 2. Onglet **General** : champ « Summary », le résumé **anglais** (il doit rester en anglais, voir
    `docs/PUBLICATION.md`).
-3. Onglet **Description** : choisir le format **Markdown**, puis coller tout `curseforge.md` à partir de la ligne
-   « **English first...** ».
+3. Onglet **Description** : choisir le format **Markdown**, puis coller tout `curseforge.md` sous l'en-tête.
 4. Enregistrer, puis ouvrir la page publique pour vérifier que les images s'affichent.
 5. Liens du haut de la page (réglages du projet) : Website = https://bellahealfr.github.io/Lyorune/en/ ;
    Discord = https://discord.gg/uRaEPTGePu ; Issues = https://github.com/BellaHealFr/Lyorune/issues ;
