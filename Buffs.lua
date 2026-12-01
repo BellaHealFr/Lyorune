@@ -125,6 +125,11 @@ function Z.AsideReport()
 	return lines
 end
 
+-- Le faux joueur (mode test, Preview.lua) d'une ligne : le sien, ou le premier d'une ligne « Groupe N » ; sinon nil
+local function FakeOf(entry)
+	return entry.fake or (entry.players and entry.players[1].fake)
+end
+
 -- Le joueur du dernier clic, mis de côté pour ce buff ; le panneau passe au suivant, et le reprend à la fin
 local function SetAside(seconds, kind)
 	local name = UnitName(tried.unit)
@@ -161,6 +166,7 @@ castWatch:SetScript("OnEvent", function(_, event, a, b, c, d)
 		if not seconds then return end
 		local age = GetTime() - tried.at
 		if tried.other or age > (tried.sent and 3 or 1) then return end
+		if tried.fake then tried = nil return end -- (mode test : un refus sur moi ne met pas de côté mon vrai buff)
 		SetAside(seconds, kind)
 		return
 	end
@@ -205,7 +211,7 @@ local function SetNextBuff(entry)
 	local down = Z.db and Z.db.castOnDown and true or false
 	local unit, spell = entry and entry.unit, entry and CastFor(entry.spell, entry.unit)
 	nextBuff.entry, nextBuff.combat = entry, nil
-	nextBuff.zFake = entry and (entry.fake or (entry.players and entry.players[1].fake)) and entry or nil -- (mode test : le faux joueur visé)
+	nextBuff.zFake = entry and FakeOf(entry) and entry or nil -- (mode test : le faux joueur visé)
 	-- le panneau se relit souvent hors combat : les attributs du jeu ne sont posés que s'ils changent
 	if nextBuff.armed and nextBuff.armUnit == unit and nextBuff.armSpell == spell and nextBuff.armDown == down then return end
 	nextBuff:RegisterForClicks(down and "AnyDown" or "AnyUp")
@@ -625,8 +631,7 @@ function Z.BuffRows()
 	for _, entry in ipairs(result) do
 		local isMe = not entry.count and UnitIsUnit(entry.unit, "player")
 		if issecret(isMe) then isMe = false end
-		local fake = entry.fake or (entry.players and entry.players[1].fake) -- (mode test : tout est « moi »)
-		if fake then mine[#mine + 1] = entry
+		if FakeOf(entry) then mine[#mine + 1] = entry -- (mode test : tout est « moi »)
 		elseif Recent(entry.unit, entry.spell) then -- je viens de le lui lancer : l'aura arrive
 		elseif Aside(entry.unit, entry.spell) then -- le jeu l'a refusé sur lui (C30)
 		elseif isMe then mine[#mine + 1] = entry
@@ -758,7 +763,7 @@ local function Arm(button, entry)
 	local spell1 = not entry.sample and CastFor(entry.spell, entry.unit) or nil
 	local spell2 = not entry.sample and CastFor(entry.spell2, entry.unit) or nil
 	button.sample = entry.sample
-	button.zFake = (entry.fake or (entry.players and entry.players[1].fake)) and entry or nil -- (mode test)
+	button.zFake = FakeOf(entry) and entry or nil -- (mode test)
 	button.unitToken, button.spellName, button.spell2Name, button.why = entry.unit, entry.spell, entry.spell2, entry.why
 	-- attributs du jeu posés seulement s'ils changent (la même ligne revient à chaque relecture du panneau)
 	if button.armed and button.armUnit == unit and button.armSpell1 == spell1 and button.armSpell2 == spell2

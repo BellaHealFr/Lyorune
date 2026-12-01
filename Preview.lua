@@ -216,7 +216,9 @@ local function NewLive()
 		s.lockout = (alive and i % 5 == 2) and now - i % 10 or nil
 		s.threat = (alive and (i - 1) % 5 == 0) and 3 or nil -- les tanks tiennent les monstres
 		s.debuffs = s.debuff and (i % 3 + 1) or nil
-		if i ~= 2 and (i - 1) % 5 == 1 then s.mana = i % 10 == 2 and 15 or 60 + i % 40 end -- les autres soigneurs
+		if i ~= 2 and (i - 1) % 5 == 1 and not CLASS_POWER[ClassOf(i)] then -- les autres soigneurs (à mana)
+			s.mana = i % 10 == 2 and 15 or 60 + i % 40
+		end
 		if i == 9 then s.offline, s.debuff, s.dispel, s.debuffs = 25, nil, nil, nil end -- un déconnecté, qui revient
 		live[i] = s
 	end
@@ -275,8 +277,10 @@ local function Around(s, index)
 			s.mana = math.min(100, s.mana + 4)
 			if s.mana >= 100 then s.drink = nil end
 		else
-			s.mana = math.max(0, s.mana - math.random(0, 3) * 0.5)
+			local spent = math.random(0, 3) * 0.5
+			s.mana = math.max(0, s.mana - spent)
 			if s.mana <= 10 then s.drink = true end
+			if spent == 0 then return changed end
 		end
 		changed = true
 	end
@@ -294,8 +298,6 @@ local function Center(s, index, now)
 			if Concerns(check, index) then s.buffs[check] = true end
 		end
 		Z:QueueBuffPanel()
-	elseif s.offer then
-		changed = true -- (le cadran se lit tout seul ; redessin seulement pour rester juste)
 	end
 	if s.arrived and now >= s.arrived + ARRIVED then s.arrived, changed = nil, true end
 	if s.summon then
@@ -308,7 +310,10 @@ local function Center(s, index, now)
 end
 
 local function Live(s, index)
-	if s.offline then return Count(s, "offline") and not s.offline end -- déconnecté : il revient au bout d'un moment
+	if s.offline then -- déconnecté : il revient au bout d'un moment, et ses buffs manquants avec lui
+		local back = Count(s, "offline") and not s.offline
+		return back, back
+	end
 	local centered, revived = Center(s, index, GetTime())
 	if s.health <= 0 or revived then return centered end -- le mort attend qu'on le relève (relevé : rien d'autre)
 	centered = Around(s, index) or centered
@@ -363,9 +368,9 @@ local function Live(s, index)
 	for name, corner in pairs(s.corners) do
 		if now >= corner.start + corner.duration then s.corners[name], changed = nil, true end
 	end
-	if s.lockout then
-		if now >= s.lockout + (LOCKOUT_TIME[Z.class] or 15) then s.lockout = nil end
-		changed = true
+	if s.lockout then -- (en icône, le cadran s'anime tout seul : redessin à la fin ; en barre, chaque seconde)
+		if now >= s.lockout + (LOCKOUT_TIME[Z.class] or 15) then s.lockout, changed = nil, true
+		elseif bars and Z.ShowsLockouts() then changed = true end
 	end
 	-- un de mes buffs finit (rarement) : de nouveau à reposer. Jamais sur ma case (mes vrais buffs).
 	local lost
@@ -996,11 +1001,10 @@ function Z.PreviewBuffed(entry, spell)
 	local check = entry.check
 	local group = not entry.players and entry.fake and spell and spell == check.groupSpell
 		and math.floor((entry.fake - 1) / 5)
+	local hit = {}
+	for _, one in ipairs(entry.players or { entry }) do if one.fake then hit[one.fake] = true end end
 	for index = 1, size do
-		local touched = group and math.floor((index - 1) / 5) == group
-		if not touched then
-			for _, one in ipairs(entry.players or { entry }) do touched = touched or one.fake == index end
-		end
+		local touched = hit[index] or (group and math.floor((index - 1) / 5) == group)
 		if touched and live[index].buffs[check] then
 			live[index].buffs[check] = nil
 			Redraw(index)
@@ -1117,6 +1121,18 @@ end
 
 -- Mon sort a réussi sur la fausse case index : son effet, comme sur une vraie case
 local landed -- { index, at } : la fausse case du dernier sort réussi (une canalisation commence juste après)
+-- Noms des sorts de ma classe qui posent un affaiblissement de ce genre (Z.lockoutAfter, Data.lua), relus avec kinds
+local afterNames
+local function lockoutAfter()
+	if not afterNames then
+		afterNames = {}
+		for _, id in ipairs(Z.lockoutAfter[Z.class] or NONE) do
+			local name = Z.SpellName(id)
+			if name then afterNames[name] = true end
+		end
+	end
+	return afterNames
+end
 local function Land(index, spellID)
 	local s = live and live[index]
 	if not s or s.offline then return end -- (un déconnecté ne reçoit rien)
@@ -1131,7 +1147,7 @@ local function Land(index, spellID)
 				s.corners[name] = { start = now, duration = duration or CORNER_TIME }
 			end
 		end
-		if kind == "shield" then s.lockout = now end -- Âme affaiblie après mon bouclier
+		if name and not Z.IsSecret(name) and lockoutAfter()[name] then s.lockout = now end -- Âme affaiblie, Longanimité (Z.lockoutAfter)
 		if kind == "buff" then
 			local check = place
 			if Z.PreviewBuffed then Z.PreviewBuffed({ fake = index, check = check }, name) end
@@ -1208,8 +1224,8 @@ local function OnCastEvent(event, unit, a, b)
 	local index = guid and casts[guid]
 	-- une canalisation (Pénitence) : le jeu dit sa réussite avant son début, le trait suit la case du sort réussi
 	if event == "UNIT_SPELLCAST_CHANNEL_START" then
-		index = index or (landed and GetTime() - landed.at < 0.5 and landed.index)
-		if index and Z.FakeChannel then Z.FakeChannel(cellOf[index]) end
+		local at = index or (landed and GetTime() - landed.at < 0.5 and landed.index)
+		if at and Z.FakeChannel then Z.FakeChannel(cellOf[at]) end -- (le soin en route, lui, est déjà tombé)
 	end
 	if not index then return end
 	local s = live[index]
@@ -1347,7 +1363,7 @@ function Z:TogglePreview(wanted, clean)
 	container.banner:SetWidth(container.label:GetStringWidth() + 2)
 	container.banner:EnableMouse(Z.db.lockMode ~= "LOCKED")
 	ShowBanner(not clean)
-	if not live then kinds = nil NewLive() end -- (un changement de taille garde le faux groupe tel qu'il vit ;
+	if not live then kinds, afterNames = nil, nil NewLive() end -- (un changement de taille garde le faux groupe tel qu'il vit ;
 	-- mes sorts relus à chaque ouverture : nouveau rang, autre spécialisation)
 	for index = 1, size do ClickLayer(cells[index]) end
 	WatchCasts(true)
