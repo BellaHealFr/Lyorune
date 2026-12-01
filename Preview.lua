@@ -18,6 +18,12 @@ local HEALTH = { 100, 62, 100, 18, 85, 100, 0, 45, 100, 73 } -- vie des faux jou
 local CLASS_POWER = Z.classPower -- ressource de chaque classe quand ce n'est pas la mana (Data.lua)
 local DISPEL_COLORS = { { 0.20, 0.60, 1.00 }, { 0.65, 0.20, 1.00 }, { 0.10, 0.85, 0.20 } }
 local DISPEL_KINDS = { "Magic", "Curse", "Poison" } -- les mêmes types, pour l'icône du type à dissiper
+-- Icônes d'exemple : affaiblissements, gros défensifs, buffs à reposer (créées une fois, lues à chaque dessin)
+local DEBUFF_TEXTURES = { "Interface\\Icons\\Spell_Shadow_CurseOfTounges", "Interface\\Icons\\Spell_Nature_Slow",
+	"Interface\\Icons\\Spell_Shadow_AbominationExplosion" }
+local DEFENSIVE_TEXTURES = { "Interface\\Icons\\Ability_Warrior_ShieldWall", "Interface\\Icons\\Spell_Holy_DivineIntervention" }
+local NONE, BLACK = {}, { 0, 0, 0 }
+local BUFF_TEXTURES = { "Interface\\Icons\\Spell_Holy_WordFortitude", "Interface\\Icons\\Spell_Holy_MagicalSentry" }
 
 -- Infobulle d'essai sur les icônes des fausses cases (étape 38, réglage « auraTooltips ») : le réglage se voit tout
 -- de suite, dans le mode test et sur la case témoin. Petite, comme celle que le jeu ouvre sur les vraies icônes :
@@ -128,13 +134,13 @@ local function Fill(cell, index, sample)
 	cell.healAbsorb:SetMinMaxValues(0, 100)
 	cell.healAbsorb:SetValue(0)
 	-- Mes soins sur la durée, part perdue, gaspillage et voile : vides (rien ne reste de la mesure des performances)
-	for _, bar in ipairs({ cell.hot, cell.hotNext, cell.pending }) do
-		bar:SetMinMaxValues(0, 100) bar:SetValue(0)
-	end
-	for _, bar in ipairs(cell.lostBars or {}) do bar:SetValue(0) end
-	for _, bar in ipairs(cell.lostHots or {}) do bar:SetValue(0) end
-	for _, more in ipairs(cell.lostMores or {}) do more:SetAlpha(0) end
-	for _, t in ipairs({ cell.overheal, cell.overhealMore, cell.castFill }) do t:SetAlpha(0) end
+	cell.hot:SetMinMaxValues(0, 100) cell.hot:SetValue(0)
+	cell.hotNext:SetMinMaxValues(0, 100) cell.hotNext:SetValue(0)
+	cell.pending:SetMinMaxValues(0, 100) cell.pending:SetValue(0)
+	for _, bar in ipairs(cell.lostBars or NONE) do bar:SetValue(0) end
+	for _, bar in ipairs(cell.lostHots or NONE) do bar:SetValue(0) end
+	for _, more in ipairs(cell.lostMores or NONE) do more:SetAlpha(0) end
+	cell.overheal:SetAlpha(0) cell.overhealMore:SetAlpha(0) cell.castFill:SetAlpha(0)
 
 	-- Rôles : un tank et un soigneur par groupe de cinq
 	local slot = (index - 1) % 5
@@ -164,7 +170,7 @@ local function Fill(cell, index, sample)
 	if mana ~= cell.powerShown then
 		cell.powerShown = mana
 		cell.power:SetShown(mana)
-		Z.StyleButton(cell)
+		Z.StyleButton(cell, cell.rows) -- (rangées déjà calculées par le dessin de la case)
 	end
 	cell.power:SetStatusBarColor(Z.PowerColor(cell.powerType, cell.powerToken))
 	cell.power:SetMinMaxValues(0, 100)
@@ -278,15 +284,13 @@ local function Fill(cell, index, sample)
 	end
 	-- Affaiblissements : sur la case témoin, autant à dissiper que le réglage le permet (deux au plus)
 	if db.showDebuffs and (sample or dispel or index % 7 == 5) and not dead then
-		local textures = { "Interface\\Icons\\Spell_Shadow_CurseOfTounges", "Interface\\Icons\\Spell_Nature_Slow",
-			"Interface\\Icons\\Spell_Shadow_AbominationExplosion" }
 		-- case témoin : toute la rangée réglée, ceux à dissiper d'abord (comme la case d'exemple du placement)
 		for i = 1, sample and Z.DebuffSlots() or 1 do
 			local icon = Z.DebuffIcon(cell, i)
 			Tip(icon, L["Affaiblissement"], true)
-			icon.texture:SetTexture(textures[(i - 1) % #textures + 1])
+			icon.texture:SetTexture(DEBUFF_TEXTURES[(i - 1) % #DEBUFF_TEXTURES + 1])
 			-- liseré à la couleur du type quand ils sont à dissiper, noir sinon
-			local edge = (dispel and (not sample or i <= Z.DispelCount())) and dispel or { 0, 0, 0 }
+			local edge = (dispel and (not sample or i <= Z.DispelCount())) and dispel or BLACK
 			icon.border:SetColor(edge[1], edge[2], edge[3], 1)
 			icon.cooldown:Clear()
 			icon.count:SetText("")
@@ -304,8 +308,9 @@ local function Fill(cell, index, sample)
 		icon:Show()
 	end
 	if db.showDefensives and not dead and (sample or index % 8 == 4) then
-		local textures = { "Interface\\Icons\\Ability_Warrior_ShieldWall", "Interface\\Icons\\Spell_Holy_DivineIntervention" }
-		for i = 1, sample and Z.DEFENSIVE_COUNT or 1 do Sample(Z.DefensiveIcon(cell, i), textures[(i - 1) % #textures + 1], L["Gros défensif"]) end
+		for i = 1, sample and Z.DEFENSIVE_COUNT or 1 do
+			Sample(Z.DefensiveIcon(cell, i), DEFENSIVE_TEXTURES[(i - 1) % #DEFENSIVE_TEXTURES + 1], L["Gros défensif"])
+		end
 	end
 	if db.showControls and not dead and (sample or index % 11 == 3) then
 		Sample(Z.ControlIcon(cell), "Interface\\Icons\\Spell_Nature_Polymorph", L["Joueur sous contrôle"], true)
@@ -315,7 +320,7 @@ local function Fill(cell, index, sample)
 	if sample then
 		if db.bossDebuffs and not dead then Sample(Z.BigIcon(cell), "Interface\\Icons\\Spell_Shadow_ShadowWordPain", L["Affaiblissement"], true) end
 		if db.missingBuffs and not dead then -- mes buffs à reposer : gris à bord rouge, comme sur les vraies cases
-			for i, texture in ipairs({ "Interface\\Icons\\Spell_Holy_WordFortitude", "Interface\\Icons\\Spell_Holy_MagicalSentry" }) do
+			for i, texture in ipairs(BUFF_TEXTURES) do
 				local icon = Z.BuffIcon(cell, i)
 				Sample(icon, texture) -- (cadre de Lyorune sur les vraies cases : muet, pas d'infobulle du jeu)
 				icon.texture:SetDesaturated(true)
@@ -336,11 +341,11 @@ function Z.FakeCell(parent)
 end
 
 -- Dessine une fausse case à la taille des vraies, avec l'état du faux joueur index. Renvoie sa largeur, sa hauteur
--- et le nombre de soins sur la durée montrés.
-function Z.DrawFakeCell(cell, index, sample, width, height)
+-- et le nombre de soins sur la durée montrés. rows : Z.AuraRows() déjà calculé (mode test), sinon nil.
+function Z.DrawFakeCell(cell, index, sample, width, height, rows)
 	if not width then width, height = Z.CellSize() end
 	cell:SetSize(width, height)
-	Z.StyleButton(cell)
+	Z.StyleButton(cell, rows)
 	return width, height, Fill(cell, index, sample)
 end
 
@@ -387,6 +392,7 @@ local function Layout()
 	local petsShown = db.pets == "RAID" or (party and db.pets == "PARTY")
 	local petRoom = (party and db.pets ~= "OFF") and gapToPets + petWidth or 0
 	local owners = {}
+	local pass = {} -- rangées d'icônes : un seul calcul pour toutes les fausses cases (Z.PassRows, comme Z:Refresh)
 	for place, cell in ipairs(cells) do
 		local shown = place <= size
 		cell:SetShown(shown)
@@ -401,7 +407,7 @@ local function Layout()
 			cell:ClearAllPoints()
 			cell:SetPoint("TOPLEFT", container, "TOPLEFT", x, y)
 			cell.petRoom = petRoom -- le fond de groupe compte la colonne des familiers (Z.StylePanel)
-			Z.DrawFakeCell(cell, order[place], false, width, height)
+			Z.DrawFakeCell(cell, order[place], false, width, height, Z.PassRows(pass))
 			if petsShown and PET_CLASSES[CLASSES[(order[place] - 1) % #CLASSES + 1]] then owners[#owners + 1] = { cell, order[place] } end
 		end
 	end
