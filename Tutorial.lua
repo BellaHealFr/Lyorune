@@ -226,7 +226,9 @@ local steps = {
 			.. "Une fois satisfait, choisissez « Verrouillé » dans « Déplacement des cadres » (chapitre Disposition, partie Position), "
 			.. "ou « Avec Alt » pour ne les déplacer qu'en maintenant la touche.\n\n"
 			.. "Dans la partie Cadres affichés, « Afficher les cadres » permet de les voir en permanence, ou seulement en combat. "
-			.. "Les familiers peuvent avoir leur colonne, chacun en face de son maître ; en raid, elle suit les groupes.",
+			.. "Les familiers peuvent avoir leur colonne, chacun en face de son maître ; en raid, elle suit les groupes.\n\n"
+			.. "En raid, pour ne garder que Lyorune : bouton en forme d'œil « Masquer les groupes » dans le gestionnaire de raid, à gauche de l'écran. "
+			.. "En groupe, le jeu ne permet pas de cacher ses cadres : déplacez-les dans le mode Édition (Échap, Mode Édition).",
 		target = function() return Z.header.handle end,
 		around = Block,
 		-- Les cadres sont libres le temps de l'étape, puis le choix du joueur revient (verrou compris). L'ancien choix
