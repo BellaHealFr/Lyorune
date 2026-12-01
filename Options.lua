@@ -1158,7 +1158,7 @@ local function BlessingGrid(page, width)
 					local list = Choices(Blessings())
 					local now = Z.BlessingPick(row.slot)
 					local at = 1
-					for k, id in ipairs(list) do if id == (now == nil and false or now) then at = k end end
+					for k, id in ipairs(list) do if id == (now or false) then at = k end end
 					at = mouse == "RightButton" and (at - 2) % #list + 1 or at % #list + 1
 					local value = list[at]
 					Z.db.blessingPick[row.slot] = value ~= false and value or nil
@@ -1183,10 +1183,8 @@ local function BlessingGrid(page, width)
 			elseif pick then
 				text = Z.SpellName(pick) or ("#" .. pick)
 			else
-				local mana = slot == "HEALER" or (slot ~= "TANK" and not Z.classPower[slot])
-				local first = (Z.blessingFor[slot] or (slot == "HEALER" or mana) and Z.blessingFor.MANA or Z.blessingFor.OTHER)
 				local name
-				for _, id in ipairs(first) do
+				for _, id in ipairs(Z.BlessingDefault(slot)) do
 					for _, choice in ipairs(check.choices) do
 						if not name and choice.id == id then name = choice.name end
 					end
