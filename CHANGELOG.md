@@ -6,6 +6,19 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.59.5] - 2026-12-01
+
+### Amélioré
+
+- Plus léger : mode test, thème des fenêtres et icônes d'affaiblissement demandent moins de calculs.
+
+### Corrigé
+
+- Mode test : le bandeau des buffs et Mes recharges se posent sous le faux groupe, plus sur la case du Joueur 1.
+- Partage : « Liseré de ma mana basse » et « Mana basse des soigneurs » passent à l'import. (Options › Profils et partage)
+- Familier : ses icônes ont la taille de sa case dès la connexion.
+- Petit écran : une fenêtre ouverte à côté des options ne se pose plus dessus.
+
 ## [1.59.4] - 2026-12-01
 
 ### Amélioré
@@ -1149,6 +1162,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.59.5]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.4...v1.59.5
 [1.59.4]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.3...v1.59.4
 [1.59.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.2...v1.59.3
 [1.59.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.59.1...v1.59.2

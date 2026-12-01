@@ -1511,4 +1511,9 @@ Z.translations.enUS = {
 	["Barre et Bandeau : le texte de vie poussé à gauche et les petits chiffres restent dans la case. (Options › Apparence)"] = "Bar and Banner: health text pushed to the left and the small numbers stay inside the frame. (Options › Look)",
 	["Barre ou Bandeau étroits : seuls les petits chiffres qui tiennent restent, celui des soins d'abord. (Options › Vie et portée)"] = "Narrow Bar or Banner: only the small numbers that fit stay, heals first. (Options › Health and range)",
 	["Placement : « Remplir la place » donne bien sa plus grande taille à la couronne du chef. (Options › Apparence)"] = "Placement: 'Fill the room' gives the leader crown its largest size. (Options › Look)",
+	["Plus léger : mode test, thème des fenêtres et icônes d'affaiblissement demandent moins de calculs."] = "Lighter: test mode, window theme and debuff icons need fewer calculations.",
+	["Mode test : le bandeau des buffs et Mes recharges se posent sous le faux groupe, plus sur la case du Joueur 1."] = "Test mode: the buff banner and My cooldowns sit below the fake group, no longer on Player 1's frame.",
+	["Partage : « Liseré de ma mana basse » et « Mana basse des soigneurs » passent à l'import. (Options › Profils et partage)"] = "Sharing: \"My low mana edge\" and \"Healers' low mana\" now come through the import. (Options › Profiles and sharing)",
+	["Familier : ses icônes ont la taille de sa case dès la connexion."] = "Pet: its icons match its frame size from login.",
+	["Petit écran : une fenêtre ouverte à côté des options ne se pose plus dessus."] = "Small screen: a window opened beside the options no longer lands on top of them.",
 }
