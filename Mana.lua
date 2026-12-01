@@ -184,28 +184,35 @@ local function RuleLine(b)
 	return line
 end
 
--- Mes cases (le cadre principal, et un cadre épinglé s'il me montre aussi)
+local function Drain(b)
+	local line = RuleLine(b)
+	line.drain:Stop()
+	line:Show()
+	line.drain:Play()
+end
+
+-- Mes cases (le cadre principal, et un cadre épinglé s'il me montre aussi), et ma case du faux groupe en mode test
 local function StartRule()
 	for _, b in ipairs(Z.buttons or {}) do
 		if b.unit and b.over and b:IsVisible() then
 			local me = UnitIsUnit(b.unit, "player")
-			if not issecret(me) and me then
-				local line = RuleLine(b)
-				line.drain:Stop()
-				line:Show()
-				line.drain:Play()
-			end
+			if not issecret(me) and me then Drain(b) end
 		end
+	end
+	local fake = Z.PreviewMyCell and Z.PreviewMyCell()
+	if fake and fake.over and fake:IsVisible() then Drain(fake) end
+end
+
+local function Halt(b)
+	if b and b.fiveLine then
+		b.fiveLine.drain:Stop()
+		b.fiveLine:Hide()
 	end
 end
 
 local function StopRule()
-	for _, b in ipairs(Z.buttons or {}) do
-		if b.fiveLine then
-			b.fiveLine.drain:Stop()
-			b.fiveLine:Hide()
-		end
-	end
+	for _, b in ipairs(Z.buttons or {}) do Halt(b) end
+	Halt(Z.PreviewMyCell and Z.PreviewMyCell())
 end
 
 local function OnCast(_, _, _, _, spellID)

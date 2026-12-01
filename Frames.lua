@@ -1945,20 +1945,24 @@ local function ChannelStopped()
 	end
 end
 
--- Pose (ou remet à jour, update) le trait sur la case de la canalisation qui commence
-local function ChannelStarted(update)
-	local b = update and channelCell or clicked
+-- Pose (ou remet à jour, update) le trait sur la case de la canalisation qui commence. fake : une fausse case du
+-- mode test (Preview.lua) qui a lancé la canalisation sur moi ; pendant le mode test, les vraies cases sont cachées
+-- et seul le mode test pose le trait.
+local function ChannelStarted(update, fake)
+	if not update and not fake and Z.previewActive then return end
+	local b = fake or (update and channelCell or clicked)
 	if not update then
 		ChannelStopped()
-		if not db.channelMark or not b or not b.unit or GetTime() - clickedAt > CLICK_WINDOW or not b:IsVisible() then return end
+		if not db.channelMark or not b or not b:IsVisible() then return end
+		if not fake and (not b.unit or GetTime() - clickedAt > CLICK_WINDOW) then return end
 	end
-	if not b or not b.unit then return end
+	if not b or not (b.unit or b == fake or b.zIndex) then return end
 	local _, _, _, startMS, endMS, _, _, spellID = UnitChannelInfo("player")
 	if not issecret(spellID) and spellID then
 		local name = C_Spell.GetSpellName(spellID)
 		if not issecret(name) and name and Z.untargetedNames and Z.untargetedNames[name] then return end
 	end
-	local enemy = UnitCanAttack and UnitCanAttack("player", b.unit)
+	local enemy = b.unit and UnitCanAttack and UnitCanAttack("player", b.unit)
 	if not issecret(enemy) and enemy then return end
 	local mark = ChannelMark(b)
 	local color = UI.frameAccent
@@ -1981,6 +1985,7 @@ local function ChannelStarted(update)
 	mark:Show()
 end
 Z.ChannelCell = function() return channelCell end -- pour les tests
+Z.FakeChannel = function(cell) ChannelStarted(false, cell) end -- mode test : la fausse case de ma canalisation
 
 -- Familier collé à son maître (C26, modèle LyoruneOwnerTemplate de Pets.xml) : le jeu le montre seulement s'il
 -- existe, en suivant l'unité que le code sécurisé lui donne. Confié au jeu hors combat seulement : une case créée en

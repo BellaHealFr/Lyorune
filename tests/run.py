@@ -777,6 +777,71 @@ step("mode test vivant : ma vraie mana sur ma case du faux groupe", function()
   Z.db.manaBars, Z.db.manaPercent, Z.class = old.bars, old.percent, old.class
 end)
 
+step("mode test vivant : mes clics complets (tank, coins, Ame affaiblie, canalisation, 5 secondes, buff)", function()
+  local set = Z:ClickSet()
+  local old = { clicks = Z.db.clicks[set], variant = Z:GetVariants()["shift-2"], corners = Z.db.cornerSpells.PRIEST,
+    class = Z.class, five = Z.db.fiveSecondRule, cost = C_Spell.GetSpellPowerCost, mark = Z.db.channelMark,
+    external = Z.db.externalClicks, style = Z.db.hotStyle, channel = rawget(_G, "UnitChannelInfo") }
+  Z.class = "PRIEST" Z:BuildData()
+  Z.db.externalClicks, Z.db.hotStyle = false, "ICONS"
+  Z.db.clicks[set] = { ["1"] = "Soins rapides", ["shift-2"] = "Mot de pouvoir : Bouclier" }
+  Z:GetVariants()["shift-2"] = { tank = "Pénitence" }
+  Z.db.cornerSpells.PRIEST = { TOPLEFT = "Rénovation" }
+  Z:ApplyClicks()
+  Z:TogglePreview(10)
+  local live, cells = Z:PreviewLive(), Z:PreviewCells(10)
+  local function cellOf(index)
+    for _, c in ipairs(cells) do if c:IsShown() and c.zIndex == index then return c end end
+  end
+  local function Has(layer, text)
+    for k in pairs(layer.zKeys) do if layer:GetAttribute(k) == text then return true end end
+  end
+  -- le faux tank recoit la variante « Sur un tank », les autres la base
+  assert(Has(cellOf(1).zClick, "Pénitence") and not Has(cellOf(1).zClick, "Mot de pouvoir : Bouclier"), "tank : variante")
+  assert(Has(cellOf(3).zClick, "Mot de pouvoir : Bouclier") and not Has(cellOf(3).zClick, "Pénitence"), "autre : base")
+  local function Cast(index, guid, spell)
+    cellOf(index).zClick:Run("PreClick", "LeftButton")
+    FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), guid, spell)
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", guid, spell)
+  end
+  -- coin : pose par mon sort, avec son temps, il s'en va a la fin
+  live[4].corners = {} Z:RefreshPreview()
+  assert(not (cellOf(4).corners and cellOf(4).corners.TOPLEFT and cellOf(4).corners.TOPLEFT:IsShown()), "coin sans mon sort")
+  Cast(4, "c1", 139)
+  assert(live[4].corners["Rénovation"] and cellOf(4).corners.TOPLEFT:IsShown(), "coin pose par Renovation")
+  live[4].corners["Rénovation"].start = GetTime() - 100
+  Z.PreviewTick()
+  assert(not live[4].corners["Rénovation"], "coin fini")
+  -- Ame affaiblie apres mon bouclier
+  live[6].lockout = nil
+  Cast(6, "c2", 17)
+  assert(live[6].lockout, "Ame affaiblie apres le bouclier")
+  -- canalisation (Penitence) : la reussite arrive avant le debut, le trait suit la fausse case
+  Z.db.channelMark = true
+  rawset(_G, "UnitChannelInfo", function() return "x", "", 1, GetTime() * 1000, (GetTime() + 2) * 1000, false, false, 402261 end)
+  Cast(1, "c3", 402261)
+  FireEvent("UNIT_SPELLCAST_CHANNEL_START", "player", "c3", 402261)
+  assert(Z.ChannelCell() == cellOf(1) and cellOf(1).channel:IsShown(), "trait de canalisation sur la fausse case")
+  FireEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player", "c3", 402261)
+  assert(not cellOf(1).channel:IsShown(), "trait fini")
+  -- trait des 5 secondes sur ma case du faux groupe
+  C_Spell.GetSpellPowerCost = function() return { { type = 0, cost = 100 } } end
+  Z.db.fiveSecondRule = true Z:RefreshFiveSecondRule()
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "c4", 2061)
+  assert(cellOf(2).fiveLine and cellOf(2).fiveLine:IsShown(), "trait des 5 secondes sur ma case")
+  -- un buff lance d'un clic sur la case : pose, jamais pris pour un soin
+  local robust = Z.buffChecks[1]
+  live[8].buffs[robust], live[8].health = true, 50
+  Cast(8, "c5", 1243)
+  assert(not live[8].buffs[robust] and live[8].health == 50, "buff pose sur la case")
+  Z:TogglePreview()
+  Z.db.clicks[set] = old.clicks Z:GetVariants()["shift-2"] = old.variant Z.db.cornerSpells.PRIEST = old.corners
+  Z.db.fiveSecondRule, C_Spell.GetSpellPowerCost, Z.db.channelMark = old.five, old.cost, old.mark
+  Z.db.externalClicks, Z.db.hotStyle = old.external, old.style
+  rawset(_G, "UnitChannelInfo", old.channel)
+  Z.class = old.class Z:BuildData() Z:RefreshFiveSecondRule() Z:ApplyClicks()
+end)
+
 step("mode test vivant : mes soins comme en vrai (montant, gaspillage, soins sur la duree, decompte)", function()
   local saved = { desc = C_Spell.GetSpellDescription, inc = rawget(_G, "UnitGetIncomingHeals"), amounts = Z.char.hotAmounts,
     random = math.random, style = Z.db.hotStyle, count = Z.db.hotCountdown, pred = Z.db.hotPrediction, warn = Z.db.overhealWarn }
