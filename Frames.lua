@@ -1198,6 +1198,14 @@ local function SmallTextSize()
 	return math.floor(size * 3.4), size + 4
 end
 
+-- Recul du chiffre de vie en Barre et Bandeau : la place des petits chiffres posés à sa droite (Placement.lua
+-- garde aussi cette place dans la case quand le texte de vie est poussé vers la gauche)
+function Z.TextRecul()
+	if not (db and Z:Shape().inline) then return 0 end
+	local step = SmallTextSize() + 2
+	return ((db.showAbsorb and db.absorbText) and step or 0) + ((db.showIncoming and db.incomingText) and step or 0)
+end
+
 local function PlaceSmallText(b, switch, inline, shift)
 	local width, height = SmallTextSize()
 	local dx, dy = Z.Offset("text")
@@ -1245,7 +1253,7 @@ local function PlaceTexts(b)
 	PlaceHome(b, b.class, "class", homes.class)
 	PlaceHome(b, b.name, "name", homes.name)
 	-- Barre, Bandeau : le chiffre de vie recule devant ceux du bouclier et des soins
-	PlaceHome(b, b.text, "text", homes.text, inline and -((shield and step or 0) + (heal and step or 0)) or 0)
+	PlaceHome(b, b.text, "text", homes.text, -Z.TextRecul())
 	b.name:SetJustifyH(inline and "LEFT" or "CENTER")
 	b.text:SetJustifyH(inline and "RIGHT" or "CENTER")
 	b.name:SetWidth(Z.TextWidth("name"))

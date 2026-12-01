@@ -215,7 +215,8 @@ end
 
 -- Place d'origine de chaque élément, avec ou sans barre de mana sous la barre de vie. roleRect : rectangle de
 -- l'icône de rôle, où s'accroche le chef de groupe (absent : pas de chef de groupe). Chaque entrée :
--- { point, x, y, largeur, hauteur }, plus « text » pour un texte qui peut rétrécir.
+-- { point, x, y, largeur, hauteur }, plus « text » pour un texte qui peut rétrécir (et « pad » pour le texte de vie :
+-- son recul devant les petits chiffres).
 local function Origins(power, roleRect)
 	local db, theme = Z.db, Z:Theme()
 	local W, H = Z.CellSize()
@@ -238,6 +239,9 @@ local function Origins(power, roleRect)
 		Put(key, home.point, home.relative == "HP" and hp or cell, home.relPoint, home.x, home.y, home.w, home.h,
 			key == "name" or key == "text")
 	end
+	-- Barre, Bandeau : le texte de vie recule devant les chiffres du bouclier et des soins (Frames.lua), qui
+	-- gardent leur place à sa droite : la place d'origine reste celle du bloc, le texte commence pad pixels avant
+	o.text.pad = Z.TextRecul and Z.TextRecul() or 0
 	local badge = rows.leaderW
 	if roleRect then
 		if Z:Shape().inline then Put("leader", "CENTER", roleRect, "TOPRIGHT", 0, 0, badge, badge)
@@ -283,7 +287,7 @@ local function Range(spec, W, H, home)
 		if point:find("LEFT") then
 			highX = math.max(0, W - x - least)
 		elseif point:find("RIGHT") then
-			lowX = math.min(0, least - x)
+			lowX = math.min(0, least + (spec.pad or 0) - x) -- les petits chiffres à sa droite restent aussi dans la case
 		else
 			lowX, highX = math.min(0, least / 2 - x), math.max(0, W - x - least / 2)
 		end
@@ -378,7 +382,7 @@ function Z.TextWidth(key)
 	local spec = all.specs[key]
 	local point, x, w = spec[1], spec[2] + Z.Offset(key), spec[4]
 	if point:find("LEFT") then return math.min(w, all.W - x) end
-	if point:find("RIGHT") then return math.min(w, x) end
+	if point:find("RIGHT") then return math.max(1, math.min(w, x - (spec.pad or 0))) end
 	return math.min(w, 2 * x, 2 * (all.W - x))
 end
 
