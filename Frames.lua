@@ -674,11 +674,11 @@ end
 -- Menace : bordure rouge quand ce joueur a l'attention d'un monstre, et barre fine en haut de la vie
 -- (jaune : il va prendre le monstre, orange : il l'a mais va le perdre, rouge : il l'a solidement)
 local THREAT_COLORS = { { 1, 0.85, 0.25 }, { 1, 0.50, 0.10 }, { 1, 0.12, 0.12 } }
-local function UpdateThreat(b)
+-- Dessin de la menace d'une case (situation 0 à 3 du jeu, nil : aucune) ; le mode test le prête à ses fausses cases
+local function PaintThreat(b, situation)
 	local show = db.threatShow
 	local bar, border = show == "BAR" or show == "BOTH", show == "BORDER" or show == "BOTH"
-	local situation = (bar or border) and UnitThreatSituation(b.unit)
-	if issecret(situation) then situation = nil end
+	if not (bar or border) then situation = nil end
 	b.threat:SetShown(border and situation and situation >= 2 or false)
 	local color = bar and situation and THREAT_COLORS[situation]
 	if color then b.threatBar:SetColorTexture(color[1], color[2], color[3], 0.95) end
@@ -694,6 +694,14 @@ local function UpdateThreat(b)
 	end
 	b.threatGlowDown:SetShown(glow > 0)
 	b.threatGlowUp:SetShown(glow > 0 and b.threatGlowUpRoom)
+end
+Z.PaintThreat = PaintThreat
+
+local function UpdateThreat(b)
+	local show = db.threatShow
+	local situation = (show == "BAR" or show == "BORDER" or show == "BOTH") and UnitThreatSituation(b.unit)
+	if issecret(situation) then situation = nil end
+	PaintThreat(b, situation or nil)
 end
 
 -- Place la barre de vie selon le thème, et la barre de mana si elle est affichée
@@ -989,7 +997,8 @@ end
 -- (showCenter, centerTimers, showSummonPhase).
 function Z.FakeCenter(cell, kind, ends, length)
 	local icon = kind == "rez" and REZ_ICON or kind == "check" and (READY_CHECK_READY_TEXTURE or "Interface\\RaidFrame\\ReadyCheck-Ready")
-		or kind == "summon" and SUMMON_ICONS[1] or kind == "summoned" and SUMMON_ICONS[2] or nil
+		or kind == "summon" and SUMMON_ICONS[1] or kind == "summoned" and SUMMON_ICONS[2]
+		or kind == "far" and db.farHint and FAR_ICON or nil
 	if (kind == "summon" or kind == "summoned") and not db.showSummonPhase then icon = nil end
 	if kind == "check" and not db.centerTimers then icon = nil end -- (la coche vient avec les temps, comme en vrai)
 	if not db.showCenter then icon = nil end
