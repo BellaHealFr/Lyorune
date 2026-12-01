@@ -154,6 +154,13 @@ local function OtherTarget(target, unit)
 	return not (Z.NameMatch and (Z.NameMatch(target, unit) > 0 or sent ~= target and Z.NameMatch(sent, unit) > 0))
 end
 
+-- Clic sur une ligne du faux groupe (mode test, Preview.lua) : ce faux joueur (ou son groupe) est servi par spell
+local function ServeFake(spell)
+	local fake = tried.fake
+	tried = nil
+	if Z.PreviewBuffed then Z.PreviewBuffed(fake, spell) end
+end
+
 local castWatch = CreateFrame("Frame")
 castWatch:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 castWatch:RegisterUnitEvent("UNIT_SPELLCAST_SENT", "player")
@@ -166,13 +173,9 @@ castWatch:SetScript("OnEvent", function(_, event, a, b, c, d)
 		if not seconds then return end
 		local age = GetTime() - tried.at
 		if tried.other or age > (tried.sent and 3 or 1) then return end
-		if tried.fake then -- mode test : le refus vient de moi (un buff plus fort déjà sur moi...) ; mon vrai buff n'est
-			-- pas mis de côté, et le faux joueur est compté comme servi, sinon sa ligne resterait en tête à jamais
-			local fake, spell = tried.fake, tried.spell
-			tried = nil
-			if Z.PreviewBuffed then Z.PreviewBuffed(fake, spell) end
-			return
-		end
+		-- mode test : le refus vient de moi (un buff plus fort déjà sur moi...) ; mon vrai buff n'est pas mis de côté,
+		-- et le faux joueur est compté comme servi, sinon sa ligne resterait en tête à jamais
+		if tried.fake then return ServeFake(tried.spell) end
 		SetAside(seconds, kind)
 		return
 	end
@@ -192,12 +195,7 @@ castWatch:SetScript("OnEvent", function(_, event, a, b, c, d)
 		return
 	end
 	if name ~= tried.spell then return end
-	if tried.fake then -- ligne du faux groupe (mode test) : ce faux joueur l'a reçu, rien à mettre de côté
-		local fake = tried.fake
-		tried = nil
-		if Z.PreviewBuffed then Z.PreviewBuffed(fake, name) end
-		return
-	end
+	if tried.fake then return ServeFake(name) end -- ligne du faux groupe (mode test) : reçu, rien à mettre de côté
 	recent[tried.unit .. "|" .. tried.key] = GetTime() + RECENT
 	tried = nil
 	Z:QueueBuffPanel()
@@ -606,7 +604,7 @@ function Z.BuffRows()
 					end
 				end
 				for _, entry in ipairs(reached) do
-					if not Aside(entry.unit, groupSpell) then
+					if entry.fake or not Aside(entry.unit, groupSpell) then -- (faux joueur : ma mise de côté ne compte pas)
 						if not entry.away then near = near or entry end
 						aim = aim or entry
 					end

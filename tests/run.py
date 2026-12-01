@@ -871,6 +871,12 @@ step("mode test vivant : relecture (Longanimite, soigneur sans mana, refus, reto
   FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), "l1", 1022)
   FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "l1", 1022)
   assert(live[4].lockout, "Longanimite apres la Benediction de protection")
+  -- Bouclier divin : Longanimite, mais aucun soin sur la fausse case
+  live[5].health, live[5].lockout = 50, nil
+  cellOf(5).zClick:Run("PreClick", "LeftButton")
+  FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), "l2", 642)
+  FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "l2", 642)
+  assert(live[5].lockout and live[5].health == 50, "Bouclier divin pris pour un soin : " .. live[5].health)
   -- le deconnecte revient : le panneau des buffs se relit
   local queued = 0
   local queue = Z.QueueBuffPanel
