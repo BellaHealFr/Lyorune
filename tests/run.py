@@ -747,6 +747,17 @@ step("mode test vivant : buffs manquants du faux groupe poses d'un clic", functi
   -- version de groupe : tout le groupe 2 l'a
   Z.PreviewBuffed(group2, robust.groupSpell)
   for i = 6, 10 do assert(i == 9 or not live[i].buffs[robust], "groupe 2 buffe : " .. i) end -- (9 : deconnecte)
+  -- refus du jeu (un buff plus fort deja sur moi) : le faux joueur est servi, mon vrai buff n'est pas mis de cote
+  rawset(_G, "SPELL_FAILED_AURA_BOUNCED", "Un sort plus puissant est deja actif")
+  live[3].buffs[robust] = true Z:UpdateBuffPanel()
+  local first = LyoruneBuffsTile1.zFake
+  LyoruneBuffsTile1:Run("PreClick", "LeftButton")
+  FireEvent("UI_ERROR_MESSAGE", 50, "Un sort plus puissant est deja actif")
+  for _, one in ipairs(first.players or { first }) do assert(not live[one.fake].buffs[first.check], "refus : ligne bloquee") end
+  assert(#Z.AsideReport() == 0, "refus : mon vrai buff mis de cote")
+  rawset(_G, "SPELL_FAILED_AURA_BOUNCED", nil)
+  -- le faux groupe ne couvre jamais ma vraie case
+  assert(not Z.GroupCover("player", robust), "faux groupe : ma vraie case couverte")
   -- clic droit sur la ligne d'un joueur (version de groupe) : tout son groupe
   live[3].buffs[robust], live[4].buffs[robust] = true, true
   Z.PreviewBuffed({ fake = 3, check = robust }, robust.groupSpell)

@@ -273,16 +273,17 @@ local function Around(s, index)
 	if not s.healAbsorb and math.random() < 0.004 then s.healAbsorb, changed = math.random(8, 20), true end
 	-- les autres soigneurs dépensent leur mana, boivent quand ils n'en ont plus, puis repartent
 	if s.mana then
+		local before, drank, low = s.mana, s.drink, s.mana <= (tonumber(Z.db.lowManaHealers) or 0)
 		if s.drink then
 			s.mana = math.min(100, s.mana + 4)
 			if s.mana >= 100 then s.drink = nil end
 		else
-			local spent = math.random(0, 3) * 0.5
-			s.mana = math.max(0, s.mana - spent)
+			s.mana = math.max(0, s.mana - math.random(0, 3) * 0.5)
 			if s.mana <= 10 then s.drink = true end
-			if spent == 0 then return changed end
 		end
-		changed = true
+		-- redessin quand la barre (montrée), la mana basse ou la boisson changent ; barre cachée : seulement aux seuils
+		if s.mana ~= before and (Z.db.manaBars ~= "OFF" or drank ~= s.drink
+			or low ~= (s.mana <= (tonumber(Z.db.lowManaHealers) or 0))) then changed = true end
 	end
 	return changed
 end
@@ -1140,17 +1141,18 @@ local function Land(index, spellID)
 	local now = GetTime()
 	landed = { index = index, at = now }
 	if s.health > 0 then
-		-- un coin à mon sort : il prend sa place, avec son temps
-		local name = C_Spell.GetSpellName(spellID)
-		for _, corner in pairs(Z.MyCorners()) do
-			if name and not Z.IsSecret(name) and corner == name then
-				s.corners[name] = { start = now, duration = duration or CORNER_TIME }
+		local name = spellID and not Z.IsSecret(spellID) and C_Spell.GetSpellName(spellID)
+		if name and Z.IsSecret(name) then name = nil end
+		if name then
+			-- un coin à mon sort : il prend sa place, avec son temps
+			for _, corner in pairs(Z.MyCorners()) do
+				if corner == name then s.corners[name] = { start = now, duration = duration or CORNER_TIME } end
 			end
+			if lockoutAfter()[name] then s.lockout = now end -- Âme affaiblie, Longanimité (Z.lockoutAfter)
 		end
-		if name and not Z.IsSecret(name) and lockoutAfter()[name] then s.lockout = now end -- Âme affaiblie, Longanimité (Z.lockoutAfter)
 		if kind == "buff" then
-			local check = place
-			if Z.PreviewBuffed then Z.PreviewBuffed({ fake = index, check = check }, name) end
+			Redraw(index) -- (le coin, même si le buff ne manquait pas)
+			if Z.PreviewBuffed then Z.PreviewBuffed({ fake = index, check = place }, name) end
 			return
 		end
 	end
@@ -1368,8 +1370,8 @@ function Z:TogglePreview(wanted, clean)
 	for index = 1, size do ClickLayer(cells[index]) end
 	WatchCasts(true)
 	Z.previewActive = true
-	Z.RefreshPreviewClicks()
 	container:Show()
-	Z:Refresh() -- masque les vrais cadres et dessine les faux
+	Z:Refresh() -- masque les vrais cadres et dessine les faux (Layout pose la version de chaque couche : tank ou base)
+	Z.RefreshPreviewClicks() -- (puis le sens des clics ; les raccourcis déjà posés ne sont pas reposés)
 	Z:QueueBuffPanel() -- les buffs du faux groupe à poser
 end

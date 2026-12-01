@@ -166,7 +166,13 @@ castWatch:SetScript("OnEvent", function(_, event, a, b, c, d)
 		if not seconds then return end
 		local age = GetTime() - tried.at
 		if tried.other or age > (tried.sent and 3 or 1) then return end
-		if tried.fake then tried = nil return end -- (mode test : un refus sur moi ne met pas de côté mon vrai buff)
+		if tried.fake then -- mode test : le refus vient de moi (un buff plus fort déjà sur moi...) ; mon vrai buff n'est
+			-- pas mis de côté, et le faux joueur est compté comme servi, sinon sa ligne resterait en tête à jamais
+			local fake, spell = tried.fake, tried.spell
+			tried = nil
+			if Z.PreviewBuffed then Z.PreviewBuffed(fake, spell) end
+			return
+		end
 		SetAside(seconds, kind)
 		return
 	end
@@ -592,7 +598,8 @@ function Z.BuffRows()
 				if simple then reached, rest = {}, {} end
 				for _, entry in ipairs(players) do
 					local away = Away(entry.unit, groupSpell)
-					watched[#watched + 1] = { entry.unit, groupSpell, away and true or false }
+					-- (faux joueur du mode test : rien à surveiller, il est « moi »)
+					if not entry.fake then watched[#watched + 1] = { entry.unit, groupSpell, away and true or false } end
 					entry.away = away or nil
 					if simple then
 						if away then rest[#rest + 1] = entry else reached[#reached + 1] = entry end
@@ -611,8 +618,10 @@ function Z.BuffRows()
 				result[#result + 1] = { check = check, spell = groupSpell, icon = check.groupIcon or check.icon, unit = aim.unit,
 					group = group, count = #reached, players = reached }
 				for _, entry in ipairs(reached) do
-					covered[entry.unit] = covered[entry.unit] or {}
-					covered[entry.unit][check] = true
+					if not entry.fake then -- (le faux groupe ne couvre jamais ma vraie case)
+						covered[entry.unit] = covered[entry.unit] or {}
+						covered[entry.unit][check] = true
+					end
 				end
 			end
 			if simple then
