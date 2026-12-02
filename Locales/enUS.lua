@@ -1523,4 +1523,8 @@ Z.translations.enUS = {
 	["Visite guidée : la carte des cases montre où cliquer sur la case encadrée."] = "Guided tour: the frames card shows where to click on the highlighted frame.",
 	["Visite guidée : la carte « Placer les cadres » dit où masquer les cadres du jeu (œil « Masquer les groupes » en raid, mode Édition en groupe)."] = "Guided tour: the \"Placing the frames\" card tells where to hide the game's frames (\"Hide Groups\" eye in raids, Edit Mode in parties).",
 	["Case de la cible : un personnage non joueur amical (une escorte) s'estompe hors de portée du sort du clic gauche."] = "Target cell: a friendly non-player character (an escort) fades out of range of the left-click spell.",
+	["Soins des autres soigneurs : leurs soins sur la durée déjà posés, en icônes bordées de gris, même en combat. (Options › Mes soins)"] = "Other healers' heals: their heals over time already in place, as grey-bordered icons, even in combat. (Options › My heals)",
+	["Texte de vie « Vie et total » (1400 / 2000), lisible en combat. (Options › Apparence)"] = "Health text \"Health and total\" (1400 / 2000), readable in combat. (Options › Look)",
+	["« Vie et total » sur deux lignes en Barre et Bandeau : le nom garde sa place."] = "\"Health and total\" on two lines for Bar and Banner: the name keeps its room.",
+	["Rangs propres à Forever reconnus pour les soins sur la durée, les défensifs et les buffs."] = "Forever's own ranks recognized for heals over time, defensives and buffs.",
 }

@@ -8,6 +8,19 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.63.0", date = "2026-12-02",
+		added = {
+			"Soins des autres soigneurs : leurs soins sur la durée déjà posés, en icônes bordées de gris, même en combat. (Options › Mes soins)",
+			"Texte de vie « Vie et total » (1400 / 2000), lisible en combat. (Options › Apparence)",
+		},
+		improved = {
+			"« Vie et total » sur deux lignes en Barre et Bandeau : le nom garde sa place.",
+			"Rangs propres à Forever reconnus pour les soins sur la durée, les défensifs et les buffs.",
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.62.0", date = "2026-12-02",
 		added = {
 			"Case de la cible : un personnage non joueur amical (une escorte) s'estompe hors de portée du sort du clic gauche.",
