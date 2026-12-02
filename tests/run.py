@@ -867,10 +867,16 @@ step("mode test vivant : relecture (Longanimite, soigneur sans mana, refus, reto
   local function cellOf(index)
     for _, c in ipairs(Z:PreviewCells(25)) do if c:IsShown() and c.zIndex == index then return c end end
   end
-  -- un soigneur dont la classe n'a pas de mana (chasseur, guerrier) ne la depense pas et ne boit pas
+  -- seuls les autres soigneurs d'une classe a mana la depensent et boivent (moi, place 2, jamais ; C60 : les
+  -- soigneurs du faux groupe sont tous d'une classe qui soigne)
+  local spenders = 0
   for i = 1, 25 do
-    if live[i].mana then assert(i ~= 22 and i ~= 2, "mana donnee a la place " .. i) end
+    if live[i].mana then
+      assert(i ~= 2 and not Z.classPower[(Z.PreviewMember(i))], "mana donnee a la place " .. i)
+      spenders = spenders + 1
+    end
   end
+  assert(spenders >= 3, "autres soigneurs a mana : " .. spenders)
   live[4].lockout = nil
   cellOf(4).zClick:Run("PreClick", "LeftButton")
   FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName("player"), "l1", 1022)
@@ -3691,17 +3697,19 @@ step("C7 : barre de ressource selon la classe (rage, energie, forme du druide)",
     POWER_TYPE, POWER_TOKEN = nil, nil
     FireEvent("PLAYER_REGEN_ENABLED")
     assert(b.powerType == 0, "ressource pas relue a la sortie de combat")
-    -- mode test : le guerrier et le voleur d'exemple ont leur rage et leur énergie
+    -- mode test : le guerrier d'exemple a sa rage, le druide tank du groupe 2 (C60) aussi, en ours
     Z.db.manaBars = "ALL" Z:Refresh()
     Z:TogglePreview(10)
     local cells = Z:PreviewCells(10)
     assert(cells[1].powerType == 1 and cells[1].power._barColor[1] == 1 and cells[1].power._barColor[3] == 0, "guerrier d'exemple en mana")
-    assert(cells[6].powerType == 3 and cells[6].power._barColor[3] == 0, "voleur d'exemple en mana")
+    assert(Z.PreviewMember(6) == "DRUID" and cells[6].powerType == 1, "druide tank d'exemple sans rage")
     assert(cells[2].powerType == 0 and cells[2].power._barColor[3] == Z.manaColors.BLUE[3], "pretre d'exemple sans mana")
     Z:TogglePreview()
-    -- druides d'exemple (cases 3, 12, 21, 30 du raid) : félin en dégâts, mana en soin, ours en tank, mana en dégâts
+    -- druides d'exemple (cases 3, 12, 21, 30 du raid) : félin en dégâts, mana en soin, ours en tank, mana en dégâts ;
+    -- voleur d'exemple (case 15) : son énergie
     Z:TogglePreview(40)
     cells = Z:PreviewCells(40)
+    assert(Z.PreviewMember(15) == "ROGUE" and cells[15].powerType == 3 and cells[15].power._barColor[3] == 0, "voleur d'exemple en mana")
     assert(cells[3].powerType == 3, "druide felin d'exemple sans energie")
     assert(cells[12].powerType == 0, "druide soigneur d'exemple sans mana")
     assert(cells[21].powerType == 1 and cells[21].power._barColor[3] == 0, "druide tank d'exemple sans rage")
@@ -15220,6 +15228,38 @@ step("C59 : mode test et cases intacts quand la largeur du texte de vie est secr
   for key, value in pairs(before) do Z.db[key] = value end
   Z.shapeUndo = nil
   Z:Refresh()
+  assert(ok, err)
+end)
+
+step("C60 : mode test, chaque tank et chaque soigneur d'une classe qui tient ce role", function()
+  -- Avant : classes en boucle et rôles par place, sans lien (chasseur soigneur à la place 22, voleur tank à la 6...)
+  local tanks = { WARRIOR = true, PALADIN = true, DRUID = true }
+  local healers = { PRIEST = true, DRUID = true, SHAMAN = true, PALADIN = true }
+  local saved = Z.class
+  local ok, err = pcall(function()
+    Z.class = "PALADIN"
+    local seen = {}
+    for i = 1, 40 do
+      local class, role = Z.PreviewMember(i)
+      assert(class, "classe de la place " .. i)
+      if role == "TANK" then assert(tanks[class], "place " .. i .. " : tank " .. class) end
+      if role == "HEALER" then assert(healers[class], "place " .. i .. " : soigneur " .. class) end
+      assert((role == "TANK") == ((i - 1) % 5 == 0), "place " .. i .. " : un tank par groupe de cinq")
+      seen[class] = true
+    end
+    for _, class in ipairs({ "WARRIOR", "PRIEST", "DRUID", "HUNTER", "PALADIN", "ROGUE", "SHAMAN", "MAGE", "WARLOCK" }) do
+      assert(seen[class], "classe absente du faux raid : " .. class)
+    end
+    assert(Z.PreviewMember(1) == "WARRIOR" and Z.PreviewMember(4) == "HUNTER" and Z.PreviewMember(7) == "PALADIN", "Kungen, Kalgan, Leeroy")
+    -- Moi (place 2) : soigneur si ma classe soigne, sinon dans les dégâts
+    assert(select(2, Z.PreviewMember(2)) == "HEALER", "paladin : soigneur")
+    Z.class = "HUNTER"
+    assert(select(2, Z.PreviewMember(2)) == nil, "chasseur : pas soigneur")
+    Z.class = "MAGE"
+    Z:TogglePreview(10) Z:TogglePreview()
+  end)
+  Z.class = saved
+  if Z.previewActive then Z:TogglePreview() end
   assert(ok, err)
 end)
 

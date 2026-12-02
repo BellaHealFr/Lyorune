@@ -13,14 +13,19 @@ local size = 10
 
 -- Le faux groupe : des pseudos connus et appréciés de WoW (développeurs, légendes du jeu, joueurs JcJ et
 -- streamers), un par place, et moi à la place 2 (soigneur), avec ma classe. Kungen tient le rôle de tank,
--- Leeroy est le mort à relever. Classes en boucle, sauf Leeroy, paladin.
+-- Leeroy est le mort à relever. Dans chaque groupe de cinq, un tank (place 1) d'une classe qui sait tanker et un
+-- soigneur (place 2) d'une classe qui soigne, à tour de rôle d'un groupe à l'autre (C60) ; les autres font des
+-- dégâts, classes en boucle. Leeroy (place 7) : paladin ; druides tank (place 21) et soigneur (place 12).
 -- (un chasseur dans les cinq premiers : le faux groupe montre aussi un familier)
 local CLASSES = { "WARRIOR", "PRIEST", "DRUID", "HUNTER", "PALADIN", "ROGUE", "SHAMAN", "MAGE", "WARLOCK" }
+local TANK_CLASSES = { "WARRIOR", "DRUID", "PALADIN" }
+local HEALER_CLASSES = { "PRIEST", "PALADIN", "DRUID", "SHAMAN" }
+local HEALS = {}
+for _, class in ipairs(HEALER_CLASSES) do HEALS[class] = true end
 local NAMES = { "Kungen", false, "Tigole", "Kalgan", "Athene", "Pikaboo", "Leeroy", "Venruki", "Ghostcrawler",
 	"Swifty", "Watcher", "Cdew", "Fargo", "Kripparrian", "Hydramist", "Laintime", "Xaryu", "Ziqo", "Bajheera",
 	"Zarhym", "Preach", "Bashiok", "Hansol", "Sodapoppin", "Nethaera", "Maximum", "Sco", "Gingi", "Lylirra",
 	"Naowh", "Scripe", "Kaivax", "Esfand", "Holinka", "Celestalon", "Payo", "Towelliee", "Samwise", "Crendor", "Taliesin" }
-local CLASS_OF = { [7] = "PALADIN" }
 local PET_CLASSES = { HUNTER = true, WARLOCK = true }
 
 -- Le faux joueur index tient-il le rôle de tank (le premier de chaque groupe de cinq) ?
@@ -38,11 +43,23 @@ local function IsTank(index)
 	return index ~= nil and (index - 1) % 5 == 0
 end
 
--- Classe et nom du faux joueur index (place 2 : moi)
+-- Classe et nom du faux joueur index (place 2 : moi). Le tank et le soigneur de chaque groupe prennent une classe de
+-- leur rôle
 local function ClassOf(index)
 	if index == 2 and Z.class then return Z.class end
-	return CLASS_OF[index] or CLASSES[(index - 1) % #CLASSES + 1]
+	local slot, group = (index - 1) % 5, math.floor((index - 1) / 5)
+	if slot == 0 then return TANK_CLASSES[group % #TANK_CLASSES + 1] end
+	if slot == 1 then return HEALER_CLASSES[group % #HEALER_CLASSES + 1] end
+	return CLASSES[(index - 1) % #CLASSES + 1]
 end
+
+-- Rôle du faux joueur index : TANK, HEALER, ou nil (dégâts). Moi : soigneur seulement si ma classe soigne (C60)
+local function RoleOf(index)
+	local slot = (index - 1) % 5
+	if slot == 0 then return "TANK" end
+	if slot == 1 and (index ~= 2 or HEALS[ClassOf(2)]) then return "HEALER" end
+end
+Z.PreviewMember = function(index) return ClassOf(index), RoleOf(index) end -- (pour les tests)
 local function NameOf(index)
 	return NAMES[index] or UnitName("player") or Z.L["Joueur"]
 end
@@ -559,7 +576,7 @@ local function Fill(cell, index, sample)
 
 	-- Rôles : un tank et un soigneur par groupe de cinq
 	local slot = (index - 1) % 5
-	local role = slot == 0 and "TANK" or slot == 1 and "HEALER" or nil -- nil : un DPS
+	local role = RoleOf(index) -- nil : un DPS
 	local icon = role == "TANK" and "roleicon-tiny-tank" or role == "HEALER" and "roleicon-tiny-healer"
 		or db.showDpsRole and "roleicon-tiny-dps" -- (C25, comme les vraies cases)
 	cell.role:SetShown(db.showRole and icon and true or false)
