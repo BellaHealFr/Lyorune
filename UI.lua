@@ -1658,7 +1658,8 @@ end
 -- bordure dorée du jeu, une rune gravée dans chaque angle. Un thème habillé de la famille MMORPG peut avoir son
 -- fond en mosaïque (backdrop sans bordure) et sa bordure dessinée (« frame »). Les calques sont construits une fois.
 function UI.Decorate(w)
-	local kit, tex = UI.Kit(), Images(UI.Kit())
+	local kit = UI.Kit()
+	local tex = Images(kit)
 	local flat, framed = kit == "MODERN" or kit == "FLAT", kit == "CLASSIC" or kit == "MMO"
 	local rounded = kit == "MODERN"
 	w.bg:SetShown(kit == "FLAT")
