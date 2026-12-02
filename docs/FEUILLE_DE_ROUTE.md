@@ -1508,7 +1508,7 @@ Demande de l'auteur (2 décembre 2026) : de nouveaux habillages pour la fenêtre
 jamais pour les cases de soin. Toujours le même réglage, « Thème des fenêtres » (Général et aide), le défaut reste
 Moderne.
 
-### Étape 47 : thème de Noël (en cours, branche `theme-noel`)
+### Étape 47 : thème de Noël (publiée en 1.64.0)
 - [x] Moteur : chaque thème porte ses images (boutons, onglets, champs, cases, fond, cadre de fenêtre, cadre de la
   case témoin), un calque garde sa place et prend l'image du thème choisi ; crochets pour la neige de l'en-tête et
   la guirlande de l'inscription runique. Aucun changement visible.
@@ -1516,7 +1516,7 @@ Moderne.
 - [x] Liste déroulante pour le thème des fenêtres (demande de l'auteur : 4 thèmes, puis 10 avec l'étape 48) :
   menu du jeu à choix à pastille, qui redevient un clic « suivant » si le menu manque (à essayer en jeu).
 - [x] Visite (carte « La fenêtre d'options »), guides, description (.toc, README, fonctionnalités, site, plateformes).
-- [ ] Relecture, essai en jeu, feu vert, publication.
+- [x] Relecture, essai en jeu (« tout est ok », 3 décembre 2026), feu vert, publication en 1.64.0.
 
 ### Étape 48 : thèmes de classe
 - [ ] Menu des thèmes (Habillages, Classes, Saison) et choix « Ma classe ».
