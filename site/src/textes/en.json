@@ -118,7 +118,7 @@
       { "rune": "a", "titre": "Announcements", "texte": "Low mana, mana restored, resurrection, in your own words. They go out even while the game hides mana." },
       { "rune": "k", "titre": "Game key bindings", "texte": "In the game's key bindings, keys of your choice open the options, hide the frames, cast the next buff or start test mode." },
       { "rune": "y", "titre": "Macros on your bars", "texte": "Write a macro once, then put it on a click or drag it onto one of the game's action bars." },
-      { "rune": "f", "titre": "A clear options window", "texte": "Thirteen chapters sorted by what you look at, a preview cell that shows every setting live, a golden rune on what you changed and a search that finds everything." },
+      { "rune": "f", "titre": "A clear options window", "texte": "Thirteen chapters sorted by what you look at, a preview cell that shows every setting live, a golden rune on what you changed and a search that finds everything. Four looks to choose from, Christmas included." },
       { "rune": "w", "titre": "Friends of Lyorune", "texte": "Your healer's notebook with today's summary, and the healers' channel in French and in English, if you want to join." }
     ],
     "elvui": "Lyorune never changes the game's frames or any other addon's: it runs alongside ElvUI, Clique and your other interface addons.",

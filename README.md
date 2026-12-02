@@ -55,7 +55,7 @@ Easy to set up, light in combat, pleasant to look at. I made it for everyone who
 | <img src="docs/images/runes/r.png" alt="" width="40"> | **Resurrect with the same click** : on a dead player, your heal click casts your resurrection; the cell shows the time they have left to accept it, then a green check mark when they get back up. |
 | <img src="docs/images/runes/g.png" alt="" width="40"> | **Your style** : five themes, four cell shapes, every element placed as you like. |
 | <img src="docs/images/runes/m.png" alt="" width="40"> | **Test mode** : a fake group of 5 to 40 players that lives like a real one; your clicks cast your real spells and the cells react. |
-| <img src="docs/images/runes/f.png" alt="" width="40"> | **Easy to set up** : thirteen chapters, sorted by what you look at, and a preview cell showing every setting live. |
+| <img src="docs/images/runes/f.png" alt="" width="40"> | **Easy to set up** : thirteen chapters sorted by what you look at, a preview cell showing every setting live, and four window looks, Christmas included. |
 | <img src="docs/images/runes/n.png" alt="" width="40"> | **Nothing is mandatory** : every element has its checkbox. |
 
 **[All features in detail](docs/FEATURES.en.md)**

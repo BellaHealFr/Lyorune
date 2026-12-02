@@ -1515,7 +1515,8 @@ Moderne.
 - [x] Thème « Noël » : vert sapin, neige qui tombe dans l'en-tête, cadre givré, guirlande de runes (à essayer en jeu).
 - [x] Liste déroulante pour le thème des fenêtres (demande de l'auteur : 4 thèmes, puis 10 avec l'étape 48) :
   menu du jeu à choix à pastille, qui redevient un clic « suivant » si le menu manque (à essayer en jeu).
-- [ ] Visite, guides, description, publication.
+- [x] Visite (carte « La fenêtre d'options »), guides, description (.toc, README, fonctionnalités, site, plateformes).
+- [ ] Relecture, essai en jeu, feu vert, publication.
 
 ### Étape 48 : thèmes de classe
 - [ ] Menu des thèmes (Habillages, Classes, Saison) et choix « Ma classe ».

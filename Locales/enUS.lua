@@ -555,8 +555,9 @@ Z.translations.enUS = {
 		"|cff33dd88Test mode|r shows a fake group that lives like a real one: wounded players, incoming heals, dispels, low health. Click a cell: your real spell is cast on you, and the cell reacts (heal, buff, Leeroy's resurrection).\n\nOpen it with |cff33dd88/lyorune test|r, or with \"5\", \"10\", \"25\" or \"40\" under the preview cell of the options. Drag its banner to move it; a second click on the same number, or the |cff33dd88Close|r button at the end of the banner, leaves it; it also closes by itself in combat.",
 	["Tout se règle ici et s'enregistre tout seul. Rien n'est obligatoire : chaque élément a son interrupteur.\n\n"
 			.. "À gauche, un |cff33dd88chapitre|r par sujet ; sa pastille d'or compte vos réglages changés. "
-			.. "Dessous, « Enregistrer mes réglages » les garde sous un nom."] =
-		"Everything is set here and saved by itself. Nothing is mandatory: every element has its switch.\n\nOn the left, one |cff33dd88chapter|r per topic; its golden badge counts your changed settings. Below, \"Save my settings\" keeps them under a name.",
+			.. "Dessous, « Enregistrer mes réglages » les garde sous un nom.\n\n"
+			.. "Son habillage se choisit dans Général et aide : Moderne, Classique, MMORPG ou Noël."] =
+		"Everything is set here and saved by itself. Nothing is mandatory: every element has its switch.\n\nOn the left, one |cff33dd88chapter|r per topic; its golden badge counts your changed settings. Below, \"Save my settings\" keeps them under a name.\n\nIts look is picked in General and help: Modern, Classic, MMORPG or Christmas.",
 	["La page défile et se range par parties. « Réglages fins » déplie les réglages plus rares.\n\n"
 			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » tout en bas, "
 			.. "ou « Annuler mes changements » au bas de la fenêtre."] =

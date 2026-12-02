@@ -220,6 +220,8 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Une rune d'or marque ce que vous avez modifié (un clic le rétablit).
 - Les réglages rares restent pliés.
 - Une recherche retrouve n'importe quel réglage, jusque dans les explications.
+- Quatre habillages pour ses fenêtres, choisis dans une liste : Moderne, Classique, MMORPG ou Noël (neige qui tombe,
+  guirlande de runes).
 - Une lumière de soin or et vert l'éclaire, et s'éteint d'une case à cocher.
 
 ## Les amis de Lyorune

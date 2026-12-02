@@ -105,7 +105,7 @@ Playing another class? You can bind your own spells too, and mages get Remove Le
 [img]https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/options.png[/img]
 
 [list]
-[*][b]Thirteen chapters, a search box and a preview cell[/b] that changes live while you tweak.
+[*][b]Thirteen chapters, a search box and a preview cell[/b] that changes live while you tweak; four window looks, Christmas included.
 [*][b]Five themes, four cell shapes.[/b] Move, resize or hide any element of a cell; the others make room.
 [*][b]One profile per group size, battleground and specialization[/b], switched for you automatically.
 [*][b]Share your setup[/b] with a guildmate, with a code or right in game.

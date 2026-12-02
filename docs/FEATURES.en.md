@@ -213,6 +213,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - A golden rune marks what you changed (one click resets it).
 - The less common settings stay folded away.
 - A search finds any setting, even in the explanations.
+- Four looks for its windows, picked from a list: Modern, Classic, MMORPG or Christmas (falling snow, a garland of runes).
 - A gold and green healing light brings it to life, and a checkbox turns it off.
 
 ## Friends of Lyorune
