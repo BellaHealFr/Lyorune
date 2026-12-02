@@ -1416,7 +1416,7 @@ pas les numéros d'étape :
 Priorité haute (utile tout de suite, peu de travail) :
 1. Étape 40 : montrer où cliquer, une phrase sur une carte existante de la visite.
 2. Étape 45 : dire au joueur où masquer les cadres de groupe et de raid du jeu (texte seul).
-3. Étape 44 : essai en jeu du clic-soin sur un PNJ amical par la case de la cible.
+3. Étape 44 : essai en jeu du clic-soin sur un PNJ amical par la case de la cible (publiée en 1.62.0).
 4. Étape 46 : texte de vie « Vie et total » (vérifier l'écriture de la vie secrète en combat).
 5. Étape 46 : soins sur la durée des autres soigneurs sur la case (filtre à vérifier avec l'auteur avant tout code).
 
@@ -1463,7 +1463,7 @@ signalement d'un joueur.
   case s'affiche (en vert), mes clics lancent le soin sur `target`, le jeu ne garde la variante ennemie que pour une
   unité attaquable. Manque corrigé : le jeu ne donne pas la portée d'une unité hors du groupe (`UnitInRange` sans
   réponse), la case ne s'estompait jamais ; elle suit maintenant la portée du sort du clic gauche, comme un
-  familier. Essai en jeu sur une escorte avant la fusion dans `main`.
+  familier. Publiée en 1.62.0 (2 décembre 2026) sans essai sur une escorte : l'auteur attend le retour des joueurs.
 
 ### Étape 45 : à vérifier avec l'auteur avant tout code
 - [ ] Placement des cadres par le mode Édition du jeu (sans toucher aux cadres du jeu).
