@@ -15571,6 +15571,68 @@ step("etape 46 : soins sur la duree des autres soigneurs, au bout de la rangee d
   assert(ok, err)
 end)
 
+step("etape 47 : liste deroulante du theme des fenetres, menu du jeu et repli en cycle", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast }
+  local ok, err = pcall(function()
+    Z.db.windowTheme, Z.db.highContrast = "MODERN", false Z:Refresh()
+    Z:ToggleOptions("Général et aide")
+    local page
+    for _, chapter in ipairs(Z:OptionsTabs()) do
+      if chapter.name == "Général et aide" then page = chapter.page end
+    end
+    local drop = page.content.settings.windowTheme
+    assert(drop and drop.button and drop.button.arrow, "theme des fenetres sans liste deroulante")
+    drop:Update()
+    assert(drop.button.label:GetText() == "Moderne" and not drop.changed:IsShown(), "valeur en mots")
+    -- Menu du jeu : un choix à pastille par thème, dans l'ordre du réglage ; ouvrir ne change rien, choisir écrit
+    -- le réglage et repeint la fenêtre
+    local owner, opened
+    MenuUtil = { CreateContextMenu = function(o, generator)
+      owner, opened = o, {}
+      generator(o, { CreateRadio = function(_, text, isSelected, setSelected, data)
+        opened[#opened + 1] = { text = text, isSelected = isSelected, setSelected = setSelected, data = data }
+      end })
+    end }
+    GameTooltip:SetOwner(drop.button, "ANCHOR_TOP") GameTooltip:SetText("aide") GameTooltip:Show()
+    drop.button:Run("OnClick", "LeftButton")
+    assert(owner == drop.button and #opened == #Z.choices.windowTheme, "menu : " .. #(opened or {}) .. " choix")
+    assert(not GameTooltip:IsShown(), "l'aide du bouton reste sur le menu")
+    local winter
+    for i, choice in ipairs(Z.choices.windowTheme) do
+      local radio = opened[i]
+      assert(radio.data == choice[1] and radio.text == Z.L[choice[2]], "choix " .. i)
+      assert(radio.isSelected(radio.data) == (choice[1] == "MODERN"), "pastille " .. choice[1])
+      if radio.data == "WINTER" then winter = radio end
+    end
+    assert(Z.db.windowTheme == "MODERN", "ouvrir le menu change le reglage")
+    winter.setSelected(winter.data)
+    assert(Z.db.windowTheme == "WINTER" and UI.skinName == "WINTER" and UI.accent[1] == UI.skins.WINTER.accent[1], "menu : theme pas applique")
+    assert(drop.button.label:GetText() == "Noël" and drop.button.arrow._color[1] == UI.accent[1], "menu : bouton pas repeint")
+    assert(drop.changed:IsShown(), "menu : rune d'or absente")
+    drop.changed:Run("OnEnter") assert(GameTooltip:GetText() == "Rétablir : Moderne", GameTooltip:GetText())
+    winter.setSelected(winter.data)
+    assert(Z.db.windowTheme == "WINTER", "le choix deja pris change le reglage")
+    -- Repli sans le menu du jeu : un cycle (clic : suivant, clic droit : précédent)
+    MenuUtil, opened = nil, nil
+    drop.button:Run("OnClick", "LeftButton")
+    local list, at = Z.choices.windowTheme, nil
+    for i, choice in ipairs(list) do if choice[1] == "WINTER" then at = i end end
+    local nextOne = list[at % #list + 1]
+    assert(not opened and Z.db.windowTheme == nextOne[1] and drop.button.label:GetText() == Z.L[nextOne[2]], "repli : clic")
+    assert(UI.skinName == nextOne[1], "repli : theme pas applique")
+    drop.button:Run("OnClick", "RightButton")
+    assert(Z.db.windowTheme == "WINTER" and drop.button.label:GetText() == "Noël", "repli : clic droit")
+    -- Rétabli par la rune d'or : Moderne, en mots sur le bouton
+    drop.changed:Run("OnClick")
+    assert(Z.db.windowTheme == "MODERN" and drop.button.label:GetText() == "Moderne" and not drop.changed:IsShown(), "rune d'or : retablir")
+  end)
+  MenuUtil = nil
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,

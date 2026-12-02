@@ -1513,7 +1513,8 @@ Moderne.
   case témoin), un calque garde sa place et prend l'image du thème choisi ; crochets pour la neige de l'en-tête et
   la guirlande de l'inscription runique. Aucun changement visible.
 - [x] Thème « Noël » : vert sapin, neige qui tombe dans l'en-tête, cadre givré, guirlande de runes (à essayer en jeu).
-- [ ] Liste déroulante pour le thème des fenêtres (demande de l'auteur : 4 thèmes, puis 10 avec l'étape 48).
+- [x] Liste déroulante pour le thème des fenêtres (demande de l'auteur : 4 thèmes, puis 10 avec l'étape 48) :
+  menu du jeu à choix à pastille, qui redevient un clic « suivant » si le menu manque (à essayer en jeu).
 - [ ] Visite, guides, description, publication.
 
 ### Étape 48 : thèmes de classe
