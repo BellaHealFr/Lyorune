@@ -15171,7 +15171,7 @@ step("etape 46 : soins sur la duree des autres soigneurs, au bout de la rangee d
   local oldCreate, oldName = CreateFrame, C_Spell.GetSpellName
   local names = { [139] = "Rénovation", [774] = "Récupération", [8936] = "Rétablissement", [408120] = "Croissance sauvage",
     [408521] = "Remous", [401859] = "Prière de guérison", [401863] = "Prière de guérison", [401877] = "Prière de guérison",
-    [41635] = "Prière de guérison" }
+    [1240848] = "Prière de guérison", [1240849] = "Prière de guérison", [425268] = "Rénovation", [409954] = "Remous" }
   C_Spell.GetSpellName = function(id) return names[id] or oldName(id) end
   local form = {}
   for _, key in ipairs({ "otherHots", "otherHotCount", "showHots", "showLockouts", "hotCount", "hotStyle" }) do form[key] = Z.db[key] end
@@ -15181,7 +15181,8 @@ step("etape 46 : soins sur la duree des autres soigneurs, au bout de la rangee d
     assert(Z.defaults.otherHots == false and Z.defaults.otherHotCount == 1 and Z.limits.otherHotCount[2] == 3, "reglages")
     assert(Z.OTHER_HOTS == "HELPFUL|!PLAYER", "filtre : tous les buffs sauf les miens")
     Z:BuildData()
-    for id in pairs(names) do assert(Z.otherHotIds[id], "numero absent : " .. id) end
+    for _, id in ipairs(Z.otherHots) do assert(Z.otherHotIds[id], "numero absent : " .. id) end
+    assert(Z.rankIds["Prière de guérison"][1240849] and Z.rankIds["Rénovation"][425268], "rangs de Forever absents")
     assert(Z.otherHotNames["Remous"], "nom absent")
     Z.db.showHots, Z.db.showLockouts, Z.db.hotCount, Z.db.hotStyle = true, false, 4, "ICONS"
     Z.db.otherHots = false
