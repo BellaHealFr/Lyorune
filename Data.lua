@@ -21,6 +21,7 @@
 --  13. Z.totemSlots.MACLASSE : les noms de ses emplacements de totems, si elle en pose (« Mes totems »)
 --  14. Z.hotSpells.MACLASSE : ses soins sur la durée, montrés sur la barre de vie de leur cible
 --  15. Z.otherHots : ajouter ses soins sur la durée (premier rang), pour que les autres soigneurs les voient
+--  16. Z.classSkin.MACLASSE : son thème des fenêtres de Lyorune (« Ma classe »), s'il en a un dans UI.lua
 -- MACLASSE est le nom interne de la classe en majuscules (PRIEST, DRUID...), affiché par /lyorune erreurs.
 -- Toutes ces tables sont facultatives : une classe absente fonctionne quand même (cadres, clics choisis
 -- à la main dans les options, dissipation signalée par le jeu). Aucun autre fichier n'est à modifier.
@@ -264,6 +265,10 @@ Z.talentRoles = {
 -- Ressource de la classe quand ce n'est pas la mana : numéro et nom du jeu (Enum.PowerType). Sert au mode test,
 -- et sur les vraies cases quand le jeu garde la ressource secrète et qu'aucune n'est encore connue.
 Z.classPower = { WARRIOR = { 1, "RAGE" }, ROGUE = { 3, "ENERGY" }, HUNTER = { 2, "FOCUS" } }
+
+-- Thème des fenêtres de Lyorune pris par « Ma classe » (Général et aide, Fenêtres de Lyorune) : un nom de UI.skins
+-- (UI.lua). Une classe absente prend Moderne. Le prêtre prend Lumière ; Prêtre (Ombre) se choisit dans la liste.
+Z.classSkin = { DRUID = "DRUID", PRIEST = "PRIEST", PALADIN = "PALADIN", SHAMAN = "SHAMAN" }
 
 -- Buffs à surveiller hors combat (panneau des buffs manquants, icône grise sur la case). Une ligne par buff :
 --   { simple, groupe }   le sort simple, puis sa version de groupe s'il en a une (Prière de robustesse...)

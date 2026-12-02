@@ -1882,10 +1882,10 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
   assert(UI.skins.CLASSIC.tex.button == UI.GAME.button and UI.skins.MMO.tex.plate:match("ThemeMMOPlaque$"), "boutons des themes")
   assert(not UI.skins.MMO.tex.frame and not UI.skins.CLASSIC.tex.witness and not UI.skins.MMO.tex.witness, "cadres dessines : aucun encore")
   for key, path in pairs(UI.GAME) do assert(path:match("^Interface\\%a+\\[%w%-]+$"), "texture du jeu abimee : " .. key) end
-  -- Étape 47 : chaque thème est proposé dans le réglage, et chaque choix du réglage est un thème
+  -- Étape 47 : chaque thème est proposé dans le réglage, et chaque choix du réglage est un thème (sauf « Ma classe »)
   local offered = {}
   for _, choice in ipairs(Z.choices.windowTheme) do
-    assert(UI.skins[choice[1]], "choix sans theme : " .. choice[1])
+    assert(UI.skins[choice[1]] or choice[1] == "CLASS", "choix sans theme : " .. choice[1])
     offered[choice[1]] = true
   end
   for name in pairs(UI.skins) do assert(offered[name], "theme absent du reglage : " .. name) end
@@ -15590,7 +15590,7 @@ step("etape 47 : liste deroulante du theme des fenetres, menu du jeu et repli en
     local owner, opened
     MenuUtil = { CreateContextMenu = function(o, generator)
       owner, opened = o, {}
-      generator(o, { CreateRadio = function(_, text, isSelected, setSelected, data)
+      generator(o, { CreateTitle = function() end, CreateRadio = function(_, text, isSelected, setSelected, data)
         opened[#opened + 1] = { text = text, isSelected = isSelected, setSelected = setSelected, data = data }
       end })
     end }
@@ -15628,6 +15628,68 @@ step("etape 47 : liste deroulante du theme des fenetres, menu du jeu et repli en
     assert(Z.db.windowTheme == "MODERN" and drop.button.label:GetText() == "Moderne" and not drop.changed:IsShown(), "rune d'or : retablir")
   end)
   MenuUtil = nil
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("etape 48 : themes de classe, choix Ma classe et groupes de la liste deroulante", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast, class = Z.class }
+  local ok, err = pcall(function()
+    -- Chaque thème de « Ma classe » existe et se choisit aussi à la main ; les quatre classes de soin en ont un
+    local offered = {}
+    for _, choice in ipairs(Z.choices.windowTheme) do offered[choice[1]] = choice end
+    for class, name in pairs(Z.classSkin) do assert(UI.skins[name] and offered[name], "Ma classe : pas de theme pour " .. class) end
+    for _, class in ipairs({ "DRUID", "PRIEST", "PALADIN", "SHAMAN" }) do assert(Z.classSkin[class], "classe de soin sans theme : " .. class) end
+    assert(UI.skins.SHADOW and offered.SHADOW and offered.CLASS and UI.Describe("windowTheme", "CLASS") == "Ma classe", "Ombre et Ma classe")
+    -- « Ma classe » : le thème de la classe du personnage ; une classe sans thème, ou inconnue, prend Moderne
+    Z.db.windowTheme, Z.db.highContrast = "CLASS", false
+    for class, want in pairs({ DRUID = "DRUID", PRIEST = "PRIEST", PALADIN = "PALADIN", SHAMAN = "SHAMAN", WARRIOR = "MODERN", INCONNUE = "MODERN" }) do
+      Z.class = class UI.ApplySkin()
+      assert(UI.skinName == want and UI.skin == UI.skins[want] and UI.accent[1] == UI.skins[want].accent[1], class .. " : " .. UI.skinName)
+    end
+    Z.class = nil UI.ApplySkin()
+    assert(UI.skinName == "MODERN", "classe pas encore connue : Moderne")
+    -- Liste déroulante en trois groupes : un titre avant le premier choix de chaque groupe, dans l'ordre du réglage
+    Z.class, Z.db.windowTheme = "DRUID", "MODERN" Z:Refresh()
+    Z:ToggleOptions("Général et aide")
+    local page
+    for _, chapter in ipairs(Z:OptionsTabs()) do
+      if chapter.name == "Général et aide" then page = chapter.page end
+    end
+    local drop = page.content.settings.windowTheme
+    local lines, radios = {}, {}
+    MenuUtil = { CreateContextMenu = function(o, generator)
+      lines, radios = {}, {}
+      generator(o, {
+        CreateTitle = function(_, text) lines[#lines + 1] = "titre " .. text end,
+        CreateRadio = function(_, text, isSelected, setSelected, data)
+          lines[#lines + 1] = data
+          radios[data] = { isSelected = isSelected, setSelected = setSelected }
+        end })
+    end }
+    drop.button:Run("OnClick", "LeftButton")
+    local want = { "titre Habillages", "MODERN", "CLASSIC", "MMO", "titre Classes", "CLASS", "DRUID", "PRIEST", "SHADOW", "PALADIN", "SHAMAN", "titre Saison", "WINTER" }
+    assert(table.concat(lines, ",") == table.concat(want, ","), "menu : " .. table.concat(lines, ","))
+    for _, choice in ipairs(Z.choices.windowTheme) do assert(choice[3], "choix sans groupe : " .. choice[1]) end
+    -- Choisir « Ma classe » : le réglage garde CLASS, la fenêtre prend le thème de la classe (druide ici)
+    radios.CLASS.setSelected("CLASS")
+    assert(Z.db.windowTheme == "CLASS" and UI.skinName == "DRUID" and UI.accent[1] == UI.skins.DRUID.accent[1], "Ma classe : theme pas applique")
+    assert(drop.button.label:GetText() == "Ma classe" and drop.button.arrow._color[1] == UI.accent[1] and drop.changed:IsShown(), "Ma classe : bouton")
+    assert(radios.CLASS.isSelected("CLASS") and not radios.DRUID.isSelected("DRUID"), "pastille sur Ma classe")
+    -- Un thème de classe choisi à la main, puis Moderne : la fenêtre suit
+    radios.SHADOW.setSelected("SHADOW")
+    assert(UI.skinName == "SHADOW" and drop.button.label:GetText() == "Prêtre (Ombre)", "Prêtre (Ombre)")
+    -- Repli sans le menu du jeu : liste plate, sans titre (clic : suivant, clic droit : précédent)
+    MenuUtil = nil
+    drop.button:Run("OnClick", "LeftButton")
+    assert(Z.db.windowTheme == "PALADIN" and UI.skinName == "PALADIN", "repli : clic")
+    drop.button:Run("OnClick", "RightButton") drop.button:Run("OnClick", "RightButton") drop.button:Run("OnClick", "RightButton")
+    assert(Z.db.windowTheme == "DRUID" and drop.button.label:GetText() == "Druide", "repli : clic droit")
+  end)
+  MenuUtil = nil
+  Z.class = saved.class
   Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
   Z:Refresh()
   assert(ok, err)

@@ -1518,8 +1518,9 @@ Moderne.
 - [x] Visite (carte « La fenêtre d'options »), guides, description (.toc, README, fonctionnalités, site, plateformes).
 - [x] Relecture, essai en jeu (« tout est ok », 3 décembre 2026), feu vert, publication en 1.64.0.
 
-### Étape 48 : thèmes de classe
-- [ ] Menu des thèmes (Habillages, Classes, Saison) et choix « Ma classe ».
+### Étape 48 : thèmes de classe (en cours)
+- [x] Menu des thèmes (Habillages, Classes, Saison) et choix « Ma classe » ; les cinq thèmes de classe avec
+  leurs couleurs, sur les images de MMORPG en attendant les leurs (à essayer en jeu).
 - [ ] Druide, Prêtre, Prêtre (Ombre), Paladin, Chaman : palette, images, police des titres, matière des runes,
   emblème de la classe sur la case témoin.
 - [ ] Visite, guides, description, publication.
