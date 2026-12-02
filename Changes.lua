@@ -8,6 +8,16 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.63.2", date = "2026-12-02",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Buffs de groupe en raid : une seule ligne « Tout le raid », même avec vos groupes à buffer.",
+		},
+	},
+	{
 		version = "1.63.1", date = "2026-12-02",
 		added = {
 		},
