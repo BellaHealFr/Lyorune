@@ -15257,6 +15257,17 @@ step("etape 46 : soins sur la duree des autres soigneurs, au bout de la rangee d
     assert(group.button.edge == Z.OTHER_HOT_EDGE[1], "bordure grise absente")
     assert(c.boxes.hots.groups.hots.max == 2, "mes soins : deux places laissees")
     assert(c.boxes.bars.groups.otherBars and c.boxes.bars.groups.otherBars.max == 2, "barres des autres absentes")
+    -- rang inconnu d'un autre soigneur, vu hors combat : appris (montré ensuite en combat) ; un autre buff, jamais
+    local seenBefore = Z.db.auraIds
+    Z.db.auraIds = {}
+    AURAS[Z.OTHER_HOTS] = { { name = "Rénovation", icon = 11, auraInstanceID = 95, spellId = 1289450 },
+      { name = "Robustesse", icon = 30, auraInstanceID = 96, spellId = 99991 } }
+    Z.UpdateAurasNow(c)
+    AURAS = {}
+    local learnt = Z.db.auraIds
+    Z.db.auraIds = seenBefore
+    assert(learnt["Rénovation"] and learnt["Rénovation"][1289450], "rang d'un autre soigneur pas appris")
+    assert(not (learnt["Robustesse"] and learnt["Robustesse"][99991]), "buff d'un autre appris a tort")
     Z.db.otherHots = false Z:Refresh()
     assert(not c.boxes.hots.groups.otherHots and c.boxes.hots.groups.hots.max == 4, "interrupteur : groupe garde")
     Z.db.otherHots, Z.db.otherHotCount = true, 1 Z:Refresh()

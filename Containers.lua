@@ -163,10 +163,8 @@ local function Wanted()
 	-- Soins sur la durée des autres soigneurs (filtre « pas les miens » : jamais deux fois avec les miens)
 	local others = {}
 	if Z.OtherHotCount() > 0 then
-		for id in pairs(Z.otherHotIds) do
-			others[id] = true
-			AddIds(others, Z.SpellName(id))
-		end
+		for id in pairs(Z.otherHotIds) do others[id] = true end
+		for name in pairs(Z.otherHotNames) do AddIds(others, name) end
 	end
 	-- Gros défensifs : montrés à part pour tout lanceur, ils quittent la rangée de mes soins (jamais deux fois)
 	local defensives = {}

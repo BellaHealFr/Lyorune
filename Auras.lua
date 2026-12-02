@@ -716,6 +716,37 @@ local function IsOtherHot(aura)
 	return not issecret(name) and Z.otherHotNames ~= nil and Z.otherHotNames[name] == true
 end
 
+-- Icônes du bout de la rangée : Âme affaiblie assombrie, soin d'un autre soigneur bordé de gris
+local function DressLockout(b, unit, aura, place)
+	local icon = Z.HotIcon(b, place)
+	ShowAura(icon, unit, aura, false, Z.db.lockoutCountdown)
+	Z.DarkenIcon(icon)
+end
+
+local function DressOtherHot(b, unit, aura, place)
+	ShowAura(Z.HotIcon(b, place, Z.OTHER_HOT_EDGE), unit, aura, false)
+end
+
+-- Au bout de la rangée (après « shown » places prises), au plus « most » auras de « list » qui passent « test » :
+-- barre de couleur « barColor », ou icône (« dress » la finit). Rend la dernière place prise.
+local function Tail(b, unit, bars, shown, list, most, test, barColor, dress)
+	local placed = 0
+	for i = 1, #list do
+		if placed >= most then break end
+		if test(list[i]) then
+			shown, placed = shown + 1, placed + 1
+			if bars then
+				local bar = Z.HotBar(b, shown)
+				bar:SetStatusBarColor(barColor[1], barColor[2], barColor[3])
+				ShowBar(bar, unit, list[i])
+			else
+				dress(b, unit, list[i], shown)
+			end
+		end
+	end
+	return shown
+end
+
 -- La boisson d'un soigneur (Z.drinkIds, Data.lua) ? Lisible hors combat seulement
 local function FindDrink(unit)
 	for _, aura in ipairs(Auras(unit, "HELPFUL", 40) or {}) do
@@ -1184,39 +1215,15 @@ local function UpdateWithReading(b)
 	-- Âme affaiblie (posée par n'importe qui) : au bout de mes soins, assombrie
 	local harmful = not enemy and Auras(unit, "HARMFUL", 8)
 	if harmful then Z.NoteSeenDebuffs(harmful) end -- vus sur le groupe : proposés dans « Toujours montrés »
-	-- au bout de la rangée, au plus « most » auras de « list » qui passent « test » : barre de couleur « barColor »,
-	-- ou icône (« dress » la finit)
-	local function Tail(list, most, test, barColor, dress)
-		local placed = 0
-		for i = 1, #list do
-			if placed >= most then break end
-			if test(list[i]) then
-				shown, placed = shown + 1, placed + 1
-				if bars then
-					local bar = Z.HotBar(b, shown)
-					bar:SetStatusBarColor(barColor[1], barColor[2], barColor[3])
-					ShowBar(bar, unit, list[i])
-				else
-					dress(list[i])
-				end
-			end
-		end
-	end
 	local lockouts = not enemy and harmful and Z.ShowsLockouts()
 	if lockouts then
-		Tail(harmful, Z.LOCKOUT_COUNT, IsLockout, Z.LOCKOUT_BAR, function(aura)
-			local icon = Z.HotIcon(b, shown)
-			ShowAura(icon, unit, aura, false, db.lockoutCountdown)
-			Z.DarkenIcon(icon)
-		end)
+		shown = Tail(b, unit, bars, shown, harmful, Z.LOCKOUT_COUNT, IsLockout, Z.LOCKOUT_BAR, DressLockout)
 	end
 	-- Soins sur la durée des autres soigneurs : au bout de la rangée, bordure grise
 	local otherCount = not enemy and Z.OtherHotCount() or 0
 	local others = otherCount > 0 and Auras(unit, Z.OTHER_HOTS, 40) -- en raid, bien des buffs avant le leur
 	if others then
-		Tail(others, otherCount, IsOtherHot, Z.OTHER_HOT_BAR, function(aura)
-			ShowAura(Z.HotIcon(b, shown, Z.OTHER_HOT_EDGE), unit, aura, false)
-		end)
+		shown = Tail(b, unit, bars, shown, others, otherCount, IsOtherHot, Z.OTHER_HOT_BAR, DressOtherHot)
 	end
 	if b.corners then
 		for point, square in pairs(b.corners) do
@@ -1352,9 +1359,11 @@ local function Readable()
 	return not secret
 end
 
-local function Learn(list)
+local function Learn(list, test)
 	if not list then return end
-	for i = 1, #list do Z.LearnAuraId(list[i].name, list[i].spellId) end
+	for i = 1, #list do
+		if not test or test(list[i]) then Z.LearnAuraId(list[i].name, list[i].spellId) end
+	end
 end
 
 -- Affaiblissements vus sur le groupe, lisibles (hors combat) : la liste « Toujours montrés » les propose à cocher.
@@ -1393,6 +1402,8 @@ local function UpdateWithBoxes(b)
 		local harmful = Auras(unit, "HARMFUL", 8)
 		Learn(harmful)
 		NoteSeenDebuffs(harmful)
+		-- soins sur la durée des autres soigneurs : leurs autres rangs appris ici, montrés ensuite même en combat
+		if Z.OtherHotCount() > 0 then Learn(Auras(unit, Z.OTHER_HOTS, 40), IsOtherHot) end
 		local dispellable = db.showDispel and Auras(unit, Z.DISPEL_MINE, 1)
 		local hasDispel = dispellable and dispellable[1] ~= nil or false
 		if hasDispel and not b.dispelHeard then DispelSound() end
