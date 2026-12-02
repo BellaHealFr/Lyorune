@@ -53,7 +53,7 @@ Z.otherHots = {
 	8936,                                   -- Rétablissement (sa part sur la durée)
 	408120,                                 -- Croissance sauvage (talent de Forever)
 	408521,                                 -- Remous (talent de Forever)
-	401859, 401863, 401877, 41635,          -- Prière de guérison (talent de Forever) : le sort, puis les auras posées
+	401859, 401863, 401877,                 -- Prière de guérison (talent de Forever) : le sort, puis l'aura posée (rangs : Z.spellRanks)
 }
 Z.OTHER_HOT_EDGE = { 0.62, 0.62, 0.62 } -- bordure grise de leurs icônes
 Z.OTHER_HOT_BAR = { 0.70, 0.70, 0.70 }  -- leur barre fine, en style barres
@@ -110,15 +110,19 @@ Z.absorbSpells = { 17, 431622 }                       -- Mot de pouvoir : Boucli
 -- exprès (macro) ou un rang appris en plein combat s'affiche aussitôt. Un numéro dont le nom, lu dans le jeu,
 -- n'est pas celui du sort est ignoré (Z:BuildData) : une erreur ici ne peut rien afficher de faux.
 Z.spellRanks = {
-	[139]  = { 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315 },     -- Rénovation
+	[139]  = { 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315,       -- Rénovation
+		425268, 425269, 425270, 425271, 425272, 425273, 425274, 425275, 425276, 425277 }, -- et ses numéros de Forever
 	[17]   = { 592, 600, 3747, 6065, 6066, 10898, 10899, 10900, 10901 },      -- Mot de pouvoir : Bouclier
-	[774]  = { 1058, 1430, 2090, 2091, 3627, 8910, 9839, 9840, 9841, 25299 }, -- Récupération
-	[8936] = { 8938, 8939, 8940, 8941, 9750, 9856, 9857, 9858 },              -- Rétablissement
+	[774]  = { 1058, 1430, 2090, 2091, 3627, 8910, 9839, 9840, 9841, 25299,   -- Récupération
+		417057, 417058, 417059, 417060, 417061, 417062, 417063, 417064, 417065, 417066, 417068 }, -- et ses numéros de Forever
+	[8936] = { 8938, 8939, 8940, 8941, 9750, 9856, 9857, 9858,                -- Rétablissement
+		436937, 436938, 436939, 436940, 436942, 436943, 436944, 436945, 436946 }, -- et ses numéros de Forever
 	[1022] = { 5599, 10278 },                                                  -- Bénédiction de protection
 	[6940] = { 20729 },                                                        -- Bénédiction de sacrifice
-	[408521] = { 1239242, 1239243, 22419 },                                   -- Remous : rangs 2 et 3, ancien numéro
+	[408521] = { 1239242, 1239243, 22419, 405168, 405194, 405321, 405324, 409954 }, -- Remous : rangs 2 et 3, autres numéros
 	[29166] = { 456195 },                                                      -- Innervation (variante trouvée dans le jeu)
-	[401859] = { 1240826, 1240827 },                                           -- Prière de guérison : rangs 2 et 3
+	[401859] = { 1240826, 1240827 },                                           -- Prière de guérison : rangs 2 et 3 (lancement)
+	[401877] = { 1240848, 1240849 },                                           -- Prière de guérison : rangs 2 et 3 (aura posée)
 	[408120] = { 1238214, 1238215 },                                           -- Croissance sauvage : rangs 2 et 3
 	[402174] = { 1240720, 1240721, 1316995 },                                  -- Pénitence (lancement) : rangs 2 à 4
 	[1310911] = { 1310909, 1311593, 1311597 },                                 -- Veille de la Lumière : le buff laissé, rangs 1 à 3
