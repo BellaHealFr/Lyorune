@@ -1417,8 +1417,8 @@ Priorité haute (utile tout de suite, peu de travail) :
 1. Étape 40 : montrer où cliquer, une phrase sur une carte existante de la visite.
 2. Étape 45 : dire au joueur où masquer les cadres de groupe et de raid du jeu (texte seul).
 3. Étape 44 : essai en jeu du clic-soin sur un PNJ amical par la case de la cible (publiée en 1.62.0).
-4. Étape 46 : texte de vie « Vie et total » (vérifier l'écriture de la vie secrète en combat).
-5. Étape 46 : soins sur la durée des autres soigneurs sur la case (codé, à essayer en jeu).
+4. Étape 46 : texte de vie « Vie et total » (publiée en 1.63.0).
+5. Étape 46 : soins sur la durée des autres soigneurs sur la case (publiée en 1.63.0).
 
 Priorité moyenne (vrai gain, plus de travail) :
 6. Étape 41 : trois préréglages (Sobre, Standard, Complet).
