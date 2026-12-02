@@ -69,14 +69,16 @@ local function Light(region, peak, delay)
 	return group
 end
 
--- Couleurs du thème de fenêtre : bleu givre (Moderne), or doux (Classique), braise (MMORPG)
+-- Couleurs du thème de fenêtre : bleu givre (Moderne), or doux (Classique), braise (MMORPG). Un thème qui donne
+-- plusieurs lueurs (runeGlows) les pose à tour de rôle, une par rune : la lueur qui passe devient une guirlande.
 local function Paint()
 	local skin = UI.skin
-	local base, glow = skin.runeBase, skin.runeGlow
+	local base, glow, glows = skin.runeBase, skin.runeGlow, skin.runeGlows
 	for i, rune in ipairs(strip.base) do
+		local c = glows and glows[(i - 1) % #glows + 1] or glow
 		rune:SetVertexColor(base[1], base[2], base[3], strip.lit and 1 or DIM)
-		strip.glows[i]:SetVertexColor(glow[1], glow[2], glow[3])
-		strip.halos[i]:SetVertexColor(glow[1], glow[2], glow[3])
+		strip.glows[i]:SetVertexColor(c[1], c[2], c[3])
+		strip.halos[i]:SetVertexColor(c[1], c[2], c[3])
 	end
 	for _, spark in ipairs(strip.sparks) do
 		spark:SetVertexColor(glow[1], glow[2] * 0.9, glow[3])

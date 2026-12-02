@@ -1502,6 +1502,25 @@ Point fait le 1er décembre 2026 sur ce que Lyorune fait déjà :
   toute une classe reçoit la même bénédiction ; case à cocher sous les bénédictions, éteinte au départ ; entente
   entre paladins respectée (une classe = un paladin).
 
+## Étapes 47 et 48 : thèmes des fenêtres
+
+Demande de l'auteur (2 décembre 2026) : de nouveaux habillages pour la fenêtre d'options et les petites fenêtres,
+jamais pour les cases de soin. Toujours le même réglage, « Thème des fenêtres » (Général et aide), le défaut reste
+Moderne.
+
+### Étape 47 : thème de Noël (en cours, branche `theme-noel`)
+- [x] Moteur : chaque thème porte ses images (boutons, onglets, champs, cases, fond, cadre de fenêtre, cadre de la
+  case témoin), un calque garde sa place et prend l'image du thème choisi ; crochets pour la neige de l'en-tête et
+  la guirlande de l'inscription runique. Aucun changement visible.
+- [ ] Thème « Noël » : vert sapin, neige qui tombe dans l'en-tête, cadre givré, guirlande de runes.
+- [ ] Visite, guides, description, publication.
+
+### Étape 48 : thèmes de classe
+- [ ] Menu des thèmes (Habillages, Classes, Saison) et choix « Ma classe ».
+- [ ] Druide, Prêtre, Prêtre (Ombre), Paladin, Chaman : palette, images, police des titres, matière des runes,
+  emblème de la classe sur la case témoin.
+- [ ] Visite, guides, description, publication.
+
 ## Fin d'une étape
 1. Tests hors jeu : `python tests/run.py .`, avec une étape de test pour chaque fonction nouvelle.
 2. Guide des joueurs (`docs/TUTORIEL.md`, `docs/GUIDE.en.md`), visite guidée en jeu, traduction anglaise.

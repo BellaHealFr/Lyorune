@@ -77,41 +77,16 @@ end
 -- pour séparer les plans (page, colonnes de côté, boutons et champs), texte blanc cassé, contraste du texte
 -- 4,5:1 au moins (7:1 en contraste élevé) sans être poussé au maximum. Les cases de soin ne sont pas concernées.
 --   side, sideAlpha : fond des colonnes de côté, posé sur celui de la fenêtre (voile léger sur un cadre du jeu)
-UI.skins = {
-	MODERN = { -- net, gris ardoise, bleu givre et or du logo ; angles arrondis, éléments plats
-		accent = { 0.45, 0.78, 1.00 }, gold = { 0.93, 0.75, 0.35 },
-		bg = { 0.09, 0.10, 0.12 }, side = { 0.12, 0.13, 0.16 }, panel = { 0.17, 0.18, 0.22 },
-		line = { 0.26, 0.29, 0.36 }, edge = { 0.30, 0.34, 0.42 },
-		text = { 0.88, 0.90, 0.93 }, dim = { 0.66, 0.70, 0.76 }, btext = { 0.88, 0.90, 0.93 },
-		bgAlpha = 0.92, sideAlpha = 0.9, kit = "MODERN", headFont = "STANDARD", headSize = 13,
-		runeBase = { 0.62, 0.84, 1.00 }, runeGlow = { 0.80, 0.93, 1.00 },
-	},
-	CLASSIC = { -- les fenêtres du jeu : cadre de boîte de dialogue, boutons rouges, cases à cocher du jeu
-		accent = { 1.00, 0.82, 0.00 }, gold = { 1.00, 0.82, 0.00 },
-		bg = { 0.10, 0.10, 0.10 }, side = { 0.16, 0.16, 0.16 }, panel = { 0.16, 0.16, 0.16 },
-		line = { 0.34, 0.34, 0.34 }, edge = { 1, 1, 1 },
-		text = { 0.95, 0.95, 0.95 }, dim = { 0.72, 0.72, 0.72 }, btext = { 1.00, 0.82, 0.00 },
-		bgAlpha = 1, sideAlpha = 0.4, kit = "CLASSIC", headFont = "Fonts\\FRIZQT__.TTF", headSize = 13,
-		runeBase = { 0.93, 0.75, 0.35 }, runeGlow = { 1.00, 0.90, 0.60 },
-	},
-	MMO = { -- grimoire runique : fond de pierre, bordure dorée, runes aux angles, plaques dorées, braise
-		accent = { 1.00, 0.78, 0.30 }, gold = { 1.00, 0.78, 0.30 },
-		bg = { 0.10, 0.085, 0.07 }, side = { 0.15, 0.12, 0.09 }, panel = { 0.18, 0.14, 0.10 },
-		line = { 0.55, 0.42, 0.20 }, edge = { 1, 1, 1 },
-		text = { 0.96, 0.92, 0.84 }, dim = { 0.76, 0.70, 0.60 }, btext = { 1.00, 0.88, 0.62 },
-		bgAlpha = 0.78, sideAlpha = 0.5, kit = "MMO", headFont = "Fonts\\MORPHEUS.TTF", headSize = 15,
-		runeBase = { 1.00, 0.78, 0.30 }, runeGlow = { 1.00, 0.50, 0.15 }, sparks = true,
-	},
-}
--- Contraste élevé : appliqué par-dessus le thème choisi (cadre plat, fond opaque gris très foncé, texte blanc
--- cassé, bordure blanche). Le blanc pur sur noir pur « bave » à la lecture : ni l'un ni l'autre ici.
-local CONTRAST = {
-	bg = { 0.08, 0.08, 0.08 }, side = { 0.12, 0.12, 0.12 }, panel = { 0.18, 0.18, 0.18 },
-	text = { 0.93, 0.93, 0.93 }, btext = { 0.93, 0.93, 0.93 }, dim = { 0.82, 0.82, 0.82 },
-	line = { 0.75, 0.75, 0.75 }, edge = { 1, 1, 1 }, bgAlpha = 1, sideAlpha = 1,
-}
-UI.CONTRAST = CONTRAST -- pour les tests
-
+--   tex       : images du thème (la famille dit comment s'en servir, le thème dit lesquelles). Images de Lyorune
+--               dessinées par outils/habillage.py et découpées en 9 (marge SLICE), ou textures du jeu :
+--     plate, plateDown : bouton au repos et enfoncé (MMO) ; button, buttonDown, buttonLight : bouton du jeu (CLASSIC)
+--     tab, tabActive : onglet ; field : champ creusé ; box : case à cocher ; check : sa coche (sans elle : une rune)
+--     backdrop  : fond et bordure du jeu de la fenêtre (bgFile, edgeFile...) ; un fond seul se pose en mosaïque
+--     frame     : bordure de fenêtre dessinée, { file, margins = { gauche, haut, droite, bas } }
+--     witness   : cadre de la case témoin et du faux groupe, { file, margins, outset = { g, h, d, b } } (sinon un trait)
+--   motes     : "SNOW", les particules de l'en-tête tombent en se balançant au lieu de monter
+--   runeGlows : une couleur par rune pour la lueur de l'inscription (à tour de rôle), à la place de runeGlow
+local MEDIA = "Interface\\AddOns\\Lyorune\\Media\\"
 -- Textures du jeu lui-même (présentes sur Forever) pour les thèmes Classique et MMORPG
 local GAME = {
 	dialogBg = "Interface\\DialogFrame\\UI-DialogBox-Background",
@@ -126,17 +101,66 @@ local GAME = {
 	arrow = "Interface\\ChatFrame\\ChatFrameExpandArrow", -- petite flèche vers la droite (sous-menus du jeu)
 }
 UI.GAME = GAME
-local BACKDROPS = {
-	CLASSIC = { bgFile = GAME.dialogBg, edgeFile = GAME.dialogEdge, tile = true, tileSize = 32, edgeSize = 24,
-		insets = { left = 6, right = 6, top = 6, bottom = 6 } },
-	MMO = { bgFile = GAME.rock, edgeFile = GAME.goldEdge, tile = true, tileSize = 128, edgeSize = 24,
-		insets = { left = 6, right = 6, top = 6, bottom = 6 } },
+UI.skins = {
+	MODERN = { -- net, gris ardoise, bleu givre et or du logo ; angles arrondis, éléments plats
+		accent = { 0.45, 0.78, 1.00 }, gold = { 0.93, 0.75, 0.35 },
+		bg = { 0.09, 0.10, 0.12 }, side = { 0.12, 0.13, 0.16 }, panel = { 0.17, 0.18, 0.22 },
+		line = { 0.26, 0.29, 0.36 }, edge = { 0.30, 0.34, 0.42 },
+		text = { 0.88, 0.90, 0.93 }, dim = { 0.66, 0.70, 0.76 }, btext = { 0.88, 0.90, 0.93 },
+		bgAlpha = 0.92, sideAlpha = 0.9, kit = "MODERN", headFont = "STANDARD", headSize = 13,
+		runeBase = { 0.62, 0.84, 1.00 }, runeGlow = { 0.80, 0.93, 1.00 }, tex = {},
+	},
+	CLASSIC = { -- les fenêtres du jeu : cadre de boîte de dialogue, boutons rouges, cases à cocher du jeu
+		accent = { 1.00, 0.82, 0.00 }, gold = { 1.00, 0.82, 0.00 },
+		bg = { 0.10, 0.10, 0.10 }, side = { 0.16, 0.16, 0.16 }, panel = { 0.16, 0.16, 0.16 },
+		line = { 0.34, 0.34, 0.34 }, edge = { 1, 1, 1 },
+		text = { 0.95, 0.95, 0.95 }, dim = { 0.72, 0.72, 0.72 }, btext = { 1.00, 0.82, 0.00 },
+		bgAlpha = 1, sideAlpha = 0.4, kit = "CLASSIC", headFont = "Fonts\\FRIZQT__.TTF", headSize = 13,
+		runeBase = { 0.93, 0.75, 0.35 }, runeGlow = { 1.00, 0.90, 0.60 },
+		tex = {
+			button = GAME.button, buttonDown = GAME.buttonDown, buttonLight = GAME.buttonHighlight,
+			box = GAME.checkBox, check = GAME.check,
+			tab = MEDIA .. "ThemeClassiqueOnglet", tabActive = MEDIA .. "ThemeClassiqueOngletActif",
+			field = MEDIA .. "ThemeClassiqueChamp",
+			backdrop = { bgFile = GAME.dialogBg, edgeFile = GAME.dialogEdge, tile = true, tileSize = 32, edgeSize = 24,
+				insets = { left = 6, right = 6, top = 6, bottom = 6 } },
+		},
+	},
+	MMO = { -- grimoire runique : fond de pierre, bordure dorée, runes aux angles, plaques dorées, braise
+		accent = { 1.00, 0.78, 0.30 }, gold = { 1.00, 0.78, 0.30 },
+		bg = { 0.10, 0.085, 0.07 }, side = { 0.15, 0.12, 0.09 }, panel = { 0.18, 0.14, 0.10 },
+		line = { 0.55, 0.42, 0.20 }, edge = { 1, 1, 1 },
+		text = { 0.96, 0.92, 0.84 }, dim = { 0.76, 0.70, 0.60 }, btext = { 1.00, 0.88, 0.62 },
+		bgAlpha = 0.78, sideAlpha = 0.5, kit = "MMO", headFont = "Fonts\\MORPHEUS.TTF", headSize = 15,
+		runeBase = { 1.00, 0.78, 0.30 }, runeGlow = { 1.00, 0.50, 0.15 }, sparks = true,
+		tex = {
+			plate = MEDIA .. "ThemeMMOPlaque", plateDown = MEDIA .. "ThemeMMOPlaqueClic",
+			tab = MEDIA .. "ThemeMMOOnglet", tabActive = MEDIA .. "ThemeMMOOngletActif",
+			field = MEDIA .. "ThemeMMOChamp", box = MEDIA .. "ThemeMMOCase",
+			backdrop = { bgFile = GAME.rock, edgeFile = GAME.goldEdge, tile = true, tileSize = 128, edgeSize = 24,
+				insets = { left = 6, right = 6, top = 6, bottom = 6 } },
+		},
+	},
 }
+-- Contraste élevé : appliqué par-dessus le thème choisi (cadre plat, fond opaque gris très foncé, texte blanc
+-- cassé, bordure blanche). Le blanc pur sur noir pur « bave » à la lecture : ni l'un ni l'autre ici.
+local CONTRAST = {
+	bg = { 0.08, 0.08, 0.08 }, side = { 0.12, 0.12, 0.12 }, panel = { 0.18, 0.18, 0.18 },
+	text = { 0.93, 0.93, 0.93 }, btext = { 0.93, 0.93, 0.93 }, dim = { 0.82, 0.82, 0.82 },
+	line = { 0.75, 0.75, 0.75 }, edge = { 1, 1, 1 }, bgAlpha = 1, sideAlpha = 1,
+}
+UI.CONTRAST = CONTRAST -- pour les tests
 
 -- Famille d'éléments en vigueur (le contraste élevé ramène toujours au cadre plat, le plus lisible)
 function UI.Kit()
 	if Z.db and Z.db.highContrast then return "FLAT" end
 	return UI.skin.kit
+end
+
+-- Images du thème en vigueur pour la famille « kit » : aucune en cadre plat (contraste élevé)
+local NO_IMAGES = {}
+local function Images(kit)
+	return kit ~= "FLAT" and UI.skin.tex or NO_IMAGES
 end
 
 -- Éléments notés, gardés par une référence forte : un élément retenu seulement ici (un titre de rubrique, par
@@ -290,7 +314,6 @@ end
 
 -- Angles arrondis : une petite image (Media/Angle*.tga, dessinée par outils/angles.py) dont le jeu étire le milieu
 -- en gardant les coins à leur taille. Aucun masque, aucun calcul : une seule texture de plus par élément.
-local MEDIA = "Interface\\AddOns\\Lyorune\\Media\\"
 local CORNER = 6 -- marge des coins dans l'image, en pixels (MARGE dans outils/angles.py)
 UI.ROUND = MEDIA .. "Angle"
 
@@ -524,6 +547,38 @@ local function Mote(field, x, delay, rest)
 	return mote, group
 end
 
+-- Flocon (thème à neige, motes = "SNOW") : attend, apparaît en haut de la zone, descend lentement de 24 pixels en se
+-- balançant (à droite, à gauche, à droite), s'efface, puis attend son tour. Ses propres textures et ses propres
+-- groupes : les particules qui montent ne sont jamais animées à l'envers.
+local SWAY = { { 3, -6, 1.2, 0 }, { -6, -9, 1.6, 0 }, { 5, -9, 1.6, 1.6 } } -- x, y, durée, départ (dans son temps)
+local function Flake(field, x, delay, rest)
+	local flake = field:CreateTexture(nil, "ARTWORK")
+	flake:SetTexture(UI.MAGIC_SPARK)
+	flake:SetSize(6, 6)
+	flake:SetBlendMode("ADD")
+	flake:SetPoint("TOP", field, "TOP", x, -2)
+	flake:SetAlpha(0)
+	local group = flake:CreateAnimationGroup()
+	group:SetLooping("REPEAT")
+	local first = 1
+	if delay > 0 then
+		AlphaAnim(group, 0, 0, delay, "NONE", 1)
+		first = 2
+	end
+	AlphaAnim(group, 0, 0.85, 1.2, "OUT", first)
+	AlphaAnim(group, 0.85, 0, 3.2, "IN", first + 1)
+	AlphaAnim(group, 0, 0, rest, "NONE", first + 2)
+	for i, step in ipairs(SWAY) do
+		local drift = group:CreateAnimation("Translation")
+		drift:SetOffset(step[1], step[2])
+		drift:SetDuration(step[3])
+		drift:SetSmoothing("IN_OUT")
+		drift:SetOrder(first + (i == 1 and 0 or 1))
+		if step[4] > 0 then drift:SetStartDelay(step[4]) end
+	end
+	return flake, group
+end
+
 -- Faisceau de la lumière de soin : un halo doux, puis le trait en trois dégradés (rien, or, vert, rien)
 local function Beam(parent)
 	local beam = CreateFrame("Frame", nil, parent)
@@ -552,15 +607,16 @@ end
 -- Effets de l'en-tête d'une fenêtre : animation derrière « logo » (Logo.lua, chargé après ce fichier), particules entre le titre et « right »
 -- (le champ de recherche), lumière de soin qui parcourt le trait sous l'en-tête. La zone des particules et celle du
 -- faisceau coupent tout ce qui en sort : rien ne passe derrière le texte.
+local SPOTS = { { -90, 0, 1.6 }, { -35, 1.3, 0.9 }, { 20, 0.6, 2.1 }, { 70, 2.0, 1.2 }, { 115, 2.9, 0.4 } } -- x, attente, repos
 function UI.HeaderMagic(w, logo, right)
-	local m = { motes = {}, rises = {} }
+	local m = { motes = {}, rises = {}, flakes = {}, falls = {} }
 	m.logo = UI.LogoMagic(w, logo)
 
 	m.field = CreateFrame("Frame", nil, w)
 	m.field:SetPoint("TOPLEFT", w.title, "TOPRIGHT", 12, 12)
 	m.field:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", -12, 0)
 	m.field:SetClipsChildren(true)
-	for i, spot in ipairs({ { -90, 0, 1.6 }, { -35, 1.3, 0.9 }, { 20, 0.6, 2.1 }, { 70, 2.0, 1.2 }, { 115, 2.9, 0.4 } }) do
+	for i, spot in ipairs(SPOTS) do
 		m.motes[i], m.rises[i] = Mote(m.field, spot[1], spot[2], spot[3])
 	end
 
@@ -591,12 +647,14 @@ function UI.HeaderMagic(w, logo, right)
 
 	function m.Paint()
 		for _, mote in ipairs(m.motes) do MagicColor(mote) end
+		for _, flake in ipairs(m.flakes) do MagicColor(flake) end
 	end
 
 	function m.Stop()
 		m.logo.Stop()
 		m.sweep:Stop()
 		for _, group in ipairs(m.rises) do group:Stop() end
+		for _, group in ipairs(m.falls) do group:Stop() end
 	end
 
 	-- À l'ouverture et à chaque changement de réglage : tout part, ou tout s'arrête et se cache
@@ -606,19 +664,25 @@ function UI.HeaderMagic(w, logo, right)
 		m.track:SetShown(on)
 		m.logo.Update(on and w:IsShown())
 		if not on or not w:IsShown() then return m.Stop() end
+		-- Thème à neige : les flocons (créés la première fois) prennent la place des particules qui montent
+		local snow = UI.skin.motes == "SNOW"
+		if snow and not m.flakes[1] then
+			for i, spot in ipairs(SPOTS) do m.flakes[i], m.falls[i] = Flake(m.field, spot[1], spot[2], spot[3]) end
+		end
 		m.Paint()
 		if not m.sweep:IsPlaying() then
 			m.pass:SetOffset(w:GetWidth() - 44 + BEAM, 0) -- de tout à gauche du trait à tout à droite
 			m.sweep:Play()
 		end
-		for _, group in ipairs(m.rises) do
+		for _, group in ipairs(snow and m.rises or m.falls) do group:Stop() end
+		for _, group in ipairs(snow and m.falls or m.rises) do
 			if not group:IsPlaying() then group:Play() end
 		end
 	end
 
 	w:HookScript("OnShow", function() m.Update() end)
 	w:HookScript("OnHide", m.Stop)
-	UI.OnSkin(m.Paint)
+	UI.OnSkin(m.Update) -- la neige remplace les particules (ou l'inverse) dès le changement de thème
 	UI.OnSkin(m.Rail)
 	m.Rail()
 	m.Update()
@@ -688,27 +752,26 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Styles des éléments, un par famille de thème
 ----------------------------------------------------------------------------------------------------
--- Images des thèmes, dessinées par outils/habillage.py, découpées en 9 (les bords gardent leur taille)
+-- Images des thèmes (champ « tex » de chaque thème), découpées en 9 : les bords gardent leur taille
 local SLICE = 6 -- MARGE dans outils/habillage.py
-local SKIN = {
-	MMO = { plate = MEDIA .. "ThemeMMOPlaque", plateDown = MEDIA .. "ThemeMMOPlaqueClic", tab = MEDIA .. "ThemeMMOOnglet",
-		tabActive = MEDIA .. "ThemeMMOOngletActif", field = MEDIA .. "ThemeMMOChamp", box = MEDIA .. "ThemeMMOCase" },
-	CLASSIC = { tab = MEDIA .. "ThemeClassiqueOnglet", tabActive = MEDIA .. "ThemeClassiqueOngletActif",
-		field = MEDIA .. "ThemeClassiqueChamp" },
-}
-UI.SKIN = SKIN
+local SLICES = { SLICE, SLICE, SLICE, SLICE }
 
 -- Calque d'habillage d'un élément : créé à la première utilisation, puis seulement montré ou caché.
--- Un seul calque visible à la fois par élément (« key » = celui à montrer, nil = aucun).
-local function Layer(owner, key, file, layer, sliced, region)
+-- Un seul calque visible à la fois par élément (« key » = celui à montrer, nil = aucun). Un calque sert à tous les
+-- thèmes d'une famille : il prend l'image du thème en vigueur (MMORPG puis Noël : la plaque change sur place), sans
+-- calque nouveau. margins : découpe en 9 (gauche, haut, droite, bas), nil pour une image entière.
+local function Layer(owner, key, file, layer, margins, region)
 	owner.layers = owner.layers or {}
 	local t = owner.layers[key]
 	if not t then
 		t = owner:CreateTexture(nil, layer or "BACKGROUND", nil, 1)
-		t:SetTexture(file)
-		if sliced and t.SetTextureSliceMargins then t:SetTextureSliceMargins(SLICE, SLICE, SLICE, SLICE) end
 		t:SetAllPoints(region or owner)
 		owner.layers[key] = t
+	end
+	if t.skinFile ~= file then
+		t.skinFile = file
+		t:SetTexture(file)
+		if margins and t.SetTextureSliceMargins then t:SetTextureSliceMargins(unpack(margins)) end
 	end
 	return t
 end
@@ -721,27 +784,26 @@ end
 -- MMORPG : plaque de bronze au biseau doré (image), qui s'enfonce au clic.
 -- Un onglet (b.isTab) prend l'image d'onglet du thème, plus claire quand il est actif (UI.SetTab).
 function UI.styles.button(b, kit)
-	local key
-	if b.isTab and SKIN[kit] then
-		-- Onglet : une image par thème et par état (normal, actif), gardée sous son propre nom
-		key = kit .. (b.active and "TabActive" or "Tab")
-		Layer(b, key, SKIN[kit][b.active and "tabActive" or "tab"], "BACKGROUND", true)
+	local tex, key = Images(kit)
+	if b.isTab and tex.tab then
+		-- Onglet : l'image du thème, normale ou active
+		key = "tab"
+		Layer(b, key, tex[b.active and "tabActive" or "tab"], "BACKGROUND", SLICES)
 	elseif kit == "CLASSIC" then
+		-- Bouton du jeu : seule la partie dessinée de l'image (le reste est vide)
+		Layer(b, "gameUp", tex.button):SetTexCoord(0, 0.625, 0, 0.6875)
+		Layer(b, "gameDown", tex.buttonDown):SetTexCoord(0, 0.625, 0, 0.6875)
 		if not b.gameLight then
-			for _, name in ipairs({ "gameUp", "gameDown" }) do
-				local t = Layer(b, name, name == "gameUp" and GAME.button or GAME.buttonDown)
-				t:SetTexCoord(0, 0.625, 0, 0.6875)
-			end
 			b.gameLight = b:CreateTexture(nil, "HIGHLIGHT")
-			b.gameLight:SetTexture(GAME.buttonHighlight)
-			b.gameLight:SetTexCoord(0, 0.625, 0, 0.6875)
 			b.gameLight:SetBlendMode("ADD")
 			b.gameLight:SetAllPoints()
 		end
+		b.gameLight:SetTexture(tex.buttonLight)
+		b.gameLight:SetTexCoord(0, 0.625, 0, 0.6875)
 		key = "gameUp"
 	elseif kit == "MMO" then
-		Layer(b, "plate", SKIN.MMO.plate, "BACKGROUND", true)
-		Layer(b, "plateDown", SKIN.MMO.plateDown, "BACKGROUND", true)
+		Layer(b, "plate", tex.plate, "BACKGROUND", SLICES)
+		Layer(b, "plateDown", tex.plateDown, "BACKGROUND", SLICES)
 		key = "plate"
 	end
 	if not b.pressHooked then
@@ -774,15 +836,15 @@ function UI.styles.check(c, kit)
 	c.box:ClearAllPoints()
 	c.mark:ClearAllPoints()
 	if kit == "CLASSIC" or kit == "MMO" then
-		local classic = kit == "CLASSIC"
-		c.box:SetTexture(classic and GAME.checkBox or SKIN.MMO.box)
+		local classic, tex = kit == "CLASSIC", Images(kit)
+		c.box:SetTexture(tex.box)
 		c.box:SetTexCoord(0, 1, 0, 1)
 		c.box:SetVertexColor(1, 1, 1, 1)
 		c.box:SetSize(classic and 22 or 18, classic and 22 or 18)
 		c.box:SetPoint("LEFT", classic and -3 or -1, 0)
 		c.border:Hide()
-		if classic then
-			c.mark:SetTexture(GAME.check)
+		if tex.check then
+			c.mark:SetTexture(tex.check)
 			c.mark:SetTexCoord(0, 1, 0, 1)
 			c.mark:SetVertexColor(1, 1, 1, 1)
 			c.mark:SetAllPoints(c.box)
@@ -808,11 +870,9 @@ end
 -- Champ de saisie, liste ou zone de texte (élément avec .bg et, s'il en a une, .border).
 -- Moderne : fond uni et bordure fine. Classique et MMORPG : champ creusé (image).
 function UI.styles.field(f, kit)
-	local file = SKIN[kit] and SKIN[kit].field
-	if file then
-		Layer(f, kit, file, "BACKGROUND", true, f.bg)
-	end
-	ShowLayer(f, file and kit or nil)
+	local file = Images(kit).field
+	if file then Layer(f, "field", file, "BACKGROUND", SLICES, f.bg) end
+	ShowLayer(f, file and "field" or nil)
 	f.bg:SetAlpha(file and 0 or 1)
 	if f.border then f.border:SetShown(not file or f.focused) end
 end
@@ -821,6 +881,25 @@ end
 function UI.Field(frame, bg, border)
 	frame.bg, frame.border = bg, border
 	return UI.Style(frame, "field")
+end
+
+-- Cadre d'une zone de démonstration (case témoin, faux groupe ; élément avec .border, un trait fin) : l'image du
+-- thème s'il en a une (« witness », qui peut déborder de la zone), sinon le trait.
+local NO_OUTSET = { 0, 0, 0, 0 }
+function UI.styles.frame(f, kit)
+	local spec = Images(kit).witness
+	if spec then
+		local t, o = Layer(f, "witness", spec.file, "BORDER", spec.margins or SLICES), spec.outset or NO_OUTSET
+		t:ClearAllPoints()
+		t:SetPoint("TOPLEFT", -o[1], o[2])
+		t:SetPoint("BOTTOMRIGHT", o[3], -o[4])
+	end
+	ShowLayer(f, spec and "witness" or nil)
+	f.border:SetShown(not spec)
+end
+
+function UI.Framed(frame)
+	return UI.Style(frame, "frame")
 end
 
 -- Séparateur de rubrique. Moderne et MMORPG : trait coupé par une rune. Classique : simple trait doré du jeu.
@@ -1527,9 +1606,10 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Habille une fenêtre selon le thème. Moderne : fond uni aux angles arrondis, bordure fine, liseré givre.
 -- Classique : cadre et fond de boîte de dialogue du jeu. MMORPG : fond de pierre assombri derrière le texte,
--- bordure dorée du jeu, une rune gravée dans chaque angle. Les calques sont construits une fois.
+-- bordure dorée du jeu, une rune gravée dans chaque angle. Un thème habillé de la famille MMORPG peut avoir son
+-- fond en mosaïque (backdrop sans bordure) et sa bordure dessinée (« frame »). Les calques sont construits une fois.
 function UI.Decorate(w)
-	local kit = UI.Kit()
+	local kit, tex = UI.Kit(), Images(UI.Kit())
 	local flat, framed = kit == "MODERN" or kit == "FLAT", kit == "CLASSIC" or kit == "MMO"
 	local rounded = kit == "MODERN"
 	w.bg:SetShown(kit == "FLAT")
@@ -1538,12 +1618,15 @@ function UI.Decorate(w)
 	w.border:SetThickness(kit == "FLAT" and 2 or 1)
 	w.border:SetRounded(rounded)
 	if w.SetBackdrop then
-		w:SetBackdrop(framed and BACKDROPS[kit] or nil)
+		w:SetBackdrop(framed and tex.backdrop or nil)
 		if framed then
 			w:SetBackdropColor(1, 1, 1, 1)
 			w:SetBackdropBorderColor(1, 1, 1, 1)
 		end
 	end
+	local frame = framed and tex.frame
+	if frame then Layer(w, "frame", frame.file, "BORDER", frame.margins or SLICES) end
+	ShowLayer(w, frame and "frame" or nil)
 	-- Voile uni derrière le texte : la pierre reste visible mais ne gêne jamais la lecture
 	w.shade:SetShown(kit == "MMO")
 	w.accent:ClearAllPoints()
