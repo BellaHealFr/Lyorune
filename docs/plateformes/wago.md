@@ -93,7 +93,7 @@ Vous jouez une autre classe ? Vous pouvez aussi placer vos propres sorts, et le 
 
 ![Les options : chaque réglage a sa case à cocher](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/options.png)
 
-- **Treize chapitres, une recherche et une case témoin** qui change en direct pendant que vous réglez.
+- **Treize chapitres, une recherche et une case témoin** qui change en direct pendant que vous réglez ; quatre habillages de fenêtre, dont Noël.
 - **Cinq thèmes, quatre formes de case.** Déplacez, agrandissez ou cachez chaque élément d'une case ; les autres se poussent pour faire de la place.
 - **Un profil par taille de groupe, champ de bataille et spécialisation**, changé pour vous tout seul.
 - **Partagez vos réglages** avec un ami de guilde, par un code ou directement en jeu.
@@ -232,7 +232,7 @@ Playing another class? You can bind your own spells too, and mages get Remove Le
 
 ![The options: every setting has its checkbox](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/options.png)
 
-- **Thirteen chapters, a search box and a preview cell** that changes live while you tweak.
+- **Thirteen chapters, a search box and a preview cell** that changes live while you tweak; four window looks, Christmas included.
 - **Five themes, four cell shapes.** Move, resize or hide any element of a cell; the others make room.
 - **One profile per group size, battleground and specialization**, switched for you automatically.
 - **Share your setup** with a guildmate, with a code or right in game.

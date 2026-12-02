@@ -327,11 +327,12 @@ Drag the "Test mode" banner to move the fake group: your real frames will take t
 
 **General and help** chapter, "Lyorune windows" part: it dresses the options window, the guided tour and the small windows, never the cells.
 
-- **Window theme**: three complete looks, each with its own frame, buttons, switches and section titles. The change is immediate, no `/reload`, and the header (logo, name, version) stays put.
+- **Window theme**: four complete looks, picked from a list (a click opens it, the current theme is marked), each with its own frame, buttons, switches and section titles. The change is immediate, no `/reload`, and the header (logo, name, version) stays put.
   - **Modern** (default): dark, clean background with rounded corners, flat buttons, switches with a sliding knob, frost blue and the logo's gold.
   - **Classic**: like the game's own windows, with the game's dialog frame, red buttons and checkboxes, and sunken input fields.
   - **MMORPG**: a grimoire, with a stone background veiled behind the text, a golden border, a rune carved in each corner, bronze plates with a golden bevel as buttons (they sink when clicked), sunken input fields, gold-rimmed switches marked with a rune and section titles in an ancient script.
-- **Magic effects** (on by default): a healing light, gold and green, sweeps across the header; an animation surrounds the logo, in the healing classes' colours (druid, paladin, priest, shaman); small motes of light rise in the header; the rune of the open chapter lights up in the sidebar; and each time you change a setting, a healing burst passes over the preview cell while its health rises. The motes take the theme colour (frost in Modern, gold in Classic, ember in MMORPG). None of this ever touches the healing cells.
+  - **Christmas**: in the spirit of Winter Veil, a fir green background, a frosted frame with snow resting on its top edge and a gold-rimmed red bauble in each corner, red velvet buttons with a golden edge (they sink when clicked), frosted input fields and switches, and snowflakes falling gently in the header, never over any text. The preview cell and the fake group get their snow too.
+- **Magic effects** (on by default): a healing light, gold and green, sweeps across the header; an animation surrounds the logo, in the healing classes' colours (druid, paladin, priest, shaman); small motes of light rise in the header; the rune of the open chapter lights up in the sidebar; and each time you change a setting, a healing burst passes over the preview cell while its health rises. The motes take the theme colour (frost in Modern, gold in Classic, ember in MMORPG); in Christmas, they are falling snowflakes. None of this ever touches the healing cells.
 - **Logo animation** (with magic effects): pick one of three, all slow and soft, nothing flashing.
   - **Aurora** (default): one glow per healing class drifts around the logo and the colours blend; a gleam slides across the medallion every 10 seconds and small healing sparks rise from its edge.
   - **Seal**: a golden ring holds one gem per class; a trail of light runs from one gem to the next, which lights up and gives its colour to the halo behind the logo.
@@ -483,7 +484,7 @@ Do not want it? Turn off "Minimap button" (General and help chapter, Language an
 
 ## 14. The runic inscription
 
-At the bottom of the options window, under a thin line, a line of runes writes itself as the window opens, one rune after another, then a glow runs along it from time to time, from left to right. Hover it: a wave of light spreads from the centre, then the translation appears. Its colours follow the window theme: frost blue, soft gold, or embers with a few sparks. It is the sentence Muradin reads on Frostmourne's dais in Warcraft III: "Whomsoever takes up this blade shall wield power eternal."
+At the bottom of the options window, under a thin line, a line of runes writes itself as the window opens, one rune after another, then a glow runs along it from time to time, from left to right. Hover it: a wave of light spreads from the centre, then the translation appears. Its colours follow the window theme: frost blue, soft gold, embers with a few sparks, or snow white in Christmas, where the glow becomes a red, gold and green garland. It is the sentence Muradin reads on Frostmourne's dais in Warcraft III: "Whomsoever takes up this blade shall wield power eternal."
 
 It is there for the pleasure of the eyes only. To remove it, turn off "Runic inscription at the bottom of this window" (General and help chapter, Lyorune windows part).
 
