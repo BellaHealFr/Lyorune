@@ -6,6 +6,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.64.0] - 2026-12-03
+
+### Added
+
+- Christmas theme for the windows: falling snow, a garland of runes. (Options › General and help)
+
+### Improved
+
+- Window theme picked from a drop-down list. (Options › General and help)
+
 ## [1.63.2] - 2026-12-02
 
 ### Fixed
@@ -1233,6 +1243,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.64.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.63.2...v1.64.0
 [1.63.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.63.1...v1.63.2
 [1.63.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.63.0...v1.63.1
 [1.63.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.62.0...v1.63.0
