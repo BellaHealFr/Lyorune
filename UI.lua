@@ -65,7 +65,7 @@ function UI.Font()
 end
 
 ----------------------------------------------------------------------------------------------------
--- Thèmes des fenêtres : Moderne, Classique, MMORPG (réglage « windowTheme »)
+-- Thèmes des fenêtres : Moderne, Classique, MMORPG, Noël (réglage « windowTheme »)
 -- Chaque thème donne une couleur par rôle, la police des titres, le cadre et les couleurs des runes.
 -- Les cases de soin ne sont jamais concernées : seuls les éléments notés avec UI.Paint sont repeints.
 ----------------------------------------------------------------------------------------------------
@@ -139,6 +139,25 @@ UI.skins = {
 			field = MEDIA .. "ThemeMMOChamp", box = MEDIA .. "ThemeMMOCase",
 			backdrop = { bgFile = GAME.rock, edgeFile = GAME.goldEdge, tile = true, tileSize = 128, edgeSize = 24,
 				insets = { left = 6, right = 6, top = 6, bottom = 6 } },
+		},
+	},
+	WINTER = { -- Noël, dans l'esprit du Voile d'hiver : vert sapin, velours rouge, givre, neige qui tombe, guirlande
+		-- (rouge clair pour l'accent : il reste lisible à 7:1 quand le contraste élevé passe par-dessus)
+		accent = { 1.00, 0.66, 0.58 }, gold = { 0.98, 0.82, 0.45 },
+		bg = { 0.06, 0.11, 0.09 }, side = { 0.09, 0.15, 0.12 }, panel = { 0.12, 0.20, 0.16 },
+		line = { 0.32, 0.45, 0.40 }, edge = { 1, 1, 1 },
+		text = { 0.95, 0.96, 0.97 }, dim = { 0.72, 0.80, 0.82 }, btext = { 0.98, 0.95, 0.90 },
+		bgAlpha = 0.78, sideAlpha = 0.5, kit = "MMO", headFont = "Fonts\\MORPHEUS.TTF", headSize = 15,
+		runeBase = { 0.92, 0.95, 1.00 }, runeGlow = { 0.80, 0.92, 1.00 }, sparks = true, motes = "SNOW",
+		runeGlows = { { 0.97, 0.36, 0.33 }, { 0.98, 0.82, 0.45 }, { 0.45, 0.88, 0.55 } }, -- rouge, or, vert
+		-- Images et marges telles que dessinées par outils/habillage.py
+		tex = {
+			plate = MEDIA .. "ThemeNoelPlaque", plateDown = MEDIA .. "ThemeNoelPlaqueClic",
+			tab = MEDIA .. "ThemeNoelOnglet", tabActive = MEDIA .. "ThemeNoelOngletActif",
+			field = MEDIA .. "ThemeNoelChamp", box = MEDIA .. "ThemeNoelCase",
+			backdrop = { bgFile = MEDIA .. "ThemeNoelFond", tile = true, tileSize = 128 },
+			frame = { file = MEDIA .. "ThemeNoelCadre", margins = { 16, 16, 16, 16 } },
+			witness = { file = MEDIA .. "ThemeNoelTemoin", margins = { 8, 14, 8, 8 }, outset = { 3, 5, 3, 3 } },
 		},
 	},
 }

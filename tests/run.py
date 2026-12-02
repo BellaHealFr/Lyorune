@@ -1882,6 +1882,15 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
   assert(UI.skins.CLASSIC.tex.button == UI.GAME.button and UI.skins.MMO.tex.plate:match("ThemeMMOPlaque$"), "boutons des themes")
   assert(not UI.skins.MMO.tex.frame and not UI.skins.CLASSIC.tex.witness and not UI.skins.MMO.tex.witness, "cadres dessines : aucun encore")
   for key, path in pairs(UI.GAME) do assert(path:match("^Interface\\%a+\\[%w%-]+$"), "texture du jeu abimee : " .. key) end
+  -- Étape 47 : chaque thème est proposé dans le réglage, et chaque choix du réglage est un thème
+  local offered = {}
+  for _, choice in ipairs(Z.choices.windowTheme) do
+    assert(UI.skins[choice[1]], "choix sans theme : " .. choice[1])
+    offered[choice[1]] = true
+  end
+  for name in pairs(UI.skins) do assert(offered[name], "theme absent du reglage : " .. name) end
+  assert(UI.skins.WINTER.tex.frame and UI.skins.WINTER.tex.witness and UI.skins.WINTER.tex.backdrop.bgFile:match("ThemeNoelFond$")
+    and not UI.skins.WINTER.tex.backdrop.edgeFile, "Noel : fond en mosaique, cadre et case temoin dessines")
   assert(Z.db.windowTheme == "MODERN" and Z.db.reduceMotion == false)
 
   -- Changement de thème en direct, fenêtre ouverte : tout est repeint, rien n'est créé en double
@@ -2027,8 +2036,8 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
   Z.db.logoAnimation = "AURORA" Z:Refresh()
   Z.db.windowTheme = "MMO" Z:Refresh()
   assert(m.motes[1]._color[2] == UI.skins.MMO.runeGlow[2], "particules : couleur du theme")
-  -- Neige (motes = "SNOW") : les flocons, créés au premier thème à neige, tombent en se balançant à la place des
-  -- particules qui montent ; la guirlande (runeGlows) donne une lueur par rune, à tour de rôle
+  -- Neige (motes = "SNOW", thème Noël) : les flocons, créés au premier thème à neige, tombent en se balançant à la
+  -- place des particules qui montent ; la guirlande (runeGlows) donne une lueur par rune, à tour de rôle
   local function Drift(group)
     local x, y = 0, 0
     for _, a in ipairs(group._anims or {}) do
@@ -2038,9 +2047,9 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
   end
   for i, group in ipairs(m.rises) do assert(select(2, Drift(group)) > 20, "particule " .. i .. " : elle monte") end
   local strip = Z:RuneStrip()
-  local garland = { { 0.9, 0.1, 0.1 }, { 0.9, 0.8, 0.2 }, { 0.2, 0.9, 0.3 } }
-  UI.skins.NEIGE = setmetatable({ motes = "SNOW", runeGlows = garland }, { __index = UI.skins.MMO })
-  Z.db.windowTheme = "NEIGE" Z:Refresh()
+  local garland = UI.skins.WINTER.runeGlows
+  assert(UI.skins.WINTER.motes == "SNOW" and #garland == 3, "Noel : neige et guirlande de trois couleurs")
+  Z.db.windowTheme = "WINTER" Z:Refresh()
   assert(#m.flakes == #m.motes and #m.falls == #m.motes, "un flocon par particule")
   for i, group in ipairs(m.falls) do
     local x, y = Drift(group)
@@ -2063,7 +2072,6 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
   Z.db.windowTheme = "MMO" Z:Refresh()
   assert(m.rises[1]:IsPlaying() and not m.falls[1]:IsPlaying(), "particules revenues, flocons arretes")
   for i = 1, 3 do assert(strip.glows[i]._color[1] == UI.skins.MMO.runeGlow[1], "une seule lueur hors guirlande : rune " .. i) end
-  UI.skins.NEIGE = nil
   Z.db.windowTheme = "MODERN" Z:Refresh()
   NOW = NOW + 5
   local allowed = 0
