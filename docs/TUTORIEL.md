@@ -319,7 +319,7 @@ Chapitre **Apparence** :
 - **Contraste élevé** : cases sur fond noir, bordure blanche, texte plus gros. Il vaut aussi pour les fenêtres de Lyorune, en gris très foncé et texte clair (plus reposant pour les yeux que le noir et le blanc purs). Il remplace le thème et la texture des barres : ces deux lignes restent grisées tant qu'il est allumé.
 - **Couleurs de classe** : « Vives » (par défaut) pour des couleurs franches et lumineuses, ou « Naturelles » pour celles du jeu. Grisé si les barres ne sont pas aux couleurs de classe.
 - **Transparence** : « Opacité des cadres (%) » et « Opacité hors de portée (%) ». Dans les réglages fins, « Luminosité des barres (%) » et trois préréglages en un clic : « Discret », « Semi-transparent », « Bien visible ».
-- **Texte** : le nom du joueur, le texte de vie (vie manquante, pourcentage, ou rien) et la taille du texte.
+- **Texte** : le nom du joueur, le texte de vie (vie manquante, pourcentage, vie et total comme « 1400 / 2000 », ou rien) et la taille du texte.
 - **Barre de mana** : pour tous, pour les soigneurs seulement, ou aucune ; sa hauteur, sa couleur et le pourcentage écrit dedans sont dans les réglages fins (voir la partie 2).
 
 ### Les fenêtres de Lyorune

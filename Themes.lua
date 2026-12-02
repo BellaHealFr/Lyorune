@@ -240,6 +240,8 @@ end
 -- laissent libre pour le nom et la vie (C34)
 Z.LETTERS = 0.8
 Z.DIGITS = 3.2
+-- « Vie et total » (« 12,5K / 15K ») demande presque le double de « -12,5K »
+function Z.Digits() return Z.db.text == "CURRENT" and 6 or Z.DIGITS end
 
 -- Une place d'origine : point de l'élément, cadre ("HP" la barre de vie, "CELL" la case), point du cadre,
 -- décalage, largeur et hauteur
@@ -265,7 +267,7 @@ local function Build(W, H, mode)
 	local font = db.fontSize + (theme.fontBonus or 0)
 	local nameL, textL = math.ceil(font * Z.LETTERS), math.ceil((font - 1) * Z.LETTERS)
 	local textOn = db.text ~= "NONE"
-	local digits = textOn and math.ceil(font * Z.DIGITS) or 0
+	local digits = textOn and math.ceil(font * Z.Digits()) or 0
 	local want = math.max(MIN_ICON, math.floor(H * rules.size + 0.5))
 	local inline = rules.inline
 	local canWrap = rules.wrap and not inline and Z.CanWrapAuras()
@@ -395,7 +397,7 @@ local function Build(W, H, mode)
 		if dispelOn then nameAfter = nameAfter + dispelW + 2 end
 		-- le nom s'arrête avant le chiffre de vie (au bout de la barre de vie)
 		local textX, textW = -4, W - 2 * inset - 8
-		local nameW = math.max(font, W - 2 * inset - 4 - math.ceil(font * Z.DIGITS) - 2 - nameAfter)
+		local nameW = math.max(font, W - 2 * inset - 4 - math.ceil(font * Z.Digits()) - 2 - nameAfter)
 		if inline == "BLOCK" then
 			-- Le bloc fait la largeur de la plus longue rangée réglée (et montrée) ; le chiffre de vie se range à sa
 			-- gauche, le nom s'arrête avant lui
@@ -409,7 +411,7 @@ local function Build(W, H, mode)
 			end
 			if left then
 				local textRight = math.max(inset + 1, left - 4)
-				textW = math.max(1, math.min(math.ceil(font * Z.DIGITS), textRight - inset))
+				textW = math.max(1, math.min(math.ceil(font * Z.Digits()), textRight - inset))
 				textX = textRight - (W - inset)
 				nameW = math.max(font, textRight - textW - 2 - (inset + nameAfter))
 			end
@@ -474,7 +476,7 @@ local function Build(W, H, mode)
 	local wanted = math.max(MIN_ICON, math.floor(Cap(size, mid) * Z.ElementScale("defensives") + 0.5))
 	local x, defLine, defCap = -2, math.floor(W * 0.5), maxH
 	if inline then
-		x = rows.textX - (inline == "BLOCK" and rows.textW or math.ceil(font * Z.DIGITS)) - GAP
+		x = rows.textX - (inline == "BLOCK" and rows.textW or math.ceil(font * Z.Digits())) - GAP
 		local right = W - inset + x -- bord droit des défensifs, dans la case
 		if buffOn then defLine = math.min(defLine, right - buff[2] - GAP) end
 		local reach = 0

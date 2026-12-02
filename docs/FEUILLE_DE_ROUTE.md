@@ -1487,8 +1487,10 @@ Point fait le 1er décembre 2026 sur ce que Lyorune fait déjà :
   (`HELPFUL|PLAYER`, Containers.lua). **À vérifier avec l'auteur avant tout code** : le filtre du jeu doit garder
   les soins des autres sans les miens, en combat et au numéro caché ; liste dans `Data.lua` pour toutes les classes.
   Différent de la 36 d abandonnée (par la synchronisation) : ici, lu sur les auras, pour tous les soigneurs.
-- [ ] Texte de vie « Vie et total » (1400 / 2000) en plus de Vie manquante, Pourcentage, Aucun (`Z.choices.text`,
-  Core.lua). Vie secrète en combat : vérifier que le jeu écrit les deux nombres sans comparaison ni calcul.
+- [x] Texte de vie « Vie et total » (1400 / 2000) en plus de Vie manquante, Pourcentage, Aucun (`Z.choices.text`,
+  Core.lua). Vérifié : le jeu écrit les deux nombres secrets (`AbbreviateNumbers` dans `SetFormattedText`), sans
+  comparaison ni calcul ; place du texte élargie en Barre et Bandeau (`Z.Digits`), rien tant que la vie est
+  inconnue. Codé sur la branche `vie-et-total` (2 décembre 2026), à essayer en jeu.
 - [ ] Esprit divin : choix « joueurs à mana » (comme aujourd'hui, `mana = true`, Data.lua) ou « tout le monde ».
 - [ ] Bénédictions supérieures lancées par le buff rapide et le bloc des buffs : une par classe, pour les groupes où
   toute une classe reçoit la même bénédiction ; case à cocher sous les bénédictions, éteinte au départ ; entente

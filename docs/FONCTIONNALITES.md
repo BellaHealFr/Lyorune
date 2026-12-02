@@ -63,7 +63,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 
 ### Vie et protections
 
-- Vie.
+- Vie, avec au choix son texte : vie manquante, pourcentage, vie et total (1400 / 2000) ou rien, lisible en combat.
 - Soins en route, qui glissent en douceur : votre soin d'abord, celui des autres soigneurs ensuite, plus pâle.
 - Votre soin se remplit pendant l'incantation, et un bref éclat montre où il vient de tomber.
 - Alerte de gaspillage (ambre, puis cuivre) : la part qui sera perdue se voit sur la fin de la vie, même à pleine vie.

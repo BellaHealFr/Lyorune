@@ -524,7 +524,8 @@ local function UpdateHealth(b)
 
 	local hp, max = b.hp, UnitHealthMax(unit)
 	hp:SetMinMaxValues(0, max)
-	hp:SetValue(UnitHealth(unit), smoothing)
+	local current = UnitHealth(unit)
+	hp:SetValue(current, smoothing)
 	local healthy = 1 -- opacité de bonne santé (réglage healthyFade)
 
 	if not b.status then
@@ -547,6 +548,11 @@ local function UpdateHealth(b)
 			b.text:SetAlpha(UnitHealthPercent(unit, true, fade and healthyDeficitCurve or hideWhenFullCurve).a)
 		elseif db.text == "PERCENT" and CurveConstants and CurveConstants.ScaleTo100 then
 			b.text:SetFormattedText("%.0f%%", UnitHealthPercent(unit, true, CurveConstants.ScaleTo100))
+			b.text:SetAlpha(healthy)
+		elseif db.text == "CURRENT" and (issecret(max) or max > 0) then
+			-- vie et total : deux nombres écrits par le jeu, sans calcul ni comparaison (secrets en combat) ;
+			-- rien tant que le jeu ne connaît pas la vie (joueur en chargement, « 0 / 0 »)
+			b.text:SetFormattedText("%s / %s", AbbreviateNumbers(current), AbbreviateNumbers(max))
 			b.text:SetAlpha(healthy)
 		else
 			b.text:SetText("")
