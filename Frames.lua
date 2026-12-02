@@ -1308,9 +1308,12 @@ local function PlaceTexts(b)
 	PlaceHome(b, b.text, "text", homes.text, -recul)
 	b.name:SetJustifyH(inline and "LEFT" or "CENTER")
 	b.text:SetJustifyH(inline and "RIGHT" or "CENTER")
-	b.name:SetWidth(Z.TextWidth("name"))
+	-- Largeurs gardées en nombres : celle d'un texte secret (vie d'un vrai joueur) est secrète à la lecture (C59)
+	b.nameW = Z.TextWidth("name")
 	-- vie sur deux lignes (Barre, Bandeau) : les petits chiffres la raccourcissent, son début ne bouge pas
-	b.text:SetWidth(Z.TextWidth("text") - (b.rows.textLeft and recul or 0))
+	b.textW = Z.TextWidth("text") - (b.rows.textLeft and recul or 0)
+	b.name:SetWidth(b.nameW)
+	b.text:SetWidth(b.textW)
 	Place(b.marker, "marker", "CENTER", b.over, "TOP", 0, -1)
 	PlaceHome(b, b.center, "center", homes.center)
 	PlaceHome(b, b.lowMana, "lowMana", homes.lowMana)
@@ -1470,11 +1473,13 @@ local function Style(b, rows)
 	b.rows = b.isPet and Z.AuraRows(width, height) or rows or Z.AuraRows() -- rangées de mes soins et des affaiblissements, à la mesure de la forme (Themes.lua)
 	PlaceTexts(b)
 	if b.isPet then -- case étroite : le nom et le chiffre ne débordent pas
-		b.name:SetWidth(math.min(b.name:GetWidth(), width - 6))
-		b.text:SetWidth(math.min(b.text:GetWidth(), width - 6))
+		b.nameW, b.textW = math.min(b.nameW, width - 6), math.min(b.textW, width - 6)
+		b.name:SetWidth(b.nameW)
+		b.text:SetWidth(b.textW)
 	end
-	-- « Vie et total » dans un texte étroit (Carré, familier) : sans espaces autour de la barre, pour tenir en entier
-	b.tightText = b.text:GetWidth() < math.ceil((b.rows.homes.text.h - 1) * Z.Digits())
+	-- « Vie et total » dans un texte étroit (Carré, familier) : sans espaces autour de la barre, pour tenir en entier.
+	-- Mesuré sur la largeur posée par Lyorune, jamais lue sur le texte : GetWidth d'un texte secret est secret (C59)
+	b.tightText = b.textW < math.ceil((b.rows.homes.text.h - 1) * Z.Digits())
 	-- Tailles d'origine (Z.AuraRows), fois la taille choisie dans l'éditeur de placement (Z.ElementSize)
 	local homes = b.rows.homes
 	for _, key in ipairs(SQUARE_HOMES) do b[key]:SetSize(homes[key].w, homes[key].w) end

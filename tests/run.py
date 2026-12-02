@@ -15192,6 +15192,37 @@ step("etape 46 : texte de vie Vie et total, ecrit par le jeu meme secret", funct
   assert(ok and Z.Digits() == Z.DIGITS, err or "place du texte d'origine")
 end)
 
+step("C59 : mode test et cases intacts quand la largeur du texte de vie est secrete", function()
+  -- En jeu, la largeur d'un texte secret (vie d'un vrai joueur, écrite par le jeu) est secrète : la comparer
+  -- arrêtait Z:Refresh, le mode test ne s'affichait plus (1.63.0)
+  local touched = {}
+  for _, b in ipairs(Z.buttons) do
+    for _, fs in ipairs({ b.text, b.name }) do
+      touched[#touched + 1] = fs
+      fs.GetWidth = function() return MakeSecret(50) end
+    end
+  end
+  local before = { text = Z.db.text, shape = Z.db.shape }
+  for _, key in ipairs(Z.shapeKeys) do before[key] = Z.db[key] end
+  local ok, err = pcall(function()
+    for _, text in ipairs({ "CURRENT", "DEFICIT" }) do
+      Z.db.text = text
+      Z:Refresh()
+      Z:TogglePreview(5)
+      assert(Z.previewActive and Z:PreviewCells(5)[1]:IsShown(), text .. " : faux groupe affiche")
+      Z:TogglePreview()
+    end
+    Z:ApplyShape("SQUARE") Z.db.text = "CURRENT" Z:Refresh()
+    assert(Z.buttons[1].tightText, "carre : vie serree, mesuree sur la largeur posee")
+  end)
+  for _, fs in ipairs(touched) do fs.GetWidth = nil end
+  if Z.previewActive then Z:TogglePreview() end
+  for key, value in pairs(before) do Z.db[key] = value end
+  Z.shapeUndo = nil
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("etape 46 : soins sur la duree des autres soigneurs, au bout de la rangee de mes soins", function()
   local oldCreate, oldName = CreateFrame, C_Spell.GetSpellName
   local names = { [139] = "Rénovation", [774] = "Récupération", [8936] = "Rétablissement", [408120] = "Croissance sauvage",
