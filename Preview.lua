@@ -24,6 +24,16 @@ local CLASS_OF = { [7] = "PALADIN" }
 local PET_CLASSES = { HUNTER = true, WARLOCK = true }
 
 -- Le faux joueur index tient-il le rôle de tank (le premier de chaque groupe de cinq) ?
+-- Icône claire de la rangée des soins, sans cercle ni nombre (la place a pu porter l'Âme affaiblie, assombrie)
+local function PlainIcon(icon, texture)
+	icon.texture:SetTexture(texture)
+	icon.texture:SetDesaturated(false)
+	icon.texture:SetVertexColor(1, 1, 1)
+	icon.cooldown:Clear()
+	icon.count:SetText("")
+	icon:Show()
+end
+
 local function IsTank(index)
 	return index ~= nil and (index - 1) % 5 == 0
 end
@@ -650,18 +660,12 @@ local function Fill(cell, index, sample)
 			else
 				local icon = Z.HotIcon(cell, shown)
 				Tip(icon, id)
-				icon.texture:SetTexture(C_Spell.GetSpellTexture(id))
-				icon.texture:SetDesaturated(false) -- la place a pu porter l'Âme affaiblie, assombrie
-				icon.texture:SetVertexColor(1, 1, 1)
+				PlainIcon(icon, C_Spell.GetSpellTexture(id))
 				if hot then -- cercle et décompte dessinés par le jeu, selon les mêmes réglages que les vraies icônes
 					icon.cooldown:SetCooldown(hot.start, hot.duration)
 					icon.cooldown:SetDrawSwipe(db.hotSwipe)
 					Z.SetCountdown(icon, db.hotCountdown) -- (police à la taille de l'icône, comme en vrai)
-				else
-					icon.cooldown:Clear()
 				end
-				icon.count:SetText("")
-				icon:Show()
 			end
 		end
 		if state then -- mode test : chaque soin posé à sa place de la liste de mes sorts suivis, il s'écoule puis s'efface
@@ -692,23 +696,19 @@ local function Fill(cell, index, sample)
 			tail = shown + 1
 			local icon = Z.HotIcon(cell, shown + 1)
 			Tip(icon, id, true)
-			icon.texture:SetTexture(texture)
+			PlainIcon(icon, texture)
 			Z.DarkenIcon(icon)
 			if lockout then
 				icon.cooldown:SetCooldown(lockout, lasts)
 				icon.cooldown:SetDrawSwipe(db.hotSwipe)
 				Z.SetCountdown(icon, db.hotCountdown)
-			else
-				icon.cooldown:Clear()
 			end
-			icon.count:SetText("")
-			icon:Show()
 		end
 	end
 	-- Soins sur la durée des autres soigneurs : au bout de la rangée, bordés de gris, sur la case témoin (toutes leurs
 	-- places) et un joueur sur cinq (une place)
 	local otherCount = Z.OtherHotCount()
-	if otherCount > 0 and not dead and (sample or index % 5 == 2) then
+	if otherCount > 0 and not dead and (sample or (not state and index % 5 == 2)) then
 		for n = 1, sample and otherCount or 1 do
 			tail = tail + 1
 			local id = Z.otherHots[(n + index) % 2 + 1]
@@ -721,12 +721,7 @@ local function Fill(cell, index, sample)
 			else
 				local icon = Z.HotIcon(cell, tail, Z.OTHER_HOT_EDGE)
 				Tip(icon, id)
-				icon.texture:SetTexture(C_Spell.GetSpellTexture(id))
-				icon.texture:SetDesaturated(false)
-				icon.texture:SetVertexColor(1, 1, 1)
-				icon.cooldown:Clear()
-				icon.count:SetText("")
-				icon:Show()
+				PlainIcon(icon, C_Spell.GetSpellTexture(id))
 			end
 		end
 	end
