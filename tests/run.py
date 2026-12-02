@@ -7771,7 +7771,7 @@ step("etape 26 a : buffs complets (quatre classes, JcE et JcJ, toutes les absenc
       [27683] = "Prière de protection contre l'ombre", [588] = "Feu intérieur",
       [19740] = "Bénédiction de puissance", [19742] = "Bénédiction de sagesse", [20217] = "Bénédiction des rois",
       [25780] = "Fureur vertueuse", [408510] = "Bouclier d'eau", [324] = "Bouclier de foudre",
-      [8024] = "Arme Langue de feu", [8017] = "Arme Croque-roc" }
+      [8024] = "Arme Langue de feu", [8017] = "Arme Croque-roc", [8019] = "Arme Croque-roc" }
     C_Spell.GetSpellName = function(id) return extra[id] or old.name(id) end
     C_SpellBook.IsSpellKnown = function(id) return extra[id] ~= nil or old.known(id) end
     local me = Z.buttons[1]
@@ -7974,8 +7974,8 @@ step("etape 26 a : buffs complets (quatre classes, JcE et JcJ, toutes les absenc
     Update()
     assert(Ids(me) == "408510,8024" and Ids(other) == "", "chaman : " .. Ids(me) .. " / " .. Ids(other))
     assert(Spell(me, 408510) == "Bouclier d'eau" and Spell(me, 8024) == "Arme Langue de feu", "sorts du chaman")
-    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 8017)
-    assert(Z.char.lastChoice and Z.char.lastChoice[8024] == 8017, "enchantement lance non retenu")
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 8019) -- rang 3 : son propre numéro sur WoW Forever
+    assert(Z.char.lastChoice and Z.char.lastChoice[8024] == 8017, "enchantement lance (rang 3) non retenu")
     Update() assert(Spell(me, 8024) == "Arme Croque-roc", "dernier enchantement non propose")
     AURAS["HELPFUL"] = { { name = "Bouclier de foudre", icon = 9, auraInstanceID = 51 } }
     has, left = true, 1800000
@@ -13247,7 +13247,7 @@ step("36 c, lot 9 ter : Priere de guerison sous ses numeros d'aura, Penitence ra
     C_UnitAuras.GetUnitAuras = function(unit) return auras[unit] or {} end
     C_Spell.GetSpellDescription = function() return "" end
     local names = { [401859] = "Prière de guérison", [401863] = "Prière de guérison", [401877] = "Prière de guérison",
-      [41635] = "Prière de guérison", [402174] = "Pénitence", [402261] = "Pénitence" }
+      [1240826] = "Prière de guérison", [1240848] = "Prière de guérison", [402174] = "Pénitence", [402261] = "Pénitence" }
     local getName = C_Spell.GetSpellName
     C_Spell.GetSpellName = function(id) return names[id] or getName(id) end
     Z.class = "PRIEST" Z.buffGeneration = (Z.buffGeneration or 0) + 1
@@ -13283,8 +13283,8 @@ step("36 c, lot 9 ter : Priere de guerison sous ses numeros d'aura, Penitence ra
     Z.CheckHots("party1", { removedAuraInstanceIDs = { 91 } })
     assert(Z.MyHots("party1") == nil, "gardee apres son depart")
     rawset(_G, "UnitIsVisible", nil)
-    -- cible illisible : retrouvée sur le joueur où son aura (autre numéro) vient d'arriver
-    NOW = NOW + 40 auras.party1 = { aura(41635, 92) }
+    -- cible illisible : retrouvée sur le joueur où son aura (rang 2, autre numéro) vient d'arriver
+    NOW = NOW + 40 auras.party1 = { aura(1240848, 92) }
     FireEvent("UNIT_SPELLCAST_SENT", "player", "Gnoll enragé", "p2", 401859)
     FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "p2", 401859)
     assert(on("party1", 401859) and on("party1", 401859).total == 800, "Priere introuvable sous son numero d'aura")
