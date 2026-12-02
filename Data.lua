@@ -284,13 +284,16 @@ Z.classPower = { WARRIOR = { 1, "RAGE" }, ROGUE = { 3, "ENERGY" }, HUNTER = { 2,
 --   lignes « Groupe N » seulement (sans composant : la version simple, sinon rien ne pourrait être lancé).
 --   pve = false, pvp = false : décoché au départ dans « Mes buffs » (options), en JcE ou en JcJ. Aucun buff ne
 --                        l'est aujourd'hui : tous sont actifs au départ (demande de l'auteur, 22 novembre 2026)
+--   raid = true         la version de groupe touche tout le raid sur Forever (infobulle du jeu : « tous les membres du
+--                        groupe et du raid »), pas seulement le groupe de 5 de la cible : une seule ligne « Tout le
+--                        raid » (C58). Sans lui, une ligne « Groupe N » par sous-groupe, comme sur Classic.
 -- Le premier numéro de la ligne la désigne dans le réglage « buffWatch ». Numéros vérifiés hors jeu (addons
 -- portés sur Forever) ; un sort que je ne connais pas est ignoré (Z.Knows).
 Z.raidBuffs = {
 	PRIEST = {
-		{ 1243, 21562 },                -- Mot de pouvoir : Robustesse, Prière de robustesse
-		{ 14752, 27681, mana = true },  -- Esprit divin, Prière d'Esprit
-		{ 976, 27683 },                 -- Protection contre l'Ombre, Prière de protection contre l'Ombre
+		{ 1243, 21562, raid = true },   -- Mot de pouvoir : Robustesse, Prière de robustesse
+		{ 14752, 27681, mana = true, raid = true }, -- Esprit divin, Prière d'Esprit
+		{ 976, 27683, raid = true },    -- Protection contre l'Ombre, Prière de protection contre l'Ombre
 		{ 588, self = true },           -- Feu intérieur
 		{ 2652, self = true, racial = true },  -- Toucher de faiblesse (sort de race)
 		{ 18137, self = true, racial = true }, -- Garde de l'ombre (sort de race)
@@ -308,10 +311,10 @@ Z.raidBuffs = {
 		{ weapon = { 8024, 8017, 8232, 8033 }, self = true }, -- Arme Langue de feu, Croque-roc, Furie-des-vents, Arme de givre
 	},
 	DRUID  = {
-		{ 1126, 21849 },                -- Marque du fauve, Don du fauve
+		{ 1126, 21849, raid = true },   -- Marque du fauve, Don du fauve
 		{ 16864, self = true },         -- Augure de clarté (ignoré s'il est passif sur ce client)
 	},
-	MAGE   = { { 1459, 23028, mana = true } },  -- Intelligence des arcanes, Illumination des arcanes
+	MAGE   = { { 1459, 23028, mana = true, raid = true } }, -- Intelligence des arcanes, Illumination des arcanes
 }
 
 -- Buffs à poser sur une seule personne, hors combat : le panneau des buffs manquants les propose pour le
@@ -447,7 +450,7 @@ end
 function Z.BuffCheck(entry)
 	local ids = Z.BuffIds(entry)
 	local check = { id = ids[1], ids = ids, names = {}, self = entry.self, mana = entry.mana, pve = entry.pve,
-		pvp = entry.pvp }
+		pvp = entry.pvp, raid = entry.raid }
 	for _, id in ipairs(ids) do
 		local name = Z.SpellName(id)
 		if name then check.names[name] = true end
