@@ -8,6 +8,17 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.64.0", date = "2026-12-03",
+		added = {
+			"Thème de Noël pour les fenêtres : neige qui tombe, guirlande de runes. (Options › Général et aide)",
+		},
+		improved = {
+			"Thème des fenêtres choisi dans une liste déroulante. (Options › Général et aide)",
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.63.2", date = "2026-12-02",
 		added = {
 		},

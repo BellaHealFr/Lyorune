@@ -1532,4 +1532,6 @@ Z.translations.enUS = {
 	["Mode test : le faux groupe s'affiche de nouveau (bloqué en 1.63.0)."] = "Test mode: the fake group shows again (broken in 1.63.0).",
 	["Mode test : chaque tank et chaque soigneur a une classe qui tient ce rôle."] = "Test mode: every tank and every healer has a class that can fill that role.",
 	["Buffs de groupe en raid : une seule ligne « Tout le raid », même avec vos groupes à buffer."] = "Group buffs in a raid: a single \"Whole raid\" line, even with your buff groups set.",
+	["Thème de Noël pour les fenêtres : neige qui tombe, guirlande de runes. (Options › Général et aide)"] = "Christmas theme for the windows: falling snow, a garland of runes. (Options › General and help)",
+	["Thème des fenêtres choisi dans une liste déroulante. (Options › Général et aide)"] = "Window theme picked from a drop-down list. (Options › General and help)",
 }
