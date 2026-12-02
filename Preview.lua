@@ -676,6 +676,7 @@ local function Fill(cell, index, sample)
 	end
 	-- Âme affaiblie (prêtre) : assombrie au bout de mes soins, sur la case témoin et un joueur sur quatre
 	local lockout = state and state.lockout
+	local tail = shown -- dernière place prise dans la rangée
 	if Z.ShowsLockouts() and not dead and (sample or lockout or (not state and index % 4 == 1)) then
 		local lasts = LOCKOUT_TIME[Z.class] or 15
 		local id = next(Z.lockoutIds)
@@ -686,7 +687,9 @@ local function Fill(cell, index, sample)
 			bar:SetMinMaxValues(0, 1)
 			bar:SetValue(lockout and math.max(0, lockout + lasts - now) / lasts or 0.6)
 			bar:Show()
+			tail = shown + 1
 		elseif texture then
+			tail = shown + 1
 			local icon = Z.HotIcon(cell, shown + 1)
 			Tip(icon, id, true)
 			icon.texture:SetTexture(texture)
@@ -700,6 +703,31 @@ local function Fill(cell, index, sample)
 			end
 			icon.count:SetText("")
 			icon:Show()
+		end
+	end
+	-- Soins sur la durée des autres soigneurs : au bout de la rangée, bordés de gris, sur la case témoin (toutes leurs
+	-- places) et un joueur sur cinq (une place)
+	local otherCount = Z.OtherHotCount()
+	if otherCount > 0 and not dead and (sample or index % 5 == 2) then
+		for n = 1, sample and otherCount or 1 do
+			tail = tail + 1
+			local id = Z.otherHots[(n + index) % 2 + 1]
+			if db.hotStyle == "BARS" then
+				local bar = Z.HotBar(cell, tail)
+				bar:SetStatusBarColor(Z.OTHER_HOT_BAR[1], Z.OTHER_HOT_BAR[2], Z.OTHER_HOT_BAR[3])
+				bar:SetMinMaxValues(0, 1)
+				bar:SetValue(0.7)
+				bar:Show()
+			else
+				local icon = Z.HotIcon(cell, tail, Z.OTHER_HOT_EDGE)
+				Tip(icon, id)
+				icon.texture:SetTexture(C_Spell.GetSpellTexture(id))
+				icon.texture:SetDesaturated(false)
+				icon.texture:SetVertexColor(1, 1, 1)
+				icon.cooldown:Clear()
+				icon.count:SetText("")
+				icon:Show()
+			end
 		end
 	end
 	-- Boisson sur le soigneur à court de mana (comme en vrai : sur les soigneurs seulement ; jamais moi)

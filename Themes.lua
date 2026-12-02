@@ -198,15 +198,27 @@ function Z.ShowsLockouts()
 	return (db.showHots and db.showLockouts and Z.lockoutIds ~= nil and next(Z.lockoutIds) ~= nil) or false
 end
 
--- Mes soins montrés dans la rangée : l'affaiblissement qui bloque un de mes sorts prend la dernière place (la
--- rangée garde sa taille, décidée pour chaque forme), sauf si un seul soin est réglé : il s'ajoute alors après lui
-function Z.HotCount()
-	return math.max(1, Z.db.hotCount - (Z.ShowsLockouts() and Z.LOCKOUT_COUNT or 0))
+-- Soins sur la durée des autres soigneurs (Z.otherHots, Data.lua) : places au bout de la rangée de mes soins
+function Z.OtherHotCount()
+	local db = Z.db
+	return (db.showHots and db.otherHots and Z.otherHotIds ~= nil and next(Z.otherHotIds) ~= nil) and db.otherHotCount or 0
 end
 
--- Places de la rangée de mes soins : mes soins, puis celle de l'affaiblissement qui bloque un de mes sorts
+-- Places prises au bout de la rangée : l'affaiblissement qui bloque un de mes sorts, puis les soins des autres
+local function TailCount()
+	return (Z.ShowsLockouts() and Z.LOCKOUT_COUNT or 0) + Z.OtherHotCount()
+end
+
+-- Mes soins montrés dans la rangée : les places du bout sont prises sur les miens (la rangée garde sa taille,
+-- décidée pour chaque forme), mais il m'en reste toujours une : elles s'ajoutent alors après elle
+function Z.HotCount()
+	return math.max(1, Z.db.hotCount - TailCount())
+end
+
+-- Places de la rangée de mes soins : mes soins, l'affaiblissement qui bloque un de mes sorts, les soins des autres
 function Z.HotSlots()
-	return Z.HotCount() + (Z.ShowsLockouts() and Z.LOCKOUT_COUNT or 0)
+	local tail = TailCount()
+	return math.max(1, Z.db.hotCount - tail) + tail
 end
 
 -- Une rangée de n icônes de taille « size », qui doit tenir dans « line » pixels de large : elle passe à la

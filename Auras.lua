@@ -370,9 +370,12 @@ local function RowIcon(b, list, index, row, dx, dy)
 	return icon
 end
 
-function Z.HotIcon(b, index)
+-- edge : liseré (Z.OTHER_HOT_EDGE, gris, pour le soin d'un autre soigneur), noir sinon (la place a pu le porter)
+function Z.HotIcon(b, index, edge)
 	local dx, dy = Z.Offset("hots")
-	return RowIcon(b, b.hots, index, (b.rows or Z.AuraRows()).hots, dx, dy)
+	local icon = RowIcon(b, b.hots, index, (b.rows or Z.AuraRows()).hots, dx, dy)
+	if edge then icon.border:SetColor(edge[1], edge[2], edge[3], 1) else icon.border:SetColor(0, 0, 0, 1) end
+	return icon
 end
 
 function Z.HotBar(b, index)
@@ -703,6 +706,13 @@ end
 local function IsLockout(aura)
 	local id = aura.spellId
 	return not issecret(id) and Z.lockoutIds ~= nil and Z.lockoutIds[id] == true
+end
+
+-- Un soin sur la durée d'un autre soigneur (Z.otherHots) ? Par son nom, lisible hors combat seulement : dans le doute,
+-- rien (le filtre « pas les miens » laisse passer tous les autres buffs)
+local function IsOtherHot(aura)
+	local name = aura.name
+	return not issecret(name) and Z.otherHotNames ~= nil and Z.otherHotNames[name] == true
 end
 
 -- La boisson d'un soigneur (Z.drinkIds, Data.lua) ? Lisible hors combat seulement
@@ -1173,24 +1183,39 @@ local function UpdateWithReading(b)
 	-- Âme affaiblie (posée par n'importe qui) : au bout de mes soins, assombrie
 	local harmful = not enemy and Auras(unit, "HARMFUL", 8)
 	if harmful then Z.NoteSeenDebuffs(harmful) end -- vus sur le groupe : proposés dans « Toujours montrés »
-	local lockouts = not enemy and harmful and Z.ShowsLockouts()
-	if lockouts then
+	-- au bout de la rangée, au plus « most » auras de « list » qui passent « test » : barre de couleur « barColor »,
+	-- ou icône (« dress » la finit)
+	local function Tail(list, most, test, barColor, dress)
 		local placed = 0
-		for i = 1, #harmful do
-			if placed >= Z.LOCKOUT_COUNT then break end
-			if IsLockout(harmful[i]) then
+		for i = 1, #list do
+			if placed >= most then break end
+			if test(list[i]) then
 				shown, placed = shown + 1, placed + 1
 				if bars then
 					local bar = Z.HotBar(b, shown)
-					bar:SetStatusBarColor(Z.LOCKOUT_BAR[1], Z.LOCKOUT_BAR[2], Z.LOCKOUT_BAR[3])
-					ShowBar(bar, unit, harmful[i])
+					bar:SetStatusBarColor(barColor[1], barColor[2], barColor[3])
+					ShowBar(bar, unit, list[i])
 				else
-					local icon = Z.HotIcon(b, shown)
-					ShowAura(icon, unit, harmful[i], false, db.lockoutCountdown)
-					Z.DarkenIcon(icon)
+					dress(list[i])
 				end
 			end
 		end
+	end
+	local lockouts = not enemy and harmful and Z.ShowsLockouts()
+	if lockouts then
+		Tail(harmful, Z.LOCKOUT_COUNT, IsLockout, Z.LOCKOUT_BAR, function(aura)
+			local icon = Z.HotIcon(b, shown)
+			ShowAura(icon, unit, aura, false, db.lockoutCountdown)
+			Z.DarkenIcon(icon)
+		end)
+	end
+	-- Soins sur la durée des autres soigneurs : au bout de la rangée, bordure grise
+	local otherCount = not enemy and Z.OtherHotCount() or 0
+	local others = otherCount > 0 and Auras(unit, Z.OTHER_HOTS, 40) -- en raid, bien des buffs avant le leur
+	if others then
+		Tail(others, otherCount, IsOtherHot, Z.OTHER_HOT_BAR, function(aura)
+			ShowAura(Z.HotIcon(b, shown, Z.OTHER_HOT_EDGE), unit, aura, false)
+		end)
 	end
 	if b.corners then
 		for point, square in pairs(b.corners) do

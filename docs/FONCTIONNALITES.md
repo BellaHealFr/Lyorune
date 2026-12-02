@@ -84,7 +84,8 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 
 - Soins sur la durée et affaiblissements (dessinés par le jeu : visibles en plein combat, tous les rangs de vos
   sorts ; vos sorts externes comme Infusion de puissance et Innervation ; Âme affaiblie et Longanimité en gris au bout
-  de vos soins, avec leurs secondes).
+  de vos soins, avec leurs secondes ; au choix, les soins sur la durée des autres soigneurs, bordés de gris, après les
+  vôtres).
 - Auras privées des boss.
 - Gros défensifs des joueurs (Mur protecteur, Bouclier divin, Écorce...).
 - Joueurs étourdis, apeurés ou métamorphosés.

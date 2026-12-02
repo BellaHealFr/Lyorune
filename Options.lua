@@ -2949,6 +2949,8 @@ local function Chapters()
 				{ "check", "hotCharges", "Nombre de charges", "Petit chiffre en bas de l'icône quand votre soin a plusieurs charges.", fine = true, dep = { "showHots", true } },
 				{ "check", "showLockouts", "Sort que je ne peux pas relancer", "Prêtre : Âme affaiblie, après un Mot de pouvoir : Bouclier (le vôtre ou celui d'un autre prêtre), pas de nouveau bouclier tant qu'elle est là. Paladin : Longanimité, après Bouclier divin, Protection divine ou Bénédiction de protection, aucun des trois tant qu'elle est là. Son icône assombrie prend la dernière place de la rangée de vos soins.", desc = "Âme affaiblie (prêtre), Longanimité (paladin), assombries après vos soins.", dep = { "showHots", true } },
 				{ "check", "lockoutCountdown", "Ses secondes restantes", "Sur l'icône assombrie : les secondes avant de pouvoir relancer votre sort sur ce joueur, écrites par le jeu, même en combat.", fine = true, dep = { "showLockouts", true } },
+				{ "check", "otherHots", "Soins des autres soigneurs", "Rénovation, Récupération, Rétablissement, Croissance sauvage, Remous et Prière de guérison posés par un autre soigneur, même en combat : leur icône bordée de gris prend les dernières places de la rangée de vos soins, après les vôtres.", desc = "Leurs soins sur la durée, bordés de gris, après les vôtres.", dep = { "showHots", true } },
+				{ "step", "otherHotCount", "Places pour leurs soins", fine = true, dep = { "otherHots", true } },
 			} },
 			{ "Coins de la case", {
 				{ "note", "Un de vos sorts par coin : un carré de couleur qui se vide avec le temps. Le sort quitte alors la rangée d'icônes. Chaque classe garde ses propres coins ; la liste propose les sorts de votre classe et ceux de « Mes sorts à suivre », plus bas.", 46 },
