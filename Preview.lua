@@ -24,6 +24,16 @@ local CLASS_OF = { [7] = "PALADIN" }
 local PET_CLASSES = { HUNTER = true, WARLOCK = true }
 
 -- Le faux joueur index tient-il le rôle de tank (le premier de chaque groupe de cinq) ?
+-- Icône claire de la rangée des soins, sans cercle ni nombre (la place a pu porter l'Âme affaiblie, assombrie)
+local function PlainIcon(icon, texture)
+	icon.texture:SetTexture(texture)
+	icon.texture:SetDesaturated(false)
+	icon.texture:SetVertexColor(1, 1, 1)
+	icon.cooldown:Clear()
+	icon.count:SetText("")
+	icon:Show()
+end
+
 local function IsTank(index)
 	return index ~= nil and (index - 1) % 5 == 0
 end
@@ -60,6 +70,7 @@ local ENDING = 3     -- les 3 dernières secondes d'un soin sur la durée : segm
 local CORNER_TIME = 30 -- durée d'un coin quand mon sort n'en dit rien (Z.hotSpells), en secondes
 -- Âme affaiblie (prêtre) après mon bouclier, Longanimité (paladin) : leur durée dans le jeu
 local LOCKOUT_TIME = { PRIEST = 15, PALADIN = 60 }
+local OTHER_HOT_TIME = 15 -- soin sur la durée d'un autre soigneur (Rénovation, Récupération)
 -- Résurrection et invocation : le jeu laisse 60 secondes pour accepter une résurrection et 120 pour une invocation ;
 -- le faux joueur accepte au bout de quelques secondes. La coche verte du relevé reste 3 secondes, comme en vrai.
 local RES_WAIT, SUMMON_WAIT, ARRIVED = 60, 120, 3
@@ -214,6 +225,7 @@ local function NewLive()
 			end
 		end
 		s.lockout = (alive and i % 5 == 2) and now - i % 10 or nil
+		s.otherHot = (alive and i % 4 == 3) and now - i % 8 or nil -- posé par un autre soigneur
 		s.threat = (alive and (i - 1) % 5 == 0) and 3 or nil -- les tanks tiennent les monstres
 		s.debuffs = s.debuff and (i % 3 + 1) or nil
 		if i ~= 2 and (i - 1) % 5 == 1 and not CLASS_POWER[ClassOf(i)] then -- les autres soigneurs (à mana)
@@ -374,6 +386,13 @@ local function Live(s, index)
 		if now >= s.lockout + (LOCKOUT_TIME[Z.class] or 15) then s.lockout, changed = nil, true
 		elseif bars and Z.ShowsLockouts() then changed = true end
 	end
+	-- soin d'un autre soigneur : il s'écoule, puis un autre soigneur en repose un de temps en temps
+	if s.otherHot then
+		if now >= s.otherHot + OTHER_HOT_TIME then s.otherHot, changed = nil, true
+		elseif bars and Z.OtherHotCount() > 0 then changed = true end
+	elseif math.random() < 0.02 then
+		s.otherHot, changed = now, true
+	end
 	-- un de mes buffs finit (rarement) : de nouveau à reposer. Jamais sur ma case (mes vrais buffs).
 	local lost
 	if index ~= 2 and math.random() < 0.006 then
@@ -465,6 +484,8 @@ local function Fill(cell, index, sample)
 			cell.text:SetText(health < 100 and ("-" .. Points(100 - health)) or "")
 		elseif db.text == "PERCENT" then
 			cell.text:SetText(math.floor(health + 0.5) .. "%")
+		elseif db.text == "CURRENT" then
+			cell.text:SetText(Points(health) .. Z.TotalSep(cell) .. Points(100))
 		else
 			cell.text:SetText("")
 		end
@@ -648,18 +669,12 @@ local function Fill(cell, index, sample)
 			else
 				local icon = Z.HotIcon(cell, shown)
 				Tip(icon, id)
-				icon.texture:SetTexture(C_Spell.GetSpellTexture(id))
-				icon.texture:SetDesaturated(false) -- la place a pu porter l'Âme affaiblie, assombrie
-				icon.texture:SetVertexColor(1, 1, 1)
+				PlainIcon(icon, C_Spell.GetSpellTexture(id))
 				if hot then -- cercle et décompte dessinés par le jeu, selon les mêmes réglages que les vraies icônes
 					icon.cooldown:SetCooldown(hot.start, hot.duration)
 					icon.cooldown:SetDrawSwipe(db.hotSwipe)
 					Z.SetCountdown(icon, db.hotCountdown) -- (police à la taille de l'icône, comme en vrai)
-				else
-					icon.cooldown:Clear()
 				end
-				icon.count:SetText("")
-				icon:Show()
 			end
 		end
 		if state then -- mode test : chaque soin posé à sa place de la liste de mes sorts suivis, il s'écoule puis s'efface
@@ -674,6 +689,7 @@ local function Fill(cell, index, sample)
 	end
 	-- Âme affaiblie (prêtre) : assombrie au bout de mes soins, sur la case témoin et un joueur sur quatre
 	local lockout = state and state.lockout
+	local tail = shown -- dernière place prise dans la rangée
 	if Z.ShowsLockouts() and not dead and (sample or lockout or (not state and index % 4 == 1)) then
 		local lasts = LOCKOUT_TIME[Z.class] or 15
 		local id = next(Z.lockoutIds)
@@ -684,20 +700,44 @@ local function Fill(cell, index, sample)
 			bar:SetMinMaxValues(0, 1)
 			bar:SetValue(lockout and math.max(0, lockout + lasts - now) / lasts or 0.6)
 			bar:Show()
+			tail = shown + 1
 		elseif texture then
+			tail = shown + 1
 			local icon = Z.HotIcon(cell, shown + 1)
 			Tip(icon, id, true)
-			icon.texture:SetTexture(texture)
+			PlainIcon(icon, texture)
 			Z.DarkenIcon(icon)
 			if lockout then
 				icon.cooldown:SetCooldown(lockout, lasts)
 				icon.cooldown:SetDrawSwipe(db.hotSwipe)
 				Z.SetCountdown(icon, db.hotCountdown)
-			else
-				icon.cooldown:Clear()
 			end
-			icon.count:SetText("")
-			icon:Show()
+		end
+	end
+	-- Soins sur la durée des autres soigneurs : au bout de la rangée, bordés de gris, sur la case témoin (toutes leurs
+	-- places) et un joueur sur cinq (une place) ; mode test vivant : posés par un autre soigneur, ils s'écoulent
+	local otherCount = Z.OtherHotCount()
+	local otherHot = state and state.otherHot
+	if otherCount > 0 and not dead and (sample or otherHot or (not state and index % 5 == 2)) then
+		for n = 1, sample and otherCount or 1 do
+			tail = tail + 1
+			local id = Z.otherHots[(n + index) % 2 + 1]
+			if db.hotStyle == "BARS" then
+				local bar = Z.HotBar(cell, tail)
+				bar:SetStatusBarColor(Z.OTHER_HOT_BAR[1], Z.OTHER_HOT_BAR[2], Z.OTHER_HOT_BAR[3])
+				bar:SetMinMaxValues(0, 1)
+				bar:SetValue(otherHot and math.max(0, otherHot + OTHER_HOT_TIME - now) / OTHER_HOT_TIME or 0.7)
+				bar:Show()
+			else
+				local icon = Z.HotIcon(cell, tail, Z.OTHER_HOT_EDGE)
+				Tip(icon, id)
+				PlainIcon(icon, C_Spell.GetSpellTexture(id))
+				if otherHot then
+					icon.cooldown:SetCooldown(otherHot, OTHER_HOT_TIME)
+					icon.cooldown:SetDrawSwipe(db.hotSwipe)
+					Z.SetCountdown(icon, db.hotCountdown)
+				end
+			end
 		end
 	end
 	-- Boisson sur le soigneur à court de mana (comme en vrai : sur les soigneurs seulement ; jamais moi)

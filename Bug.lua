@@ -322,6 +322,16 @@ local function DescribeHeals(Add, moment)
 	if UnitExists("target") then DescribeIncoming(Add, "target") end
 	local ok, err = pcall(DescribeAuras, Add) -- une aura inattendue n'empêche pas de décrire l'incantation
 	if not ok then Add("mes auras : erreur (" .. tostring(err) .. ")") end
+	-- Soins des autres soigneurs (étape 46) : le jeu accepte-t-il le filtre « pas les miens », et que garde-t-il ?
+	local unit = UnitExists("target") and "target" or "player"
+	Check(Add, "filtre " .. Z.OTHER_HOTS .. " sur " .. unit .. " (valide, auras)", function()
+		local valid = AuraUtil and AuraUtil.IsValidFilterString and AuraUtil.IsValidFilterString(Z.OTHER_HOTS)
+		local list = C_UnitAuras.GetUnitAuras(unit, Z.OTHER_HOTS, 8)
+		if type(list) ~= "table" or Z.IsSecret(list) then return valid, type(list) end
+		local names = {}
+		for _, aura in ipairs(list) do names[#names + 1] = Z.IsSecret(aura.name) and "?" or tostring(aura.name) end
+		return valid, #list .. " : " .. table.concat(names, ", ")
+	end)
 	DescribeCast(Add)
 	Add("C_DurationUtil.CreateDuration : " .. (C_DurationUtil and C_DurationUtil.CreateDuration and "oui" or "absente"))
 	Check(Add, "durée fabriquée de 10 s (SetTimeFromStart, reste)", function()

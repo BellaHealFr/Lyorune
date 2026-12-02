@@ -160,6 +160,12 @@ local function Wanted()
 		end
 	end
 	for id in pairs(inCorner) do hots[id] = nil end -- un sort placé dans un coin n'est plus dans la rangée
+	-- Soins sur la durée des autres soigneurs (filtre « pas les miens » : jamais deux fois avec les miens)
+	local others = {}
+	if Z.OtherHotCount() > 0 then
+		for id in pairs(Z.otherHotIds) do others[id] = true end
+		for name in pairs(Z.otherHotNames) do AddIds(others, name) end
+	end
 	-- Gros défensifs : montrés à part pour tout lanceur, ils quittent la rangée de mes soins (jamais deux fois)
 	local defensives = {}
 	if db.showDefensives then
@@ -200,7 +206,7 @@ local function Wanted()
 	-- Rangée des affaiblissements : ma liste a son propre groupe en tête, les autres groupes l'écartent (aucun doublon)
 	for id in pairs(ignored) do rowIgnored[id] = true end
 	for id in pairs(listed) do rowIgnored[id] = true end
-	return hots, corners, ignored, important, defensives, lockouts, listed, rowIgnored, uniques
+	return hots, corners, ignored, important, defensives, lockouts, listed, rowIgnored, uniques, others
 end
 
 -- Passage sur toutes les cases (Z:Refresh, Z.RefreshAuraBoxes) : les numéros voulus ne dépendent pas de la case,
@@ -218,13 +224,14 @@ local function WantedOnce()
 	local current = Pass()
 	if not current then return Wanted() end
 	current.wanted = current.wanted or { Wanted() }
-	return unpack(current.wanted, 1, 9)
+	return unpack(current.wanted, 1, 10)
 end
 
 -- Un nom qui intéresse Lyorune (soins suivis, coins, listes) : son numéro vaut la peine d'être retenu
 local function Interesting(name)
 	local db = Z.db
-	if Z.trackedNames[name] or db.extraTracked[name] or db.ignoredNames[name] or db.importantNames[name] then
+	if Z.trackedNames[name] or db.extraTracked[name] or db.ignoredNames[name] or db.importantNames[name]
+		or (db.otherHots and Z.otherHotNames and Z.otherHotNames[name]) then
 		return true
 	end
 	for _, wanted in pairs(Z.MyCorners()) do
@@ -602,7 +609,7 @@ end
 -- Chaque entrée : conteneur, clé, filtre du jeu, filtres de candidats, nombre (groupes) ou place fixe.
 local function Plan(b)
 	local db = Z.db
-	local hots, corners, ignored, important, defensives, lockouts, listedIds, rowIgnored, uniques = WantedOnce()
+	local hots, corners, ignored, important, defensives, lockouts, listedIds, rowIgnored, uniques, others = WantedOnce()
 	-- Ce que le jeu ne laisse régler qu'à la création d'un bouton (il le protège ensuite) : place et taille de la
 	-- grande icône, taille des coins, largeur des barres, taille et coin de départ des rangées (Z.AuraRows),
 	-- réglages des icônes, leur infobulle (Hover). Un changement reconstruit les conteneurs (en combat : à la fin du combat).
@@ -638,6 +645,13 @@ local function Plan(b)
 	if lockCandidates then
 		Group("hots", "lockouts", "HARMFUL", lockCandidates, Z.LOCKOUT_COUNT, 2, "LyoruneAuraIcon", "lockout")
 		Group("bars", "lockbars", "HARMFUL", lockCandidates, Z.LOCKOUT_COUNT, 2, "LyoruneAuraBar", "lockbar")
+	end
+	-- Soins sur la durée des autres soigneurs : au bout de la rangée, après mes soins, bordure grise
+	local otherCount = Z.OtherHotCount()
+	if otherCount > 0 and not Empty(others) then
+		local candidates = { includeSpellIDs = others }
+		Group("hots", "otherHots", Z.OTHER_HOTS, candidates, otherCount, 3, "LyoruneAuraIcon", "otherHot")
+		Group("bars", "otherBars", Z.OTHER_HOTS, candidates, otherCount, 3, "LyoruneAuraBar", "otherBar")
 	end
 	-- Boisson : montrée seulement sur les soigneurs (Visibility), à côté de leur mana basse
 	if db.drinkHealers and Z.drinkIds and not Empty(Z.drinkIds) then
@@ -775,6 +789,8 @@ local function Dresser(b, entry)
 	end
 	if how == "bar" then return DressBar end
 	if how == "lockbar" then return function(button, index) DressBar(button, index, Z.LOCKOUT_BAR) end end
+	if how == "otherHot" then return function(button) DressIcon(button, false, entry.size, Z.OTHER_HOT_EDGE) end end
+	if how == "otherBar" then return function(button, index) DressBar(button, index, Z.OTHER_HOT_BAR) end end
 	if how == "corner" then return DressCorner(b, entry.key) end
 	if how == "dispel" then return DressDispel(b) end
 	if how == "dispelType" then return DressType(b) end
@@ -859,13 +875,15 @@ local function Place(b)
 		if Open(button) then StyleIcon(button, true, rows.hots.size) end
 	end
 	for key, row in pairs({ listedRow = rows.debuffs, dispellable = rows.debuffs, others = rows.debuffs, defensives = rows.defensives,
-		controls = rows.controls, lockouts = rows.hots }) do
+		controls = rows.controls, lockouts = rows.hots, otherHots = rows.hots }) do
 		for _, button in ipairs(b.boxButtons[key] or {}) do
 			if Open(button) then StyleIcon(button, false, row.size, Numbers(key)) end
 		end
 	end
-	for _, button in ipairs(b.boxButtons.bars or {}) do
-		if Open(button) then Call(button.Bar, "SetWidth", math.floor(Z.CellSize() * 0.45)) end
+	for _, key in ipairs({ "bars", "lockbars", "otherBars" }) do
+		for _, button in ipairs(b.boxButtons[key] or {}) do
+			if Open(button) then Call(button.Bar, "SetWidth", math.floor(Z.CellSize() * 0.45)) end
+		end
 	end
 end
 

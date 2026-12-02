@@ -189,7 +189,7 @@ step("combat avec valeurs secretes", function()
   AURAS["HELPFUL|PLAYER"] = { { name = MakeSecret(), icon = 1, auraInstanceID = 11, spellId = MakeSecret() } }
   AURAS["HARMFUL"] = { { name = MakeSecret(), icon = 3, auraInstanceID = 21, spellId = MakeSecret(), dispelName = MakeSecret(), isBossAura = MakeSecret() } }
   AURAS["HARMFUL|RAID"] = { AURAS["HARMFUL"][1] }
-  for _, mode in ipairs({ { "CLASS", "DEFICIT", "ICONS" }, { "HEALTH", "PERCENT", "BARS" }, { "HEALTH", "NONE", "ICONS" } }) do
+  for _, mode in ipairs({ { "CLASS", "DEFICIT", "ICONS" }, { "HEALTH", "PERCENT", "BARS" }, { "CLASS", "CURRENT", "BARS" }, { "HEALTH", "NONE", "ICONS" } }) do
     Z.db.color, Z.db.text, Z.db.hotStyle = mode[1], mode[2], mode[3]
     Z:Refresh()
     for _, e in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEAL_PREDICTION", "UNIT_AURA", "UNIT_FLAGS", "UNIT_THREAT_SITUATION_UPDATE",
@@ -3988,7 +3988,7 @@ step("refonte 1.26.0, lot 2 : fenetre a chapitres, defilement, recherche", funct
   for _, part in ipairs(page.parts) do
     if part.item and part.item[2] == "hotFade" then fade = part fold = part.fold end
   end
-  assert(fold and fold.count == 5 and not fold:IsOpen() and not fade.widget:IsShown(), "reglages fins replies")
+  assert(fold and fold.count == 6 and not fold:IsOpen() and not fade.widget:IsShown(), "reglages fins replies")
   local closed = page.used
   fold:Run("OnClick")
   assert(fold:IsOpen() and fade.widget:IsShown() and page.used > closed and Z.char.optionFolds["Mes soins.Mes soins sur la durée"], "reglages fins deplies")
@@ -7771,7 +7771,7 @@ step("etape 26 a : buffs complets (quatre classes, JcE et JcJ, toutes les absenc
       [27683] = "Prière de protection contre l'ombre", [588] = "Feu intérieur",
       [19740] = "Bénédiction de puissance", [19742] = "Bénédiction de sagesse", [20217] = "Bénédiction des rois",
       [25780] = "Fureur vertueuse", [408510] = "Bouclier d'eau", [324] = "Bouclier de foudre",
-      [8024] = "Arme Langue de feu", [8017] = "Arme Croque-roc" }
+      [8024] = "Arme Langue de feu", [8017] = "Arme Croque-roc", [8019] = "Arme Croque-roc" }
     C_Spell.GetSpellName = function(id) return extra[id] or old.name(id) end
     C_SpellBook.IsSpellKnown = function(id) return extra[id] ~= nil or old.known(id) end
     local me = Z.buttons[1]
@@ -7974,8 +7974,8 @@ step("etape 26 a : buffs complets (quatre classes, JcE et JcJ, toutes les absenc
     Update()
     assert(Ids(me) == "408510,8024" and Ids(other) == "", "chaman : " .. Ids(me) .. " / " .. Ids(other))
     assert(Spell(me, 408510) == "Bouclier d'eau" and Spell(me, 8024) == "Arme Langue de feu", "sorts du chaman")
-    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 8017)
-    assert(Z.char.lastChoice and Z.char.lastChoice[8024] == 8017, "enchantement lance non retenu")
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 8019) -- rang 3 : son propre numéro sur WoW Forever
+    assert(Z.char.lastChoice and Z.char.lastChoice[8024] == 8017, "enchantement lance (rang 3) non retenu")
     Update() assert(Spell(me, 8024) == "Arme Croque-roc", "dernier enchantement non propose")
     AURAS["HELPFUL"] = { { name = "Bouclier de foudre", icon = 9, auraInstanceID = 51 } }
     has, left = true, 1800000
@@ -13247,7 +13247,7 @@ step("36 c, lot 9 ter : Priere de guerison sous ses numeros d'aura, Penitence ra
     C_UnitAuras.GetUnitAuras = function(unit) return auras[unit] or {} end
     C_Spell.GetSpellDescription = function() return "" end
     local names = { [401859] = "Prière de guérison", [401863] = "Prière de guérison", [401877] = "Prière de guérison",
-      [41635] = "Prière de guérison", [402174] = "Pénitence", [402261] = "Pénitence" }
+      [1240826] = "Prière de guérison", [1240848] = "Prière de guérison", [402174] = "Pénitence", [402261] = "Pénitence" }
     local getName = C_Spell.GetSpellName
     C_Spell.GetSpellName = function(id) return names[id] or getName(id) end
     Z.class = "PRIEST" Z.buffGeneration = (Z.buffGeneration or 0) + 1
@@ -13283,8 +13283,8 @@ step("36 c, lot 9 ter : Priere de guerison sous ses numeros d'aura, Penitence ra
     Z.CheckHots("party1", { removedAuraInstanceIDs = { 91 } })
     assert(Z.MyHots("party1") == nil, "gardee apres son depart")
     rawset(_G, "UnitIsVisible", nil)
-    -- cible illisible : retrouvée sur le joueur où son aura (autre numéro) vient d'arriver
-    NOW = NOW + 40 auras.party1 = { aura(41635, 92) }
+    -- cible illisible : retrouvée sur le joueur où son aura (rang 2, autre numéro) vient d'arriver
+    NOW = NOW + 40 auras.party1 = { aura(1240848, 92) }
     FireEvent("UNIT_SPELLCAST_SENT", "player", "Gnoll enragé", "p2", 401859)
     FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "p2", 401859)
     assert(on("party1", 401859) and on("party1", 401859).total == 800, "Priere introuvable sous son numero d'aura")
@@ -15135,6 +15135,199 @@ step("C57 : pile sous le faux groupe en mode test, pas sur le Joueur 1", functio
     cell.GetLeft, cell.GetRight, cell.GetTop, cell.GetBottom, cell.GetEffectiveScale = nil, nil, nil, nil, nil
   end)
   if Z.previewActive then Z:TogglePreview() end
+  assert(ok, err)
+end)
+
+step("etape 46 : texte de vie Vie et total, ecrit par le jeu meme secret", function()
+  local before = { shape = Z.db.shape }
+  for _, key in ipairs(Z.shapeKeys) do before[key] = Z.db[key] end
+  local ok, err = pcall(function()
+    local found
+    for _, c in ipairs(Z.choices.text) do if c[1] == "CURRENT" then found = c[2] end end
+    assert(found == "Vie et total" and Z.translations.enUS[found], "choix Vie et total propose et traduit")
+    local b = Z.buttons[1]
+    b:SetAttribute("unit", "player") b.unit = "player"
+    Z.db.text = "CURRENT" Z:Refresh() Z.cellUpdates.health(b)
+    assert(b.text:GetText() == "800 / 1000", "hors combat : " .. tostring(b.text:GetText()))
+    rawset(_G, "HEALTH_MAX", 0) Z.cellUpdates.health(b)
+    assert(b.text:GetText() == "", "vie inconnue : pas de 0 / 0")
+    rawset(_G, "HEALTH_MAX", nil)
+    assert(Z.Digits() == 6, "place du texte elargie pour Vie et total")
+    SECRET = true COMBAT = true
+    Z.cellUpdates.health(b) -- vie et total secrets : aucune comparaison ni calcul, sinon erreur
+    assert(b.text:GetText() == "0 / 0", "en combat : texte ecrit par le jeu, " .. tostring(b.text:GetText()))
+    SECRET = false COMBAT = false
+    Z:TogglePreview(5)
+    local cell = Z:PreviewCells(5)[2]
+    assert(cell.text:GetText():find(" / "), "mode test : vie et total")
+    Z:TogglePreview()
+    -- Barre et Bandeau : sur deux lignes, le nom en haut jusqu'à mes soins, la vie en bas jusqu'aux affaiblissements ;
+    -- le nom garde au moins sa place de « Vie manquante »
+    for _, shape in ipairs({ "BAR", "BANNER" }) do
+      Z:ApplyShape(shape)
+      Z.db.text = "DEFICIT" Z:Refresh()
+      local short = Z.AuraRows().homes.name.w
+      Z.db.text = "CURRENT" Z:Refresh()
+      local rows = Z.AuraRows()
+      local W = Z.CellSize()
+      local name, text = rows.homes.name, rows.homes.text
+      assert(name.y > 0 and text.y < 0 and name.w >= short, shape .. " : nom ecrase, " .. name.w .. " contre " .. short)
+      local hotsLeft = W - 2 - rows.hots.width
+      assert(name.x + name.w + 2 <= hotsLeft, shape .. " : nom sur mes soins")
+      assert(rows.textEdge <= W - 2 - rows.debuffs.width, shape .. " : vie sur les affaiblissements")
+      assert(rows.defensives.x < 0 and W + rows.defensives.x <= W - 2 - math.max(rows.hots.width, rows.debuffs.width),
+        shape .. " : defensifs sur les rangees")
+      assert(not b.tightText, shape .. " : vie serree sans raison")
+    end
+    -- Carré : la vie et le total sans espaces, pour tenir dans la case
+    Z:ApplyShape("SQUARE") Z.cellUpdates.health(b)
+    assert(b.tightText and b.text:GetText() == "800/1000", "carre : " .. tostring(b.text:GetText()))
+  end)
+  SECRET = false COMBAT = false
+  if Z.previewActive then Z:TogglePreview() end
+  rawset(_G, "HEALTH_MAX", nil)
+  for key, value in pairs(before) do Z.db[key] = value end
+  Z.shapeUndo = nil
+  Z.db.text = "DEFICIT" Z:Refresh()
+  assert(ok and Z.Digits() == Z.DIGITS, err or "place du texte d'origine")
+end)
+
+step("etape 46 : soins sur la duree des autres soigneurs, au bout de la rangee de mes soins", function()
+  local oldCreate, oldName = CreateFrame, C_Spell.GetSpellName
+  local names = { [139] = "Rénovation", [774] = "Récupération", [8936] = "Rétablissement", [408120] = "Croissance sauvage",
+    [408521] = "Remous", [401859] = "Prière de guérison", [401863] = "Prière de guérison", [401877] = "Prière de guérison",
+    [1240848] = "Prière de guérison", [1240849] = "Prière de guérison", [425268] = "Rénovation", [409954] = "Remous" }
+  C_Spell.GetSpellName = function(id) return names[id] or oldName(id) end
+  local form = {}
+  for _, key in ipairs({ "otherHots", "otherHotCount", "showHots", "showLockouts", "hotCount", "hotStyle" }) do form[key] = Z.db[key] end
+  local made = {}
+  local ok, err = xpcall(function()
+    -- 1. Données, réglage éteint au départ, places prises au bout de la rangée
+    assert(Z.defaults.otherHots == false and Z.defaults.otherHotCount == 1 and Z.limits.otherHotCount[2] == 3, "reglages")
+    assert(Z.OTHER_HOTS == "HELPFUL|!PLAYER", "filtre : tous les buffs sauf les miens")
+    Z:BuildData()
+    for _, id in ipairs(Z.otherHots) do assert(Z.otherHotIds[id], "numero absent : " .. id) end
+    assert(Z.rankIds["Prière de guérison"][1240849] and Z.rankIds["Rénovation"][425268], "rangs de Forever absents")
+    assert(Z.otherHotNames["Remous"], "nom absent")
+    Z.db.showHots, Z.db.showLockouts, Z.db.hotCount, Z.db.hotStyle = true, false, 4, "ICONS"
+    Z.db.otherHots = false
+    assert(Z.OtherHotCount() == 0 and Z.HotCount() == 4, "interrupteur eteint : rien de pris")
+    Z.db.otherHots, Z.db.otherHotCount = true, 2
+    assert(Z.OtherHotCount() == 2 and Z.HotCount() == 2 and Z.HotSlots() == 4, "deux dernieres places")
+    Z.db.hotCount = 1
+    assert(Z.HotCount() == 1 and Z.HotSlots() == 3, "un seul soin : les leurs apres lui")
+    Z.db.hotCount, Z.db.otherHotCount = 4, 1
+    Z.db.showHots = false assert(Z.OtherHotCount() == 0, "soins sur la duree coupes : rien")
+    Z.db.showHots = true
+    for _, text in ipairs({ "Soins des autres soigneurs", "Places pour leurs soins", "Leurs soins sur la durée, bordés de gris, après les vôtres." }) do
+      assert(Z.translations.enUS[text], "sans traduction : " .. text)
+    end
+
+    -- 2. Ancien affichage : mon soin, puis celui d'un autre, bordé de gris ; un autre buff n'est jamais montré
+    local b = Z.buttons[1]
+    b:SetAttribute("unit", "player") b.unit = "player"
+    AURAS = {}
+    local renew = { name = "Rénovation", icon = 11, auraInstanceID = 91, spellId = 139 }
+    AURAS["HELPFUL|PLAYER"] = { renew }
+    AURAS[Z.OTHER_HOTS] = { { name = "Robustesse", icon = 30, auraInstanceID = 92, spellId = 1243 },
+      { name = "Récupération", icon = 31, auraInstanceID = 93, spellId = 774 } }
+    Z:Refresh() Z.UpdateAurasNow(b)
+    assert(b.hots[1]:IsShown() and b.hots[1].texture._tex == 11, "mon soin d'abord")
+    assert(b.hots[2] and b.hots[2]:IsShown() and b.hots[2].texture._tex == 31, "soin de l'autre apres le mien")
+    assert(b.hots[2].border.color[1] == Z.OTHER_HOT_EDGE[1], "bordure grise absente (ancien affichage)")
+    assert(not (b.hots[3] and b.hots[3]:IsShown()), "autre buff montre, ou place en trop")
+    -- place réutilisée ensuite pour un de mes soins : bordure noire
+    AURAS[Z.OTHER_HOTS] = nil
+    AURAS["HELPFUL|PLAYER"] = { renew, { name = "Rénovation", icon = 12, auraInstanceID = 94, spellId = 139 } }
+    Z.UpdateAurasNow(b)
+    assert(b.hots[2]:IsShown() and b.hots[2].texture._tex == 12 and b.hots[2].border.color[1] == 0, "mon second soin")
+    AURAS = {}
+
+    -- 3. Conteneurs du jeu : groupe « pas les miens », au bout de la rangée, numéros de tous les sorts suivis
+    CreateFrame = function(kind, name, parent, template)
+      local f = oldCreate(kind, name, parent, template)
+      if kind ~= "AuraContainer" then return f end
+      f.groups = {}
+      function f:AddAuraGroup(key, filter, options)
+        local button = oldCreate("Button", nil, self)
+        button.Edge = { SetColorTexture = function(_, r) button.edge = r end }
+        button.Icon = oldCreate("Frame", nil, button):CreateTexture()
+        self.groups[key] = { filter = filter, max = options.maxFrameCount, candidates = options.candidateFilters,
+          index = options.layout.layoutIndex, button = button }
+        options.initializeFrame(button)
+      end
+      function f:AddAuraSlot(_, _, options)
+        local button = oldCreate("Button", nil, self)
+        options.initializeFrame(button)
+        return button
+      end
+      function f:SetEnabled(on) self.enabled = on end
+      function f:SetUnit(unit) self.unit = unit end
+      function f:UpdateAllAuras() end
+      function f:SetFlowLayoutMaximumLineSize(size) self.maxLine = size end
+      function f:SetFlowLayoutAnchorPoint(point) self.flowPoint = point end
+      return f
+    end
+    AuraContainerSortMethod = { Default = 0 }
+    AnchorUtil = { FlowDirection = { Right = 1, Left = 2, Up = 3, Down = 4 }, FlowLayoutAxis = { Horizontal = 1, Vertical = 2 } }
+    Enum.CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 1 }
+    local c = CreateFrame("Button", "LyoruneHeaderUnitButton35", Z.header)
+    Z.header:InitButton(c:GetName())
+    made[#made + 1] = c
+    c:SetAttribute("unit", "player")
+    Z.db.otherHotCount = 2 Z:Refresh()
+    local group = c.boxes.hots.groups.otherHots
+    assert(group and group.filter == "HELPFUL|!PLAYER" and group.max == 2 and group.index == 3, "groupe des autres")
+    for id in pairs(names) do assert(group.candidates.includeSpellIDs[id], "numero absent du filtre : " .. id) end
+    assert(group.button.edge == Z.OTHER_HOT_EDGE[1], "bordure grise absente")
+    assert(c.boxes.hots.groups.hots.max == 2, "mes soins : deux places laissees")
+    assert(c.boxes.bars.groups.otherBars and c.boxes.bars.groups.otherBars.max == 2, "barres des autres absentes")
+    -- rang inconnu d'un autre soigneur, vu hors combat : appris (montré ensuite en combat) ; un autre buff, jamais
+    local seenBefore = Z.db.auraIds
+    Z.db.auraIds = {}
+    AURAS[Z.OTHER_HOTS] = { { name = "Rénovation", icon = 11, auraInstanceID = 95, spellId = 1289450 },
+      { name = "Robustesse", icon = 30, auraInstanceID = 96, spellId = 99991 } }
+    Z.UpdateAurasNow(c)
+    AURAS = {}
+    local learnt = Z.db.auraIds
+    Z.db.auraIds = seenBefore
+    assert(learnt["Rénovation"] and learnt["Rénovation"][1289450], "rang d'un autre soigneur pas appris")
+    assert(not (learnt["Robustesse"] and learnt["Robustesse"][99991]), "buff d'un autre appris a tort")
+    Z.db.otherHots = false Z:Refresh()
+    assert(not c.boxes.hots.groups.otherHots and c.boxes.hots.groups.hots.max == 4, "interrupteur : groupe garde")
+    Z.db.otherHots, Z.db.otherHotCount = true, 1 Z:Refresh()
+
+    -- 4. Case d'exemple du placement et case témoin : la dernière place bordée de gris
+    Z:OpenPlacement()
+    local w = Z:PlacementWindow()
+    assert(w.cell.hots[4] and w.cell.hots[4]:IsShown() and w.cell.hots[4].border.color[1] == Z.OTHER_HOT_EDGE[1]
+      and w.cell.hots[3].border.color[1] == 0, "case d'exemple : place des autres")
+    w:Hide()
+    local cell = Z.FakeCell(UIParent)
+    local _, _, shown = Z.DrawFakeCell(cell, 1, true)
+    assert(cell.hots[shown + 1] and cell.hots[shown + 1]:IsShown()
+      and cell.hots[shown + 1].border.color[1] == Z.OTHER_HOT_EDGE[1], "case temoin : soin d'un autre absent")
+
+    -- 5. Mode test vivant : posé par un autre soigneur sur quelques joueurs, bordé de gris, il s'écoule
+    Z:TogglePreview(5)
+    local live, found = Z:PreviewLive(), false
+    for i, preview in ipairs(Z:PreviewCells(5)) do
+      if live[i] and live[i].otherHot then
+        for _, icon in ipairs(preview.hots or {}) do
+          if icon:IsShown() and icon.border.color[1] == Z.OTHER_HOT_EDGE[1] then found = true end
+        end
+      end
+    end
+    Z:TogglePreview()
+    assert(found, "mode test vivant : aucun soin d'un autre soigneur")
+  end, debug.traceback)
+  CreateFrame, C_Spell.GetSpellName = oldCreate, oldName
+  AuraContainerSortMethod, AnchorUtil, Enum.CustomAuraButtonDispelTypeTextureStyle = nil, nil, nil
+  Z.boxWrap = nil
+  for _, c in ipairs(made) do pcall(c.SetAttribute, c, "unit", nil) end
+  for key, value in pairs(form) do Z.db[key] = value end
+  AURAS = {}
+  Z:BuildData() Z:Refresh() RunUpdates()
   assert(ok, err)
 end)
 
