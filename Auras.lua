@@ -945,13 +945,14 @@ local function EndFromMemory(b, unit, check, own, left, endHidden, now, margin)
 end
 
 -- Ce buff de ma liste concerne-t-il ce joueur ? (sur moi seulement, joueurs à mana, jamais un familier, en raid
--- seulement mes groupes à buffer : BuffAssign.lua)
+-- seulement mes groupes à buffer : BuffAssign.lua ; sauf un buff dont la version de groupe touche tout le raid, C58 :
+-- un seul sort sert tout le monde, le partage des groupes entre buffeurs n'a plus de sens)
 local function Concerns(check, unit, me)
 	-- un familier n'est jamais proposé (C28, demande de l'auteur) : la
 	-- version de groupe le couvre de toute façon
 	if unit:find("pet", 1, true) then return false end
 	if check.self and not me then return false end
-	if not me and not Z.BuffGroupOK(unit) then return false end
+	if not me and not check.raid and not Z.BuffGroupOK(unit) then return false end
 	if check.mana and not Z.UsesMana(unit) then return false end
 	return Z.BuffFollowed(check) -- version simple ou version de groupe cochée
 end

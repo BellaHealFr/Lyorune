@@ -15225,6 +15225,27 @@ step("etape 46 : texte de vie Vie et total, ecrit par le jeu meme secret", funct
   assert(ok and Z.Digits() == Z.DIGITS, err or "place du texte d'origine")
 end)
 
+step("C58 : mes groupes a buffer ne limitent pas un buff qui touche tout le raid", function()
+  local old = { raid = RAID, groups = Z.db.buffGroups, group = Z.UnitRaidGroup, class = Z.class }
+  local ok, err = pcall(function()
+    Z.class = "PRIEST" Z:BuildData()
+    RAID, Z.db.buffGroups = true, { [2] = false }
+    Z.UnitRaidGroup = function() return 2 end
+    local robust
+    for _, check in ipairs(Z.buffChecks) do if check.id == 1243 then robust = check end end
+    assert(robust and robust.raid, "Robustesse : sa version de groupe touche tout le raid")
+    assert(Z.BuffConcerns(robust, "raid7", false), "groupe 2 ecarte : Robustesse proposee quand meme (une priere sert tout le raid)")
+    -- un buff qui ne touche pas tout le raid reste limite a mes groupes
+    local local_only = setmetatable({ raid = false }, { __index = robust })
+    assert(not Z.BuffConcerns(local_only, "raid7", false), "buff sans raid : groupe 2 ecarte")
+    Z.db.buffGroups = {}
+    assert(Z.BuffConcerns(local_only, "raid7", false), "tous les groupes : propose")
+  end)
+  RAID, Z.db.buffGroups, Z.UnitRaidGroup, Z.class = old.raid, old.groups, old.group, old.class
+  Z:BuildData()
+  assert(ok, err)
+end)
+
 step("C59 : mode test et cases intacts quand la largeur du texte de vie est secrete", function()
   -- En jeu, la largeur d'un texte secret (vie d'un vrai joueur, écrite par le jeu) est secrète : la comparer
   -- arrêtait Z:Refresh, le mode test ne s'affichait plus (1.63.0)

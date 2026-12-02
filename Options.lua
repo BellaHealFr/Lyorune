@@ -1113,7 +1113,7 @@ local function BuffGroups(page, width)
 	box:SetScript("OnShow", box.Update)
 	box:Update()
 	Z.buffGroupsBox = box -- (pour les tests)
-	Register(page, L["Groupes de raid que je buffe"], box, L["En raid, les buffs manquants ne sont proposés que pour ces groupes. Tous au départ. Vos propres buffs restent toujours proposés."])
+	Register(page, L["Groupes de raid que je buffe"], box, L["En raid, les buffs manquants ne sont proposés que pour ces groupes, sauf ceux dont la version de groupe touche tout le raid (Prière de robustesse, Don du fauve...). Tous au départ. Vos propres buffs restent toujours proposés."])
 	return box
 end
 
