@@ -154,6 +154,7 @@ end
 --   desc = "Phrase"     une phrase visible sous le nom, quand le nom ne suffit pas (l'aide reste en infobulle)
 --   fine = true         réglage fin : replié sous « Réglages fins (n) »
 --   dep = { cle, v }    réglage qui n'a d'effet que si le réglage cle vaut v ("!v" : tout sauf v) : grisé sinon
+--   menu = true         « cycle » en liste déroulante (menu du jeu), pour une longue liste de choix
 -- Chaque ligne de réglage reçoit sa rune d'or (réglage changé) entre son nom et sa commande.
 ----------------------------------------------------------------------------------------------------
 local SETTING_KINDS = { check = true, seg = true, step = true, cycle = true } -- lignes qui portent un réglage
@@ -214,7 +215,7 @@ local function BuildItem(page, item, width)
 		Tip(widget, item[4])
 		Register(page, L[item[3]], widget, more).key = item[2]
 	elseif kind == "cycle" then
-		widget = UI.Cycle(page, L[item[3]], TranslatedChoices(item[4] or Z.choices[item[2]]), Option(item[2]))
+		widget = (item.menu and UI.Dropdown or UI.Cycle)(page, L[item[3]], TranslatedChoices(item[4] or Z.choices[item[2]]), Option(item[2]))
 		Tip(widget, item[5])
 		Register(page, L[item[3]], widget, more).key = item[2]
 	elseif kind == "button" then
@@ -3123,7 +3124,7 @@ local function Chapters()
 				{ "check", "minimapButton", "Bouton sur la mini-carte", "Clic gauche : options. Clic droit : mode test. Faites-le glisser pour le déplacer." },
 			} },
 			{ "Fenêtres de Lyorune", {
-				{ "seg", "windowTheme", "Thème des fenêtres", nil, "Options, visite guidée et petites fenêtres (pas les cases). Moderne : net, bleu givre et or. Classique : comme les fenêtres du jeu. MMORPG : pierre sombre, cadre doré et runes gravées. Noël : sapin, neige qui tombe et guirlande de runes, dans l'esprit du Voile d'hiver.", desc = "Options, visite guidée et petites fenêtres (pas les cases)." },
+				{ "cycle", "windowTheme", "Thème des fenêtres", nil, "Options, visite guidée et petites fenêtres (pas les cases). Moderne : net, bleu givre et or. Classique : comme les fenêtres du jeu. MMORPG : pierre sombre, cadre doré et runes gravées. Noël : sapin, neige qui tombe et guirlande de runes, dans l'esprit du Voile d'hiver.", desc = "Options, visite guidée et petites fenêtres (pas les cases).", menu = true },
 				{ "check", "magicEffects", "Effets magiques", "Lumière de soin, or et vert, qui traverse l'en-tête, animation du logo, particules de lumière, rune du chapitre ouvert qui s'allume, éclat sur la case témoin quand un réglage change. Jamais sur vos vraies cases de soin. Coupés par « Animations réduites ».", desc = "Lumière dans l'en-tête, animation du logo, étincelle quand un réglage change." },
 				{ "seg", "logoAnimation", "Animation du logo", nil, "Autour du logo de cette fenêtre, aux couleurs des classes de soin. Aurore : des lueurs qui dérivent lentement, un reflet, des étincelles de soin. Sceau : quatre gemmes, une lumière passe de l'une à l'autre. Souffle : une onde de soin lente, d'une couleur à l'autre. Demande « Effets magiques », coupée par « Animations réduites ».", desc = "Aurore, Sceau ou Souffle, aux couleurs des classes de soin." },
 				{ "check", "reduceMotion", "Animations réduites", "Seulement des fondus courts : runes fixes, logo immobile, rien ne bouge en boucle. La lueur au survol reste." },

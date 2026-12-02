@@ -1236,12 +1236,42 @@ function UI.Cycle(parent, label, choices, get, set)
 	return c
 end
 
+-- Liste déroulante : le bouton d'un UI.Cycle ouvre le menu du jeu, un choix à pastille par possibilité. Sans le
+-- menu du jeu, il reste un cycle (clic : suivant, clic droit : précédent). La petite flèche vers le bas dit « liste ».
+function UI.Dropdown(parent, label, choices, get, set)
+	local c = UI.Cycle(parent, label, choices, get, set)
+	local b = c.button
+	b.arrow = UI.Paint(b:CreateTexture(nil, "OVERLAY"), "accent")
+	b.arrow:SetTexture(GAME.arrow)
+	b.arrow:SetSize(10, 10)
+	b.arrow:SetPoint("RIGHT", -6, 0)
+	b.arrow:SetRotation(-math.pi / 2)
+	b.label:SetPoint("RIGHT", b.arrow, "LEFT", -2, 0)
+	local function choose(value)
+		if get() == value then return end
+		set(value)
+		c:Update()
+		UI.Confirm(c)
+	end
+	local function chosen(value) return get() == value end
+	local cycle = b:GetScript("OnClick")
+	b:SetScript("OnClick", function(self, mouseButton)
+		if not (MenuUtil and MenuUtil.CreateContextMenu) then return cycle(self, mouseButton) end
+		Click()
+		GameTooltip:Hide() -- l'aide du bouton ne cache pas le menu
+		MenuUtil.CreateContextMenu(self, function(_, root)
+			for _, choice in ipairs(choices) do root:CreateRadio(choice[2], chosen, choose, choice[1]) end
+		end)
+	end)
+	return c
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Briques de la fenêtre d'options à chapitres (1.26.0) : choix côte à côte, réglages fins repliables, rune des
 -- réglages changés, page qui défile, bouton de chapitre. Toutes suivent le thème des fenêtres.
 ----------------------------------------------------------------------------------------------------
 
--- Choix côte à côte, pour 2 à 4 possibilités (au-delà, UI.Cycle). choices = { { valeur, "libellé" }, ... }
+-- Choix côte à côte, pour 2 à 4 possibilités (au-delà, UI.Cycle ou UI.Dropdown). choices = { { valeur, "libellé" }, ... }
 function UI.Segmented(parent, label, choices, get, set)
 	local s = CreateFrame("Frame", nil, parent)
 	s:SetSize(250, 26)
