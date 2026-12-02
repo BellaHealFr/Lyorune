@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.63.2] - 2026-12-02
+
+### Fixed
+
+- Group buffs in a raid: a single "Whole raid" line, even with your buff groups set.
+
 ## [1.63.1] - 2026-12-02
 
 ### Fixed
@@ -1227,6 +1233,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.63.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.63.1...v1.63.2
 [1.63.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.63.0...v1.63.1
 [1.63.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.62.0...v1.63.0
 [1.62.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.61.0...v1.62.0
