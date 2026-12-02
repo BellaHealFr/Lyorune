@@ -15307,6 +15307,19 @@ step("etape 46 : soins sur la duree des autres soigneurs, au bout de la rangee d
     local _, _, shown = Z.DrawFakeCell(cell, 1, true)
     assert(cell.hots[shown + 1] and cell.hots[shown + 1]:IsShown()
       and cell.hots[shown + 1].border.color[1] == Z.OTHER_HOT_EDGE[1], "case temoin : soin d'un autre absent")
+
+    -- 5. Mode test vivant : posé par un autre soigneur sur quelques joueurs, bordé de gris, il s'écoule
+    Z:TogglePreview(5)
+    local live, found = Z:PreviewLive(), false
+    for i, preview in ipairs(Z:PreviewCells(5)) do
+      if live[i] and live[i].otherHot then
+        for _, icon in ipairs(preview.hots or {}) do
+          if icon:IsShown() and icon.border.color[1] == Z.OTHER_HOT_EDGE[1] then found = true end
+        end
+      end
+    end
+    Z:TogglePreview()
+    assert(found, "mode test vivant : aucun soin d'un autre soigneur")
   end, debug.traceback)
   CreateFrame, C_Spell.GetSpellName = oldCreate, oldName
   AuraContainerSortMethod, AnchorUtil, Enum.CustomAuraButtonDispelTypeTextureStyle = nil, nil, nil

@@ -70,6 +70,7 @@ local ENDING = 3     -- les 3 dernières secondes d'un soin sur la durée : segm
 local CORNER_TIME = 30 -- durée d'un coin quand mon sort n'en dit rien (Z.hotSpells), en secondes
 -- Âme affaiblie (prêtre) après mon bouclier, Longanimité (paladin) : leur durée dans le jeu
 local LOCKOUT_TIME = { PRIEST = 15, PALADIN = 60 }
+local OTHER_HOT_TIME = 15 -- soin sur la durée d'un autre soigneur (Rénovation, Récupération)
 -- Résurrection et invocation : le jeu laisse 60 secondes pour accepter une résurrection et 120 pour une invocation ;
 -- le faux joueur accepte au bout de quelques secondes. La coche verte du relevé reste 3 secondes, comme en vrai.
 local RES_WAIT, SUMMON_WAIT, ARRIVED = 60, 120, 3
@@ -224,6 +225,7 @@ local function NewLive()
 			end
 		end
 		s.lockout = (alive and i % 5 == 2) and now - i % 10 or nil
+		s.otherHot = (alive and i % 4 == 3) and now - i % 8 or nil -- posé par un autre soigneur
 		s.threat = (alive and (i - 1) % 5 == 0) and 3 or nil -- les tanks tiennent les monstres
 		s.debuffs = s.debuff and (i % 3 + 1) or nil
 		if i ~= 2 and (i - 1) % 5 == 1 and not CLASS_POWER[ClassOf(i)] then -- les autres soigneurs (à mana)
@@ -383,6 +385,13 @@ local function Live(s, index)
 	if s.lockout then -- (en icône, le cadran s'anime tout seul : redessin à la fin ; en barre, chaque seconde)
 		if now >= s.lockout + (LOCKOUT_TIME[Z.class] or 15) then s.lockout, changed = nil, true
 		elseif bars and Z.ShowsLockouts() then changed = true end
+	end
+	-- soin d'un autre soigneur : il s'écoule, puis un autre soigneur en repose un de temps en temps
+	if s.otherHot then
+		if now >= s.otherHot + OTHER_HOT_TIME then s.otherHot, changed = nil, true
+		elseif bars and Z.OtherHotCount() > 0 then changed = true end
+	elseif math.random() < 0.02 then
+		s.otherHot, changed = now, true
 	end
 	-- un de mes buffs finit (rarement) : de nouveau à reposer. Jamais sur ma case (mes vrais buffs).
 	local lost
@@ -706,9 +715,10 @@ local function Fill(cell, index, sample)
 		end
 	end
 	-- Soins sur la durée des autres soigneurs : au bout de la rangée, bordés de gris, sur la case témoin (toutes leurs
-	-- places) et un joueur sur cinq (une place)
+	-- places) et un joueur sur cinq (une place) ; mode test vivant : posés par un autre soigneur, ils s'écoulent
 	local otherCount = Z.OtherHotCount()
-	if otherCount > 0 and not dead and (sample or (not state and index % 5 == 2)) then
+	local otherHot = state and state.otherHot
+	if otherCount > 0 and not dead and (sample or otherHot or (not state and index % 5 == 2)) then
 		for n = 1, sample and otherCount or 1 do
 			tail = tail + 1
 			local id = Z.otherHots[(n + index) % 2 + 1]
@@ -716,12 +726,17 @@ local function Fill(cell, index, sample)
 				local bar = Z.HotBar(cell, tail)
 				bar:SetStatusBarColor(Z.OTHER_HOT_BAR[1], Z.OTHER_HOT_BAR[2], Z.OTHER_HOT_BAR[3])
 				bar:SetMinMaxValues(0, 1)
-				bar:SetValue(0.7)
+				bar:SetValue(otherHot and math.max(0, otherHot + OTHER_HOT_TIME - now) / OTHER_HOT_TIME or 0.7)
 				bar:Show()
 			else
 				local icon = Z.HotIcon(cell, tail, Z.OTHER_HOT_EDGE)
 				Tip(icon, id)
 				PlainIcon(icon, C_Spell.GetSpellTexture(id))
+				if otherHot then
+					icon.cooldown:SetCooldown(otherHot, OTHER_HOT_TIME)
+					icon.cooldown:SetDrawSwipe(db.hotSwipe)
+					Z.SetCountdown(icon, db.hotCountdown)
+				end
 			end
 		end
 	end
