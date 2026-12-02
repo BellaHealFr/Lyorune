@@ -6,6 +6,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.63.1] - 2026-12-02
+
+### Fixed
+
+- Test mode: the fake group shows again (broken in 1.63.0).
+- Test mode: every tank and every healer has a class that can fill that role.
+
 ## [1.63.0] - 2026-12-02
 
 ### Added
@@ -1220,6 +1227,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.63.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.63.0...v1.63.1
 [1.63.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.62.0...v1.63.0
 [1.62.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.61.0...v1.62.0
 [1.61.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.2...v1.61.0

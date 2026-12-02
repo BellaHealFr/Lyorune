@@ -1527,4 +1527,6 @@ Z.translations.enUS = {
 	["Texte de vie « Vie et total » (1400 / 2000), lisible en combat. (Options › Apparence)"] = "Health text \"Health and total\" (1400 / 2000), readable in combat. (Options › Look)",
 	["« Vie et total » sur deux lignes en Barre et Bandeau : le nom garde sa place."] = "\"Health and total\" on two lines for Bar and Banner: the name keeps its room.",
 	["Rangs propres à Forever reconnus pour les soins sur la durée, les défensifs et les buffs."] = "Forever's own ranks recognized for heals over time, defensives and buffs.",
+	["Mode test : le faux groupe s'affiche de nouveau (bloqué en 1.63.0)."] = "Test mode: the fake group shows again (broken in 1.63.0).",
+	["Mode test : chaque tank et chaque soigneur a une classe qui tient ce rôle."] = "Test mode: every tank and every healer has a class that can fill that role.",
 }
