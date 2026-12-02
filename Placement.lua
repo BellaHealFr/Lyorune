@@ -733,17 +733,25 @@ local function Draw()
 	for _, list in ipairs({ cell.hots, cell.hotBars, cell.debuffs }) do
 		for _, region in ipairs(list) do region:Hide() end
 	end
-	-- Au bout de mes soins, la place de l'Âme affaiblie (prêtre), assombrie
+	-- Au bout de mes soins, la place de l'Âme affaiblie (prêtre), assombrie, puis celles des soins des autres
+	-- soigneurs, bordées de gris
 	local lockout = Z.ShowsLockouts() and C_Spell.GetSpellTexture(next(Z.lockoutIds))
-	for index = 1, Z.HotSlots() do
-		local locked = index > Z.HotCount()
+	local slots, mine = Z.HotSlots(), Z.HotCount()
+	local otherFrom = slots - Z.OtherHotCount()
+	for index = 1, slots do
+		local other = index > otherFrom
+		local locked = not other and index > mine
 		if db.hotStyle == "BARS" then
 			local bar = Z.HotBar(cell, index)
-			local color = locked and Z.LOCKOUT_BAR or Z.BAR_COLORS[index] or Z.BAR_COLORS[1]
+			local color = other and Z.OTHER_HOT_BAR or locked and Z.LOCKOUT_BAR or Z.BAR_COLORS[index] or Z.BAR_COLORS[1]
 			bar:SetStatusBarColor(color[1], color[2], color[3])
 			bar:SetMinMaxValues(0, 1)
 			bar:SetValue(1 - (index - 1) * 0.2)
 			bar:Show()
+		elseif other then
+			local icon = Z.HotIcon(cell, index)
+			SampleIcon(icon, C_Spell.GetSpellTexture(Z.otherHots[(index - otherFrom - 1) % 2 + 1]))
+			icon.border:SetColor(Z.OTHER_HOT_EDGE[1], Z.OTHER_HOT_EDGE[2], Z.OTHER_HOT_EDGE[3], 1)
 		else
 			local icon = Z.HotIcon(cell, index)
 			SampleIcon(icon, locked and lockout or C_Spell.GetSpellTexture(spells[(index - 1) % #spells + 1]))

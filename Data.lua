@@ -20,6 +20,7 @@
 --  12. Z.groupCooldowns.MACLASSE : ceux que ses alliés voient dans « Recharges du groupe » (s'il a Lyorune)
 --  13. Z.totemSlots.MACLASSE : les noms de ses emplacements de totems, si elle en pose (« Mes totems »)
 --  14. Z.hotSpells.MACLASSE : ses soins sur la durée, montrés sur la barre de vie de leur cible
+--  15. Z.otherHots : ajouter ses soins sur la durée (premier rang), pour que les autres soigneurs les voient
 -- MACLASSE est le nom interne de la classe en majuscules (PRIEST, DRUID...), affiché par /lyorune erreurs.
 -- Toutes ces tables sont facultatives : une classe absente fonctionne quand même (cadres, clics choisis
 -- à la main dans les options, dissipation signalée par le jeu). Aucun autre fichier n'est à modifier.
@@ -40,6 +41,22 @@ Z.dispelSpells = {
 -- (RAID_PLAYER_DISPELLABLE voudrait dire « dissipable par quelqu'un du raid » : pas ce qu'on cherche.)
 Z.DISPEL_MINE = "HARMFUL|RAID"
 Z.DISPEL_OTHERS = "HARMFUL|!RAID"
+
+-- Soins sur la durée des autres soigneurs (réglage « otherHots », éteint au départ) : filtre du jeu = tous les buffs
+-- sauf les miens (!PLAYER, même négation que !RAID), puis seulement ces numéros, que le jeu compare même en combat
+-- sur un membre du groupe. Premier rang : les autres rangs viennent par le nom (Z.spellRanks, auras déjà vues).
+-- Montrés après les miens, bordure grise, dans les dernières places de la rangée de mes soins (Containers.lua).
+Z.OTHER_HOTS = "HELPFUL|!PLAYER"
+Z.otherHots = {
+	139,                                    -- Rénovation
+	774,                                    -- Récupération
+	8936,                                   -- Rétablissement (sa part sur la durée)
+	408120,                                 -- Croissance sauvage (talent de Forever)
+	408521,                                 -- Remous (talent de Forever)
+	401859, 401863, 401877, 41635,          -- Prière de guérison (talent de Forever) : le sort, puis les auras posées
+}
+Z.OTHER_HOT_EDGE = { 0.62, 0.62, 0.62 } -- bordure grise de leurs icônes
+Z.OTHER_HOT_BAR = { 0.70, 0.70, 0.70 }  -- leur barre fine, en style barres
 
 -- Mes sorts à suivre sur les cadres (soins sur la durée, boucliers, protections)
 Z.trackedSpells = {
@@ -628,6 +645,13 @@ function Z:BuildData()
 			local name = Z.SpellName(ids[1])
 			if name then Z.lockoutNames[name] = true end
 		end
+	end
+	-- Soins sur la durée des autres soigneurs : numéros connus du jeu, et leurs noms (ancien affichage, hors combat)
+	Z.otherHotIds = {}
+	Z.otherHotNames = {}
+	for _, id in ipairs(Z.otherHots) do
+		local name = Z.SpellName(id)
+		if name then Z.otherHotIds[id], Z.otherHotNames[name] = true, true end
 	end
 	Z.drinkIds = {}
 	local drink = Z.SpellName(Z.drinkSpells[1])

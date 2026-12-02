@@ -83,7 +83,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 
 - Heals over time and debuffs (drawn by the game: visible in the middle of combat, every rank of your spells; your
   external spells such as Power Infusion and Innervate; Weakened Soul and Forbearance in grey after your heals, with
-  their seconds).
+  their seconds; if you like, other healers' heals over time, with a grey border, after yours).
 - Boss private auras.
 - Players' big defensives (Shield Wall, Divine Shield, Barkskin...).
 - Stunned, feared or polymorphed players.
