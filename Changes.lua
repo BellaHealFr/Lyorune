@@ -8,6 +8,17 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.63.1", date = "2026-12-02",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Mode test : le faux groupe s'affiche de nouveau (bloqué en 1.63.0).",
+			"Mode test : chaque tank et chaque soigneur a une classe qui tient ce rôle.",
+		},
+	},
+	{
 		version = "1.63.0", date = "2026-12-02",
 		added = {
 			"Soins des autres soigneurs : leurs soins sur la durée déjà posés, en icônes bordées de gris, même en combat. (Options › Mes soins)",
