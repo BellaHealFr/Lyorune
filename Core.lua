@@ -231,7 +231,7 @@ Z.defaults = {
 	cooldownShare = false,     -- partager mes recharges : mes gros sorts annoncés au groupe (éteint : au joueur de choisir)
 	blessingSync = true,       -- entente entre paladins : chacun annonce ses bénédictions, aucun ne pose celle d'un autre
 	showRunes = true,          -- inscription runique animée au bas de la fenêtre d'options
-	windowTheme = "MODERN",    -- thème des fenêtres de Lyorune (pas des cases) : Moderne, Classique, MMORPG, Noël
+	windowTheme = "MODERN",    -- thème des fenêtres de Lyorune (pas des cases) : Moderne, Classique, MMORPG, classes, Noël
 	reduceMotion = false,      -- animations réduites : fondus courts seulement, rien en boucle
 	magicEffects = true,       -- effets magiques des fenêtres : animation du logo, particules, étincelle de soin
 	logoAnimation = "AURORA",  -- animation autour du logo des options (avec les effets magiques) : Aurore, Sceau, Souffle, Aucune
@@ -281,7 +281,13 @@ Z.choices = {
 	manaColor = { { "BLUE", "Bleu" }, { "SKY", "Bleu ciel" }, { "PURPLE", "Violet" }, { "TEAL", "Turquoise" }, { "WHITE", "Blanc" } },
 	privateAuraPoint = { { "CENTER", "Au centre" }, { "TOP", "En haut" }, { "BOTTOM", "En bas" }, { "LEFT", "À gauche" }, { "RIGHT", "À droite" } },
 	alertChannel = { { "SAY", "Dire" }, { "GROUP", "Groupe ou raid" } },
-	windowTheme = { { "MODERN", "Moderne" }, { "CLASSIC", "Classique" }, { "MMO", "MMORPG" }, { "WINTER", "Noël" } },
+	-- Thème des fenêtres : liste déroulante en trois groupes (3e place de chaque choix, titre du menu)
+	windowTheme = {
+		{ "MODERN", "Moderne", "Habillages" }, { "CLASSIC", "Classique", "Habillages" }, { "MMO", "MMORPG", "Habillages" },
+		{ "CLASS", "Ma classe", "Classes" }, { "DRUID", "Druide", "Classes" }, { "PRIEST", "Prêtre", "Classes" },
+		{ "SHADOW", "Prêtre (Ombre)", "Classes" }, { "PALADIN", "Paladin", "Classes" }, { "SHAMAN", "Chaman", "Classes" },
+		{ "WINTER", "Noël", "Saison" },
+	},
 	logoAnimation = { { "AURORA", "Aurore" }, { "SEAL", "Sceau" }, { "BREATH", "Souffle" }, { "OFF", "Aucune" } },
 	language = { { "AUTO", "Automatique" }, { "frFR", "Français" }, { "enUS", "English" } },
 }

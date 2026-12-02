@@ -161,7 +161,7 @@ local SETTING_KINDS = { check = true, seg = true, step = true, cycle = true } --
 
 local function TranslatedChoices(list)
 	local choices = {}
-	for _, choice in ipairs(list) do choices[#choices + 1] = { choice[1], L[choice[2]] } end
+	for _, choice in ipairs(list) do choices[#choices + 1] = { choice[1], L[choice[2]], choice[3] and L[choice[3]] } end
 	return choices
 end
 
@@ -3124,7 +3124,7 @@ local function Chapters()
 				{ "check", "minimapButton", "Bouton sur la mini-carte", "Clic gauche : options. Clic droit : mode test. Faites-le glisser pour le déplacer." },
 			} },
 			{ "Fenêtres de Lyorune", {
-				{ "cycle", "windowTheme", "Thème des fenêtres", nil, "Options, visite guidée et petites fenêtres (pas les cases). Moderne : net, bleu givre et or. Classique : comme les fenêtres du jeu. MMORPG : pierre sombre, cadre doré et runes gravées. Noël : sapin, neige qui tombe et guirlande de runes, dans l'esprit du Voile d'hiver.", desc = "Options, visite guidée et petites fenêtres (pas les cases).", menu = true },
+				{ "cycle", "windowTheme", "Thème des fenêtres", nil, "Options, visite guidée et petites fenêtres (pas les cases). Moderne : net, bleu givre et or. Classique : comme les fenêtres du jeu. MMORPG : pierre sombre, cadre doré et runes gravées. Noël : sapin, neige qui tombe et guirlande de runes, dans l'esprit du Voile d'hiver. Classes : Songe d'émeraude (druide), Lumière et Ombre (prêtre), Lumière incarnée (paladin), Les Quatre Éléments (chaman) ; Ma classe prend celui de votre personnage (Moderne pour une autre classe).", desc = "Options, visite guidée et petites fenêtres (pas les cases).", menu = true },
 				{ "check", "magicEffects", "Effets magiques", "Lumière de soin, or et vert, qui traverse l'en-tête, animation du logo, particules de lumière, rune du chapitre ouvert qui s'allume, éclat sur la case témoin quand un réglage change. Jamais sur vos vraies cases de soin. Coupés par « Animations réduites ».", desc = "Lumière dans l'en-tête, animation du logo, étincelle quand un réglage change." },
 				{ "seg", "logoAnimation", "Animation du logo", nil, "Autour du logo de cette fenêtre, aux couleurs des classes de soin. Aurore : des lueurs qui dérivent lentement, un reflet, des étincelles de soin. Sceau : quatre gemmes, une lumière passe de l'une à l'autre. Souffle : une onde de soin lente, d'une couleur à l'autre. Demande « Effets magiques », coupée par « Animations réduites ».", desc = "Aurore, Sceau ou Souffle, aux couleurs des classes de soin." },
 				{ "check", "reduceMotion", "Animations réduites", "Seulement des fondus courts : runes fixes, logo immobile, rien ne bouge en boucle. La lueur au survol reste." },

@@ -65,7 +65,7 @@ function UI.Font()
 end
 
 ----------------------------------------------------------------------------------------------------
--- Thèmes des fenêtres : Moderne, Classique, MMORPG, Noël (réglage « windowTheme »)
+-- Thèmes des fenêtres : Moderne, Classique, MMORPG, Noël, thèmes de classe (réglage « windowTheme »)
 -- Chaque thème donne une couleur par rôle, la police des titres, le cadre et les couleurs des runes.
 -- Les cases de soin ne sont jamais concernées : seuls les éléments notés avec UI.Paint sont repeints.
 ----------------------------------------------------------------------------------------------------
@@ -161,6 +161,43 @@ UI.skins = {
 		},
 	},
 }
+-- Thèmes de classe (étape 48), de la famille MMORPG : pour l'instant ses images et sa police des titres, chacun
+-- avec ses couleurs (accent 7:1 sur les gris du contraste élevé, qui le garde). « Ma classe » : Z.classSkin (Data.lua).
+local function ClassSkin(skin)
+	skin.edge, skin.bgAlpha, skin.sideAlpha, skin.kit = { 1, 1, 1 }, 0.78, 0.5, "MMO"
+	skin.headFont, skin.headSize, skin.sparks, skin.tex = "Fonts\\MORPHEUS.TTF", 15, true, UI.skins.MMO.tex
+	return skin
+end
+UI.skins.DRUID = ClassSkin({ -- Songe d'émeraude : vert mousse, bois sombre
+	accent = { 0.58, 0.86, 0.46 }, gold = { 0.88, 0.74, 0.45 },
+	bg = { 0.08, 0.09, 0.06 }, side = { 0.11, 0.13, 0.08 }, panel = { 0.15, 0.17, 0.11 }, line = { 0.33, 0.40, 0.24 },
+	text = { 0.92, 0.93, 0.86 }, dim = { 0.70, 0.74, 0.62 }, btext = { 0.95, 0.90, 0.74 },
+	runeBase = { 0.54, 0.74, 0.44 }, runeGlow = { 0.72, 1.00, 0.56 },
+})
+UI.skins.PRIEST = ClassSkin({ -- Lumière : ivoire et or pâle
+	accent = { 0.96, 0.88, 0.62 }, gold = { 1.00, 0.86, 0.50 },
+	bg = { 0.10, 0.10, 0.11 }, side = { 0.14, 0.14, 0.15 }, panel = { 0.19, 0.19, 0.20 }, line = { 0.40, 0.38, 0.33 },
+	text = { 0.95, 0.94, 0.90 }, dim = { 0.74, 0.73, 0.70 }, btext = { 0.98, 0.96, 0.90 },
+	runeBase = { 0.98, 0.92, 0.70 }, runeGlow = { 1.00, 0.97, 0.85 },
+})
+UI.skins.SHADOW = ClassSkin({ -- Prêtre (Ombre) : violet du Vide
+	accent = { 0.84, 0.70, 1.00 }, gold = { 0.93, 0.80, 0.55 },
+	bg = { 0.08, 0.06, 0.11 }, side = { 0.12, 0.09, 0.16 }, panel = { 0.16, 0.12, 0.21 }, line = { 0.36, 0.28, 0.48 },
+	text = { 0.93, 0.91, 0.96 }, dim = { 0.72, 0.68, 0.80 }, btext = { 0.95, 0.92, 0.98 },
+	runeBase = { 0.72, 0.54, 0.96 }, runeGlow = { 0.86, 0.62, 1.00 },
+})
+UI.skins.PALADIN = ClassSkin({ -- Lumière incarnée : or chaud, acier bleuté
+	accent = { 1.00, 0.80, 0.36 }, gold = { 1.00, 0.84, 0.42 },
+	bg = { 0.10, 0.09, 0.08 }, side = { 0.15, 0.12, 0.09 }, panel = { 0.19, 0.16, 0.12 }, line = { 0.42, 0.50, 0.60 },
+	text = { 0.96, 0.93, 0.86 }, dim = { 0.76, 0.72, 0.64 }, btext = { 1.00, 0.92, 0.72 },
+	runeBase = { 1.00, 0.80, 0.34 }, runeGlow = { 1.00, 0.93, 0.62 },
+})
+UI.skins.SHAMAN = ClassSkin({ -- Les Quatre Éléments : terre, pierre et ciel d'orage
+	accent = { 0.50, 0.80, 1.00 }, gold = { 0.90, 0.76, 0.46 },
+	bg = { 0.09, 0.09, 0.10 }, side = { 0.13, 0.11, 0.09 }, panel = { 0.17, 0.15, 0.13 }, line = { 0.38, 0.34, 0.28 },
+	text = { 0.93, 0.92, 0.88 }, dim = { 0.72, 0.70, 0.64 }, btext = { 0.94, 0.92, 0.86 },
+	runeBase = { 0.82, 0.68, 0.48 }, runeGlow = { 0.48, 0.82, 1.00 },
+})
 -- Contraste élevé : appliqué par-dessus le thème choisi (cadre plat, fond opaque gris très foncé, texte blanc
 -- cassé, bordure blanche). Le blanc pur sur noir pur « bave » à la lecture : ni l'un ni l'autre ici.
 local CONTRAST = {
@@ -257,12 +294,19 @@ function UI.Hex(role)
 	return string.format("%02x%02x%02x", c[1] * 255 + 0.5, c[2] * 255 + 0.5, c[3] * 255 + 0.5)
 end
 
+-- Nom du thème à montrer pour une valeur du réglage : « Ma classe » (CLASS) prend celui de la classe du personnage
+-- (Z.classSkin, Data.lua) ; une classe sans thème, ou une valeur inconnue (version plus récente), prend Moderne.
+local function SkinName(value)
+	if value == "CLASS" then value = Z.classSkin and Z.classSkin[Z.class] end
+	return UI.skins[value] and value or "MODERN"
+end
+
 -- Remplit la palette selon le réglage, puis repeint une fois tout ce qui a été noté. Aucun coût en jeu.
 function UI.ApplySkin()
 	local db = Z.db or {}
-	local skin = UI.skins[db.windowTheme] or UI.skins.MODERN
+	UI.skinName = SkinName(db.windowTheme)
+	local skin = UI.skins[UI.skinName]
 	UI.skin = skin
-	UI.skinName = UI.skins[db.windowTheme] and db.windowTheme or "MODERN"
 	UI.applied = { db.windowTheme, db.highContrast and true or false }
 	for _, role in ipairs(UI.ROLES) do
 		local c = db.highContrast and CONTRAST[role] or skin[role]
@@ -1238,6 +1282,8 @@ end
 
 -- Liste déroulante : le bouton d'un UI.Cycle ouvre le menu du jeu, un choix à pastille par possibilité. Sans le
 -- menu du jeu, il reste un cycle (clic : suivant, clic droit : précédent). La petite flèche vers le bas dit « liste ».
+-- Un choix peut porter un groupe en 3e place ({ valeur, "libellé", "groupe" }) : son titre s'écrit dans le menu
+-- avant le premier choix du groupe (le cycle de repli reste une liste plate).
 function UI.Dropdown(parent, label, choices, get, set)
 	local c = UI.Cycle(parent, label, choices, get, set)
 	local b = c.button
@@ -1260,7 +1306,11 @@ function UI.Dropdown(parent, label, choices, get, set)
 		Click()
 		GameTooltip:Hide() -- l'aide du bouton ne cache pas le menu
 		MenuUtil.CreateContextMenu(self, function(_, root)
-			for _, choice in ipairs(choices) do root:CreateRadio(choice[2], chosen, choose, choice[1]) end
+			local group
+			for _, choice in ipairs(choices) do
+				if choice[3] and choice[3] ~= group then group = choice[3] root:CreateTitle(group) end
+				root:CreateRadio(choice[2], chosen, choose, choice[1])
+			end
 		end)
 	end)
 	return c
