@@ -189,7 +189,7 @@ step("combat avec valeurs secretes", function()
   AURAS["HELPFUL|PLAYER"] = { { name = MakeSecret(), icon = 1, auraInstanceID = 11, spellId = MakeSecret() } }
   AURAS["HARMFUL"] = { { name = MakeSecret(), icon = 3, auraInstanceID = 21, spellId = MakeSecret(), dispelName = MakeSecret(), isBossAura = MakeSecret() } }
   AURAS["HARMFUL|RAID"] = { AURAS["HARMFUL"][1] }
-  for _, mode in ipairs({ { "CLASS", "DEFICIT", "ICONS" }, { "HEALTH", "PERCENT", "BARS" }, { "HEALTH", "NONE", "ICONS" } }) do
+  for _, mode in ipairs({ { "CLASS", "DEFICIT", "ICONS" }, { "HEALTH", "PERCENT", "BARS" }, { "CLASS", "CURRENT", "BARS" }, { "HEALTH", "NONE", "ICONS" } }) do
     Z.db.color, Z.db.text, Z.db.hotStyle = mode[1], mode[2], mode[3]
     Z:Refresh()
     for _, e in ipairs({ "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEAL_PREDICTION", "UNIT_AURA", "UNIT_FLAGS", "UNIT_THREAT_SITUATION_UPDATE",
@@ -15136,6 +15136,35 @@ step("C57 : pile sous le faux groupe en mode test, pas sur le Joueur 1", functio
   end)
   if Z.previewActive then Z:TogglePreview() end
   assert(ok, err)
+end)
+
+step("etape 46 : texte de vie Vie et total, ecrit par le jeu meme secret", function()
+  local ok, err = pcall(function()
+    local found
+    for _, c in ipairs(Z.choices.text) do if c[1] == "CURRENT" then found = c[2] end end
+    assert(found == "Vie et total" and Z.translations.enUS[found], "choix Vie et total propose et traduit")
+    local b = Z.buttons[1]
+    b:SetAttribute("unit", "player") b.unit = "player"
+    Z.db.text = "CURRENT" Z:Refresh() Z.cellUpdates.health(b)
+    assert(b.text:GetText() == "800 / 1000", "hors combat : " .. tostring(b.text:GetText()))
+    rawset(_G, "HEALTH_MAX", 0) Z.cellUpdates.health(b)
+    assert(b.text:GetText() == "", "vie inconnue : pas de 0 / 0")
+    rawset(_G, "HEALTH_MAX", nil)
+    assert(Z.Digits() == 6, "place du texte elargie pour Vie et total")
+    SECRET = true COMBAT = true
+    Z.cellUpdates.health(b) -- vie et total secrets : aucune comparaison ni calcul, sinon erreur
+    assert(b.text:GetText() == "0 / 0", "en combat : texte ecrit par le jeu, " .. tostring(b.text:GetText()))
+    SECRET = false COMBAT = false
+    Z:TogglePreview(5)
+    local cell = Z:PreviewCells(5)[2]
+    assert(cell.text:GetText():find(" / "), "mode test : vie et total")
+    Z:TogglePreview()
+  end)
+  SECRET = false COMBAT = false
+  if Z.previewActive then Z:TogglePreview() end
+  rawset(_G, "HEALTH_MAX", nil)
+  Z.db.text = "DEFICIT" Z:Refresh()
+  assert(ok and Z.Digits() == Z.DIGITS, err or "place du texte d'origine")
 end)
 
 step("aucune variable globale imprevue", function()

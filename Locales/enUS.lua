@@ -113,7 +113,7 @@ Z.translations.enUS = {
 	["Luminosité des barres (%)"] = "Bar brightness (%)", ["Opacité des cadres (%)"] = "Frame opacity (%)",
 	["Opacité hors de portée (%)"] = "Out-of-range opacity (%)",
 	["Classe"] = "Class", ["Vie restante"] = "Remaining health",
-	["Vie manquante"] = "Missing health", ["Pourcentage"] = "Percentage", ["Aucun"] = "None",
+	["Vie manquante"] = "Missing health", ["Pourcentage"] = "Percentage", ["Vie et total"] = "Health and total", ["Aucun"] = "None",
 
 	-- Indicateurs
 	["Soins en route"] = "Incoming heals", ["Bouclier d'absorption"] = "Absorb shield",

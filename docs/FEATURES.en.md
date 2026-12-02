@@ -62,7 +62,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 
 ### Health and protection
 
-- Health.
+- Health, with the text of your choice: missing health, percentage, health and total (1400 / 2000) or nothing, readable in combat.
 - Incoming heals that glide smoothly: your heal first, other healers' heals next, paler.
 - Your heal fills up while you cast, and a short flash shows where it just landed.
 - Overheal warning (amber, then copper): the part that will be wasted shows on the end of the health, even at full health.

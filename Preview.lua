@@ -465,6 +465,8 @@ local function Fill(cell, index, sample)
 			cell.text:SetText(health < 100 and ("-" .. Points(100 - health)) or "")
 		elseif db.text == "PERCENT" then
 			cell.text:SetText(math.floor(health + 0.5) .. "%")
+		elseif db.text == "CURRENT" then
+			cell.text:SetText(Points(health) .. " / " .. Points(100))
 		else
 			cell.text:SetText("")
 		end

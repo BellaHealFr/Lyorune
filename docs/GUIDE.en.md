@@ -320,7 +320,7 @@ Drag the "Test mode" banner to move the fake group: your real frames will take t
 - **High contrast**: frames on a black background, white border, larger text. It also applies to Lyorune's windows, in very dark grey with light text (easier on the eyes than pure black and white). It replaces the theme and the bar texture: both lines stay greyed out while it is on.
 - **Class colours**: "Vivid" (default) for bold, bright colours, or "Natural" for the game's own. Greyed out when the bars do not use class colours.
 - **Transparency**: "Frame opacity (%)" and "Out-of-range opacity (%)". In the fine settings, "Bar brightness (%)" and three one-click presets: "Subtle", "Semi-transparent", "Clearly visible".
-- **Text**: the player name, the health text (missing health, percentage, or nothing) and the text size.
+- **Text**: the player name, the health text (missing health, percentage, health and total such as "1400 / 2000", or nothing) and the text size.
 - **Mana bar**: for everyone, for healers only, or none; its height, its colour and the percentage written in it are in the fine settings (see part 2).
 
 ### Lyorune's windows
