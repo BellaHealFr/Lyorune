@@ -561,14 +561,15 @@ local castWatcher = CreateFrame("Frame")
 castWatcher:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
 local function OnMyCast(spellID)
 	if not spellID or issecret(spellID) or not GetSpellName or not Z.db then return end
-	-- enchantement d'arme ou aura lancé : c'est lui que le panneau des buffs proposera ensuite
-	local line = Z.choiceIds and Z.choiceIds[spellID]
-	if line and Z.char then
+	local name = Z.SpellName(spellID) -- comme Z.choiceNames (Data.lua)
+	if not name or issecret(name) then return end
+	-- enchantement d'arme ou aura lancé, quel que soit son rang : c'est lui que le panneau des buffs proposera ensuite
+	local choice = Z.choiceNames and Z.choiceNames[name]
+	if choice and Z.char then
 		Z.char.lastChoice = Z.char.lastChoice or {}
-		Z.char.lastChoice[line] = spellID
+		Z.char.lastChoice[choice.line] = choice.id
 	end
-	local name = GetSpellName(spellID)
-	if name and not issecret(name) and Wanted(name) then
+	if Wanted(name) then
 		lastCast, lastCastTime = name, GetTime()
 	end
 end

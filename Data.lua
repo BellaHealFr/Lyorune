@@ -88,7 +88,7 @@ Z.hotSpells = {
 		{ id = 402174, every = 1, duration = 2, ticks = 3, kind = "channel", harms = true, -- Pénitence (talent de Forever)
 			also = { 402261, 402277, 1240732, 1240733, 1240734, 1240736, 1316992, 1316994 } },
 		{ id = 401859, duration = 30, kind = "pending",                     -- Prière de guérison (talent de Forever)
-			auras = { 401863, 401877, 41635 } },
+			auras = { 401863, 401877, 1240848, 1240849 } },
 	},
 	DRUID = {
 		{ id = 774, every = 3, duration = 12, kind = "hot" },               -- Récupération
@@ -122,14 +122,18 @@ Z.spellRanks = {
 	[408521] = { 1239242, 1239243, 22419, 405168, 405194, 405321, 405324, 409954 }, -- Remous : rangs 2 et 3, autres numéros
 	[29166] = { 456195 },                                                      -- Innervation (variante trouvée dans le jeu)
 	[401859] = { 1240826, 1240827 },                                           -- Prière de guérison : rangs 2 et 3 (lancement)
+	[6346]  = { 459699 },                                                      -- Gardien de peur (numéro de Forever)
+	[19752] = { 19753 },                                                       -- Intervention divine : l'aura posée sur la cible
+	[25780] = { 407627 },                                                      -- Fureur vertueuse (numéro de Forever)
+	[408514] = { 974, 408519, 409947 },                                        -- Bouclier de terre (autres numéros du jeu)
 	[401877] = { 1240848, 1240849 },                                           -- Prière de guérison : rangs 2 et 3 (aura posée)
-	[408120] = { 1238214, 1238215 },                                           -- Croissance sauvage : rangs 2 et 3
+	[408120] = { 1238214, 1238215, 409810 },                                   -- Croissance sauvage : rangs 2 et 3, autre numéro
 	[402174] = { 1240720, 1240721, 1316995 },                                  -- Pénitence (lancement) : rangs 2 à 4
-	[1310911] = { 1310909, 1311593, 1311597 },                                 -- Veille de la Lumière : le buff laissé, rangs 1 à 3
+	[1310911] = { 1311590, 1311595, 1310909, 1311593, 1311597 },               -- Veille de la Lumière : rangs 2 et 3, le buff laissé (rangs 1 à 3)
 	-- Buffs de Z.raidBuffs et Z.uniqueBuffs : le jeu les dessine en combat sur les cases (Containers.lua, repères
 	-- des buffs), seulement aux numéros donnés. Vérifiés hors jeu (addons portés sur Forever).
 	[1243]  = { 1244, 1245, 2791, 10937, 10938 },                              -- Mot de pouvoir : Robustesse
-	[21562] = { 21564 },                                                       -- Prière de robustesse
+	[21562] = { 21564, 450086 },                                               -- Prière de robustesse (et son numéro de Forever)
 	[14752] = { 14818, 14819, 27841 },                                         -- Esprit divin
 	[976]   = { 10957, 10958 },                                                -- Protection contre l'Ombre
 	[588]   = { 7128, 602, 1006, 10951, 10952 },                               -- Feu intérieur
@@ -351,13 +355,13 @@ Z.defensives = {
 		{ 12975, 12976 },                   -- Dernier rempart
 	},
 	PALADIN = {
-		{ 642, 1020, 13874 },               -- Bouclier divin
-		{ 498, 5573, 13007, 27778, 458312, 458371, 1213300 }, -- Protection divine
+		{ 642, 659, 1020, 13874 },          -- Bouclier divin
+		{ 498, 5573, 13007, 27778, 27779, 458312, 458371, 1213300 }, -- Protection divine
 		{ 1022, 5599, 10278, 442948 },      -- Bénédiction de protection
 		{ 6940, 20729 },                    -- Bénédiction de sacrifice
 	},
-	ROGUE   = { { 5277, 15087 } },          -- Évasion
-	DRUID   = { { 22812 } },                -- Écorce
+	ROGUE   = { { 5277, 4086, 15087 } },    -- Évasion
+	DRUID   = { { 22812, 20655, 428713, 1289128 } }, -- Écorce
 	MAGE    = { { 11958, 27619 } },         -- Bloc de glace
 	HUNTER  = { { 19263 } },                -- Dissuasion
 	RACIAL  = { { 20594, 7020 } },          -- Forme de pierre (nain)
@@ -455,7 +459,10 @@ function Z.BuffCheck(entry)
 			local name = Z.Knows(id) and Z.SpellName(id)
 			if name then check.choices[#check.choices + 1] = { id = id, name = name, icon = Z.SpellIcon(id) } end
 			if entry.weapon then Z.weaponIds[id] = true end
-			if not entry.blessing then Z.choiceIds[id] = check.id end -- le dernier lancé sera proposé (Z.LastChoice)
+			-- le dernier lancé sera proposé (Z.LastChoice) : reconnu par son nom, donc à tous ses rangs (un numéro par
+			-- rang sur WoW Forever), et retenu sous le numéro de cette liste
+			local spellName = not entry.blessing and Z.SpellName(id)
+			if spellName then Z.choiceNames[spellName] = { line = check.id, id = id } end
 		end
 		if #check.choices == 0 then return end
 		-- version supérieure posée : elle compte pour la simple (Auras.lua, bénédictions d'un autre paladin)
@@ -559,7 +566,7 @@ function Z:BuildData()
 	Z.shownCache = nil -- les rangs des affaiblissements « Toujours montrés » suivent les sorts (Themes.lua)
 	Z.buffChecks = {}
 	Z.weaponIds = {} -- enchantements d'arme : ma case se relit quand l'arme change (Auras.lua)
-	Z.choiceIds = {} -- arme ou aura lancée -> sa ligne de buff (Z.char.lastChoice)
+	Z.choiceNames = {} -- nom d'une arme ou d'une aura lancée -> sa ligne de buff et son numéro (Z.char.lastChoice)
 	Z.buffGeneration = (Z.buffGeneration or 0) + 1 -- les cases savent que leurs buffs manquants sont à relire
 	for _, entry in ipairs(Z.raidBuffs[Z.class] or {}) do
 		local check = Z.BuffCheck(entry)

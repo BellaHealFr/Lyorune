@@ -53,7 +53,8 @@ local function Spells()
 			for id in pairs(Z.rankIds and Z.rankIds[name] or {}) do spells[id] = spells[id] or { entry = entry, name = name } end
 			local function Add(list, aura)
 				for _, id in ipairs(list or {}) do
-					if Z.SpellName(id) == name then spells[id] = spells[id] or { entry = entry, name = name, aura = aura } end
+					-- une aura posée le reste, même déjà venue par les rangs (Z.rankIds : même nom que le sort)
+					if Z.SpellName(id) == name and (aura or not spells[id]) then spells[id] = { entry = entry, name = name, aura = aura } end
 				end
 			end
 			Add(entry.also) Add(entry.auras, true)
