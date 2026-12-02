@@ -1418,7 +1418,7 @@ Priorité haute (utile tout de suite, peu de travail) :
 2. Étape 45 : dire au joueur où masquer les cadres de groupe et de raid du jeu (texte seul).
 3. Étape 44 : essai en jeu du clic-soin sur un PNJ amical par la case de la cible (publiée en 1.62.0).
 4. Étape 46 : texte de vie « Vie et total » (vérifier l'écriture de la vie secrète en combat).
-5. Étape 46 : soins sur la durée des autres soigneurs sur la case (filtre à vérifier avec l'auteur avant tout code).
+5. Étape 46 : soins sur la durée des autres soigneurs sur la case (codé, à essayer en jeu).
 
 Priorité moyenne (vrai gain, plus de travail) :
 6. Étape 41 : trois préréglages (Sobre, Standard, Complet).
@@ -1482,13 +1482,21 @@ Point fait le 1er décembre 2026 sur ce que Lyorune fait déjà :
 - [x] Bénédiction supérieure d'un autre paladin : déjà reconnue, la simple n'est plus proposée par-dessus.
 
 À faire :
-- [ ] Soins sur la durée des autres soigneurs sur la case, après les miens, avec une bordure grise (Rénovation,
-  Récupération, Prière de guérison...), réglage à part, éteint au départ. Aujourd'hui seuls les miens
-  (`HELPFUL|PLAYER`, Containers.lua). **À vérifier avec l'auteur avant tout code** : le filtre du jeu doit garder
-  les soins des autres sans les miens, en combat et au numéro caché ; liste dans `Data.lua` pour toutes les classes.
-  Différent de la 36 d abandonnée (par la synchronisation) : ici, lu sur les auras, pour tous les soigneurs.
-- [ ] Texte de vie « Vie et total » (1400 / 2000) en plus de Vie manquante, Pourcentage, Aucun (`Z.choices.text`,
-  Core.lua). Vie secrète en combat : vérifier que le jeu écrit les deux nombres sans comparaison ni calcul.
+- [x] Soins sur la durée des autres soigneurs sur la case (réglage `otherHots`, éteint au départ). Décision de l'auteur
+  (2 décembre 2026) : Rénovation, Récupération, Rétablissement, Croissance sauvage, Remous, Prière de guérison
+  (`Z.otherHots`, Data.lua), bordure grise, dans les dernières places de la rangée de mes soins, comme Âme affaiblie
+  (`otherHotCount`, 1 à 3, réglage fin) : le jeu fixe le nombre de places de chaque groupe d'icônes, une place libre
+  après les miens n'est pas possible. Vérifié dans le code du jeu (Forever 1.60.1) : filtre `HELPFUL|!PLAYER` valide
+  (négation acceptée devant tout mot), numéros toujours comparés sur les buffs d'un membre du groupe, même en combat.
+  `/lyorune soins` dit ce que garde le filtre. Codé sur la branche `soins-des-autres` (partie de `vie-et-total`), à
+  essayer en jeu.
+- [x] Texte de vie « Vie et total » (1400 / 2000) en plus de Vie manquante, Pourcentage, Aucun (`Z.choices.text`,
+  Core.lua). Vérifié : le jeu écrit les deux nombres secrets (`AbbreviateNumbers` dans `SetFormattedText`), sans
+  comparaison ni calcul ; place du texte élargie en Barre et Bandeau (`Z.Digits`), rien tant que la vie est
+  inconnue. Codé sur la branche `vie-et-total` (2 décembre 2026), à essayer en jeu. Visuel revu (demande de
+  l'auteur, 2 décembre 2026, branche `soins-des-autres`) : en Barre et Bandeau, sur deux lignes, le nom en haut
+  jusqu'à mes soins (Barre 23 → 58 pixels, Bandeau 32 → 96), la vie en bas jusqu'aux affaiblissements, gros
+  défensifs juste avant les rangées ; en Carré, « 2635/3875 » sans espaces pour tenir dans la case.
 - [ ] Esprit divin : choix « joueurs à mana » (comme aujourd'hui, `mana = true`, Data.lua) ou « tout le monde ».
 - [ ] Bénédictions supérieures lancées par le buff rapide et le bloc des buffs : une par classe, pour les groupes où
   toute une classe reçoit la même bénédiction ; case à cocher sous les bénédictions, éteinte au départ ; entente

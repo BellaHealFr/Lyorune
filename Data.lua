@@ -20,6 +20,7 @@
 --  12. Z.groupCooldowns.MACLASSE : ceux que ses alliés voient dans « Recharges du groupe » (s'il a Lyorune)
 --  13. Z.totemSlots.MACLASSE : les noms de ses emplacements de totems, si elle en pose (« Mes totems »)
 --  14. Z.hotSpells.MACLASSE : ses soins sur la durée, montrés sur la barre de vie de leur cible
+--  15. Z.otherHots : ajouter ses soins sur la durée (premier rang), pour que les autres soigneurs les voient
 -- MACLASSE est le nom interne de la classe en majuscules (PRIEST, DRUID...), affiché par /lyorune erreurs.
 -- Toutes ces tables sont facultatives : une classe absente fonctionne quand même (cadres, clics choisis
 -- à la main dans les options, dissipation signalée par le jeu). Aucun autre fichier n'est à modifier.
@@ -40,6 +41,22 @@ Z.dispelSpells = {
 -- (RAID_PLAYER_DISPELLABLE voudrait dire « dissipable par quelqu'un du raid » : pas ce qu'on cherche.)
 Z.DISPEL_MINE = "HARMFUL|RAID"
 Z.DISPEL_OTHERS = "HARMFUL|!RAID"
+
+-- Soins sur la durée des autres soigneurs (réglage « otherHots », éteint au départ) : filtre du jeu = tous les buffs
+-- sauf les miens (!PLAYER, même négation que !RAID), puis seulement ces numéros, que le jeu compare même en combat
+-- sur un membre du groupe. Premier rang : les autres rangs viennent par le nom (Z.spellRanks, auras déjà vues).
+-- Montrés après les miens, bordure grise, dans les dernières places de la rangée de mes soins (Containers.lua).
+Z.OTHER_HOTS = "HELPFUL|!PLAYER"
+Z.otherHots = {
+	139,                                    -- Rénovation
+	774,                                    -- Récupération
+	8936,                                   -- Rétablissement (sa part sur la durée)
+	408120,                                 -- Croissance sauvage (talent de Forever)
+	408521,                                 -- Remous (talent de Forever)
+	401859, 401863, 401877,                 -- Prière de guérison (talent de Forever) : le sort, puis l'aura posée (rangs : Z.spellRanks)
+}
+Z.OTHER_HOT_EDGE = { 0.62, 0.62, 0.62 } -- bordure grise de leurs icônes
+Z.OTHER_HOT_BAR = { 0.70, 0.70, 0.70 }  -- leur barre fine, en style barres
 
 -- Mes sorts à suivre sur les cadres (soins sur la durée, boucliers, protections)
 Z.trackedSpells = {
@@ -71,7 +88,7 @@ Z.hotSpells = {
 		{ id = 402174, every = 1, duration = 2, ticks = 3, kind = "channel", harms = true, -- Pénitence (talent de Forever)
 			also = { 402261, 402277, 1240732, 1240733, 1240734, 1240736, 1316992, 1316994 } },
 		{ id = 401859, duration = 30, kind = "pending",                     -- Prière de guérison (talent de Forever)
-			auras = { 401863, 401877, 41635 } },
+			auras = { 401863, 401877, 1240848, 1240849 } },
 	},
 	DRUID = {
 		{ id = 774, every = 3, duration = 12, kind = "hot" },               -- Récupération
@@ -93,22 +110,30 @@ Z.absorbSpells = { 17, 431622 }                       -- Mot de pouvoir : Boucli
 -- exprès (macro) ou un rang appris en plein combat s'affiche aussitôt. Un numéro dont le nom, lu dans le jeu,
 -- n'est pas celui du sort est ignoré (Z:BuildData) : une erreur ici ne peut rien afficher de faux.
 Z.spellRanks = {
-	[139]  = { 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315 },     -- Rénovation
+	[139]  = { 6074, 6075, 6076, 6077, 6078, 10927, 10928, 10929, 25315,       -- Rénovation
+		425268, 425269, 425270, 425271, 425272, 425273, 425274, 425275, 425276, 425277 }, -- et ses numéros de Forever
 	[17]   = { 592, 600, 3747, 6065, 6066, 10898, 10899, 10900, 10901 },      -- Mot de pouvoir : Bouclier
-	[774]  = { 1058, 1430, 2090, 2091, 3627, 8910, 9839, 9840, 9841, 25299 }, -- Récupération
-	[8936] = { 8938, 8939, 8940, 8941, 9750, 9856, 9857, 9858 },              -- Rétablissement
+	[774]  = { 1058, 1430, 2090, 2091, 3627, 8910, 9839, 9840, 9841, 25299,   -- Récupération
+		417057, 417058, 417059, 417060, 417061, 417062, 417063, 417064, 417065, 417066, 417068 }, -- et ses numéros de Forever
+	[8936] = { 8938, 8939, 8940, 8941, 9750, 9856, 9857, 9858,                -- Rétablissement
+		436937, 436938, 436939, 436940, 436942, 436943, 436944, 436945, 436946 }, -- et ses numéros de Forever
 	[1022] = { 5599, 10278 },                                                  -- Bénédiction de protection
 	[6940] = { 20729 },                                                        -- Bénédiction de sacrifice
-	[408521] = { 1239242, 1239243, 22419 },                                   -- Remous : rangs 2 et 3, ancien numéro
+	[408521] = { 1239242, 1239243, 22419, 405168, 405194, 405321, 405324, 409954 }, -- Remous : rangs 2 et 3, autres numéros
 	[29166] = { 456195 },                                                      -- Innervation (variante trouvée dans le jeu)
-	[401859] = { 1240826, 1240827 },                                           -- Prière de guérison : rangs 2 et 3
-	[408120] = { 1238214, 1238215 },                                           -- Croissance sauvage : rangs 2 et 3
+	[401859] = { 1240826, 1240827 },                                           -- Prière de guérison : rangs 2 et 3 (lancement)
+	[6346]  = { 459699 },                                                      -- Gardien de peur (numéro de Forever)
+	[19752] = { 19753 },                                                       -- Intervention divine : l'aura posée sur la cible
+	[25780] = { 407627 },                                                      -- Fureur vertueuse (numéro de Forever)
+	[408514] = { 974, 408519, 409947 },                                        -- Bouclier de terre (autres numéros du jeu)
+	[401877] = { 1240848, 1240849 },                                           -- Prière de guérison : rangs 2 et 3 (aura posée)
+	[408120] = { 1238214, 1238215, 409810 },                                   -- Croissance sauvage : rangs 2 et 3, autre numéro
 	[402174] = { 1240720, 1240721, 1316995 },                                  -- Pénitence (lancement) : rangs 2 à 4
-	[1310911] = { 1310909, 1311593, 1311597 },                                 -- Veille de la Lumière : le buff laissé, rangs 1 à 3
+	[1310911] = { 1311590, 1311595, 1310909, 1311593, 1311597 },               -- Veille de la Lumière : rangs 2 et 3, le buff laissé (rangs 1 à 3)
 	-- Buffs de Z.raidBuffs et Z.uniqueBuffs : le jeu les dessine en combat sur les cases (Containers.lua, repères
 	-- des buffs), seulement aux numéros donnés. Vérifiés hors jeu (addons portés sur Forever).
 	[1243]  = { 1244, 1245, 2791, 10937, 10938 },                              -- Mot de pouvoir : Robustesse
-	[21562] = { 21564 },                                                       -- Prière de robustesse
+	[21562] = { 21564, 450086 },                                               -- Prière de robustesse (et son numéro de Forever)
 	[14752] = { 14818, 14819, 27841 },                                         -- Esprit divin
 	[976]   = { 10957, 10958 },                                                -- Protection contre l'Ombre
 	[588]   = { 7128, 602, 1006, 10951, 10952 },                               -- Feu intérieur
@@ -330,13 +355,13 @@ Z.defensives = {
 		{ 12975, 12976 },                   -- Dernier rempart
 	},
 	PALADIN = {
-		{ 642, 1020, 13874 },               -- Bouclier divin
-		{ 498, 5573, 13007, 27778, 458312, 458371, 1213300 }, -- Protection divine
+		{ 642, 659, 1020, 13874 },          -- Bouclier divin
+		{ 498, 5573, 13007, 27778, 27779, 458312, 458371, 1213300 }, -- Protection divine
 		{ 1022, 5599, 10278, 442948 },      -- Bénédiction de protection
 		{ 6940, 20729 },                    -- Bénédiction de sacrifice
 	},
-	ROGUE   = { { 5277, 15087 } },          -- Évasion
-	DRUID   = { { 22812 } },                -- Écorce
+	ROGUE   = { { 5277, 4086, 15087 } },    -- Évasion
+	DRUID   = { { 22812, 20655, 428713, 1289128 } }, -- Écorce
 	MAGE    = { { 11958, 27619 } },         -- Bloc de glace
 	HUNTER  = { { 19263 } },                -- Dissuasion
 	RACIAL  = { { 20594, 7020 } },          -- Forme de pierre (nain)
@@ -434,7 +459,10 @@ function Z.BuffCheck(entry)
 			local name = Z.Knows(id) and Z.SpellName(id)
 			if name then check.choices[#check.choices + 1] = { id = id, name = name, icon = Z.SpellIcon(id) } end
 			if entry.weapon then Z.weaponIds[id] = true end
-			if not entry.blessing then Z.choiceIds[id] = check.id end -- le dernier lancé sera proposé (Z.LastChoice)
+			-- le dernier lancé sera proposé (Z.LastChoice) : reconnu par son nom, donc à tous ses rangs (un numéro par
+			-- rang sur WoW Forever), et retenu sous le numéro de cette liste
+			local spellName = not entry.blessing and Z.SpellName(id)
+			if spellName then Z.choiceNames[spellName] = { line = check.id, id = id } end
 		end
 		if #check.choices == 0 then return end
 		-- version supérieure posée : elle compte pour la simple (Auras.lua, bénédictions d'un autre paladin)
@@ -538,7 +566,7 @@ function Z:BuildData()
 	Z.shownCache = nil -- les rangs des affaiblissements « Toujours montrés » suivent les sorts (Themes.lua)
 	Z.buffChecks = {}
 	Z.weaponIds = {} -- enchantements d'arme : ma case se relit quand l'arme change (Auras.lua)
-	Z.choiceIds = {} -- arme ou aura lancée -> sa ligne de buff (Z.char.lastChoice)
+	Z.choiceNames = {} -- nom d'une arme ou d'une aura lancée -> sa ligne de buff et son numéro (Z.char.lastChoice)
 	Z.buffGeneration = (Z.buffGeneration or 0) + 1 -- les cases savent que leurs buffs manquants sont à relire
 	for _, entry in ipairs(Z.raidBuffs[Z.class] or {}) do
 		local check = Z.BuffCheck(entry)
@@ -628,6 +656,13 @@ function Z:BuildData()
 			local name = Z.SpellName(ids[1])
 			if name then Z.lockoutNames[name] = true end
 		end
+	end
+	-- Soins sur la durée des autres soigneurs : numéros connus du jeu, et leurs noms (ancien affichage, hors combat)
+	Z.otherHotIds = {}
+	Z.otherHotNames = {}
+	for _, id in ipairs(Z.otherHots) do
+		local name = Z.SpellName(id)
+		if name then Z.otherHotIds[id], Z.otherHotNames[name] = true, true end
 	end
 	Z.drinkIds = {}
 	local drink = Z.SpellName(Z.drinkSpells[1])

@@ -63,7 +63,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 
 ### Vie et protections
 
-- Vie.
+- Vie, avec au choix son texte : vie manquante, pourcentage, vie et total (1400 / 2000) ou rien, lisible en combat.
 - Soins en route, qui glissent en douceur : votre soin d'abord, celui des autres soigneurs ensuite, plus pâle.
 - Votre soin se remplit pendant l'incantation, et un bref éclat montre où il vient de tomber.
 - Alerte de gaspillage (ambre, puis cuivre) : la part qui sera perdue se voit sur la fin de la vie, même à pleine vie.
@@ -84,7 +84,8 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 
 - Soins sur la durée et affaiblissements (dessinés par le jeu : visibles en plein combat, tous les rangs de vos
   sorts ; vos sorts externes comme Infusion de puissance et Innervation ; Âme affaiblie et Longanimité en gris au bout
-  de vos soins, avec leurs secondes).
+  de vos soins, avec leurs secondes ; au choix, les soins sur la durée des autres soigneurs, bordés de gris, après les
+  vôtres).
 - Auras privées des boss.
 - Gros défensifs des joueurs (Mur protecteur, Bouclier divin, Écorce...).
 - Joueurs étourdis, apeurés ou métamorphosés.

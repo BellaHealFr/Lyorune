@@ -119,6 +119,8 @@ Z.defaults = {
 	hotCharges = true,         -- icônes de mes soins : nombre de charges
 	showLockouts = true,       -- affaiblissement qui bloque un de mes sorts (Âme affaiblie, Longanimité, Z.lockouts) : assombri après mes soins
 	lockoutCountdown = true,   -- ses secondes restantes, écrites par le jeu (même en combat)
+	otherHots = false,         -- soins sur la durée des autres soigneurs (Z.otherHots), bordure grise, au bout de mes soins
+	otherHotCount = 1,         -- places qu'ils prennent au bout de la rangée de mes soins
 	cornerSpells = {},         -- un de mes sorts par coin de case, par classe : cornerSpells.DRUID.TOPLEFT = "Récupération"
 	threatShow = "BAR",        -- menace : barre lumineuse en haut de la vie (jaune, orange, rouge), bordure rouge, les deux, ou rien (1.59.0)
 	threatGlow = 50,           -- intensité du halo autour de cette barre, en % (0 : éteint ; fixe, sans clignotement)
@@ -242,7 +244,7 @@ Z.limits = {
 	width = { 50, 180, 2 }, height = { 24, 90, 2 }, spacing = { 0, 12, 1 }, fontSize = { 8, 16, 1 },
 	frameAlpha = { 30, 100, 5 }, brightness = { 40, 100, 5 }, rangeAlpha = { 10, 100, 5 },
 	scale = { 50, 200, 5 }, petSize = { 40, 100, 5 }, gridSize = { 2, 20, 1 }, placement = { -180, 180, 1, size = { 50, 300, 10 } }, -- placement : décalage d'un élément dans chaque sens (jusqu'à la plus grande largeur de case, 1.49.0), et sa taille en % de sa taille d'origine
-	lowHealthAt = { 10, 60, 5 }, threatGlow = { 0, 100, 25 }, healthyFadeAt = { 50, 100, 5 }, powerHeight = { 2, 60, 1 }, privateAuraSize = { 12, 40, 2 }, hotCount = { 1, 6, 1 }, debuffCount = { 2, 5, 1 }, dispelCount = { 1, 3, 1 }, manaThreshold = { 5, 80, 5 }, regenThreshold = { 50, 100, 5 },
+	lowHealthAt = { 10, 60, 5 }, threatGlow = { 0, 100, 25 }, healthyFadeAt = { 50, 100, 5 }, powerHeight = { 2, 60, 1 }, privateAuraSize = { 12, 40, 2 }, hotCount = { 1, 6, 1 }, otherHotCount = { 1, 3, 1 }, debuffCount = { 2, 5, 1 }, dispelCount = { 1, 3, 1 }, manaThreshold = { 5, 80, 5 }, regenThreshold = { 50, 100, 5 },
 	buffRenew = { 0, 900, 15 }, buffGroupAt = { 2, 5, 1 },
 }
 
@@ -267,7 +269,7 @@ Z.choices = {
 	visibility = { { "ALWAYS", "Toujours" }, { "COMBAT", "En combat seulement" } },
 	pets = { { "OFF", "Non" }, { "PARTY", "En groupe" }, { "RAID", "En groupe et en raid" } },
 	color = { { "CLASS", "Classe" }, { "HEALTH", "Vie restante" } },
-	text = { { "DEFICIT", "Vie manquante" }, { "PERCENT", "Pourcentage" }, { "NONE", "Aucun" } },
+	text = { { "DEFICIT", "Vie manquante" }, { "PERCENT", "Pourcentage" }, { "CURRENT", "Vie et total" }, { "NONE", "Aucun" } },
 	hotStyle = { { "ICONS", "Icônes" }, { "BARS", "Barres fines" } },
 	buffPlace = { { "FRAMES", "Avec les cadres" }, { "FREE", "Où vous voulez" } },
 	castIndicator = { { "OFF", "Aucun" }, { "BAR", "Barre sous les cadres" }, { "RING", "Anneau au curseur" } },

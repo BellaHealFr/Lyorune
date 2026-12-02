@@ -198,15 +198,27 @@ function Z.ShowsLockouts()
 	return (db.showHots and db.showLockouts and Z.lockoutIds ~= nil and next(Z.lockoutIds) ~= nil) or false
 end
 
--- Mes soins montrés dans la rangée : l'affaiblissement qui bloque un de mes sorts prend la dernière place (la
--- rangée garde sa taille, décidée pour chaque forme), sauf si un seul soin est réglé : il s'ajoute alors après lui
-function Z.HotCount()
-	return math.max(1, Z.db.hotCount - (Z.ShowsLockouts() and Z.LOCKOUT_COUNT or 0))
+-- Soins sur la durée des autres soigneurs (Z.otherHots, Data.lua) : places au bout de la rangée de mes soins
+function Z.OtherHotCount()
+	local db = Z.db
+	return (db.showHots and db.otherHots and Z.otherHotIds ~= nil and next(Z.otherHotIds) ~= nil) and db.otherHotCount or 0
 end
 
--- Places de la rangée de mes soins : mes soins, puis celle de l'affaiblissement qui bloque un de mes sorts
+-- Places prises au bout de la rangée : l'affaiblissement qui bloque un de mes sorts, puis les soins des autres
+local function TailCount()
+	return (Z.ShowsLockouts() and Z.LOCKOUT_COUNT or 0) + Z.OtherHotCount()
+end
+
+-- Mes soins montrés dans la rangée : les places du bout sont prises sur les miens (la rangée garde sa taille,
+-- décidée pour chaque forme), mais il m'en reste toujours une : elles s'ajoutent alors après elle
+function Z.HotCount()
+	return math.max(1, Z.db.hotCount - TailCount())
+end
+
+-- Places de la rangée de mes soins : mes soins, l'affaiblissement qui bloque un de mes sorts, les soins des autres
 function Z.HotSlots()
-	return Z.HotCount() + (Z.ShowsLockouts() and Z.LOCKOUT_COUNT or 0)
+	local tail = TailCount()
+	return math.max(1, Z.db.hotCount - tail) + tail
 end
 
 -- Une rangée de n icônes de taille « size », qui doit tenir dans « line » pixels de large : elle passe à la
@@ -240,6 +252,8 @@ end
 -- laissent libre pour le nom et la vie (C34)
 Z.LETTERS = 0.8
 Z.DIGITS = 3.2
+-- « Vie et total » (« 12,5K / 15K ») demande presque le double de « -12,5K »
+function Z.Digits() return Z.db.text == "CURRENT" and 6 or Z.DIGITS end
 
 -- Une place d'origine : point de l'élément, cadre ("HP" la barre de vie, "CELL" la case), point du cadre,
 -- décalage, largeur et hauteur
@@ -265,7 +279,7 @@ local function Build(W, H, mode)
 	local font = db.fontSize + (theme.fontBonus or 0)
 	local nameL, textL = math.ceil(font * Z.LETTERS), math.ceil((font - 1) * Z.LETTERS)
 	local textOn = db.text ~= "NONE"
-	local digits = textOn and math.ceil(font * Z.DIGITS) or 0
+	local digits = textOn and math.ceil(font * Z.Digits()) or 0
 	local want = math.max(MIN_ICON, math.floor(H * rules.size + 0.5))
 	local inline = rules.inline
 	local canWrap = rules.wrap and not inline and Z.CanWrapAuras()
@@ -395,33 +409,47 @@ local function Build(W, H, mode)
 		if dispelOn then nameAfter = nameAfter + dispelW + 2 end
 		-- le nom s'arrête avant le chiffre de vie (au bout de la barre de vie)
 		local textX, textW = -4, W - 2 * inset - 8
-		local nameW = math.max(font, W - 2 * inset - 4 - math.ceil(font * Z.DIGITS) - 2 - nameAfter)
+		local nameW = math.max(font, W - 2 * inset - 4 - math.ceil(font * Z.Digits()) - 2 - nameAfter)
+		-- bord gauche d'une rangée montrée, en pixels de la case (nil : rangée éteinte ou vide)
+		local function Left(key, on, n)
+			if on and n > 0 then return Start(rows[key].point) - rows[key].width end
+		end
+		local hotsLeft, debuffsLeft = Left("hots", hotsOn, Z.HotSlots()), Left("debuffs", debuffsOn, Z.DebuffSlots())
 		if inline == "BLOCK" then
 			-- Le bloc fait la largeur de la plus longue rangée réglée (et montrée) ; le chiffre de vie se range à sa
 			-- gauche, le nom s'arrête avant lui
-			local left
-			for key, n in pairs({ hots = hotsOn and Z.HotSlots() or 0, debuffs = debuffsOn and Z.DebuffSlots() or 0 }) do
-				local row = rows[key]
-				if n > 0 then
-					local edge = Start(row.point) - (math.min(n, row.perLine) * (row.size + GAP) - GAP)
-					left = math.min(left or edge, edge)
-				end
-			end
+			local left = (hotsLeft or debuffsLeft) and math.min(hotsLeft or W, debuffsLeft or W)
 			if left then
 				local textRight = math.max(inset + 1, left - 4)
-				textW = math.max(1, math.min(math.ceil(font * Z.DIGITS), textRight - inset))
+				textW = math.max(1, math.min(math.ceil(font * Z.Digits()), textRight - inset))
 				textX = textRight - (W - inset)
 				nameW = math.max(font, textRight - textW - 2 - (inset + nameAfter))
 			end
+		end
+		-- « Vie et total » (« 2635 / 3875 ») sur une ligne laisserait au nom deux ou trois lettres : sur deux lignes
+		-- si la barre de vie est assez haute, le nom en haut jusqu'à la rangée de mes soins, la vie en bas jusqu'à
+		-- celle des affaiblissements (toujours à droite, comme sur une ligne)
+		local nameY, textY = 0, 0
+		if textOn and db.text == "CURRENT" and hpH - 2 >= nameL + textL + 1 then
+			local top, bottom = hotsLeft or W - 2, debuffsLeft or W - 2
+			-- une rangée plus haute qu'une demi-barre de vie (seule, agrandie dans l'éditeur) arrête les deux lignes
+			if hotsLeft and rows.hots.height * 2 > hpH then bottom = math.min(bottom, hotsLeft) end
+			if debuffsLeft and rows.debuffs.height * 2 > hpH then top = math.min(top, debuffsLeft) end
+			nameY, textY = math.ceil((textL + 1) / 2), -math.ceil((nameL + 1) / 2)
+			nameW = math.max(font, top - GAP - (inset + nameAfter))
+			local textRight = math.max(inset + classX + 1, bottom - 4)
+			textX, textW = textRight - (W - inset), textRight - (inset + classX)
+			rows.textLeft = inset + classX -- les petits chiffres raccourcissent la vie sans la pousser sous le buff
+			rows.twoLines = math.min(top, bottom) -- les gros défensifs se posent avant les rangées
 		end
 		rows.textX, rows.textW = textX, textW -- chiffre du bouclier, gros défensifs
 		rows.textEdge = W - inset + textX -- bord droit du texte de vie, en pixels de la case (petits chiffres, Frames.lua)
 		homes.role = Home("LEFT", "HP", "LEFT", 3, roleY, roleW)
 		homes.lowMana = Home("LEFT", "HP", "LEFT", 3, roleY, lowW)
-		homes.class = Home("LEFT", "HP", "LEFT", classX, 0, classW)
-		homes.dispelType = Home("LEFT", "HP", "LEFT", dispelX, 0, dispelW)
-		homes.name = Home("LEFT", "HP", "LEFT", nameAfter, 0, nameW, font + 2)
-		homes.text = Home("RIGHT", "HP", "RIGHT", textX, 0, textW, font + 1)
+		homes.class = Home("LEFT", "HP", "LEFT", classX, nameY, classW)
+		homes.dispelType = Home("LEFT", "HP", "LEFT", dispelX, nameY, dispelW)
+		homes.name = Home("LEFT", "HP", "LEFT", nameAfter, nameY, nameW, font + 2)
+		homes.text = Home("RIGHT", "HP", "RIGHT", textX, textY, textW, font + 1)
 	else
 		-- Tuile, Carré : le nom au milieu, raccourci des deux côtés quand l'icône de classe et celle du type à
 		-- dissiper (allumées) se posent au début de sa ligne ; la vie sous lui (« LINE ») ou dans la bande du bas
@@ -474,7 +502,9 @@ local function Build(W, H, mode)
 	local wanted = math.max(MIN_ICON, math.floor(Cap(size, mid) * Z.ElementScale("defensives") + 0.5))
 	local x, defLine, defCap = -2, math.floor(W * 0.5), maxH
 	if inline then
-		x = rows.textX - (inline == "BLOCK" and rows.textW or math.ceil(font * Z.DIGITS)) - GAP
+		x = rows.textX - (inline == "BLOCK" and rows.textW or math.ceil(font * Z.Digits())) - GAP
+		-- sur deux lignes : au milieu, juste avant les rangées (ils peuvent couvrir la fin du nom et de la vie)
+		if rows.twoLines then x = math.min(-2, rows.twoLines - GAP - (W - inset)) end
 		local right = W - inset + x -- bord droit des défensifs, dans la case
 		if buffOn then defLine = math.min(defLine, right - buff[2] - GAP) end
 		local reach = 0
