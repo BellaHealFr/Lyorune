@@ -44,6 +44,13 @@ local function CheckChapters()
     end
   end
 end
+-- Tous les thèmes des fenêtres, dans un ordre fixe : chaque boucle sur les thèmes prend aussi les nouveaux
+local function Themes()
+  local names = {}
+  for name in pairs(Z.UI.skins) do names[#names + 1] = name end
+  table.sort(names)
+  return names
+end
 
 step("demarrage", function()
   FireEvent("ADDON_LOADED", "Lyorune")
@@ -1855,7 +1862,25 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
     assert(ratio(skin.btext, skin.panel) >= 4.5, name .. " : texte des boutons peu lisible")
     assert(skin.kit and skin.headFont and skin.headSize and skin.runeBase and skin.runeGlow, name .. " incomplet")
     assert(skin.headFont == "STANDARD" or skin.headFont:match("^Fonts\\[%u_]+%.TTF$"), name .. " : chemin de police abime : " .. skin.headFont)
+    -- Signaux toujours bien visibles : chiffre de la pastille (texte « bg » sur « gold »), or sur le fond
+    assert(ratio(skin.bg, skin.gold) >= 4.5, name .. " : chiffre de la pastille peu lisible")
+    assert(ratio(skin.gold, skin.bg) >= 3, name .. " : or peu visible sur le fond")
+    -- Images : celles que demande la famille du thème, toutes présentes
+    local need = ({ MODERN = {}, CLASSIC = { "button", "buttonDown", "buttonLight", "box", "check", "tab", "tabActive", "field", "backdrop" },
+      MMO = { "plate", "plateDown", "tab", "tabActive", "field", "box", "backdrop" } })[skin.kit]
+    assert(need and skin.tex, name .. " : famille inconnue ou images absentes")
+    for _, key in ipairs(need) do assert(skin.tex[key], name .. " sans image " .. key) end
+    for _, key in ipairs({ "frame", "witness" }) do
+      local spec = skin.tex[key]
+      assert(not spec or (spec.file and (not spec.margins or #spec.margins == 4)), name .. " : " .. key .. " mal decrit")
+    end
+    assert(not skin.runeGlows or #skin.runeGlows > 1, name .. " : une guirlande demande plusieurs couleurs")
+    assert(skin.motes == nil or skin.motes == "SNOW", name .. " : particules inconnues")
   end
+  -- Moderne, Classique et MMORPG gardent leurs images (aucun changement visible au passage au moteur par thème)
+  assert(UI.skins.CLASSIC.tex.backdrop.edgeFile == UI.GAME.dialogEdge and UI.skins.MMO.tex.backdrop.edgeFile == UI.GAME.goldEdge, "bordures du jeu")
+  assert(UI.skins.CLASSIC.tex.button == UI.GAME.button and UI.skins.MMO.tex.plate:match("ThemeMMOPlaque$"), "boutons des themes")
+  assert(not UI.skins.MMO.tex.frame and not UI.skins.CLASSIC.tex.witness and not UI.skins.MMO.tex.witness, "cadres dessines : aucun encore")
   for key, path in pairs(UI.GAME) do assert(path:match("^Interface\\%a+\\[%w%-]+$"), "texture du jeu abimee : " .. key) end
   assert(Z.db.windowTheme == "MODERN" and Z.db.reduceMotion == false)
 
@@ -1867,29 +1892,74 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
   local titleFont, titleSize = w.title._font, w.title._size
   local sample = UI.Check(w, "essai", function() return true end, function() end)
   local button = w.close
-  for _, theme in ipairs({ "CLASSIC", "MMO", "MODERN" }) do
+  local stage, group = w.witness.stage, w.witness.group
+  assert(w.magic and #w.magic.flakes == 0, "flocons crees sans theme a neige")
+  -- Thème d'essai de la famille MMORPG, aux images à lui (fond en mosaïque, bordure dessinée, cadre de la case
+  -- témoin) : le moteur est prêt pour Noël et les thèmes de classe avant qu'ils existent
+  UI.skins.ESSAI = setmetatable({ tex = { plate = "essai-plaque", plateDown = "essai-clic", tab = "essai-onglet",
+    tabActive = "essai-onglet-actif", field = "essai-champ", box = "essai-case", backdrop = { bgFile = "essai-fond", tile = true, tileSize = 128 },
+    frame = { file = "essai-cadre", margins = { 16, 24, 16, 16 } }, witness = { file = "essai-temoin", outset = { 3, 8, 3, 3 } } },
+    motes = "SNOW", runeGlows = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } } }, { __index = UI.skins.MMO })
+  local function Check(theme)
     Z.db.windowTheme = theme Z:Refresh()
     local skin = UI.skins[theme]
+    local kit, tex = skin.kit, skin.tex
     assert(UI.skinName == theme and UI.accent[1] == skin.accent[1], theme)
     assert(w.title._color[1] == skin.accent[1] and w.bg._color[1] == skin.bg[1], theme .. " : fenêtre non repeinte")
     -- Un thème complet : cadre, boutons et cases changent vraiment, pas seulement leurs couleurs
-    assert(w.round:IsShown() == (theme == "MODERN") and w.shade:IsShown() == (theme == "MMO"), theme .. " : cadre")
-    assert(w._backdrop == (theme ~= "MODERN" and w._backdrop or nil), theme .. " : cadre du jeu")
-    assert((w._backdrop and w._backdrop.edgeFile) == (theme == "CLASSIC" and UI.GAME.dialogEdge or theme == "MMO" and UI.GAME.goldEdge or nil), theme .. " : bordure")
+    assert(w.round:IsShown() == (kit == "MODERN") and w.shade:IsShown() == (kit == "MMO"), theme .. " : cadre")
+    assert(w._backdrop == tex.backdrop, theme .. " : fond et bordure du jeu")
+    local frame = w.layers and w.layers.frame
+    assert((frame and frame:IsShown() or false) == (tex.frame ~= nil), theme .. " : bordure dessinee")
+    assert(not tex.frame or frame._tex == tex.frame.file, theme .. " : image de la bordure")
     local layers = button.layers or {}
-    assert(button.bg:IsShown() == (theme == "MODERN"), theme .. " : bouton plat")
-    assert((layers.gameUp and layers.gameUp:IsShown() or false) == (theme == "CLASSIC"), theme .. " : bouton du jeu")
-    assert((layers.plate and layers.plate:IsShown() or false) == (theme == "MMO"), theme .. " : plaque doree")
+    assert(button.bg:IsShown() == (kit == "MODERN"), theme .. " : bouton plat")
+    assert((layers.gameUp and layers.gameUp:IsShown() or false) == (kit == "CLASSIC"), theme .. " : bouton du jeu")
+    assert(kit ~= "CLASSIC" or (layers.gameUp._tex == tex.button and layers.gameDown._tex == tex.buttonDown and button.gameLight._tex == tex.buttonLight), theme .. " : images du bouton du jeu")
+    assert((layers.plate and layers.plate:IsShown() or false) == (kit == "MMO"), theme .. " : plaque")
+    assert(kit ~= "MMO" or (layers.plate._tex == tex.plate and layers.plateDown._tex == tex.plateDown), theme .. " : image de la plaque")
     local side = Z:OptionsTabs()[4].button -- Apparence, le chapitre ouvert
-    assert(side.active and side.border:IsShown() and side.round:IsShown() == (theme == "MODERN"), theme .. " : chapitre ouvert")
-    assert(side.label._color[1] == (theme == "MODERN" and UI.text or UI.gold)[1], theme .. " : nom du chapitre ouvert")
+    assert(side.active and side.border:IsShown() and side.round:IsShown() == (kit == "MODERN"), theme .. " : chapitre ouvert")
+    assert(side.label._color[1] == (kit == "MODERN" and UI.text or UI.gold)[1], theme .. " : nom du chapitre ouvert")
     assert(not Z:OptionsTabs()[2].button.border:IsShown(), theme .. " : chapitre ferme")
-    local field = w.search.layers and w.search.layers[theme]
-    assert(theme == "MODERN" or (field and field:IsShown() and field._tex == UI.SKIN[theme].field), theme .. " : champ creuse")
-    assert(sample.mark._tex == (theme == "CLASSIC" and UI.GAME.check or theme == "MMO" and UI.RUNES or UI.WHITE), theme .. " : case a cocher")
+    local field = w.search.layers and w.search.layers.field
+    assert((field and field:IsShown() or false) == (tex.field ~= nil), theme .. " : champ creuse")
+    assert(not tex.field or field._tex == tex.field, theme .. " : image du champ")
+    assert(sample.mark._tex == (tex.check or kit == "MMO" and UI.RUNES or UI.WHITE), theme .. " : case a cocher")
+    assert(sample.box._tex == (tex.box or UI.WHITE), theme .. " : creux de la case")
+    for _, area in ipairs({ stage, group }) do
+      local framed = area.layers and area.layers.witness
+      assert(area.border:IsShown() == (tex.witness == nil), theme .. " : trait de la case temoin")
+      assert((framed and framed:IsShown() or false) == (tex.witness ~= nil), theme .. " : cadre de la case temoin")
+      assert(not tex.witness or framed._tex == tex.witness.file, theme .. " : image du cadre de la case temoin")
+    end
     assert(w.title._font == titleFont and w.title._size == titleSize, theme .. " : l'en-tete change de taille")
     assert(handle.text._color[1] == UI.frameAccent[1], "les etiquettes des cadres de soin ont suivi le theme")
   end
+  for _, theme in ipairs(Themes()) do Check(theme) end
+  -- Aller-retour MMORPG, autre thème de la même famille, MMORPG : chaque élément montre l'image du thème en cours
+  -- (une plaque créée en MMORPG prend celle de l'autre thème sur place), et un second tour ne crée aucun calque
+  local function Count()
+    local n = 0
+    for _, region in ipairs({ button, w.search, stage, group, w, Z:OptionsTabs()[4].button }) do
+      for _ in pairs(region.layers or {}) do n = n + 1 end
+    end
+    return n
+  end
+  for _, theme in ipairs({ "MMO", "ESSAI", "MMO" }) do Check(theme) end
+  local before = Count()
+  for _, theme in ipairs(Themes()) do Check(theme) end
+  assert(Count() == before, "calques crees en double au second tour : " .. before .. " -> " .. Count())
+  -- Valeur inconnue (retour d'une version plus récente) : Moderne
+  Z.db.windowTheme = "INCONNU" Z:Refresh()
+  assert(UI.skin == UI.skins.MODERN and UI.skinName == "MODERN" and not stage.layers.witness:IsShown(), "theme inconnu : Moderne")
+  -- Contraste élevé par-dessus un thème habillé : cadre plat, ni image ni bordure dessinée
+  Z.db.windowTheme, Z.db.highContrast = "ESSAI", true Z:Refresh()
+  assert(not w.layers.frame:IsShown() and not w._backdrop and stage.border:IsShown() and not stage.layers.witness:IsShown(), "contraste eleve : cadre plat")
+  assert(not button.layers.plate:IsShown() and button.bg:IsShown(), "contraste eleve : bouton plat")
+  Z.db.highContrast = false
+  UI.skins.ESSAI = nil
+  Z.db.windowTheme = "MODERN" Z:Refresh()
   assert(w.ornate and not w.ornate:IsShown(), "ornements du theme MMORPG restes visibles")
   -- Tout ce qui est noté est repeint (sauf l'onglet actif, recoloré exprès : fond et libellé)
   local painted, order = UI.Painted()
@@ -1957,6 +2027,43 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
   Z.db.logoAnimation = "AURORA" Z:Refresh()
   Z.db.windowTheme = "MMO" Z:Refresh()
   assert(m.motes[1]._color[2] == UI.skins.MMO.runeGlow[2], "particules : couleur du theme")
+  -- Neige (motes = "SNOW") : les flocons, créés au premier thème à neige, tombent en se balançant à la place des
+  -- particules qui montent ; la guirlande (runeGlows) donne une lueur par rune, à tour de rôle
+  local function Drift(group)
+    local x, y = 0, 0
+    for _, a in ipairs(group._anims or {}) do
+      if a._type == "Translation" then x, y = x + a._offset[1], y + a._offset[2] end
+    end
+    return x, y
+  end
+  for i, group in ipairs(m.rises) do assert(select(2, Drift(group)) > 20, "particule " .. i .. " : elle monte") end
+  local strip = Z:RuneStrip()
+  local garland = { { 0.9, 0.1, 0.1 }, { 0.9, 0.8, 0.2 }, { 0.2, 0.9, 0.3 } }
+  UI.skins.NEIGE = setmetatable({ motes = "SNOW", runeGlows = garland }, { __index = UI.skins.MMO })
+  Z.db.windowTheme = "NEIGE" Z:Refresh()
+  assert(#m.flakes == #m.motes and #m.falls == #m.motes, "un flocon par particule")
+  for i, group in ipairs(m.falls) do
+    local x, y = Drift(group)
+    assert(group:IsPlaying() and not m.rises[i]:IsPlaying(), "neige : flocon " .. i .. " a la place de la particule")
+    assert(y <= -20 and math.abs(x) <= 6, "flocon " .. i .. " : il tombe (" .. x .. ", " .. y .. ")")
+    assert(m.flakes[i]:GetParent() == m.field and m.flakes[i]._color[1] == UI.skin.runeGlow[1], "flocon " .. i .. " : zone et couleur")
+  end
+  for i = 1, 6 do
+    local c = garland[(i - 1) % 3 + 1]
+    assert(strip.glows[i]._color[1] == c[1] and strip.halos[i]._color[2] == c[2], "guirlande : rune " .. i)
+  end
+  local flakes = m.flakes[1]
+  Z.db.reduceMotion = true Z:Refresh()
+  assert(not m.falls[1]:IsPlaying() and not m.field:IsShown(), "neige arretee en animations reduites")
+  Z.db.reduceMotion, Z.db.magicEffects = false, false Z:Refresh()
+  assert(not m.falls[1]:IsPlaying() and not m.field:IsShown(), "neige cachee sans effets magiques")
+  Z.db.magicEffects = true Z:Refresh()
+  assert(m.falls[1]:IsPlaying() and m.flakes[1] == flakes, "neige revenue, sans flocon en double")
+  -- Retour à un thème sans neige : les particules remontent, une seule lueur pour toutes les runes
+  Z.db.windowTheme = "MMO" Z:Refresh()
+  assert(m.rises[1]:IsPlaying() and not m.falls[1]:IsPlaying(), "particules revenues, flocons arretes")
+  for i = 1, 3 do assert(strip.glows[i]._color[1] == UI.skins.MMO.runeGlow[1], "une seule lueur hors guirlande : rune " .. i) end
+  UI.skins.NEIGE = nil
   Z.db.windowTheme = "MODERN" Z:Refresh()
   NOW = NOW + 5
   local allowed = 0
@@ -1979,7 +2086,6 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
   local spelled = 0
   for _, rune in ipairs(Z:SpellRunes()) do if rune then spelled = spelled + 1 end end
   assert(spelled == 47)
-  local strip = Z:RuneStrip()
   strip:Run("OnShow")
   assert(strip.writes[1]:IsPlaying() and strip.waves[1]:IsPlaying() and strip.breath:IsPlaying())
   strip:Run("OnHide")
@@ -3812,16 +3918,18 @@ step("refonte 1.26.0, lot 1 : briques de la fenetre a chapitres", function()
   -- Chaque brique, créée dans chaque thème et en contraste élevé, ou créée avant et repeinte au changement
   local early = Build()
   Z.db.showFocus, Z.db.horizontal = false, false
-  for _, look in ipairs({ "MODERN", "CLASSIC", "MMO", "CONTRAST" }) do
+  local looks = Themes()
+  looks[#looks + 1] = "CONTRAST"
+  for _, look in ipairs(looks) do
     Z.db.windowTheme, Z.db.highContrast = look == "CONTRAST" and "MODERN" or look, look == "CONTRAST"
     Z:Refresh()
-    local kit = UI.Kit()
+    local kit, tex = UI.Kit(), UI.skin.tex
     for _, w in ipairs({ early, Build() }) do
       local sw = w.switch
       sw:Update()
       assert(sw.track:IsShown() == (kit == "MODERN") and sw.knob:IsShown() == (kit == "MODERN" or kit == "FLAT"), look .. " : rail de l'interrupteur")
       assert(sw.box:IsShown() == (kit ~= "MODERN"), look .. " : case de l'interrupteur")
-      assert(sw.box._tex == (kit == "CLASSIC" and UI.GAME.checkBox or kit == "MMO" and UI.SKIN.MMO.box or UI.WHITE), look .. " : allure de l'interrupteur")
+      assert(sw.box._tex == (kit ~= "FLAT" and tex.box or UI.WHITE), look .. " : allure de l'interrupteur")
       assert(sw.mark:IsShown() == ((kit == "CLASSIC" or kit == "MMO") and sw.on), look .. " : marque")
       w.seg:Update()
       for _, b in ipairs(w.seg.segments) do
@@ -3838,7 +3946,7 @@ step("refonte 1.26.0, lot 1 : briques de la fenetre a chapitres", function()
       assert(w.side.label._color[1] == strong[1], look .. " : nom du chapitre ouvert")
       w.side:SetActive(false)
       assert(not w.side.border:IsShown() and w.side.label._color[1] == UI.dim[1], look .. " : chapitre ferme")
-      assert(w.side.label._font == (kit == "MMO" and UI.skins.MMO.headFont or STANDARD_TEXT_FONT), look .. " : police du chapitre")
+      assert(w.side.label._font == (kit == "MMO" and UI.skin.headFont or STANDARD_TEXT_FONT), look .. " : police du chapitre")
     end
   end
   Z.db.windowTheme, Z.db.highContrast = "MODERN", false Z:Refresh()
@@ -4004,12 +4112,12 @@ step("refonte 1.26.0, lot 2 : fenetre a chapitres, defilement, recherche", funct
     assert(shown == 1 and lit == 1, old .. " : " .. shown .. " pages, " .. lit .. " boutons")
   end
 
-  -- Chaque chapitre s'ouvre sans erreur dans les 3 thèmes et en contraste élevé, et sa page est rangée
-  for _, theme in ipairs({ "CLASSIC", "MMO", "MODERN" }) do
+  -- Chaque chapitre s'ouvre sans erreur dans chaque thème et en contraste élevé, et sa page est rangée
+  for _, theme in ipairs(Themes()) do
     Z.db.windowTheme = theme Z:Refresh()
     for i = 1, #chapters do assert(w.Select(i) == chapters[i].page, theme .. " : " .. chapters[i].name) end
   end
-  Z.db.highContrast = true Z:Refresh()
+  Z.db.windowTheme, Z.db.highContrast = "MODERN", true Z:Refresh()
   for i = 1, #chapters do w.Select(i) end
   Z.db.highContrast = false Z:Refresh()
   CheckChapters()
@@ -4443,9 +4551,11 @@ step("refonte 1.26.0, lot 5 : lumiere de soin, rune du chapitre, eclat de la cas
   assert(UI.HEAL_GOLD[1] > UI.HEAL_GOLD[3] and UI.HEAL_GREEN[2] > UI.HEAL_GREEN[1], "or et vert")
   assert(m.beam.haze._color[1] == UI.HEAL_GOLD[1], "halo du faisceau dore")
 
-  -- Trois thèmes et contraste élevé : la lumière reste or et vert, le trait est celui de la fenêtre en Classique
-  -- et MMORPG (liseré doré), le sien en Moderne et en contraste élevé
-  for _, case in ipairs({ { "MODERN", false, true }, { "CLASSIC", false, false }, { "MMO", false, false }, { "MMO", true, true } }) do
+  -- Chaque thème et contraste élevé : la lumière reste or et vert, le trait est celui de la fenêtre dans un thème
+  -- habillé (liseré doré), le sien en Moderne et en contraste élevé
+  local cases = { { "MMO", true, true } }
+  for _, theme in ipairs(Themes()) do table.insert(cases, 1, { theme, false, UI.skins[theme].kit == "MODERN" }) end
+  for _, case in ipairs(cases) do
     Z.db.windowTheme, Z.db.highContrast = case[1], case[2] Z:Refresh()
     assert(m.rail:IsShown() == case[3], "trait sous l'en-tete : " .. case[1] .. (case[2] and " contraste" or ""))
     assert(m.track:IsShown() and m.sweep:IsPlaying(), "faisceau : " .. case[1])
@@ -4925,7 +5035,9 @@ step("refonte 1.26.0, lot 6c quinquies : fenetres en gris tres fonce, jamais en 
   Z:ToggleOptions("Apparence")
   local w = Z:OptionsWindow()
   local saved = { windowTheme = Z.db.windowTheme, highContrast = Z.db.highContrast }
-  for _, case in ipairs({ { "MODERN", false }, { "CLASSIC", false }, { "MMO", false }, { "MODERN", true }, { "MMO", true } }) do
+  local cases = { { "MODERN", true }, { "MMO", true } }
+  for _, theme in ipairs(Themes()) do table.insert(cases, 1, { theme, false }) end
+  for _, case in ipairs(cases) do
     Z.db.windowTheme, Z.db.highContrast = case[1], case[2] Z:Refresh()
     local skin, look = UI.skins[case[1]], case[1] .. (case[2] and " contraste" or "")
     local want = case[2] and UI.CONTRAST or skin
@@ -5460,9 +5572,11 @@ step("refonte 1.26.0, lot 6c septies d : corrections de Macros.lua (relecture)",
   o.GetLeft, o.GetRight, o.GetTop, UIParent.GetWidth, UIParent.GetHeight = nil, nil, nil, nil, nil
   for _, f in ipairs(UI.Windows()) do UI.Fit(f) end
 
-  -- M5 : la macro ouverte a sa bordure, dans les 3 thèmes et après un changement de thème
+  -- M5 : la macro ouverte a sa bordure, dans chaque thème et après un changement de thème
   Z:OpenMacros("Autre")
-  for _, theme in ipairs({ "CLASSIC", "MMO", "MODERN" }) do
+  local themes = Themes()
+  themes[#themes + 1] = "MODERN" -- on finit en Moderne, comme au départ
+  for _, theme in ipairs(themes) do
     Z.db.windowTheme = theme Z:Refresh()
     for _, row in ipairs(w.rows) do
       local chosen = row.macro ~= nil and row.macro == w.macro
@@ -14942,16 +15056,17 @@ step("audit lot 13 : bordure sans table neuve, choix de rangee habilles une fois
     for _, b in ipairs(s.segments) do mine[b] = true end
     local calls = 0
     UI.styles.button = function(b, kit) if mine[b] then calls = calls + 1 end return button(b, kit) end
-    for _, theme in ipairs({ "CLASSIC", "MMO", "MODERN" }) do
+    for _, theme in ipairs(Themes()) do
       Z.db.windowTheme, Z.db.highContrast = theme, false
+      local kit = UI.skins[theme].kit
       calls = 0
       UI.ApplySkin()
       assert(calls == #s.segments, "O037 : " .. theme .. " : boutons habilles " .. calls .. " fois au lieu de " .. #s.segments)
       local chosen, other = s.segments[2], s.segments[1]
       assert(chosen.selected and not other.selected, "O037 : choix")
-      assert(chosen.pill:IsShown() == (theme == "MODERN") and not other.pill:IsShown(), "O037 : pastille " .. theme)
-      assert(other.restKey == nil and (theme == "MODERN" or chosen.restKey ~= nil), "O037 : plaque " .. theme)
-      assert(chosen.gameLook == (theme == "CLASSIC") and not other.gameLook, "O037 : bouton du jeu " .. theme)
+      assert(chosen.pill:IsShown() == (kit == "MODERN") and not other.pill:IsShown(), "O037 : pastille " .. theme)
+      assert(other.restKey == nil and (kit == "MODERN" or chosen.restKey ~= nil), "O037 : plaque " .. theme)
+      assert(chosen.gameLook == (kit == "CLASSIC") and not other.gameLook, "O037 : bouton du jeu " .. theme)
     end
   end)
   UI.styles.button = button
@@ -15748,6 +15863,14 @@ for f in files:
     for n, ligne in enumerate(sans_commentaires(read(os.path.join(addon, f))).split('\n'), 1):
         if re.search(r'(?<!\\)(?:\\\\)*\\[^\\nrt"\'0-9abfv|x\[\]]', ligne):
             revue.append('barre inverse seule dans %s, ligne %d' % (f, n))
+# Étape 47 (thèmes des fenêtres) : chaque image de Lyorune citée par le code existe dans Media/ (MEDIA .. "Nom",
+# chemin complet, ou nom passé aux lumières du logo) ; une image absente s'affiche mal en jeu, sans aucune erreur
+images = set(os.path.splitext(n)[0] for n in os.listdir(os.path.join(addon, 'Media')))
+for f in files:
+    texte = sans_commentaires(read(os.path.join(addon, f)))
+    for nom in re.findall(r'MEDIA \.\. "(\w+)"', texte) + re.findall(r'Lyorune\\\\Media\\\\(\w+)', texte) + re.findall(r'"(Magie[A-Z]\w*)"', texte):
+        if nom not in images:
+            revue.append('image absente de Media : %s (%s)' % (nom, f))
 # Lot 6c septies e (constat L1) : UI.Window ne traduit pas son titre, il lui arrive déjà traduit (L[...])
 for f in files:
     for n, ligne in enumerate(sans_commentaires(read(os.path.join(addon, f))).split('\n'), 1):

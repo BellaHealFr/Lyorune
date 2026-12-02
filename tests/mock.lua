@@ -51,7 +51,15 @@ function Obj:UnregisterAllEvents() self._events = {} end
 function Obj:CreateTexture(_, layer, _, sub) local t = new("Texture", nil, self) t._layer, t._sublevel = layer, sub return t end
 function Obj:CreateFontString() return new("FontString", nil, self) end
 function Obj:CreateAnimationGroup() return new("AnimationGroup", nil, self) end
-function Obj:CreateAnimation() return new("Animation", nil, self) end
+-- Animations d'un groupe notées dans l'ordre, avec leur genre et leur déplacement (neige qui tombe, particules qui montent)
+function Obj:CreateAnimation(kind)
+	local a = new("Animation", nil, self)
+	a._type = kind
+	self._anims = self._anims or {}
+	self._anims[#self._anims + 1] = a
+	return a
+end
+function Obj:SetOffset(x, y) self._offset = { x, y } end
 function Obj:CreateControlPoint() return new("ControlPoint", nil, self) end
 function Obj:CreateMaskTexture() return new("MaskTexture", nil, self) end
 function Obj:AddMaskTexture(mask) self._masks = self._masks or {} table.insert(self._masks, mask) end
