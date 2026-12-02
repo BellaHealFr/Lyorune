@@ -410,17 +410,15 @@ local function Build(W, H, mode)
 		-- le nom s'arrête avant le chiffre de vie (au bout de la barre de vie)
 		local textX, textW = -4, W - 2 * inset - 8
 		local nameW = math.max(font, W - 2 * inset - 4 - math.ceil(font * Z.Digits()) - 2 - nameAfter)
+		-- bord gauche d'une rangée montrée, en pixels de la case (nil : rangée éteinte ou vide)
+		local function Left(key, on, n)
+			if on and n > 0 then return Start(rows[key].point) - rows[key].width end
+		end
+		local hotsLeft, debuffsLeft = Left("hots", hotsOn, Z.HotSlots()), Left("debuffs", debuffsOn, Z.DebuffSlots())
 		if inline == "BLOCK" then
 			-- Le bloc fait la largeur de la plus longue rangée réglée (et montrée) ; le chiffre de vie se range à sa
 			-- gauche, le nom s'arrête avant lui
-			local left
-			for key, n in pairs({ hots = hotsOn and Z.HotSlots() or 0, debuffs = debuffsOn and Z.DebuffSlots() or 0 }) do
-				local row = rows[key]
-				if n > 0 then
-					local edge = Start(row.point) - (math.min(n, row.perLine) * (row.size + GAP) - GAP)
-					left = math.min(left or edge, edge)
-				end
-			end
+			local left = (hotsLeft or debuffsLeft) and math.min(hotsLeft or W, debuffsLeft or W)
 			if left then
 				local textRight = math.max(inset + 1, left - 4)
 				textW = math.max(1, math.min(math.ceil(font * Z.Digits()), textRight - inset))
@@ -428,14 +426,30 @@ local function Build(W, H, mode)
 				nameW = math.max(font, textRight - textW - 2 - (inset + nameAfter))
 			end
 		end
+		-- « Vie et total » (« 2635 / 3875 ») sur une ligne laisserait au nom deux ou trois lettres : sur deux lignes
+		-- si la barre de vie est assez haute, le nom en haut jusqu'à la rangée de mes soins, la vie en bas jusqu'à
+		-- celle des affaiblissements (toujours à droite, comme sur une ligne)
+		local nameY, textY = 0, 0
+		if textOn and db.text == "CURRENT" and hpH - 2 >= nameL + textL + 1 then
+			local top, bottom = hotsLeft or W - 2, debuffsLeft or W - 2
+			-- une rangée plus haute qu'une demi-barre de vie (seule, agrandie dans l'éditeur) arrête les deux lignes
+			if hotsLeft and rows.hots.height * 2 > hpH then bottom = math.min(bottom, hotsLeft) end
+			if debuffsLeft and rows.debuffs.height * 2 > hpH then top = math.min(top, debuffsLeft) end
+			nameY, textY = math.ceil((textL + 1) / 2), -math.ceil((nameL + 1) / 2)
+			nameW = math.max(font, top - GAP - (inset + nameAfter))
+			local textRight = math.max(inset + classX + 1, bottom - 4)
+			textX, textW = textRight - (W - inset), textRight - (inset + classX)
+			rows.textLeft = inset + classX -- les petits chiffres raccourcissent la vie sans la pousser sous le buff
+			rows.twoLines = math.min(top, bottom) -- les gros défensifs se posent avant les rangées
+		end
 		rows.textX, rows.textW = textX, textW -- chiffre du bouclier, gros défensifs
 		rows.textEdge = W - inset + textX -- bord droit du texte de vie, en pixels de la case (petits chiffres, Frames.lua)
 		homes.role = Home("LEFT", "HP", "LEFT", 3, roleY, roleW)
 		homes.lowMana = Home("LEFT", "HP", "LEFT", 3, roleY, lowW)
-		homes.class = Home("LEFT", "HP", "LEFT", classX, 0, classW)
-		homes.dispelType = Home("LEFT", "HP", "LEFT", dispelX, 0, dispelW)
-		homes.name = Home("LEFT", "HP", "LEFT", nameAfter, 0, nameW, font + 2)
-		homes.text = Home("RIGHT", "HP", "RIGHT", textX, 0, textW, font + 1)
+		homes.class = Home("LEFT", "HP", "LEFT", classX, nameY, classW)
+		homes.dispelType = Home("LEFT", "HP", "LEFT", dispelX, nameY, dispelW)
+		homes.name = Home("LEFT", "HP", "LEFT", nameAfter, nameY, nameW, font + 2)
+		homes.text = Home("RIGHT", "HP", "RIGHT", textX, textY, textW, font + 1)
 	else
 		-- Tuile, Carré : le nom au milieu, raccourci des deux côtés quand l'icône de classe et celle du type à
 		-- dissiper (allumées) se posent au début de sa ligne ; la vie sous lui (« LINE ») ou dans la bande du bas
@@ -489,6 +503,8 @@ local function Build(W, H, mode)
 	local x, defLine, defCap = -2, math.floor(W * 0.5), maxH
 	if inline then
 		x = rows.textX - (inline == "BLOCK" and rows.textW or math.ceil(font * Z.Digits())) - GAP
+		-- sur deux lignes : au milieu, juste avant les rangées (ils peuvent couvrir la fin du nom et de la vie)
+		if rows.twoLines then x = math.min(-2, rows.twoLines - GAP - (W - inset)) end
 		local right = W - inset + x -- bord droit des défensifs, dans la case
 		if buffOn then defLine = math.min(defLine, right - buff[2] - GAP) end
 		local reach = 0

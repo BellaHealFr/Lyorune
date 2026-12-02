@@ -552,7 +552,7 @@ local function UpdateHealth(b)
 		elseif db.text == "CURRENT" and (issecret(max) or max > 0) then
 			-- vie et total : deux nombres écrits par le jeu, sans calcul ni comparaison (secrets en combat) ;
 			-- rien tant que le jeu ne connaît pas la vie (joueur en chargement, « 0 / 0 »)
-			b.text:SetFormattedText("%s / %s", AbbreviateNumbers(current), AbbreviateNumbers(max))
+			b.text:SetFormattedText("%s" .. Z.TotalSep(b) .. "%s", AbbreviateNumbers(current), AbbreviateNumbers(max))
 			b.text:SetAlpha(healthy)
 		else
 			b.text:SetText("")
@@ -1250,7 +1250,7 @@ function Z.SmallTexts(rows)
 	if not Z:Shape().inline then return shield, heal, 0 end
 	local step = SmallTextSize() + 2
 	local text = rows.homes.text
-	local room = rows.textEdge - Z.TextLeast(text.w, text.h)
+	local room = rows.textEdge - (rows.textLeft or 0) - Z.TextLeast(text.w, text.h)
 	heal = heal and step <= room
 	shield = shield and (heal and 2 or 1) * step <= room
 	return shield, heal, (shield and step or 0) + (heal and step or 0)
@@ -1262,7 +1262,7 @@ local function PlaceSmallText(b, switch, inline, shift)
 	switch:ClearAllPoints()
 	switch:SetSize(width, height)
 	if inline then
-		switch:SetPoint("RIGHT", b.hp, "RIGHT", b.rows.textX + dx + shift, dy)
+		switch:SetPoint("RIGHT", b.hp, "RIGHT", b.rows.textX + dx + shift, b.rows.homes.text.y + dy) -- sur la ligne de la vie
 	else
 		switch:SetPoint("BOTTOMRIGHT", b.hp, "BOTTOMRIGHT", -2 - Z.CornerShift(b, "BOTTOMRIGHT") + shift, 2 + dy)
 	end
@@ -1293,6 +1293,9 @@ local function PlaceHome(b, region, key, home, dx)
 	Place(region, key, home.point, home.relative == "HP" and b.hp or b, home.relPoint, home.x + (dx or 0), home.y)
 end
 
+-- Entre la vie et le total : « / », sans espaces dans un texte étroit (b.tightText). Cases, mode test, éditeur.
+function Z.TotalSep(b) return b.tightText and "/" or " / " end
+
 local function PlaceTexts(b)
 	local shield, heal, recul = Z.SmallTexts(b.rows)
 	local inline = Z:Shape().inline
@@ -1306,7 +1309,8 @@ local function PlaceTexts(b)
 	b.name:SetJustifyH(inline and "LEFT" or "CENTER")
 	b.text:SetJustifyH(inline and "RIGHT" or "CENTER")
 	b.name:SetWidth(Z.TextWidth("name"))
-	b.text:SetWidth(Z.TextWidth("text"))
+	-- vie sur deux lignes (Barre, Bandeau) : les petits chiffres la raccourcissent, son début ne bouge pas
+	b.text:SetWidth(Z.TextWidth("text") - (b.rows.textLeft and recul or 0))
 	Place(b.marker, "marker", "CENTER", b.over, "TOP", 0, -1)
 	PlaceHome(b, b.center, "center", homes.center)
 	PlaceHome(b, b.lowMana, "lowMana", homes.lowMana)
@@ -1469,6 +1473,8 @@ local function Style(b, rows)
 		b.name:SetWidth(math.min(b.name:GetWidth(), width - 6))
 		b.text:SetWidth(math.min(b.text:GetWidth(), width - 6))
 	end
+	-- « Vie et total » dans un texte étroit (Carré, familier) : sans espaces autour de la barre, pour tenir en entier
+	b.tightText = b.text:GetWidth() < math.ceil((b.rows.homes.text.h - 1) * Z.Digits())
 	-- Tailles d'origine (Z.AuraRows), fois la taille choisie dans l'éditeur de placement (Z.ElementSize)
 	local homes = b.rows.homes
 	for _, key in ipairs(SQUARE_HOMES) do b[key]:SetSize(homes[key].w, homes[key].w) end

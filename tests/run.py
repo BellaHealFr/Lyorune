@@ -15139,6 +15139,8 @@ step("C57 : pile sous le faux groupe en mode test, pas sur le Joueur 1", functio
 end)
 
 step("etape 46 : texte de vie Vie et total, ecrit par le jeu meme secret", function()
+  local before = { shape = Z.db.shape }
+  for _, key in ipairs(Z.shapeKeys) do before[key] = Z.db[key] end
   local ok, err = pcall(function()
     local found
     for _, c in ipairs(Z.choices.text) do if c[1] == "CURRENT" then found = c[2] end end
@@ -15159,10 +15161,33 @@ step("etape 46 : texte de vie Vie et total, ecrit par le jeu meme secret", funct
     local cell = Z:PreviewCells(5)[2]
     assert(cell.text:GetText():find(" / "), "mode test : vie et total")
     Z:TogglePreview()
+    -- Barre et Bandeau : sur deux lignes, le nom en haut jusqu'à mes soins, la vie en bas jusqu'aux affaiblissements ;
+    -- le nom garde au moins sa place de « Vie manquante »
+    for _, shape in ipairs({ "BAR", "BANNER" }) do
+      Z:ApplyShape(shape)
+      Z.db.text = "DEFICIT" Z:Refresh()
+      local short = Z.AuraRows().homes.name.w
+      Z.db.text = "CURRENT" Z:Refresh()
+      local rows = Z.AuraRows()
+      local W = Z.CellSize()
+      local name, text = rows.homes.name, rows.homes.text
+      assert(name.y > 0 and text.y < 0 and name.w >= short, shape .. " : nom ecrase, " .. name.w .. " contre " .. short)
+      local hotsLeft = W - 2 - rows.hots.width
+      assert(name.x + name.w + 2 <= hotsLeft, shape .. " : nom sur mes soins")
+      assert(rows.textEdge <= W - 2 - rows.debuffs.width, shape .. " : vie sur les affaiblissements")
+      assert(rows.defensives.x < 0 and W + rows.defensives.x <= W - 2 - math.max(rows.hots.width, rows.debuffs.width),
+        shape .. " : defensifs sur les rangees")
+      assert(not b.tightText, shape .. " : vie serree sans raison")
+    end
+    -- Carré : la vie et le total sans espaces, pour tenir dans la case
+    Z:ApplyShape("SQUARE") Z.cellUpdates.health(b)
+    assert(b.tightText and b.text:GetText() == "800/1000", "carre : " .. tostring(b.text:GetText()))
   end)
   SECRET = false COMBAT = false
   if Z.previewActive then Z:TogglePreview() end
   rawset(_G, "HEALTH_MAX", nil)
+  for key, value in pairs(before) do Z.db[key] = value end
+  Z.shapeUndo = nil
   Z.db.text = "DEFICIT" Z:Refresh()
   assert(ok and Z.Digits() == Z.DIGITS, err or "place du texte d'origine")
 end)

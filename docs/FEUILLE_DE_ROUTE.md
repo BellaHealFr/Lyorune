@@ -1493,7 +1493,10 @@ Point fait le 1er décembre 2026 sur ce que Lyorune fait déjà :
 - [x] Texte de vie « Vie et total » (1400 / 2000) en plus de Vie manquante, Pourcentage, Aucun (`Z.choices.text`,
   Core.lua). Vérifié : le jeu écrit les deux nombres secrets (`AbbreviateNumbers` dans `SetFormattedText`), sans
   comparaison ni calcul ; place du texte élargie en Barre et Bandeau (`Z.Digits`), rien tant que la vie est
-  inconnue. Codé sur la branche `vie-et-total` (2 décembre 2026), à essayer en jeu.
+  inconnue. Codé sur la branche `vie-et-total` (2 décembre 2026), à essayer en jeu. Visuel revu (demande de
+  l'auteur, 2 décembre 2026, branche `soins-des-autres`) : en Barre et Bandeau, sur deux lignes, le nom en haut
+  jusqu'à mes soins (Barre 23 → 58 pixels, Bandeau 32 → 96), la vie en bas jusqu'aux affaiblissements, gros
+  défensifs juste avant les rangées ; en Carré, « 2635/3875 » sans espaces pour tenir dans la case.
 - [ ] Esprit divin : choix « joueurs à mana » (comme aujourd'hui, `mana = true`, Data.lua) ou « tout le monde ».
 - [ ] Bénédictions supérieures lancées par le buff rapide et le bloc des buffs : une par classe, pour les groupes où
   toute une classe reçoit la même bénédiction ; case à cocher sous les bénédictions, éteinte au départ ; entente
