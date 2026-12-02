@@ -6,6 +6,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.63.0] - 2026-12-02
+
+### Added
+
+- Other healers' heals: their heals over time already in place, as grey-bordered icons, even in combat. (Options › My heals)
+- Health text "Health and total" (1400 / 2000), readable in combat. (Options › Look)
+
+### Improved
+
+- "Health and total" on two lines for Bar and Banner: the name keeps its room.
+- Forever's own ranks recognized for heals over time, defensives and buffs.
+
 ## [1.62.0] - 2026-12-02
 
 ### Added
@@ -1208,6 +1220,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.63.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.62.0...v1.63.0
 [1.62.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.61.0...v1.62.0
 [1.61.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.2...v1.61.0
 [1.60.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.1...v1.60.2

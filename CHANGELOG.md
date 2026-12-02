@@ -6,6 +6,18 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.63.0] - 2026-12-02
+
+### Ajouté
+
+- Soins des autres soigneurs : leurs soins sur la durée déjà posés, en icônes bordées de gris, même en combat. (Options › Mes soins)
+- Texte de vie « Vie et total » (1400 / 2000), lisible en combat. (Options › Apparence)
+
+### Amélioré
+
+- « Vie et total » sur deux lignes en Barre et Bandeau : le nom garde sa place.
+- Rangs propres à Forever reconnus pour les soins sur la durée, les défensifs et les buffs.
+
 ## [1.62.0] - 2026-12-02
 
 ### Ajouté
@@ -1208,6 +1220,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.63.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.62.0...v1.63.0
 [1.62.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.61.0...v1.62.0
 [1.61.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.2...v1.61.0
 [1.60.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.60.1...v1.60.2
