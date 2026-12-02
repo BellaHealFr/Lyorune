@@ -1052,9 +1052,9 @@ function Z.PreviewMissing()
 	return list
 end
 
--- Mon buff est bien parti depuis une ligne du faux groupe : ce faux joueur (ou tous ceux d'une ligne « Groupe N »)
+-- Mon buff est bien parti depuis une ligne du faux groupe : ce faux joueur (ou tous ceux d'une ligne de groupe)
 -- ne le manque plus. spell : le sort parti ; la version de groupe lancée (clic droit sur la ligne d'un joueur)
--- touche tout son faux groupe.
+-- touche tout son faux groupe, ou tout le faux raid quand elle touche le raid (C58).
 function Z.PreviewBuffed(entry, spell)
 	if not live then return end
 	local check = entry.check
@@ -1063,7 +1063,7 @@ function Z.PreviewBuffed(entry, spell)
 	local hit = {}
 	for _, one in ipairs(entry.players or { entry }) do if one.fake then hit[one.fake] = true end end
 	for index = 1, size do
-		local touched = hit[index] or (group and math.floor((index - 1) / 5) == group)
+		local touched = hit[index] or (group and (check.raid or math.floor((index - 1) / 5) == group))
 		if touched and live[index].buffs[check] then
 			live[index].buffs[check] = nil
 			Redraw(index)

@@ -195,14 +195,16 @@ local function Watched(name)
 	end
 end
 
--- Cases des joueurs à qui le buff revient : la cible, ou tout son groupe (vivants et à portée) pour la version de
--- groupe
-local function Receivers(target, spell, group)
+-- Cases des joueurs à qui le buff revient : la cible, ou pour la version de groupe tout son groupe, ou tout le raid
+-- quand elle touche le raid (raid = true, C58), vivants et à portée (familiers à part)
+local function Receivers(target, spell, group, raid)
 	if not group then return { target, [target] = true } end
 	local units, sub = {}, Z.BuffSubGroup(target)
 	for _, b in ipairs(Z.buttons or {}) do
 		local unit = b.unit
-		if unit and not b.extra and not b.dead and Z.BuffSubGroup(unit) == sub and not units[unit] then
+		local g = unit and Z.BuffSubGroup(unit)
+		local inGroup = g and (raid and sub > 0 and g > 0 or g == sub)
+		if inGroup and not b.extra and not b.dead and not units[unit] then
 			if unit == target or not Z.BuffAway(unit, spell) then
 				units[unit] = true
 				units[#units + 1] = unit
@@ -214,9 +216,9 @@ local function Receivers(target, spell, group)
 end
 
 local function Remember(target, name)
-	local _, group, own = Watched(name)
+	local check, group, own = Watched(name)
 	local ends = GetTime() + Duration(name)
-	local units = Receivers(target, name, group)
+	local units = Receivers(target, name, group, check and check.raid)
 	for _, unit in ipairs(units) do
 		local key = Key(unit)
 		seen[key] = seen[key] or {}

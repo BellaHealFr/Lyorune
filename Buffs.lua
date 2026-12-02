@@ -4,8 +4,10 @@
 -- Une ligne par buff qui manque à un joueur (tous ses buffs manquants, pas seulement le premier) : un clic le
 -- lui lance, sans le cibler. Seuls comptent les buffs de ma liste pour ce lieu (« Mes buffs », JcE ou JcJ).
 -- Un buff unique (Bouclier de terre...) a sa ligne pour le tank, ou pour le joueur choisi, s'il n'est sur personne.
--- Quand je connais la version de groupe du buff et que N joueurs d'un même groupe en manquent (réglage
--- « buffGroupAt »), une seule ligne « Groupe N » lance la version de groupe : moins de clics, moins de mana.
+-- Quand je connais la version de groupe du buff et que N joueurs en manquent (réglage « buffGroupAt »), une seule
+-- ligne lance la version de groupe : moins de clics, moins de mana. Sur Forever, elle touche tout le raid
+-- (raid = true, Data.lua) : une ligne « Tout le raid » (« Tout le groupe » en groupe de 5) pour tous (C58) ; un
+-- sort de groupe qui ne toucherait que le groupe de 5 de sa cible aurait une ligne « Groupe N » par sous-groupe.
 -- Le panneau se cache à l'entrée en combat (avant que le jeu ne verrouille ses boutons) et revient après.
 -- Un joueur hors de portée passe en fin de liste. Il lit ce que les cases ont déjà trouvé (b.missingBuff, Auras.lua) : aucune lecture d'aura en plus.
 
@@ -564,15 +566,17 @@ end
 function Z.BuffRows()
 	local result, covered, byCheck = {}, {}, {}
 	wipe(watched)
-	-- les entrées de chaque buff, par groupe, dans l'ordre de la liste (groupe puis nom), en une seule passe
+	-- les entrées de chaque buff, par groupe, dans l'ordre de la liste (groupe puis nom), en une seule passe. Buff
+	-- dont la version de groupe touche tout le raid : tous les joueurs ensemble (groupe 1), familiers à part (0)
 	for _, entry in ipairs(Missing()) do
 		local sorted = byCheck[entry.check]
 		if not sorted then sorted = { byGroup = {}, order = {} } byCheck[entry.check] = sorted end
-		local players = sorted.byGroup[entry.group]
+		local key = entry.check.raid and entry.group > 0 and 1 or entry.group
+		local players = sorted.byGroup[key]
 		if not players then
 			players = {}
-			sorted.byGroup[entry.group] = players
-			sorted.order[#sorted.order + 1] = entry.group
+			sorted.byGroup[key] = players
+			sorted.order[#sorted.order + 1] = key
 		end
 		players[#players + 1] = entry
 	end
@@ -614,7 +618,7 @@ function Z.BuffRows()
 			local grouped = aim and #reached >= groupAt
 			if grouped then
 				result[#result + 1] = { check = check, spell = groupSpell, icon = check.groupIcon or check.icon, unit = aim.unit,
-					group = group, count = #reached, players = reached }
+					group = group, count = #reached, players = reached, whole = check.raid }
 				for _, entry in ipairs(reached) do
 					if not entry.fake then -- (le faux groupe ne couvre jamais ma vraie case)
 						covered[entry.unit] = covered[entry.unit] or {}
@@ -681,7 +685,8 @@ local function RowEnter(self)
 		GameTooltip:AddLine(Z.L["Un autre joueur : /lyorune porteur en survolant sa case."], 0.8, 0.8, 0.8, true)
 	end
 	if self.spell2Name then
-		GameTooltip:AddLine(L["Clic droit : %s (tout son groupe)"]:format(self.spell2Name), 0.8, 0.8, 0.8)
+		local key = self.spell2Raid and "Clic droit : %s (tout le raid)" or "Clic droit : %s (tout son groupe)"
+		GameTooltip:AddLine(L[key]:format(self.spell2Name), 0.8, 0.8, 0.8)
 	end
 	if Z.AurasHidden() then -- champ de bataille, arène : le jeu cache les buffs (BuffMemory.lua)
 		GameTooltip:AddLine(L["Buffs cachés par le jeu ici : Lyorune retient vos propres buffs, pas ceux des autres joueurs."], 1, 0.82, 0.3, true)
@@ -750,11 +755,22 @@ local function Build()
 	panel:SetPoint(pos[1], UIParent, pos[4] or pos[1], pos[2], pos[3])
 end
 
--- Texte d'une entrée : « Groupe N (nombre) », « Nom (tank) » ou le nom ; et sa couleur
+-- Qui reçoit la version de groupe d'une ligne : « Tout le raid » (faux raid du mode test compris), « Tout le
+-- groupe » en groupe de 5, ou « Groupe N » pour un sort qui ne touche que le groupe de sa cible
+local function GroupLabel(entry)
+	local L = Z.L
+	if not entry.whole then return L["Groupe %d"]:format(entry.group) end
+	local raid
+	if Z.previewActive then raid = Z:PreviewSize() > 5 else raid = IsInRaid() end
+	return L[raid and "Tout le raid" or "Tout le groupe"]
+end
+Z.BuffGroupLabel = GroupLabel -- (pour les tests)
+
+-- Texte d'une entrée : « Tout le raid (nombre) », « Nom (tank) » ou le nom ; et sa couleur
 local function EntryText(entry)
 	local L = Z.L
 	if entry.count then
-		return L["Groupe %d"]:format(entry.group) .. "  |cffb3b3b3(" .. entry.count .. ")|r", unpack(UI.accent)
+		return GroupLabel(entry) .. "  |cffb3b3b3(" .. entry.count .. ")|r", unpack(UI.accent)
 	elseif entry.why then
 		return entry.name .. "  |cffb3b3b3(" .. entry.why .. ")|r", Z.ClassColor(entry.class)
 	end
@@ -772,6 +788,7 @@ local function Arm(button, entry)
 	button.sample = entry.sample
 	button.zFake = FakeOf(entry) and entry or nil -- (mode test)
 	button.unitToken, button.spellName, button.spell2Name, button.why = entry.unit, entry.spell, entry.spell2, entry.why
+	button.spell2Raid = entry.spell2 and entry.check.raid
 	-- attributs du jeu posés seulement s'ils changent (la même ligne revient à chaque relecture du panneau)
 	if button.armed and button.armUnit == unit and button.armSpell1 == spell1 and button.armSpell2 == spell2
 		and button.armDown == down then return end
@@ -926,7 +943,7 @@ local function StyleTile(tile, entry, others)
 	tile.sub:SetPoint("RIGHT", -inset - 3, 0)
 	local who = entry.name
 	if entry.count then
-		who = L["Groupe %d"]:format(entry.group)
+		who = GroupLabel(entry)
 	elseif entry.unit and not entry.sample and not entry.fake then
 		local me = UnitIsUnit(entry.unit, "player")
 		if me and not issecret(me) then who = L["Vous"] end

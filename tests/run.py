@@ -724,14 +724,25 @@ step("mode test vivant : buffs manquants du faux groupe poses d'un clic", functi
   for i = 6, 10 do assert((live[i].buffs[robust] ~= nil) == (i ~= 7), "groupe 2 sans Robustesse : " .. i) end
   for check in pairs(live[2].buffs) do assert(check.self, "ma case : buff de groupe") end
   assert(cellOf(6).buffList and cellOf(6).buffList[1]:IsShown(), "buff a reposer dessine sur la case")
-  -- le panneau lit le faux groupe : une ligne « Groupe 2 », des lignes a leur nom (jamais « Vous »)
+  -- le panneau lit le faux raid : C58, Prière de robustesse touche tout le raid sur Forever, une seule ligne « Tout le
+  -- raid » pour les deux groupes ; des lignes a leur nom pour le reste (jamais « Vous »)
   local rows, group2 = Z.BuffRows(), nil
   for _, row in ipairs(rows) do
-    if row.count and row.group == 2 and row.check == robust then group2 = row end
+    if row.count and row.check == robust then assert(not group2, "C58 : une ligne de groupe par sous-groupe") group2 = row end
     if not row.count and row.check == robust then assert(row.fake and row.unit == "player", "ligne d'un faux joueur") end
   end
   -- (le mort et le deconnecte n'en sont pas)
-  assert(group2 and group2.count == 3 and group2.spell == robust.groupSpell, "ligne Groupe 2 : " .. tostring(group2 and group2.count))
+  local without, groups = 0, {}
+  for i = 1, 10 do
+    if live[i].buffs[robust] and live[i].health > 0 and not live[i].offline then
+      without = without + 1
+      groups[math.floor((i - 1) / 5) + 1] = true
+    end
+  end
+  assert(groups[1] and groups[2], "C58 : des joueurs sans Robustesse dans les deux groupes")
+  assert(group2 and group2.whole and group2.count == without and group2.spell == robust.groupSpell,
+    "C58 : ligne Tout le raid : " .. tostring(group2 and group2.count) .. " sur " .. without)
+  assert(Z.BuffGroupLabel(group2) == Z.L["Tout le raid"], "C58 : libelle " .. Z.BuffGroupLabel(group2))
   -- un clic sur le bandeau : le vrai buff part sur moi, le faux joueur ne le manque plus
   Z:UpdateBuffPanel()
   local tile = LyoruneBuffsTile1
@@ -744,9 +755,9 @@ step("mode test vivant : buffs manquants du faux groupe poses d'un clic", functi
   for _, one in ipairs(entry.players or { entry }) do
     assert(not live[one.fake].buffs[entry.check], "buff pose : " .. one.fake)
   end
-  -- version de groupe : tout le groupe 2 l'a
+  -- version de groupe : tout le raid l'a
   Z.PreviewBuffed(group2, robust.groupSpell)
-  for i = 6, 10 do assert(i == 9 or not live[i].buffs[robust], "groupe 2 buffe : " .. i) end -- (9 : deconnecte)
+  for i = 1, 10 do assert(i == 9 or not live[i].buffs[robust], "raid buffe : " .. i) end -- (9 : deconnecte)
   -- refus du jeu (un buff plus fort deja sur moi) : le faux joueur est servi, mon vrai buff n'est pas mis de cote
   rawset(_G, "SPELL_FAILED_AURA_BOUNCED", "Un sort plus puissant est deja actif")
   live[3].buffs[robust] = true Z:UpdateBuffPanel()
@@ -758,10 +769,24 @@ step("mode test vivant : buffs manquants du faux groupe poses d'un clic", functi
   rawset(_G, "SPELL_FAILED_AURA_BOUNCED", nil)
   -- le faux groupe ne couvre jamais ma vraie case
   assert(not Z.GroupCover("player", robust), "faux groupe : ma vraie case couverte")
-  -- clic droit sur la ligne d'un joueur (version de groupe) : tout son groupe
-  live[3].buffs[robust], live[4].buffs[robust] = true, true
+  -- clic droit sur la ligne d'un joueur (version de groupe) : tout le raid (C58)
+  live[3].buffs[robust], live[4].buffs[robust], live[8].buffs[robust] = true, true, true
   Z.PreviewBuffed({ fake = 3, check = robust }, robust.groupSpell)
-  assert(not live[3].buffs[robust] and not live[4].buffs[robust], "clic droit : groupe entier")
+  assert(not live[3].buffs[robust] and not live[4].buffs[robust] and not live[8].buffs[robust], "clic droit : tout le raid")
+  -- les 5 versions de groupe de Forever touchent tout le raid (infobulles du jeu)
+  for _, id in ipairs({ 21562, 27681, 27683, 21849, 23028 }) do
+    local found
+    for _, list in pairs(Z.raidBuffs) do
+      for _, line in ipairs(list) do if line[2] == id then found = line.raid end end
+    end
+    assert(found, "C58 : version de groupe " .. id .. " sans raid = true")
+  end
+  -- en groupe de 5 : « Tout le groupe » ; un sort de groupe sans raid = true garde « Groupe N »
+  Z.previewActive = false -- (vrai groupe de 5, hors raid)
+  local okLabel = Z.BuffGroupLabel({ whole = true, group = 1 }) == Z.L["Tout le groupe"]
+  Z.previewActive = true
+  assert(okLabel, "C58 : libelle en groupe de 5")
+  assert(Z.BuffGroupLabel({ group = 3 }) == Z.L["Groupe %d"]:format(3), "C58 : Groupe N")
   -- le mort releve a perdu ses buffs
   Z.db.autoRes = true
   live[7].health = 0
