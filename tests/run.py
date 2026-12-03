@@ -1928,7 +1928,8 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
     assert((layers.plate and layers.plate:IsShown() or false) == (kit == "MMO"), theme .. " : plaque")
     assert(kit ~= "MMO" or (layers.plate._tex == tex.plate and layers.plateDown._tex == tex.plateDown), theme .. " : image de la plaque")
     local side = Z:OptionsTabs()[4].button -- Apparence, le chapitre ouvert
-    assert(side.active and side.border:IsShown() and side.round:IsShown() == (kit == "MODERN"), theme .. " : chapitre ouvert")
+    -- La marque du thème (sideMark), s'il en a une, remplace la bordure du chapitre ouvert
+    assert(side.active and side.border:IsShown() == (skin.sideMark == nil) and side.round:IsShown() == (kit == "MODERN"), theme .. " : chapitre ouvert")
     assert(side.label._color[1] == (kit == "MODERN" and UI.text or UI.gold)[1], theme .. " : nom du chapitre ouvert")
     assert(not Z:OptionsTabs()[2].button.border:IsShown(), theme .. " : chapitre ferme")
     local field = w.search.layers and w.search.layers.field
@@ -3949,11 +3950,15 @@ step("refonte 1.26.0, lot 1 : briques de la fenetre a chapitres", function()
       end
       assert(w.seg.strip.round:IsShown() == (kit == "MODERN"), look .. " : cadre des choix")
       w.side:SetActive(true)
-      assert(w.side.border:IsShown() and w.side.round:IsShown() == (kit == "MODERN") and w.side.bg:IsShown() == (kit ~= "MODERN"), look .. " : chapitre ouvert")
+      local mark = kit ~= "FLAT" and UI.skin.sideMark or nil
+      local function Marked(part) return w.side[part] and w.side[part]:IsShown() or false end
+      assert(w.side.border:IsShown() == not mark and w.side.round:IsShown() == (kit == "MODERN") and w.side.bg:IsShown() == (kit ~= "MODERN"), look .. " : chapitre ouvert")
+      assert(Marked("bar") == (mark and mark.bar ~= nil or false) and Marked("sheen") == (mark and mark.glow ~= nil or false), look .. " : marque du chapitre ouvert")
       local strong = (kit == "CLASSIC" or kit == "MMO") and UI.gold or UI.text
       assert(w.side.label._color[1] == strong[1], look .. " : nom du chapitre ouvert")
       w.side:SetActive(false)
       assert(not w.side.border:IsShown() and w.side.label._color[1] == UI.dim[1], look .. " : chapitre ferme")
+      assert(not Marked("bar") and not Marked("sheen"), look .. " : marque d'un chapitre ferme")
       assert(w.side.label._font == (kit == "MMO" and UI.skin.headFont or STANDARD_TEXT_FONT), look .. " : police du chapitre")
     end
   end
@@ -15691,6 +15696,133 @@ step("etape 48 : themes de classe, choix Ma classe et groupes de la liste deroul
   MenuUtil = nil
   Z.class = saved.class
   Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("etape 48, lot C2 : matiere des runes, marque du chapitre ouvert et embleme de classe", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast, class = Z.class, magic = Z.db.magicEffects, calm = Z.db.reduceMotion }
+  local function lum(c)
+    local function ch(v) return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+    return 0.2126 * ch(c[1]) + 0.7152 * ch(c[2]) + 0.0722 * ch(c[3])
+  end
+  local function ratio(a, b) local x, y = lum(a), lum(b) if x < y then x, y = y, x end return (x + 0.05) / (y + 0.05) end
+  local function Mix(under, over, a) return { under[1] * (1 - a) + over[1] * a, under[2] * (1 - a) + over[2] * a, under[3] * (1 - a) + over[3] * a } end
+  local CLASSY, OTHERS = { "DRUID", "PRIEST", "SHADOW", "PALADIN", "SHAMAN" }, { "MODERN", "CLASSIC", "MMO", "WINTER" }
+  -- Chaque thème de classe a sa classe, la matière de ses runes et la marque du chapitre ouvert ; les autres n'en ont
+  -- aucune (leur allure ne change pas). La marque se voit, le nom du chapitre ouvert reste lisible sur sa lueur.
+  local roles = {}
+  for _, role in ipairs(UI.ROLES) do roles[role] = true end
+  for _, name in ipairs(CLASSY) do
+    local skin, mark = UI.skins[name], UI.skins[name].sideMark
+    assert(skin.class and Z.classSkin[skin.class], name .. " : classe du theme")
+    assert(({ RELIEF = true, GRAVURE = true, HALO = true })[skin.runeStyle], name .. " : matiere des runes")
+    assert(mark and roles[mark.role] and (mark.bar or mark.glow), name .. " : marque du chapitre ouvert")
+    assert(not mark.bar or (mark.bar >= 1 and mark.bar <= 4 and ratio(skin[mark.role], skin.side) >= 3), name .. " : trait peu visible")
+    local under = Mix(skin.side, skin.accent, 0.08) -- fond du chapitre ouvert
+    assert(ratio(skin.gold, Mix(under, skin[mark.role], mark.glow or 0)) >= 4.5, name .. " : nom du chapitre ouvert peu lisible sur sa lueur")
+  end
+  for _, name in ipairs(OTHERS) do
+    local skin = UI.skins[name]
+    assert(not skin.class and not skin.runeStyle and not skin.sideMark, name .. " : signature de classe hors theme de classe")
+  end
+  assert(UI.skins.SHADOW.class == "PRIEST", "Ombre : embleme du pretre")
+
+  local ok, err = pcall(function()
+    rawset(_G, "CLASS_ICON_TCOORDS", { DRUID = { 0.75, 1, 0, 0.25 }, PRIEST = { 0.5, 0.75, 0.25, 0.5 },
+      PALADIN = { 0, 0.25, 0.5, 0.75 }, SHAMAN = { 0.25, 0.5, 0.25, 0.5 } })
+    Z.db.windowTheme, Z.db.highContrast, Z.db.magicEffects, Z.db.reduceMotion = "MODERN", false, true, false
+    Z:Refresh()
+    Z:ToggleOptions("Général et aide")
+    local w = Z:OptionsWindow()
+    local side
+    for _, chapter in ipairs(Z:OptionsTabs()) do if chapter.button.active then side = chapter.button end end
+    local closed = Z:OptionsTabs()[side == Z:OptionsTabs()[1].button and 2 or 1].button
+    local emblem = w.witness.stage.emblem
+    assert(side and emblem and not emblem:IsShown(), "Moderne : embleme cache")
+    local copies = {}
+    local function Check(theme)
+      Z.db.windowTheme = theme Z:Refresh()
+      local skin, flat = UI.skin, Z.db.highContrast
+      local style, mark = not flat and skin.runeStyle, not flat and skin.sideMark
+      -- Marque du chapitre ouvert : trait et lueur de la couleur du rôle, à la place de la bordure ; rien sur un chapitre fermé
+      assert(side.border:IsShown() == not mark, theme .. " : bordure du chapitre ouvert")
+      assert((side.bar and side.bar:IsShown() or false) == (mark and mark.bar ~= nil or false), theme .. " : trait du chapitre ouvert")
+      assert((side.sheen and side.sheen:IsShown() or false) == (mark and mark.glow ~= nil or false), theme .. " : lueur du chapitre ouvert")
+      if mark and mark.bar then
+        local c = side.bar._color
+        assert(c[1] == UI[mark.role][1] and c[3] == UI[mark.role][3] and side.bar._w == mark.bar and side.bar._pixels == mark.bar, theme .. " : trait")
+      end
+      if mark and mark.glow then
+        local g = side.sheen._gradient
+        assert(g[1] == "HORIZONTAL" and g[2].r == UI[mark.role][1] and g[2].a == mark.glow and g[3].a == 0, theme .. " : degrade de la lueur")
+      end
+      assert(not (closed.bar and closed.bar:IsShown()) and not (closed.sheen and closed.sheen:IsShown()), theme .. " : marque sur un chapitre ferme")
+      -- Matière des runes : barre latérale et angles de la fenêtre ; copies de la même rune, juste sous elle
+      for _, rune in ipairs({ side.rune, closed.rune, w.ornate and w.ornate.runes[1] }) do
+        local m = rune.matter or {}
+        local lit = style == "RELIEF" and 1 or style == "GRAVURE" and -1 or nil
+        assert((m.light and m.light:IsShown() or false) == (lit ~= nil) and (m.dark and m.dark:IsShown() or false) == (lit ~= nil), theme .. " : relief ou gravure")
+        assert((m.halo and m.halo:IsShown() or false) == (style == "HALO"), theme .. " : halo des runes")
+        if lit then
+          local p, q = m.light._points.CENTER, m.dark._points.CENTER
+          assert(p[2] == rune and p[4] == -lit and p[5] == lit and q[4] == lit and q[5] == -lit, theme .. " : reflet et ombre mal places")
+          assert(m.light.runeIndex == rune.runeIndex and m.light.runeSize == rune.runeSize and m.light._tex == UI.RUNES, theme .. " : copie d'une autre rune")
+          assert(m.light._sublevel < 0 and m.light._color[1] == 1 and m.dark._color[1] == 0, theme .. " : copies au-dessus de la rune")
+        end
+        if style == "HALO" then
+          assert(m.halo._tex == UI.HALOS and m.halo._color[1] == skin.runeGlow[1] and m.halo.runeSize > rune.runeSize, theme .. " : halo")
+        end
+        for key, copy in pairs(m) do -- créées une fois : un second passage reprend les mêmes
+          local id = tostring(rune) .. key
+          assert(not copies[id] or copies[id] == copy, theme .. " : copie de rune creee en double (" .. key .. ")")
+          copies[id] = copy
+        end
+      end
+      if style == "HALO" or style == "RELIEF" or style == "GRAVURE" then
+        local key = style == "HALO" and "halo" or "light"
+        local a, b = side.rune.matter[key]._color[4], closed.rune.matter[key]._color[4]
+        assert(a > b, theme .. " : rune au repos aussi marquee que celle du chapitre ouvert")
+      end
+      -- Emblème de la classe du thème, à l'anneau de sa couleur ; caché hors thème de classe
+      assert(emblem:IsShown() == (skin.class ~= nil) and emblem.class == skin.class, theme .. " : embleme")
+      if skin.class then
+        local c = C_ClassColor.GetClassColor(skin.class)
+        assert(emblem.icon._tex == "Interface\\TargetingFrame\\UI-Classes-Circles" and emblem.icon:IsShown(), theme .. " : icone de classe")
+        assert(emblem.ring._color[1] == c.r and emblem.ring._color[3] == c.b, theme .. " : anneau a la couleur de la classe")
+      end
+    end
+    for _, theme in ipairs(Themes()) do Check(theme) end
+    for _, theme in ipairs(Themes()) do Check(theme) end -- second tour : aucune copie nouvelle
+    -- L'emblème s'allume à l'ouverture et quand la classe change, pas au passage Prêtre, Ombre (même classe)
+    Check("DRUID")
+    emblem.light:Stop() Check("PALADIN")
+    assert(emblem.light:IsPlaying(), "embleme pas allume au changement de classe")
+    Check("PRIEST") emblem.light:Stop() Check("SHADOW")
+    assert(not emblem.light:IsPlaying(), "embleme rallume pour la meme classe")
+    emblem:Hide() emblem.light:Stop() emblem:Show()
+    assert(emblem.light:IsPlaying(), "embleme pas allume a l'ouverture")
+    Z.db.reduceMotion = true
+    emblem:Hide() emblem.light:Stop() emblem:Show() Check("PALADIN")
+    assert(not emblem.light:IsPlaying() and emblem:IsShown(), "animations reduites : embleme fixe")
+    Z.db.reduceMotion = false
+    -- « Ma classe » : l'emblème du personnage
+    Z.class = "SHAMAN" Check("CLASS")
+    assert(UI.skinName == "SHAMAN" and emblem.class == "SHAMAN", "Ma classe : embleme du chaman")
+    -- Contraste élevé : runes plates, bordure du chapitre ouvert ; l'emblème reste (il n'est jamais sur un texte)
+    Z.db.highContrast = true
+    Check("PALADIN")
+    assert(side.border:IsShown() and not side.bar:IsShown() and not side.rune.matter.light:IsShown(), "contraste eleve : plat")
+    Z.db.highContrast = false
+    -- Sans icône de classe dans le jeu : pas d'emblème, aucune erreur
+    rawset(_G, "CLASS_ICON_TCOORDS", nil)
+    Z.db.windowTheme = "DRUID" Z:Refresh()
+    assert(not emblem:IsShown() and emblem.class == nil and UI.skinName == "DRUID", "sans icone de classe : embleme cache")
+  end)
+  rawset(_G, "CLASS_ICON_TCOORDS", nil)
+  Z.class = saved.class
+  Z.db.windowTheme, Z.db.highContrast, Z.db.magicEffects, Z.db.reduceMotion = saved.theme, saved.contrast, saved.magic, saved.calm
   Z:Refresh()
   assert(ok, err)
 end)

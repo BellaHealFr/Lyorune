@@ -86,6 +86,10 @@ end
 --     witness   : cadre de la case témoin et du faux groupe, { file, margins, outset = { g, h, d, b } } (sinon un trait)
 --   motes     : "SNOW", les particules de l'en-tête tombent en se balançant au lieu de monter
 --   runeGlows : une couleur par rune pour la lueur de l'inscription (à tour de rôle), à la place de runeGlow
+--   runeStyle : matière des runes de la barre latérale et des angles (UI.RuneMatter) : "RELIEF", "GRAVURE", "HALO"
+--   sideMark  : marque du chapitre ouvert, à la place de sa bordure : { role, bar = pixels du trait à gauche,
+--               glow = opacité de la lueur qui part de la gauche } (l'un, l'autre ou les deux)
+--   class     : classe du thème (nom interne : DRUID...), dont l'emblème s'allume sur la case témoin
 local MEDIA = "Interface\\AddOns\\Lyorune\\Media\\"
 -- Textures du jeu lui-même (présentes sur Forever) pour les thèmes Classique et MMORPG
 local GAME = {
@@ -162,41 +166,47 @@ UI.skins = {
 	},
 }
 -- Thèmes de classe (étape 48), de la famille MMORPG : pour l'instant ses images et sa police des titres, chacun
--- avec ses couleurs (accent 7:1 sur les gris du contraste élevé, qui le garde). « Ma classe » : Z.classSkin (Data.lua).
-local function ClassSkin(skin)
-	skin.edge, skin.bgAlpha, skin.sideAlpha, skin.kit = { 1, 1, 1 }, 0.78, 0.5, "MMO"
+-- avec ses couleurs (accent 7:1 sur les gris du contraste élevé, qui le garde), la matière de ses runes, la marque
+-- du chapitre ouvert et l'emblème de sa classe. « Ma classe » : Z.classSkin (Data.lua).
+local function ClassSkin(class, skin)
+	skin.class, skin.edge, skin.bgAlpha, skin.sideAlpha, skin.kit = class, { 1, 1, 1 }, 0.78, 0.5, "MMO"
 	skin.headFont, skin.headSize, skin.sparks, skin.tex = "Fonts\\MORPHEUS.TTF", 15, true, UI.skins.MMO.tex
 	return skin
 end
-UI.skins.DRUID = ClassSkin({ -- Songe d'émeraude : vert mousse, bois sombre
+UI.skins.DRUID = ClassSkin("DRUID", { -- Songe d'émeraude : vert mousse, bois sombre
 	accent = { 0.58, 0.86, 0.46 }, gold = { 0.88, 0.74, 0.45 },
 	bg = { 0.08, 0.09, 0.06 }, side = { 0.11, 0.13, 0.08 }, panel = { 0.15, 0.17, 0.11 }, line = { 0.33, 0.40, 0.24 },
 	text = { 0.92, 0.93, 0.86 }, dim = { 0.70, 0.74, 0.62 }, btext = { 0.95, 0.90, 0.74 },
 	runeBase = { 0.54, 0.74, 0.44 }, runeGlow = { 0.72, 1.00, 0.56 },
+	runeStyle = "GRAVURE", sideMark = { role = "accent", glow = 0.18 }, -- lueur verte douce, sans trait
 })
-UI.skins.PRIEST = ClassSkin({ -- Lumière : ivoire et or pâle
+UI.skins.PRIEST = ClassSkin("PRIEST", { -- Lumière : ivoire et or pâle
 	accent = { 0.96, 0.88, 0.62 }, gold = { 1.00, 0.86, 0.50 },
 	bg = { 0.10, 0.10, 0.11 }, side = { 0.14, 0.14, 0.15 }, panel = { 0.19, 0.19, 0.20 }, line = { 0.40, 0.38, 0.33 },
 	text = { 0.95, 0.94, 0.90 }, dim = { 0.74, 0.73, 0.70 }, btext = { 0.98, 0.96, 0.90 },
 	runeBase = { 0.98, 0.92, 0.70 }, runeGlow = { 1.00, 0.97, 0.85 },
+	runeStyle = "HALO", sideMark = { role = "gold", glow = 0.20 }, -- halo doré diffus, sans trait
 })
-UI.skins.SHADOW = ClassSkin({ -- Prêtre (Ombre) : violet du Vide
+UI.skins.SHADOW = ClassSkin("PRIEST", { -- Prêtre (Ombre) : violet du Vide
 	accent = { 0.84, 0.70, 1.00 }, gold = { 0.93, 0.80, 0.55 },
 	bg = { 0.08, 0.06, 0.11 }, side = { 0.12, 0.09, 0.16 }, panel = { 0.16, 0.12, 0.21 }, line = { 0.36, 0.28, 0.48 },
 	text = { 0.93, 0.91, 0.96 }, dim = { 0.72, 0.68, 0.80 }, btext = { 0.95, 0.92, 0.98 },
 	runeBase = { 0.72, 0.54, 0.96 }, runeGlow = { 0.86, 0.62, 1.00 },
+	runeStyle = "HALO", sideMark = { role = "accent", glow = 0.20 }, -- lueur mauve, sans trait
 })
-UI.skins.PALADIN = ClassSkin({ -- Lumière incarnée : or chaud, acier bleuté
+UI.skins.PALADIN = ClassSkin("PALADIN", { -- Lumière incarnée : or chaud, acier bleuté
 	accent = { 1.00, 0.80, 0.36 }, gold = { 1.00, 0.84, 0.42 },
 	bg = { 0.10, 0.09, 0.08 }, side = { 0.15, 0.12, 0.09 }, panel = { 0.19, 0.16, 0.12 }, line = { 0.42, 0.50, 0.60 },
 	text = { 0.96, 0.93, 0.86 }, dim = { 0.76, 0.72, 0.64 }, btext = { 1.00, 0.92, 0.72 },
 	runeBase = { 1.00, 0.80, 0.34 }, runeGlow = { 1.00, 0.93, 0.62 },
+	runeStyle = "RELIEF", sideMark = { role = "gold", bar = 3, glow = 0.14 }, -- lame de lumière : trait or plein
 })
-UI.skins.SHAMAN = ClassSkin({ -- Les Quatre Éléments : terre, pierre et ciel d'orage
+UI.skins.SHAMAN = ClassSkin("SHAMAN", { -- Les Quatre Éléments : terre, pierre et ciel d'orage
 	accent = { 0.50, 0.80, 1.00 }, gold = { 0.90, 0.76, 0.46 },
 	bg = { 0.09, 0.09, 0.10 }, side = { 0.13, 0.11, 0.09 }, panel = { 0.17, 0.15, 0.13 }, line = { 0.38, 0.34, 0.28 },
 	text = { 0.93, 0.92, 0.88 }, dim = { 0.72, 0.70, 0.64 }, btext = { 0.94, 0.92, 0.86 },
 	runeBase = { 0.82, 0.68, 0.48 }, runeGlow = { 0.48, 0.82, 1.00 },
+	runeStyle = "GRAVURE", sideMark = { role = "accent", bar = 2 }, -- trait bleu eau
 })
 -- Contraste élevé : appliqué par-dessus le thème choisi (cadre plat, fond opaque gris très foncé, texte blanc
 -- cassé, bordure blanche). Le blanc pur sur noir pur « bave » à la lecture : ni l'un ni l'autre ici.
@@ -471,11 +481,64 @@ function UI.CutRune(texture, index, size, file)
 	texture:SetTexture(file or UI.RUNES)
 	texture:SetTexCoord(column / RUNE_COLUMNS, (column + 1) / RUNE_COLUMNS, row / RUNE_ROWS, (row + 1) / RUNE_ROWS)
 	texture:SetSize(size, size)
+	texture.runeIndex, texture.runeSize = index, size -- pour ses copies (UI.RuneMatter)
 	return texture
 end
 
 function UI.Rune(parent, layer, index, size)
 	return UI.CutRune(parent:CreateTexture(nil, layer or "ARTWORK"), index, size or 12)
+end
+
+-- Matière d'une rune (champ runeStyle du thème), rendue par la lumière : à 12 ou 16 pixels, un grain de bois ou de
+-- pierre ne se verrait pas. Deux copies de la rune posées sous elle, décalées d'un vrai pixel : RELIEF (métal), reflet
+-- clair en haut à gauche et ombre en bas à droite ; GRAVURE (bois, pierre), l'inverse, la rune paraît creusée.
+-- HALO (lumière) : sa lueur floue, allumée doucement. Plate en contraste élevé et dans les thèmes sans matière.
+-- Copies créées à la première rune qui en a besoin, puis seulement replacées, recolorées, montrées ou cachées.
+-- layer : celui de la rune (copies juste dessous) ; strength : 0 à 1, plus faible pour une rune au repos.
+local LIT_SIDE = { RELIEF = 1, GRAVURE = -1 } -- 1 : reflet en haut à gauche ; -1 : en bas à droite
+local function Nudge(t, rune, x, y)
+	t:ClearAllPoints()
+	if PixelUtil and PixelUtil.SetPoint then
+		PixelUtil.SetPoint(t, "CENTER", rune, "CENTER", x, y, 1, 1) -- au moins un pixel de l'écran, à toute échelle
+	else
+		t:SetPoint("CENTER", rune, "CENTER", x, y)
+	end
+end
+
+local function MatterCopy(rune, layer, file, size)
+	return UI.CutRune(rune:GetParent():CreateTexture(nil, layer, nil, -2), rune.runeIndex, size, file)
+end
+
+function UI.RuneMatter(rune, layer, strength)
+	local style = UI.Kit() ~= "FLAT" and UI.skin.runeStyle
+	local side, m = LIT_SIDE[style], rune.matter
+	if not m then
+		if not style then return end
+		m = {}
+		rune.matter = m
+	end
+	if side and not m.light then
+		m.light = MatterCopy(rune, layer, UI.RUNES, rune.runeSize)
+		m.dark = MatterCopy(rune, layer, UI.RUNES, rune.runeSize)
+	end
+	if side then
+		Nudge(m.light, rune, -side, side)
+		Nudge(m.dark, rune, side, -side)
+		-- l'ombre suit aussi : sous une rune au repos (en partie transparente), elle la ternirait
+		m.light:SetVertexColor(1, 1, 1, 0.4 * (strength or 1))
+		m.dark:SetVertexColor(0, 0, 0, 0.8 * (strength or 1))
+	end
+	if m.light then m.light:SetShown(side ~= nil) m.dark:SetShown(side ~= nil) end
+	if style == "HALO" and not m.halo then
+		m.halo = MatterCopy(rune, layer, UI.HALOS, math.floor(rune.runeSize * 2.1 + 0.5))
+		m.halo:SetPoint("CENTER", rune)
+		m.halo:SetBlendMode("ADD")
+	end
+	if m.halo then
+		local c = UI.skin.runeGlow
+		m.halo:SetVertexColor(c[1], c[2], c[3], 0.35 * (strength or 1))
+		m.halo:SetShown(style == "HALO")
+	end
 end
 
 -- Ajoute une animation d'opacité à un groupe. Courbe OUT par défaut : jamais IN pour répondre au joueur.
@@ -793,6 +856,52 @@ function UI.HealBurst(parent)
 	return burst
 end
 
+-- Emblème de classe (case témoin) : l'icône ronde de la classe du thème (champ class) dans l'anneau de Lyorune, teinté
+-- de la couleur officielle de la classe (jamais sur du texte). Il s'allume quand il paraît (ouverture de la fenêtre,
+-- thème d'une autre classe) : fondu et léger grossissement en 0,6 s avec les effets magiques, fixe sinon. Caché hors
+-- thème de classe, et si le jeu n'a pas l'icône de la classe.
+local EMBLEM = 26 -- l'icône (6 de moins) remplit le creux de l'anneau, qui la cercle
+function UI.ClassEmblem(parent)
+	local e = CreateFrame("Frame", nil, parent)
+	e:SetSize(EMBLEM, EMBLEM)
+	e:SetFrameLevel(parent:GetFrameLevel() + 20) -- au-dessus du cadre et de la case, sous l'éclat de soin
+	e.icon = e:CreateTexture(nil, "ARTWORK")
+	e.icon:SetSize(EMBLEM - 6, EMBLEM - 6)
+	e.icon:SetPoint("CENTER")
+	e.ring = e:CreateTexture(nil, "OVERLAY")
+	e.ring:SetTexture(MEDIA .. "Anneau")
+	e.ring:SetAllPoints()
+	e.light = e:CreateAnimationGroup()
+	AlphaAnim(e.light, 0, 1, 0.6, "OUT")
+	local grow = e.light:CreateAnimation("Scale")
+	if grow.SetScaleFrom then
+		grow:SetScaleFrom(0.8, 0.8)
+		grow:SetScaleTo(1, 1)
+	end
+	grow:SetDuration(0.6)
+	grow:SetSmoothing("OUT")
+	function e.Light()
+		e.light:Stop()
+		if UI.Magic() and e:IsVisible() then e.light:Play() end
+	end
+	function e.Update()
+		local class = UI.skin.class
+		local shown = class and Z.SetClassIcon(e.icon, class) or false
+		if shown then
+			local c = C_ClassColor.GetClassColor(class)
+			if c then e.ring:SetVertexColor(c.r, c.g, c.b) else e.ring:SetVertexColor(UI.gold[1], UI.gold[2], UI.gold[3]) end
+		end
+		local was = e.class
+		e.class = shown and class or nil
+		e:SetShown(shown)
+		if shown and was ~= class then e.Light() end
+	end
+	e:HookScript("OnShow", e.Light)
+	UI.OnSkin(e.Update)
+	e.Update()
+	return e
+end
+
 -- Bordure qui s'allume en douceur au survol d'un bouton (créée au premier survol seulement).
 -- Thème Classique : le bouton du jeu a déjà son reflet au survol, la bordure n'est pas ajoutée.
 local function Glow(button, on)
@@ -1063,16 +1172,48 @@ function UI.styles.segmented(s, kit)
 	s.strip.border:SetRounded(rounded)
 end
 
+-- Marque du chapitre ouvert (champ sideMark du thème) : trait plein contre le bord gauche, et lueur de la couleur
+-- d'un rôle qui part de la gauche et s'éteint aux trois quarts du bouton. Créés au premier thème qui en a une.
+local SHEEN = 144 -- longueur de la lueur (le bouton en fait 192)
+local function SideMark(b, mark)
+	if mark and not b.bar then
+		b.bar = b:CreateTexture(nil, "BORDER")
+		b.bar:SetTexture(WHITE)
+		b.bar:SetPoint("TOPLEFT")
+		b.bar:SetPoint("BOTTOMLEFT")
+		b.sheen = b:CreateTexture(nil, "BACKGROUND", nil, 2)
+		b.sheen:SetTexture(WHITE)
+		b.sheen:SetPoint("TOPLEFT")
+		b.sheen:SetPoint("BOTTOMRIGHT", b, "BOTTOMLEFT", SHEEN, 0)
+	end
+	if not b.bar then return end
+	b.bar:SetShown(mark and mark.bar ~= nil or false)
+	b.sheen:SetShown(mark and mark.glow ~= nil or false)
+	if mark and mark.bar then
+		Line(b.bar, false, mark.bar)
+		UI.Paint(b.bar, mark.role)
+	end
+	if mark and mark.glow then -- un dégradé : repris ici à chaque changement de thème, jamais par UI.Paint
+		local c = UI[mark.role]
+		b.sheen:SetGradient("HORIZONTAL", CreateColor(c[1], c[2], c[3], mark.glow), CreateColor(c[1], c[2], c[3], 0))
+	end
+end
+
 -- Bouton de chapitre de la barre latérale. Ouvert : fond léger et bordure, nom en clair (doré en Classique et
--- MMORPG), rune dorée. Fermé : nom et rune discrets. Police des titres en MMORPG.
+-- MMORPG), rune dorée. Fermé : nom et rune discrets. Police des titres en MMORPG. Un thème peut remplacer la bordure
+-- du chapitre ouvert par sa marque (sideMark) et donner une matière aux runes (runeStyle) ; ni l'une ni l'autre en
+-- contraste élevé.
 function UI.styles.side(b, kit)
 	local active, rounded = b.active, kit == "MODERN"
+	local mark = active and kit ~= "FLAT" and UI.skin.sideMark or nil
 	b.bg:SetShown(active and not rounded)
 	b.round:SetShown(active and rounded)
-	b.border:SetShown(active)
+	b.border:SetShown(active and not mark)
 	b.border:SetRounded(rounded)
+	SideMark(b, mark)
 	UI.Paint(b.label, active and ((kit == "CLASSIC" or kit == "MMO") and "gold" or "text") or "dim")
 	UI.Paint(b.rune, active and "gold" or "dim", active and 1 or 0.7)
+	UI.RuneMatter(b.rune, "ARTWORK", active and 1 or 0.4)
 	local mmo = kit == "MMO"
 	if b.label:SetFont(mmo and UI.skin.headFont or STANDARD_TEXT_FONT, mmo and 14 or 13, "") == false then
 		b.label:SetFont(STANDARD_TEXT_FONT, 13, "")
@@ -1750,7 +1891,10 @@ function UI.Decorate(w)
 			w.ornate.runes[i] = rune
 		end
 	end
-	if w.ornate then w.ornate:SetShown(kit == "MMO") end
+	if w.ornate then
+		w.ornate:SetShown(kit == "MMO")
+		for _, rune in ipairs(w.ornate.runes) do UI.RuneMatter(rune, "OVERLAY", 0.9) end
+	end
 end
 
 -- Taille à la mesure de l'écran : une fenêtre plus grande que l'écran (moins une marge) est réduite d'un bloc,

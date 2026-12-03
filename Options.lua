@@ -3532,6 +3532,8 @@ local function BuildWitness()
 	stage.cell = Z.FakeCell(stage.holder)
 	stage.cell:SetPoint("CENTER")
 	stage.burst = UI.HealBurst(stage) -- éclat de soin quand un réglage change
+	stage.emblem = UI.ClassEmblem(stage) -- thèmes de classe : emblème au coin haut droit, à cheval sur le cadre
+	stage.emblem:SetPoint("CENTER", stage, "TOPRIGHT", -1, 1)
 	col.stage = stage
 	col.legend = UI.Label(col, 11, nil, "dim")
 	col.legend:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 0, -6)
