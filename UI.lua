@@ -84,6 +84,8 @@ end
 --     backdrop  : fond et bordure du jeu de la fenêtre (bgFile, edgeFile...) ; un fond seul se pose en mosaïque
 --     frame     : bordure de fenêtre dessinée, { file, margins = { gauche, haut, droite, bas } }
 --     witness   : cadre de la case témoin et du faux groupe, { file, margins, outset = { g, h, d, b } } (sinon un trait)
+--   texTint   : { r, g, b }, teinte posée en jeu sur le fond, le cadre et la case témoin dessinés en gris neutres
+--               (prêtre : blanc-or pour la Lumière, mauve pour l'Ombre, sur les mêmes images)
 --   motes     : "SNOW", les particules de l'en-tête tombent en se balançant au lieu de monter
 --   runeGlows : une couleur par rune pour la lueur de l'inscription (à tour de rôle), à la place de runeGlow
 --   runeStyle : matière des runes de la barre latérale et des angles (UI.RuneMatter) : "RELIEF", "GRAVURE", "HALO"
@@ -92,7 +94,9 @@ end
 --   class     : classe du thème (nom interne : DRUID...), dont l'emblème s'allume sur la case témoin
 --   sideFont  : "STANDARD", les noms des chapitres gardent la police du jeu (sinon : celle des titres, en MMORPG)
 --   sideFade  : { r, g, b, a }, la barre latérale descend vers cette couleur (dégradé vertical par-dessus son fond)
---   btextStyle : "GRAVURE", le texte des boutons paraît creusé (son ombre passe au-dessus)
+--   sideGlint : { r, g, b, a }, reflet de cette couleur le long du bord droit de la barre latérale
+--   btextStyle : "GRAVURE", le texte des boutons paraît creusé (son ombre passe au-dessus) ; sans lui, l'ombre portée
+--               habituelle le montre en relief (l'ombre en bas à droite, comme les runes en relief)
 local MEDIA = "Interface\\AddOns\\Lyorune\\Media\\"
 -- Textures du jeu lui-même (présentes sur Forever) pour les thèmes Classique et MMORPG
 local GAME = {
@@ -177,16 +181,18 @@ local function ClassSkin(class, skin)
 	skin.sparks, skin.tex = true, skin.tex or UI.skins.MMO.tex
 	return skin
 end
--- Les neuf images d'un thème habillé (outils/habillage.py), avec les découpes et le débord qu'il y note. Le test
--- « image absente de Media » lit le nom passé ici : il reste écrit en clair à l'appel.
-local function Dressed(name, frame, witness, outset)
+-- Les neuf images d'un thème habillé (outils/habillage.py), avec les découpes et le débord qu'il y note ; « shared » :
+-- le fond, le cadre et la case témoin sont ceux d'un autre thème (l'Ombre reprend ceux du prêtre, teints autrement).
+-- Le test « image absente de Media » lit les noms passés ici : ils restent écrits en clair à l'appel.
+local function Dressed(name, frame, witness, outset, shared)
 	local path = ("%sTheme%s"):format(MEDIA, name)
+	local base = shared and ("%sTheme%s"):format(MEDIA, shared) or path
 	return {
 		plate = path .. "Plaque", plateDown = path .. "PlaqueClic", tab = path .. "Onglet", tabActive = path .. "OngletActif",
 		field = path .. "Champ", box = path .. "Case",
-		backdrop = { bgFile = path .. "Fond", tile = true, tileSize = 128 },
-		frame = { file = path .. "Cadre", margins = { frame, frame, frame, frame } },
-		witness = { file = path .. "Temoin", margins = { witness, witness, witness, witness }, outset = { outset, outset, outset, outset } },
+		backdrop = { bgFile = base .. "Fond", tile = true, tileSize = 128 },
+		frame = { file = base .. "Cadre", margins = { frame, frame, frame, frame } },
+		witness = { file = base .. "Temoin", margins = { witness, witness, witness, witness }, outset = { outset, outset, outset, outset } },
 	}
 end
 UI.skins.DRUID = ClassSkin("DRUID", { -- Songe d'émeraude : écorce, mousse et pousses, sans éclat
@@ -199,12 +205,15 @@ UI.skins.DRUID = ClassSkin("DRUID", { -- Songe d'émeraude : écorce, mousse et 
 	sideFade = { 0.03, 0.10, 0.04, 0.6 }, -- la barre latérale descend vers un vert plus profond
 	tex = Dressed("Druide", 16, 20, 4), -- ronces de la case témoin : découpe 20 (les épines ne tiennent pas dans 16)
 })
-UI.skins.PRIEST = ClassSkin("PRIEST", { -- Lumière : ivoire et or pâle
+UI.skins.PRIEST = ClassSkin("PRIEST", { -- Lumière et Ombre, la Lumière : lumière prismatique, filets de vitrail, or pâle
 	accent = { 0.96, 0.88, 0.62 }, gold = { 1.00, 0.86, 0.50 },
 	bg = { 0.10, 0.10, 0.11 }, side = { 0.14, 0.14, 0.15 }, panel = { 0.19, 0.19, 0.20 }, line = { 0.40, 0.38, 0.33 },
 	text = { 0.95, 0.94, 0.90 }, dim = { 0.74, 0.73, 0.70 }, btext = { 0.98, 0.96, 0.90 },
 	runeBase = { 0.98, 0.92, 0.70 }, runeGlow = { 1.00, 0.97, 0.85 },
 	runeStyle = "HALO", sideMark = { role = "gold", glow = 0.20 }, -- halo doré diffus, sans trait
+	headFont = "Fonts\\K_PAGETEXT.TTF", headSize = 15, -- police des livres du jeu, fine, à empattements
+	texTint = { 1.00, 0.93, 0.76 }, -- fond, cadre et case témoin voilés de blanc-or
+	tex = Dressed("Pretre", 16, 12, 4), -- case témoin : filet de vitrail et halo doux, qui déborde de 4 pixels
 })
 UI.skins.SHADOW = ClassSkin("PRIEST", { -- Prêtre (Ombre) : violet du Vide
 	accent = { 0.84, 0.70, 1.00 }, gold = { 0.93, 0.80, 0.55 },
@@ -212,6 +221,9 @@ UI.skins.SHADOW = ClassSkin("PRIEST", { -- Prêtre (Ombre) : violet du Vide
 	text = { 0.93, 0.91, 0.96 }, dim = { 0.72, 0.68, 0.80 }, btext = { 0.95, 0.92, 0.98 },
 	runeBase = { 0.72, 0.54, 0.96 }, runeGlow = { 0.86, 0.62, 1.00 },
 	runeStyle = "HALO", sideMark = { role = "accent", glow = 0.20 }, -- lueur mauve, sans trait
+	headFont = "Fonts\\K_PAGETEXT.TTF", headSize = 15,
+	texTint = { 0.74, 0.58, 1.00 }, -- les filets du prêtre, teints de mauve
+	tex = Dressed("Ombre", 16, 12, 4, "Pretre"), -- nacre violette au liseré d'argent ; fond, cadre et case du prêtre
 })
 UI.skins.PALADIN = ClassSkin("PALADIN", { -- Lumière incarnée : or chaud, acier bleuté
 	accent = { 1.00, 0.80, 0.36 }, gold = { 1.00, 0.84, 0.42 },
@@ -219,6 +231,9 @@ UI.skins.PALADIN = ClassSkin("PALADIN", { -- Lumière incarnée : or chaud, acie
 	text = { 0.96, 0.93, 0.86 }, dim = { 0.76, 0.72, 0.64 }, btext = { 1.00, 0.92, 0.72 },
 	runeBase = { 1.00, 0.80, 0.34 }, runeGlow = { 1.00, 0.93, 0.62 },
 	runeStyle = "RELIEF", sideMark = { role = "gold", bar = 3, glow = 0.14 }, -- lame de lumière : trait or plein
+	headFont = "Fonts\\NIM_____.TTF", headSize = 15, -- droite, comme gravée ; aussi aux noms des chapitres
+	sideGlint = { 1.00, 0.84, 0.42, 0.18 }, -- reflet doré le long du bord droit de la barre latérale
+	tex = Dressed("Paladin", 20, 12, 4), -- cadre : découpe 20 (les équerres de fer ne tiennent pas dans 16)
 })
 UI.skins.SHAMAN = ClassSkin("SHAMAN", { -- Les Quatre Éléments : bois, pierre brute et l'eau de la Restauration
 	accent = { 0.50, 0.80, 1.00 }, gold = { 0.90, 0.76, 0.46 },
@@ -250,6 +265,13 @@ end
 local NO_IMAGES = {}
 local function Images(kit)
 	return kit ~= "FLAT" and UI.skin.tex or NO_IMAGES
+end
+
+-- Teinte du fond, du cadre et de la case témoin (texTint), blanc sans elle : posée à chaque thème, car un calque
+-- sert à tous les thèmes de sa famille et garderait sinon la teinte du précédent (le mauve de l'Ombre en Noël)
+local NO_TINT = { 1, 1, 1 }
+local function Tint()
+	return UI.skin.texTint or NO_TINT
 end
 
 -- Éléments notés, gardés par une référence forte : un élément retenu seulement ici (un titre de rubrique, par
@@ -1093,7 +1115,8 @@ local NO_OUTSET = { 0, 0, 0, 0 }
 function UI.styles.frame(f, kit)
 	local spec = Images(kit).witness
 	if spec then
-		local t, o = Layer(f, "witness", spec.file, "BORDER", spec.margins or SLICES), spec.outset or NO_OUTSET
+		local t, o, tint = Layer(f, "witness", spec.file, "BORDER", spec.margins or SLICES), spec.outset or NO_OUTSET, Tint()
+		t:SetVertexColor(tint[1], tint[2], tint[3])
 		t:ClearAllPoints()
 		t:SetPoint("TOPLEFT", -o[1], o[2])
 		t:SetPoint("BOTTOMRIGHT", o[3], -o[4])
@@ -1256,19 +1279,35 @@ function UI.styles.side(b, kit)
 end
 
 -- Barre latérale (élément avec .bg, le fond peint) : un thème peut la faire descendre vers une couleur plus profonde
--- (sideFade), par un calque à part posé sur le fond, qui garde sa couleur. Créé au premier thème qui en a un ; rien
--- en contraste élevé.
-function UI.styles.sidebar(f, kit)
-	local fade = kit ~= "FLAT" and UI.skin.sideFade
-	if fade and not f.fade then
-		f.fade = f:CreateTexture(nil, "BACKGROUND", nil, 1)
-		f.fade:SetTexture(WHITE)
-		f.fade:SetAllPoints(f.bg)
+-- (sideFade) ou faire briller son bord droit (sideGlint), par des calques à part posés sur le fond, qui garde sa
+-- couleur. Chacun est créé au premier thème qui en a un ; rien en contraste élevé.
+local GLINT = 28 -- largeur du reflet du bord droit (il s'arrête sous les pastilles, avant les noms des chapitres)
+local function Overlay(f, key, color, place)
+	local t = f[key]
+	if color and not t then
+		t = f:CreateTexture(nil, "BACKGROUND", nil, 1)
+		t:SetTexture(WHITE)
+		place(t, f.bg)
+		f[key] = t
 	end
-	if not f.fade then return end
-	f.fade:SetShown(fade and true or false)
-	if fade then -- dégradé vertical : la couleur en bas, transparent en haut
-		f.fade:SetGradient("VERTICAL", CreateColor(fade[1], fade[2], fade[3], fade[4]), CreateColor(fade[1], fade[2], fade[3], 0))
+	if t then t:SetShown(color and true or false) end
+	return color and t
+end
+local function Whole(t, bg) t:SetAllPoints(bg) end
+local function RightEdge(t, bg)
+	t:SetPoint("TOPRIGHT", bg)
+	t:SetPoint("BOTTOMRIGHT", bg)
+	t:SetWidth(GLINT)
+end
+function UI.styles.sidebar(f, kit)
+	local plain, fade, glint = kit == "FLAT", UI.skin.sideFade, UI.skin.sideGlint
+	local t = Overlay(f, "fade", not plain and fade, Whole)
+	if t then -- dégradé vertical : la couleur en bas, transparent en haut
+		t:SetGradient("VERTICAL", CreateColor(fade[1], fade[2], fade[3], fade[4]), CreateColor(fade[1], fade[2], fade[3], 0))
+	end
+	t = Overlay(f, "glint", not plain and glint, RightEdge)
+	if t then -- dégradé horizontal : transparent à gauche, la couleur contre le bord
+		t:SetGradient("HORIZONTAL", CreateColor(glint[1], glint[2], glint[3], 0), CreateColor(glint[1], glint[2], glint[3], glint[4]))
 	end
 end
 
@@ -1898,12 +1937,13 @@ end
 -- Habille une fenêtre selon le thème. Moderne : fond uni aux angles arrondis, bordure fine, liseré givre.
 -- Classique : cadre et fond de boîte de dialogue du jeu. MMORPG : fond de pierre assombri derrière le texte,
 -- bordure dorée du jeu, une rune gravée dans chaque angle. Un thème habillé de la famille MMORPG peut avoir son
--- fond en mosaïque (backdrop sans bordure) et sa bordure dessinée (« frame »). Les calques sont construits une fois.
+-- fond en mosaïque (backdrop sans bordure) et sa bordure dessinée (« frame »), teints s'il le faut (texTint). Les
+-- calques sont construits une fois.
 function UI.Decorate(w)
 	local kit = UI.Kit()
 	local tex = Images(kit)
 	local flat, framed = kit == "MODERN" or kit == "FLAT", kit == "CLASSIC" or kit == "MMO"
-	local rounded = kit == "MODERN"
+	local rounded, tint = kit == "MODERN", Tint()
 	w.bg:SetShown(kit == "FLAT")
 	w.round:SetShown(rounded)
 	w.border:SetShown(flat)
@@ -1912,12 +1952,12 @@ function UI.Decorate(w)
 	if w.SetBackdrop then
 		w:SetBackdrop(framed and tex.backdrop or nil)
 		if framed then
-			w:SetBackdropColor(1, 1, 1, 1)
+			w:SetBackdropColor(tint[1], tint[2], tint[3], 1)
 			w:SetBackdropBorderColor(1, 1, 1, 1)
 		end
 	end
 	local frame = framed and tex.frame
-	if frame then Layer(w, "frame", frame.file, "BORDER", frame.margins or SLICES) end
+	if frame then Layer(w, "frame", frame.file, "BORDER", frame.margins or SLICES):SetVertexColor(tint[1], tint[2], tint[3]) end
 	ShowLayer(w, frame and "frame" or nil)
 	-- Voile uni derrière le texte : la pierre reste visible mais ne gêne jamais la lecture
 	w.shade:SetShown(kit == "MMO")

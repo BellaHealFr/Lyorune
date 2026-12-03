@@ -15910,6 +15910,92 @@ step("etape 48, lot C3b : themes du druide et du chaman, images, polices, degrad
   assert(ok, err)
 end)
 
+step("etape 48, lot C4b : themes du pretre, d'Ombre et du paladin, images teintes, polices et reflet dore", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast }
+  local MEDIA = "Interface\\AddOns\\Lyorune\\Media\\Theme"
+  -- Images à lui (boutons, onglets, champ, case), fond, cadre et case témoin (ceux du prêtre pour l'Ombre), découpes
+  -- et débord notés en tête de outils/habillage.py, police des titres
+  local want = {
+    PRIEST = { "Pretre", "Pretre", 16, 12, 4, "Fonts\\K_PAGETEXT.TTF", 15 },
+    SHADOW = { "Ombre", "Pretre", 16, 12, 4, "Fonts\\K_PAGETEXT.TTF", 15 },
+    PALADIN = { "Paladin", "Paladin", 20, 12, 4, "Fonts\\NIM_____.TTF", 15 },
+  }
+  local function Same(list, n) return table.concat(list, ",") == table.concat({ n, n, n, n }, ",") end
+  for name, w in pairs(want) do
+    local tex, own, base = UI.skins[name].tex, MEDIA .. w[1], MEDIA .. w[2]
+    assert(tex.plate == own .. "Plaque" and tex.plateDown == own .. "PlaqueClic" and tex.tab == own .. "Onglet"
+      and tex.tabActive == own .. "OngletActif" and tex.field == own .. "Champ" and tex.box == own .. "Case", name .. " : images des boutons")
+    assert(tex.backdrop.bgFile == base .. "Fond" and tex.backdrop.tile and not tex.backdrop.edgeFile, name .. " : fond en mosaique")
+    assert(tex.frame.file == base .. "Cadre" and Same(tex.frame.margins, w[3]), name .. " : cadre")
+    assert(tex.witness.file == base .. "Temoin" and Same(tex.witness.margins, w[4]) and Same(tex.witness.outset, w[5]), name .. " : case temoin")
+    assert(UI.skins[name].headFont == w[6] and UI.skins[name].headSize == w[7], name .. " : police des titres")
+  end
+  -- Plus aucun thème de classe aux images ni à la police de MMORPG
+  for name, skin in pairs(UI.skins) do
+    if skin.class then
+      assert(skin.tex ~= UI.skins.MMO.tex and skin.headFont ~= UI.skins.MMO.headFont, name .. " : images ou police de MMORPG")
+    end
+  end
+  -- Teinte : seuls le prêtre (blanc-or, chaud) et l'Ombre (mauve) teignent leurs images grises ; reflet doré du
+  -- paladin seulement, discret
+  for _, name in ipairs(Themes()) do
+    local skin = UI.skins[name]
+    assert((skin.texTint ~= nil) == (name == "PRIEST" or name == "SHADOW") and (skin.sideGlint ~= nil) == (name == "PALADIN"), name .. " : teinte ou reflet ailleurs")
+  end
+  local light, shadow, glint = UI.skins.PRIEST.texTint, UI.skins.SHADOW.texTint, UI.skins.PALADIN.sideGlint
+  assert(light[1] >= light[2] and light[2] > light[3] and light[3] > 0.6, "Lumiere : teinte blanc-or")
+  assert(shadow[3] > shadow[1] and shadow[1] > shadow[2], "Ombre : teinte mauve")
+  assert(#glint == 4 and glint[4] > 0 and glint[4] <= 0.3 and glint[1] >= glint[2] and glint[2] > glint[3], "paladin : reflet dore et discret")
+
+  local ok, err = pcall(function()
+    Z.db.windowTheme, Z.db.highContrast = "MODERN", false
+    Z:Refresh()
+    Z:ToggleOptions("Général et aide")
+    local w = Z:OptionsWindow()
+    local side, stage, group = w.side, w.witness.stage, w.witness.group
+    local layer
+    local function Check(theme)
+      Z.db.windowTheme = theme Z:Refresh()
+      local skin, flat = UI.skin, Z.db.highContrast
+      local tex = not flat and skin.tex or {}
+      local tint = skin.texTint or { 1, 1, 1 }
+      local function Tinted(t) return t._color[1] == tint[1] and t._color[2] == tint[2] and t._color[3] == tint[3] end
+      -- Fond, cadre et case témoin teints du thème ; blancs ailleurs (un calque passé par l'Ombre ne reste pas mauve)
+      if tex.backdrop then
+        local c = w._backdropColor
+        assert(c[1] == tint[1] and c[2] == tint[2] and c[3] == tint[3] and c[4] == 1, theme .. " : teinte du fond")
+      end
+      if tex.frame then assert(Tinted(w.layers.frame) and w.layers.frame._tex == tex.frame.file, theme .. " : teinte du cadre") end
+      for _, area in ipairs({ stage, group }) do
+        if tex.witness then assert(Tinted(area.layers.witness) and area.layers.witness._tex == tex.witness.file, theme .. " : teinte de la case temoin") end
+      end
+      -- Reflet du bord droit de la barre latérale : par-dessus son fond, contre le bord droit, transparent vers la
+      -- gauche, la couleur au bord ; créé une fois
+      local g = not flat and skin.sideGlint
+      layer = layer or side.glint
+      assert(side.glint == layer and (side.glint and side.glint:IsShown() or false) == (g and true or false), theme .. " : reflet de la barre laterale")
+      if g then
+        local p, d = side.glint._points, side.glint._gradient
+        assert(p.TOPRIGHT[2] == side.bg and p.BOTTOMRIGHT[2] == side.bg and side.glint._w > 0 and side.glint._w <= 40, theme .. " : reflet hors du bord droit")
+        assert(d[1] == "HORIZONTAL" and d[2].a == 0 and d[3].a == g[4] and d[3].r == g[1] and d[3].b == g[3], theme .. " : sens du reflet")
+        assert(side.glint._layer == "BACKGROUND" and side.glint._sublevel == 1 and side.bg._color[1] == UI.side[1], theme .. " : fond de la barre repeint")
+      end
+    end
+    for _, theme in ipairs(Themes()) do Check(theme) end
+    assert(layer, "paladin : aucun reflet")
+    for _, theme in ipairs(Themes()) do Check(theme) end -- second tour : aucun calque nouveau
+    -- Les mêmes calques passent de l'Ombre (mauve) à Noël (blanc), puis du druide au prêtre (blanc-or)
+    Check("SHADOW") Check("WINTER") Check("DRUID") Check("PRIEST") Check("PALADIN")
+    Z.db.highContrast = true
+    Check("PALADIN")
+    assert(not side.glint:IsShown() and not w._backdrop and not w.layers.frame:IsShown(), "contraste eleve : ni reflet ni images")
+  end)
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
@@ -16218,11 +16304,13 @@ for f in files:
     for nom in re.findall(r'MEDIA \.\. "(\w+)"', texte) + re.findall(r'Lyorune\\\\Media\\\\(\w+)', texte) + re.findall(r'"(Magie[A-Z]\w*)"', texte):
         if nom not in images:
             revue.append('image absente de Media : %s (%s)' % (nom, f))
-    # Étape 48 : les neuf images d'un thème habillé, nommées par Dressed("Druide", ...) dans UI.lua
-    for nom in re.findall(r'Dressed\("(\w+)"', texte):
+    # Étape 48 : les neuf images d'un thème habillé, nommées par Dressed("Druide", ...) dans UI.lua ; un dernier nom
+    # (Dressed("Ombre", ..., "Pretre")) donne le fond, le cadre et la case témoin, pris à un autre thème
+    for nom, partage in re.findall(r'Dressed\("(\w+)"[^")]*(?:"(\w+)")?\s*\)', texte):
         for part in ('Plaque', 'PlaqueClic', 'Onglet', 'OngletActif', 'Champ', 'Case', 'Fond', 'Cadre', 'Temoin'):
-            if 'Theme' + nom + part not in images:
-                revue.append('image absente de Media : Theme%s%s (%s)' % (nom, part, f))
+            source = partage if partage and part in ('Fond', 'Cadre', 'Temoin') else nom
+            if 'Theme' + source + part not in images:
+                revue.append('image absente de Media : Theme%s%s (%s)' % (source, part, f))
 # Lot 6c septies e (constat L1) : UI.Window ne traduit pas son titre, il lui arrive déjà traduit (L[...])
 for f in files:
     for n, ligne in enumerate(sans_commentaires(read(os.path.join(addon, f))).split('\n'), 1):

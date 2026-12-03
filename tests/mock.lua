@@ -122,6 +122,7 @@ function Obj:EnableMouse(on) self._mouse = on and true or false end
 function Obj:IsMouseEnabled() return self._mouse or false end
 function Obj:SetStatusBarColor(r, g, b, a) self._barColor = { r, g, b, a } end
 function Obj:SetBackdrop(b) self._backdrop = b end
+function Obj:SetBackdropColor(r, g, b, a) self._backdropColor = { r, g, b, a } end
 function Obj:SetPoint(...)
 	self._point = { ... }
 	-- Toutes les ancres, pour les tests qui recalculent la place d'un élément (aucune géométrie ici)

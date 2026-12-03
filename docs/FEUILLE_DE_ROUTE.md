@@ -1526,7 +1526,8 @@ Moderne.
   témoin, qui s'allume à l'ouverture (à essayer en jeu).
 - [x] Druide et Chaman : leurs images (écorce et ronces, pierre et eau), police des titres, dégradé de la barre
   latérale du druide, texte gravé des boutons du chaman (à essayer en jeu).
-- [ ] Prêtre, Prêtre (Ombre), Paladin : images, police des titres, détails.
+- [x] Prêtre, Prêtre (Ombre), Paladin : leurs images (nacre et vitrail teints de blanc-or ou de mauve, or martelé
+  et fer forgé), police des titres, reflet doré du bord droit de la barre latérale du paladin (à essayer en jeu).
 - [ ] Visite, guides, description, publication.
 
 ## Fin d'une étape
