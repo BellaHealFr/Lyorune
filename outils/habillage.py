@@ -9,6 +9,10 @@
 #   Noël      : les six du MMORPG (ThemeNoelPlaque...), plus ThemeNoelFond (mosaïque 128 x 128), ThemeNoelCadre
 #               (bordure de fenêtre, découpe 16 partout) et ThemeNoelTemoin (cadre de la case témoin, découpe
 #               8, 14, 8, 8 et débord 3, 5, 3, 3) : marges à reporter telles quelles dans UI.skins.WINTER.
+#   Druide    : les neuf du Noël (ThemeDruidePlaque... ThemeDruideTemoin) ; cadre découpé 16 partout, case témoin
+#               découpée 20 partout et débord 4 (UI.skins.DRUID).
+#   Chaman    : les neuf du Noël (ThemeChamanPlaque... ThemeChamanTemoin) ; cadre découpé 20 partout, case témoin
+#               découpée 8 partout et débord 3 (UI.skins.SHAMAN).
 import math, os, random
 from PIL import Image, ImageDraw
 
@@ -295,6 +299,360 @@ def temoin_noel(nom):
     finir(image, nom, (l, h), bords=True)
 
 
+# Outils communs aux thèmes de classe
+def bruit(c, nx, ny, graine):
+    """Bruit doux qui se raccorde d'un bord à l'autre (grille de nx sur ny points, reprise modulo) : valeurs de 0 à 1.
+    nx petit et ny grand donnent des fibres verticales, l'inverse des fibres horizontales."""
+    hasard = random.Random(graine)
+    grille = [[hasard.random() for _ in range(nx)] for _ in range(ny)]
+
+    def lisse(t):
+        return t * t * (3 - 2 * t)
+    valeurs = []
+    for y in range(c):
+        gy = y * ny / c
+        j0, ty = int(gy) % ny, lisse(gy - int(gy))
+        j1, ligne = (j0 + 1) % ny, []
+        for x in range(c):
+            gx = x * nx / c
+            i0, tx = int(gx) % nx, lisse(gx - int(gx))
+            i1 = (i0 + 1) % nx
+            haut = grille[j0][i0] + (grille[j0][i1] - grille[j0][i0]) * tx
+            bas = grille[j1][i0] + (grille[j1][i1] - grille[j1][i0]) * tx
+            ligne.append(haut + (bas - haut) * ty)
+        valeurs.append(ligne)
+    return valeurs
+
+
+def profil(couches, d):
+    """Couleur d'un bord à la distance d (pixels de l'image finale) : couches = liste de (épaisseur, couleur ou
+    fonction de la distance dans la couche). Hors des couches : transparent."""
+    for epaisseur, couleur in couches:
+        if d < epaisseur:
+            return couleur(d) if callable(couleur) else couleur
+        d -= epaisseur
+    return (0, 0, 0, 0)
+
+
+def bordure(l, h, couches, d0=0.0):
+    """Bordure en couches dessinée pixel par pixel (en grand) : chaque pixel prend la couleur de sa distance au bord
+    le plus proche, moins d0 ; les angles sont coupés en biais. Les bords ne changent pas le long de leur côté :
+    l'étirement de la découpe en 9 ne les déforme pas."""
+    image = Image.new('RGBA', (l * LOUPE, h * LOUPE), (0, 0, 0, 0))
+    pixels = image.load()
+    for Y in range(h * LOUPE):
+        y = (Y + 0.5) / LOUPE
+        for X in range(l * LOUPE):
+            x = (X + 0.5) / LOUPE
+            d = min(x, y, l - x, h - y) - d0
+            if d >= 0:
+                pixels[X, Y] = profil(couches, d)
+    return image
+
+
+def galet(image, cx, cy, rx, ry, couleur, graine, rotation=0.0, contour=(20, 17, 13), relief=0.24, bosses=0.07):
+    """Forme ronde et irrégulière (nœud de bois, pierre) en relief : éclairée en haut à gauche, contour sombre,
+    grain léger. Rayon modulé par l'angle (bosses) : aucune forme n'est un cercle parfait."""
+    hasard = random.Random(graine)
+    phases = [hasard.uniform(0, 2 * math.pi) for _ in range(3)]
+    pixels = image.load()
+    cos_r, sin_r = math.cos(math.radians(rotation)), math.sin(math.radians(rotation))
+    grand = max(rx, ry) * (1 + 2 * bosses) + 1
+    for Y in range(int((cy - grand) * LOUPE), int((cy + grand) * LOUPE) + 1):
+        for X in range(int((cx - grand) * LOUPE), int((cx + grand) * LOUPE) + 1):
+            if not (0 <= X < image.width and 0 <= Y < image.height):
+                continue
+            x, y = (X + 0.5) / LOUPE - cx, (Y + 0.5) / LOUPE - cy
+            u, v = x * cos_r + y * sin_r, -x * sin_r + y * cos_r
+            angle = math.atan2(v / ry, u / rx)
+            forme = 1 + bosses * (math.sin(3 * angle + phases[0]) + 0.6 * math.sin(5 * angle + phases[1]))
+            s = math.hypot(u / rx, v / ry) / forme
+            if s > 1:
+                continue
+            if s > 0.86:
+                pixels[X, Y] = contour + (255,)
+                continue
+            r = math.hypot(x, y) or 1
+            f = 1 + relief * (-(x + y) / (r * math.sqrt(2))) * min(1.0, s * 1.6) - 0.18 * s ** 3
+            f += hasard.uniform(-0.035, 0.035)
+            pixels[X, Y] = tuple(max(0, min(255, int(c * f))) for c in couleur) + (255,)
+
+
+# Songe d'émeraude (thème du druide) : écorce, mousse, bois sombre et bronze clair ; aucun éclat
+ECORCE_NUIT, ECORCE_CLAIRE, ECORCE_SOMBRE = (20, 15, 9), (124, 98, 62), (62, 47, 29)
+BRONZE_CLAIR, BRONZE_SOMBRE, MOUSSE = (186, 150, 94, 255), (88, 64, 36, 255), (86, 120, 54)
+
+
+def fibres(image, force, graine):
+    """Grain de bois : traits horizontaux (chaque ligne un peu plus claire ou plus sombre), puis grain léger. Les
+    traits suivent l'étirement des plaques, qui se fait en largeur."""
+    hasard = random.Random(graine)
+    pixels, decalage = image.load(), 0.0
+    for y in range(image.height):
+        decalage = 0.7 * decalage + hasard.uniform(-force, force)
+        for x in range(image.width):
+            r, g, b, a = pixels[x, y]
+            d = int(decalage + 0.5)
+            pixels[x, y] = (max(0, min(255, r + d)), max(0, min(255, g + d)), max(0, min(255, b + d)), a)
+    return grain(image, max(1, force // 2), graine + 1)
+
+
+def plaque_bois(nom, haut, bas, enfoncee=False):
+    """Bouton du druide : bois vert forêt au grain léger, liseré de bronze clair, sans rivet."""
+    l, h = 64 * LOUPE, 32 * LOUPE
+    image = fibres(degrade(l, h, haut, bas), 7, 61)
+    dessin = ImageDraw.Draw(image, 'RGBA')
+    clair, sombre = (BRONZE_SOMBRE, BRONZE_CLAIR) if enfoncee else (BRONZE_CLAIR, BRONZE_SOMBRE)
+    cadre(dessin, (0, 0, l - 1, h - 1), [(LOUPE, ECORCE_NUIT + (255,), ECORCE_NUIT + (255,)), (2 * LOUPE, clair, sombre),
+                                         (LOUPE, (0, 0, 0, 110), (220, 255, 190, 40))])
+    finir(arrondir(image, 3 * LOUPE), nom, (64, 32))
+
+
+def fond_druide(nom):
+    """Fond du druide, posé en mosaïque : écorce brun-vert à sillons verticaux qui ondulent, plaques fendues en
+    travers, mousse au creux des sillons. Tout se raccorde (périodes entières, bruit repris modulo). Vu à travers
+    le voile de la fenêtre (environ 22 %) : une matière, jamais un dessin qui gêne la lecture."""
+    c, n = 128, 6
+    fibre, plaque, mousse = bruit(c, 32, 4, 71), bruit(c, 8, 8, 72), bruit(c, 4, 4, 73)
+    derive = bruit(c, 8, 6, 75)
+    hasard = random.Random(76)
+    # Chaque crête a ses propres fentes : nombre par tuile et décalage, pour qu'elles ne s'alignent jamais
+    fentes = [(hasard.randint(2, 4), hasard.uniform(0, c)) for _ in range(n)]
+    image = Image.new('RGBA', (c, c))
+    pixels = image.load()
+    for y in range(c):
+        ondule = 1.0 * math.sin(2 * math.pi * y / c + 0.7) + 0.6 * math.sin(2 * math.pi * 3 * y / c + 2.0)
+        for x in range(c):
+            # Six sillons par tuile, déportés par un bruit lent (jamais deux pareils), plus ou moins larges
+            u = ((x + ondule + 12 * (derive[y][x] - 0.5) + 3 * fibre[y][x]) * n / c) % n
+            k, bord = int(u) % n, min(u % 1, 1 - u % 1)  # crête k, distance au sillon le plus proche
+            sillon = max(0.0, 1 - bord / (0.08 + 0.14 * plaque[y][x]))
+            # Fentes en travers de la crête, à son rythme
+            compte, decale = fentes[k]
+            fente = max(0.0, 1 - abs(((y + decale + 5 * plaque[y][x]) * compte / c) % 1 - 0.5) / 0.035) * (bord > 0.2)
+            t = 0.35 + 0.5 * fibre[y][x]
+            couleur = melange(ECORCE_CLAIRE, ECORCE_SOMBRE, t)
+            couleur = melange(couleur, (26, 21, 14), max(sillon ** 1.5, 0.5 * fente))
+            # Mousse au creux des sillons, là où le bruit lent le veut
+            m = max(0.0, (mousse[y][x] - 0.45) / 0.55) * sillon
+            couleur = melange(couleur, MOUSSE, min(0.75, 1.6 * m))
+            pixels[x, y] = tuple(int(v * 0.62) for v in couleur) + (255,)
+    grain(image, 3, 74)
+    image.save(os.path.join(ROOT, 'Media', nom + '.tga'))
+    print('Media/%s.tga : %d x %d' % (nom, c, c))
+
+
+def bande_ecorce(d):
+    """Bord d'écorce, vu en coupe : bombé (clair près du dehors, sombre vers le dedans), fibres le long du bord."""
+    t = d / 4
+    f = 1 + 0.22 * math.exp(-((d - 0.8) / 0.7) ** 2) - 0.2 * math.exp(-((d - 3.5) / 0.6) ** 2) + 0.05 * math.sin(2 * math.pi * d * 1.8)
+    return tuple(max(0, min(255, int(c * f))) for c in melange(ECORCE_CLAIRE, ECORCE_SOMBRE, t)) + (255,)
+
+
+def noeud(image, cx, cy, graine, rayon=7.2):
+    """Nœud de bois sous une rune d'angle : bosse irrégulière, cernes autour d'un cœur sombre (la rune, de 12
+    pixels, s'y lit bien), un peu de mousse du côté de la lumière."""
+    hasard = random.Random(graine)
+    phases = [hasard.uniform(0, 2 * math.pi) for _ in range(2)]
+    pixels = image.load()
+    for Y in range(int((cy - rayon - 2) * LOUPE), int((cy + rayon + 2) * LOUPE)):
+        for X in range(int((cx - rayon - 2) * LOUPE), int((cx + rayon + 2) * LOUPE)):
+            if not (0 <= X < image.width and 0 <= Y < image.height):
+                continue
+            x, y = (X + 0.5) / LOUPE - cx, (Y + 0.5) / LOUPE - cy
+            r = math.hypot(x, y)
+            angle = math.atan2(y, x)
+            forme = rayon * (1 + 0.08 * math.sin(3 * angle + phases[0]) + 0.05 * math.sin(5 * angle + phases[1]))
+            s = r / forme
+            if s > 1:
+                continue
+            if s > 0.88:
+                couleur = ECORCE_NUIT + (255,)
+            elif s < 0.4:
+                couleur = melange((22, 16, 10), (46, 35, 22), s / 0.4) + (255,)
+            else:
+                lumiere = -(x + y) / ((r or 1) * math.sqrt(2))
+                f = 1 + 0.12 * math.sin(2 * math.pi * s * 3.4) + 0.2 * lumiere * s
+                couleur = tuple(max(0, min(255, int(c * f))) for c in melange(ECORCE_CLAIRE, ECORCE_SOMBRE, (s - 0.4) / 0.48))
+                if lumiere > 0.55 and 0.55 < s < 0.82 and hasard.random() < 0.35:
+                    couleur = melange(couleur, MOUSSE, 0.7)
+                couleur = couleur + (255,)
+            pixels[X, Y] = couleur
+
+
+def cadre_druide(nom):
+    """Bordure de fenêtre du druide (découpe 16 partout) : écorce bombée, fil de mousse au bord intérieur, ombre ;
+    un nœud de bois dans chaque angle, sous la rune d'angle (centre à 8 pixels des bords). Bords sobres, détails
+    dans les angles seulement."""
+    l, h = 128, 64
+    couches = [(1, ECORCE_NUIT + (255,)), (4, bande_ecorce), (1, MOUSSE + (220,)), (1, (12, 14, 8, 200)), (1, (0, 0, 0, 80))]
+    image = bordure(l, h, couches)
+    for i, (cx, cy) in enumerate(((8, 8), (l - 8, 8), (8, h - 8), (l - 8, h - 8))):
+        noeud(image, cx, cy, 80 + i)
+    finir(image, nom, (l, h), bords=True)
+
+
+def ronce(dessin, coin, depart, fin, vrille, graine, rayon=13.0):
+    """Fine ronce posée en travers d'un angle : tige brun rouge en arc (centre à 1 pixel du coin), épines vers le
+    dehors et le dedans à tour de rôle, deux feuilles, une vrille au bout. coin(x, y) passe des coordonnées de
+    l'angle haut gauche à celles de l'angle voulu (pixels de l'image finale)."""
+    hasard = random.Random(graine)
+
+    def point(t, r=rayon):
+        return coin(1 + r * math.cos(t), 1 + r * math.sin(t))
+
+    def grand(p):
+        return (p[0] * LOUPE, p[1] * LOUPE)
+    pas = [depart + (fin - depart) * i / 48 for i in range(49)]
+    dessin.line([grand(point(t)) for t in pas], fill=(92, 50, 38, 255), width=int(1.5 * LOUPE), joint='curve')
+    dessin.line([grand(point(t, rayon - 0.35)) for t in pas], fill=(176, 124, 94, 220), width=max(1, int(0.45 * LOUPE)))
+    # Épines : petits triangles, la pointe hors de la tige
+    for i, t in enumerate(pas[4:-4:6]):
+        sens = 1 if i % 2 == 0 else -1
+        base1, base2 = point(t - 0.045), point(t + 0.045)
+        pointe = point(t + 0.025 * sens, rayon + sens * (2.0 + hasard.uniform(0, 0.4)))
+        dessin.polygon([grand(base1), grand(pointe), grand(base2)], fill=(200, 150, 112, 255))
+    # Deux feuilles en amande, l'une vers l'angle, l'autre vers la zone ; nervure sombre
+    for t, vers in (((depart + fin) / 2 + 0.16, -1), ((depart + fin) / 2 - 0.3, 1)):
+        attache, bout = point(t, rayon), point(t + 0.12 * vers, rayon + vers * 4.6)
+        milieu = ((attache[0] + bout[0]) / 2, (attache[1] + bout[1]) / 2)
+        nx, ny = bout[1] - attache[1], attache[0] - bout[0]
+        n = math.hypot(nx, ny) or 1
+        cotes = [(milieu[0] + s * 1.3 * nx / n, milieu[1] + s * 1.3 * ny / n) for s in (1, -1)]
+        dessin.polygon([grand(attache), grand(cotes[0]), grand(bout), grand(cotes[1])], fill=(110, 168, 74, 255))
+        dessin.line([grand(attache), grand(bout)], fill=(48, 82, 32, 255), width=max(1, int(0.4 * LOUPE)))
+    # Vrille : spirale qui se resserre au bout de la tige, dans son prolongement (centre côté angle)
+    b = fin if vrille > 0 else depart
+    cx, cy = 1 + (rayon - 2.4) * math.cos(b), 1 + (rayon - 2.4) * math.sin(b)
+    spirale = []
+    for i in range(30):
+        a, r = b + vrille * 4.4 * i / 29, 2.4 * (1 - 0.75 * i / 29)
+        spirale.append(grand(coin(cx + r * math.cos(a), cy + r * math.sin(a))))
+    dessin.line(spirale, fill=(92, 50, 38, 255), width=max(1, int(0.8 * LOUPE)), joint='curve')
+
+
+def temoin_druide(nom):
+    """Cadre de la case témoin et du faux groupe du druide (découpe 20 partout, débord 4) : liseré d'écorce à
+    cheval sur le bord de la zone ; fines ronces dans les angles, sauf en haut à droite, laissé à l'emblème de la
+    classe (posé à cheval sur cet angle). Les ronces montent au plus de 3 pixels au-dessus de la zone."""
+    l, h = 64, 64  # bords sans motif : la largeur ne sert à rien
+    couches = [(1, ECORCE_NUIT + (255,)), (1, ECORCE_CLAIRE + (255,)), (1, ECORCE_SOMBRE + (255,)), (1, (0, 0, 0, 80))]
+    image = bordure(l, h, couches, d0=3)
+    dessin = ImageDraw.Draw(image, 'RGBA')
+    ronce(dessin, lambda x, y: (x, y), 0.08, 1.49, 1, 91)                 # haut gauche
+    ronce(dessin, lambda x, y: (x, h - y), 0.08, 1.49, -1, 92)            # bas gauche
+    ronce(dessin, lambda x, y: (l - x, h - y), 0.1, 1.47, 1, 93)          # bas droit
+    finir(image, nom, (l, h), bords=True)
+
+
+# Les Quatre Éléments (thème du chaman) : bois, pierre brute, et l'eau pour seul accent lumineux
+PIERRE_NUIT, PIERRE_CLAIRE, PIERRE_SOMBRE = (18, 16, 14), (150, 142, 128), (66, 61, 55)
+EAU, EAU_SOMBRE = (88, 168, 224, 255), (36, 88, 136, 255)
+
+
+def plaque_pierre(nom, haut, bas, enfoncee=False):
+    """Bouton du chaman : pierre brute grenue, biseau, filet bleu eau à l'intérieur du liseré."""
+    l, h = 64 * LOUPE, 32 * LOUPE
+    image = grain(degrade(l, h, haut, bas), 8, 101)
+    dessin = ImageDraw.Draw(image, 'RGBA')
+    clair, sombre = (PIERRE_SOMBRE + (255,), PIERRE_CLAIRE + (255,)) if enfoncee else (PIERRE_CLAIRE + (255,), PIERRE_SOMBRE + (255,))
+    filet = (EAU_SOMBRE, EAU) if enfoncee else (EAU, EAU_SOMBRE)
+    cadre(dessin, (0, 0, l - 1, h - 1), [(LOUPE, PIERRE_NUIT + (255,), PIERRE_NUIT + (255,)), (LOUPE, clair, sombre),
+                                         (LOUPE,) + filet, (LOUPE, (0, 0, 0, 110), (255, 255, 255, 36))])
+    finir(arrondir(image, 2 * LOUPE), nom, (64, 32))
+
+
+def fond_chaman(nom):
+    """Fond du chaman, posé en mosaïque : dalles de pierre brute aux bords arrondis, quelques dalles de bois veiné,
+    joints où l'eau affleure (bleu profond, seul accent). Les distances sont prises d'un bord à l'autre : aucun
+    raccord. Vu à travers le voile de la fenêtre (environ 22 %)."""
+    c = 128
+    hasard = random.Random(111)
+    germes = [(hasard.uniform(0, c), hasard.uniform(0, c)) for _ in range(13)]
+    teintes = [hasard.choice(((96, 92, 86), (104, 96, 84), (88, 86, 84), (100, 90, 76))) for _ in germes]
+    bois = {2: 0.4, 7: 2.0, 11: 1.1}  # dalle : sens des veines
+    pierre = bruit(c, 16, 16, 112)
+    image = Image.new('RGBA', (c, c))
+    pixels = image.load()
+
+    def ecart(a, b):
+        d = (a - b) % c
+        return d - c if d > c / 2 else d
+    for y in range(c):
+        for x in range(c):
+            distances = sorted((math.hypot(ecart(x, gx), ecart(y, gy)), i) for i, (gx, gy) in enumerate(germes))
+            (d1, i), (d2, _) = distances[0], distances[1]
+            joint = d2 - d1
+            rx, ry = ecart(x, germes[i][0]), ecart(y, germes[i][1])
+            if joint < 1.6:
+                # Joint : l'eau au fond, plus claire au milieu
+                pixels[x, y] = melange((14, 26, 40), (30, 62, 98), max(0.0, 1 - joint / 0.9)) + (255,)
+                continue
+            couleur = teintes[i]
+            if i in bois:
+                a = bois[i]
+                veine = math.sin(2 * math.pi * (rx * math.cos(a) + ry * math.sin(a)) / 3.4 + 3 * pierre[y][x])
+                couleur = melange((98, 70, 44), (60, 42, 26), 0.5 + 0.4 * veine)
+            # Bords de dalle arrondis : clairs face à la lumière (haut gauche), sombres à l'opposé
+            r = math.hypot(rx, ry) or 1
+            bord = 1 - min(1.0, (joint - 1.6) / 5)
+            f = 1 + 0.16 * bord * (-(rx + ry) / (r * math.sqrt(2))) - 0.12 * bord + 0.12 * (pierre[y][x] - 0.5)
+            pixels[x, y] = tuple(max(0, min(255, int(v * f * 0.6))) for v in couleur) + (255,)
+    grain(image, 4, 113)
+    image.save(os.path.join(ROOT, 'Media', nom + '.tga'))
+    print('Media/%s.tga : %d x %d' % (nom, c, c))
+
+
+def bande_pierre(d):
+    """Bord de pierre, vu en coupe : strates le long du bord, une rainure au milieu."""
+    f = 1 + 0.08 * math.sin(2 * math.pi * d * 1.3 + 0.4) - 0.22 * math.exp(-((d - 2.2) / 0.35) ** 2)
+    return tuple(max(0, min(255, int(c * f))) for c in melange(PIERRE_CLAIRE, PIERRE_SOMBRE, d / 4)) + (255,)
+
+
+def cadre_chaman(nom):
+    """Bordure de fenêtre du chaman (découpe 20 partout) : pierre à strates, filet d'eau au bord intérieur, ombre ;
+    dans chaque angle, des pierres empilées autrement (coins asymétriques), la plus grande, sombre, sous la rune
+    d'angle (centre à 8 pixels des bords), qui s'y lit bien."""
+    l, h = 128, 64
+    couches = [(1, PIERRE_NUIT + (255,)), (4, bande_pierre), (1, (60, 128, 184, 210)), (1, (10, 10, 12, 200)), (1, (0, 0, 0, 80))]
+    image = bordure(l, h, couches)
+    gris = ((132, 124, 112), (118, 106, 90), (140, 132, 120), (110, 104, 98))
+    tas = (  # (x, y, rayon x, rayon y, rotation, teinte) : petites pierres d'abord, posées le long des bords, la
+        # grande par-dessus ; toutes restent dans les 20 pixels de l'angle (bosses comprises), sinon l'étirement des
+        # bords les allongerait. Celles du haut gauche restent au-dessus du logo (11 pixels du haut, 16 du bord).
+        [(16.2, 3.6, 2.8, 2.2, 10, gris[0]), (3.6, 15.8, 2.2, 2.6, 0, gris[2]), (7.6, 7.8, 6.4, 5.8, -10, (84, 78, 72))],
+        [(l - 16.0, 4.0, 2.4, 2.4, 0, gris[1]), (l - 3.4, 15.6, 2.0, 1.8, 0, gris[3]), (l - 8, 8, 6.4, 6.4, 15, (80, 76, 72))],
+        [(15.8, h - 3.8, 3.0, 2.2, -5, gris[3]), (8, h - 8, 6.6, 5.8, 5, (86, 78, 70))],
+        [(l - 3.8, h - 16.0, 2.2, 2.8, 0, gris[2]), (l - 15.4, h - 3.4, 2.0, 1.8, 20, gris[0]),
+         (l - 17.6, h - 3.0, 1.4, 1.3, 0, gris[1]), (l - 8.4, h - 8, 6.6, 6.2, -20, (82, 78, 74))],
+    )
+    for n, pierres in enumerate(tas):
+        for k, (x, y, rx, ry, rot, teinte) in enumerate(pierres):
+            galet(image, x, y, rx, ry, teinte, 120 + 10 * n + k, rot)
+    finir(image, nom, (l, h), bords=True)
+
+
+def temoin_chaman(nom):
+    """Cadre de la case témoin et du faux groupe du chaman (découpe 8 partout, débord 3) : liseré de pierre à
+    cheval sur le bord de la zone, d'une teinte discrète par bord : l'air en haut (gris clair), la terre en bas
+    (ocre), l'eau à gauche (bleu), le feu à droite (braise). Angles coupés en biais, sans dessin : l'emblème de la
+    classe est posé à cheval sur l'angle haut droit."""
+    l, h = 128, 32
+    elements = {'haut': (196, 202, 210), 'bas': (176, 128, 66), 'gauche': (80, 152, 212), 'droite': (212, 98, 48)}
+    gris = (118, 112, 102)
+    image = Image.new('RGBA', (l * LOUPE, h * LOUPE), (0, 0, 0, 0))
+    pixels = image.load()
+    for Y in range(h * LOUPE):
+        y = (Y + 0.5) / LOUPE
+        for X in range(l * LOUPE):
+            x = (X + 0.5) / LOUPE
+            d, cote = min((y, 'haut'), (h - y, 'bas'), (x, 'gauche'), (l - x, 'droite'))
+            teinte = melange(gris, elements[cote], 0.62)
+            pixels[X, Y] = profil([(2, (0, 0, 0, 0)), (1, PIERRE_NUIT + (255,)), (1, teinte + (255,)),
+                                   (1, tuple(int(c * 0.62) for c in teinte) + (255,)), (1, (0, 0, 0, 80))], d)
+    finir(image, nom, (l, h), bords=True)
+
+
 def main():
     os.makedirs(os.path.join(ROOT, 'Media'), exist_ok=True)
     plaque_mmo('ThemeMMOPlaque', (88, 64, 38), (38, 26, 16))
@@ -316,6 +674,26 @@ def main():
     fond_noel('ThemeNoelFond')
     cadre_noel('ThemeNoelCadre')
     temoin_noel('ThemeNoelTemoin')
+    # Druide (Songe d'émeraude)
+    plaque_bois('ThemeDruidePlaque', (60, 92, 48), (28, 46, 24))
+    plaque_bois('ThemeDruidePlaqueClic', (22, 36, 19), (44, 68, 36), enfoncee=True)
+    onglet('ThemeDruideOnglet', (44, 58, 32), (22, 30, 17), (122, 98, 62, 255), (52, 40, 24, 255))
+    onglet('ThemeDruideOngletActif', (70, 102, 52), (34, 52, 26), BRONZE_CLAIR, BRONZE_SOMBRE, filet=(170, 232, 130, 255))
+    champ('ThemeDruideChamp', (14, 17, 10), (0, 0, 0, 255), (52, 60, 34, 255), (128, 146, 92, 255))
+    case('ThemeDruideCase', (14, 16, 9, 255), BRONZE_SOMBRE, BRONZE_CLAIR, (16, 22, 12, 255))
+    fond_druide('ThemeDruideFond')
+    cadre_druide('ThemeDruideCadre')
+    temoin_druide('ThemeDruideTemoin')
+    # Chaman (Les Quatre Éléments)
+    plaque_pierre('ThemeChamanPlaque', (90, 84, 76), (52, 48, 44))
+    plaque_pierre('ThemeChamanPlaqueClic', (40, 37, 34), (66, 61, 56), enfoncee=True)
+    onglet('ThemeChamanOnglet', (62, 58, 54), (32, 30, 28), (120, 112, 100, 255), (50, 46, 42, 255))
+    onglet('ThemeChamanOngletActif', (96, 90, 82), (48, 44, 40), PIERRE_CLAIRE + (255,), (70, 64, 58, 255), filet=(110, 190, 240, 255))
+    champ('ThemeChamanChamp', (14, 14, 15), (0, 0, 0, 255), (50, 48, 46, 255), (126, 120, 110, 255))
+    case('ThemeChamanCase', PIERRE_NUIT + (255,), (60, 56, 52, 255), (100, 166, 214, 255), (18, 18, 20, 255))
+    fond_chaman('ThemeChamanFond')
+    cadre_chaman('ThemeChamanCadre')
+    temoin_chaman('ThemeChamanTemoin')
 
 
 if __name__ == '__main__':
