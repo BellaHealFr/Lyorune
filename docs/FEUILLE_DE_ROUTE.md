@@ -1524,7 +1524,9 @@ Moderne.
 - [x] Signatures communes des thèmes de classe : matière des runes de la barre latérale et des angles (relief,
   gravure ou halo), marque du chapitre ouvert (trait, lueur ou les deux), emblème de la classe au coin de la case
   témoin, qui s'allume à l'ouverture (à essayer en jeu).
-- [ ] Druide, Prêtre, Prêtre (Ombre), Paladin, Chaman : images, police des titres, détails.
+- [x] Druide et Chaman : leurs images (écorce et ronces, pierre et eau), police des titres, dégradé de la barre
+  latérale du druide, texte gravé des boutons du chaman (à essayer en jeu).
+- [ ] Prêtre, Prêtre (Ombre), Paladin : images, police des titres, détails.
 - [ ] Visite, guides, description, publication.
 
 ## Fin d'une étape

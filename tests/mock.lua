@@ -101,6 +101,7 @@ function Obj:GetObjectType() return self._kind end
 function Obj:SetVertexColor(r, g, b, a) self._color = { r, g, b, a } if a ~= nil then self._alpha = a end end -- comme le jeu : l'opacité de la couleur remplace celle de la texture
 function Obj:SetTextColor(r, g, b, a) self._color = { r, g, b, a } end
 function Obj:SetFont(file, size) self._font, self._size = file, size return true end
+function Obj:SetShadowOffset(x, y) self._shadow = { x, y } end
 function Obj:SetCountdownFont(name) self._countdownFont = name end
 function Obj:SetTexture(t) self._tex = t end
 function Obj:SetGradient(orientation, from, to) self._gradient = { orientation, from, to } end
