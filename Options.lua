@@ -3856,7 +3856,7 @@ local function Build()
 	side:SetWidth(SIDE - 10)
 	side.bg = UI.Paint(UI.Tex(side, "BACKGROUND"), "side", "sideAlpha") -- un ton à part de la page
 	side.bg:SetAllPoints()
-	UI.Style(side, "sidebar") -- dégradé du thème s'il en a un (druide)
+	UI.Style(side, "sidebar") -- dégradé (druide) ou reflet du bord droit (paladin), si le thème en a un
 	side.line = UI.Paint(UI.Tex(side, "ARTWORK"), "line")
 	side.line:SetWidth(1)
 	side.line:SetPoint("TOPRIGHT")
