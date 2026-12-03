@@ -1521,8 +1521,10 @@ Moderne.
 ### Étape 48 : thèmes de classe (en cours)
 - [x] Menu des thèmes (Habillages, Classes, Saison) et choix « Ma classe » ; les cinq thèmes de classe avec
   leurs couleurs, sur les images de MMORPG en attendant les leurs (à essayer en jeu).
-- [ ] Druide, Prêtre, Prêtre (Ombre), Paladin, Chaman : palette, images, police des titres, matière des runes,
-  emblème de la classe sur la case témoin.
+- [x] Signatures communes des thèmes de classe : matière des runes de la barre latérale et des angles (relief,
+  gravure ou halo), marque du chapitre ouvert (trait, lueur ou les deux), emblème de la classe au coin de la case
+  témoin, qui s'allume à l'ouverture (à essayer en jeu).
+- [ ] Druide, Prêtre, Prêtre (Ombre), Paladin, Chaman : images, police des titres, détails.
 - [ ] Visite, guides, description, publication.
 
 ## Fin d'une étape

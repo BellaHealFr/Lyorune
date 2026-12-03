@@ -103,6 +103,7 @@ function Obj:SetTextColor(r, g, b, a) self._color = { r, g, b, a } end
 function Obj:SetFont(file, size) self._font, self._size = file, size return true end
 function Obj:SetCountdownFont(name) self._countdownFont = name end
 function Obj:SetTexture(t) self._tex = t end
+function Obj:SetGradient(orientation, from, to) self._gradient = { orientation, from, to } end
 function Obj:SetAlpha(a) self._alpha = a end
 function Obj:SetMinMaxValues(lo, hi) self._min, self._max = lo, hi end
 function Obj:SetValue(v, smoothing)
