@@ -13,6 +13,13 @@
 #               découpée 20 partout et débord 4 (UI.skins.DRUID).
 #   Chaman    : les neuf du Noël (ThemeChamanPlaque... ThemeChamanTemoin) ; cadre découpé 20 partout, case témoin
 #               découpée 8 partout et débord 3 (UI.skins.SHAMAN).
+#   Prêtre    : les neuf du Noël (ThemePretrePlaque... ThemePretreTemoin) ; cadre découpé 16 partout, case témoin
+#               découpée 12 partout et débord 4 (UI.skins.PRIEST). Fond, cadre et case témoin en gris neutres, à
+#               teindre en jeu : blanc-or pour la Lumière, mauve pour l'Ombre.
+#   Ombre     : six seulement (ThemeOmbrePlaque, PlaqueClic, Onglet, OngletActif, Champ, Case) ; fond, cadre et case
+#               témoin du prêtre, teints de mauve (UI.skins.SHADOW).
+#   Paladin   : les neuf du Noël (ThemePaladinPlaque... ThemePaladinTemoin) ; cadre découpé 20 partout (équerres
+#               des angles), case témoin découpée 12 partout et débord 4 (UI.skins.PALADIN).
 import math, os, random
 from PIL import Image, ImageDraw
 
@@ -653,6 +660,317 @@ def temoin_chaman(nom):
     finir(image, nom, (l, h), bords=True)
 
 
+# Lumière et Ombre (thème du prêtre et de sa variante Ombre) : nacre sombre, plomb et verre de vitrail, or pâle.
+# Le fond, le cadre et la case témoin sont en gris neutres, teints en jeu (blanc-or pour la Lumière, mauve pour
+# l'Ombre) : l'Ombre les reprend et n'a à elle que ses plaques, ses onglets, son champ et sa case.
+PLOMB, VERRE = (22, 22, 24), (232, 232, 232)
+OR_PALE, OR_PALE_SOMBRE = (236, 210, 146, 255), (126, 100, 54, 255)
+ARGENT, ARGENT_SOMBRE = (200, 190, 226, 255), (78, 64, 104, 255)
+
+
+def nacre(l, h, haut, bas, eclat, graine, moire=7):
+    """Nacre sombre : dégradé et reflet du velours, plus des moires irisées en bandes obliques (rose, vert et bleu
+    à tour de rôle, très peu saturés). Quand la plaque s'étire en largeur, les bandes s'aplatissent : elles restent
+    des moires."""
+    image = velours(l, h, haut, bas, eclat)
+    pixels = image.load()
+    phase = random.Random(graine).uniform(0, 2 * math.pi)
+    for y in range(h):
+        onde = 0.9 * math.sin(2 * math.pi * 1.3 * y / h + phase)
+        for x in range(l):
+            m = 2 * math.pi * 1.7 * (x + 1.8 * y) / l + onde
+            r, g, b, a = pixels[x, y]
+            pixels[x, y] = (max(0, min(255, int(r + moire * math.sin(m)))), max(0, min(255, int(g + moire * math.sin(m + 2.09)))),
+                            max(0, min(255, int(b + moire * math.sin(m + 4.19)))), a)
+    return grain(image, 3, graine + 1)
+
+
+def plaque_nacre(nom, haut, bas, clair, sombre, nuit, graine, enfoncee=False):
+    """Bouton du prêtre (liseré or pâle) et de l'Ombre (liseré d'argent mauve) : nacre sombre, liseré fin d'un seul
+    pixel, sans rivet ; enfoncé : plus sombre, sans reflet, liseré inversé."""
+    l, h = 64 * LOUPE, 32 * LOUPE
+    image = nacre(l, h, haut, bas, 0.06 if enfoncee else 0.22, graine)
+    dessin = ImageDraw.Draw(image, 'RGBA')
+    if enfoncee:
+        clair, sombre = sombre, clair
+    cadre(dessin, (0, 0, l - 1, h - 1), [(LOUPE, nuit, nuit), (LOUPE, clair, sombre), (LOUPE, (0, 0, 0, 120), (255, 255, 255, 40))])
+    finir(arrondir(image, 3 * LOUPE), nom, (64, 32))
+
+
+def fond_pretre(nom):
+    """Fond du prêtre et de l'Ombre, posé en mosaïque et teint en jeu : filigrane de vitrail en losanges (plomb
+    sombre, reflet fin du côté de la lumière, en haut), verres d'un gris à peine différent l'un de l'autre, d'une
+    nuance irisée très faible, voilés d'un nuage lent. Losanges de 64 pixels, deux par tuile dans chaque sens :
+    aucun raccord. Vu à travers le voile de la fenêtre (environ 22 %) : un filigrane, à peine."""
+    c, p = 128, 64
+    hasard = random.Random(131)
+    verres = [[hasard.uniform(0.86, 1.0) for _ in range(2)] for _ in range(2)]
+    irise = ((1.0, 1.0, 1.0), (1.03, 0.98, 0.97), (0.97, 1.02, 0.99), (0.97, 0.99, 1.03))
+    nuances = [[hasard.choice(irise) for _ in range(2)] for _ in range(2)]
+    nuage = bruit(c, 4, 4, 132)
+    image = Image.new('RGBA', (c, c))
+    pixels = image.load()
+    demi = 0.9  # demi-largeur du plomb
+    for y in range(c):
+        for x in range(c):
+            u, v = x + y + 1.0, x - y + c  # centres des pixels ; v toujours positif
+            du, dv = u % p, v % p
+            # Distance (perpendiculaire) au plomb le plus proche de chaque famille, et côté éclairé (le haut)
+            eu, ev = min(du, p - du) / math.sqrt(2), min(dv, p - dv) / math.sqrt(2)
+            haut_u, haut_v = du > p / 2, dv < p / 2
+            i, j = int(u // p) % 2, int(v // p) % 2
+            f = verres[i][j] * (0.94 + 0.12 * nuage[y][x])
+            couleur = tuple(78 * f * k for k in nuances[i][j])
+            for e, haut in ((eu, haut_u), (ev, haut_v)):
+                plomb = max(0.0, min(1.0, demi + 0.5 - e))
+                reflet = max(0.0, min(1.0, demi + 1.5 - e)) - plomb if haut else 0.0
+                couleur = melange(couleur, (104, 104, 106), 0.3 * reflet)
+                couleur = melange(couleur, (40, 40, 42), 0.8 * plomb)
+            pixels[x, y] = tuple(int(v + 0.5) for v in couleur) + (255,)
+    grain(image, 2, 133)
+    image.save(os.path.join(ROOT, 'Media', nom + '.tga'))
+    print('Media/%s.tga : %d x %d' % (nom, c, c))
+
+
+def bande_verre(d, largeur=2.0):
+    """Verre d'un filet de vitrail, vu en coupe : plus clair au milieu, où la lumière le traverse."""
+    t = math.sin(math.pi * min(1.0, max(0.0, d / largeur)))
+    return melange((168, 168, 170), VERRE, t) + (255,)
+
+
+def rosace(image, cx, cy, graine, rayon=8.0):
+    """Petite rosace de vitrail sous une rune d'angle : cœur de verre sombre (la rune, de 12 pixels, s'y lit bien),
+    cercle de plomb, couronne de huit lobes de verre bombé séparés par des rayons de plomb, d'un gris à peine
+    différent l'un de l'autre, éclairés en haut à gauche."""
+    hasard = random.Random(graine)
+    lobes = [hasard.uniform(0.78, 0.92) for _ in range(8)]
+    pixels = image.load()
+    secteur = 2 * math.pi / 8
+    for Y in range(int((cy - rayon - 1) * LOUPE), int((cy + rayon + 1) * LOUPE)):
+        for X in range(int((cx - rayon - 1) * LOUPE), int((cx + rayon + 1) * LOUPE)):
+            if not (0 <= X < image.width and 0 <= Y < image.height):
+                continue
+            x, y = (X + 0.5) / LOUPE - cx, (Y + 0.5) / LOUPE - cy
+            r = math.hypot(x, y)
+            s = r / rayon
+            if s > 1:
+                continue
+            lumiere = -(x + y) / ((r or 1) * math.sqrt(2))
+            if s > 0.88 or 0.66 < s <= 0.74:
+                couleur = PLOMB
+            elif s > 0.74:
+                k = (math.atan2(y, x) + math.pi / 8) / secteur
+                f = k - math.floor(k)
+                if min(f, 1 - f) * secteur * r < 0.45:  # rayon de plomb, environ un pixel
+                    couleur = PLOMB
+                else:
+                    bombe = 0.86 + 0.14 * math.sin(math.pi * f) + 0.08 * lumiere
+                    couleur = tuple(min(255, int(c * lobes[int(math.floor(k)) % 8] * bombe)) for c in VERRE)
+            else:
+                couleur = melange((34, 34, 37), (64, 64, 70), max(0.0, 0.5 + 0.5 * lumiere) * min(1.0, s * 1.8))
+            pixels[X, Y] = couleur + (255,)
+
+
+def cadre_pretre(nom):
+    """Bordure de fenêtre du prêtre et de l'Ombre, teinte en jeu (découpe 16 partout) : filet fin de vitrail
+    (plomb, verre, plomb), lumière qui passe au dedans, ombre ; une petite rosace de vitrail dans chaque angle,
+    sous la rune d'angle (centre à 8 pixels des bords). Bords sobres, détails dans les angles seulement."""
+    l, h = 128, 64
+    couches = [(1.2, PLOMB + (255,)), (2, bande_verre), (1, PLOMB + (255,)), (1, VERRE + (70,)), (1, (0, 0, 0, 80))]
+    image = bordure(l, h, couches)
+    for i, (cx, cy) in enumerate(((8, 8), (l - 8, 8), (8, h - 8), (l - 8, h - 8))):
+        rosace(image, cx, cy, 150 + i)
+    finir(image, nom, (l, h), bords=True)
+
+
+def quadrilobe(image, cx, cy, rayon=2.0):
+    """Petit quadrilobe de vitrail (quatre lobes de verre cerclés de plomb, cœur de plomb), posé sur un angle."""
+    pixels = image.load()
+    centres = [(cx + rayon * dx, cy + rayon * dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+    grand = 2 * rayon + 1.2
+    for Y in range(int((cy - grand) * LOUPE), int((cy + grand) * LOUPE) + 1):
+        for X in range(int((cx - grand) * LOUPE), int((cx + grand) * LOUPE) + 1):
+            if not (0 <= X < image.width and 0 <= Y < image.height):
+                continue
+            x, y = (X + 0.5) / LOUPE, (Y + 0.5) / LOUPE
+            d = min(math.hypot(x - a, y - b) for a, b in centres) / rayon
+            if d > 1.38:
+                continue
+            if d > 1.0 or math.hypot(x - cx, y - cy) < 0.7:
+                pixels[X, Y] = PLOMB + (255,)
+            else:
+                lumiere = -((x - cx) + (y - cy)) / (2 * rayon)
+                pixels[X, Y] = tuple(min(255, int(c * (0.9 + 0.12 * lumiere))) for c in VERRE) + (255,)
+
+
+def temoin_pretre(nom):
+    """Cadre de la case témoin et du faux groupe du prêtre et de l'Ombre, teint en jeu (découpe 12 partout, débord
+    4) : halo doux qui s'éteint vers le dehors, filet de vitrail (plomb, verre, plomb) à cheval sur le bord de la
+    zone, ombre légère au dedans ; un petit quadrilobe de verre sur trois angles, le haut droit laissé à l'emblème
+    de la classe. Le halo et les quadrilobes montent au plus de 4 pixels au-dessus de la zone."""
+    l, h = 64, 32  # bords sans motif : la largeur ne sert à rien
+    couches = [(3, lambda d: VERRE + (int(110 * (d / 3) ** 2),)), (1, PLOMB + (255,)),
+               (1, lambda d: melange((176, 176, 178), VERRE, 0.6) + (255,)), (1, PLOMB + (255,)), (1, (0, 0, 0, 80))]
+    image = bordure(l, h, couches)
+    for cx, cy in ((4.8, 4.8), (4.8, h - 4.8), (l - 4.8, h - 4.8)):
+        quadrilobe(image, cx, cy)
+    finir(image, nom, (l, h), bords=True)
+
+
+# Lumière incarnée (thème du paladin) : or martelé, bronze sombre, fer et acier bleuté
+FER = (16, 17, 21)
+ACIER_CLAIR, ACIER_SOMBRE = (150, 172, 198, 255), (48, 58, 74, 255)
+OR_CHAUD, OR_CHAUD_SOMBRE = (240, 198, 104), (116, 80, 30)
+
+
+def martele(l, h, cellule, graine, relief, tuile=False, etire=1.0):
+    """Coups de marteau : facteur de lumière par pixel, autour de 1. Chaque coup est un creux (cellule de Voronoï) :
+    son flanc bas droit, tourné vers la lumière (en haut à gauche), est plus clair, l'autre plus sombre ; l'arête
+    entre deux coups accroche un peu la lumière. tuile : distances prises d'un bord à l'autre (mosaïque sans
+    raccord) ; etire : coups plus étroits en largeur (ceux d'une plaque s'élargissent quand elle s'étire)."""
+    hasard = random.Random(graine)
+    germes = [(hasard.uniform(0, l), hasard.uniform(0, h)) for _ in range(max(4, int(l * h / cellule ** 2)))]
+
+    def ecart(a, b, c):
+        d = a - b
+        if tuile:
+            d = (d + c / 2) % c - c / 2
+        return d
+    facteurs = []
+    for y in range(h):
+        ligne = []
+        for x in range(l):
+            proches = sorted((math.hypot(etire * ecart(x, gx, l), ecart(y, gy, h)), gx, gy) for gx, gy in germes)[:2]
+            (d1, gx, gy), (d2, _, _) = proches
+            rx, ry = etire * ecart(x, gx, l), ecart(y, gy, h)
+            s = d1 / max(0.001, (d1 + d2) / 2)  # 0 au fond du coup, 1 sur l'arête
+            f = 1 + relief * s * (rx + ry) / ((d1 or 1) * math.sqrt(2))
+            if d2 - d1 < 0.12 * cellule:
+                f += 0.4 * relief
+            ligne.append(f)
+        facteurs.append(ligne)
+    return facteurs
+
+
+def eclairer(image, facteurs):
+    pixels = image.load()
+    for y in range(image.height):
+        for x in range(image.width):
+            r, g, b, a = pixels[x, y]
+            f = facteurs[y][x]
+            pixels[x, y] = (max(0, min(255, int(r * f))), max(0, min(255, int(g * f))), max(0, min(255, int(b * f))), a)
+    return image
+
+
+def plaque_or(nom, haut, bas, enfoncee=False):
+    """Bouton du paladin : or martelé (coups fins, plus étroits en largeur), liseré d'acier bleuté sur un filet de
+    fer, sans rivet (les rivets dorés sont au grimoire de MMORPG) ; enfoncé : plus sombre, coups moins marqués,
+    liseré inversé."""
+    l, h = 64 * LOUPE, 32 * LOUPE
+    image = eclairer(degrade(l, h, haut, bas), martele(l, h, 7 * LOUPE, 161, 0.05 if enfoncee else 0.11, etire=1.5))
+    grain(image, 4, 162)
+    dessin = ImageDraw.Draw(image, 'RGBA')
+    clair, sombre = (ACIER_SOMBRE, ACIER_CLAIR) if enfoncee else (ACIER_CLAIR, ACIER_SOMBRE)
+    cadre(dessin, (0, 0, l - 1, h - 1), [(LOUPE, FER + (255,), FER + (255,)), (2 * LOUPE, clair, sombre),
+                                         (LOUPE, (0, 0, 0, 110), (255, 230, 160, 50))])
+    finir(arrondir(image, 2 * LOUPE), nom, (64, 32))
+
+
+def fond_paladin(nom):
+    """Fond du paladin, posé en mosaïque : bronze sombre martelé (coups ronds de tailles diverses, l'arête entre deux
+    coups accroche la lumière), patine lente. Distances prises d'un bord à l'autre : aucun raccord. Vu à travers le
+    voile de la fenêtre (environ 22 %)."""
+    c = 128
+    image = Image.new('RGBA', (c, c))
+    pixels = image.load()
+    patine = bruit(c, 4, 4, 172)
+    for y in range(c):
+        for x in range(c):
+            pixels[x, y] = melange((118, 86, 50), (92, 70, 48), patine[y][x]) + (255,)
+    eclairer(image, martele(c, c, 13, 171, 0.2, tuile=True))
+    for y in range(c):
+        for x in range(c):
+            pixels[x, y] = tuple(int(v * 0.6) for v in pixels[x, y][:3]) + (255,)
+    grain(image, 3, 173)
+    image.save(os.path.join(ROOT, 'Media', nom + '.tga'))
+    print('Media/%s.tga : %d x %d' % (nom, c, c))
+
+
+def bande_fer(d):
+    """Bord de fer forgé, vu en coupe : arête claire au dehors, creux sombre vers le dedans, reflet bleu acier."""
+    f = 1 + 0.3 * math.exp(-((d - 0.7) / 0.6) ** 2) - 0.25 * math.exp(-((d - 3.4) / 0.5) ** 2)
+    return tuple(max(0, min(255, int(c * f))) for c in melange((96, 108, 126), (44, 48, 56), d / 4)) + (255,)
+
+
+def piece(image, masque, couleur, clair, sombre, biseau=1.0):
+    """Pose une pièce de métal plate (dessinée en grand par son masque) : contour de fer d'un pixel, biseau clair en
+    haut à gauche, sombre en bas à droite."""
+    m, p = masque.load(), image.load()
+    b, l, h = int(biseau * LOUPE), image.width, image.height
+
+    def dedans(X, Y):
+        return 0 <= X < l and 0 <= Y < h and m[X, Y] > 0
+    for Y in range(h):
+        for X in range(l):
+            if not m[X, Y]:
+                continue
+            if not all(dedans(X + dx, Y + dy) for dx, dy in ((LOUPE, 0), (-LOUPE, 0), (0, LOUPE), (0, -LOUPE))):
+                p[X, Y] = FER + (255,)
+            elif not dedans(X - b, Y - b):
+                p[X, Y] = clair
+            elif not dedans(X + b, Y + b):
+                p[X, Y] = sombre
+            else:
+                p[X, Y] = couleur
+
+
+def cadre_paladin(nom):
+    """Bordure de fenêtre du paladin (découpe 20 partout) : fer forgé au reflet bleu acier, filet d'or au bord
+    intérieur, ombre ; dans chaque angle, une équerre de fer qui renforce le coin (bouts en pointe, un rivet
+    d'acier sur chaque bras) et une bosse de fer sombre sous la rune d'angle (centre à 8 pixels des bords), où l'or
+    de la rune se lit bien. Les équerres restent dans les 20 pixels de l'angle ; celle du haut gauche passe au-dessus
+    du logo (11 pixels du haut, 16 du bord)."""
+    l, h = 128, 64
+    couches = [(1, FER + (255,)), (4, bande_fer), (1, OR_CHAUD + (230,)), (1, (10, 9, 8, 200)), (1, (0, 0, 0, 80))]
+    image = bordure(l, h, couches)
+    masque = Image.new('L', image.size, 0)
+    dessin = ImageDraw.Draw(masque)
+
+    def equerre(coin):
+        bras, large = 18.5, 8.6  # le bout en pointe s'arrête à 19,8 pixels de l'angle
+        for forme in ([(0, 0), (bras, 0), (bras + 1.3, large / 2), (bras, large), (0, large)],
+                      [(0, 0), (large, 0), (large, bras), (large / 2, bras + 1.3), (0, bras)]):
+            dessin.polygon([tuple(v * LOUPE for v in coin(x, y)) for x, y in forme], fill=255)
+    coins = (lambda x, y: (x, y), lambda x, y: (l - x, y), lambda x, y: (x, h - y), lambda x, y: (l - x, h - y))
+    for coin in coins:
+        equerre(coin)
+    piece(image, masque, (82, 90, 104, 255), (170, 188, 210, 255), (22, 24, 30, 255))
+    for n, coin in enumerate(coins):
+        for k, (x, y) in enumerate(((15.6, 4.3), (4.3, 15.6))):
+            galet(image, *coin(x, y), 1.5, 1.5, (150, 168, 190), 180 + 2 * n + k, contour=FER, relief=0.4, bosses=0.0)
+        galet(image, *coin(8, 8), 6.4, 6.4, (62, 66, 76), 190 + n, contour=FER, relief=0.3, bosses=0.0)
+    finir(image, nom, (l, h), bords=True)
+
+
+def temoin_paladin(nom):
+    """Cadre de la case témoin et du faux groupe du paladin (découpe 12 partout, débord 4) : filet de fer et d'or à
+    cheval sur le bord de la zone ; trois angles sertis (losange d'or qui tient une pierre bleu acier), le haut
+    droit laissé à l'emblème de la classe. Les sertis montent au plus de 4 pixels au-dessus de la zone."""
+    l, h = 64, 32  # bords sans motif : la largeur ne sert à rien
+    couches = [(1, FER + (255,)), (1, OR_CHAUD + (255,)), (1, OR_CHAUD_SOMBRE + (255,)), (1, (0, 0, 0, 80))]
+    image = bordure(l, h, couches, d0=3)
+    masque = Image.new('L', image.size, 0)
+    dessin = ImageDraw.Draw(masque)
+    angles = ((5, 5), (5, h - 5), (l - 5, h - 5))
+    for cx, cy in angles:
+        r = 4.8
+        dessin.polygon([((cx + dx) * LOUPE, (cy + dy) * LOUPE) for dx, dy in ((0, -r), (r, 0), (0, r), (-r, 0))], fill=255)
+    piece(image, masque, OR_CHAUD + (255,), (255, 236, 170, 255), OR_CHAUD_SOMBRE + (255,), biseau=0.8)
+    for n, (cx, cy) in enumerate(angles):
+        galet(image, cx, cy, 2.4, 2.4, (92, 132, 186), 200 + n, contour=(20, 26, 40), relief=0.45, bosses=0.0)
+    finir(image, nom, (l, h), bords=True)
+
+
 def main():
     os.makedirs(os.path.join(ROOT, 'Media'), exist_ok=True)
     plaque_mmo('ThemeMMOPlaque', (88, 64, 38), (38, 26, 16))
@@ -694,6 +1012,33 @@ def main():
     fond_chaman('ThemeChamanFond')
     cadre_chaman('ThemeChamanCadre')
     temoin_chaman('ThemeChamanTemoin')
+    # Prêtre (Lumière et Ombre) : fond, cadre et case témoin teints en jeu, repris par l'Ombre
+    plaque_nacre('ThemePretrePlaque', (88, 86, 94), (38, 38, 44), OR_PALE, OR_PALE_SOMBRE, (12, 12, 14, 255), 141)
+    plaque_nacre('ThemePretrePlaqueClic', (32, 32, 37), (56, 55, 61), OR_PALE, OR_PALE_SOMBRE, (12, 12, 14, 255), 141, enfoncee=True)
+    onglet('ThemePretreOnglet', (58, 57, 62), (28, 28, 32), (150, 140, 112, 255), (52, 50, 46, 255))
+    onglet('ThemePretreOngletActif', (96, 94, 102), (44, 44, 50), OR_PALE, OR_PALE_SOMBRE, filet=(255, 240, 190, 255))
+    champ('ThemePretreChamp', (14, 14, 16), (0, 0, 0, 255), (52, 50, 46, 255), (150, 142, 120, 255))
+    case('ThemePretreCase', (12, 12, 14, 255), OR_PALE_SOMBRE, OR_PALE, (18, 18, 20, 255))
+    fond_pretre('ThemePretreFond')
+    cadre_pretre('ThemePretreCadre')
+    temoin_pretre('ThemePretreTemoin')
+    # Ombre : ses plaques, onglets, champ et case ; le reste est celui du prêtre, teint de mauve
+    plaque_nacre('ThemeOmbrePlaque', (70, 52, 96), (32, 22, 48), ARGENT, ARGENT_SOMBRE, (12, 8, 18, 255), 145)
+    plaque_nacre('ThemeOmbrePlaqueClic', (26, 18, 38), (46, 34, 64), ARGENT, ARGENT_SOMBRE, (12, 8, 18, 255), 145, enfoncee=True)
+    onglet('ThemeOmbreOnglet', (48, 36, 66), (24, 17, 34), (120, 100, 156, 255), (44, 34, 60, 255))
+    onglet('ThemeOmbreOngletActif', (84, 62, 116), (38, 27, 54), ARGENT, ARGENT_SOMBRE, filet=(214, 180, 255, 255))
+    champ('ThemeOmbreChamp', (14, 10, 20), (0, 0, 0, 255), (52, 40, 70, 255), (140, 120, 176, 255))
+    case('ThemeOmbreCase', (12, 8, 18, 255), ARGENT_SOMBRE, ARGENT, (18, 13, 26, 255))
+    # Paladin (Lumière incarnée)
+    plaque_or('ThemePaladinPlaque', (116, 86, 38), (58, 40, 16))
+    plaque_or('ThemePaladinPlaqueClic', (46, 32, 13), (82, 60, 26), enfoncee=True)
+    onglet('ThemePaladinOnglet', (70, 52, 30), (34, 24, 13), (110, 128, 150, 255), (44, 52, 64, 255))
+    onglet('ThemePaladinOngletActif', (124, 92, 42), (58, 42, 18), ACIER_CLAIR, ACIER_SOMBRE, filet=(255, 220, 130, 255))
+    champ('ThemePaladinChamp', (14, 12, 10), (0, 0, 0, 255), (46, 54, 66, 255), (124, 140, 162, 255))
+    case('ThemePaladinCase', FER + (255,), ACIER_SOMBRE, ACIER_CLAIR, (22, 17, 11, 255))
+    fond_paladin('ThemePaladinFond')
+    cadre_paladin('ThemePaladinCadre')
+    temoin_paladin('ThemePaladinTemoin')
 
 
 if __name__ == '__main__':
