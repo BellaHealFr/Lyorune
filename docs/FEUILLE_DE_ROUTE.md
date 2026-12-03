@@ -1528,7 +1528,8 @@ Moderne.
   latérale du druide, texte gravé des boutons du chaman (à essayer en jeu).
 - [x] Prêtre, Prêtre (Ombre), Paladin : leurs images (nacre et vitrail teints de blanc-or ou de mauve, or martelé
   et fer forgé), police des titres, reflet doré du bord droit de la barre latérale du paladin (à essayer en jeu).
-- [ ] Visite, guides, description, publication.
+- [x] Visite (carte « La fenêtre d'options »), guides, description (.toc, README, fonctionnalités, site, plateformes).
+- [ ] Relecture, essai en jeu, feu vert, publication.
 
 ## Fin d'une étape
 1. Tests hors jeu : `python tests/run.py .`, avec une étape de test pour chaque fonction nouvelle.
