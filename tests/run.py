@@ -3959,7 +3959,7 @@ step("refonte 1.26.0, lot 1 : briques de la fenetre a chapitres", function()
       w.side:SetActive(false)
       assert(not w.side.border:IsShown() and w.side.label._color[1] == UI.dim[1], look .. " : chapitre ferme")
       assert(not Marked("bar") and not Marked("sheen"), look .. " : marque d'un chapitre ferme")
-      assert(w.side.label._font == (kit == "MMO" and UI.skin.headFont or STANDARD_TEXT_FONT), look .. " : police du chapitre")
+      assert(w.side.label._font == (kit == "MMO" and UI.skin.sideFont ~= "STANDARD" and UI.skin.headFont or STANDARD_TEXT_FONT), look .. " : police du chapitre")
     end
   end
   Z.db.windowTheme, Z.db.highContrast = "MODERN", false Z:Refresh()
@@ -15827,6 +15827,89 @@ step("etape 48, lot C2 : matiere des runes, marque du chapitre ouvert et embleme
   assert(ok, err)
 end)
 
+step("etape 48, lot C3b : themes du druide et du chaman, images, polices, degrade et texte grave", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast }
+  -- Les neuf images de chacun, avec les découpes et le débord notés en tête de outils/habillage.py, et sa police
+  local want = { DRUID = { "Druide", 16, 20, 4, "Fonts\\FRIZQT__.TTF", 14 }, SHAMAN = { "Chaman", 20, 8, 3, "Fonts\\SKURRI_CYR.TTF", 15 } }
+  for name, w in pairs(want) do
+    local skin, path = UI.skins[name], "Interface\\AddOns\\Lyorune\\Media\\Theme" .. w[1]
+    local tex = skin.tex
+    assert(tex ~= UI.skins.MMO.tex and tex.plate == path .. "Plaque" and tex.plateDown == path .. "PlaqueClic" and tex.tab == path .. "Onglet"
+      and tex.tabActive == path .. "OngletActif" and tex.field == path .. "Champ" and tex.box == path .. "Case", name .. " : images des boutons")
+    assert(tex.backdrop.bgFile == path .. "Fond" and tex.backdrop.tile and not tex.backdrop.edgeFile, name .. " : fond en mosaique")
+    assert(tex.frame.file == path .. "Cadre" and table.concat(tex.frame.margins, ",") == table.concat({ w[2], w[2], w[2], w[2] }, ","), name .. " : cadre")
+    local spec = tex.witness
+    assert(spec.file == path .. "Temoin" and table.concat(spec.margins, ",") == table.concat({ w[3], w[3], w[3], w[3] }, ",")
+      and table.concat(spec.outset, ",") == table.concat({ w[4], w[4], w[4], w[4] }, ","), name .. " : case temoin")
+    assert(skin.headFont == w[5] and skin.headSize == w[6], name .. " : police des titres")
+  end
+  -- Seul le druide descend vers un vert plus profond, seul le chaman grave le texte de ses boutons et garde la police
+  -- du jeu aux noms des chapitres (Skurri, large, les couperait)
+  for _, name in ipairs(Themes()) do
+    local skin = UI.skins[name]
+    assert((skin.sideFade ~= nil) == (name == "DRUID") and (skin.btextStyle ~= nil) == (name == "SHAMAN") and (skin.sideFont ~= nil) == (name == "SHAMAN"), name .. " : details du druide ou du chaman ailleurs")
+  end
+  local fade = UI.skins.DRUID.sideFade
+  assert(#fade == 4 and fade[4] > 0 and fade[4] <= 0.7 and fade[2] > fade[1] and fade[2] > fade[3], "druide : degrade vert, jamais opaque")
+
+  local ok, err = pcall(function()
+    Z.db.windowTheme, Z.db.highContrast = "MODERN", false
+    Z:Refresh()
+    Z:ToggleOptions("Général et aide")
+    local w = Z:OptionsWindow()
+    local side, stage, chapter = w.side, w.witness.stage, Z:OptionsTabs()[1].button
+    local heading, button = UI.Heading(w), UI.Button(w, "essai", 80, 22)
+    local value = "a"
+    local seg = UI.Segmented(w, "essai", { { "a", "A" }, { "b", "B" } }, function() return value end, function(v) value = v end)
+    assert(not (side.fade and side.fade:IsShown()), "Moderne : degrade montre")
+    local layer
+    local function Check(theme)
+      Z.db.windowTheme = theme Z:Refresh()
+      seg:Update()
+      local skin, flat = UI.skin, Z.db.highContrast
+      local tex = not flat and skin.tex or {}
+      -- Fond, cadre et case témoin dessinés du thème (rien en contraste élevé)
+      assert(w._backdrop == ((skin.kit == "MMO" or skin.kit == "CLASSIC") and tex.backdrop or nil), theme .. " : fond de la fenetre")
+      local frame, witness = w.layers and w.layers.frame, stage.layers and stage.layers.witness
+      assert((frame and frame:IsShown() or false) == (tex.frame ~= nil) and (not tex.frame or frame._tex == tex.frame.file), theme .. " : cadre")
+      assert((witness and witness:IsShown() or false) == (tex.witness ~= nil), theme .. " : cadre de la case temoin")
+      if tex.witness then
+        local o, p = tex.witness.outset, witness._points
+        assert(witness._tex == tex.witness.file and p.TOPLEFT[2] == -o[1] and p.TOPLEFT[3] == o[2] and p.BOTTOMRIGHT[2] == o[3] and p.BOTTOMRIGHT[3] == -o[4], theme .. " : debord de la case temoin")
+      end
+      -- Polices : titres de rubrique du thème, noms des chapitres en police des titres sauf sideFont
+      local headFile = (skin.headFont == "STANDARD" or flat) and STANDARD_TEXT_FONT or skin.headFont
+      assert(heading._font == headFile and heading._size == skin.headSize, theme .. " : police des titres")
+      local mmo = not flat and skin.kit == "MMO" and skin.sideFont ~= "STANDARD"
+      assert(chapter.label._font == (mmo and skin.headFont or STANDARD_TEXT_FONT) and chapter.label._size == (mmo and 14 or 13), theme .. " : police des chapitres")
+      -- Dégradé de la barre latérale : par-dessus son fond, la couleur en bas, transparent en haut ; créé une fois
+      local f = not flat and skin.sideFade
+      layer = layer or side.fade
+      assert(side.fade == layer and (side.fade and side.fade:IsShown() or false) == (f and true or false), theme .. " : degrade de la barre laterale")
+      if f then
+        local g = side.fade._gradient
+        assert(g[1] == "VERTICAL" and g[2].g == f[2] and g[2].a == f[4] and g[3].g == f[2] and g[3].a == 0, theme .. " : sens du degrade")
+        assert(side.fade._layer == "BACKGROUND" and side.fade._sublevel == 1 and side.bg._color[2] == UI.side[2], theme .. " : fond de la barre repeint")
+      end
+      -- Texte gravé : l'ombre passe au-dessus du texte des boutons habillés ; ombre portée ailleurs et sans plaque
+      local engraved = not flat and skin.btextStyle == "GRAVURE"
+      local function Shadow(label) return label._shadow[1] .. "," .. label._shadow[2] end
+      assert(Shadow(button.label) == (engraved and "-1,1" or "1,-1"), theme .. " : texte du bouton")
+      assert(Shadow(seg.segments[1].label) == (engraved and "-1,1" or "1,-1") and Shadow(seg.segments[2].label) == "1,-1", theme .. " : texte des choix")
+    end
+    for _, theme in ipairs(Themes()) do Check(theme) end
+    assert(layer, "druide : aucun degrade")
+    for _, theme in ipairs(Themes()) do Check(theme) end -- second tour : aucun calque nouveau
+    Z.db.highContrast = true
+    Check("DRUID") Check("SHAMAN")
+    assert(not side.fade:IsShown() and button.label._shadow[1] == 1, "contraste eleve : ni degrade ni texte grave")
+  end)
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
@@ -16135,6 +16218,11 @@ for f in files:
     for nom in re.findall(r'MEDIA \.\. "(\w+)"', texte) + re.findall(r'Lyorune\\\\Media\\\\(\w+)', texte) + re.findall(r'"(Magie[A-Z]\w*)"', texte):
         if nom not in images:
             revue.append('image absente de Media : %s (%s)' % (nom, f))
+    # Étape 48 : les neuf images d'un thème habillé, nommées par Dressed("Druide", ...) dans UI.lua
+    for nom in re.findall(r'Dressed\("(\w+)"', texte):
+        for part in ('Plaque', 'PlaqueClic', 'Onglet', 'OngletActif', 'Champ', 'Case', 'Fond', 'Cadre', 'Temoin'):
+            if 'Theme' + nom + part not in images:
+                revue.append('image absente de Media : Theme%s%s (%s)' % (nom, part, f))
 # Lot 6c septies e (constat L1) : UI.Window ne traduit pas son titre, il lui arrive déjà traduit (L[...])
 for f in files:
     for n, ligne in enumerate(sans_commentaires(read(os.path.join(addon, f))).split('\n'), 1):

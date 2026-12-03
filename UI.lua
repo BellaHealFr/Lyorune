@@ -90,6 +90,9 @@ end
 --   sideMark  : marque du chapitre ouvert, à la place de sa bordure : { role, bar = pixels du trait à gauche,
 --               glow = opacité de la lueur qui part de la gauche } (l'un, l'autre ou les deux)
 --   class     : classe du thème (nom interne : DRUID...), dont l'emblème s'allume sur la case témoin
+--   sideFont  : "STANDARD", les noms des chapitres gardent la police du jeu (sinon : celle des titres, en MMORPG)
+--   sideFade  : { r, g, b, a }, la barre latérale descend vers cette couleur (dégradé vertical par-dessus son fond)
+--   btextStyle : "GRAVURE", le texte des boutons paraît creusé (son ombre passe au-dessus)
 local MEDIA = "Interface\\AddOns\\Lyorune\\Media\\"
 -- Textures du jeu lui-même (présentes sur Forever) pour les thèmes Classique et MMORPG
 local GAME = {
@@ -165,20 +168,36 @@ UI.skins = {
 		},
 	},
 }
--- Thèmes de classe (étape 48), de la famille MMORPG : pour l'instant ses images et sa police des titres, chacun
--- avec ses couleurs (accent 7:1 sur les gris du contraste élevé, qui le garde), la matière de ses runes, la marque
--- du chapitre ouvert et l'emblème de sa classe. « Ma classe » : Z.classSkin (Data.lua).
+-- Thèmes de classe (étape 48), de la famille MMORPG, chacun avec ses couleurs (accent 7:1 sur les gris du contraste
+-- élevé, qui le garde), la matière de ses runes, la marque du chapitre ouvert et l'emblème de sa classe. Un thème
+-- sans images ni police à lui prend celles de MMORPG. « Ma classe » : Z.classSkin (Data.lua).
 local function ClassSkin(class, skin)
 	skin.class, skin.edge, skin.bgAlpha, skin.sideAlpha, skin.kit = class, { 1, 1, 1 }, 0.78, 0.5, "MMO"
-	skin.headFont, skin.headSize, skin.sparks, skin.tex = "Fonts\\MORPHEUS.TTF", 15, true, UI.skins.MMO.tex
+	skin.headFont, skin.headSize = skin.headFont or "Fonts\\MORPHEUS.TTF", skin.headSize or 15
+	skin.sparks, skin.tex = true, skin.tex or UI.skins.MMO.tex
 	return skin
 end
-UI.skins.DRUID = ClassSkin("DRUID", { -- Songe d'émeraude : vert mousse, bois sombre
+-- Les neuf images d'un thème habillé (outils/habillage.py), avec les découpes et le débord qu'il y note. Le test
+-- « image absente de Media » lit le nom passé ici : il reste écrit en clair à l'appel.
+local function Dressed(name, frame, witness, outset)
+	local path = ("%sTheme%s"):format(MEDIA, name)
+	return {
+		plate = path .. "Plaque", plateDown = path .. "PlaqueClic", tab = path .. "Onglet", tabActive = path .. "OngletActif",
+		field = path .. "Champ", box = path .. "Case",
+		backdrop = { bgFile = path .. "Fond", tile = true, tileSize = 128 },
+		frame = { file = path .. "Cadre", margins = { frame, frame, frame, frame } },
+		witness = { file = path .. "Temoin", margins = { witness, witness, witness, witness }, outset = { outset, outset, outset, outset } },
+	}
+end
+UI.skins.DRUID = ClassSkin("DRUID", { -- Songe d'émeraude : écorce, mousse et pousses, sans éclat
 	accent = { 0.58, 0.86, 0.46 }, gold = { 0.88, 0.74, 0.45 },
 	bg = { 0.08, 0.09, 0.06 }, side = { 0.11, 0.13, 0.08 }, panel = { 0.15, 0.17, 0.11 }, line = { 0.33, 0.40, 0.24 },
 	text = { 0.92, 0.93, 0.86 }, dim = { 0.70, 0.74, 0.62 }, btext = { 0.95, 0.90, 0.74 },
 	runeBase = { 0.54, 0.74, 0.44 }, runeGlow = { 0.72, 1.00, 0.56 },
 	runeStyle = "GRAVURE", sideMark = { role = "accent", glow = 0.18 }, -- lueur verte douce, sans trait
+	headFont = "Fonts\\FRIZQT__.TTF", headSize = 14, -- sobre, jamais « médiéval lourd »
+	sideFade = { 0.03, 0.10, 0.04, 0.6 }, -- la barre latérale descend vers un vert plus profond
+	tex = Dressed("Druide", 16, 20, 4), -- ronces de la case témoin : découpe 20 (les épines ne tiennent pas dans 16)
 })
 UI.skins.PRIEST = ClassSkin("PRIEST", { -- Lumière : ivoire et or pâle
 	accent = { 0.96, 0.88, 0.62 }, gold = { 1.00, 0.86, 0.50 },
@@ -201,12 +220,16 @@ UI.skins.PALADIN = ClassSkin("PALADIN", { -- Lumière incarnée : or chaud, acie
 	runeBase = { 1.00, 0.80, 0.34 }, runeGlow = { 1.00, 0.93, 0.62 },
 	runeStyle = "RELIEF", sideMark = { role = "gold", bar = 3, glow = 0.14 }, -- lame de lumière : trait or plein
 })
-UI.skins.SHAMAN = ClassSkin("SHAMAN", { -- Les Quatre Éléments : terre, pierre et ciel d'orage
+UI.skins.SHAMAN = ClassSkin("SHAMAN", { -- Les Quatre Éléments : bois, pierre brute et l'eau de la Restauration
 	accent = { 0.50, 0.80, 1.00 }, gold = { 0.90, 0.76, 0.46 },
 	bg = { 0.09, 0.09, 0.10 }, side = { 0.13, 0.11, 0.09 }, panel = { 0.17, 0.15, 0.13 }, line = { 0.38, 0.34, 0.28 },
 	text = { 0.93, 0.92, 0.88 }, dim = { 0.72, 0.70, 0.64 }, btext = { 0.94, 0.92, 0.86 },
 	runeBase = { 0.82, 0.68, 0.48 }, runeGlow = { 0.48, 0.82, 1.00 },
 	runeStyle = "GRAVURE", sideMark = { role = "accent", bar = 2 }, -- trait bleu eau
+	headFont = "Fonts\\SKURRI_CYR.TTF", headSize = 15, -- rugueuse, aux titres de rubrique seulement :
+	sideFont = "STANDARD", -- les noms des chapitres gardent la police du jeu (Skurri, large, les couperait)
+	btextStyle = "GRAVURE", -- texte des boutons creusé dans la pierre
+	tex = Dressed("Chaman", 20, 8, 3), -- cadre : découpe 20 (dans 16, la grande pierre cachait les petites)
 })
 -- Contraste élevé : appliqué par-dessus le thème choisi (cadre plat, fond opaque gris très foncé, texte blanc
 -- cassé, bordure blanche). Le blanc pur sur noir pur « bave » à la lecture : ni l'un ni l'autre ici.
@@ -952,6 +975,14 @@ local function ShowLayer(owner, key)
 	for name, t in pairs(owner.layers or {}) do t:SetShown(name == key) end
 end
 
+-- Texte d'un bouton habillé d'une image : creusé si le thème le veut (btextStyle, l'ombre passe au-dessus du
+-- texte, comme la gravure des runes), sinon l'ombre portée de tous les textes (UI.Text)
+local function Engrave(b, textured)
+	if not b.label then return end
+	local engraved = textured and UI.skin.btextStyle == "GRAVURE"
+	b.label:SetShadowOffset(engraved and -1 or 1, engraved and 1 or -1)
+end
+
 -- Bouton. Moderne : plat, bordure fine. Classique : bouton rouge du jeu, son reflet et son état enfoncé.
 -- MMORPG : plaque de bronze au biseau doré (image), qui s'enfonce au clic.
 -- Un onglet (b.isTab) prend l'image d'onglet du thème, plus claire quand il est actif (UI.SetTab).
@@ -994,6 +1025,7 @@ function UI.styles.button(b, kit)
 	b.border:SetShown(not textured)
 	if b.gameLight then b.gameLight:SetShown(b.gameLook) end
 	if b.glow then b.glow:SetAlpha(0) end
+	Engrave(b, textured)
 end
 
 -- Onglet actif ou non : change d'image dans les thèmes Classique et MMORPG
@@ -1155,6 +1187,7 @@ function UI.styles.segment(b, kit)
 	if not b.selected then
 		b.restKey = nil -- pas de plaque enfoncée au clic
 		ShowLayer(b, nil)
+		Engrave(b, false) -- sans plaque, rien où graver
 	end
 	b.gameLook = b.selected and kit == "CLASSIC"
 	if b.gameLight then b.gameLight:SetShown(b.gameLook) end
@@ -1200,7 +1233,8 @@ local function SideMark(b, mark)
 end
 
 -- Bouton de chapitre de la barre latérale. Ouvert : fond léger et bordure, nom en clair (doré en Classique et
--- MMORPG), rune dorée. Fermé : nom et rune discrets. Police des titres en MMORPG. Un thème peut remplacer la bordure
+-- MMORPG), rune dorée. Fermé : nom et rune discrets. Police des titres en MMORPG, sauf si le thème garde celle du
+-- jeu aux noms des chapitres (sideFont). Un thème peut remplacer la bordure
 -- du chapitre ouvert par sa marque (sideMark) et donner une matière aux runes (runeStyle) ; ni l'une ni l'autre en
 -- contraste élevé.
 function UI.styles.side(b, kit)
@@ -1214,11 +1248,28 @@ function UI.styles.side(b, kit)
 	UI.Paint(b.label, active and ((kit == "CLASSIC" or kit == "MMO") and "gold" or "text") or "dim")
 	UI.Paint(b.rune, active and "gold" or "dim", active and 1 or 0.7)
 	UI.RuneMatter(b.rune, "ARTWORK", active and 1 or 0.4)
-	local mmo = kit == "MMO"
+	local mmo = kit == "MMO" and UI.skin.sideFont ~= "STANDARD"
 	if b.label:SetFont(mmo and UI.skin.headFont or STANDARD_TEXT_FONT, mmo and 14 or 13, "") == false then
 		b.label:SetFont(STANDARD_TEXT_FONT, 13, "")
 	end
 	if b.Light then b:Light() end
+end
+
+-- Barre latérale (élément avec .bg, le fond peint) : un thème peut la faire descendre vers une couleur plus profonde
+-- (sideFade), par un calque à part posé sur le fond, qui garde sa couleur. Créé au premier thème qui en a un ; rien
+-- en contraste élevé.
+function UI.styles.sidebar(f, kit)
+	local fade = kit ~= "FLAT" and UI.skin.sideFade
+	if fade and not f.fade then
+		f.fade = f:CreateTexture(nil, "BACKGROUND", nil, 1)
+		f.fade:SetTexture(WHITE)
+		f.fade:SetAllPoints(f.bg)
+	end
+	if not f.fade then return end
+	f.fade:SetShown(fade and true or false)
+	if fade then -- dégradé vertical : la couleur en bas, transparent en haut
+		f.fade:SetGradient("VERTICAL", CreateColor(fade[1], fade[2], fade[3], fade[4]), CreateColor(fade[1], fade[2], fade[3], 0))
+	end
 end
 
 ----------------------------------------------------------------------------------------------------
