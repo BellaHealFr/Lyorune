@@ -268,7 +268,7 @@ local steps = {
 		text = "Tout se règle ici et s'enregistre tout seul. Rien n'est obligatoire : chaque élément a son interrupteur.\n\n"
 			.. "À gauche, un |cff33dd88chapitre|r par sujet ; sa pastille d'or compte vos réglages changés. "
 			.. "Dessous, « Enregistrer mes réglages » les garde sous un nom.\n\n"
-			.. "Son habillage se choisit dans Général et aide : Moderne, Classique, MMORPG ou Noël.",
+			.. "Son habillage se choisit dans Général et aide : Moderne, Classique, MMORPG, Noël ou celui de votre classe.",
 		window = "Accueil",
 		target = function() return Z:OptionsWindow().side end,
 	},

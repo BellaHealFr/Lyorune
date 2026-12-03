@@ -19,7 +19,7 @@ Main features:
 - Five themes, high contrast, four frame shapes, every element placed and resized per character, sorting by group or role, separate tank and pet frames, pinned players.
 - Profiles per group size, battleground and specialization, applied automatically; partial copy; sharing by code or in game; four ready-made profiles.
 - Test mode with a fake group of 5 to 40 players; built-in one-minute tutorial.
-- Options window in thirteen chapters, sorted by what the player looks at: a preview cell shows every setting live, a golden rune marks changed settings (one click resets them), and a search finds any setting; four window looks: Modern, Classic, MMORPG, Christmas.
+- Options window in thirteen chapters, sorted by what the player looks at: a preview cell shows every setting live, a golden rune marks changed settings (one click resets them), and a search finds any setting; nine window looks: Modern, Classic, MMORPG, Christmas, and those of the four healing classes (druid, priest in Light or Shadow, paladin, shaman), with a "My class" choice.
 - Friends of Lyorune: healer's notebook with today's summary, healers' channel in French and in English.
 
 Keywords: World of Warcraft, World of Warcraft: Forever, WoW Forever, WoW addon, MMORPG, healing frames, raid frames, party frames, click casting, healer addon, dungeon, raid, PvP, battleground, arena.
