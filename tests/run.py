@@ -1414,7 +1414,7 @@ step("partage, profils prets a l'emploi, reinitialisation", function()
   assert(not Z:Import("bonjour"))
   assert(not Z:Import("Lyorune2;width=sabc;theme=sFAUX;inconnu=n5;c.PRIEST.zz=sX;roleOrder=sTANK;l.pos=sX"))
   ok = Z:Import("Lyorune1;width=n9999;height=n-5;pos=sHACK;tutorialDone=bfalse;language=senUS")
-  assert(ok and Z.db.width == 180 and Z.db.height == 24 and Z.db.pos == nil and Z.char.pos == pos and Z.db.tutorialDone == true and Z.db.language == "AUTO")
+  assert(ok and Z.db.width == Z.limits.width[2] and Z.db.height == 24 and Z.db.pos == nil and Z.char.pos == pos and Z.db.tutorialDone == true and Z.db.language == "AUTO")
   -- C62 : un profil prêt à l'emploi met la forme choisie à l'échelle, sans toucher au texte de vie, aux soins ni au rangement
   Z.db.shape, Z.db.width, Z.db.height, Z.db.text, Z.db.hotStyle, Z.db.layout = "TILE", 90, 40, "PERCENT", "BARS", "ROLE"
   assert(Z:ApplyPreset("COMPACT") and Z.db.width == 78 and Z.db.height == 38 and Z.db.fontSize == 10 and Z.db.clicks.PRIEST["ctrl-1"])
@@ -1441,7 +1441,9 @@ step("profils prets a l'emploi : chaque forme garde sa disposition", function()
       assert(Z:ApplyPreset(preset[1]))
       local tag = id .. " " .. preset[1]
       local ratio = (Z.db.width / Z.db.height) / (shape.width / shape.height)
-      assert(ratio > 0.94 and ratio < 1.06, tag .. " : proportions")
+      -- (Barre et Bandeau plus petits qu'à l'origine : en largeur seulement, comme en grand raid)
+      local widthOnly = preset[3].scale < 1 and shape.shrink == "WIDTH"
+      assert(widthOnly and Z.db.height == shape.height or ratio > 0.94 and ratio < 1.06, tag .. " : proportions")
       local rows = Z.AuraRows(Z.db.width, Z.db.height)
       assert(rows.hots.size >= 6 and rows.debuffs.size >= 6, tag .. " : icones " .. rows.hots.size .. "/" .. rows.debuffs.size)
       assert(rows.homes.name.w >= 24, tag .. " : nom " .. rows.homes.name.w)
@@ -1454,6 +1456,30 @@ step("profils prets a l'emploi : chaque forme garde sa disposition", function()
     Z.db.text = "NONE"
     assert(Z.AuraRows().homes.name.w > before + 20, id .. " : nom pas allonge sans texte de vie")
   end
+  -- Bandeau : la largeur permise (240) laisse « Grand et lisible » plus grand que « Donjon »
+  local dungeon, large = Z.PresetValues("DUNGEON", "BANNER"), Z.PresetValues("LARGE", "BANNER")
+  assert(large.width > dungeon.width and large.height > dungeon.height, "bandeau : grand et lisible = donjon")
+  -- Réduction en grand raid : selon la forme, jamais sous les minimums, icônes et nom lisibles à 40 joueurs
+  local members = MEMBERS
+  Z.db.autoShrink, MEMBERS = true, 40
+  local expected = { BAR = { 105, 30 }, TILE = { 73, 36 }, SQUARE = { 54, 54 }, BANNER = { 145, 24 } }
+  for id, size in pairs(expected) do
+    Z:ApplyShape(id)
+    Z.db.autoShrink = true
+    local W, H = Z.CellSize()
+    assert(W == size[1] and H == size[2], id .. " reduit : " .. W .. "x" .. H)
+    local rows = Z.AuraRows()
+    assert(rows.hots.size >= 6 and rows.debuffs.size >= 6 and rows.homes.name.w >= 24, id .. " reduit : illisible")
+  end
+  Z.db.autoShrink, MEMBERS = false, 8
+  assert(select(1, Z.CellSize()) == Z.db.width, "petit groupe : pas de reduction")
+  MEMBERS = members
+  -- Vignettes : une autre forme empruntée le temps du dessin, les réglages rendus, même après une erreur
+  Z:ApplyShape("TILE")
+  local seen
+  Z.WithShape("BANNER", function() seen = { Z.db.shape, Z.CellSize() } end)
+  assert(seen[1] == "BANNER" and seen[2] == 170 and seen[3] == 24 and Z.db.shape == "TILE" and Z.db.width == 86, "forme empruntee")
+  assert(not pcall(Z.WithShape, "BAR", function() error("x") end) and Z.db.shape == "TILE" and Z.db.height == 42, "forme rendue apres erreur")
   for key, value in pairs(saved) do Z.db[key] = value end
   Z.shapeUndo, Z.presetUndo = nil, nil
   Z:Refresh()
@@ -2495,7 +2521,7 @@ step("etape 8 : profils automatiques, cible et focalisation", function()
   Z.db.profiles.Raid.shape, Z.db.profiles.Raid.width, Z.db.profiles.Raid.inconnu = "NOPE", 999, true
   Z.db.shape = "BAR"
   Z:LoadProfile("Raid")
-  assert(Z.db.shape == "BAR" and Z.db.width == 180 and Z.db.inconnu == nil, "valeurs controlees")
+  assert(Z.db.shape == "BAR" and Z.db.width == Z.limits.width[2] and Z.db.inconnu == nil, "valeurs controlees")
   assert(not Z:LoadProfile("Absent"))
   -- 20 profils au plus
   for i = 1, 18 do assert(Z:SaveProfile("P" .. i)) end
@@ -2514,7 +2540,7 @@ step("etape 8 : profils automatiques, cible et focalisation", function()
   Z.db.autoProfile = true
   RAID = false FireEvent("GROUP_ROSTER_UPDATE")
   RAID = true FireEvent("GROUP_ROSTER_UPDATE")
-  assert(Z.db.activeProfile == "Raid" and Z.db.width == 180, "raid de 20 : profil Raid")
+  assert(Z.db.activeProfile == "Raid" and Z.db.width == Z.limits.width[2], "raid de 20 : profil Raid")
   MEMBERS = 8 FireEvent("GROUP_ROSTER_UPDATE")
   assert(Z.db.activeProfile == "Raid", "aucun choix pour 10 : on garde")
   -- en combat : le changement attend la fin du combat
@@ -3501,11 +3527,11 @@ step("revue 1.23.1 : le mode test a 40 montre des cases reduites comme un vrai r
   local width, shrink = Z.db.width, Z.db.autoShrink
   Z.db.width, Z.db.autoShrink = 100, true
   Z:TogglePreview(40)
-  assert(Z.previewActive and Z.CellSize() == 70, "40 faux joueurs : 70 % et non " .. tostring(Z.CellSize()))
-  Z:TogglePreview(25) assert(Z.CellSize() == 85, "25 faux joueurs : 85 %")
+  assert(Z.previewActive and Z.CellSize() == 85, "40 faux joueurs : 85 % (C62) et non " .. tostring(Z.CellSize()))
+  Z:TogglePreview(25) assert(Z.CellSize() == 92, "25 faux joueurs : 92 % (C62)")
   Z:TogglePreview(5) assert(Z.CellSize() == 100, "5 faux joueurs : taille normale")
   Z:TogglePreview()
-  assert(not Z.previewActive and Z.CellSize() == (GetNumGroupMembers() > 10 and 85 or 100), "hors mode test : le vrai groupe")
+  assert(not Z.previewActive and Z.CellSize() == (GetNumGroupMembers() > 10 and 92 or 100), "hors mode test : le vrai groupe")
   Z.db.width, Z.db.autoShrink = width, shrink
   Z:Refresh()
 end)
@@ -15031,7 +15057,7 @@ step("audit lot 12 : import des seuils de mana, rangees d'icones calculees une f
     Z:Import("Lyorune2;gridSize=n7.4;width=n91")
     assert(db.gridSize == 7 and db.width % 2 == 0, "valeurs hors du pas : " .. db.gridSize .. " " .. db.width)
     Z:Import("Lyorune2;width=n999;height=n-5;buffRenew=n7")
-    assert(db.width == 180 and db.height == 24 and db.buffRenew == 0, "bornes puis pas : " .. db.width .. " " .. db.height .. " " .. db.buffRenew)
+    assert(db.width == Z.limits.width[2] and db.height == 24 and db.buffRenew == 0, "bornes puis pas : " .. db.width .. " " .. db.height .. " " .. db.buffRenew)
   end)
   Z.AuraRows = rows
   Z.StyleAuraBoxes = boxes

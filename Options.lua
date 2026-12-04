@@ -323,48 +323,14 @@ end
 local THUMB_W, THUMB_H = 150, 62
 local thumbs = {}
 
--- Une fausse case à la taille réelle de la forme, réduite pour tenir dans la vignette
+-- La vraie case de la forme, à sa taille d'origine (Z.WithShape, Themes.lua) : même dessin que la case témoin
+-- (Z.DrawFakeCell), avec la disposition d'origine de la forme, vos placements, vos indicateurs, votre thème et
+-- vos couleurs ; réduite pour tenir dans la vignette
 local function DrawThumb(thumb)
-	local shape, db, theme = Z.shapes[thumb.id], Z.db, Z:Theme()
-	local rounded = db.corners == "ROUND"
-	local inset = UI.Inset(theme.borderSize, rounded)
+	local shape, db = Z.shapes[thumb.id], Z.db
 	local cell = thumb.cell
-	cell:SetSize(shape.width, shape.height)
 	cell:SetScale(math.min(1, (THUMB_W - 20) / shape.width, (THUMB_H - 22) / shape.height))
-	cell.bg:SetVertexColor(unpack(theme.bg))
-	cell.bgRound:SetVertexColor(unpack(theme.bg))
-	cell.bg:SetShown(not rounded)
-	cell.bgRound:SetShown(rounded)
-	cell.border:SetThickness(theme.borderSize)
-	cell.border:SetColor(theme.border[1], theme.border[2], theme.border[3], 1)
-	cell.border:SetRounded(rounded)
-
-	local mana = db.manaBars ~= "OFF"
-	cell.hp:ClearAllPoints()
-	cell.hp:SetPoint("TOPLEFT", inset, -inset)
-	cell.hp:SetPoint("BOTTOMRIGHT", -inset, inset + (mana and shape.powerHeight + 1 or 0))
-	cell.hp:SetStatusBarTexture(UI.BarTexture())
-	cell.hp:SetStatusBarColor(Z.ClassColor(Z.class))
-	cell.power:SetStatusBarTexture(UI.BarTexture())
-	cell.power:SetStatusBarColor(unpack(Z.manaColors[db.manaColor] or Z.manaColors.BLUE))
-	cell.power:SetHeight(shape.powerHeight)
-	cell.power:SetShown(mana)
-
-	local size = shape.fontSize + (theme.fontBonus or 0)
-	cell.name:SetFont(theme.font, size, theme.flags)
-	cell.text:SetFont(theme.font, size - 1, theme.flags)
-	cell.name:ClearAllPoints()
-	cell.text:ClearAllPoints()
-	if shape.inline then
-		cell.name:SetPoint("LEFT", cell.hp, "LEFT", 4, 0)
-		cell.text:SetPoint("RIGHT", cell.hp, "RIGHT", -4, 0)
-	else
-		cell.name:SetPoint("CENTER", cell.hp, "CENTER", 0, 3)
-		cell.text:SetPoint("BOTTOM", cell.hp, "BOTTOM", 0, 4)
-	end
-	cell.name:SetWidth(shape.inline and shape.width - 46 or shape.width - 8)
-	cell.name:SetJustifyH(shape.inline and "LEFT" or "CENTER")
-	cell.text:SetShown(db.text ~= "NONE")
+	Z.WithShape(thumb.id, function() Z.DrawFakeCell(cell, 2, true, shape.width, shape.height) end)
 
 	local chosen = db.shape == thumb.id
 	thumb.chosen = chosen
@@ -383,31 +349,8 @@ local function BuildThumb(parent, id, label, onClick)
 	thumb.label:SetPoint("BOTTOMLEFT", 6, 4)
 	thumb.label:SetText(L[label])
 
-	local cell = CreateFrame("Frame", nil, thumb)
+	local cell = Z.FakeCell(thumb)
 	cell:SetPoint("CENTER", 0, 6)
-	cell.bg = UI.Tex(cell, "BACKGROUND")
-	cell.bg:SetAllPoints()
-	cell.bgRound = UI.RoundTex(cell, "BACKGROUND")
-	cell.bgRound:SetAllPoints()
-	cell.hp = CreateFrame("StatusBar", nil, cell)
-	cell.hp:SetStatusBarTexture(UI.WHITE)
-	cell.hp:SetMinMaxValues(0, 100)
-	cell.hp:SetValue(72)
-	cell.power = CreateFrame("StatusBar", nil, cell)
-	cell.power:SetStatusBarTexture(UI.WHITE)
-	cell.power:SetPoint("TOPLEFT", cell.hp, "BOTTOMLEFT", 0, -1)
-	cell.power:SetPoint("TOPRIGHT", cell.hp, "BOTTOMRIGHT", 0, -1)
-	cell.power:SetMinMaxValues(0, 100)
-	cell.power:SetValue(60)
-	local over = CreateFrame("Frame", nil, cell)
-	over:SetAllPoints()
-	over:SetFrameLevel(cell.hp:GetFrameLevel() + 3)
-	cell.border = UI.Border(over, 1)
-	cell.name = UI.Text(over, 11)
-	cell.name:SetWordWrap(false)
-	cell.name:SetText(UnitName("player") or L["Joueur"])
-	cell.text = UI.Text(over, 10)
-	cell.text:SetText("-2,4K")
 	thumb.cell = cell
 
 	thumb:SetScript("OnClick", function(self)
@@ -2903,7 +2846,7 @@ local function Chapters()
 				{ "step", "height", "Hauteur" },
 				{ "step", "scale", "Échelle générale (%)" },
 				{ "step", "spacing", "Espacement", fine = true },
-				{ "check", "autoShrink", "Réduire les cases en grand raid", desc = "Au-delà de 10 joueurs les cases rétrécissent de 15 %, au-delà de 25 de 30 %.", fine = true },
+				{ "check", "autoShrink", "Réduire les cases en grand raid", desc = "Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 25 de 15 %, jamais sous les tailles minimales. Barre et Bandeau en largeur seulement, le Carré ne change pas.", fine = true },
 			} },
 			{ "Forme des cases", {
 				{ "custom", ShapePicker },

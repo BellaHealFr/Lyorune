@@ -56,7 +56,7 @@ Z.translations.enUS = {
 	-- Cadres
 	["Taille des cases"] = "Cell size", ["Largeur"] = "Width", ["Hauteur"] = "Height", ["Espacement"] = "Spacing",
 	["Réduire les cases en grand raid"] = "Shrink cells in large raids",
-	["Au-delà de 10 joueurs les cases rétrécissent de 15 %, au-delà de 25 de 30 %."] = "Cells shrink by 15% above 10 players and by 30% above 25.",
+	["Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 25 de 15 %, jamais sous les tailles minimales. Barre et Bandeau en largeur seulement, le Carré ne change pas."] = "Cells shrink by 8% above 10 players and by 15% above 25, never below the minimum sizes. Bar and Strip only in width; Square does not change.",
 	["Rangement"] = "Sorting", ["Rangement des joueurs"] = "Player sorting", ["Ordre des rôles"] = "Role order",
 	["Utilisé quand le rangement est « Par rôle »."] = "Used when sorting is set to \"By role\".",
 	["Sens des groupes"] = "Group direction", ["Position"] = "Position",

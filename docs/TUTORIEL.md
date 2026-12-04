@@ -287,7 +287,7 @@ La place des cadres se règle dans le chapitre **Disposition**, la taille des ca
 - **Quand les afficher** : « Afficher les cadres » propose « Toujours » ou « En combat seulement ». « Toujours » garde les cadres à l'écran, en combat comme hors combat, y compris quand vous jouez seul en quête (avec « Mon cadre quand je suis seul » allumé). Même sans votre cadre, Lyorune vous propose vos propres buffs quand vous jouez seul. « En combat seulement » les fait apparaître au début de chaque combat et disparaître à la fin. Les étiquettes s'affichent avec les cadres.
 - **Un cadre reste vide ?** Tapez `/lyorune diag` : Lyorune écrit dans le chat l'état de chaque cadre. Copiez ces lignes dans votre signalement (`/lyorune bug`).
 - **Cadres du jeu** : Lyorune ne touche jamais aux cadres du jeu. En raid, pour ne garder que Lyorune : bouton en forme d'œil « Masquer les groupes » dans le gestionnaire de raid, à gauche de l'écran. En groupe, le jeu ne permet pas de cacher ses cadres : déplacez-les dans le mode Édition (Échap, Mode Édition).
-- **Grand raid** : « Réduire les cases en grand raid » (chapitre Apparence, réglages fins de Taille des cases) rétrécit les cases au-delà de 10 puis de 25 joueurs.
+- **Grand raid** : « Réduire les cases en grand raid » (chapitre Apparence, réglages fins de Taille des cases) rétrécit les cases au-delà de 10 joueurs (8 %) puis de 25 (15 %), sans jamais passer sous les tailles minimales. La Barre et le Bandeau ne perdent qu'en largeur, pour garder leurs icônes et leur texte lisibles ; le Carré, déjà petit, ne change pas.
 
 ## 7. Essayer sans groupe : le mode test
 
@@ -313,7 +313,7 @@ Faites glisser le bandeau « Mode test » pour déplacer le faux groupe : vos vr
 Chapitre **Apparence** :
 
 - **Taille des cases** : largeur, hauteur et échelle générale ; l'espacement et la réduction en grand raid dans les réglages fins (voir la partie 6).
-- **Forme des cases** : quatre vignettes montrent chaque forme avec vos couleurs. **Barre** (le nom à gauche, la vie à droite), **Tuile** (la forme d'origine), **Carré** (petit, pour les grands raids) et **Bandeau** (une ligne longue et fine). Un clic suffit : la taille, le texte et la barre de mana suivent. Vous retouchez ensuite chaque valeur dans la partie Taille des cases, juste au-dessus. « Revenir » annule le dernier choix, « Voir en vrai » affiche un faux groupe de 10 joueurs.
+- **Forme des cases** : quatre vignettes montrent chaque forme comme une vraie case : vos couleurs, vos icônes (soins, affaiblissements, rôle, buff) et vos placements, à la taille d'origine de la forme. **Barre** (le nom à gauche, la vie à droite), **Tuile** (la forme d'origine), **Carré** (petit, pour les grands raids) et **Bandeau** (une ligne longue et fine). Un clic suffit : la taille, le texte et la barre de mana suivent. Vous retouchez ensuite chaque valeur dans la partie Taille des cases, juste au-dessus. « Revenir » annule le dernier choix, « Voir en vrai » affiche un faux groupe de 10 joueurs.
 - **Angles des cases** : droits ou arrondis, quelle que soit la forme.
 - **Thème** : Néon, Épuré, Verre, Classique ou Héroïque.
 - **Contraste élevé** : cases sur fond noir, bordure blanche, texte plus gros. Il vaut aussi pour les fenêtres de Lyorune, en gris très foncé et texte clair (plus reposant pour les yeux que le noir et le blanc purs). Il remplace le thème et la texture des barres : ces deux lignes restent grisées tant qu'il est allumé.

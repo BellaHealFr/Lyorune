@@ -379,6 +379,14 @@ function Z.ForgetPlacementRanges()
 	cache = nil
 end
 
+-- Met de côté les bornes calculées et en pose d'autres (nil : à recalculer) ; rend celles d'avant. Une forme
+-- empruntée le temps d'un dessin (Z.WithShape, Themes.lua) rend ensuite celles des vraies cases, sans les refaire.
+function Z.SwapPlacementRanges(other)
+	local kept = cache
+	cache = other
+	return kept
+end
+
 -- Bornes du décalage d'un élément : gauche, droite, bas, haut (pour l'éditeur et les tests)
 function Z.OffsetRange(key)
 	local range = Ranges().ranges[key]
