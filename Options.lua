@@ -2201,19 +2201,46 @@ local function ProfileGrid(page, width)
 	return grid
 end
 
--- Profils prêts à l'emploi : trois boutons par rangée
+-- Profils prêts à l'emploi : trois boutons par rangée, puis « Revenir ». Le survol dit la taille que donne chaque
+-- profil dans la forme choisie (Z.PresetValues, Share.lua).
 local function PresetButtons(page, width)
 	local box = CreateFrame("Frame", nil, page)
 	local each = math.floor((width - 12) / 3)
-	box:SetSize(width, math.ceil(#Z.presets / 3) * 29 - 5)
+	local function Place(button, i)
+		button:SetPoint("TOPLEFT", ((i - 1) % 3) * (each + 6), -math.floor((i - 1) / 3) * 29)
+		button.label:SetJustifyH("CENTER")
+	end
+	box:SetSize(width, math.ceil((#Z.presets + 1) / 3) * 29 - 5)
+	local buttons = {}
 	for i, preset in ipairs(Z.presets) do
 		local button = UI.Button(box, L[preset[2]], each, 24, function()
 			Z:ApplyPreset(preset[1])
 			RefreshShownPages()
 		end)
-		button:SetPoint("TOPLEFT", ((i - 1) % 3) * (each + 6), -math.floor((i - 1) / 3) * 29)
-		button.label:SetJustifyH("CENTER")
+		Place(button, i)
+		button.id = preset[1]
+		buttons[i] = button
 	end
+	local undo = UI.Button(box, L["Revenir"], each, 24, function()
+		Z:UndoPreset()
+		RefreshShownPages()
+	end)
+	Place(undo, #Z.presets + 1)
+	undo.tip = L["Rétablit les tailles d'avant le dernier profil choisi."]
+	box.Update = function()
+		local shape = L["Tuile"]
+		for _, choice in ipairs(Z.choices.shape) do
+			if choice[1] == Z.db.shape then shape = L[choice[2]] end
+		end
+		for _, button in ipairs(buttons) do
+			local v = Z.PresetValues(button.id)
+			button.tip = L["Forme %s : cases de %d x %d, texte %d."]:format(shape, v.width, v.height, v.fontSize)
+		end
+		undo:SetAlpha(Z.presetUndo and 1 or 0.4)
+		undo:EnableMouse(Z.presetUndo ~= nil)
+	end
+	box:SetScript("OnShow", box.Update)
+	box:Update()
 	Register(page, L["Profils prêts à l'emploi"], box)
 	return box
 end
@@ -3099,7 +3126,7 @@ local function Chapters()
 				{ "custom", ProfileGrid },
 			} },
 			{ "Profils prêts à l'emploi", {
-				{ "note", "Taille et disposition seulement ; vos clics restent.", 18 },
+				{ "note", "La taille des cases, dans votre forme ; le reste de vos réglages ne change pas.", 18 },
 				{ "custom", PresetButtons },
 			} },
 			{ "Donner ma configuration", {

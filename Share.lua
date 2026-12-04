@@ -311,23 +311,64 @@ function Z:CanUndoImport()
 end
 
 ----------------------------------------------------------------------------------------------------
--- Profils prêts à l'emploi : un point de départ en un clic, que l'on ajuste ensuite
+-- Profils prêts à l'emploi : un point de départ en un clic, que l'on ajuste ensuite.
+-- Un profil garde la forme choisie (Barre, Tuile, Carré, Bandeau) et la met à l'échelle : largeur, hauteur, texte
+-- et barre de mana de la forme d'origine, fois le même facteur. Les proportions restent celles de la forme, donc
+-- le placement d'origine des icônes et du nom (Z.AuraRows, Themes.lua) reste le même, en plus grand ou plus petit.
+-- Le facteur est réduit s'il le faut pour rester dans Z.limits sans déformer la case. Rien d'autre ne change
+-- (texte de vie, soins, rangement, clics). « Revenir » rétablit les tailles d'avant le dernier clic.
 ----------------------------------------------------------------------------------------------------
 Z.presets = {
-	{ "DUNGEON", "Donjon (5 joueurs)", { width = 110, height = 50, fontSize = 12, spacing = 4, text = "DEFICIT", hotStyle = "ICONS", layout = "GROUP", autoShrink = false } },
-	{ "RAID", "Raid", { width = 80, height = 38, fontSize = 10, spacing = 2, text = "DEFICIT", hotStyle = "ICONS", layout = "GROUP", autoShrink = true } },
-	{ "COMPACT", "Compact", { width = 64, height = 30, fontSize = 9, spacing = 2, text = "NONE", hotStyle = "ICONS", layout = "GROUP", autoShrink = false } },
-	{ "LARGE", "Grand et lisible", { width = 130, height = 60, fontSize = 14, spacing = 4, text = "PERCENT", hotStyle = "ICONS", layout = "ROLE", autoShrink = false } },
+	{ "DUNGEON", "Donjon (5 joueurs)", { scale = 1.25, spacing = 4, autoShrink = false } },
+	{ "RAID", "Raid", { scale = 1, spacing = 2, autoShrink = true } },
+	{ "COMPACT", "Compact", { scale = 0.9, spacing = 2, autoShrink = false } },
+	{ "LARGE", "Grand et lisible", { scale = 1.4, spacing = 4, autoShrink = false } },
 }
+local PRESET_KEYS = { "width", "height", "fontSize", "powerHeight", "spacing", "autoShrink" }
+
+local function Preset(id)
+	for _, preset in ipairs(Z.presets) do
+		if preset[1] == id then return preset end
+	end
+end
+
+-- Réglages que donne un profil pour une forme (celle des cases par défaut) : { width, height, fontSize... }
+function Z.PresetValues(id, shapeId)
+	local preset, shape = Preset(id), Z.shapes[shapeId or Z.db.shape] or Z.shapes.TILE
+	if not preset then return nil end
+	local lim = Z.limits
+	local k = preset[3].scale
+	k = math.min(k, lim.width[2] / shape.width, lim.height[2] / shape.height)
+	k = math.max(k, lim.width[1] / shape.width, lim.height[1] / shape.height)
+	local function Clamp(key, value)
+		local r = lim[key]
+		value = math.floor(value / r[3] + 0.5) * r[3]
+		return math.max(r[1], math.min(r[2], value))
+	end
+	return {
+		width = Clamp("width", shape.width * k), height = Clamp("height", shape.height * k),
+		fontSize = Clamp("fontSize", shape.fontSize * k), powerHeight = Clamp("powerHeight", shape.powerHeight * k),
+		spacing = preset[3].spacing, autoShrink = preset[3].autoShrink,
+	}
+end
 
 function Z:ApplyPreset(id)
-	for _, preset in ipairs(Z.presets) do
-		if preset[1] == id then
-			for key, value in pairs(preset[3]) do Z.db[key] = value end
-			Z:Refresh()
-			return true
-		end
-	end
+	local values = Z.PresetValues(id)
+	if not values then return end
+	local undo = {}
+	for _, key in ipairs(PRESET_KEYS) do undo[key] = Z.db[key] end
+	Z.presetUndo = undo
+	for key, value in pairs(values) do Z.db[key] = value end
+	Z:Refresh()
+	return true
+end
+
+function Z:UndoPreset()
+	local undo = Z.presetUndo
+	if not undo then return end
+	Z.presetUndo = nil
+	for key, value in pairs(undo) do Z.db[key] = value end
+	Z:Refresh()
 end
 
 ----------------------------------------------------------------------------------------------------

@@ -133,10 +133,10 @@
     "essayer": "Voir dans la démo",
     "code": "Code de partage",
     "items": {
-      "donjon": { "nom": "Donjon (5 joueurs)", "pour": "Cinq joueurs, des cases larges et lisibles.", "reglages": ["Cases de 110 sur 50", "Texte de 12, espacement de 4", "Vie manquante, soins en icônes", "Rangement par groupe"] },
-      "raid": { "nom": "Raid", "pour": "Jusqu'à 40 joueurs sans couvrir l'écran.", "reglages": ["Cases de 80 sur 38", "Texte de 10, espacement de 2", "Vie manquante, soins en icônes", "Cases réduites en grand raid"] },
-      "compact": { "nom": "Compact", "pour": "Le moins de place possible, la couleur dit tout.", "reglages": ["Cases de 64 sur 30", "Texte de 9, espacement de 2", "Aucun texte de vie", "Rangement par groupe"] },
-      "lisible": { "nom": "Grand et lisible", "pour": "De grandes cases, rangées par rôle.", "reglages": ["Cases de 130 sur 60", "Texte de 14, espacement de 4", "Vie en pourcentage", "Rangement par rôle"] },
+      "donjon": { "nom": "Donjon (5 joueurs)", "pour": "Cinq joueurs, des cases larges et lisibles.", "reglages": ["Tuile de 108 sur 52", "Texte de 14, espacement de 4", "Vie manquante, soins en icônes", "Rangement par groupe"] },
+      "raid": { "nom": "Raid", "pour": "Jusqu'à 40 joueurs sans couvrir l'écran.", "reglages": ["Tuile de 86 sur 42", "Texte de 11, espacement de 2", "Vie manquante, soins en icônes", "Cases réduites en grand raid"] },
+      "compact": { "nom": "Compact", "pour": "Le moins de place possible, la couleur dit tout.", "reglages": ["Tuile de 78 sur 38", "Texte de 10, espacement de 2", "Aucun texte de vie", "Rangement par groupe"] },
+      "lisible": { "nom": "Grand et lisible", "pour": "De grandes cases, rangées par rôle.", "reglages": ["Tuile de 120 sur 58", "Texte de 15, espacement de 4", "Vie en pourcentage", "Rangement par rôle"] },
       "contraste": { "nom": "Contraste élevé", "pour": "Fond noir, bordure blanche, texte plus gros avec contour.", "reglages": ["Mode contraste élevé", "Rien d'autre ne change"] }
     }
   },

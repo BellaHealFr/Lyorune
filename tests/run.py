@@ -1415,13 +1415,48 @@ step("partage, profils prets a l'emploi, reinitialisation", function()
   assert(not Z:Import("Lyorune2;width=sabc;theme=sFAUX;inconnu=n5;c.PRIEST.zz=sX;roleOrder=sTANK;l.pos=sX"))
   ok = Z:Import("Lyorune1;width=n9999;height=n-5;pos=sHACK;tutorialDone=bfalse;language=senUS")
   assert(ok and Z.db.width == 180 and Z.db.height == 24 and Z.db.pos == nil and Z.char.pos == pos and Z.db.tutorialDone == true and Z.db.language == "AUTO")
-  assert(Z:ApplyPreset("COMPACT") and Z.db.width == 64 and Z.db.hotStyle == "ICONS" and Z.db.clicks.PRIEST["ctrl-1"])
+  -- C62 : un profil prêt à l'emploi met la forme choisie à l'échelle, sans toucher au texte de vie, aux soins ni au rangement
+  Z.db.shape, Z.db.width, Z.db.height, Z.db.text, Z.db.hotStyle, Z.db.layout = "TILE", 90, 40, "PERCENT", "BARS", "ROLE"
+  assert(Z:ApplyPreset("COMPACT") and Z.db.width == 78 and Z.db.height == 38 and Z.db.fontSize == 10 and Z.db.clicks.PRIEST["ctrl-1"])
+  assert(Z.db.text == "PERCENT" and Z.db.hotStyle == "BARS" and Z.db.layout == "ROLE" and Z.db.shape == "TILE")
+  Z:UndoPreset()
+  assert(Z.db.width == 90 and Z.db.height == 40 and not Z.presetUndo)
   assert(not Z:ApplyPreset("INCONNU"))
   Z.db.errors = { { message = "garde" } }
   Z:ResetAll()
   assert(Z.db.width == 86 and Z.db.theme == "PURE" and Z.char.pos == pos and Z.db.errors[1].message == "garde")
   assert(Z.db.clicks.PRIEST["1"] == "Soins rapides" and next(Z.db.ignoredNames) == nil, "reinitialisation")
   Z.db.autoRes = false Z:ApplyClicks()
+end)
+
+-- C62 : dans chaque forme, chaque profil garde les proportions de la forme, des icônes lisibles et la place du nom ;
+-- le texte de vie masqué (Barre, Bandeau), le nom reprend sa place
+step("profils prets a l'emploi : chaque forme garde sa disposition", function()
+  local saved = {}
+  for _, key in ipairs({ "shape", "width", "height", "fontSize", "powerHeight", "spacing", "autoShrink", "text" }) do saved[key] = Z.db[key] end
+  for _, choice in ipairs(Z.choices.shape) do
+    local id, shape = choice[1], Z.shapes[choice[1]]
+    for _, preset in ipairs(Z.presets) do
+      Z:ApplyShape(id)
+      assert(Z:ApplyPreset(preset[1]))
+      local tag = id .. " " .. preset[1]
+      local ratio = (Z.db.width / Z.db.height) / (shape.width / shape.height)
+      assert(ratio > 0.94 and ratio < 1.06, tag .. " : proportions")
+      local rows = Z.AuraRows(Z.db.width, Z.db.height)
+      assert(rows.hots.size >= 6 and rows.debuffs.size >= 6, tag .. " : icones " .. rows.hots.size .. "/" .. rows.debuffs.size)
+      assert(rows.homes.name.w >= 24, tag .. " : nom " .. rows.homes.name.w)
+    end
+  end
+  for _, id in ipairs({ "BAR", "BANNER" }) do
+    Z:ApplyShape(id)
+    Z.db.text = "DEFICIT"
+    local before = Z.AuraRows().homes.name.w
+    Z.db.text = "NONE"
+    assert(Z.AuraRows().homes.name.w > before + 20, id .. " : nom pas allonge sans texte de vie")
+  end
+  for key, value in pairs(saved) do Z.db[key] = value end
+  Z.shapeUndo, Z.presetUndo = nil, nil
+  Z:Refresh()
 end)
 
 step("entre joueurs : version et envoi de configuration", function()
@@ -16049,13 +16084,14 @@ local ok, err = pcall(function()
       assert(Z.db[cle] == valeur, p.id .. " : " .. cle .. " = " .. tostring(Z.db[cle]))
     end
     assert(tonumber(message:match("%d+")) == n, p.id .. " : " .. message)
-    -- les quatre premiers recopient un profil prêt à l'emploi du jeu (Z.presets) : ils doivent rester identiques
+    -- les quatre premiers recopient un profil prêt à l'emploi du jeu (Z.presets) appliqué à la Tuile
     local jeu = ({ donjon = "DUNGEON", raid = "RAID", compact = "COMPACT", lisible = "LARGE" })[p.id]
     if jeu then
       for _, preset in ipairs(Z.presets) do
         if preset[1] == jeu then
-          for cle, valeur in pairs(preset[3]) do assert(p.attendu[cle] == valeur, p.id .. " : " .. cle .. " differe du jeu") end
-          for cle, valeur in pairs(p.attendu) do assert(preset[3][cle] == valeur, p.id .. " : " .. cle .. " absent du jeu") end
+          -- le profil du jeu appliqué à la Tuile (C62)
+          assert(p.attendu.shape == "TILE", p.id .. " : forme")
+          for cle, valeur in pairs(Z.PresetValues(jeu, "TILE")) do assert(p.attendu[cle] == valeur, p.id .. " : " .. cle .. " differe du jeu") end
         end
       end
     end
