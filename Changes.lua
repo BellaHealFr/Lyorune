@@ -8,6 +8,16 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.65.0", date = "2026-12-04",
+		added = {
+			"▸ Thèmes de classe pour les fenêtres : druide, prêtre, paladin, chaman, ou selon votre classe. (Options › Général et aide)",
+		},
+		improved = {
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.64.0", date = "2026-12-03",
 		added = {
 			"Thème de Noël pour les fenêtres : neige qui tombe, guirlande de runes. (Options › Général et aide)",
