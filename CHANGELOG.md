@@ -6,6 +6,12 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.65.1] - 2026-12-04
+
+### Corrigé
+
+- Plus d'erreur Lua en donjon sur la portée du familier d'un autre joueur.
+
 ## [1.65.0] - 2026-12-04
 
 ### Ajouté
@@ -1249,6 +1255,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.65.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.0...v1.65.1
 [1.65.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.64.0...v1.65.0
 [1.64.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.63.2...v1.64.0
 [1.63.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.63.1...v1.63.2
