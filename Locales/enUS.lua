@@ -1536,4 +1536,5 @@ Z.translations.enUS = {
 	["Thème de Noël pour les fenêtres : neige qui tombe, guirlande de runes. (Options › Général et aide)"] = "Christmas theme for the windows: falling snow, a garland of runes. (Options › General and help)",
 	["Thème des fenêtres choisi dans une liste déroulante. (Options › Général et aide)"] = "Window theme picked from a drop-down list. (Options › General and help)",
 	["▸ Thèmes de classe pour les fenêtres : druide, prêtre, paladin, chaman, ou selon votre classe. (Options › Général et aide)"] = "▸ Class themes for the windows: druid, priest, paladin, shaman, or your own class. (Options › General and help)",
+	["Plus d'erreur Lua en donjon sur la portée du familier d'un autre joueur."] = "No more Lua error in dungeons on the range of another player's pet.",
 }

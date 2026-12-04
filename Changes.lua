@@ -8,6 +8,16 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.65.1", date = "2026-12-04",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Plus d'erreur Lua en donjon sur la portée du familier d'un autre joueur.",
+		},
+	},
+	{
 		version = "1.65.0", date = "2026-12-04",
 		added = {
 			"▸ Thèmes de classe pour les fenêtres : druide, prêtre, paladin, chaman, ou selon votre classe. (Options › Général et aide)",
