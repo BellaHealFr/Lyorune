@@ -6,6 +6,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.65.3] - 2026-12-04
+
+### Fixed
+
+- Shrink cells in large raids: gentler and shape-aware (Bar and Strip only in width, Square unchanged), never below the minimum sizes; icons and name stay readable with 40 players.
+- Cells up to 240 wide: on Strip, "Large and readable" is finally bigger than "Dungeon", and "Compact" really shrinks.
+- "Cell shape" thumbnails: each shape shown as a real cell, with your icons and placements.
+
 ## [1.65.2] - 2026-12-04
 
 ### Fixed
@@ -1262,6 +1270,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.65.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.2...v1.65.3
 [1.65.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.1...v1.65.2
 [1.65.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.0...v1.65.1
 [1.65.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.64.0...v1.65.0

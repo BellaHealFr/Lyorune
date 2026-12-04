@@ -8,6 +8,18 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.65.3", date = "2026-12-04",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Réduire les cases en grand raid : plus douce, selon la forme (Barre et Bandeau en largeur seulement, le Carré ne change pas), jamais sous les tailles minimales ; icônes et nom restent lisibles à 40 joueurs.",
+			"Cases jusqu'à 240 de large : en Bandeau, « Grand et lisible » est enfin plus grand que « Donjon », et « Compact » rétrécit vraiment.",
+			"Vignettes de « Forme des cases » : chaque forme montrée comme une vraie case, avec vos icônes et vos placements.",
+		},
+	},
+	{
 		version = "1.65.2", date = "2026-12-04",
 		added = {
 		},
