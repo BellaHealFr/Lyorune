@@ -1539,4 +1539,6 @@ Z.translations.enUS = {
 	["Thème des fenêtres choisi dans une liste déroulante. (Options › Général et aide)"] = "Window theme picked from a drop-down list. (Options › General and help)",
 	["▸ Thèmes de classe pour les fenêtres : druide, prêtre, paladin, chaman, ou selon votre classe. (Options › Général et aide)"] = "▸ Class themes for the windows: druid, priest, paladin, shaman, or your own class. (Options › General and help)",
 	["Plus d'erreur Lua en donjon sur la portée du familier d'un autre joueur."] = "No more Lua error in dungeons on the range of another player's pet.",
+	["Profils prêts à l'emploi : ils gardent la forme de vos cases et l'agrandissent ou la réduisent, icônes et nom bien rangés ; votre texte de vie, vos soins et votre rangement ne changent plus, et « Revenir » rétablit les tailles d'avant."] = "Ready-made profiles: they keep your cell shape and scale it up or down, with icons and name neatly placed; your health text, heals and sorting no longer change, and \"Undo\" restores the previous sizes.",
+	["Barre et Bandeau sans texte de vie : le nom prend toute la place."] = "Bar and Strip without health text: the name uses all the room.",
 }
