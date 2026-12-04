@@ -407,9 +407,9 @@ local function Build(W, H, mode)
 		if classOn then nameAfter = nameAfter + classW + 2 end
 		local dispelX = nameAfter -- l'icône du type à dissiper (allumée) avant le nom
 		if dispelOn then nameAfter = nameAfter + dispelW + 2 end
-		-- le nom s'arrête avant le chiffre de vie (au bout de la barre de vie)
+		-- le nom s'arrête avant le chiffre de vie (au bout de la barre de vie) ; vie masquée, il va jusqu'au bout
 		local textX, textW = -4, W - 2 * inset - 8
-		local nameW = math.max(font, W - 2 * inset - 4 - math.ceil(font * Z.Digits()) - 2 - nameAfter)
+		local nameW = math.max(font, W - 2 * inset - 4 - digits - 2 - nameAfter)
 		-- bord gauche d'une rangée montrée, en pixels de la case (nil : rangée éteinte ou vide)
 		local function Left(key, on, n)
 			if on and n > 0 then return Start(rows[key].point) - rows[key].width end
@@ -421,7 +421,7 @@ local function Build(W, H, mode)
 			local left = (hotsLeft or debuffsLeft) and math.min(hotsLeft or W, debuffsLeft or W)
 			if left then
 				local textRight = math.max(inset + 1, left - 4)
-				textW = math.max(1, math.min(math.ceil(font * Z.Digits()), textRight - inset))
+				textW = math.max(1, math.min(digits, textRight - inset))
 				textX = textRight - (W - inset)
 				nameW = math.max(font, textRight - textW - 2 - (inset + nameAfter))
 			end
@@ -502,7 +502,7 @@ local function Build(W, H, mode)
 	local wanted = math.max(MIN_ICON, math.floor(Cap(size, mid) * Z.ElementScale("defensives") + 0.5))
 	local x, defLine, defCap = -2, math.floor(W * 0.5), maxH
 	if inline then
-		x = rows.textX - (inline == "BLOCK" and rows.textW or math.ceil(font * Z.Digits())) - GAP
+		x = rows.textX - (inline == "BLOCK" and rows.textW or digits) - GAP
 		-- sur deux lignes : au milieu, juste avant les rangées (ils peuvent couvrir la fin du nom et de la vie)
 		if rows.twoLines then x = math.min(-2, rows.twoLines - GAP - (W - inset)) end
 		local right = W - inset + x -- bord droit des défensifs, dans la case

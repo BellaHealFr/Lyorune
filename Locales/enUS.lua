@@ -374,7 +374,9 @@ Z.translations.enUS = {
 	-- Profils
 	["Profils prêts à l'emploi"] = "Ready-made profiles", ["Donjon (5 joueurs)"] = "Dungeon (5 players)", ["Raid"] = "Raid",
 	["Compact"] = "Compact", ["Grand et lisible"] = "Large and readable",
-	["Taille et disposition seulement ; vos clics restent."] = "Size and layout only; your clicks stay.",
+	["La taille des cases, dans votre forme ; le reste de vos réglages ne change pas."] = "Cell size, in your shape; the rest of your settings stays the same.",
+	["Rétablit les tailles d'avant le dernier profil choisi."] = "Restores the sizes from before the last profile you picked.",
+	["Forme %s : cases de %d x %d, texte %d."] = "%s shape: %d x %d cells, text %d.",
 	["Remise à zéro"] = "Reset", ["Reprendre les clics proposés pour ma classe"] = "Restore the suggested clicks for my class",
 	["Tout réinitialiser"] = "Reset everything", ["Cliquez encore pour confirmer"] = "Click again to confirm",
 	["Clics de la classe rétablis."] = "Class clicks restored.", ["Tous les réglages sont revenus à l'origine."] = "All settings are back to default.",

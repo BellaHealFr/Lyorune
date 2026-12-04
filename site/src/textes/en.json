@@ -133,10 +133,10 @@
     "essayer": "See it in the demo",
     "code": "Sharing code",
     "items": {
-      "donjon": { "nom": "Dungeon (5 players)", "pour": "Five players, wide frames that are easy to read.", "reglages": ["110 by 50 frames", "Text size 12, spacing 4", "Missing health, heals as icons", "Sorted by group"] },
-      "raid": { "nom": "Raid", "pour": "Up to 40 players without covering the screen.", "reglages": ["80 by 38 frames", "Text size 10, spacing 2", "Missing health, heals as icons", "\"Shrink cells in large raids\" on"] },
-      "compact": { "nom": "Compact", "pour": "As little space as possible: the colour says it all.", "reglages": ["64 by 30 frames", "Text size 9, spacing 2", "No health text", "Sorted by group"] },
-      "lisible": { "nom": "Large and readable", "pour": "Big frames, sorted by role.", "reglages": ["130 by 60 frames", "Text size 14, spacing 4", "Health as a percentage", "Sorted by role"] },
+      "donjon": { "nom": "Dungeon (5 players)", "pour": "Five players, wide frames that are easy to read.", "reglages": ["108 by 52 Tile frames", "Text size 14, spacing 4", "Missing health, heals as icons", "Sorted by group"] },
+      "raid": { "nom": "Raid", "pour": "Up to 40 players without covering the screen.", "reglages": ["86 by 42 Tile frames", "Text size 11, spacing 2", "Missing health, heals as icons", "\"Shrink cells in large raids\" on"] },
+      "compact": { "nom": "Compact", "pour": "As little space as possible: the colour says it all.", "reglages": ["78 by 38 Tile frames", "Text size 10, spacing 2", "No health text", "Sorted by group"] },
+      "lisible": { "nom": "Large and readable", "pour": "Big frames, sorted by role.", "reglages": ["120 by 58 Tile frames", "Text size 15, spacing 4", "Health as a percentage", "Sorted by role"] },
       "contraste": { "nom": "High contrast", "pour": "Black background, white border, bigger outlined text.", "reglages": ["High contrast mode", "Nothing else changes"] }
     }
   },
