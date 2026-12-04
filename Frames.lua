@@ -663,7 +663,8 @@ local function UpdateRange(b)
 	-- sa portée, celle du sort de mon clic gauche la remplace (étape 44)
 	if b.isPet or (b.extra and not issecret(checked) and not checked) then
 		local spellIn, spellChecked = SpellRange(b)
-		if spellChecked then inRange, checked = spellIn, spellChecked end
+		-- C61 : la portée du maître d'un familier est secrète en donjon (seconde réponse comprise) ; jamais testée
+		if issecret(spellChecked) or spellChecked then inRange, checked = spellIn, true end
 	end
 	if issecret(inRange) then
 		b:SetAlphaFromBoolean(inRange, k, rangeAlpha * k)
