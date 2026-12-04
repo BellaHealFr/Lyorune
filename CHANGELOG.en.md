@@ -6,6 +6,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.65.2] - 2026-12-04
+
+### Fixed
+
+- Ready-made profiles: they keep your cell shape and scale it up or down, with icons and name neatly placed; your health text, heals and sorting no longer change, and "Undo" restores the previous sizes.
+- Bar and Strip without health text: the name uses all the room.
+
 ## [1.65.1] - 2026-12-04
 
 ### Fixed
@@ -1255,6 +1262,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.65.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.1...v1.65.2
 [1.65.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.0...v1.65.1
 [1.65.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.64.0...v1.65.0
 [1.64.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.63.2...v1.64.0

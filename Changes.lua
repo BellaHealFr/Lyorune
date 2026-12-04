@@ -8,6 +8,17 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.65.2", date = "2026-12-04",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Profils prêts à l'emploi : ils gardent la forme de vos cases et l'agrandissent ou la réduisent, icônes et nom bien rangés ; votre texte de vie, vos soins et votre rangement ne changent plus, et « Revenir » rétablit les tailles d'avant.",
+			"Barre et Bandeau sans texte de vie : le nom prend toute la place.",
+		},
+	},
+	{
 		version = "1.65.1", date = "2026-12-04",
 		added = {
 		},
