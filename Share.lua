@@ -315,7 +315,8 @@ end
 -- Un profil garde la forme choisie (Barre, Tuile, Carré, Bandeau) et la met à l'échelle : largeur, hauteur, texte
 -- et barre de mana de la forme d'origine, fois le même facteur. Les proportions restent celles de la forme, donc
 -- le placement d'origine des icônes et du nom (Z.AuraRows, Themes.lua) reste le même, en plus grand ou plus petit.
--- Le facteur est réduit s'il le faut pour rester dans Z.limits sans déformer la case. Rien d'autre ne change
+-- Le facteur est réduit s'il le faut pour rester dans Z.limits sans déformer la case ; plus petites, la Barre et le
+-- Bandeau ne perdent qu'en largeur (comme en grand raid, Z.CellSize). Rien d'autre ne change
 -- (texte de vie, soins, rangement, clics). « Revenir » rétablit les tailles d'avant le dernier clic.
 ----------------------------------------------------------------------------------------------------
 Z.presets = {
@@ -345,9 +346,13 @@ function Z.PresetValues(id, shapeId)
 		value = math.floor(value / r[3] + 0.5) * r[3]
 		return math.max(r[1], math.min(r[2], value))
 	end
+	-- Plus petite qu'à l'origine, une forme qui ne rétrécit qu'en largeur en grand raid (Barre, Bandeau : la hauteur
+	-- porte le texte et les icônes) fait de même ici
+	local kW, kH = k, k
+	if preset[3].scale < 1 and shape.shrink == "WIDTH" then kW, kH = math.max(preset[3].scale, lim.width[1] / shape.width), 1 end
 	return {
-		width = Clamp("width", shape.width * k), height = Clamp("height", shape.height * k),
-		fontSize = Clamp("fontSize", shape.fontSize * k), powerHeight = Clamp("powerHeight", shape.powerHeight * k),
+		width = Clamp("width", shape.width * kW), height = Clamp("height", shape.height * kH),
+		fontSize = Clamp("fontSize", shape.fontSize * kH), powerHeight = Clamp("powerHeight", shape.powerHeight * kH),
 		spacing = preset[3].spacing, autoShrink = preset[3].autoShrink,
 	}
 end

@@ -82,6 +82,8 @@ end
 
 -- Formes des cases. Choisir une forme règle la taille, le texte et la barre de mana d'un coup ; chaque valeur se
 -- retouche ensuite dans les options. « inline » : nom à gauche et vie à droite, sur une seule ligne.
+-- « shrink » : réduction en grand raid (Z.CellSize, Frames.lua), "WIDTH" en largeur seulement, "BOTH" les deux,
+-- absent : aucune.
 -- Les noms et les choix sont dans Z.choices.shape (Core.lua) ; pour en ajouter une, ajoutez les deux.
 -- « auras » : place et taille d'origine des rangées de mes soins sur la durée et des affaiblissements
 --   size        : taille des icônes, en part de la hauteur de la case
@@ -93,13 +95,13 @@ end
 --                 la ligne du texte ; "BLOCK" les deux rangées l'une sur l'autre au bout de la case, le chiffre
 --                 de vie rangé à leur gauche. Ces deux rangées partent d'un coin de droite.
 Z.shapes = {
-	BAR    = { width = 124, height = 30, fontSize = 11, powerHeight = 3, inline = true,
+	BAR    = { width = 124, height = 30, fontSize = 11, powerHeight = 3, inline = true, shrink = "WIDTH",
 		auras = { size = 0.34, hots = "TOPRIGHT", debuffs = "BOTTOMRIGHT", hotLine = 0.5, debuffLine = 0.5, inline = "EDGES" } },
-	TILE   = { width = 86,  height = 42, fontSize = 11, powerHeight = 4,
+	TILE   = { width = 86,  height = 42, fontSize = 11, powerHeight = 4, shrink = "BOTH",
 		auras = { size = 0.26, hots = "TOPLEFT", debuffs = "BOTTOMRIGHT", hotLine = "ROLE", debuffLine = "BUFF" } },
 	SQUARE = { width = 54,  height = 54, fontSize = 10, powerHeight = 4,
 		auras = { size = 0.19, hots = "TOPLEFT", debuffs = "BOTTOMRIGHT", hotLine = "ROLE", debuffLine = "BUFF", wrap = true } },
-	BANNER = { width = 170, height = 24, fontSize = 10, powerHeight = 2, inline = true,
+	BANNER = { width = 170, height = 24, fontSize = 10, powerHeight = 2, inline = true, shrink = "WIDTH",
 		auras = { size = 0.38, hots = "TOPRIGHT", debuffs = "BOTTOMRIGHT", hotLine = 0.3, debuffLine = 0.3, inline = "BLOCK" } },
 }
 Z.shapeKeys = { "width", "height", "fontSize", "powerHeight" } -- les réglages qu'une forme décide
@@ -573,6 +575,23 @@ function Z:UndoShape()
 	Z.shapeUndo = nil
 	for key, value in pairs(undo) do Z.db[key] = value end
 	Z:Refresh()
+end
+
+-- Fait fn() comme si la forme id était choisie, à sa taille d'origine (vignettes de « Forme des cases ») : la
+-- vraie disposition de cette forme, placements du joueur compris. Les réglages sont rendus aussitôt, même si fn
+-- échoue ; les bornes du placement des vraies cases sont mises de côté, puis rendues telles quelles.
+function Z.WithShape(id, fn)
+	local shape, db = Z.shapes[id], Z.db
+	if not shape then return end
+	local saved = { shape = db.shape, autoShrink = db.autoShrink }
+	for _, key in ipairs(Z.shapeKeys) do saved[key] = db[key] end
+	db.shape, db.autoShrink = id, false
+	for _, key in ipairs(Z.shapeKeys) do db[key] = shape[key] end
+	local kept = Z.SwapPlacementRanges(nil)
+	local ok, err = pcall(fn)
+	for key, value in pairs(saved) do db[key] = value end
+	Z.SwapPlacementRanges(kept)
+	if not ok then error(err, 0) end
 end
 
 -- Icône d'une classe (nom interne : PRIEST...) sur une texture : l'image du jeu (atlas « classicon- »), sinon les

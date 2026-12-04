@@ -224,17 +224,28 @@ function Z.SetHealthyAlpha(b, alpha)
 	b.name:SetAlpha(alpha)
 end
 
--- Taille d'une case, réduite en grand raid si l'option est cochée.
--- En mode test, on compte les faux joueurs : l'aperçu à 40 montre la vraie taille d'un raid de 40.
+-- Taille d'une case, réduite en grand raid si l'option est cochée (C62 : moins fort qu'avant, 0,7 effaçait les
+-- icônes et le nom). En mode test, on compte les faux joueurs : l'aperçu à 40 montre la vraie taille d'un raid de 40.
 local function ShrinkFactor()
 	if not db.autoShrink then return 1 end
 	local members = Z.previewActive and Z:PreviewSize() or GetNumGroupMembers()
-	return members > 25 and 0.7 or members > 10 and 0.85 or 1
+	return members > 25 and 0.85 or members > 10 and 0.92 or 1
 end
 
+-- La réduction suit la forme (Z.shapes, Themes.lua, « shrink ») : "WIDTH" (Barre, Bandeau) seulement en largeur,
+-- car la hauteur porte la ligne du texte et les rangées d'icônes ; "BOTH" (Tuile) les deux, proportions gardées ;
+-- sans « shrink » (Carré, déjà la plus petite), rien. Jamais sous les tailles minimales des réglages (Z.limits).
 function Z.CellSize()
-	local factor = ShrinkFactor()
-	return math.floor(db.width * factor + 0.5), math.floor(db.height * factor + 0.5)
+	local factor, width, height = ShrinkFactor(), db.width, db.height
+	local how = factor < 1 and Z:Shape().shrink
+	if not how then return width, height end
+	local lim = Z.limits
+	local k = math.max(factor, lim.width[1] / width)
+	if how == "BOTH" then
+		k = math.max(k, lim.height[1] / height)
+		return math.floor(width * k + 0.5), math.floor(height * k + 0.5)
+	end
+	return math.floor(width * k + 0.5), height
 end
 
 -- Case d'un familier (C26) : une part de celle d'un joueur (réglage petSize, 60 % au départ), en face de son maître

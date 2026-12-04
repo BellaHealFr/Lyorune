@@ -288,7 +288,7 @@ Where the frames go is set in the **Layout** chapter, the cell size in the **Loo
 - **When to show them**: "Show the frames" offers "Always" or "In combat only". "Always" keeps the frames on screen, in and out of combat, including when you quest alone (with "My own frame when solo" on). Even without your frame, the missing buffs panel offers your own buffs when you play solo. "In combat only" makes them appear when a fight starts and disappear when it ends. The labels show along with the frames.
 - **A frame stays empty?** Type `/lyorune diag`: Lyorune writes the state of each frame in the chat. Copy those lines into your report (`/lyorune bug`).
 - **The game's frames**: Lyorune never touches the game's frames. In a raid, to keep only Lyorune: eye-shaped "Hide Groups" button in the raid manager, on the left of the screen. In a party, the game cannot hide its frames: move them in Edit Mode (Esc, Edit Mode).
-- **Large raids**: "Shrink cells in large raids" (Look chapter, fine settings of Cell size) makes the frames smaller above 10, then above 25 players.
+- **Large raids**: "Shrink cells in large raids" (Look chapter, fine settings of Cell size) makes the frames smaller above 10 players (8%), then above 25 (15%), never below the minimum sizes. Bar and Strip only lose width, so their icons and text stay readable; Square, already small, does not change.
 
 ## 7. Trying without a group: test mode
 
@@ -314,7 +314,7 @@ Drag the "Test mode" banner to move the fake group: your real frames will take t
 **Look** chapter:
 
 - **Cell size**: width, height and overall scale; spacing and shrinking in large raids in the fine settings (see part 6).
-- **Cell shape**: four thumbnails show each shape in your colours. **Bar** (name on the left, health on the right), **Tile** (the original shape), **Square** (small, for large raids) and **Strip** (one long, thin line). One click is enough: size, text and mana bar follow. You then fine-tune each value in the Cell size part, just above. "Undo" cancels the last choice, "See it live" shows a fake group of 10 players.
+- **Cell shape**: four thumbnails show each shape like a real cell: your colours, your icons (heals, debuffs, role, buff) and your placements, at the shape's original size. **Bar** (name on the left, health on the right), **Tile** (the original shape), **Square** (small, for large raids) and **Strip** (one long, thin line). One click is enough: size, text and mana bar follow. You then fine-tune each value in the Cell size part, just above. "Undo" cancels the last choice, "See it live" shows a fake group of 10 players.
 - **Cell corners**: square or rounded, whatever the shape.
 - **Theme**: Neon, Clean, Glass, Classic or Heroic (flat and modern, lightly embossed, glassy, like the game's raid frames, or textured with a golden border).
 - **High contrast**: frames on a black background, white border, larger text. It also applies to Lyorune's windows, in very dark grey with light text (easier on the eyes than pure black and white). It replaces the theme and the bar texture: both lines stay greyed out while it is on.
