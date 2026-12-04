@@ -556,7 +556,7 @@ end
 
 function UI.RuneMatter(rune, layer, strength)
 	local style = UI.Kit() ~= "FLAT" and UI.skin.runeStyle
-	local side, m = LIT_SIDE[style], rune.matter
+	local side, m, s = LIT_SIDE[style], rune.matter, strength or 1
 	if not m then
 		if not style then return end
 		m = {}
@@ -570,8 +570,8 @@ function UI.RuneMatter(rune, layer, strength)
 		Nudge(m.light, rune, -side, side)
 		Nudge(m.dark, rune, side, -side)
 		-- l'ombre suit aussi : sous une rune au repos (en partie transparente), elle la ternirait
-		m.light:SetVertexColor(1, 1, 1, 0.4 * (strength or 1))
-		m.dark:SetVertexColor(0, 0, 0, 0.8 * (strength or 1))
+		m.light:SetVertexColor(1, 1, 1, 0.4 * s)
+		m.dark:SetVertexColor(0, 0, 0, 0.8 * s)
 	end
 	if m.light then m.light:SetShown(side ~= nil) m.dark:SetShown(side ~= nil) end
 	if style == "HALO" and not m.halo then
@@ -581,7 +581,7 @@ function UI.RuneMatter(rune, layer, strength)
 	end
 	if m.halo then
 		local c = UI.skin.runeGlow
-		m.halo:SetVertexColor(c[1], c[2], c[3], 0.35 * (strength or 1))
+		m.halo:SetVertexColor(c[1], c[2], c[3], 0.35 * s)
 		m.halo:SetShown(style == "HALO")
 	end
 end
@@ -1247,7 +1247,7 @@ local function SideMark(b, mark)
 	b.sheen:SetShown(mark and mark.glow ~= nil or false)
 	if mark and mark.bar then
 		Line(b.bar, false, mark.bar)
-		UI.Paint(b.bar, mark.role)
+		Paint(b.bar, mark.role) -- repris ici à chaque changement de thème, sans passer par la liste de UI.Paint
 	end
 	if mark and mark.glow then -- un dégradé : repris ici à chaque changement de thème, jamais par UI.Paint
 		local c = UI[mark.role]
