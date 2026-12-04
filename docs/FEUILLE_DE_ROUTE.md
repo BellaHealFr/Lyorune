@@ -1518,7 +1518,7 @@ Moderne.
 - [x] Visite (carte « La fenêtre d'options »), guides, description (.toc, README, fonctionnalités, site, plateformes).
 - [x] Relecture, essai en jeu (« tout est ok », 3 décembre 2026), feu vert, publication en 1.64.0.
 
-### Étape 48 : thèmes de classe (en cours)
+### Étape 48 : thèmes de classe (publiée en 1.65.0)
 - [x] Menu des thèmes (Habillages, Classes, Saison) et choix « Ma classe » ; les cinq thèmes de classe avec
   leurs couleurs, sur les images de MMORPG en attendant les leurs (à essayer en jeu).
 - [x] Signatures communes des thèmes de classe : matière des runes de la barre latérale et des angles (relief,
@@ -1529,7 +1529,7 @@ Moderne.
 - [x] Prêtre, Prêtre (Ombre), Paladin : leurs images (nacre et vitrail teints de blanc-or ou de mauve, or martelé
   et fer forgé), police des titres, reflet doré du bord droit de la barre latérale du paladin (à essayer en jeu).
 - [x] Visite (carte « La fenêtre d'options »), guides, description (.toc, README, fonctionnalités, site, plateformes).
-- [ ] Relecture, essai en jeu, feu vert, publication.
+- [x] Relecture, essai en jeu (« tout est ok », 4 décembre 2026), feu vert, publication en 1.65.0.
 
 ## Fin d'une étape
 1. Tests hors jeu : `python tests/run.py .`, avec une étape de test pour chaque fonction nouvelle.
