@@ -6,6 +6,14 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.65.3] - 2026-12-04
+
+### Corrigé
+
+- Réduire les cases en grand raid : plus douce, selon la forme (Barre et Bandeau en largeur seulement, le Carré ne change pas), jamais sous les tailles minimales ; icônes et nom restent lisibles à 40 joueurs.
+- Cases jusqu'à 240 de large : en Bandeau, « Grand et lisible » est enfin plus grand que « Donjon », et « Compact » rétrécit vraiment.
+- Vignettes de « Forme des cases » : chaque forme montrée comme une vraie case, avec vos icônes et vos placements.
+
 ## [1.65.2] - 2026-12-04
 
 ### Corrigé
@@ -1262,6 +1270,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.65.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.2...v1.65.3
 [1.65.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.1...v1.65.2
 [1.65.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.0...v1.65.1
 [1.65.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.64.0...v1.65.0
