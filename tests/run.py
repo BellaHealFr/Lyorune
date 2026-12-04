@@ -2566,6 +2566,15 @@ step("etape 8 : profils automatiques, cible et focalisation", function()
   C_Spell.IsSpellInRange = function() return nil end
   Z.cellUpdates.range(target)
   assert(target:GetAlpha() == 1, "sans reponse du sort : case normale, comme avant")
+  -- C61 : familier d'un autre joueur sans reponse du sort, portee de son maitre secrete (donjon)
+  -- (limite du faux client : « if valeur then » sur un secret ne se detecte pas ; on passe au moins par ce chemin)
+  OUTSIDE = false target.isPet = true SECRET = true
+  local fromBoolean = target.SetAlphaFromBoolean
+  local secretAlpha
+  target.SetAlphaFromBoolean = function(self, value, ...) secretAlpha = issecretvalue(value) return fromBoolean(self, value, ...) end
+  Z.cellUpdates.range(target)
+  assert(secretAlpha, "familier : portee secrete du maitre pas confiee au jeu")
+  target.isPet, target.SetAlphaFromBoolean, SECRET = nil, nil, false
   C_Spell.IsSpellInRange, OUTSIDE = spellRange, false
   local clicked = target:GetAttribute("spell1") or target:GetAttribute("macrotext1")
   assert(clicked and target:GetAttribute("unit") == "target", "clic-soin sur la case du PNJ amical")
