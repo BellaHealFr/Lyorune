@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.65.0] - 2026-12-04
+
+### Added
+
+- ▸ Class themes for the windows: druid, priest, paladin, shaman, or your own class. (Options › General and help)
+
 ## [1.64.0] - 2026-12-03
 
 ### Added
@@ -1243,6 +1249,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.65.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.64.0...v1.65.0
 [1.64.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.63.2...v1.64.0
 [1.63.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.63.1...v1.63.2
 [1.63.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.63.0...v1.63.1
