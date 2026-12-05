@@ -4059,6 +4059,9 @@ local function Build()
 	side.bg = UI.Paint(UI.Tex(side, "BACKGROUND"), "side", "sideAlpha") -- un ton à part de la page
 	side.bg:SetAllPoints()
 	UI.Style(side, "sidebar") -- dégradé (druide) ou reflet du bord droit (paladin), si le thème en a un
+	-- Thèmes de classe : la peinture de la spécialisation sous le fond, qui la voile à moitié, assombrie vers le bas
+	side.paint = UI.ClassPaint(side, false, function() return side:GetWidth(), side:GetHeight() end, "BACKGROUND", -2)
+	side.paint:SetAllPoints()
 	side.line = UI.Paint(UI.Tex(side, "ARTWORK"), "line")
 	side.line:SetWidth(1)
 	side.line:SetPoint("TOPRIGHT")
@@ -4071,6 +4074,14 @@ local function Build()
 	-- MMORPG : la page gauche du livre de sorts du jeu par-dessus (cachée dans les autres thèmes)
 	window.pageArt = UI.PageArt(window, "left")
 	window.pageArt:SetAllPoints(window.plate)
+	-- Thèmes de classe : le blason d'or de la classe en filigrane, au bas de la page ; la peinture de la
+	-- spécialisation en bandeau dans l'en-tête, entre les bords du cadre, voilée aux deux bouts pour lire
+	window.filigree = UI.Filigree(window, 300)
+	window.filigree:SetPoint("BOTTOMRIGHT", window.plate, "BOTTOMRIGHT", -12, 8)
+	window.band = UI.ClassPaint(window, true, function() return window:GetWidth() - 14, HEAD - 7 end, "BACKGROUND", 3)
+	window.band:SetPoint("TOPLEFT", 7, -7)
+	window.band:SetPoint("TOPRIGHT", -7, -7)
+	window.band:SetHeight(HEAD - 7)
 	-- Familles (Commencer, Soigner, Voir, Groupe, Partager) : leur nom, discret, au-dessus de leurs chapitres
 	window.families = {}
 	for i, chapter in ipairs(chapters) do

@@ -15858,7 +15858,9 @@ end)
 
 step("etape 48, lot C2 : matiere des runes, marque du chapitre ouvert et embleme de classe", function()
   local UI = Z.UI
-  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast, class = Z.class, magic = Z.db.magicEffects, calm = Z.db.reduceMotion }
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast, class = Z.class, magic = Z.db.magicEffects, calm = Z.db.reduceMotion, texture = rawget(_G, "C_Texture") }
+  -- Le jeu connaît les blasons des classes (lot 7a)
+  rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return name:find("^talents%-animations%-class%-") and {} or nil end })
   local function lum(c)
     local function ch(v) return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
     return 0.2126 * ch(c[1]) + 0.7152 * ch(c[2]) + 0.0722 * ch(c[3])
@@ -15941,9 +15943,12 @@ step("etape 48, lot C2 : matiere des runes, marque du chapitre ouvert et embleme
         local a, b = side.rune.matter[key]._color[4], closed.rune.matter[key]._color[4]
         assert(a > b, theme .. " : rune au repos aussi marquee que celle du chapitre ouvert")
       end
-      -- Emblème de la classe du thème, à l'anneau de sa couleur ; caché hors thème de classe
+      -- Emblème de la classe du thème : son blason d'or (lot 7a), ou l'icône à l'anneau de sa couleur en contraste
+      -- élevé ; caché hors thème de classe
       assert(emblem:IsShown() == (skin.class ~= nil) and emblem.class == skin.class, theme .. " : embleme")
-      if skin.class then
+      if skin.class and not Z.db.highContrast then
+        assert(emblem.sigil:IsShown() and emblem.sigil._atlas == skin.sigil and not emblem.icon:IsShown() and not emblem.ring:IsShown(), theme .. " : blason de la classe")
+      elseif skin.class then
         local c = C_ClassColor.GetClassColor(skin.class)
         assert(emblem.icon._tex == "Interface\\TargetingFrame\\UI-Classes-Circles" and emblem.icon:IsShown(), theme .. " : icone de classe")
         assert(emblem.ring._color[1] == c.r and emblem.ring._color[3] == c.b, theme .. " : anneau a la couleur de la classe")
@@ -15971,12 +15976,13 @@ step("etape 48, lot C2 : matiere des runes, marque du chapitre ouvert et embleme
     Check("PALADIN")
     assert(side.border:IsShown() and not side.bar:IsShown() and not side.rune.matter.light:IsShown(), "contraste eleve : plat")
     Z.db.highContrast = false
-    -- Sans icône de classe dans le jeu : pas d'emblème, aucune erreur
+    -- Sans icône de classe dans le jeu (contraste élevé, sans blason) : pas d'emblème, aucune erreur
     rawset(_G, "CLASS_ICON_TCOORDS", nil)
-    Z.db.windowTheme = "DRUID" Z:Refresh()
+    Z.db.windowTheme, Z.db.highContrast = "DRUID", true Z:Refresh()
     assert(not emblem:IsShown() and emblem.class == nil and UI.skinName == "DRUID", "sans icone de classe : embleme cache")
   end)
   rawset(_G, "CLASS_ICON_TCOORDS", nil)
+  rawset(_G, "C_Texture", saved.texture)
   Z.class = saved.class
   Z.db.windowTheme, Z.db.highContrast, Z.db.magicEffects, Z.db.reduceMotion = saved.theme, saved.contrast, saved.magic, saved.calm
   Z:Refresh()
@@ -16840,6 +16846,103 @@ step("refonte des options, lot 6c : MMORPG, traits du journal de quetes, nouveau
     news:Hide()
     w:Hide()
   end)
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("refonte des options, lot 7a : themes de classe, peinture de la specialisation, blason d'or en filigrane et sur la case temoin", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast, class = Z.class, texture = rawget(_G, "C_Texture"),
+    ct = rawget(_G, "C_ClassTalents"), tr = rawget(_G, "C_Traits"), unitClass = UnitClass }
+  local ok, err = pcall(function()
+    -- Atlas du jeu : triptyque de 2046 x 1177 au coin haut gauche d'un fichier de 2048 x 2048
+    local atlas = { width = 2046, height = 1177, leftTexCoord = 0, rightTexCoord = 2046 / 2048, topTexCoord = 0,
+      bottomTexCoord = 1177 / 2048, file = 4242 }
+    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return (name:find("^talent%-background%-") or name:find("^talents%-animations%-class%-")) and atlas or nil end })
+    -- Recadrage : la zone est remplie sans déformation, dans le volet demandé, le point choisi en vue
+    local l, r, t, b = UI.PaintCoords(atlas, 3, 682, 1177, 0.5, 0.5)
+    assert(math.abs(l - 1364 / 2048) < 1e-9 and math.abs(r - 2046 / 2048) < 1e-9 and t == 0 and math.abs(b - 1177 / 2048) < 1e-9, "volet entier")
+    l, r, t, b = UI.PaintCoords(atlas, 1, 1000, 50, 0.5, 0)
+    local scale = 1000 / 682
+    assert(l == 0 and math.abs(r - 682 / 2048) < 1e-9 and t == 0 and math.abs(b - 50 / scale / 2048) < 1e-9, "bandeau : toute la largeur, en haut")
+    l, r = UI.PaintCoords(atlas, 2, 100, 1177, 1, 0.5, 2)
+    assert(math.abs(r - 1364 / 2048) < 1e-9 and math.abs((r - l) - 50 / 2048) < 1e-9, "colonne approchee, calee a droite du volet")
+    assert(UI.PaintCoords(atlas, 1, 0, 50, 0.5, 0.5) == nil and UI.PaintCoords({ width = 0, height = 0 }, 1, 10, 10, 0, 0) == nil, "sans mesure : rien")
+    -- Atlas écrits en entier (surveillés par impact_api), un volet d'office et trois cadrages par thème de classe
+    for _, name in ipairs({ "DRUID", "PRIEST", "SHADOW", "PALADIN", "SHAMAN" }) do
+      local skin = UI.skins[name]
+      assert(skin.paint.atlas:find("^talent%-background%-%l+$") and skin.sigil:find("^talents%-animations%-class%-%l+$"), name .. " : atlas")
+      assert(#skin.paint.focus == 3 and skin.paint.focus[skin.paint.tree], name .. " : volets")
+    end
+    assert(UI.skins.SHADOW.paint.tree == 3 and UI.skins.PRIEST.paint.tree == 2, "Ombre : son volet")
+    Z:ToggleOptions("Apparence")
+    local w = Z:OptionsWindow()
+    local side, band, filigree, emblem = w.side, w.band, w.filigree, w.witness.stage.emblem
+    side:SetHeight(600) w:SetSize(1080, 708)
+    local function Panel(tex) return math.floor(tex._coords[1] * 2048 / 682) + 1 end
+    Z.db.highContrast, Z.db.windowTheme = false, "DRUID" Z:Refresh()
+    assert(band:IsShown() and band._tex == 4242 and side.paint:IsShown() and side.paint._tex == 4242, "druide : peinture dans l'en-tete et la barre laterale")
+    assert(Panel(band) == 3 and Panel(side.paint) == 3, "druide : volet de la Restauration")
+    for _, tex in ipairs({ band, side.paint }) do
+      assert(tex._coords[2] <= 2046 / 2048 + 1e-9 and tex._coords[1] >= 1364 / 2048 - 1e-9, "dans le volet")
+    end
+    assert(band._layer == "BACKGROUND" and band._sublevel > w.shade._sublevel and side.paint._sublevel < 0, "sous le cadre et le texte, la barre au-dessous de son fond")
+    assert(filigree:IsShown() and filigree._atlas == "talents-animations-class-druid", "druide : blason en filigrane")
+    assert(emblem.sigil:IsShown() and emblem.sigil._atlas == "talents-animations-class-druid", "druide : blason sur la case temoin")
+    -- Taille changée : recadré
+    local before = band._coords[4]
+    w:SetSize(1080, 708) band:SetHeight(51) w._w = 900 w:Run("OnSizeChanged")
+    assert(band._coords[4] ~= before, "en-tete recadre a la nouvelle largeur")
+    w._w = 1080 w:Run("OnSizeChanged")
+    -- Moderne et contraste élevé : rien
+    Z.db.windowTheme = "MODERN" Z:Refresh()
+    assert(not band:IsShown() and not side.paint:IsShown() and not filigree:IsShown(), "Moderne : ni peinture ni filigrane")
+    Z.db.windowTheme, Z.db.highContrast = "PALADIN", true Z:Refresh()
+    assert(not band:IsShown() and not side.paint:IsShown() and not filigree:IsShown() and not emblem.sigil:IsShown(), "contraste eleve : rien")
+    Z.db.highContrast = false Z:Refresh()
+    assert(Panel(band) == 1 and filigree._atlas == "talents-animations-class-paladin", "paladin : volet du Sacre, son blason")
+    -- Atlas absent (nouveau build) : rien, aucune erreur
+    rawset(_G, "C_Texture", nil) UI.Repaint() UI.ApplySkin()
+    assert(not band:IsShown() and not side.paint:IsShown(), "atlas absent : rien")
+    assert(not filigree:IsShown() and not emblem.sigil:IsShown() and emblem.ring:IsShown(), "blason absent : filigrane cache, anneau de retour")
+    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return (name:find("^talent%-background%-") or name:find("^talents%-animations%-class%-")) and atlas or nil end })
+    -- « Ma classe » : le volet de l'arbre le plus rempli, relu quand les talents changent ; un thème choisi garde le sien
+    local spent = { [11328] = 31, [11347] = 0, [11340] = 5 }
+    rawset(_G, "UnitClass", function() return "Druide", "DRUID" end)
+    rawset(_G, "C_ClassTalents", { GetActiveConfigID = function() return 7 end })
+    rawset(_G, "C_Traits", {
+      GetConfigInfo = function() return { treeIDs = { 42 } } end,
+      GetGroupDisplayInfoByTreeID = function() return { { groupID = 11328 }, { groupID = 11347 }, { groupID = 11340 } } end,
+      GetGroupCurrencyInfo = function(_, ids) return { { currencyInfos = { { spent = spent[ids[1]] } } } } end,
+    })
+    Z.class = "DRUID"
+    FireEvent("TRAIT_CONFIG_UPDATED", 7)
+    assert(Z.MyTalentTree() == 1, "arbre le plus rempli : Equilibre")
+    Z.db.windowTheme = "CLASS" Z:Refresh()
+    assert(UI.skinName == "DRUID" and Panel(band) == 1 and Panel(side.paint) == 1, "Ma classe : volet de l'Equilibre")
+    spent[11328], spent[11340] = 0, 40
+    FireEvent("TRAIT_CONFIG_UPDATED", 7)
+    assert(Panel(band) == 3 and Panel(side.paint) == 3, "talents changes : volet repeint sans changer de theme")
+    spent[11340] = 0 spent[11347] = 12
+    FireEvent("TRAIT_CONFIG_UPDATED", 7)
+    Z.db.windowTheme = "DRUID" Z:Refresh()
+    assert(Panel(band) == 3, "theme Druide choisi : volet de la Restauration, quels que soient les talents")
+    -- Une classe sans rôle tiré des talents (prêtre) a aussi son arbre ; sans aucun point : le volet d'office
+    rawset(_G, "UnitClass", function() return "Prêtre", "PRIEST" end)
+    spent = { [11328] = 0, [11347] = 0, [11340] = 21 }
+    FireEvent("TRAIT_CONFIG_UPDATED", 7)
+    Z.class = "PRIEST" Z.db.windowTheme = "CLASS" Z:Refresh()
+    assert(Z.MyTalentTree() == 3 and Panel(band) == 3 and Z.UnitRole("player") ~= nil, "pretre : volet de l'Ombre")
+    spent = { [11328] = 0, [11347] = 0, [11340] = 0 }
+    FireEvent("TRAIT_CONFIG_UPDATED", 7)
+    assert(Z.MyTalentTree() == nil and Panel(band) == 2, "sans point : volet du Sacre")
+    w:Hide()
+  end)
+  rawset(_G, "C_Texture", saved.texture) rawset(_G, "C_ClassTalents", saved.ct) rawset(_G, "C_Traits", saved.tr)
+  rawset(_G, "UnitClass", saved.unitClass)
+  FireEvent("TRAIT_CONFIG_UPDATED", 7)
+  Z.class = saved.class
   Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
   Z:Refresh()
   assert(ok, err)
