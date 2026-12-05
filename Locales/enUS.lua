@@ -570,9 +570,9 @@ Z.translations.enUS = {
 		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"25\" and \"40\" buttons open test mode. At the very bottom, |cff33dd88What it does|r explains the setting under your mouse.",
 	["Un réglage introuvable ? Tapez un mot dans la |cff33dd88recherche|r (|cff33dd88Ctrl F|r) : un réglage, avec sa valeur, ou un chapitre ; un clic vous y mène. Votre |cff33dd88profil|r, en haut à droite, mène à Profils et partage.\n\n"
 			.. "L'|cff33dd88Accueil|r, en haut de la barre, liste vos réglages changés et relance ce tutoriel. "
-			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : |cff33dd88Me montrer|r mène au réglage de chacune. "
+			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : les versions à gauche, un filtre Nouveau, Amélioré, Corrigé, et |cff33dd88Me montrer dans|r un chapitre sous chaque nouveauté. "
 			.. "Tout en bas, |cff33dd88Les amis de Lyorune|r : Lyorune en chiffres, le canal des soigneurs (français, anglais) et votre carnet de soigneur."] =
-		"Cannot find a setting? Type a word in the |cff33dd88search|r box (|cff33dd88Ctrl F|r): a setting, with its value, or a chapter; a click takes you there. Your |cff33dd88profile|r, at the top right, leads to Profiles and sharing.\n\n|cff33dd88Home|r, at the top of the sidebar, lists your changed settings and restarts this tutorial. The |cff33dd88What's new|r button, next to the search box, opens the news again (its golden number: the versions not read yet): |cff33dd88Show me|r takes you to each feature's setting. At the very bottom, |cff33dd88Friends of Lyorune|r: Lyorune in numbers, the healers' channel (French, English) and your healer's notebook.",
+		"Cannot find a setting? Type a word in the |cff33dd88search|r box (|cff33dd88Ctrl F|r): a setting, with its value, or a chapter; a click takes you there. Your |cff33dd88profile|r, at the top right, leads to Profiles and sharing.\n\n|cff33dd88Home|r, at the top of the sidebar, lists your changed settings and restarts this tutorial. The |cff33dd88What's new|r button, next to the search box, opens the news again (its golden number: the versions not read yet): versions on the left, a New, Improved, Fixed filter, and |cff33dd88Show me in|r a chapter under each feature. At the very bottom, |cff33dd88Friends of Lyorune|r: Lyorune in numbers, the healers' channel (French, English) and your healer's notebook.",
 	["Vous savez l'essentiel. Bon soin !\n\nAstuce : avant un combat important, vérifiez le chapitre Sorts et raccourcis. "
 			.. "Les changements de clics et de taille demandés en combat s'appliquent dès qu'il se termine.\n\n"
 			.. "Le bouton Lyorune au bord de la mini-carte ouvre les options (clic gauche) ou le mode test (clic droit). "
@@ -1376,6 +1376,16 @@ Z.translations.enUS = {
 	["Nouveau pour vous"] = "New for you",
 	["Me montrer"] = "Show me",
 	["Mène au réglage de cette nouveauté dans les options."] = "Takes you to this feature's setting in the options.",
+	["Me montrer dans %s"] = "Show me in %s",
+	["Ouvre les options sur le chapitre de cette nouveauté."] = "Opens the options on this feature's chapter.",
+	["Rien de ce type à montrer ici."] = "Nothing of this kind to show here.",
+	["Tout"] = "All",
+	["Depuis votre visite"] = "Since your last visit",
+	["Tout est lu"] = "All read",
+	["1 version depuis votre dernière visite"] = "1 version since your last visit",
+	["%d versions depuis votre dernière visite"] = "%d versions since your last visit",
+	["Journal complet (%d versions)"] = "Full log (%d versions)",
+	["S'ouvre seule après une mise à jour : réglage dans « Général et aide »."] = "Opens by itself after an update: setting in \"General and help\".",
 	["Carnet éteint : plus rien n'est compté, vos chiffres sont gardés."] = "Notebook off: nothing is counted any more, your numbers are kept.",
 	["Un mot de BellaDroode"] = "A word from BellaDroode",
 	["Soigner, c'est le plus beau rôle de Warcraft. C'est voir une barre de vie plonger et la relever d'un geste, tenir tout un raid debout quand le boss frappe fort, sentir le groupe avancer parce que vous êtes là. J'aime ce jeu de tout mon cœur, et j'ai créé Lyorune pour que chaque soigneur vive ces instants pleinement, les yeux sur ses alliés et non sur ses cadres. Merci à vous qui le faites vivre, qui proposez des idées et signalez les bugs : chaque version vous doit un peu. Bons soins, et que la Lumière, la nature ou les esprits guident vos mains !"] = "Healing is the finest role in Warcraft. It is watching a health bar plunge and lifting it back with a single gesture, keeping a whole raid standing when the boss hits hard, feeling the group move forward because you are there. I love this game with all my heart, and I made Lyorune so every healer can live these moments to the full, eyes on their allies and not on their frames. Thank you for bringing it to life, sharing ideas and reporting bugs: every version owes you a little. Happy healing, and may the Light, nature or the spirits guide your hands!",
