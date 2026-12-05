@@ -557,10 +557,10 @@ Z.translations.enUS = {
 			.. "Ouvrez-le avec |cff33dd88/lyorune test|r, ou avec « 5 », « 10 », « 25 » ou « 40 » sous la case témoin des options. Glissez son bandeau pour le déplacer ; un second clic sur le même nombre, ou le bouton |cff33dd88Fermer|r au bout du bandeau, le quitte ; il se ferme aussi tout seul en combat."] =
 		"|cff33dd88Test mode|r shows a fake group that lives like a real one: wounded players, incoming heals, dispels, low health. Click a cell: your real spell is cast on you, and the cell reacts (heal, buff, Leeroy's resurrection).\n\nOpen it with |cff33dd88/lyorune test|r, or with \"5\", \"10\", \"25\" or \"40\" under the preview cell of the options. Drag its banner to move it; a second click on the same number, or the |cff33dd88Close|r button at the end of the banner, leaves it; it also closes by itself in combat.",
 	["Tout se règle ici et s'enregistre tout seul. Rien n'est obligatoire : chaque élément a sa case à cocher.\n\n"
-			.. "À gauche, un |cff33dd88chapitre|r par sujet ; sa pastille d'or compte vos réglages changés. "
+			.. "À gauche, les |cff33dd88chapitres|r, rangés en cinq familles (Commencer, Soigner, Voir, Groupe, Partager) ; un chiffre d'or compte vos réglages changés. "
 			.. "Dessous, « Enregistrer mes réglages » les garde sous un nom.\n\n"
 			.. "Son habillage se choisit dans Général et aide : Moderne, Classique, MMORPG, Noël ou celui de votre classe."] =
-		"Everything is set here and saved by itself. Nothing is mandatory: every element has its checkbox.\n\nOn the left, one |cff33dd88chapter|r per topic; its golden badge counts your changed settings. Below, \"Save my settings\" keeps them under a name.\n\nIts look is picked in General and help: Modern, Classic, MMORPG, Christmas or the one for your class.",
+		"Everything is set here and saved by itself. Nothing is mandatory: every element has its checkbox.\n\nOn the left, the |cff33dd88chapters|r, sorted into five families (Get started, Heal, Display, Group, Share); a golden number counts your changed settings. Below, \"Save my settings\" keeps them under a name.\n\nIts look is picked in General and help: Modern, Classic, MMORPG, Christmas or the one for your class.",
 	["Chaque partie du chapitre a son |cff33dd88onglet|r, sous son nom ; la page défile à la molette. « Réglages fins » déplie les réglages plus rares. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation.\n\n"
 			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » à côté du nom du chapitre, "
 			.. "ou « Annuler mes changements » au bas de la fenêtre."] =
@@ -568,11 +568,11 @@ Z.translations.enUS = {
 	["La |cff33dd88case témoin|r suit chaque réglage en direct, avec un faux groupe dessous.\n\n"
 			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test."] =
 		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"25\" and \"40\" buttons open test mode.",
-	["Un réglage introuvable ? Tapez un mot dans la |cff33dd88recherche|r : un clic sur un résultat vous y mène.\n\n"
+	["Un réglage introuvable ? Tapez un mot dans la |cff33dd88recherche|r (|cff33dd88Ctrl F|r) : un réglage, avec sa valeur, ou un chapitre ; un clic vous y mène. Votre |cff33dd88profil|r, en haut à droite, mène à Profils et partage.\n\n"
 			.. "L'|cff33dd88Accueil|r, en haut de la barre, liste vos réglages changés et relance ce tutoriel. "
-			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre : |cff33dd88Me montrer|r mène au réglage de chacune. "
+			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : |cff33dd88Me montrer|r mène au réglage de chacune. "
 			.. "Tout en bas, |cff33dd88Les amis de Lyorune|r : Lyorune en chiffres, le canal des soigneurs (français, anglais) et votre carnet de soigneur."] =
-		"Cannot find a setting? Type a word in the |cff33dd88search|r box: clicking a result takes you there.\n\n|cff33dd88Home|r, at the top of the sidebar, lists your changed settings and restarts this tutorial. The |cff33dd88What's new|r button, next to the search box, opens the news again: |cff33dd88Show me|r takes you to each feature's setting. At the very bottom, |cff33dd88Friends of Lyorune|r: Lyorune in numbers, the healers' channel (French, English) and your healer's notebook.",
+		"Cannot find a setting? Type a word in the |cff33dd88search|r box (|cff33dd88Ctrl F|r): a setting, with its value, or a chapter; a click takes you there. Your |cff33dd88profile|r, at the top right, leads to Profiles and sharing.\n\n|cff33dd88Home|r, at the top of the sidebar, lists your changed settings and restarts this tutorial. The |cff33dd88What's new|r button, next to the search box, opens the news again (its golden number: the versions not read yet): |cff33dd88Show me|r takes you to each feature's setting. At the very bottom, |cff33dd88Friends of Lyorune|r: Lyorune in numbers, the healers' channel (French, English) and your healer's notebook.",
 	["Vous savez l'essentiel. Bon soin !\n\nAstuce : avant un combat important, vérifiez le chapitre Sorts et raccourcis. "
 			.. "Les changements de clics et de taille demandés en combat s'appliquent dès qu'il se termine.\n\n"
 			.. "Le bouton Lyorune au bord de la mini-carte ouvre les options (clic gauche) ou le mode test (clic droit). "
@@ -1002,6 +1002,13 @@ Z.translations.enUS = {
 	["Rétablir : %s"] = "Reset: %s", ["Rétablir comme à l'installation"] = "Reset to default",
 	["1 réglage différent de l'installation, choisi par vous. Une rune d'or le marque dans le chapitre."] = "1 setting different from the default, chosen by you. A golden rune marks it in the chapter.",
 	["%d réglages différents de l'installation, choisis par vous. Une rune d'or les marque dans le chapitre."] = "%d settings different from the default, chosen by you. A golden rune marks them in the chapter.",
+
+	-- Refonte des options, lot 3 : familles de la barre latérale, en-tête (Nouveautés, recherche, profil)
+	["Commencer"] = "Get started", ["Soigner"] = "Heal", ["Voir"] = "Display", ["Partager"] = "Share",
+	["Ctrl F"] = "Ctrl F", ["Chapitre"] = "Chapter", ["Profil :"] = "Profile:",
+	["Votre profil actif. Un clic ouvre « Profils et partage » pour en changer."] = "Your active profile. Click to open \"Profiles and sharing\" and change it.",
+	["Une version depuis votre dernière lecture des nouveautés. Un clic pour la lire, avec « Me montrer » pour aller au réglage."] = "One version since you last read the news. Click to read it, with \"Show me\" to go to the setting.",
+	["%d versions depuis votre dernière lecture des nouveautés. Un clic pour les lire, avec « Me montrer » pour aller au réglage."] = "%d versions since you last read the news. Click to read them, with \"Show me\" to go to the setting.",
 
 	-- Fenêtre d'options à chapitres (1.26.0) : Accueil, Profils et partage
 	["Profil actif"] = "Active profile", ["Changer de profil"] = "Change profile", ["Aucun profil"] = "No profile",
