@@ -344,8 +344,8 @@ local function DrawThumb(thumb)
 
 	local chosen = db.shape == thumb.id
 	thumb.chosen = chosen
-	thumb.border:SetColor(unpack(chosen and UI.accent or UI.line))
-	thumb.label:SetTextColor(unpack(chosen and UI.accent or UI.dim))
+	thumb.border:SetColor(unpack(UI.Palette(thumb)[chosen and "accent" or "line"])) -- encre sur une page de parchemin
+	UI.Paint(thumb.label, chosen and "accent" or "dim")
 end
 
 local function BuildThumb(parent, id, label, onClick)
@@ -370,7 +370,7 @@ local function BuildThumb(parent, id, label, onClick)
 	end)
 	thumb:SetScript("OnEnter", function(self)
 		local shape = Z.shapes[self.id]
-		self.border:SetColor(unpack(UI.accent))
+		self.border:SetColor(unpack(UI.Palette(self).accent)) -- rouge sombre sur une page de parchemin
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(L[label], UI.accent[1], UI.accent[2], UI.accent[3])
 		GameTooltip:AddLine(L["Cases de %d x %d, texte %d."]:format(shape.width, shape.height, shape.fontSize), 1, 1, 1)
@@ -378,7 +378,7 @@ local function BuildThumb(parent, id, label, onClick)
 		GameTooltip:Show()
 	end)
 	thumb:SetScript("OnLeave", function(self)
-		self.border:SetColor(unpack(self.chosen and UI.accent or UI.line))
+		self.border:SetColor(unpack(UI.Palette(self)[self.chosen and "accent" or "line"]))
 		GameTooltip:Hide()
 	end)
 	return thumb
@@ -1220,7 +1220,7 @@ function RefreshClicks()
 		banner:SetShown(spell ~= nil)
 		if spell then
 			banner.icon:SetTexture(spell.icon)
-			banner.text:SetText(L["Nouveau sort sans clic :"] .. " |cff" .. UI.Hex("text") .. spell.name .. "|r")
+			banner.text:SetText(L["Nouveau sort sans clic :"] .. " |cff" .. UI.Hex("text", banner.text) .. spell.name .. "|r")
 		end
 		local top = spell and 66 or 36
 		clickList.list:ClearAllPoints()
@@ -1245,7 +1245,7 @@ function RefreshClicks()
 			row.add:SetShown(line ~= nil and not line.variant)
 			if line and line.variant then
 				-- sous-ligne : la situation, en retrait, puis ce que lance la variante
-				row.key.label:SetText("|cff" .. UI.Hex("dim") .. L[line.variant[2]] .. "|r")
+				row.key.label:SetText("|cff" .. UI.Hex("dim", row.key.label) .. L[line.variant[2]] .. "|r")
 				row.key.tip = L[VARIANT_TIPS[line.variant[1]]]
 				row.spell.label:SetText(SpellText(line.value))
 				for _, toggle in ipairs(row.trinkets) do toggle:Hide() end
@@ -1262,7 +1262,7 @@ function RefreshClicks()
 				row.key.label:SetText((game and "|cffff9933" or "") .. Z:TriggerLabel(binding))
 				row.key.tip = game and L["Le clic pour lancer du jeu lance aussi %s avec cette combinaison, et peut passer avant Lyorune. Changez l'un des deux : cliquez ici pour une autre combinaison, ou retirez-la dans le clic pour lancer du jeu."]:format(game)
 					or L["Changer ce raccourci : cliquez, puis faites la nouvelle combinaison. S'il était déjà pris, les deux sorts sont échangés."]
-				row.spell.label:SetText(binding.value ~= "" and SpellText(binding.value) or "|cff" .. UI.Hex("dim") .. L["Sort"] .. "|r")
+				row.spell.label:SetText(binding.value ~= "" and SpellText(binding.value) or "|cff" .. UI.Hex("dim", row.spell.label) .. L["Sort"] .. "|r")
 				-- Bijoux : montrés si « Bijoux avec les sorts » est allumé, ou si la ligne a déjà un bijou
 				local trinkets = Z.TakesTrinket(binding.value) and (Z.db.trinketButtons or (binding.trinkets or 0) > 0)
 				for index, toggle in ipairs(row.trinkets) do
@@ -1344,7 +1344,7 @@ local function BarIcons(page, width)
 		icon:SetScript("OnClick", PickupBarMacro)
 		icon:SetScript("OnDragStart", PickupBarMacro)
 		icon:SetScript("OnEnter", function(button)
-			button.border:SetColor(UI.accent[1], UI.accent[2], UI.accent[3])
+			button.border:SetColor(unpack(UI.Palette(button).accent))
 			GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
 			GameTooltip:SetText(button.macro.name, UI.accent[1], UI.accent[2], UI.accent[3])
 			GameTooltip:AddLine(button.macro.body, 1, 1, 1)
@@ -1393,7 +1393,7 @@ local function OpenRanks(icon)
 			ranks.rows[i] = row
 		end
 		row.value, row.id = choice.value, choice.id
-		row.label:SetText(i == 1 and "|cff" .. UI.Hex("accent") .. choice.text .. "|r" or choice.text)
+		row.label:SetText(i == 1 and "|cff" .. UI.Hex("accent", row.label) .. choice.text .. "|r" or choice.text)
 		row:Show()
 	end
 	for i = #list + 1, #ranks.rows do ranks.rows[i]:Hide() end
@@ -1477,7 +1477,7 @@ local function OpenPicker(title, onChoose, spellsOnly, side)
 			icon.texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 			icon.border = UI.Border(icon, 1)
 			icon:SetScript("OnEnter", function(self)
-				self.border:SetColor(UI.accent[1], UI.accent[2], UI.accent[3])
+				self.border:SetColor(unpack(UI.Palette(self).accent))
 				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 				if self.spell then
 					GameTooltip:SetSpellByID(self.spell.id)
@@ -1597,7 +1597,7 @@ local function CaptureTrigger(button, onTrigger)
 		end)
 	end
 	button.capturing = true
-	button.label:SetText("|cff" .. UI.Hex("accent") .. L["Cliquez ici ou appuyez sur une touche..."] .. "|r")
+	button.label:SetText("|cff" .. UI.Hex("accent", button.label) .. L["Cliquez ici ou appuyez sur une touche..."] .. "|r")
 	button:EnableKeyboard(true)
 	button:EnableMouseWheel(true)
 	button:SetScript("OnKeyDown", function(_, key)
@@ -2076,7 +2076,7 @@ local function ProfileBox(page, width)
 		end
 		picker:Update()
 		local active = Z.db.activeProfile ~= "" and Z.db.activeProfile or L["aucun"]
-		status:SetText(L["Profil en cours : %s"]:format("|cff" .. UI.Hex("text") .. active .. "|r"))
+		status:SetText(L["Profil en cours : %s"]:format("|cff" .. UI.Hex("text", status) .. active .. "|r"))
 	end
 	box:SetScript("OnShow", box.Update)
 	box:Update()
@@ -2385,7 +2385,7 @@ local function CommandList(page, width)
 	list:SetSpacing(4)
 	box.list = list
 	box.Update = function()
-		local c, lines = "|cff" .. UI.Hex("accent"), {}
+		local c, lines = "|cff" .. UI.Hex("accent", list), {}
 		for i, command in ipairs(COMMANDS) do lines[i] = c .. "/lyorune" .. command[1] .. "|r  " .. L[command[2]] end
 		-- les raccourcis du jeu (Bindings.xml) : où les trouver, aucune touche n'étant posée au départ
 		lines[#lines + 1] = "\n" .. L["Touches au choix dans les raccourcis du jeu (Échap, Options, Raccourcis, AddOns, Lyorune) : ouvrir les options, afficher ou masquer les cadres, poser le prochain buff manquant, mode test. Aucune touche au départ."]
@@ -2714,8 +2714,9 @@ local function AuthorWord(page, width)
 	return box
 end
 
--- Un ami du mur : son nom à la couleur de sa classe, puis sa classe et son mode de jeu (traduits mot par mot)
-local function FriendLine(friend)
+-- Un ami du mur : son nom à la couleur de sa classe, puis sa classe et son mode de jeu (traduits mot par mot) ;
+-- shown : le texte qui l'affiche (à l'encre sur une page de parchemin)
+local function FriendLine(friend, shown)
 	if type(friend) == "string" then return friend end
 	local text = friend.name or ""
 	if friend.class and friend.class ~= "" then
@@ -2728,7 +2729,7 @@ local function FriendLine(friend)
 		word = word:match("^%s*(.-)%s*$")
 		if word ~= "" then about[#about + 1] = L[word] end
 	end
-	if #about > 0 then text = text .. "  |cff" .. UI.Hex("dim") .. table.concat(about, ", ") .. "|r" end
+	if #about > 0 then text = text .. "  |cff" .. UI.Hex("dim", shown) .. table.concat(about, ", ") .. "|r" end
 	return text
 end
 
@@ -2749,7 +2750,7 @@ local function ThanksWall(page, width)
 	box.how:SetText(L["Ce mur remercie les joueurs qui font grandir Lyorune : en proposant des améliorations, en signalant des bugs régulièrement pour le rendre le plus parfait possible, ou en le faisant connaître autour d'eux. Vous en êtes ? Dites-le sur le Discord ou sur GitHub : un nom n'y figure qu'avec l'accord de son joueur."])
 	box.Update = function(self)
 		local lines = {}
-		for i, friend in ipairs(Z.about and Z.about.names or {}) do lines[i] = FriendLine(friend) end
+		for i, friend in ipairs(Z.about and Z.about.names or {}) do lines[i] = FriendLine(friend, self.thanks) end
 		self.thanks:SetText(#lines > 0 and table.concat(lines, "\n") or L["Votre nom ici ?"])
 		Fit(self, math.ceil(self.thanks:GetStringHeight() + self.how:GetStringHeight()) + 14)
 	end
@@ -3305,14 +3306,20 @@ end
 -- Page d'un chapitre, construite à sa première ouverture. En haut, fixe : la rune du chapitre, son nom, sa phrase,
 -- « Rétablir cette page » et les onglets de ses parties ; dessous, la partie ouverte, qui défile. Le chapitre
 -- s'ouvre sur sa première partie ; l'onglet choisi reste ouvert pendant la partie de jeu.
+-- Bas d'une page de chapitre : au-dessus du pied, et de l'ornement du bas de la page de parchemin s'il y en a une
+local function PlaceScroll(scroll)
+	scroll:SetPoint("BOTTOMRIGHT", -WITNESS - 8, FOOT + UI.PageMargin("bottom"))
+end
+
 local function BuildChapter(index)
 	local chapter = chapters[index]
 	if chapter.page then return chapter.page end
-	local head = CreateFrame("Frame", nil, window)
+	-- En-tête et partie ouverte s'écrivent à l'encre sur la page de parchemin du MMORPG (UI.InkZone)
+	local head = UI.InkZone(CreateFrame("Frame", nil, window))
 	head:SetPoint("TOPLEFT", SIDE + 28, -HEAD - 10)
 	head:SetWidth(PAGE_W)
-	local scroll = UI.Scroll(window)
-	scroll:SetPoint("BOTTOMRIGHT", -WITNESS - 8, FOOT) -- la case témoin occupe la droite
+	local scroll = UI.Scroll(window, true)
+	PlaceScroll(scroll) -- la case témoin occupe la droite ; en bas, la place des ornements de la page de parchemin
 	-- Toute la page, de l'en-tête au bas de la partie ouverte (la visite guidée l'encadre)
 	local area = CreateFrame("Frame", nil, window)
 	area:SetPoint("TOPLEFT", head)
@@ -3605,7 +3612,7 @@ local function WitnessLegend(hots)
 end
 
 local function BuildWitness()
-	local col = CreateFrame("Frame", nil, window)
+	local col = UI.InkZone(CreateFrame("Frame", nil, window)) -- à l'encre sur la page droite du MMORPG
 	col:SetPoint("TOPRIGHT", -10, -HEAD)
 	col:SetPoint("BOTTOMRIGHT", -10, FOOT)
 	col:SetWidth(WITNESS - 10)
@@ -3615,18 +3622,23 @@ local function BuildWitness()
 	col.line:SetWidth(1)
 	col.line:SetPoint("TOPLEFT")
 	col.line:SetPoint("BOTTOMLEFT")
+	-- MMORPG : page droite du livre de sorts (au-dessus du fond, sous la lueur du mode test) et ruban dans la pliure,
+	-- entre la barre de défilement de la page et le titre de la colonne
+	col.pageArt = UI.PageArt(col, "right", "BORDER", -8)
+	col.pageArt:SetAllPoints()
+	col.ribbon = UI.PageArt(col, "ribbon", "OVERLAY")
+	col.ribbon:SetSize(20, 110)
+	col.ribbon:SetPoint("TOPLEFT", -6, -10)
 	col.title = UI.Heading(col, 15)
-	col.title:SetPoint("TOPLEFT", 15, -12)
 	col.title:SetText(L["Case témoin"])
 	col.intro = UI.Label(col, 11, nil, "dim")
-	col.intro:SetPoint("TOPLEFT", 15, -32)
 	col.intro:SetText(L["Elle suit chaque réglage, en direct."])
 
 	-- La case, agrandie, sur un fond ; le porteur reçoit l'opacité des cadres
 	local stage = CreateFrame("Frame", nil, col)
 	stage:SetSize(STAGE_W, STAGE_H)
-	stage:SetPoint("TOPLEFT", 15, -52)
-	stage.bg = UI.Tex(stage, "BACKGROUND", 0, 0, 0, 0.35)
+	stage.inkStop = true -- fond sombre : les couleurs du thème, jamais l'encre
+	stage.bg, stage.shade = UI.Tex(stage, "BACKGROUND", 0, 0, 0, 0.35), 0.35
 	stage.bg:SetAllPoints()
 	stage.border = UI.Paint(UI.Border(stage, 1), "line")
 	UI.Framed(stage) -- cadre du thème s'il en a un, sinon ce trait fin
@@ -3657,7 +3669,8 @@ local function BuildWitness()
 	local group = CreateFrame("Frame", nil, col)
 	group:SetPoint("TOPLEFT", col.groupTitle, "BOTTOMLEFT", 0, -6)
 	group:SetSize(STAGE_W, 80)
-	group.bg = UI.Tex(group, "BACKGROUND", 0, 0, 0, 0.3)
+	group.inkStop = true
+	group.bg, group.shade = UI.Tex(group, "BACKGROUND", 0, 0, 0, 0.3), 0.3
 	group.bg:SetAllPoints()
 	group.border = UI.Paint(UI.Border(group, 1), "line")
 	UI.Framed(group)
@@ -4005,6 +4018,19 @@ local function Stretch(screen)
 	end
 end
 
+-- Place des ornements des pages de parchemin (MMORPG, lot 6b) : rien ne s'écrit dessus. La colonne de la case
+-- témoin descend sous celui du haut de la page droite ; chaque page de chapitre s'arrête au-dessus de celui du bas
+-- de la page gauche. Refait à chaque thème (sans pages : la place de toujours).
+local function PlacePages()
+	local col, top = window.witness, UI.PageMargin("top")
+	col.title:SetPoint("TOPLEFT", 15, -12 - top)
+	col.intro:SetPoint("TOPLEFT", 15, -32 - top)
+	col.stage:SetPoint("TOPLEFT", 15, -52 - top)
+	for _, chapter in ipairs(chapters) do
+		if chapter.page then PlaceScroll(chapter.page.scroll) end
+	end
+end
+
 local function Build()
 	window = UI.Window("LyoruneOptions", "Lyorune", WIDTH, HEIGHT)
 	tinsert(UISpecialFrames, "LyoruneOptions")
@@ -4014,6 +4040,7 @@ local function Build()
 	-- données à la main (noms des coins) suivent, sur les pages affichées
 	local function Recolor()
 		window.title:SetText("Lyorune  |cff" .. UI.Hex("dim") .. Z.version .. "|r")
+		if window.witness then PlacePages() end
 		if window.UpdateNews then window.UpdateNews() end
 		if window:IsShown() then RefreshShownPages() elseif window.UpdateProfile then window.UpdateProfile() end
 	end
@@ -4037,6 +4064,9 @@ local function Build()
 	window.plate = UI.ReadingPlate(window)
 	window.plate:SetPoint("TOPLEFT", SIDE + 10, -HEAD - 2)
 	window.plate:SetPoint("BOTTOMRIGHT", -WITNESS - 2, FOOT + 4)
+	-- MMORPG : la page gauche du livre de sorts du jeu par-dessus (cachée dans les autres thèmes)
+	window.pageArt = UI.PageArt(window, "left")
+	window.pageArt:SetAllPoints(window.plate)
 	-- Familles (Commencer, Soigner, Voir, Groupe, Partager) : leur nom, discret, au-dessus de leurs chapitres
 	window.families = {}
 	for i, chapter in ipairs(chapters) do
@@ -4079,6 +4109,7 @@ local function Build()
 
 	BuildSearch()
 	BuildWitness()
+	PlacePages()
 	-- Nouveautés, à gauche de la recherche : toujours à portée, quel que soit le chapitre ouvert, avec en chiffre
 	-- d'or le nombre de versions sorties depuis la dernière lecture
 	local news = UI.Button(window, L["Nouveautés"], 110, 22, function() Z:ShowNews() end)

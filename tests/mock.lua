@@ -114,6 +114,7 @@ function Obj:SetVertexColor(r, g, b, a) self._color = { r, g, b, a } if a ~= nil
 function Obj:SetTextColor(r, g, b, a) self._color = { r, g, b, a } end
 function Obj:SetFont(file, size) self._font, self._size = file, size return true end
 function Obj:SetShadowOffset(x, y) self._shadow = { x, y } end
+function Obj:SetShadowColor(r, g, b, a) self._shadowColor = { r, g, b, a } end
 function Obj:SetCountdownFont(name) self._countdownFont = name end
 function Obj:SetTexture(t) self._tex = t end
 function Obj:SetGradient(orientation, from, to) self._gradient = { orientation, from, to } end
@@ -202,7 +203,15 @@ local function Metal(corner)
 		TopEdge = { layer = "OVERLAY", atlas = "_UI-Frame-Metal-EdgeTop" }, BottomEdge = { layer = "OVERLAY", atlas = "_UI-Frame-Metal-EdgeBottom" },
 		LeftEdge = { layer = "OVERLAY", atlas = "!UI-Frame-Metal-EdgeLeft" }, RightEdge = { layer = "OVERLAY", atlas = "!UI-Frame-Metal-EdgeRight" } }
 end
-NineSliceUtil = { layouts = { PortraitFrameTemplate = Metal("UI-Frame-PortraitMetal-CornerTopLeft"), ButtonFrameTemplateNoPortrait = Metal("UI-Frame-Metal-CornerTopLeft") } }
+-- Cadre de métal à diamants du MMORPG (lot 6b) : mise en page « Dialog », sans barre de titre
+local DIALOG = {}
+for piece, atlas in pairs({ TopLeftCorner = "UI-Frame-DiamondMetal-CornerTopLeft", TopRightCorner = "UI-Frame-DiamondMetal-CornerTopRight",
+	BottomLeftCorner = "UI-Frame-DiamondMetal-CornerBottomLeft", BottomRightCorner = "UI-Frame-DiamondMetal-CornerBottomRight",
+	TopEdge = "_UI-Frame-DiamondMetal-EdgeTop", BottomEdge = "_UI-Frame-DiamondMetal-EdgeBottom",
+	LeftEdge = "!UI-Frame-DiamondMetal-EdgeLeft", RightEdge = "!UI-Frame-DiamondMetal-EdgeRight" }) do
+	DIALOG[piece] = { atlas = atlas }
+end
+NineSliceUtil = { layouts = { PortraitFrameTemplate = Metal("UI-Frame-PortraitMetal-CornerTopLeft"), ButtonFrameTemplateNoPortrait = Metal("UI-Frame-Metal-CornerTopLeft"), Dialog = DIALOG } }
 function NineSliceUtil.GetLayout(name) if NINESLICE_GONE then return nil end return NineSliceUtil.layouts[name] end
 function NineSliceUtil.ApplyLayout(container, layout)
 	for piece, spec in pairs(layout) do

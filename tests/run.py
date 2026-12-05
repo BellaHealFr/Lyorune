@@ -1911,6 +1911,13 @@ step("etape 4 : forme des cases, angles, fond par groupe, couleurs de classe", f
   assert(select(1, Z.ClassColor(nil)) == 0.6, "classe inconnue")
 end)
 
+-- Cadre de la case témoin d'un thème : son calque (atlas du jeu ou image dessinée) et si son image est la bonne
+function WitnessLayer(area, tex)
+  local spec = tex.witness
+  local layer = spec and area.layers and area.layers[spec.atlas and "witnessAtlas" or "witness"]
+  return layer, layer and (spec.atlas and layer._atlas == spec.atlas or not spec.atlas and layer._tex == spec.file)
+end
+
 step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function()
   local UI = Z.UI
   -- Contraste (WCAG) : texte 4,5:1 sur le fond et sur les boutons, texte secondaire et accent 3:1
@@ -1936,17 +1943,19 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
     for _, key in ipairs(need) do assert(skin.tex[key], name .. " sans image " .. key) end
     for _, key in ipairs({ "frame", "witness" }) do
       local spec = skin.tex[key]
-      assert(not spec or (spec.file and (not spec.margins or #spec.margins == 4)), name .. " : " .. key .. " mal decrit")
+      assert(not spec or ((spec.file or spec.atlas) and (not spec.margins or #spec.margins == 4)), name .. " : " .. key .. " mal decrit")
     end
     assert(not skin.runeGlows or #skin.runeGlows > 1, name .. " : une guirlande demande plusieurs couleurs")
     assert(skin.motes == nil or skin.motes == "SNOW", name .. " : particules inconnues")
   end
   -- Moderne, Classique et MMORPG gardent leurs images (aucun changement visible au passage au moteur par thème)
   -- Classique (refonte des options, lot 6a) : cadre de métal du jeu sur la pierre ; la boîte de dialogue en repli
-  assert(UI.skins.CLASSIC.tex.plainBackdrop.edgeFile == UI.GAME.dialogEdge and UI.skins.MMO.tex.backdrop.edgeFile == UI.GAME.goldEdge, "bordures du jeu")
+  -- MMORPG (lot 6b) : cadre de métal à diamants sur la pierre, la bordure dorée en repli
+  assert(UI.skins.CLASSIC.tex.plainBackdrop.edgeFile == UI.GAME.dialogEdge and UI.skins.MMO.tex.plainBackdrop.edgeFile == UI.GAME.goldEdge, "bordures du jeu")
+  assert(UI.skins.MMO.tex.backdrop.bgFile == UI.GAME.rock and not UI.skins.MMO.tex.backdrop.edgeFile and UI.skins.MMO.tex.metal.bare, "pierre du MMORPG")
   assert(UI.skins.CLASSIC.tex.backdrop.bgFile == UI.GAME.rock and not UI.skins.CLASSIC.tex.backdrop.edgeFile, "pierre du Classique")
   assert(UI.skins.CLASSIC.tex.button == UI.GAME.button and UI.skins.MMO.tex.plate:match("ThemeMMOPlaque$"), "boutons des themes")
-  assert(not UI.skins.MMO.tex.frame and not UI.skins.CLASSIC.tex.witness and not UI.skins.MMO.tex.witness, "cadres dessines : aucun encore")
+  assert(not UI.skins.MMO.tex.frame and not UI.skins.CLASSIC.tex.witness and UI.skins.MMO.tex.witness.atlas == "QuestLog-frame", "cadres : journal de quetes en MMORPG")
   for key, path in pairs(UI.GAME) do assert(path:match("^Interface\\%a+\\[%w%-]+$"), "texture du jeu abimee : " .. key) end
   -- Étape 47 : chaque thème est proposé dans le réglage, et chaque choix du réglage est un thème (sauf « Ma classe »)
   local offered = {}
@@ -2004,10 +2013,10 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
     assert(sample.mark._tex == (tex.check or UI.RUNES), theme .. " : case a cocher (coche du jeu ou rune)")
     assert(sample.box._tex == (tex.box or UI.WHITE), theme .. " : creux de la case")
     for _, area in ipairs({ stage, group }) do
-      local framed = area.layers and area.layers.witness
+      local framed, right = WitnessLayer(area, tex)
       assert(area.border:IsShown() == (tex.witness == nil), theme .. " : trait de la case temoin")
       assert((framed and framed:IsShown() or false) == (tex.witness ~= nil), theme .. " : cadre de la case temoin")
-      assert(not tex.witness or framed._tex == tex.witness.file, theme .. " : image du cadre de la case temoin")
+      assert(not tex.witness or right, theme .. " : image du cadre de la case temoin")
     end
     assert(w.title._font == titleFont and w.title._size == titleSize, theme .. " : l'en-tete change de taille")
     assert(handle.text._color[1] == UI.frameAccent[1], "les etiquettes des cadres de soin ont suivi le theme")
@@ -16017,13 +16026,14 @@ step("etape 48, lot C3b : themes du druide et du chaman, images, polices, degrad
       local skin, flat = UI.skin, Z.db.highContrast
       local tex = not flat and skin.tex or {}
       -- Fond, cadre et case témoin dessinés du thème (rien en contraste élevé)
-      assert(w._backdrop == ((skin.kit == "MMO" or skin.kit == "CLASSIC") and tex.backdrop or nil), theme .. " : fond de la fenetre")
-      local frame, witness = w.layers and w.layers.frame, stage.layers and stage.layers.witness
+      local metal = w.metal and w.metal:IsShown()
+      assert(w._backdrop == ((skin.kit == "MMO" or skin.kit == "CLASSIC") and (not metal and tex.plainBackdrop or tex.backdrop) or nil), theme .. " : fond de la fenetre")
+      local frame, witness = w.layers and w.layers.frame, (WitnessLayer(stage, tex))
       assert((frame and frame:IsShown() or false) == (tex.frame ~= nil) and (not tex.frame or frame._tex == tex.frame.file), theme .. " : cadre")
       assert((witness and witness:IsShown() or false) == (tex.witness ~= nil), theme .. " : cadre de la case temoin")
       if tex.witness then
         local o, p = tex.witness.outset, witness._points
-        assert(witness._tex == tex.witness.file and p.TOPLEFT[2] == -o[1] and p.TOPLEFT[3] == o[2] and p.BOTTOMRIGHT[2] == o[3] and p.BOTTOMRIGHT[3] == -o[4], theme .. " : debord de la case temoin")
+        assert(select(2, WitnessLayer(stage, tex)) and p.TOPLEFT[2] == -o[1] and p.TOPLEFT[3] == o[2] and p.BOTTOMRIGHT[2] == o[3] and p.BOTTOMRIGHT[3] == -o[4], theme .. " : debord de la case temoin")
       end
       -- Polices : titres de rubrique du thème, noms des chapitres en police des titres sauf sideFont
       local headFile = (skin.headFont == "STANDARD" or flat) and STANDARD_TEXT_FONT or skin.headFont
@@ -16115,7 +16125,8 @@ step("etape 48, lot C4b : themes du pretre, d'Ombre et du paladin, images teinte
       end
       if tex.frame then assert(Tinted(w.layers.frame) and w.layers.frame._tex == tex.frame.file, theme .. " : teinte du cadre") end
       for _, area in ipairs({ stage, group }) do
-        if tex.witness then assert(Tinted(area.layers.witness) and area.layers.witness._tex == tex.witness.file, theme .. " : teinte de la case temoin") end
+        local framed, right = WitnessLayer(area, tex)
+        if tex.witness then assert(Tinted(framed) and right, theme .. " : teinte de la case temoin") end
       end
       -- Reflet du bord droit de la barre latérale : par-dessus son fond, contre le bord droit, transparent vers la
       -- gauche, la couleur au bord ; créé une fois
@@ -16685,13 +16696,101 @@ step("refonte des options, lot 6a : Classique, cadre de metal du jeu, titre dans
   assert(ok, err)
 end)
 
+step("refonte des options, lot 6b : MMORPG, cadre a diamants du jeu, pages du livre de sorts a l'encre, ruban, case temoin sur fond sombre", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast }
+  local ok, err = pcall(function()
+    Z:ToggleOptions("Apparence")
+    local w = Z:OptionsWindow()
+    local look = w.Select("Apparence")
+    local col, stage, group = w.witness, w.witness.stage, w.witness.group
+    -- Éléments d'essai posés sur la page (zone d'encre) : champ, case, rangée de choix
+    local value = "a"
+    local edit = UI.Edit(look.content, 80)
+    local check = UI.Check(look.content, "essai", function() return true end, function() end)
+    local seg = UI.Segmented(look.content, "essai", { { "a", "A" }, { "b", "B" } }, function() return value end, function(v) value = v end)
+    local drop = UI.Dropdown(look.content, "essai", { { "a", "A" } }, function() return value end, function(v) value = v end)
+    edit:Hide() check:Hide() seg:Hide() drop:Hide()
+    local function Same(c, role) return c[1] == role[1] and c[2] == role[2] and c[3] == role[3] end
+    Z.db.highContrast, Z.db.windowTheme = false, "MODERN" Z:Refresh()
+    Z.db.windowTheme = "MMO" Z:Refresh()
+    seg:Update()
+    local ink, page = UI.skins.MMO.ink, UI.skins.MMO.tex.page
+    assert(UI.inkOn and Same(UI.ink.text, ink.text) and Same(UI.ink.btext, UI.skins.MMO.btext), "encre du MMORPG (texte des plaques garde)")
+    -- Cadre de métal à diamants du jeu, sans barre de titre : l'en-tête garde sa place, pas de rune sur les diamants
+    assert(w.metal:IsShown() and w.metal.layout == "Dialog" and w.metal.TopLeftCorner._atlas == "UI-Frame-DiamondMetal-CornerTopLeft", "cadre a diamants")
+    assert(not w.metalShown and w.title:GetParent() == w and w.title._points.TOPLEFT[4] == 48 and not w.close.cross, "en-tete de toujours")
+    assert(w.search._points.TOPRIGHT[3] == -13 and not (w.disc and w.disc:IsShown()), "ligne d'en-tete en haut, logo sans anneau")
+    assert(w._backdrop == UI.skins.MMO.tex.backdrop and not w._backdrop.edgeFile, "pierre sans bordure doree")
+    assert(w.ornate and not w.ornate:IsShown(), "runes d'angle cachees sur les diamants")
+    -- Pages du livre de sorts : gauche sous la page, droite sous la case témoin, ruban dans la pliure
+    assert(w.pageArt:IsShown() and w.pageArt._atlas == page.left and w.pageArt._layer == "BORDER", "page gauche")
+    assert(col.pageArt:IsShown() and col.pageArt._atlas == page.right and col.pageArt._sublevel == -8, "page droite sous la lueur du mode test")
+    assert(col.ribbon:IsShown() and col.ribbon._atlas == page.ribbon and col.ribbon._layer == "OVERLAY", "ruban")
+    -- Rien sur les ornements : la colonne descend, la page s'arrête plus haut
+    assert(col.title._points.TOPLEFT[3] == -12 - page.top and col.stage._points.TOPLEFT[3] == -52 - page.top, "colonne sous l'ornement du haut")
+    local bottom = look.scroll._points.BOTTOMRIGHT[3]
+    assert(UI.PageMargin("bottom") == page.bottom and bottom == 34 + page.bottom, "page au-dessus de l'ornement du bas")
+    -- Encre : titre et rune du chapitre, phrase, titres de la colonne ; ombre claire sous l'encre
+    assert(Same(look.title._color, ink.accent) and Same(look.intro._color, ink.dim) and Same(look.rune._color, ink.gold), "en-tete de page a l'encre")
+    assert(look.title._shadowColor[1] == 1 and look.title._shadowColor[4] < 0.5, "ombre claire sous l'encre")
+    assert(Same(col.title._color, ink.accent) and Same(col.intro._color, ink.dim), "colonne a l'encre")
+    assert(UI.Hex("text", look.title) ~= UI.Hex("text") and UI.Hex("text", w.title) == UI.Hex("text"), "couleur ecrite dans un texte")
+    -- Hors des pages : les couleurs du thème (barre latérale, titre de la fenêtre, onglets à image, scène sombre)
+    local chapter = Z:OptionsTabs()[1].button
+    assert(not UI.Inked(chapter.label) and Same(w.title._color, UI.accent), "barre laterale et titre hors encre")
+    local on = look.tabs[look.tab]
+    assert(on.inkStop and Same(on.label._color, UI.gold), "onglet a image : nom en or du theme")
+    assert(not UI.Inked(stage.border) and Same(stage.border[1]._color, UI.line), "scene de la case temoin hors encre")
+    -- Champ et case sur le parchemin : creux clair au trait d'encre, coche en rune rouge sombre
+    assert(not (edit.layers and edit.layers.field and edit.layers.field:IsShown()) and edit.border:IsShown() and Same(edit.bg._color, ink.panel), "champ clair")
+    assert(w.search.layers.field:IsShown(), "recherche de l'en-tete : champ creuse du theme")
+    assert(check.box._tex == UI.WHITE and check.border:IsShown() and Same(check.mark._color, ink.accent), "case claire, coche rouge sombre")
+    local picked, other = seg.segments[1], seg.segments[2]
+    -- Liste créée en Moderne (bouton plat) : sur sa plaque en MMORPG, nom, flèche et ombre du thème (relecture)
+    assert(drop.button.inkStop and Same(drop.button.label._color, UI.accent) and Same(drop.button.arrow._color, UI.accent), "liste : plaque hors encre")
+    assert(drop.button.label._shadowColor[1] == 0, "liste : ombre noire sur la plaque")
+    local plate = UI.Button(look.content, "essai", 80, 22) plate:Hide()
+    assert(not plate.label.inked and Same(plate.label._color, UI.btext), "bouton cree en MMORPG : texte de plaque")
+    assert(picked.inkStop and Same(picked.label._color, UI.btext) and not other.inkStop and Same(other.label._color, ink.dim), "choix : plaque ou encre")
+    edit:Run("OnEditFocusGained") assert(Same(edit.border[1]._color, ink.accent), "champ actif : trait rouge sombre")
+    edit:Run("OnEditFocusLost")
+    -- Case témoin et faux groupe : cadre du journal de quêtes, fond sombre opaque
+    for _, area in ipairs({ stage, group }) do
+      local framed = area.layers.witnessAtlas
+      assert(framed:IsShown() and framed._atlas == "QuestLog-frame" and framed._points.TOPLEFT[3] == 7, "cadre du journal de quetes")
+      assert(area.bg._color[4] > 0.9 and not area.border:IsShown(), "fond sombre")
+    end
+    -- Noël (même famille, sans pages) : ni encre, ni pages, ni métal ; runes d'angle et fond d'origine de la scène
+    Z.db.windowTheme = "WINTER" Z:Refresh()
+    assert(not UI.inkOn and not w.pageArt:IsShown() and not col.ribbon:IsShown() and not w.metal:IsShown(), "Noel : sans pages")
+    assert(w.ornate:IsShown() and Same(look.title._color, UI.accent) and look.title._shadowColor[1] == 0, "Noel : couleurs et ombre du theme")
+    assert(stage.layers.witness:IsShown() and not stage.layers.witnessAtlas:IsShown() and stage.bg._color[4] == 0.35, "Noel : cadre dessine de la case temoin")
+    assert(col.title._points.TOPLEFT[3] == -12 and look.scroll._points.BOTTOMRIGHT[3] == 34, "Noel : places de toujours")
+    -- Retour au MMORPG puis contraste élevé : cadre plat, sans encre
+    Z.db.windowTheme = "MMO" Z:Refresh()
+    assert(stage.layers.witnessAtlas:IsShown() and not stage.layers.witness:IsShown() and Same(look.title._color, ink.accent), "retour au MMORPG")
+    Z.db.highContrast = true Z:Refresh()
+    assert(not UI.inkOn and not w.pageArt:IsShown() and not w.metal:IsShown() and Same(look.title._color, UI.accent), "contraste eleve : sans encre")
+    -- Jeu sans la mise en page : bordure dorée et runes d'angle, les pages restent
+    Z.db.highContrast, NINESLICE_GONE = false, true Z:Refresh()
+    assert(not w.metal:IsShown() and w._backdrop == UI.skins.MMO.tex.plainBackdrop and w.ornate:IsShown() and w.pageArt:IsShown(), "repli : bordure doree")
+    NINESLICE_GONE = nil
+    w:Hide()
+  end)
+  NINESLICE_GONE = nil
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
     SLASH_LYORUNE1 = true, SLASH_LYORUNE2 = true, Lyorune_OnAddonCompartmentClick = true, ClickCastFrames = true,
     Lyorune_Binding = true, BINDING_HEADER_LYORUNE = true, -- raccourcis du jeu (Bindings.xml)
     CURSOR_X = true, CURSOR_Y = true,
-    PRIVATE = true, PRIVATE_NEXT = true, SUMMON = true, PHASE = true, C_IncomingSummon = true, UnitPhaseReason = true, UnitIsPlayer = true }
+    PRIVATE = true, PRIVATE_NEXT = true, WitnessLayer = true, SUMMON = true, PHASE = true, C_IncomingSummon = true, UnitPhaseReason = true, UnitIsPlayer = true }
   local leaks = {}
   for name in pairs(_G) do
     if not BEFORE[name] and not allowed[name] and not name:match("^Lyorune%u") and not (Z.bindingNames[(name:gsub("^BINDING_NAME_", ""))] and name:find("^BINDING_NAME_")) then leaks[#leaks + 1] = name end
