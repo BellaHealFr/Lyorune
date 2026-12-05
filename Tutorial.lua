@@ -268,7 +268,7 @@ local steps = {
 		text = "Tout se règle ici et s'enregistre tout seul. Rien n'est obligatoire : chaque élément a sa case à cocher.\n\n"
 			.. "À gauche, les |cff33dd88chapitres|r, rangés en cinq familles (Commencer, Soigner, Voir, Groupe, Partager) ; un chiffre d'or compte vos réglages changés. "
 			.. "Dessous, « Enregistrer mes réglages » les garde sous un nom.\n\n"
-			.. "Son habillage se choisit dans Général et aide : Moderne, Classique (les fenêtres du jeu), MMORPG (un grimoire ouvert, écrit à l'encre), Noël (une forêt enneigée de nuit, guirlande et bonshommes de neige) ou celui de votre classe (la peinture et le cadre de vos talents, le blason d'or de la classe).",
+			.. "Son habillage se choisit dans Général et aide : Moderne, Classique, MMORPG, Noël ou celui de votre classe.",
 		window = "Accueil",
 		target = function() return Z:OptionsWindow().side end,
 	},
@@ -291,7 +291,7 @@ local steps = {
 		title = "Recherche et Accueil",
 		text = "Un réglage introuvable ? Tapez un mot dans la |cff33dd88recherche|r (|cff33dd88Ctrl F|r) : un réglage, avec sa valeur, ou un chapitre ; un clic vous y mène. Votre |cff33dd88profil|r, en haut à droite, mène à Profils et partage.\n\n"
 			.. "L'|cff33dd88Accueil|r, en haut de la barre, liste vos réglages changés et relance ce tutoriel. "
-			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : les versions à gauche, un filtre Nouveau, Amélioré, Corrigé, et |cff33dd88Me montrer dans|r un chapitre sous chaque nouveauté. "
+			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : |cff33dd88Me montrer dans|r mène au chapitre de chacune. "
 			.. "Tout en bas, |cff33dd88Les amis de Lyorune|r : Lyorune en chiffres, le canal des soigneurs (français, anglais) et votre carnet de soigneur.",
 		window = "Accueil",
 		target = function() return Z:OptionsWindow().search end,
