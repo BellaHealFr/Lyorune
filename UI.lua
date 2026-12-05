@@ -1532,8 +1532,24 @@ end
 -- Plaque de lecture, enchâssée dans la matière du thème (cadre, barre latérale, en-tête et pied restent en matière) :
 -- un fond plus sombre et calme, une ombre d'un pixel en haut et à gauche, un liseré clair en bas et à droite. Posée
 -- sur le cadre owner (calque BORDER : sous tout ce que ses enfants dessinent) ; ses couleurs suivent le thème.
--- plate:SetPoint(...) la place comme une texture.
+-- plate:SetPoint(...) la place comme une texture. Une fenêtre qui a la sienne ne prend jamais la vitre (Glass).
+local Plate
+-- Montre ou cache une plaque de lecture et ses liserés
+local function ShowPlate(plate, shown)
+	plate:SetShown(shown)
+	plate.shadowTop:SetShown(shown)
+	plate.shadowLeft:SetShown(shown)
+	plate.lipBottom:SetShown(shown)
+	plate.lipRight:SetShown(shown)
+end
+
 function UI.ReadingPlate(owner)
+	owner.plated = true
+	if owner.glass then ShowPlate(owner.glass, false) end
+	return Plate(owner)
+end
+
+function Plate(owner)
 	local plate = UI.Paint(UI.Tex(owner, "BORDER"), "bg", "plateAlpha", 0.6)
 	plate:SetDrawLayer("BORDER", -2)
 	local function Edge(from, to, size, role, alpha, factor)
@@ -2605,6 +2621,22 @@ local function Scene(w, spec)
 	if spec then SceneCrop(w) else w.scene:Hide() end
 end
 
+-- Vitre de lecture d'une petite fenêtre sur un paysage (Noël) : la plaque de lecture des options, du bas de la
+-- guirlande (barre de titre de 21 pixels, guirlande de 16 pendue à 17) jusqu'au pied, entre les bords du cadre. Le
+-- paysage reste visible dans la barre et derrière la guirlande. Jamais sur une fenêtre qui a sa propre plaque
+-- (options, nouveautés, qui la posent avant leur premier affichage) : construite au premier affichage sur un paysage.
+local GLASS_TOP, GLASS_EDGE = 36, 7
+local function Glass(w, shown)
+	shown = shown and not w.plated
+	if not w.glass then
+		if not shown or not w:IsShown() then return end
+		w.glass = Plate(w)
+		w.glass:SetPoint("TOPLEFT", GLASS_EDGE, -GLASS_TOP)
+		w.glass:SetPoint("BOTTOMRIGHT", -GLASS_EDGE, GLASS_EDGE)
+	end
+	ShowPlate(w.glass, shown)
+end
+
 -- Guirlande du thème (tex.garland, Noël) : pendue sous la barre de titre du cadre de métal, de l'anneau du logo (ou
 -- du bord gauche) jusqu'à w.garlandRight pixels du bord droit (les options s'arrêtent avant Nouveautés : rien ne
 -- s'écrit sur elle). Morceaux entiers côte à côte, grandis ou rapetissés d'un bloc (jamais déformés) pour remplir
@@ -2739,6 +2771,7 @@ function UI.Decorate(w, restyled)
 	end
 	ShowLayer(w, key)
 	Scene(w, framed and tex.scene)
+	Glass(w, w.scene and w.scene:IsShown())
 	Garland(w, framed and tex.garland)
 	-- Voile uni derrière le texte : la pierre reste visible mais ne gêne jamais la lecture
 	w.shade:SetShown(kit == "MMO")
@@ -2936,6 +2969,7 @@ end
 -- Apparition : fondu et léger grossissement (0,25 s), ou simple fondu de 0,15 s en animations réduites
 function UI.Appear(w)
 	UI.Fit(w)
+	Glass(w, w.scene and w.scene:IsShown()) -- vitre de Noël construite au premier affichage
 	if w.beside then
 		UI.PlaceBeside(w)
 		-- Une seule fenêtre à côté des options : la nouvelle ferme l'ancienne, qui était à la même place
