@@ -948,9 +948,10 @@ function UI.ClassEmblem(parent)
 end
 
 -- Bordure qui s'allume en douceur au survol d'un bouton (créée au premier survol seulement).
--- Thème Classique : le bouton du jeu a déjà son reflet au survol, la bordure n'est pas ajoutée.
+-- Thème Classique : le bouton du jeu a déjà son reflet au survol, la bordure n'est pas ajoutée ; un onglet fait de
+-- texte seul (UI.Tab sans image) n'a pas de cadre non plus.
 local function Glow(button, on)
-	if button.gameLook then return end
+	if button.gameLook or button.textTab and not button.restKey then return end
 	if not button.glow then
 		button.glow = UI.Paint(UI.Border(button, 1), "accent")
 		button.glow:SetAlpha(0)
@@ -1048,12 +1049,59 @@ function UI.styles.button(b, kit)
 	if b.gameLight then b.gameLight:SetShown(b.gameLook) end
 	if b.glow then b.glow:SetAlpha(0) end
 	Engrave(b, textured)
+	if b.textTab then -- onglet de partie (UI.Tab) : sans image d'onglet, un simple texte souligné quand il est actif
+		b.bg:Hide()
+		b.border:Hide()
+		b.under:SetShown(not textured and b.active)
+		UI.Paint(b.label, not b.active and "dim" or textured and "gold" or "text")
+	end
 end
 
 -- Onglet actif ou non : change d'image dans les thèmes Classique et MMORPG
 function UI.SetTab(b, active)
 	b.isTab, b.active = true, active and true or false
 	UI.styles.button(b, UI.Kit())
+end
+
+-- Onglet d'une partie de chapitre (fenêtre d'options) : sa largeur suit son nom. Moderne et thèmes sans image
+-- d'onglet : texte seul, souligné de l'accent quand il est actif ; ailleurs, l'image d'onglet du thème.
+function UI.Tab(parent, text, onClick)
+	local b = UI.Button(parent, text, 48, 24, onClick)
+	b.label:SetJustifyH("CENTER")
+	b:SetWidth(math.max(48, math.ceil(b.label:GetStringWidth()) + 20))
+	b.under = UI.Paint(UI.Tex(b, "ARTWORK"), "accent")
+	b.under:SetHeight(2)
+	b.under:SetPoint("BOTTOMLEFT", 8, 0)
+	b.under:SetPoint("BOTTOMRIGHT", -8, 0)
+	b.textTab = true
+	UI.SetTab(b, false)
+	return b
+end
+
+-- Plaque de lecture, enchâssée dans la matière du thème (cadre, barre latérale, en-tête et pied restent en matière) :
+-- un fond plus sombre et calme, une ombre d'un pixel en haut et à gauche, un liseré clair en bas et à droite. Posée
+-- sur le cadre owner (calque BORDER : sous tout ce que ses enfants dessinent) ; ses couleurs suivent le thème.
+-- plate:SetPoint(...) la place comme une texture.
+function UI.ReadingPlate(owner)
+	local plate = UI.Paint(UI.Tex(owner, "BORDER"), "bg", 0.55, 0.6)
+	plate:SetDrawLayer("BORDER", -2)
+	local function Edge(from, to, size, role, alpha, factor)
+		local t = UI.Paint(UI.Tex(owner, "BORDER"), role, alpha, factor)
+		t:SetDrawLayer("BORDER", -1)
+		t:SetPoint(from, plate, from)
+		t:SetPoint(to, plate, to)
+		if from == "TOPLEFT" and to == "TOPRIGHT" or from == "BOTTOMLEFT" and to == "BOTTOMRIGHT" then
+			t:SetHeight(size)
+		else
+			t:SetWidth(size)
+		end
+		return t
+	end
+	plate.shadowTop = Edge("TOPLEFT", "TOPRIGHT", 1, "bg", 0.9, 0.2)
+	plate.shadowLeft = Edge("TOPLEFT", "BOTTOMLEFT", 1, "bg", 0.9, 0.2)
+	plate.lipBottom = Edge("BOTTOMLEFT", "BOTTOMRIGHT", 1, "line", 0.55)
+	plate.lipRight = Edge("TOPRIGHT", "BOTTOMRIGHT", 1, "line", 0.55)
+	return plate
 end
 
 -- Case à cocher. Moderne : carré plat et marque pleine. Classique : case et coche du jeu.

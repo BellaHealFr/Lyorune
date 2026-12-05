@@ -561,10 +561,10 @@ Z.translations.enUS = {
 			.. "Dessous, « Enregistrer mes réglages » les garde sous un nom.\n\n"
 			.. "Son habillage se choisit dans Général et aide : Moderne, Classique, MMORPG, Noël ou celui de votre classe."] =
 		"Everything is set here and saved by itself. Nothing is mandatory: every element has its switch.\n\nOn the left, one |cff33dd88chapter|r per topic; its golden badge counts your changed settings. Below, \"Save my settings\" keeps them under a name.\n\nIts look is picked in General and help: Modern, Classic, MMORPG, Christmas or the one for your class.",
-	["La page défile et se range par parties. « Réglages fins » déplie les réglages plus rares.\n\n"
-			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » tout en bas, "
+	["Chaque partie du chapitre a son |cff33dd88onglet|r, sous son nom ; la page défile à la molette. « Réglages fins » déplie les réglages plus rares.\n\n"
+			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » à côté du nom du chapitre, "
 			.. "ou « Annuler mes changements » au bas de la fenêtre."] =
-		"The page scrolls and is sorted into parts. \"Fine settings\" unfolds the less common settings.\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" at the very bottom, or \"Undo my changes\" at the bottom of the window.",
+		"Each part of the chapter has its |cff33dd88tab|r, below its name; the page scrolls with the wheel. \"Fine settings\" unfolds the less common settings.\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" next to the chapter name, or \"Undo my changes\" at the bottom of the window.",
 	["La |cff33dd88case témoin|r suit chaque réglage en direct, avec un faux groupe dessous.\n\n"
 			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test."] =
 		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"25\" and \"40\" buttons open test mode.",

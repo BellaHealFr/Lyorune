@@ -29,7 +29,7 @@ Tapez `/lyorune` (ou cliquez sur le bouton de Lyorune au bord de la mini-carte).
 | Général et aide | Langue, bouton de la mini-carte, thème de cette fenêtre, effets, aide, performances, lecture d'une case, commandes |
 | Les amis de Lyorune | Lyorune en chiffres, canal des soigneurs, votre carnet, un mot de l'auteur et les remerciements |
 
-**Au milieu, le chapitre ouvert** : ses réglages sont rangés par parties (« Taille des cases », « Rangement »...) et la page défile à la molette.
+**Au milieu, le chapitre ouvert** : sous son nom, un onglet par partie (« Taille des cases », « Forme des cases »...) ; un clic sur un onglet montre ses réglages, et la page défile à la molette. Pendant la partie, chaque chapitre rouvre le dernier onglet utilisé ; la recherche, l'Accueil et les nouveautés ouvrent tout seuls le bon onglet. Les réglages se lisent sur une plaque calme, au milieu de l'habillage du thème.
 
 **À droite, la case témoin** : une fausse case agrandie qui suit chaque réglage en direct et montre chaque élément allumé à la place où vous l'avez mis, avec une petite phrase qui dit ce qu'elle montre (bouclier, coins, soins sur la durée...). Dessous, le bouton « Placer les éléments de la case... » (le même que dans le chapitre Apparence, voir la partie 6), un faux groupe de cinq, puis les boutons du mode test (voir la partie 7).
 
@@ -44,7 +44,7 @@ Tapez `/lyorune` (ou cliquez sur le bouton de Lyorune au bord de la mini-carte).
 **Ce que vous avez changé** : tout s'enregistre tout seul, dès que vous touchez un réglage. Pour revenir en arrière :
 
 - **Rune d'or** : elle s'allume à côté de chaque réglage qui n'a plus sa valeur d'installation. Survolez-la pour voir cette valeur, cliquez dessus pour la reprendre.
-- **« Rétablir cette page »** : au bas d'un chapitre où un réglage a changé. Deux clics, et chaque réglage du chapitre reprend sa valeur d'installation. Vos listes, vos textes d'annonce, vos clics et vos profils ne bougent pas.
+- **« Rétablir cette page »** : à droite du nom d'un chapitre où un réglage a changé. Deux clics, et chaque réglage du chapitre reprend sa valeur d'installation. Vos listes, vos textes d'annonce, vos clics et vos profils ne bougent pas.
 - **« Annuler mes changements »** : en bas à droite de la fenêtre, dès que vous avez changé quelque chose depuis son ouverture. Deux clics, et tout reprend la valeur qu'il avait quand vous avez ouvert la fenêtre : réglages, clics, listes (joueurs épinglés compris), macros de votre bibliothèque, textes d'annonce et placement des éléments. Vos profils enregistrés ne bougent pas. Ouvrir une autre fenêtre de Lyorune, lancer la visite ou l'assistant ne compte pas comme une fermeture ; fermer la fenêtre, si. En combat, vos clics reviennent dès la fin du combat.
 - **« Enregistrer mes réglages »** : en bas à gauche, sous les chapitres. Tapez un nom et appuyez sur Entrée (Échap annule) : vos réglages du moment deviennent un profil, que vous retrouverez dans Profils et partage (voir la partie 11).
 
@@ -458,7 +458,7 @@ Chapitre **Profils et partage** (le profil actif se voit aussi sur l'Accueil, av
 - **Remise à zéro**, en bas du chapitre :
   - **Annuler l'import** : un code collé ou une configuration reçue ne vous plaît pas ? Ce bouton (ou `/lyorune annuler`) remet vos réglages d'avant le dernier import : apparence, clics, touches et listes. Lyorune garde cette sauvegarde même après un /reload, jusqu'au prochain import.
   - **Reprendre les clics proposés pour ma classe** : deux clics, et les clics et touches de votre spécialisation redeviennent ceux proposés pour votre classe. Changé d'avis ? « Annuler mes changements » vous les rend.
-  - **Tout réinitialiser** : deux clics pour revenir aux réglages d'origine. Vos profils enregistrés et la position des cadres sont gardés. Pour un seul chapitre, utilisez plutôt « Rétablir cette page » au bas de ce chapitre.
+  - **Tout réinitialiser** : deux clics pour revenir aux réglages d'origine. Vos profils enregistrés et la position des cadres sont gardés. Pour un seul chapitre, utilisez plutôt « Rétablir cette page », à côté du nom de ce chapitre.
 
 ## 12. Entre joueurs qui ont Lyorune
 

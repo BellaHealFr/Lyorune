@@ -30,7 +30,7 @@ Type `/lyorune` (or click Lyorune's button on the edge of the minimap). The wind
 | General and help | Language, minimap button, this window's theme, effects, help, performance, reading a cell, commands |
 | Friends of Lyorune | Lyorune in numbers, the healers' channel, your notebook, a word from the author and the thanks |
 
-**In the middle, the open chapter**: its settings are grouped in parts ("Cell size", "Sorting"...) and the page scrolls with the mouse wheel.
+**In the middle, the open chapter**: below its name, one tab per part ("Cell size", "Cell shape"...); a click on a tab shows its settings, and the page scrolls with the mouse wheel. During the session, each chapter reopens its last used tab; search, Home and the news open the right tab by themselves. The settings are read on a calm plate, inside the theme's look.
 
 **On the right, the preview cell**: an enlarged fake cell that follows every setting live and shows every element turned on where you placed it, with a short sentence saying what it shows (shield, corners, heals over time...). Below it, the "Place the cell elements..." button (the same as in the Look chapter, see part 6), a fake group of five, then the test mode buttons (see part 7).
 
@@ -45,7 +45,7 @@ Type `/lyorune` (or click Lyorune's button on the edge of the minimap). The wind
 **What you changed**: everything is saved by itself, as soon as you touch a setting. To go back:
 
 - **Golden rune**: it lights up next to every setting that no longer has its default value. Hover it to see that value, click it to go back to it.
-- **"Reset this page"**: at the bottom of a chapter where a setting has changed. Two clicks, and every setting of the chapter goes back to its default value. Your lists, announcement texts, clicks and profiles do not move.
+- **"Reset this page"**: to the right of the name of a chapter where a setting has changed. Two clicks, and every setting of the chapter goes back to its default value. Your lists, announcement texts, clicks and profiles do not move.
 - **"Undo my changes"**: at the bottom right of the window, as soon as you have changed something since it was opened. Two clicks, and everything goes back to the value it had when you opened the window: settings, clicks, lists (pinned players included), the macros of your library, announcement texts and element placement. Your saved profiles do not move. Opening another Lyorune window, starting the tour or the setup assistant does not count as closing it; closing the window does. In combat, your clicks come back as soon as combat ends.
 - **"Save my settings"**: at the bottom left, under the chapters. Type a name and press Enter (Escape cancels): your current settings become a profile, which you will find in Profiles and sharing (see part 11).
 
@@ -457,7 +457,7 @@ Good to know: outside dungeons and raids, the game does not let an addon write i
 - **Reset**, at the bottom of the chapter:
   - **Undo import**: you don't like a pasted code or a received configuration? This button (or `/lyorune undo`) restores your settings from before the last import: look, clicks, keys and lists. Lyorune keeps this backup even after a /reload, until the next import.
   - **Restore the suggested clicks for my class**: two clicks, and the clicks and keys of your specialization become the ones suggested for your class again. Changed your mind? "Undo my changes" gives them back.
-  - **Reset everything**: two clicks to go back to the default settings. Your saved profiles and the frames' position are kept. For a single chapter, use "Reset this page" at the bottom of that chapter instead.
+  - **Reset everything**: two clicks to go back to the default settings. Your saved profiles and the frames' position are kept. For a single chapter, use "Reset this page", next to that chapter's name, instead.
 
 ## 12. Between players who have Lyorune
 

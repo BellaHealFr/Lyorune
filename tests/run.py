@@ -32,7 +32,9 @@ local step = function(label, fn) local ok, err = pcall(fn) print((ok and "OK    
 local function OptionPart(field)
   Z:OptionLabels()
   for _, chapter in ipairs(Z:OptionsTabs()) do
-    for _, part in ipairs(chapter.page and chapter.page.parts or {}) do if part.widget[field] then return part.widget end end
+    for _, part in ipairs(chapter.page and chapter.page.parts or {}) do
+      if part.widget[field] then Z:OptionsWindow().Reveal(part.widget) return part.widget end -- l'onglet de sa partie
+    end
   end
 end
 -- Chaque page de chapitre est rangée : la hauteur de son contenu suit ce qu'elle montre, elle défile au-delà
@@ -40,7 +42,7 @@ local function CheckChapters()
   for _, chapter in ipairs(Z:OptionsWindow().chapters) do
     local page = chapter.page
     if page then
-      assert(page.used > 64 and page.scroll.content:GetHeight() >= page.used, "page mal rangee : " .. chapter.name)
+      assert(page.used > 6 and page.scroll.content:GetHeight() >= page.used, "page mal rangee : " .. chapter.name)
     end
   end
 end
@@ -1880,6 +1882,7 @@ step("etape 4 : forme des cases, angles, fond par groupe, couleurs de classe", f
   -- vignettes dans l'onglet Apparence, dessinees avec les reglages du moment
   Z:ToggleOptions("Apparence")
   local picker = assert(Z.shapePicker, "vignettes des formes")
+  Z:OptionsWindow().Reveal(picker) -- onglet « Forme des cases »
   assert(#picker.thumbs == 4 and picker.thumbs[4].chosen and not picker.thumbs[2].chosen)
   picker.thumbs[2]:Run("OnClick")
   assert(Z.db.shape == "TILE" and Z.db.width == 86 and picker.thumbs[2].chosen)
@@ -4321,7 +4324,7 @@ step("refonte 1.26.0, lot 3a : listes dans leurs chapitres, clics et alertes en 
 
   -- Un nom tapé puis Entrée entre dans la liste, qui s'allonge avec la page ; un clic sur un nom le retire
   local tracked = boxes.extraTracked.box
-  local page = w.Select("Mes soins")
+  local page = w.Reveal(tracked) -- Mes soins, onglet « Sorts suivis »
   local before, used = tracked:GetHeight(), page.used
   for _, name in ipairs({ "Sort A", "Sort B", "Sort C", "Sort D" }) do
     tracked.edit:SetText(name) tracked.edit:Run("OnEnterPressed")
@@ -4419,11 +4422,11 @@ step("refonte 1.26.0, lot 3b : profils et aide en une colonne, Accueil", functio
 
   -- Réglages changés : un réglage changé a sa ligne ; un clic mène au réglage (réglages fins dépliés), la rune le rétablit
   Z.db.width, Z.db.showFocus = Z.defaults.width, Z.defaults.showFocus
-  w.Select("Accueil")
+  w.Reveal(home.changed) -- Accueil, onglet « Vos réglages changés »
   local before = home.changed.count
   assert(home.changed.empty:IsShown() == (before == 0), "liste vide annoncee")
   Z.db.width, Z.db.showFocus = Z.defaults.width + 4, not Z.defaults.showFocus
-  w.Select("Accueil")
+  w.Reveal(home.changed)
   assert(home.changed.count == before + 2 and not home.changed.empty:IsShown(), "deux reglages changes")
   local function Row(key)
     for _, row in ipairs(home.changed.rows) do if row:IsShown() and row.key == key then return row end end
@@ -4487,6 +4490,7 @@ step("refonte 1.26.0, lot 4a : rune sur chaque ligne, pastilles, retablir une pa
   local soins, look = Chapter("Mes soins"), Chapter("Apparence")
   local page = w.Select("Mes soins")
   local set = page.content.settings
+  w.Reveal(set.hotCount) -- l'onglet choisi reste ouvert pendant la partie : celui de la ligne
   local count = soins.button.count
   assert(not page.reset:IsShown() == (count == 0), "Retablir cette page suit les reglages changes")
   set.hotCount.plus:Run("OnClick", "LeftButton")
@@ -4518,7 +4522,7 @@ step("refonte 1.26.0, lot 4a : rune sur chaque ligne, pastilles, retablir une pa
 
   -- « Rétablir cette page » : deux clics (le premier arme le bouton), et seulement ce chapitre
   Z.db.frameAlpha = Z.defaults.frameAlpha - 10
-  page = w.Select("Mes soins")
+  page = w.Reveal(set.hotCount)
   set.showHots:Run("OnClick")
   set.hotCount.plus:Run("OnClick", "LeftButton")
   local others = look.changes
@@ -4790,7 +4794,10 @@ step("refonte 1.26.0, lot 6b : visite guidee et messages avec les chapitres", fu
     return bodies
   end
   local fr = Tour()
-  for i, body in ipairs(fr) do assert(not body:lower():find("onglet", 1, true), "etape " .. i .. " cite un onglet") end
+  -- les chapitres ne sont plus des onglets ; seuls les onglets de partie (refonte des options, lot 1) en sont
+  for i, body in ipairs(fr) do
+    assert(not body:lower():find("onglet", 1, true) or body:find("Chaque partie du chapitre a son", 1, true), "etape " .. i .. " cite un onglet")
+  end
   -- Lot 6c bis b : la fenêtre d'options en quatre cartes courtes (barre, page, case témoin, recherche)
   local window = table.concat(fr, "|", 7, 10)
   for _, word in ipairs({ "chapitre", "pastille", "Réglages fins", "rune d'or", "Rétablir cette page", "case témoin",
@@ -4874,7 +4881,7 @@ step("refonte 1.26.0, lot 6c bis b : visite qui rend la fenetre, explique les op
   -- Quatre cartes sur la fenêtre, chacune sur sa zone et son chapitre
   local zones = {
     { "La fenêtre d'options", "Accueil", function() return w.side end },
-    { "Une page par chapitre", "Disposition", function() return Z:OptionsTabs()[3].page.scroll end },
+    { "Une page par chapitre", "Disposition", function() return Z:OptionsTabs()[3].page.area end },
     { "La case témoin", "Disposition", function() return w.witness end },
     { "Recherche et Accueil", "Accueil", function() return w.search end },
   }
@@ -5352,6 +5359,7 @@ step("refonte 1.26.0, lot 6c septies b : corrections d'Options.lua (relecture)",
   page = w.Select("Mes soins")
   local corner = Find(page, function(x) return x.label and x.button and x.label:GetText() == "En haut à gauche" end)
   local color = Z.CORNER_COLORS.TOPLEFT
+  w.Reveal(corner) -- onglet « Coins de la case »
   Z.db.windowTheme = Z.db.windowTheme == "CLASSIC" and "MODERN" or "CLASSIC" Z:Refresh()
   assert(corner.label._color[1] == color[1] and corner.label._color[3] == color[3], "couleur du coin perdue")
   -- O14 : le numéro de version du titre suit le thème
@@ -5425,6 +5433,7 @@ step("refonte 1.26.0, lot 6c septies b : corrections d'Options.lua (relecture)",
   Z.db.syncEnabled = true
   local who = Find(page, function(x) return x.text and x.Update and x:GetScript("OnEnter") and not x.list end)
   assert(who, "ligne Entre joueurs")
+  w.Reveal(who) -- onglet « Entre joueurs »
   local inGroup, members = IsInGroup, Z.SyncMembers
   IsInGroup = function() return true end
   Z.SyncMembers = function() return { { name = "Un", version = "1" }, { name = "Deux", version = "1" } } end
@@ -10896,6 +10905,7 @@ step("1.45.0 : Les amis de Lyorune (chiffres, carnet, mot de l'auteur, mur de re
     assert(numbers.link:GetText() == "discord.gg/uRaEPTGePu", "lien du Discord")
     numbers.link:SetText("efface") numbers.link:Run("OnTextChanged")
     assert(numbers.link:GetText() == "discord.gg/uRaEPTGePu", "lien du Discord modifiable")
+    w.Reveal(notebook) -- onglet « Votre carnet »
     notebook:Update()
     assert(notebook.tallyRows.heals:GetText() == "3" and notebook.tallyRows.buffs:GetText() == "2", "carnet affiche")
     FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-live", 2061)
@@ -16184,6 +16194,82 @@ step("C65 : chaman, aucun sort montre deux fois, enchantement d'arme en mode tes
   C_Spell.GetSpellName, C_SpellBook.IsSpellKnown = oldName, oldKnown
   Z.class, Z.db.hotCount, Z.db.hotStyle = class, count, style
   Z:BuildData() Z:Refresh()
+end)
+
+step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de lecture", function()
+  local saved = { theme = Z.db.windowTheme, alpha = Z.db.frameAlpha }
+  Z.char.optionFolds = {}
+  Z:ToggleOptions("Accueil")
+  local w = Z:OptionsWindow()
+  Z:OptionLabels() -- tous les chapitres construits
+  -- Inventaire : 13 chapitres, 59 parties, un onglet chacune, chaque onglet montre au moins une ligne et rien d'autre
+  local chapters, parts = Z:OptionsTabs(), 0
+  assert(#chapters == 13, "chapitres : " .. #chapters)
+  for _, chapter in ipairs(chapters) do
+    local page = w.Select(chapter.name)
+    assert(page.head:IsShown() and #page.tabs == #chapter.sections, "onglets de " .. chapter.name)
+    for s, section in ipairs(chapter.sections) do
+      parts = parts + 1
+      page.tabs[s]:Run("OnClick", "LeftButton")
+      assert(page.tab == s and page.tabs[s].active and page.scroll.offset == 0, "onglet ouvert : " .. section[1])
+      local shown = 0
+      for _, part in ipairs(page.parts) do
+        if part.widget:IsShown() then
+          shown = shown + 1
+          assert(part.tab == s, "ligne d'un autre onglet montree dans " .. section[1])
+        end
+      end
+      assert(shown > 0, "onglet vide : " .. section[1])
+      for t, tab in ipairs(page.tabs) do assert(tab.active == (t == s), "un seul onglet allume") end
+      -- les onglets tiennent dans la largeur de la page
+      for _, tab in ipairs(page.tabs) do
+        local _, _, _, x = tab:GetPoint(1)
+        assert(x + tab:GetWidth() <= 542, "onglet hors de la page : " .. section[1])
+      end
+    end
+    page.tabs[1]:Run("OnClick", "LeftButton")
+  end
+  assert(parts == 59, "parties : " .. parts)
+  -- Un seul en-tête visible, celui du chapitre ouvert ; il suit sa page
+  w.Select("Apparence")
+  local heads = 0
+  for _, chapter in ipairs(chapters) do if chapter.page.head:IsShown() then heads = heads + 1 end end
+  assert(heads == 1, "en-tetes montres : " .. heads)
+  -- L'onglet choisi reste ouvert pendant la partie, chapitre quitté puis repris
+  local look = w.Select("Apparence")
+  look.tabs[3]:Run("OnClick", "LeftButton")
+  w.Select("Accueil") w.Select("Apparence")
+  assert(look.tab == 3, "onglet garde")
+  -- Recherche : le résultat ouvre l'onglet de sa partie
+  look.tabs[1]:Run("OnClick", "LeftButton")
+  w.search:SetText("echelle") w.search:Run("OnTextChanged", true)
+  local entry = w.results.rows[1].entry
+  w.results.rows[1]:Run("OnClick", "LeftButton")
+  local holder = entry.widget
+  while not holder.part do holder = holder:GetParent() end
+  assert(holder:IsShown() and look.tab == holder.part.tab, "la recherche ouvre l'onglet")
+  -- Aller à un réglage replié dans un autre onglet (Me montrer, /lyorune)
+  w.Select("Mes soins").tabs[2]:Run("OnClick", "LeftButton")
+  assert(Z:GoToOption("hotFade"))
+  local soins = w.Select("Mes soins")
+  assert(soins.tab == 1 and soins.content.settings.hotFade:IsShown(), "aller a un reglage fin d'un autre onglet")
+  -- « Rétablir cette page » dans l'en-tête, montré seulement avec un réglage changé
+  Z.db.frameAlpha = Z.defaults.frameAlpha w.Select("Apparence")
+  assert(look.reset:GetParent() == look.head and not look.reset:IsShown(), "Retablir cache sans changement")
+  Z.db.frameAlpha = Z.defaults.frameAlpha - 10 w.Select("Apparence")
+  assert(look.reset:IsShown(), "Retablir montre dans l'en-tete")
+  -- Plaque de lecture et onglets dans chaque thème : texte seul souligné en Moderne, image d'onglet sinon
+  assert(w.plate and w.plate.shadowTop and w.plate.lipBottom, "plaque de lecture")
+  for _, theme in ipairs(Themes()) do
+    Z.db.windowTheme = theme Z:Refresh()
+    local tab = look.tabs[look.tab]
+    local image = tab.layers and tab.layers.tab and tab.layers.tab:IsShown()
+    assert(not tab.bg:IsShown() and tab.under:IsShown() == not image, theme .. " : onglet actif")
+    assert(not look.tabs[1].under:IsShown() or look.tab == 1, theme .. " : onglet inactif souligne")
+  end
+  Z.db.windowTheme, Z.db.frameAlpha = saved.theme, saved.alpha
+  Z:Refresh()
+  w:Hide()
 end)
 
 step("aucune variable globale imprevue", function()

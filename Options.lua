@@ -15,8 +15,9 @@
 --   Profils et partage   profils, partage, synchronisation
 --   Général et aide      langue, cette fenêtre, l'aide (ancien nom : Fenêtre et aide)
 --   Les amis de Lyorune  chiffres, canal, carnet, merci
--- Chaque chapitre est une page qui défile, décrite par une liste (Chapters) : ajouter un réglage = ajouter une
--- ligne. Les réglages fins de chaque partie sont repliés sous « Réglages fins (n) ».
+-- Chaque chapitre est une page décrite par une liste (Chapters) : ajouter un réglage = ajouter une ligne. Chaque
+-- partie du chapitre a son onglet ; la partie ouverte défile. Ses réglages fins sont repliés sous « Réglages fins (n) ».
+-- La page se lit sur une plaque calme, enchâssée dans l'habillage du thème.
 -- La recherche (en haut à droite) retrouve un réglage par son nom ou son explication.
 -- Au bas de la fenêtre, de chaque côté de l'inscription runique : « Enregistrer mes réglages » et « Annuler mes
 -- changements » (retour à l'ouverture de la fenêtre).
@@ -32,6 +33,8 @@ local FOOT = 34             -- bas de la fenêtre : inscription runique, Enregis
 local ROW = 520             -- largeur d'une ligne de réglage
 local FINE = 14             -- retrait des réglages fins
 local WITNESS = 290         -- largeur de la colonne de la case témoin, à droite
+local PAGE_W = WIDTH - SIDE - 28 - WITNESS - 8 -- largeur de la page d'un chapitre (en-tête et réglages)
+local TAB_H = 26            -- hauteur d'une rangée d'onglets de partie
 local window, picker, witness
 local chapters
 local searchIndex = {}      -- { text, more, chapter, widget, label, key } : nom, explications, chapitre, élément
@@ -3173,12 +3176,12 @@ local function PartHeight(part)
 	return widget:GetHeight() + (widget.desc and widget.desc:GetStringHeight() + 3 or 0)
 end
 
--- Range la page de haut en bas ; les réglages fins d'une partie repliée sont cachés, comme une ligne dont la
--- condition (part.when) n'est pas remplie
+-- Range la page de haut en bas : seules les lignes de l'onglet ouvert (page.tab) sont montrées, sans les réglages
+-- fins d'une partie repliée
 local function Layout(page)
 	local y = page.top
 	for _, part in ipairs(page.parts) do
-		local shown = (not part.fold or part.fold:IsOpen()) and (not part.when or part.when())
+		local shown = part.tab == page.tab and (not part.fold or part.fold:IsOpen())
 		part.widget:SetShown(shown)
 		if shown then
 			y = y - (part.before or 0)
@@ -3223,19 +3226,19 @@ local function ResetChapter(chapter)
 	AfterChange()
 end
 
--- Bas de page : « Rétablir cette page », à droite, montré seulement si le chapitre a un réglage changé
+-- En-tête de la page, à droite du nom : « Rétablir cette page », montré seulement si le chapitre a un réglage changé
 local function ResetLine(chapter, page)
-	local line = CreateFrame("Frame", nil, page.content)
-	line:SetSize(ROW, 24)
-	line.button = ArmedButton(line, "Rétablir cette page", "Cliquez encore pour confirmer", 240, function() ResetChapter(chapter) end)
+	local line = CreateFrame("Frame", nil, page.head)
+	line:SetSize(200, 24)
+	line:SetPoint("TOPRIGHT", 0, -2)
+	line.button = ArmedButton(line, "Rétablir cette page", "Cliquez encore pour confirmer", 200, function() ResetChapter(chapter) end)
 	line.button:SetPoint("RIGHT")
 	line.button.tip = L["Chaque réglage de ce chapitre reprend sa valeur d'installation. Vos listes, vos textes d'annonce, vos clics et vos profils ne changent pas."]
-	page.parts[#page.parts + 1] = { widget = line, before = 14, when = function() return (chapter.changes or 0) > 0 end }
 	page.reset = line
 end
 
 -- Après chaque changement : la pastille de chaque chapitre, le grisage des réglages dépendants des pages déjà
--- construites, « Rétablir cette page » qui paraît ou disparaît (la page se range alors de nouveau), et la lumière
+-- construites, « Rétablir cette page » qui paraît ou disparaît dans l'en-tête, et la lumière
 -- de la rune du chapitre ouvert (effets magiques allumés ou coupés)
 AfterChange = function()
 	if not chapters then return end
@@ -3248,55 +3251,89 @@ AfterChange = function()
 		local page = chapter.page
 		if page then
 			ApplyDeps(page)
-			if page.reset and page.reset:IsShown() ~= (chapter.changes > 0) then Layout(page) end
+			if page.reset then page.reset:SetShown(chapter.changes > 0) end
 		end
 	end
 	UpdateFoot()
 end
 
--- Page d'un chapitre, construite à sa première ouverture
+local ShowTab -- ouvre un onglet de partie (plus bas)
+
+-- Onglets des parties, sous la phrase du chapitre, sur une ou plusieurs rangées selon la longueur des noms.
+-- Renvoie la hauteur prise.
+local function PartTabs(page, chapter, y)
+	page.tabs = {}
+	local x, rows = 0, 1
+	for s, section in ipairs(chapter.sections) do
+		local tab = UI.Tab(page.head, L[section[1]], function() ShowTab(page, s) end)
+		local width = tab:GetWidth()
+		if x > 0 and x + width > PAGE_W then x, rows = 0, rows + 1 end
+		tab:SetPoint("TOPLEFT", x, y - (rows - 1) * TAB_H)
+		x = x + width + 4
+		page.tabs[s] = tab
+	end
+	page.tabLine = UI.Paint(UI.Tex(page.head, "ARTWORK"), "line") -- un trait sous les onglets
+	page.tabLine:SetHeight(1)
+	page.tabLine:SetPoint("TOPLEFT", 0, y - rows * TAB_H + 1)
+	page.tabLine:SetPoint("TOPRIGHT", 0, y - rows * TAB_H + 1)
+	return rows * TAB_H
+end
+
+-- Page d'un chapitre, construite à sa première ouverture. En haut, fixe : la rune du chapitre, son nom, sa phrase,
+-- « Rétablir cette page » et les onglets de ses parties ; dessous, la partie ouverte, qui défile. Le chapitre
+-- s'ouvre sur sa première partie ; l'onglet choisi reste ouvert pendant la partie de jeu.
 local function BuildChapter(index)
 	local chapter = chapters[index]
 	if chapter.page then return chapter.page end
+	local head = CreateFrame("Frame", nil, window)
+	head:SetPoint("TOPLEFT", SIDE + 28, -HEAD - 10)
+	head:SetWidth(PAGE_W)
 	local scroll = UI.Scroll(window)
-	scroll:SetPoint("TOPLEFT", SIDE + 28, -HEAD - 10)
 	scroll:SetPoint("BOTTOMRIGHT", -WITNESS - 8, FOOT) -- la case témoin occupe la droite
-	scroll:Hide()
+	-- Toute la page, de l'en-tête au bas de la partie ouverte (la visite guidée l'encadre)
+	local area = CreateFrame("Frame", nil, window)
+	area:SetPoint("TOPLEFT", head)
+	area:SetPoint("BOTTOMRIGHT", scroll)
+	scroll:Hide() -- montrées par Select, avec leur en-tête
+	head:Hide()
+	area:Hide()
 	local content = scroll.content
 	content.tabIndex = index
-	local page = { scroll = scroll, content = content, parts = {}, top = -64 }
+	local page = { scroll = scroll, head = head, area = area, content = content, parts = {}, top = -6, tab = 1 }
 	chapter.page = page
 
-	-- En-tête : la rune du chapitre, son nom, une phrase
-	page.rune = UI.Paint(UI.Rune(content, "ARTWORK", chapter.rune, 30), "gold")
+	page.rune = UI.Paint(UI.Rune(head, "ARTWORK", chapter.rune, 30), "gold")
 	page.rune:SetPoint("TOPLEFT", 2, -4)
-	page.title = UI.Title(content, 20)
+	page.title = UI.Title(head, 20)
 	page.title:SetPoint("TOPLEFT", 46, -2)
 	page.title:SetText(L[chapter.name])
-	page.intro = UI.Label(content, 12, nil, "dim")
+	page.intro = UI.Label(head, 12, nil, "dim")
 	page.intro:SetPoint("TOPLEFT", 46, -30)
 	page.intro:SetText(L[chapter.intro])
+	local height = 54 + PartTabs(page, chapter, -54) + 8
+	head:SetHeight(height)
+	scroll:SetPoint("TOPLEFT", SIDE + 28, -HEAD - 10 - height)
+	UI.SetTab(page.tabs[1], true)
 
 	for s, section in ipairs(chapter.sections) do
-		if section[1] then
-			local head = Heading(content, section[1])
-			page.parts[#page.parts + 1] = { widget = head, before = s > 1 and 14 or 0 }
-		end
 		local fine = {}
 		for _, item in ipairs(section[2]) do
 			-- Un réglage qui échoue est noté au journal et ne cache pas les suivants
 			Z:Try("option " .. tostring(type(item[2]) == "string" and item[2] or item[1]), function()
 				local widget = BuildItem(content, item, item.fine and ROW - FINE or ROW)
-				local part = { widget = widget, item = item }
+				local part = { widget = widget, item = item, tab = s }
 				widget.part = part
 				widget.Relayout = function() Layout(page) end -- Fit : la ligne a changé de hauteur
 				if item.fine then fine[#fine + 1] = part else page.parts[#page.parts + 1] = part end
 			end)
 		end
 		if #fine > 0 then
-			local fold = UI.Fold(content, chapter.name .. "." .. section[1], #fine, function() Layout(page) end)
+			local fold = UI.Fold(content, chapter.name .. "." .. section[1], #fine, function()
+				Layout(page)
+				RefreshPage(page) -- les réglages fins dépliés montrent leur valeur du moment
+			end)
 			fold:SetWidth(ROW)
-			page.parts[#page.parts + 1] = { widget = fold }
+			page.parts[#page.parts + 1] = { widget = fold, tab = s, before = 6 }
 			for _, part in ipairs(fine) do
 				part.fold = fold
 				page.parts[#page.parts + 1] = part
@@ -3331,6 +3368,19 @@ local function Enter(scroll)
 	scroll.enter:Play()
 end
 
+-- Ouvre une partie du chapitre (son onglet) : la page montre ses lignes, remises à jour, depuis le haut (un clic
+-- sur l'onglet déjà ouvert remonte en haut). quiet : sans le fondu d'entrée (recherche, aller à un réglage).
+ShowTab = function(page, tab, quiet)
+	if not page.tabs[tab] then return end
+	page.scroll:ScrollTo(0)
+	if page.tab == tab then return end
+	page.tab = tab
+	for i, button in ipairs(page.tabs) do UI.SetTab(button, i == tab) end
+	Layout(page)
+	RefreshPage(page)
+	if not quiet then Enter(page.scroll) end
+end
+
 local current
 -- Ouvre un chapitre, par son numéro ou son nom (Z:ToggleOptions("Clics")). La fenêtre rouvre le dernier chapitre
 -- pendant la partie ; il n'est pas sauvé : chaque connexion ou /reload ouvre l'Accueil (retour d'essai).
@@ -3342,16 +3392,40 @@ local function Select(index, quiet)
 	current = index
 	for i, chapter in ipairs(chapters) do
 		local other = chapter.page
-		if other and i ~= index then other.scroll:Hide() end
+		if other and i ~= index then
+			other.scroll:Hide()
+			other.head:Hide()
+			other.area:Hide()
+		end
 		chapter.button:SetActive(i == index)
 	end
 	page.scroll:Show()
+	page.head:Show()
+	page.area:Show()
 	RefreshPage(page) -- chaque ligne suit les changements faits ailleurs (profil, partage, liste)
 	AfterChange()
 	if Z.QueueBuffPanel then Z:QueueBuffPanel() end -- chapitre Buffs et répartition : l'exemple des buffs manquants (Buffs.lua)
-	if changed and not quiet then Enter(page.scroll) end
+	if changed and not quiet then
+		Enter(page.scroll)
+		Enter(page.head)
+	end
 	if picker then picker:Hide() end
 	return page
+end
+
+-- Montre un élément d'une page : son chapitre, l'onglet de sa partie, ses réglages fins dépliés (recherche, aller à
+-- un réglage, visite guidée). Renvoie la page, la ligne qui le porte (lui-même, ou la ligne dessinée à part qui le
+-- contient) et l'élément de cette ligne ; rien si l'élément n'est sur aucune page.
+local function Reveal(widget)
+	local holder = widget
+	while holder and not holder.part do holder = holder:GetParent() end
+	local part = holder and holder.part
+	local index = part and holder:GetParent() and holder:GetParent().tabIndex
+	if not index then return end
+	local page = Select(index)
+	if part.tab then ShowTab(page, part.tab, true) end
+	if part.fold and not part.fold:IsOpen() then part.fold:SetOpen(true) end -- la page se range de nouveau
+	return page, part, holder
 end
 
 -- Recherche : les réglages dont le nom contient le texte tapé, puis ceux dont l'explication le contient. Un clic
@@ -3386,12 +3460,8 @@ local function BuildSearch()
 			flash:Hide()
 			return entry.Show()
 		end
-		local page = Select(entry.chapter)
-		-- La ligne qui porte l'élément : lui-même, ou la ligne dessinée à part qui le contient
-		local holder = entry.widget
-		while holder and not holder.part do holder = holder:GetParent() end
-		local part = holder and holder.part
-		if part and part.fold and not part.fold:IsOpen() then part.fold:SetOpen(true) end -- la page se range de nouveau
+		local page, part, holder = Reveal(entry.widget)
+		page = page or Select(entry.chapter)
 		if part and part.y then
 			local inside = 0 -- dans une ligne dessinée à part : la place de l'élément dans la ligne
 			if holder ~= entry.widget then
@@ -3832,6 +3902,10 @@ local function Build()
 	side.line:SetPoint("TOPRIGHT")
 	side.line:SetPoint("BOTTOMRIGHT")
 	window.side = side
+	-- Plaque de lecture sous la page du chapitre : la matière du thème l'entoure, on lit sur un fond calme
+	window.plate = UI.ReadingPlate(window)
+	window.plate:SetPoint("TOPLEFT", SIDE + 10, -HEAD - 2)
+	window.plate:SetPoint("BOTTOMRIGHT", -WITNESS - 2, FOOT + 4)
 	for i, chapter in ipairs(chapters) do
 		chapter.button = UI.SideButton(side, chapter.rune, L[chapter.name], function() Select(i) end)
 	end
@@ -3872,7 +3946,7 @@ local function Build()
 	window.news = news
 	window.magic = UI.HeaderMagic(window, logo, news)
 	if Z.RefreshRunes then Z:RefreshRunes(window) end
-	window.Select, window.GoToSetting = Select, GoToSetting
+	window.Select, window.GoToSetting, window.Reveal = Select, GoToSetting, Reveal
 	window.chapters = chapters
 	Select(1, true) -- l'Accueil à la première ouverture de la partie
 end
