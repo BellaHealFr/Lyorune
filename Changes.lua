@@ -1852,6 +1852,10 @@ local function Build()
 	tinsert(UISpecialFrames, "LyoruneNews")
 	window.sub = UI.Label(window, 11, nil, "dim")
 	window.sub:SetPoint("LEFT", window.title, "RIGHT", 10, 0)
+	-- Le sous-titre suit le titre, posé sur le cadre de métal du Classique (sinon le métal le couvrirait)
+	local function SubParent() window.sub:SetParent(window.metalShown and window.crown or window) end
+	SubParent()
+	UI.OnSkin(SubParent)
 
 	-- À gauche : « Depuis votre visite », puis les versions et leur date, sur le ton de la barre latérale
 	local side = CreateFrame("Frame", nil, window)

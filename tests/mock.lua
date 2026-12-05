@@ -194,6 +194,25 @@ PixelUtil = {
 tinsert = table.insert
 UISpecialFrames = {}
 BackdropTemplateMixin = {}
+-- Mises en page du jeu (Blizzard_SharedXML, NineSliceLayouts.lua) pour le cadre de métal du Classique : chaque pièce
+-- devient une texture du cadre, notée avec son atlas. NINESLICE_GONE : un jeu qui n'aurait plus ces mises en page.
+local function Metal(corner)
+	return { TopLeftCorner = { layer = "OVERLAY", atlas = corner }, TopRightCorner = { layer = "OVERLAY", atlas = "UI-Frame-Metal-CornerTopRight" },
+		BottomLeftCorner = { layer = "OVERLAY", atlas = "UI-Frame-Metal-CornerBottomLeft" }, BottomRightCorner = { layer = "OVERLAY", atlas = "UI-Frame-Metal-CornerBottomRight" },
+		TopEdge = { layer = "OVERLAY", atlas = "_UI-Frame-Metal-EdgeTop" }, BottomEdge = { layer = "OVERLAY", atlas = "_UI-Frame-Metal-EdgeBottom" },
+		LeftEdge = { layer = "OVERLAY", atlas = "!UI-Frame-Metal-EdgeLeft" }, RightEdge = { layer = "OVERLAY", atlas = "!UI-Frame-Metal-EdgeRight" } }
+end
+NineSliceUtil = { layouts = { PortraitFrameTemplate = Metal("UI-Frame-PortraitMetal-CornerTopLeft"), ButtonFrameTemplateNoPortrait = Metal("UI-Frame-Metal-CornerTopLeft") } }
+function NineSliceUtil.GetLayout(name) if NINESLICE_GONE then return nil end return NineSliceUtil.layouts[name] end
+function NineSliceUtil.ApplyLayout(container, layout)
+	for piece, spec in pairs(layout) do
+		container[piece] = rawget(container, piece) or container:CreateTexture(nil, spec.layer)
+		container[piece]:SetAtlas(spec.atlas)
+	end
+end
+function Obj:SetAtlas(atlas) self._atlas = atlas end
+function Obj:SetTexCoord(...) self._coords = { ... } end
+function Obj:SetBlendMode(mode) self._blend = mode end
 SlashCmdList = {}
 STANDARD_TEXT_FONT = "font"
 READY_CHECK_READY_TEXTURE, READY_CHECK_NOT_READY_TEXTURE, READY_CHECK_WAITING_TEXTURE = "r", "n", "w"
