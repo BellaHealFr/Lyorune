@@ -268,7 +268,7 @@ local steps = {
 		text = "Tout se règle ici et s'enregistre tout seul. Rien n'est obligatoire : chaque élément a sa case à cocher.\n\n"
 			.. "À gauche, les |cff33dd88chapitres|r, rangés en cinq familles (Commencer, Soigner, Voir, Groupe, Partager) ; un chiffre d'or compte vos réglages changés. "
 			.. "Dessous, « Enregistrer mes réglages » les garde sous un nom.\n\n"
-			.. "Son habillage se choisit dans Général et aide : Moderne, Classique, MMORPG, Noël ou celui de votre classe.",
+			.. "Son habillage se choisit dans Général et aide : Moderne, Classique (les fenêtres du jeu), MMORPG (un grimoire ouvert), Noël ou celui de votre classe.",
 		window = "Accueil",
 		target = function() return Z:OptionsWindow().side end,
 	},

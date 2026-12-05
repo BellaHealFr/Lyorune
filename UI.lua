@@ -24,6 +24,10 @@ UI.text   = {}  -- texte
 UI.dim    = {}  -- texte secondaire
 UI.btext  = {}  -- texte des boutons
 UI.ROLES = { "accent", "gold", "bg", "side", "panel", "line", "edge", "text", "dim", "btext" }
+-- Encre des pages de parchemin (refonte des options, lot 6b) : mêmes rôles, remplis par UI.ApplySkin quand le thème
+-- a des pages (tex.page, MMORPG). Elle colore ce qui est posé dans une zone d'encre (UI.InkZone).
+UI.ink = {}
+for _, role in ipairs(UI.ROLES) do UI.ink[role] = {} end
 
 -- Couleur fixe des cadres de soin (étiquettes « Groupe N », infobulle des clics) : hors thème de fenêtre
 UI.frameAccent = { 0.20, 0.87, 0.53 }
@@ -83,9 +87,13 @@ end
 --     tab, tabActive : onglet ; field : champ creusé ; box : case à cocher ; check : sa coche (sans elle : une rune)
 --     backdrop  : fond et bordure du jeu de la fenêtre (bgFile, edgeFile...) ; un fond seul se pose en mosaïque
 --     frame     : bordure de fenêtre dessinée, { file, margins = { gauche, haut, droite, bas } }
---     witness   : cadre de la case témoin et du faux groupe, { file, margins, outset = { g, h, d, b } } (sinon un trait)
---     metal     : cadre du jeu par le nom de sa mise en page, { portrait = fenêtre à logo, plain = les autres } ;
---                 plainBackdrop prend la place de backdrop si le jeu n'a plus ces mises en page
+--     witness   : cadre de la case témoin et du faux groupe, { file, margins, outset = { g, h, d, b } } (sinon un trait),
+--                 ou { atlas, outset, dark = fond sombre opaque sous la case }
+--     metal     : cadre du jeu par le nom de sa mise en page, { portrait = fenêtre à logo, plain = les autres,
+--                 bare = cadre seul, sans barre de titre } ; plainBackdrop prend la place de backdrop si le jeu n'a
+--                 plus ces mises en page
+--     page      : pages de parchemin (atlas du jeu) { left, right, ribbon, top, bottom }, voir UI.PageArt
+--   ink       : couleurs de l'encre écrite sur ces pages, par rôle (UI.InkZone)
 --     gameTabs  : onglets du haut du jeu (atlas uiframe-tab-*) pour les onglets de partie (UI.Tab) ; les autres
 --                 boutons à bascule (UI.SetTab) gardent tab et tabActive
 --   texTint   : { r, g, b }, teinte posée en jeu sur le fond, le cadre et la case témoin dessinés en gris neutres
@@ -149,19 +157,40 @@ UI.skins = {
 				insets = { left = 6, right = 6, top = 6, bottom = 6 } },
 		},
 	},
-	MMO = { -- grimoire runique : fond de pierre, bordure dorée, runes aux angles, plaques dorées, braise
+	MMO = { -- grimoire : cadre de métal à diamants du jeu sur la pierre, pages du livre de sorts écrites à l'encre
+		-- brune, ruban dans la pliure, plaques dorées, braise (refonte des options, lot 6b)
 		accent = { 1.00, 0.78, 0.30 }, gold = { 1.00, 0.78, 0.30 },
 		bg = { 0.10, 0.085, 0.07 }, side = { 0.15, 0.12, 0.09 }, panel = { 0.18, 0.14, 0.10 },
 		line = { 0.55, 0.42, 0.20 }, edge = { 1, 1, 1 },
 		text = { 0.96, 0.92, 0.84 }, dim = { 0.76, 0.70, 0.60 }, btext = { 1.00, 0.88, 0.62 },
 		bgAlpha = 0.78, sideAlpha = 0.5, kit = "MMO", headFont = "Fonts\\MORPHEUS.TTF", headSize = 15,
 		runeBase = { 1.00, 0.78, 0.30 }, runeGlow = { 1.00, 0.50, 0.15 }, sparks = true,
+		-- Encre des pages (couleurs de la maquette) : brun pour le texte, rouge sombre pour les titres et les choix, or
+		-- bruni pour les runes ; champs en creux clair. Les rôles absents gardent la couleur du thème (texte des plaques).
+		ink = {
+			text = { 0.18, 0.125, 0.05 }, dim = { 0.35, 0.26, 0.15 }, accent = { 0.54, 0.14, 0.07 }, gold = { 0.49, 0.32, 0.05 },
+			line = { 0.36, 0.24, 0.10 }, edge = { 0.36, 0.24, 0.10 }, panel = { 0.93, 0.87, 0.72 },
+		},
 		tex = {
 			plate = MEDIA .. "ThemeMMOPlaque", plateDown = MEDIA .. "ThemeMMOPlaqueClic",
 			tab = MEDIA .. "ThemeMMOOnglet", tabActive = MEDIA .. "ThemeMMOOngletActif",
 			field = MEDIA .. "ThemeMMOChamp", box = MEDIA .. "ThemeMMOCase",
-			backdrop = { bgFile = GAME.rock, edgeFile = GAME.goldEdge, tile = true, tileSize = 128, edgeSize = 24,
+			-- Cadre de métal à diamants : la mise en page « Dialog » du jeu (Blizzard_SharedXML, NineSliceLayouts.lua),
+			-- sans barre de titre (bare : l'en-tête garde sa place) ; pierre à 6 pixels du bord, comme la fenêtre de
+			-- signalement du jeu (ReportFrameShared.xml)
+			metal = { portrait = "Dialog", plain = "Dialog", bare = true },
+			backdrop = { bgFile = GAME.rock, tile = true, tileSize = 128, insets = { left = 6, right = 6, top = 6, bottom = 6 } },
+			-- Sans la mise en page du jeu : bordure dorée de boîte de dialogue, comme avant
+			plainBackdrop = { bgFile = GAME.rock, edgeFile = GAME.goldEdge, tile = true, tileSize = 128, edgeSize = 24,
 				insets = { left = 6, right = 6, top = 6, bottom = 6 } },
+			-- Pages du livre de sorts du jeu (Blizzard_PlayerSpells, SpellBookTemplates.xml) : la gauche sous la page
+			-- d'un chapitre, la droite sous la case témoin, le ruban dans la pliure. Rien ne s'écrit sur leurs
+			-- ornements : top = place laissée en haut de la page droite, bottom = au bas de la page gauche.
+			page = { left = "spellbook-background-evergreen-left", right = "spellbook-background-evergreen-right",
+				ribbon = "spellbook-background-evergreen-ribbon", top = 34, bottom = 44 },
+			-- Case témoin et faux groupe sur fond sombre, dans le cadre du journal de quêtes, qui déborde comme dans
+			-- le jeu (QuestMapFrame.xml, QuestLogBorderFrameTemplate)
+			witness = { atlas = "QuestLog-frame", outset = { 3, 7, 3, 6 }, dark = true },
 		},
 	},
 	WINTER = { -- Noël, dans l'esprit du Voile d'hiver : vert sapin, velours rouge, givre, neige qui tombe, guirlande
@@ -292,8 +321,35 @@ local painted, paintOrder = {}, {} -- élément -> { rôle, opacité, facteur } 
 local windows, hooks = {}, {}
 UI.skin = UI.skins.MODERN
 
+-- Zones d'encre (lot 6b) : un cadre noté inkZone (page d'un chapitre, colonne de la case témoin) écrit à l'encre
+-- quand le thème a des pages de parchemin ; un cadre noté inkStop (bouton à plaque, onglet à image, scène sombre de
+-- la case témoin) garde les couleurs du thème pour tout ce qu'il porte. Rien en contraste élevé (UI.inkOn faux).
+local function Inked(obj)
+	if not UI.inkOn then return false end
+	local f = obj
+	while f do
+		if f.inkStop then return false end
+		if f.inkZone then return true end
+		f = f.GetParent and f:GetParent()
+	end
+	return false
+end
+UI.Inked = Inked
+
+-- Palette d'un élément : l'encre dans une zone d'encre, sinon celle du thème (UI.Palette(self).accent)
+function UI.Palette(obj)
+	return Inked(obj) and UI.ink or UI
+end
+
+-- Note un cadre comme zone d'encre, avant d'y poser quoi que ce soit (la couleur se choisit à la création)
+function UI.InkZone(frame)
+	frame.inkZone = true
+	return frame
+end
+
 local function Paint(obj, role, alpha, factor)
-	local c, f = UI[role], factor or 1
+	local inked = Inked(obj)
+	local c, f = (inked and UI.ink or UI)[role], factor or 1
 	if type(alpha) == "string" then alpha = UI[alpha] or UI.skin[alpha] end -- « bgAlpha », « sideAlpha »
 	local r, g, b, a = c[1] * f, c[2] * f, c[3] * f, alpha or 1
 	local kind = not obj.isBorder and obj:GetObjectType()
@@ -301,6 +357,12 @@ local function Paint(obj, role, alpha, factor)
 		obj:SetColor(r, g, b, a)
 	elseif kind == "FontString" or kind == "EditBox" then
 		obj:SetTextColor(r, g, b, a)
+		-- Sur le parchemin, une ombre claire et légère (jamais noire sous l'encre) ; l'ombre noire de UI.Text revient
+		-- quand l'élément quitte l'encre. Un texte jamais encré garde l'ombre qu'on lui a donnée.
+		if inked or obj.inked then
+			obj.inked = inked
+			if inked then obj:SetShadowColor(1, 0.94, 0.78, 0.35) else obj:SetShadowColor(0, 0, 0, 1) end
+		end
 	else
 		obj:SetVertexColor(r, g, b, a)
 	end
@@ -355,9 +417,10 @@ function UI.OnSkin(fn)
 	hooks[#hooks + 1] = fn
 end
 
--- Texte coloré dans une chaîne : "|cff" .. UI.Hex("accent")
-function UI.Hex(role)
-	local c = UI[role]
+-- Texte coloré dans une chaîne : "|cff" .. UI.Hex("accent") ; obj (le texte qui la porte) : l'encre s'il est posé
+-- sur une page de parchemin
+function UI.Hex(role, obj)
+	local c = UI.Palette(obj)[role]
 	return string.format("%02x%02x%02x", c[1] * 255 + 0.5, c[2] * 255 + 0.5, c[3] * 255 + 0.5)
 end
 
@@ -375,9 +438,14 @@ function UI.ApplySkin()
 	local skin = UI.skins[UI.skinName]
 	UI.skin = skin
 	UI.applied = { db.windowTheme, db.highContrast and true or false }
+	-- Encre : seulement si le thème a des pages de parchemin, jamais en contraste élevé (cadre plat, sans pages)
+	local ink = not db.highContrast and skin.tex and skin.tex.page and skin.ink
+	UI.inkOn = ink and true or false
 	for _, role in ipairs(UI.ROLES) do
 		local c = db.highContrast and CONTRAST[role] or skin[role]
 		UI[role][1], UI[role][2], UI[role][3] = c[1], c[2], c[3]
+		local k = ink and ink[role] or c
+		UI.ink[role][1], UI.ink[role][2], UI.ink[role][3] = k[1], k[2], k[3]
 	end
 	UI.bgAlpha = db.highContrast and CONTRAST.bgAlpha or skin.bgAlpha
 	UI.sideAlpha = db.highContrast and CONTRAST.sideAlpha or skin.sideAlpha
@@ -1097,6 +1165,19 @@ local function GameTab(b, key)
 	end
 end
 
+-- Un bouton qui prend ou perd sa plaque (inkStop) repeint aussitôt ce qu'il porte : le repeint du thème
+-- (UI.ApplySkin) passe avant les styles et a lu l'ancienne valeur
+local INK_PARTS = { "label", "arrow", "glow", "bg", "border" }
+local function SetInkStop(b, stop)
+	if b.inkStop == stop then return end
+	b.inkStop = stop
+	for _, key in ipairs(INK_PARTS) do
+		local obj = b[key]
+		local entry = obj and painted[obj]
+		if entry then Paint(obj, entry[1], entry[2], entry[3]) end
+	end
+end
+
 -- Calque montré tant que le bouton est enfoncé, pour chaque calque au repos qui en a un
 local PRESSED = { gameUp = "gameDown", plate = "plateDown", cross = "crossDown" }
 
@@ -1155,6 +1236,7 @@ function UI.styles.button(b, kit)
 	b.restKey = key
 	ShowLayer(b, key)
 	local textured = key ~= nil
+	SetInkStop(b, textured) -- texte sur la plaque ou l'onglet : jamais à l'encre, même posé sur une page de parchemin
 	-- Image du jeu avec son propre reflet au survol : pas de bordure qui s'allume en plus (Glow)
 	b.gameLook = kit == "CLASSIC" and (not b.isTab or b.textTab and tex.gameTabs) and true or false
 	b.bg:SetShown(not textured)
@@ -1219,9 +1301,10 @@ function UI.ReadingPlate(owner)
 end
 
 -- Case à cocher. Moderne et contraste élevé : carré plat, la coche est une rune. Classique : case et coche du jeu.
--- MMORPG et thèmes habillés : creux cerclé d'or (image), la coche est une rune.
+-- MMORPG et thèmes habillés : creux cerclé d'or (image), la coche est une rune. Sur une page de parchemin : creux
+-- clair au trait d'encre, la coche est une rune rouge sombre.
 function UI.styles.check(c, kit)
-	local tex = Images(kit)
+	local tex = Inked(c) and NO_IMAGES or Images(kit)
 	c.box:ClearAllPoints()
 	c.mark:ClearAllPoints()
 	c.box:SetTexCoord(0, 1, 0, 1)
@@ -1252,9 +1335,10 @@ function UI.styles.check(c, kit)
 end
 
 -- Champ de saisie, liste ou zone de texte (élément avec .bg et, s'il en a une, .border).
--- Moderne : fond uni et bordure fine. Classique et MMORPG : champ creusé (image).
+-- Moderne : fond uni et bordure fine. Classique et MMORPG : champ creusé (image). Sur une page de parchemin : creux
+-- clair au trait d'encre (couleurs de l'encre, sans image).
 function UI.styles.field(f, kit)
-	local file = Images(kit).field
+	local file = not Inked(f) and Images(kit).field
 	if file then Layer(f, "field", file, "BACKGROUND", SLICES, f.bg) end
 	ShowLayer(f, file and "field" or nil)
 	f.bg:SetAlpha(file and 0 or 1)
@@ -1269,18 +1353,54 @@ end
 
 -- Cadre d'une zone de démonstration (case témoin, faux groupe ; élément avec .border, un trait fin) : l'image du
 -- thème s'il en a une (« witness », qui peut déborder de la zone), sinon le trait.
+-- Un cadre pris dans un atlas du jeu (MMORPG : celui du journal de quêtes) a son propre calque : un même calque
+-- passé d'un atlas à un fichier puis revenu garderait le fichier. dark : fond sombre opaque sous la case (f.bg,
+-- dont l'opacité d'origine est f.shade), qui se détache du parchemin.
 local NO_OUTSET = { 0, 0, 0, 0 }
 function UI.styles.frame(f, kit)
 	local spec = Images(kit).witness
+	local key = spec and (spec.atlas and "witnessAtlas" or "witness")
 	if spec then
-		local t, o, tint = Layer(f, "witness", spec.file, "BORDER", spec.margins or SLICES), spec.outset or NO_OUTSET, Tint()
+		local tint = Tint()
+		local t = spec.atlas and AtlasLayer(f, key, spec.atlas, nil, "BORDER")
+			or Layer(f, key, spec.file, "BORDER", spec.margins or SLICES)
+		local o = spec.outset or NO_OUTSET
 		t:SetVertexColor(tint[1], tint[2], tint[3])
 		t:ClearAllPoints()
 		t:SetPoint("TOPLEFT", -o[1], o[2])
 		t:SetPoint("BOTTOMRIGHT", o[3], -o[4])
 	end
-	ShowLayer(f, spec and "witness" or nil)
+	ShowLayer(f, key)
 	f.border:SetShown(not spec)
+	if f.bg and f.shade then
+		if spec and spec.dark then f.bg:SetVertexColor(0.05, 0.04, 0.03, 0.96) else f.bg:SetVertexColor(0, 0, 0, f.shade) end
+	end
+end
+
+-- Page de parchemin d'un thème qui en a (tex.page) : side = "left" (sous la page d'un chapitre), "right" (sous la
+-- case témoin) ou "ribbon" (le ruban de la pliure). Posée sur owner, au calque et au sous-niveau donnés (au-dessus
+-- du fond, sous tout le reste) ; cachée dans les autres thèmes. owner:SetPoint(...) la place comme une texture.
+function UI.PageArt(owner, side, layer, sublevel)
+	local t = owner:CreateTexture(nil, layer or "BORDER", nil, sublevel or 0)
+	t.pageSide = side
+	return UI.Style(t, "page")
+end
+
+function UI.styles.page(t, kit)
+	local page = Images(kit).page
+	local atlas = page and page[t.pageSide]
+	if atlas and t.skinAtlas ~= atlas then
+		t.skinAtlas = atlas
+		t:SetAtlas(atlas)
+	end
+	t:SetShown(atlas and true or false)
+end
+
+-- Place à laisser aux ornements des pages de parchemin (« top » : haut de la page droite, « bottom » : bas de la
+-- page gauche), 0 sans pages
+function UI.PageMargin(edge)
+	local page = Images(UI.Kit()).page
+	return page and page[edge] or 0
 end
 
 function UI.Framed(frame)
@@ -1318,6 +1438,7 @@ function UI.styles.segment(b, kit)
 		b.restKey = nil -- pas de plaque enfoncée au clic
 		ShowLayer(b, nil)
 		Engrave(b, false) -- sans plaque, rien où graver
+		SetInkStop(b, false) -- écrit à même la page
 	end
 	b.gameLook = b.selected and kit == "CLASSIC"
 	if b.gameLight then b.gameLight:SetShown(b.gameLook) end
@@ -1914,8 +2035,10 @@ local function ThumbDrag(thumb)
 	if room > 0 then s:ScrollTo(thumb.startOffset + moved * s:Range() / room) end
 end
 
-function UI.Scroll(parent)
+-- ink : zone d'encre (page d'un chapitre), notée avant que la barre de défilement soit peinte
+function UI.Scroll(parent, ink)
 	local s = CreateFrame("ScrollFrame", nil, parent)
+	s.inkZone = ink
 	s.offset = 0
 	s.content = CreateFrame("Frame", nil, s)
 	s.content:SetSize(1, 1)
@@ -2055,13 +2178,13 @@ function UI.Edit(parent, width, onEnter)
 	-- Champ actif : bordure d'accent, montrée aussi par-dessus les champs creusés des thèmes texturés
 	e:SetScript("OnEditFocusGained", function(self)
 		self.focused = true
-		self.border:SetColor(UI.accent[1], UI.accent[2], UI.accent[3])
+		self.border:SetColor(unpack(UI.Palette(self).accent))
 		self.border:Show()
 		self:HighlightText()
 	end)
 	e:SetScript("OnEditFocusLost", function(self)
 		self.focused = false
-		self.border:SetColor(UI.line[1], UI.line[2], UI.line[3])
+		self.border:SetColor(unpack(UI.Palette(self).line))
 		UI.styles.field(self, UI.Kit())
 		self:HighlightText(0, 0)
 	end)
@@ -2098,10 +2221,11 @@ end
 -- Cadre de métal du jeu (Classique) : la mise en page du jeu elle-même (NineSliceUtil, avec les décalages propres à
 -- Forever, Blizzard_SharedXML/Camelot/NineSliceLayoutOverrides.lua), l'anneau du portrait pour une fenêtre à logo.
 -- Faux si le thème n'en a pas ou si le jeu n'a plus la mise en page : la fenêtre garde alors l'ancien habillage.
+-- MMORPG (lot 6b) : cadre seul (bare), sans barre de titre ; w.metalShown ne dit vrai que pour une barre de titre.
 local function Metal(w, spec)
 	local name = spec and (w.logo and spec.portrait or spec.plain)
 	local layout = name and NineSliceUtil and NineSliceUtil.GetLayout and NineSliceUtil.GetLayout(name)
-	w.metalShown = layout and true or false
+	w.metalShown = layout and not spec.bare and true or false
 	if not layout then
 		if w.metal then w.metal:Hide() end
 		return false
@@ -2179,8 +2303,9 @@ end
 
 -- Habille une fenêtre selon le thème. Moderne : fond uni aux angles arrondis, bordure fine, liseré givre.
 -- Classique : cadre de métal du jeu, pierre, titre dans la barre et logo dans l'anneau (sans les mises en page du
--- jeu : cadre et fond de boîte de dialogue). MMORPG : fond de pierre assombri derrière le texte,
--- bordure dorée du jeu, une rune gravée dans chaque angle. Un thème habillé de la famille MMORPG peut avoir son
+-- jeu : cadre et fond de boîte de dialogue). MMORPG : fond de pierre assombri derrière le texte, cadre de métal à
+-- diamants du jeu (sans lui : bordure dorée et une rune gravée dans chaque angle, jamais sur les diamants). Un
+-- thème habillé de la famille MMORPG (classes, Noël) garde ses runes d'angle ; il peut avoir son
 -- fond en mosaïque (backdrop sans bordure) et sa bordure dessinée (« frame »), teints s'il le faut (texTint). Les
 -- calques sont construits une fois.
 -- restyled : appelé par UI.ApplySkin, qui restyle ensuite tous les éléments (la croix comprise)
@@ -2230,10 +2355,10 @@ function UI.Decorate(w, restyled)
 		end
 	end
 	if w.ornate then
-		w.ornate:SetShown(kit == "MMO")
+		w.ornate:SetShown(kit == "MMO" and not metal)
 		for _, rune in ipairs(w.ornate.runes) do UI.RuneMatter(rune, "OVERLAY", 0.9) end
 	end
-	HeaderPlaces(w, metal, restyled)
+	HeaderPlaces(w, w.metalShown, restyled)
 end
 
 -- Taille à la mesure de l'écran : une fenêtre plus grande que l'écran (moins une marge) est réduite d'un bloc,
