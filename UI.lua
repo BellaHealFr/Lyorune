@@ -179,10 +179,11 @@ UI.skins = {
 		text = { 0.96, 0.92, 0.84 }, dim = { 0.76, 0.70, 0.60 }, btext = { 1.00, 0.88, 0.62 },
 		bgAlpha = 0.78, sideAlpha = 0.5, kit = "MMO", headFont = "Fonts\\MORPHEUS.TTF", headSize = 15,
 		runeBase = { 1.00, 0.78, 0.30 }, runeGlow = { 1.00, 0.50, 0.15 }, sparks = true,
-		-- Encre des pages (couleurs de la maquette) : brun pour le texte, rouge sombre pour les titres et les choix, or
-		-- bruni pour les runes ; champs en creux clair. Les rôles absents gardent la couleur du thème (texte des plaques).
+		-- Encre des pages : brun pour le texte, rouge sombre pour les titres et les choix, or bruni pour les runes ; champs
+		-- en creux clair. Les rôles absents gardent la couleur du thème (texte des plaques). Gris et rouge assez foncés
+		-- pour se lire sur le parchemin (retour d'essai du 05/12/2026 : phrases et titres trop pâles).
 		ink = {
-			text = { 0.18, 0.125, 0.05 }, dim = { 0.35, 0.26, 0.15 }, accent = { 0.54, 0.14, 0.07 }, gold = { 0.49, 0.32, 0.05 },
+			text = { 0.18, 0.125, 0.05 }, dim = { 0.25, 0.17, 0.08 }, accent = { 0.42, 0.07, 0.03 }, gold = { 0.49, 0.32, 0.05 },
 			line = { 0.36, 0.24, 0.10 }, edge = { 0.36, 0.24, 0.10 }, panel = { 0.93, 0.87, 0.72 },
 		},
 		tex = {
@@ -435,7 +436,7 @@ local function Paint(obj, role, alpha, factor)
 		-- quand l'élément quitte l'encre. Un texte jamais encré garde l'ombre qu'on lui a donnée.
 		if inked or obj.inked then
 			obj.inked = inked
-			if inked then obj:SetShadowColor(1, 0.94, 0.78, 0.35) else obj:SetShadowColor(0, 0, 0, 1) end
+			if inked then obj:SetShadowColor(1, 0.94, 0.78, 0.2) else obj:SetShadowColor(0, 0, 0, 1) end
 		end
 	else
 		obj:SetVertexColor(r, g, b, a)
@@ -1403,9 +1404,12 @@ end
 -- l'onglet du bas retournés (SetTexCoord 0, 1, 1, 0,25), à 75 % de leur hauteur, débordant du bouton à gauche et à
 -- droite. Tailles des atlas (Ketho, AtlasInfo de Forever ; 35 × 42 mesuré en jeu) : gauche 35, droite 37, hauteur 36
 -- (42 pour l'onglet actif). Ramenés à la hauteur du bouton : l'onglet actif la prend toute, l'autre est plus bas.
+-- Nom de l'onglet descendu sous le centre du bouton, comme le jeu pour ses onglets du haut (isTopTab) : 8 pixels
+-- fermé, 4 ouvert, sur un bouton de 32 (wow-ui-source, Blizzard_SharedXML/Mainline/SharedUIPanelTemplates.lua,
+-- PanelTemplates_DeselectTab et PanelTemplates_SelectTab)
 local GAME_TABS = {
-	gameTab = { "uiframe-tab-left", "_uiframe-tab-center", "uiframe-tab-right", 36, -3, 7 },
-	gameTabOn = { "uiframe-activetab-left", "_uiframe-activetab-center", "uiframe-activetab-right", 42, -1, 8 },
+	gameTab = { "uiframe-tab-left", "_uiframe-tab-center", "uiframe-tab-right", 36, -3, 7, -8 },
+	gameTabOn = { "uiframe-activetab-left", "_uiframe-activetab-center", "uiframe-activetab-right", 42, -1, 8, -4 },
 }
 local function Flip(t) t:SetTexCoord(0, 1, 1, 0.25) end
 local function TabLight(t)
@@ -1439,6 +1443,7 @@ local function GameTab(b, key)
 	right:SetPoint("BOTTOMRIGHT", spec[6] * k, 0)
 	middle:SetPoint("BOTTOMLEFT", left, "BOTTOMRIGHT")
 	middle:SetPoint("TOPRIGHT", right, "TOPLEFT")
+	b.textY = spec[7] * k
 	if key == "gameTab" then -- reflet au survol de l'onglet fermé, comme le jeu : ses morceaux, ajoutés, à 40 %
 		for i, part in ipairs(PARTS) do
 			AtlasLayer(b, key .. "Light" .. i, spec[i], key, "HIGHLIGHT", TabLight):SetAllPoints(b.layers[key .. part])
@@ -1532,6 +1537,14 @@ function UI.styles.button(b, kit)
 	if b.glow then b.glow:SetAlpha(0) end
 	Engrave(b, textured)
 	if b.textTab then -- onglet de partie (UI.Tab) : sans image d'onglet, un simple texte souligné quand il est actif
+		-- Nom à la hauteur que le jeu donne à ses onglets ; centré sur les autres
+		local y = (key == "gameTab" or key == "gameTabOn") and b.textY or 0
+		if b.labelY ~= y then
+			b.labelY = y
+			b.label:ClearAllPoints()
+			b.label:SetPoint("LEFT", 6, y)
+			b.label:SetPoint("RIGHT", -6, y)
+		end
 		b.bg:Hide()
 		b.border:Hide()
 		b.under:SetShown(not textured and b.active)
@@ -2217,54 +2230,6 @@ function UI.Segmented(parent, label, choices, get, set)
 	s:SetScript("OnShow", s.Update)
 	s:Update()
 	return s
-end
-
--- Réglages fins repliables : « Réglages fins (n) ». L'état de chaque partie (id) est gardé d'une ouverture à
--- l'autre, pour chaque personnage. onToggle(ouvert) range la page.
-local foldMemory = {} -- avant le chargement des réglages (et pour les tests)
-local foldsCleaned
-local function Folds()
-	if not Z.char then return foldMemory end
-	local folds = Z.char.optionFolds or {}
-	Z.char.optionFolds = folds
-	-- Clé d'une partie : « chapitre.titre de la partie ». Les anciennes clés « chapitre.numéro » (avant le
-	-- rangement des options, 1.56.0) sont oubliées une fois : les parties ont changé d'ordre.
-	if not foldsCleaned then
-		foldsCleaned = true
-		for id in pairs(folds) do if type(id) == "string" and id:match("%.%d+$") then folds[id] = nil end end
-	end
-	return folds
-end
-
-function UI.Fold(parent, id, count, onToggle)
-	local f = CreateFrame("Button", nil, parent)
-	f:SetSize(250, 26)
-	f.arrow = UI.Paint(f:CreateTexture(nil, "ARTWORK"), "dim")
-	f.arrow:SetTexture(GAME.arrow)
-	f.arrow:SetSize(12, 12)
-	f.arrow:SetPoint("LEFT", 2, 0)
-	f.label = UI.Label(f, 12, nil, "dim")
-	f.label:SetPoint("LEFT", f.arrow, "RIGHT", 6, 0)
-	f.id, f.count = id, count
-	f.IsOpen = function(self) return Folds()[self.id] and true or false end
-	f.Update = function(self)
-		local open = self:IsOpen()
-		self.arrow:SetRotation(open and -math.pi / 2 or 0) -- vers le bas quand c'est ouvert
-		self.label:SetText(L[open and "Masquer les réglages fins (%d)" or "Réglages fins (%d)"]:format(self.count))
-	end
-	f.SetOpen = function(self, open)
-		Folds()[self.id] = open and true or nil
-		self:Update()
-		if onToggle then onToggle(open and true or false) end
-	end
-	f:SetScript("OnClick", function(self)
-		Click()
-		self:SetOpen(not self:IsOpen())
-	end)
-	f:SetScript("OnEnter", function(self) UI.Paint(self.label, "accent") UI.Paint(self.arrow, "accent") end)
-	f:SetScript("OnLeave", function(self) UI.Paint(self.label, "dim") UI.Paint(self.arrow, "dim") end)
-	f:Update()
-	return f
 end
 
 -- Deux valeurs de réglage égales ? Les tables (positions, listes) sont comparées champ par champ.

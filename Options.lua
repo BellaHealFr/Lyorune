@@ -16,7 +16,7 @@
 --               Général et aide      langue, cette fenêtre, l'aide (ancien nom : Fenêtre et aide)
 --               Les amis de Lyorune  chiffres, canal, carnet, merci
 -- Chaque chapitre est une page décrite par une liste (Chapters) : ajouter un réglage = ajouter une ligne. Chaque
--- partie du chapitre a son onglet ; la partie ouverte défile. Ses réglages fins sont repliés sous « Réglages fins (n) ».
+-- partie du chapitre a son onglet ; la partie ouverte défile, tous ses réglages visibles (les plus rares à la fin).
 -- La page se lit sur une plaque calme, enchâssée dans l'habillage du thème.
 -- En-tête : Nouveautés (nombre de versions non lues), recherche (Ctrl F) d'un réglage par son nom ou son
 -- explication, ou d'un chapitre par son nom (anciens noms compris), et lien du profil actif.
@@ -34,7 +34,6 @@ local HEAD_DROP = 10        -- ligne de la recherche descendue sous la barre de 
 local SEARCH_RIGHT = 226     -- recherche de l'en-tête, à cette distance du bord droit
 local FOOT = 34             -- bas de la fenêtre : inscription runique, Enregistrer et Annuler
 local ROW = 520             -- largeur d'une ligne de réglage
-local FINE = 14             -- retrait des réglages fins
 local WITNESS = 290         -- largeur de la colonne de la case témoin, à droite
 local PAGE_W = WIDTH - SIDE - 28 - WITNESS - 8 -- largeur de la page d'un chapitre (en-tête et réglages)
 local TAB_H = 26            -- hauteur d'une rangée d'onglets de partie
@@ -171,7 +170,7 @@ end
 --                                             change sa hauteur et range de nouveau la page
 -- Champs nommés, tous facultatifs :
 --   desc = "Phrase"     une phrase visible sous le nom, quand le nom ne suffit pas (l'aide reste en infobulle)
---   fine = true         réglage fin : replié sous « Réglages fins (n) »
+--   fine = true         réglage plus rare : placé à la fin de sa partie, après les réglages courants
 --   dep = { cle, v }    réglage qui n'a d'effet que si le réglage cle vaut v ("!v" : tout sauf v) : grisé sinon
 --   menu = true         « cycle » en liste déroulante (menu du jeu), pour une longue liste de choix
 -- Chaque ligne de réglage reçoit sa rune d'or (réglage changé) entre son nom et sa commande.
@@ -3206,17 +3205,16 @@ local function PartHeight(part)
 	return widget:GetHeight() + (widget.desc and widget.desc:GetStringHeight() + 3 or 0)
 end
 
--- Range la page de haut en bas : seules les lignes de l'onglet ouvert (page.tab) sont montrées, sans les réglages
--- fins d'une partie repliée
+-- Range la page de haut en bas : seules les lignes de l'onglet ouvert (page.tab) sont montrées
 local function Layout(page)
 	local y = page.top
 	for _, part in ipairs(page.parts) do
-		local shown = part.tab == page.tab and (not part.fold or part.fold:IsOpen())
+		local shown = part.tab == page.tab
 		part.widget:SetShown(shown)
 		if shown then
 			y = y - (part.before or 0)
 			part.widget:ClearAllPoints()
-			part.widget:SetPoint("TOPLEFT", page.content, "TOPLEFT", part.fold and FINE or 0, y)
+			part.widget:SetPoint("TOPLEFT", page.content, "TOPLEFT", 0, y)
 			part.y = -y
 			y = y - PartHeight(part) - 8
 		end
@@ -3357,25 +3355,16 @@ local function BuildChapter(index)
 		for _, item in ipairs(section[2]) do
 			-- Un réglage qui échoue est noté au journal et ne cache pas les suivants
 			Z:Try("option " .. tostring(type(item[2]) == "string" and item[2] or item[1]), function()
-				local widget = BuildItem(content, item, item.fine and ROW - FINE or ROW)
+				local widget = BuildItem(content, item, ROW)
 				local part = { widget = widget, item = item, tab = s }
 				widget.part = part
 				widget.Relayout = function() Layout(page) end -- Fit : la ligne a changé de hauteur
 				if item.fine then fine[#fine + 1] = part else page.parts[#page.parts + 1] = part end
 			end)
 		end
-		if #fine > 0 then
-			local fold = UI.Fold(content, chapter.name .. "." .. section[1], #fine, function()
-				Layout(page)
-				RefreshPage(page) -- les réglages fins dépliés montrent leur valeur du moment
-			end)
-			fold:SetWidth(ROW)
-			page.parts[#page.parts + 1] = { widget = fold, tab = s, before = 6 }
-			for _, part in ipairs(fine) do
-				part.fold = fold
-				page.parts[#page.parts + 1] = part
-			end
-		end
+		-- Tout est visible (retour d'essai du 05/12/2026 : les onglets suffisent) ; les réglages plus rares viennent
+		-- après les courants
+		for _, part in ipairs(fine) do page.parts[#page.parts + 1] = part end
 	end
 	if content.settings then ResetLine(chapter, page) end -- chapitre qui porte des réglages
 	chapter.changes = ChapterChanges(chapter)
@@ -3452,7 +3441,7 @@ local function Select(index, quiet)
 	return page
 end
 
--- Montre un élément d'une page : son chapitre, l'onglet de sa partie, ses réglages fins dépliés (recherche, aller à
+-- Montre un élément d'une page : son chapitre et l'onglet de sa partie (recherche, aller à
 -- un réglage, visite guidée). Renvoie la page, la ligne qui le porte (lui-même, ou la ligne dessinée à part qui le
 -- contient) et l'élément de cette ligne ; rien si l'élément n'est sur aucune page.
 local function Reveal(widget)
@@ -3463,7 +3452,6 @@ local function Reveal(widget)
 	if not index then return end
 	local page = Select(index)
 	if part.tab then ShowTab(page, part.tab, true) end
-	if part.fold and not part.fold:IsOpen() then part.fold:SetOpen(true) end -- la page se range de nouveau
 	return page, part, holder
 end
 
@@ -3477,7 +3465,7 @@ end
 
 -- Recherche (Ctrl F) : les chapitres dont le nom ou un ancien nom contient le texte tapé, puis les réglages dont
 -- le nom le contient, puis ceux dont l'explication le contient. Chaque résultat dit son chapitre et la valeur
--- actuelle du réglage. Un clic ouvre le chapitre, déplie les réglages fins si besoin, fait défiler jusqu'au
+-- actuelle du réglage. Un clic ouvre le chapitre et l'onglet, fait défiler jusqu'au
 -- réglage et le fait clignoter.
 local RESULT_W = 340
 local function BuildSearch()

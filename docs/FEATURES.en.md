@@ -211,7 +211,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 
 - An options window in thirteen chapters, sorted by what you look at, with a preview cell that shows every setting live while you change it.
 - A golden rune marks what you changed (one click resets it).
-- The less common settings stay folded away.
+- Each part shows all its settings in view, the most common first.
 - A search finds any setting, even in the explanations.
 - Nine looks for its windows, picked from a list: Modern, Classic, MMORPG, Christmas (a snowy forest at night, a garland, snowmen) and those of the four healing classes, druid, priest (Light or Shadow), paladin and shaman, with the class emblem; "My class" takes your character's.
 - A gold and green healing light brings it to life, and a checkbox turns it off.

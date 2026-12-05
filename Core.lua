@@ -598,6 +598,7 @@ local function LoadCharacter(db)
 		if type(char[key]) ~= "table" then char[key] = CopyTable(value) end
 	end
 	char.optionChapter = nil -- avant la 1.26.0 : dernier chapitre des options, plus sauvé (Accueil à chaque connexion)
+	char.optionFolds = nil -- réglages fins dépliés : plus de repli depuis la refonte des options, tout est visible
 	Z.char = char
 end
 

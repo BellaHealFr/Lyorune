@@ -218,7 +218,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Une fenêtre d'options en treize chapitres, rangés par ce que vous regardez, avec une case témoin qui montre chaque réglage en direct pendant que vous
   le changez.
 - Une rune d'or marque ce que vous avez modifié (un clic le rétablit).
-- Les réglages rares restent pliés.
+- Chaque partie montre tous ses réglages, les plus courants en premier.
 - Une recherche retrouve n'importe quel réglage, jusque dans les explications.
 - Neuf habillages pour ses fenêtres, choisis dans une liste : Moderne, Classique, MMORPG, Noël (forêt enneigée de
   nuit, guirlande, bonshommes de neige) et ceux des quatre classes de soin, druide, prêtre (Lumière ou Ombre), paladin et chaman, avec

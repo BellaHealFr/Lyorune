@@ -3582,7 +3582,7 @@ step("rangement des options (1.56.0) : chaque reglage dans le chapitre de ce qu'
   for key, chapter in pairs(where) do
     assert(keys[key] and #keys[key] == 1 and keys[key][1] == chapter, key .. " : " .. tostring(keys[key] and keys[key][1]))
   end
-  -- Langue, mini-carte et mode performance visibles d'emblée, pas sous « Réglages fins »
+  -- Langue, mini-carte et mode performance visibles d'emblée
   local fine = {}
   for _, chapter in ipairs(Z:OptionsWindow().chapters) do
     for _, section in ipairs(chapter.sections) do
@@ -4067,7 +4067,6 @@ step("refonte 1.26.0, lot 1 : briques de la fenetre a chapitres", function()
     w.switch = UI.Switch(UIParent, "Familiers", Get("showFocus"), Set("showFocus"))
     w.seg = UI.Segmented(UIParent, "Sens", Choices("horizontal"), Get("horizontal"), Set("horizontal"))
     w.side = UI.SideButton(UIParent, 4, "Disposition", function(self) self.clicked = true end)
-    w.fold = UI.Fold(UIParent, "essai", 3)
     w.scroll = UI.Scroll(UIParent)
     return w
   end
@@ -4169,15 +4168,7 @@ step("refonte 1.26.0, lot 1 : briques de la fenetre a chapitres", function()
   segRune:Run("OnClick") assert(Z.db.horizontal == false and seg.segments[1].selected, "choix retabli")
   assert(UI.Same({ 1, { a = 2 } }, { 1, { a = 2 } }) and not UI.Same({ 1 }, { 1, 2 }) and not UI.Same({}, false))
 
-  -- Réglages fins repliables : l'état est gardé pour le personnage
-  Z.char.optionFolds = nil
-  local opened
-  local fold = UI.Fold(UIParent, "essai", 3, function(open) opened = open end)
-  assert(not fold:IsOpen() and fold.label:GetText() == "Réglages fins (3)")
-  fold:Run("OnClick")
-  assert(fold:IsOpen() and opened == true and Z.char.optionFolds.essai and fold.label:GetText() == "Masquer les réglages fins (3)")
-  assert(UI.Fold(UIParent, "essai", 3):IsOpen() and not UI.Fold(UIParent, "autre", 2):IsOpen(), "etat des reglages fins oublie")
-  fold:Run("OnClick") assert(not fold:IsOpen() and opened == false and Z.char.optionFolds.essai == nil)
+  assert(UI.Fold == nil, "plus de reglages fins replies : tout est visible")
 
   -- Page qui défile : molette, limites, barre cachée sans défilement, poignée à glisser, aucune boucle au repos
   local scroll = UI.Scroll(UIParent)
@@ -4208,7 +4199,7 @@ step("refonte 1.26.0, lot 1 : briques de la fenetre a chapitres", function()
   side:SetCount(0) assert(not side.badge:IsShown() and not side.tip)
   side:Run("OnClick") assert(side.clicked)
 
-  for _, key in ipairs({ "Réglages fins (%d)", "Masquer les réglages fins (%d)", "Activé", "Coupé", "Rétablir : %s",
+  for _, key in ipairs({ "Activé", "Coupé", "Rétablir : %s",
     "Rétablir comme à l'installation", "1 réglage différent de l'installation, choisi par vous. Une rune d'or le marque dans le chapitre.",
     "%d réglages différents de l'installation, choisis par vous. Une rune d'or les marque dans le chapitre.", "Clic : saisir la valeur au clavier, ou l'ajuster à la molette. Maj + molette : la changer sans clic." }) do
     assert(Z.translations.enUS[key], "sans traduction anglaise : " .. key)
@@ -4287,19 +4278,19 @@ step("refonte 1.26.0, lot 2 : fenetre a chapitres, defilement, recherche", funct
   Z.db.highContrast = false Z:Refresh()
   CheckChapters()
 
-  -- Réglages fins repliés sous « Réglages fins (n) » ; l'état est gardé pour le personnage
-  Z.char.optionFolds = {}
+  -- Tous les réglages visibles, sans repli ; les plus rares (fine) à la fin de leur partie, après les courants
   local page = w.Select("Mes soins")
-  local fold, fade
+  local fade, last, rare = nil, nil, false
   for _, part in ipairs(page.parts) do
-    if part.item and part.item[2] == "hotFade" then fade = part fold = part.fold end
+    if part.item and part.item[2] == "hotFade" then fade = part end
   end
-  assert(fold and fold.count == 6 and not fold:IsOpen() and not fade.widget:IsShown(), "reglages fins replies")
-  local closed = page.used
-  fold:Run("OnClick")
-  assert(fold:IsOpen() and fade.widget:IsShown() and page.used > closed and Z.char.optionFolds["Mes soins.Mes soins sur la durée"], "reglages fins deplies")
-  fold:Run("OnClick")
-  assert(not fade.widget:IsShown() and page.used == closed, "reglages fins replies de nouveau")
+  for _, part in ipairs(page.parts) do
+    if part.tab == fade.tab and part.item then
+      if part.item.fine then rare = true else assert(not rare, "reglage courant apres un reglage rare") end
+    end
+  end
+  page.tabs[fade.tab]:Run("OnClick", "LeftButton")
+  assert(fade.widget:IsShown() and not fade.fold, "reglage rare visible sans repli")
 
   -- Recherche : par le nom, puis par l'explication ; un résultat ouvre le chapitre, déplie, fait défiler
   w.Select("Accueil")
@@ -4307,9 +4298,8 @@ step("refonte 1.26.0, lot 2 : fenetre a chapitres, defilement, recherche", funct
   local row = w.results.rows[1]
   assert(w.results:IsShown() and row:IsShown() and row.entry.label == "Icône qui s'efface à la fin", "recherche par l'explication")
   row:Run("OnClick", "LeftButton")
-  assert(Z:OptionChapter() == "Mes soins" and fold:IsOpen() and fade.widget:IsShown(), "le resultat deplie les reglages fins")
+  assert(Z:OptionChapter() == "Mes soins" and fade.widget:IsShown(), "le resultat montre le reglage")
   assert(page.scroll.offset > 0 and w.found == row.entry and w.search:GetText() == "", "le resultat fait defiler la page")
-  fold:Run("OnClick")
   w.search:SetText("ajouter un clic") w.search:Run("OnTextChanged", true)
   w.results.rows[1]:Run("OnClick", "LeftButton")
   assert(Z:OptionChapter() == "Sorts et raccourcis", "reglage d'une page dessinee a part")
@@ -4325,7 +4315,6 @@ end)
 step("refonte 1.26.0, lot 3a : listes dans leurs chapitres, clics et alertes en une colonne", function()
   local saved = { extraTracked = Z.db.extraTracked, manaText = Z.db.manaText }
   Z.db.extraTracked = {}
-  Z.char.optionFolds = {}
   Z:ToggleOptions("Accueil")
   local w = Z:OptionsWindow()
   -- Chaque liste dans son chapitre ; plus aucune page à deux colonnes pour les listes, les clics et les alertes
@@ -4341,7 +4330,7 @@ step("refonte 1.26.0, lot 3a : listes dans leurs chapitres, clics et alertes en 
     end
   end
   for key, chapter in pairs(where) do assert(boxes[key] and boxes[key].chapter == chapter, "liste " .. key .. " hors de " .. chapter) end
-  assert(boxes.pinned.part.fold and not boxes.extraTracked.part.fold, "joueurs epingles dans les reglages fins")
+  assert(boxes.pinned.part.item.fine and not boxes.extraTracked.part.item.fine, "joueurs epingles parmi les reglages rares")
 
   -- Un nom tapé puis Entrée entre dans la liste, qui s'allonge avec la page ; un clic sur un nom le retire
   local tracked = boxes.extraTracked.box
@@ -4364,8 +4353,7 @@ step("refonte 1.26.0, lot 3a : listes dans leurs chapitres, clics et alertes en 
   for _, row in ipairs(w.results.rows) do if row:IsShown() and row.entry.list == "pinned" then hit = row end end
   assert(hit, "liste des joueurs epingles introuvable")
   hit:Run("OnClick", "LeftButton")
-  assert(Z:OptionChapter() == "Disposition" and boxes.pinned.part.fold:IsOpen() and boxes.pinned.box:IsShown(), "recherche d'une liste")
-  boxes.pinned.part.fold:Run("OnClick")
+  assert(Z:OptionChapter() == "Disposition" and boxes.pinned.box:IsShown(), "recherche d'une liste")
 
   -- Alertes et Clics : chaque réglage a sa ligne dans son chapitre ; le texte d'une annonce s'écrit dans la page
   local keys = Z:OptionKeys()
@@ -4403,7 +4391,6 @@ end)
 step("refonte 1.26.0, lot 3b : profils et aide en une colonne, Accueil", function()
   local saved = { width = Z.db.width, showFocus = Z.db.showFocus, syncEnabled = Z.db.syncEnabled, profiles = Z.db.profiles,
     activeProfile = Z.db.activeProfile }
-  Z.char.optionFolds = {}
   Z:ToggleOptions("Accueil")
   local w = Z:OptionsWindow()
   -- Plus aucune page à deux colonnes : chaque ligne tient dans la colonne
@@ -4458,9 +4445,7 @@ step("refonte 1.26.0, lot 3b : profils et aide en une colonne, Accueil", functio
   assert(Row("width").value:GetText() == tostring(Z.defaults.width + 4), "valeur d'un nombre")
   row:Run("OnClick", "LeftButton")
   assert(Z:OptionChapter() == "Disposition" and w.found and w.found.key == "showFocus", "clic : aller au reglage")
-  local fold = w.found.widget.part.fold
-  assert(fold and fold:IsOpen(), "reglage fin deplie")
-  fold:Run("OnClick")
+  assert(w.found.widget:IsShown(), "reglage rare montre")
   w.Select("Accueil")
   Row("showFocus").rune:Run("OnClick")
   assert(Z.db.showFocus == Z.defaults.showFocus and home.changed.count == before + 1 and not Row("showFocus"), "la rune retablit le reglage")
@@ -4487,7 +4472,6 @@ step("refonte 1.26.0, lot 4a : rune sur chaque ligne, pastilles, retablir une pa
   local saved = {}
   for _, key in ipairs(keys) do saved[key] = Z.db[key] end
   for _, key in ipairs(keys) do Z.db[key] = Z.defaults[key] end
-  Z.char.optionFolds = {}
   Z:ToggleOptions("Mes soins")
   local w = Z:OptionsWindow()
   local chapters = Z:OptionsTabs()
@@ -4821,7 +4805,7 @@ step("refonte 1.26.0, lot 6b : visite guidee et messages avec les chapitres", fu
   end
   -- Lot 6c bis b : la fenêtre d'options en quatre cartes courtes (barre, page, case témoin, recherche)
   local window = table.concat(fr, "|", 7, 10)
-  for _, word in ipairs({ "chapitre", "chiffre d'or", "familles", "Ctrl F", "Réglages fins", "rune d'or", "Rétablir cette page", "case témoin",
+  for _, word in ipairs({ "chapitre", "chiffre d'or", "familles", "Ctrl F", "rune d'or", "Rétablir cette page", "case témoin",
     "mode test", "recherche", "Accueil" }) do
     assert(window:find(word, 1, true), "cartes de la fenetre sans : " .. word)
   end
@@ -4840,7 +4824,7 @@ step("refonte 1.26.0, lot 6b : visite guidee et messages avec les chapitres", fu
     assert(not tab and (i == 3 or not body:find("[\195][\160-\191]")), "etape " .. i .. " : " .. body:sub(1, 60))
   end
   window = table.concat(en, "|", 7, 10)
-  for _, word in ipairs({ "chapter", "golden number", "Ctrl F", "Fine settings", "golden rune", "Reset this page", "preview cell",
+  for _, word in ipairs({ "chapter", "golden number", "Ctrl F", "golden rune", "Reset this page", "preview cell",
     "test mode", "search", "Home" }) do
     assert(window:find(word, 1, true), "options window cards without: " .. word)
   end
@@ -16230,7 +16214,6 @@ end)
 
 step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de lecture", function()
   local saved = { theme = Z.db.windowTheme, alpha = Z.db.frameAlpha }
-  Z.char.optionFolds = {}
   Z:ToggleOptions("Accueil")
   local w = Z:OptionsWindow()
   Z:OptionLabels() -- tous les chapitres construits
