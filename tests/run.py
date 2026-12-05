@@ -1930,7 +1930,7 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
     assert(ratio(skin.bg, skin.gold) >= 4.5, name .. " : chiffre de la pastille peu lisible")
     assert(ratio(skin.gold, skin.bg) >= 3, name .. " : or peu visible sur le fond")
     -- Images : celles que demande la famille du thème, toutes présentes
-    local need = ({ MODERN = {}, CLASSIC = { "button", "buttonDown", "buttonLight", "box", "check", "tab", "tabActive", "field", "backdrop" },
+    local need = ({ MODERN = {}, CLASSIC = { "button", "buttonDown", "buttonLight", "box", "check", "gameTabs", "tab", "tabActive", "field", "backdrop", "metal", "plainBackdrop" },
       MMO = { "plate", "plateDown", "tab", "tabActive", "field", "box", "backdrop" } })[skin.kit]
     assert(need and skin.tex, name .. " : famille inconnue ou images absentes")
     for _, key in ipairs(need) do assert(skin.tex[key], name .. " sans image " .. key) end
@@ -1942,7 +1942,9 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
     assert(skin.motes == nil or skin.motes == "SNOW", name .. " : particules inconnues")
   end
   -- Moderne, Classique et MMORPG gardent leurs images (aucun changement visible au passage au moteur par thème)
-  assert(UI.skins.CLASSIC.tex.backdrop.edgeFile == UI.GAME.dialogEdge and UI.skins.MMO.tex.backdrop.edgeFile == UI.GAME.goldEdge, "bordures du jeu")
+  -- Classique (refonte des options, lot 6a) : cadre de métal du jeu sur la pierre ; la boîte de dialogue en repli
+  assert(UI.skins.CLASSIC.tex.plainBackdrop.edgeFile == UI.GAME.dialogEdge and UI.skins.MMO.tex.backdrop.edgeFile == UI.GAME.goldEdge, "bordures du jeu")
+  assert(UI.skins.CLASSIC.tex.backdrop.bgFile == UI.GAME.rock and not UI.skins.CLASSIC.tex.backdrop.edgeFile, "pierre du Classique")
   assert(UI.skins.CLASSIC.tex.button == UI.GAME.button and UI.skins.MMO.tex.plate:match("ThemeMMOPlaque$"), "boutons des themes")
   assert(not UI.skins.MMO.tex.frame and not UI.skins.CLASSIC.tex.witness and not UI.skins.MMO.tex.witness, "cadres dessines : aucun encore")
   for key, path in pairs(UI.GAME) do assert(path:match("^Interface\\%a+\\[%w%-]+$"), "texture du jeu abimee : " .. key) end
@@ -1964,7 +1966,7 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
   local handle = Z.header.handle
   local titleFont, titleSize = w.title._font, w.title._size
   local sample = UI.Check(w, "essai", function() return true end, function() end)
-  local button = w.close
+  local button = w.news -- un bouton ordinaire (la croix prend celle du jeu sur le cadre de métal du Classique)
   local stage, group = w.witness.stage, w.witness.group
   assert(w.magic and #w.magic.flakes == 0, "flocons crees sans theme a neige")
   -- Thème d'essai de la famille MMORPG, aux images à lui (fond en mosaïque, bordure dessinée, cadre de la case
@@ -1987,8 +1989,8 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
     assert(not tex.frame or frame._tex == tex.frame.file, theme .. " : image de la bordure")
     local layers = button.layers or {}
     assert(button.bg:IsShown() == (kit == "MODERN"), theme .. " : bouton plat")
-    assert((layers.gameUp and layers.gameUp:IsShown() or false) == (kit == "CLASSIC"), theme .. " : bouton du jeu")
-    assert(kit ~= "CLASSIC" or (layers.gameUp._tex == tex.button and layers.gameDown._tex == tex.buttonDown and button.gameLight._tex == tex.buttonLight), theme .. " : images du bouton du jeu")
+    assert((layers.gameUpM and layers.gameUpM:IsShown() or false) == (kit == "CLASSIC"), theme .. " : bouton du jeu")
+    assert(kit ~= "CLASSIC" or (layers.gameUpL._tex == tex.button and layers.gameDownR._tex == tex.buttonDown and button.gameLight._tex == tex.buttonLight), theme .. " : images du bouton du jeu")
     assert((layers.plate and layers.plate:IsShown() or false) == (kit == "MMO"), theme .. " : plaque")
     assert(kit ~= "MMO" or (layers.plate._tex == tex.plate and layers.plateDown._tex == tex.plateDown), theme .. " : image de la plaque")
     local side = Z:OptionsTabs()[7].button -- Apparence, le chapitre ouvert
@@ -4077,7 +4079,7 @@ step("refonte 1.26.0, lot 1 : briques de la fenetre a chapitres", function()
         local layers = b.layers or {}
         assert(not b.pill, look .. " : pastille du choix")
         assert(b.bg:IsShown() == (b.selected and (kit == "FLAT" or kit == "MODERN")), look .. " : fond du choix, rectangulaire")
-        assert((layers.gameUp and layers.gameUp:IsShown() or false) == (b.selected and kit == "CLASSIC"), look .. " : bouton du jeu")
+        assert((layers.gameUpM and layers.gameUpM:IsShown() or false) == (b.selected and kit == "CLASSIC"), look .. " : bouton du jeu")
         assert((layers.plate and layers.plate:IsShown() or false) == (b.selected and kit == "MMO"), look .. " : plaque doree")
       end
       assert(not w.seg.strip.round, look .. " : cadre des choix arrondi")
@@ -16270,7 +16272,7 @@ step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de l
   for _, theme in ipairs(Themes()) do
     Z.db.windowTheme = theme Z:Refresh()
     local tab = look.tabs[look.tab]
-    local image = tab.layers and tab.layers.tab and tab.layers.tab:IsShown()
+    local image = tab.layers and (tab.layers.tab and tab.layers.tab:IsShown() or tab.layers.gameTabOnM and tab.layers.gameTabOnM:IsShown())
     assert(not tab.bg:IsShown() and tab.under:IsShown() == not image, theme .. " : onglet actif")
     assert(not look.tabs[1].under:IsShown() or look.tab == 1, theme .. " : onglet inactif souligne")
   end
@@ -16601,6 +16603,88 @@ step("refonte des options, lot 5 : nouveautes en deux colonnes, Me montrer dans 
   assert(ok, err)
 end)
 
+step("refonte des options, lot 6a : Classique, cadre de metal du jeu, titre dans la barre, logo dans l'anneau, boutons et onglets du jeu", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast }
+  local ok, err = pcall(function()
+    Z:ToggleOptions("Apparence")
+    local w = Z:OptionsWindow()
+    local look = w.Select("Apparence")
+    local small -- une petite fenêtre, sans logo (déjà construite par une étape plus haut)
+    for _, other in ipairs(UI.Windows()) do if other ~= w then small = other break end end
+    assert(small, "aucune petite fenetre construite")
+    local narrow = UI.Button(w, "+", 16, 22)
+    local toggle = UI.Button(w, "1", 36, 22) -- bouton à bascule (groupes de raid) : jamais l'onglet du jeu
+    narrow:Hide() toggle:Hide()
+    Z:ShowNews()
+    Z.db.highContrast, Z.db.windowTheme = false, "CLASSIC" Z:Refresh()
+    -- Cadre de métal : la mise en page du jeu, à portrait pour la fenêtre à logo ; la pierre dessous
+    assert(w.metal:IsShown() and w.metal.layout == "PortraitFrameTemplate", "cadre a portrait des options")
+    assert(w.metal.TopLeftCorner._atlas == "UI-Frame-PortraitMetal-CornerTopLeft", "anneau du portrait")
+    assert(w._backdrop == UI.skins.CLASSIC.tex.backdrop and w._backdrop.insets.top == 21, "pierre sous la barre de titre")
+    assert(small.metal:IsShown() and small.metal.layout == "ButtonFrameTemplateNoPortrait", "petite fenetre : cadre sans portrait")
+    -- Titre dans la barre (au-dessus du métal), centré entre l'anneau et la croix ; croix du jeu au-dessus de tout
+    assert(w.title:GetParent() == w.crown and w.crown:GetFrameLevel() > w.metal:GetFrameLevel(), "titre au-dessus du metal")
+    local top = w.title._points.TOP
+    assert(top and top[4] == 17 and top[5] == -5, "titre centre dans la barre")
+    assert(small.title._points.TOP[4] == 0, "petite fenetre : titre au milieu")
+    local close = w.close
+    assert(close:GetFrameLevel() > w.crown:GetFrameLevel() and close.cross, "croix au-dessus du titre")
+    assert(close._w == 28 and close._points.TOPRIGHT[2] == 0 and close._points.TOPRIGHT[3] == 3, "croix a la place du jeu")
+    assert(close.layers.cross:IsShown() and close.layers.cross._atlas == "RedButton-Exit" and not close.label:IsShown(), "croix du jeu")
+    assert(close.layers.crossLight._layer == "HIGHLIGHT" and close.gameLook and not close.bg:IsShown(), "reflet de la croix")
+    close:Run("OnMouseDown") assert(close.layers.crossDown:IsShown() and not close.layers.cross:IsShown(), "croix enfoncee")
+    close:Run("OnMouseUp") assert(close.layers.cross:IsShown(), "croix relachee")
+    -- Logo dans l'anneau, sur un disque sombre au masque rond
+    assert(w.logo._w == 26 and w.logo._points.CENTER[4] == 26 and w.disc:IsShown() and w.disc._masks, "logo dans l'anneau")
+    assert(w.disc._layer == "BACKGROUND", "disque sous les lueurs du logo")
+    assert(LyoruneNews.sub:GetParent() == LyoruneNews.crown, "sous-titre des nouveautes avec le titre")
+    -- Ligne d'en-tête sous la barre : recherche, profil, trait d'or et faisceau
+    assert(w.search._points.TOPRIGHT[3] == -23 and w.profile._points.TOPRIGHT[3] == -23, "recherche sous la barre")
+    assert(w.accent._points.TOPLEFT[3] == -54 and w.magic.track._points.TOPLEFT[3] == -47, "trait et faisceau sous la recherche")
+    assert(w.magic.field._points.TOPLEFT[2] == w, "particules depuis l'anneau")
+    -- Boutons du jeu en trois parties (bords de 12 pixels, moitié d'un bouton étroit)
+    local news = w.news
+    assert(news.layers.gameUpL:IsShown() and news.layers.gameUpM:IsShown() and news.layers.gameUpR:IsShown(), "bouton en trois parties")
+    assert(news.layers.gameUpL._w == 12 and news.layers.gameUpL._coords[2] == 0.09375 and news.layers.gameUpR._coords[1] == 0.53125, "bords du bouton")
+    assert(not news.layers.gameDownM:IsShown() and news.gameLight:IsShown(), "bouton au repos, reflet du jeu")
+    news:Run("OnMouseDown") assert(news.layers.gameDownM:IsShown() and not news.layers.gameUpM:IsShown(), "bouton enfonce")
+    news:Run("OnMouseUp")
+    assert(narrow.layers.gameUpL._w == 8, "bouton etroit : bords a la moitie")
+    UI.SetTab(toggle, true)
+    assert(toggle.layers.tab:IsShown() and toggle.layers.tab._tex == UI.skins.CLASSIC.tex.tabActive and not toggle.layers.gameTabOnL, "bouton a bascule : onglet dessine")
+    assert(not toggle.gameLook, "bouton a bascule : bordure au survol")
+    -- Onglets du haut du jeu : morceaux retournés, l'actif plus haut, reflet au survol de l'onglet fermé
+    local on, off = look.tabs[look.tab], look.tabs[look.tab == 1 and 2 or 1]
+    assert(on.layers.gameTabOnL:IsShown() and on.layers.gameTabOnL._atlas == "uiframe-activetab-left", "onglet actif du jeu")
+    assert(on.layers.gameTabOnM._coords[3] == 1 and on.layers.gameTabOnM._coords[4] == 0.25, "onglet retourne")
+    assert(off.layers.gameTabR._atlas == "uiframe-tab-right" and off.layers.gameTabR._h < on.layers.gameTabOnR._h, "onglet ferme plus bas")
+    assert(off.layers.gameTabLight2:IsShown() and off.layers.gameTabLight2._layer == "HIGHLIGHT" and not (on.layers.gameTabLight2 and on.layers.gameTabLight2:IsShown()), "reflet de l'onglet ferme")
+    assert(on.gameLook and not on.under:IsShown() and on.label._color[1] == UI.gold[1], "onglet actif : nom en or, sans soulignement")
+    -- Retour au Moderne : tout reprend sa place de toujours
+    Z.db.windowTheme = "MODERN" Z:Refresh()
+    assert(not w.metal:IsShown() and not small.metal:IsShown() and w.title:GetParent() == w, "Moderne : sans cadre de metal")
+    assert(w.title._points.TOPLEFT[2] == w and w.title._points.TOPLEFT[4] == 48 and small.title._points.TOPLEFT[4] == 18, "Moderne : titre a gauche")
+    assert(w.logo._w == 26 and not w.disc:IsShown() and LyoruneNews.sub:GetParent() == LyoruneNews, "Moderne : logo a sa place")
+    assert(not close.cross and close.label:IsShown() and not close.layers.cross:IsShown() and close._w == 22 and close._points.TOPRIGHT[2] == -12, "Moderne : croix de Lyorune")
+    assert(w.search._points.TOPRIGHT[3] == -13 and w.magic.track._points.TOPLEFT[3] == -37, "Moderne : ligne d'en-tete en haut")
+    -- Contraste élevé par-dessus le Classique : cadre plat
+    Z.db.windowTheme, Z.db.highContrast = "CLASSIC", true Z:Refresh()
+    assert(not w.metal:IsShown() and not close.cross and w.search._points.TOPRIGHT[3] == -13, "contraste eleve : cadre plat")
+    -- Jeu sans ces mises en page : la boîte de dialogue d'avant, rien ne casse
+    Z.db.highContrast, NINESLICE_GONE = false, true Z:Refresh()
+    assert(not w.metal:IsShown() and w._backdrop == UI.skins.CLASSIC.tex.plainBackdrop and not close.cross, "repli : boite de dialogue du jeu")
+    assert(w.title:GetParent() == w and w.search._points.TOPRIGHT[3] == -13, "repli : en-tete de toujours")
+    NINESLICE_GONE = nil
+    w:Hide()
+  end)
+  NINESLICE_GONE = nil
+  if LyoruneNews then LyoruneNews:Hide() end
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
@@ -16806,6 +16890,14 @@ _i(_n == 5, 'cinq elements touchent Lyorune (%d)' % _n)
 _i('PIÈGE Essai.lua:2' in _rap, 'appel avec select(...) signale')
 _i('C_Essai.Inconnue' not in _rap and '1 changement(s) sans effet' in _rap, 'nom absent de Lyorune ignore')
 _i(not _imp.multiple_last_argument('C_Essai.Couleur(classe)', 'Couleur'), 'appel simple sans piege')
+# atlas du jeu (refonte des options, lot 6a) : un nom retiré que Lyorune appelle est signalé, le fichier jamais compté
+_at_avant = 'local AtlasInfo = {\n\t["123"] = { -- 123\n\t\t["uiframe-tab-left"] = {35, 36, 0.1, 0.5, 0.8, 0.9, false, false},\n\t\t["autre-atlas"] = {1, 2, 0, 1, 0, 1, true, false},\n\t},\n}'
+_at_apres = 'local AtlasInfo = {\n\t["123"] = { -- 123\n\t\t["autre-atlas"] = {1, 2, 0, 1, 0, 1, true, false},\n\t},\n}'
+_at_ch, _ = _imp.compare(_imp.ketho_elements('AtlasInfo', _at_avant), _imp.ketho_elements('AtlasInfo', _at_apres))
+_i('123' not in _imp.ketho_elements('AtlasInfo', _at_avant), 'atlas : numero de fichier ignore')
+_at_rap = []
+_i(_imp.report_pair('atlas', _at_ch, 0, 1, {'UI.lua': ['Layer(b, "uiframe-tab-left")']}, dict, False, _at_rap) == 1
+   and 'UI.lua:1' in '\n'.join(_at_rap), 'atlas retire signale')
 # textes des demandes GitHub (circuit impact-api.yml) : une par build touché, retard.md à part
 import tempfile
 with tempfile.TemporaryDirectory() as _dos:

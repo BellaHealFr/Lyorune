@@ -34,7 +34,10 @@ import interface  # noqa: E402  (lecture du serveur de versions de Blizzard, san
 ROOT = interface.ROOT
 CACHE = os.path.join(ROOT, '.git', 'impact-api')
 DOCS = 'Interface/AddOns/Blizzard_APIDocumentationGenerated'
-KETHO_FILES = ('GlobalAPI', 'FrameXML', 'Events', 'WidgetAPI', 'Mixins')
+KETHO_FILES = ('GlobalAPI', 'FrameXML', 'Events', 'WidgetAPI', 'Mixins', 'AtlasInfo')
+# Noms des atlas du jeu (AtlasInfo.lua : ["fichier"] = { ["nom"] = { largeur, hauteur, ... } }), lus sans le
+# lecteur de tables : 26 000 lignes. Lyorune les écrit en entier, entre guillemets (UI.lua : thème Classique).
+ATLAS_NAME = re.compile(r'^\s*\["([^"]+)"\]\s*=\s*\{\s*-?\d', re.M)
 SOURCES = {
     'doc': ('wow-ui-source', 'https://github.com/Gethe/wow-ui-source.git', 4),
     'ketho': ('BlizzardInterfaceResources', 'https://github.com/Ketho/BlizzardInterfaceResources.git', 14),
@@ -161,6 +164,8 @@ def flags(entry):
 
 def ketho_elements(name, text):
     """Fichier de Ketho -> {clé: (genre, {})}."""
+    if name == 'AtlasInfo':
+        return {atlas: ('atlas', {}) for atlas in ATLAS_NAME.findall(text or '')}
     table = lua_table(text)
     out = {}
     if not isinstance(table, dict):
@@ -289,6 +294,8 @@ def lyorune_files():
 
 
 def pattern(key, genre):
+    if genre == 'atlas':  # un atlas est appelé par son nom entier, entre guillemets
+        return re.compile(r"""["']%s["']""" % re.escape(key))
     if genre in ('méthode', 'méthode de cadre'):
         return re.compile(r':%s\s*\(' % re.escape(key.split(':')[-1]))
     if genre == 'champ':

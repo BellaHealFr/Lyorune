@@ -84,6 +84,10 @@ end
 --     backdrop  : fond et bordure du jeu de la fenêtre (bgFile, edgeFile...) ; un fond seul se pose en mosaïque
 --     frame     : bordure de fenêtre dessinée, { file, margins = { gauche, haut, droite, bas } }
 --     witness   : cadre de la case témoin et du faux groupe, { file, margins, outset = { g, h, d, b } } (sinon un trait)
+--     metal     : cadre du jeu par le nom de sa mise en page, { portrait = fenêtre à logo, plain = les autres } ;
+--                 plainBackdrop prend la place de backdrop si le jeu n'a plus ces mises en page
+--     gameTabs  : onglets du haut du jeu (atlas uiframe-tab-*) pour les onglets de partie (UI.Tab) ; les autres
+--                 boutons à bascule (UI.SetTab) gardent tab et tabActive
 --   texTint   : { r, g, b }, teinte posée en jeu sur le fond, le cadre et la case témoin dessinés en gris neutres
 --               (prêtre : blanc-or pour la Lumière, mauve pour l'Ombre, sur les mêmes images)
 --   motes     : "SNOW", les particules de l'en-tête tombent en se balançant au lieu de monter
@@ -122,7 +126,7 @@ UI.skins = {
 		bgAlpha = 0.92, sideAlpha = 0.9, kit = "MODERN", headFont = "STANDARD", headSize = 13,
 		runeBase = { 0.62, 0.84, 1.00 }, runeGlow = { 0.80, 0.93, 1.00 }, tex = {},
 	},
-	CLASSIC = { -- les fenêtres du jeu : cadre de boîte de dialogue, boutons rouges, cases à cocher du jeu
+	CLASSIC = { -- les fenêtres du jeu : cadre de métal à portrait, pierre, boutons rouges, onglets et cases du jeu
 		accent = { 1.00, 0.82, 0.00 }, gold = { 1.00, 0.82, 0.00 },
 		bg = { 0.10, 0.10, 0.10 }, side = { 0.16, 0.16, 0.16 }, panel = { 0.16, 0.16, 0.16 },
 		line = { 0.34, 0.34, 0.34 }, edge = { 1, 1, 1 },
@@ -131,10 +135,17 @@ UI.skins = {
 		runeBase = { 0.93, 0.75, 0.35 }, runeGlow = { 1.00, 0.90, 0.60 },
 		tex = {
 			button = GAME.button, buttonDown = GAME.buttonDown, buttonLight = GAME.buttonHighlight,
-			box = GAME.checkBox, check = GAME.check,
+			box = GAME.checkBox, check = GAME.check, gameTabs = true,
+			-- boutons à bascule (groupes de raid, liste du placement...) : l'onglet dessiné, à bords découpés en 9
 			tab = MEDIA .. "ThemeClassiqueOnglet", tabActive = MEDIA .. "ThemeClassiqueOngletActif",
 			field = MEDIA .. "ThemeClassiqueChamp",
-			backdrop = { bgFile = GAME.dialogBg, edgeFile = GAME.dialogEdge, tile = true, tileSize = 32, edgeSize = 24,
+			-- Cadre de métal : les mises en page du jeu (Blizzard_SharedXML, NineSliceLayouts.lua), avec l'anneau du
+			-- portrait pour une fenêtre à logo ; barre de titre de 21 pixels, pierre dessous comme dans le jeu
+			metal = { portrait = "PortraitFrameTemplate", plain = "ButtonFrameTemplateNoPortrait" },
+			backdrop = { bgFile = GAME.rock, tile = true, tileSize = 256,
+				insets = { left = 2, right = 2, top = 21, bottom = 2 } },
+			-- Sans les mises en page du jeu (version qui les retirerait) : la boîte de dialogue du jeu, comme avant
+			plainBackdrop = { bgFile = GAME.dialogBg, edgeFile = GAME.dialogEdge, tile = true, tileSize = 32, edgeSize = 24,
 				insets = { left = 6, right = 6, top = 6, bottom = 6 } },
 		},
 	},
@@ -378,7 +389,7 @@ function UI.ApplySkin()
 		if not ok and not failed then failed = err end
 	end
 	for _, w in ipairs(windows) do
-		if Z.Try then Z:Try("thème des fenêtres", UI.Decorate, w) else UI.Decorate(w) end
+		if Z.Try then Z:Try("thème des fenêtres", UI.Decorate, w, true) else UI.Decorate(w, true) end
 	end
 	local kit = UI.Kit()
 	for _, entry in ipairs(styled) do
@@ -784,9 +795,7 @@ function UI.HeaderMagic(w, logo, right)
 	local m = { motes = {}, rises = {}, flakes = {}, falls = {} }
 	m.logo = UI.LogoMagic(w, logo)
 
-	m.field = CreateFrame("Frame", nil, w)
-	m.field:SetPoint("TOPLEFT", w.title, "TOPRIGHT", 12, 12)
-	m.field:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", -12, 0)
+	m.field = CreateFrame("Frame", nil, w) -- placé par m.Rail
 	m.field:SetClipsChildren(true)
 	for i, spot in ipairs(SPOTS) do
 		m.motes[i], m.rises[i] = Mote(m.field, spot[1], spot[2], spot[3])
@@ -798,9 +807,7 @@ function UI.HeaderMagic(w, logo, right)
 	m.rail:SetPoint("TOPLEFT", 22, -HEADER)
 	m.rail:SetPoint("TOPRIGHT", -22, -HEADER)
 	-- Lumière de soin : le faisceau traverse le trait de gauche à droite (7 s), puis se repose (3 s)
-	m.track = CreateFrame("Frame", nil, w)
-	m.track:SetPoint("TOPLEFT", 22, -HEADER + 7)
-	m.track:SetPoint("TOPRIGHT", -22, -HEADER + 7)
+	m.track = CreateFrame("Frame", nil, w) -- placé par m.Rail
 	m.track:SetHeight(14)
 	m.track:SetClipsChildren(true)
 	m.beam = Beam(m.track)
@@ -812,9 +819,20 @@ function UI.HeaderMagic(w, logo, right)
 	m.pass:SetSmoothing("IN_OUT")
 	m.pass:SetEndDelay(3)
 
+	-- Trait, faisceau et particules suivent la ligne d'en-tête, descendue sous la barre du cadre de métal (Classique) ;
+	-- là, le titre est dans la barre : les particules partent de l'anneau du logo
 	function m.Rail()
-		local kit = UI.Kit()
+		local kit, drop = UI.Kit(), UI.HeadDrop(w)
 		m.rail:SetShown(kit ~= "CLASSIC" and kit ~= "MMO")
+		m.track:SetPoint("TOPLEFT", 22, -HEADER + 7 - drop)
+		m.track:SetPoint("TOPRIGHT", -22, -HEADER + 7 - drop)
+		m.field:ClearAllPoints()
+		if w.metalShown then
+			m.field:SetPoint("TOPLEFT", w, "TOPLEFT", 64, -21)
+		else
+			m.field:SetPoint("TOPLEFT", w.title, "TOPRIGHT", 12, 12)
+		end
+		m.field:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", -12, 0)
 	end
 
 	function m.Paint()
@@ -995,9 +1013,92 @@ local function Layer(owner, key, file, layer, margins, region)
 	return t
 end
 
+-- Un calque fait de plusieurs morceaux (bouton du jeu en trois parties, onglet du jeu) a le nom de son groupe
 local function ShowLayer(owner, key)
-	for name, t in pairs(owner.layers or {}) do t:SetShown(name == key) end
+	for name, t in pairs(owner.layers or {}) do t:SetShown((t.group or name) == key) end
 end
+
+-- Morceau d'un calque pris dans un atlas du jeu (appelé par son nom, jamais copié). init(t) : réglages fixes,
+-- refaits seulement quand l'atlas change (SetAtlas remet les coordonnées de l'image)
+local function AtlasLayer(owner, key, atlas, group, layer, init)
+	owner.layers = owner.layers or {}
+	local t = owner.layers[key]
+	if not t then
+		t = owner:CreateTexture(nil, layer or "BACKGROUND", nil, 1)
+		t.group = group
+		owner.layers[key] = t
+	end
+	if t.skinAtlas ~= atlas then
+		t.skinAtlas = atlas
+		t:SetAtlas(atlas)
+		if init then init(t) end
+	end
+	return t
+end
+
+-- Bouton du jeu en trois parties, comme son gabarit (Blizzard_SharedXML, SecureUIPanelTemplates.xml,
+-- UIPanelButtonNoTooltipTemplate) : bords de 12 pixels, le milieu s'étire ; jamais plus que la moitié d'un bouton étroit
+local GAME_BUTTON = { { 0, 0.09375 }, { 0.09375, 0.53125 }, { 0.53125, 0.625 } }
+local function GameButton(b, key, file)
+	local side = math.min(12, math.floor((b:GetWidth() or 24) / 2))
+	local pieces = {}
+	for i, part in ipairs({ "L", "M", "R" }) do
+		local t = Layer(b, key .. part, file)
+		t.group = key
+		t:SetTexCoord(GAME_BUTTON[i][1], GAME_BUTTON[i][2], 0, 0.6875)
+		t:ClearAllPoints()
+		pieces[i] = t
+	end
+	pieces[1]:SetPoint("TOPLEFT")
+	pieces[1]:SetPoint("BOTTOMLEFT")
+	pieces[1]:SetWidth(side)
+	pieces[3]:SetPoint("TOPRIGHT")
+	pieces[3]:SetPoint("BOTTOMRIGHT")
+	pieces[3]:SetWidth(side)
+	pieces[2]:SetPoint("TOPLEFT", pieces[1], "TOPRIGHT")
+	pieces[2]:SetPoint("BOTTOMRIGHT", pieces[3], "BOTTOMLEFT")
+end
+
+-- Onglets du haut du jeu (Blizzard_SharedXML, SharedUIPanelTemplates : PanelTopTabButtonMixin) : les morceaux de
+-- l'onglet du bas retournés (SetTexCoord 0, 1, 1, 0,25), à 75 % de leur hauteur, débordant du bouton à gauche et à
+-- droite. Tailles des atlas (Ketho, AtlasInfo de Forever ; 35 × 42 mesuré en jeu) : gauche 35, droite 37, hauteur 36
+-- (42 pour l'onglet actif). Ramenés à la hauteur du bouton : l'onglet actif la prend toute, l'autre est plus bas.
+local GAME_TABS = {
+	gameTab = { "uiframe-tab-left", "_uiframe-tab-center", "uiframe-tab-right", 36, -3, 7 },
+	gameTabOn = { "uiframe-activetab-left", "_uiframe-activetab-center", "uiframe-activetab-right", 42, -1, 8 },
+}
+local function Flip(t) t:SetTexCoord(0, 1, 1, 0.25) end
+local function TabLight(t)
+	Flip(t)
+	t:SetBlendMode("ADD")
+	t:SetAlpha(0.4)
+end
+local function GameTab(b, key)
+	local spec = GAME_TABS[key]
+	local k = (b:GetHeight() or 24) / (42 * 0.75)
+	local height = spec[4] * 0.75 * k
+	local left = AtlasLayer(b, key .. "L", spec[1], key, nil, Flip)
+	local middle = AtlasLayer(b, key .. "M", spec[2], key, nil, Flip)
+	local right = AtlasLayer(b, key .. "R", spec[3], key, nil, Flip)
+	for _, t in ipairs({ left, middle, right }) do
+		t:ClearAllPoints()
+		t:SetHeight(height)
+	end
+	left:SetWidth(35 * k)
+	left:SetPoint("BOTTOMLEFT", spec[5] * k, 0)
+	right:SetWidth(37 * k)
+	right:SetPoint("BOTTOMRIGHT", spec[6] * k, 0)
+	middle:SetPoint("BOTTOMLEFT", left, "BOTTOMRIGHT")
+	middle:SetPoint("TOPRIGHT", right, "TOPLEFT")
+	if key == "gameTab" then -- reflet au survol de l'onglet fermé, comme le jeu : ses morceaux, ajoutés, à 40 %
+		for i, piece in ipairs({ left, middle, right }) do
+			AtlasLayer(b, key .. "Light" .. i, spec[i], key, "HIGHLIGHT", TabLight):SetAllPoints(piece)
+		end
+	end
+end
+
+-- Calque montré tant que le bouton est enfoncé, pour chaque calque au repos qui en a un
+local PRESSED = { gameUp = "gameDown", plate = "plateDown", cross = "crossDown" }
 
 -- Texte d'un bouton habillé d'une image : creusé si le thème le veut (btextStyle, l'ombre passe au-dessus du
 -- texte, comme la gravure des runes), sinon l'ombre portée de tous les textes (UI.Text)
@@ -1012,14 +1113,24 @@ end
 -- Un onglet (b.isTab) prend l'image d'onglet du thème, plus claire quand il est actif (UI.SetTab).
 function UI.styles.button(b, kit)
 	local tex, key = Images(kit)
-	if b.isTab and tex.tab then
+	if b.textTab and tex.gameTabs then
+		-- Onglet de partie : celui du jeu, normal ou actif (il déborde du bouton : jamais sur un bouton à bascule)
+		key = b.active and "gameTabOn" or "gameTab"
+		GameTab(b, key)
+	elseif b.isTab and tex.tab then
 		-- Onglet : l'image du thème, normale ou active
 		key = "tab"
 		Layer(b, key, tex[b.active and "tabActive" or "tab"], "BACKGROUND", SLICES)
+	elseif b.cross then
+		-- Croix de la fenêtre posée sur le cadre de métal du jeu : celle du jeu
+		key = "cross"
+		AtlasLayer(b, "cross", "RedButton-Exit"):SetAllPoints()
+		AtlasLayer(b, "crossDown", "RedButton-exit-pressed"):SetAllPoints()
+		AtlasLayer(b, "crossLight", "RedButton-Highlight", "cross", "HIGHLIGHT", function(t) t:SetBlendMode("ADD") end):SetAllPoints()
 	elseif kit == "CLASSIC" then
-		-- Bouton du jeu : seule la partie dessinée de l'image (le reste est vide)
-		Layer(b, "gameUp", tex.button):SetTexCoord(0, 0.625, 0, 0.6875)
-		Layer(b, "gameDown", tex.buttonDown):SetTexCoord(0, 0.625, 0, 0.6875)
+		-- Bouton du jeu en trois parties : seule la partie dessinée de l'image (le reste est vide)
+		GameButton(b, "gameUp", tex.button)
+		GameButton(b, "gameDown", tex.buttonDown)
 		if not b.gameLight then
 			b.gameLight = b:CreateTexture(nil, "HIGHLIGHT")
 			b.gameLight:SetBlendMode("ADD")
@@ -1036,18 +1147,20 @@ function UI.styles.button(b, kit)
 	if not b.pressHooked then
 		b.pressHooked = true
 		b:HookScript("OnMouseDown", function(self)
-			if self.restKey == "gameUp" then ShowLayer(self, "gameDown")
-			elseif self.restKey == "plate" then ShowLayer(self, "plateDown") end
+			local down = PRESSED[self.restKey]
+			if down then ShowLayer(self, down) end
 		end)
 		b:HookScript("OnMouseUp", function(self) ShowLayer(self, self.restKey) end)
 	end
 	b.restKey = key
 	ShowLayer(b, key)
 	local textured = key ~= nil
-	b.gameLook = kit == "CLASSIC" and not b.isTab
+	-- Image du jeu avec son propre reflet au survol : pas de bordure qui s'allume en plus (Glow)
+	b.gameLook = kit == "CLASSIC" and (not b.isTab or b.textTab and tex.gameTabs) and true or false
 	b.bg:SetShown(not textured)
 	b.border:SetShown(not textured)
-	if b.gameLight then b.gameLight:SetShown(b.gameLook) end
+	if b.label then b.label:SetShown(key ~= "cross") end
+	if b.gameLight then b.gameLight:SetShown(key == "gameUp") end
 	if b.glow then b.glow:SetAlpha(0) end
 	Engrave(b, textured)
 	if b.textTab then -- onglet de partie (UI.Tab) : sans image d'onglet, un simple texte souligné quand il est actif
@@ -1982,23 +2095,108 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Fenêtres
 ----------------------------------------------------------------------------------------------------
+-- Cadre de métal du jeu (Classique) : la mise en page du jeu elle-même (NineSliceUtil, avec les décalages propres à
+-- Forever, Blizzard_SharedXML/Camelot/NineSliceLayoutOverrides.lua), l'anneau du portrait pour une fenêtre à logo.
+-- Faux si le thème n'en a pas ou si le jeu n'a plus la mise en page : la fenêtre garde alors l'ancien habillage.
+local function Metal(w, spec)
+	local name = spec and (w.logo and spec.portrait or spec.plain)
+	local layout = name and NineSliceUtil and NineSliceUtil.GetLayout and NineSliceUtil.GetLayout(name)
+	w.metalShown = layout and true or false
+	if not layout then
+		if w.metal then w.metal:Hide() end
+		return false
+	end
+	if not w.metal then
+		-- Le métal passe sur les bords de la fenêtre, que le contenu ne touche pas ; le titre (crown) et la croix
+		-- passent sur le métal. Aucun des deux cadres ne prend la souris.
+		w.metal = CreateFrame("Frame", nil, w)
+		w.metal:SetAllPoints()
+		w.crown = CreateFrame("Frame", nil, w)
+		w.crown:SetAllPoints()
+		w.crown:SetFrameLevel(w.metal:GetFrameLevel() + 2)
+		w.close:SetFrameLevel(w.crown:GetFrameLevel() + 1)
+	end
+	if w.metal.layout ~= name then
+		NineSliceUtil.ApplyLayout(w.metal, layout)
+		w.metal.layout = name
+	end
+	w.metal:Show()
+	return true
+end
+
+-- Ligne d'en-tête d'une fenêtre (recherche et profil des options : w.headDrop pixels) descendue sous la barre de
+-- titre du cadre de métal
+function UI.HeadDrop(w)
+	return w.metalShown and w.headDrop or 0
+end
+
+-- Titre, logo et croix. Sur le cadre de métal, à la place que le jeu leur donne (Blizzard_SharedXML,
+-- SharedUIPanelTemplates.xml et .lua) : titre centré dans la barre entre 58 et 24 pixels des bords, à 5 du haut ;
+-- portrait sous un masque rond de 58 pixels centré à (26, -22) ; croix de 28 pixels à (0, 3), valeurs de Camelot.
+-- Ailleurs, la place de toujours (w.titleX : titre décalé par un logo).
+local LOGO_CENTER_X, LOGO_CENTER_Y = 26, -22
+local function HeaderPlaces(w, metal, restyled)
+	local title = w.title
+	title:SetParent(metal and w.crown or w)
+	title:ClearAllPoints()
+	if metal then
+		title:SetPoint("TOP", w, "TOP", w.logo and 17 or 0, -5)
+	else
+		title:SetPoint("TOPLEFT", w, "TOPLEFT", w.titleX or 18, -16)
+	end
+	if w.logo then
+		w.logo:SetSize(26, 26) -- toujours 26 pixels : l'animation du logo (Logo.lua) est réglée sur cette taille
+		w.logo:ClearAllPoints()
+		if metal then
+			if not w.disc then -- fond sombre dans l'anneau : l'intérieur de l'anneau du jeu est vide
+				w.disc = w:CreateTexture(nil, "BACKGROUND", nil, 7) -- sous les lueurs du logo (BORDER, Logo.lua)
+				w.disc:SetColorTexture(0.05, 0.045, 0.04, 1)
+				w.disc:SetSize(58, 58)
+				w.disc:SetPoint("CENTER", w, "TOPLEFT", LOGO_CENTER_X, LOGO_CENTER_Y)
+				local mask = w:CreateMaskTexture()
+				mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+				mask:SetAllPoints(w.disc)
+				w.disc:AddMaskTexture(mask)
+			end
+			w.logo:SetPoint("CENTER", w, "TOPLEFT", LOGO_CENTER_X, LOGO_CENTER_Y)
+		else
+			w.logo:SetPoint("TOPLEFT", w, "TOPLEFT", 16, -11)
+		end
+		if w.disc then w.disc:SetShown(metal) end
+	end
+	local close = w.close
+	close.cross = metal
+	close:ClearAllPoints()
+	if metal then
+		close:SetSize(28, 28)
+		close:SetPoint("TOPRIGHT", 0, 3)
+	else
+		close:SetSize(22, 22)
+		close:SetPoint("TOPRIGHT", -12, -12)
+	end
+	if not restyled then UI.styles.button(close, UI.Kit()) end
+end
+
 -- Habille une fenêtre selon le thème. Moderne : fond uni aux angles arrondis, bordure fine, liseré givre.
--- Classique : cadre et fond de boîte de dialogue du jeu. MMORPG : fond de pierre assombri derrière le texte,
+-- Classique : cadre de métal du jeu, pierre, titre dans la barre et logo dans l'anneau (sans les mises en page du
+-- jeu : cadre et fond de boîte de dialogue). MMORPG : fond de pierre assombri derrière le texte,
 -- bordure dorée du jeu, une rune gravée dans chaque angle. Un thème habillé de la famille MMORPG peut avoir son
 -- fond en mosaïque (backdrop sans bordure) et sa bordure dessinée (« frame »), teints s'il le faut (texTint). Les
 -- calques sont construits une fois.
-function UI.Decorate(w)
+-- restyled : appelé par UI.ApplySkin, qui restyle ensuite tous les éléments (la croix comprise)
+function UI.Decorate(w, restyled)
 	local kit = UI.Kit()
 	local tex = Images(kit)
 	local flat, framed = kit == "MODERN" or kit == "FLAT", kit == "CLASSIC" or kit == "MMO"
 	local rounded, tint = kit == "MODERN", Tint()
+	local metal = Metal(w, tex.metal)
 	w.bg:SetShown(kit == "FLAT")
 	w.round:SetShown(rounded)
 	w.border:SetShown(flat)
 	w.border:SetThickness(kit == "FLAT" and 2 or 1)
 	w.border:SetRounded(rounded)
 	if w.SetBackdrop then
-		w:SetBackdrop(framed and tex.backdrop or nil)
+		w:SetBackdrop(framed and (not metal and tex.plainBackdrop or tex.backdrop) or nil)
 		if framed then
 			w:SetBackdropColor(tint[1], tint[2], tint[3], 1)
 			w:SetBackdropBorderColor(1, 1, 1, 1)
@@ -2011,8 +2209,9 @@ function UI.Decorate(w)
 	w.shade:SetShown(kit == "MMO")
 	w.accent:ClearAllPoints()
 	if framed then
-		w.accent:SetPoint("TOPLEFT", 12, -HEADER)
-		w.accent:SetPoint("TOPRIGHT", -12, -HEADER)
+		local y = HEADER + UI.HeadDrop(w)
+		w.accent:SetPoint("TOPLEFT", 12, -y)
+		w.accent:SetPoint("TOPRIGHT", -12, -y)
 		w.accent:SetHeight(1)
 	else
 		local inset = rounded and 6 or 2
@@ -2034,6 +2233,7 @@ function UI.Decorate(w)
 		w.ornate:SetShown(kit == "MMO")
 		for _, rune in ipairs(w.ornate.runes) do UI.RuneMatter(rune, "OVERLAY", 0.9) end
 	end
+	HeaderPlaces(w, metal, restyled)
 end
 
 -- Taille à la mesure de l'écran : une fenêtre plus grande que l'écran (moins une marge) est réduite d'un bloc,
@@ -2254,7 +2454,7 @@ local function WindowClose(self)
 end
 
 -- Fenêtre déplaçable avec titre et bouton de fermeture. Titre et croix ont la même place dans tous les thèmes,
--- en retrait des cadres épais (Classique, MMORPG).
+-- en retrait des cadres épais (MMORPG), sauf sur le cadre de métal du Classique : celle du jeu (UI.Decorate).
 function UI.Window(name, title, width, height)
 	local w = CreateFrame("Frame", name, UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 	w:SetSize(width, height)
@@ -2276,12 +2476,10 @@ function UI.Window(name, title, width, height)
 	w.shade:SetPoint("BOTTOMRIGHT", -7, 7)
 	w.border = UI.Paint(UI.Border(w, 1), "edge")
 	w.accent = UI.Paint(UI.Tex(w, "ARTWORK"), "accent")
-	w.title = UI.Title(w, 15)
-	w.title:SetPoint("TOPLEFT", 18, -16)
+	w.title = UI.Title(w, 15) -- placé par UI.Decorate, comme la croix
 	w.title:SetText(title)
 	w.Close = WindowClose
 	w.close = UI.Button(w, "x", 22, 22, function() w:Close() end)
-	w.close:SetPoint("TOPRIGHT", -12, -12)
 	w.close.label:SetJustifyH("CENTER")
 
 	w.intro = w:CreateAnimationGroup()

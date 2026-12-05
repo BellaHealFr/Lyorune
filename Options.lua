@@ -30,6 +30,7 @@ local L = Z.L
 local WIDTH, HEIGHT = 1080, 708
 local SIDE = 212            -- largeur de la barre latérale
 local HEAD = 58             -- en-tête : logo, titre, recherche
+local HEAD_DROP = 10        -- ligne de la recherche descendue sous la barre de titre du cadre de métal (Classique)
 local FOOT = 34             -- bas de la fenêtre : inscription runique, Enregistrer et Annuler
 local ROW = 520             -- largeur d'une ligne de réglage
 local FINE = 14             -- retrait des réglages fins
@@ -3479,7 +3480,7 @@ local function BuildSearch()
 	window.flash = flash
 
 	local edit = UI.Edit(window, 230)
-	edit:SetPoint("TOPRIGHT", -226, -13)
+	-- placée par PlaceHeader (Build)
 	Placeholder(edit, "Rechercher un réglage...")
 	results:SetPoint("TOPRIGHT", edit, "BOTTOMRIGHT", 0, -2)
 	-- Raccourci rappelé dans le champ vide, tant qu'il n'a pas le clavier, une fois Ctrl F branché (hors combat)
@@ -4052,10 +4053,11 @@ local function Build()
 	-- Logo dans l'en-tête : il respire lentement (coupé par « Animations réduites »)
 	local logo = window:CreateTexture(nil, "ARTWORK")
 	logo:SetTexture("Interface\\AddOns\\Lyorune\\Media\\Logo")
-	logo:SetSize(26, 26)
-	logo:SetPoint("TOPLEFT", 16, -11)
-	window.title:SetPoint("TOPLEFT", 48, -16)
 	window.logo, window.breath = logo, UI.Breathe(logo, 0.85, 12) -- souffle doux et lent : 12 s par respiration
+	-- Place du logo, du titre à sa droite et de la ligne d'en-tête (descendue de HEAD_DROP sous la barre du cadre de
+	-- métal, en Classique) : UI.Decorate, refait à chaque thème
+	window.titleX, window.headDrop = 48, HEAD_DROP
+	UI.Decorate(window)
 	window:HookScript("OnShow", function()
 		if not UI.Calm() then window.breath:Play() end
 		if window.Keys then window.Keys() end
@@ -4087,8 +4089,7 @@ local function Build()
 	-- Profil actif, à droite de la recherche : un simple lien vers « Profils et partage » (jamais un second
 	-- sélecteur de profil)
 	local profile = CreateFrame("Button", nil, window)
-	profile:SetSize(170, 22)
-	profile:SetPoint("TOPRIGHT", -46, -13)
+	profile:SetSize(170, 22) -- placé par PlaceHeader, comme la recherche
 	profile.label = UI.Label(profile, 12)
 	profile.label:SetPoint("RIGHT")
 	profile.label:SetWordWrap(false)
@@ -4151,6 +4152,14 @@ local function Build()
 		window.keys = true
 		window.search.Hint(window.search) -- le rappel « Ctrl F » paraît une fois le raccourci branché
 	end
+	-- Ligne d'en-tête (recherche, Nouveautés qui la suit, profil) : sous la barre du cadre de métal en Classique
+	local function PlaceHeader()
+		local y = -13 - UI.HeadDrop(window)
+		window.search:SetPoint("TOPRIGHT", -226, y)
+		profile:SetPoint("TOPRIGHT", -46, y)
+	end
+	PlaceHeader()
+	UI.OnSkin(PlaceHeader)
 	window.magic = UI.HeaderMagic(window, logo, news)
 	if Z.RefreshRunes then Z:RefreshRunes(window) end
 	window.Select, window.GoToSetting, window.Reveal = Select, GoToSetting, Reveal
