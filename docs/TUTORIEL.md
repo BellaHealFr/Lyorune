@@ -31,7 +31,7 @@ Tapez `/lyorune` (ou cliquez sur le bouton de Lyorune au bord de la mini-carte).
 
 **Au milieu, le chapitre ouvert** : sous son nom, un onglet par partie (« Taille des cases », « Forme des cases »...) ; un clic sur un onglet montre ses réglages, et la page défile à la molette. Pendant la partie, chaque chapitre rouvre le dernier onglet utilisé ; la recherche, l'Accueil et les nouveautés ouvrent tout seuls le bon onglet. Les réglages se lisent sur une plaque calme, au milieu de l'habillage du thème.
 
-**À droite, la case témoin** : une fausse case agrandie qui suit chaque réglage en direct et montre chaque élément allumé à la place où vous l'avez mis, avec une petite phrase qui dit ce qu'elle montre (bouclier, coins, soins sur la durée...). Dessous, le bouton « Placer les éléments de la case... » (le même que dans le chapitre Apparence, voir la partie 6), un faux groupe de cinq, puis les boutons du mode test (voir la partie 7).
+**À droite, la case témoin** : une fausse case agrandie qui suit chaque réglage en direct et montre chaque élément allumé à la place où vous l'avez mis, avec une petite phrase qui dit ce qu'elle montre (bouclier, coins, soins sur la durée...). Dessous, le bouton « Placer les éléments de la case... » (le même que dans le chapitre Apparence, voir la partie 6), un faux groupe de cinq, puis les boutons du mode test (voir la partie 7). Tout en bas, **« À quoi ça sert »** : survolez un réglage de la page, son nom ou sa commande, et son explication s'y écrit, avec sa valeur d'installation ; elle reste là jusqu'au réglage suivant. Si la fenêtre est trop basse pour ce bloc (petit écran) ou l'explication trop longue pour la place, elle s'affiche aussi en bulle au-dessus du réglage.
 
 **Régler** :
 

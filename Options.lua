@@ -127,19 +127,26 @@ local function Placeholder(edit, text)
 	return edit.placeholder
 end
 
-local function Tip(widget, text)
-	if not text then return end
-	local target = widget.button or widget
-	target.tip = L[text]
-	if target ~= widget.button and not target:GetScript("OnEnter") then
-		target:EnableMouse(true) -- choix côte à côte : la ligne entière montre l'aide
-		target:SetScript("OnEnter", function(self)
-			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
-			GameTooltip:Show()
-		end)
-		target:SetScript("OnLeave", function() GameTooltip:Hide() end)
+-- « À quoi ça sert » (refonte des options, lot 4) : survoler une ligne de réglage, son nom comme sa commande,
+-- écrit son aide dans la colonne de la case témoin (BuildWitness), à la place de la bulle. La ligne et chacun de
+-- ses éléments (flèches, rail, choix, rune d'or) préviennent la colonne ; la bulle que la colonne ouvre faute de
+-- place se ferme en quittant l'élément.
+local function LeaveHelp(self)
+	if GameTooltip:GetOwner() == self then GameTooltip:Hide() end
+end
+
+local function Explain(widget, label, text, item)
+	widget.help = text and L[text] or nil
+	local function Enter(self)
+		if witness then witness.Explain(self, label, widget.help, item) end
 	end
+	local function Hook(frame)
+		frame:HookScript("OnEnter", Enter)
+		frame:HookScript("OnLeave", LeaveHelp)
+		for _, child in ipairs({ frame:GetChildren() }) do Hook(child) end
+	end
+	widget:EnableMouse(true) -- la ligne entière, nom compris
+	Hook(widget)
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -208,20 +215,16 @@ local function BuildItem(page, item, width)
 		widget = Heading(page, item[2])
 	elseif kind == "check" then
 		widget = UI.Switch(page, L[item[3]], Option(item[2]))
-		Tip(widget, item[4])
 		Register(page, L[item[3]], widget, more, item)
 	elseif kind == "seg" then
 		widget = UI.Segmented(page, L[item[3]], TranslatedChoices(Z.choices[item[2]]), Option(item[2]))
-		Tip(widget, item[5])
 		Register(page, L[item[3]], widget, more, item)
 	elseif kind == "step" then
 		local limit = Z.limits[item[2]]
 		widget = UI.Stepper(page, L[item[3]], limit[1], limit[2], limit[3], Option(item[2]))
-		Tip(widget, item[4])
 		Register(page, L[item[3]], widget, more, item)
 	elseif kind == "cycle" then
 		widget = (item.menu and UI.Dropdown or UI.Cycle)(page, L[item[3]], TranslatedChoices(item[4] or Z.choices[item[2]]), Option(item[2]))
-		Tip(widget, item[5])
 		Register(page, L[item[3]], widget, more, item)
 	elseif kind == "button" then
 		widget = BuildButton(page, item)
@@ -253,6 +256,7 @@ local function BuildItem(page, item, width)
 			UI.ChangedRune(widget, item[2], get, set, widget.box or widget.strip or widget.minus or widget.button,
 				function(value) return ValueText(item, value) end)
 		end
+		Explain(widget, L[item[3]], type(tip) == "string" and tip or item.desc, item) -- après la rune d'or, qui prévient aussi la colonne
 	end
 	if widget.SetWidth and kind ~= "button" then widget:SetWidth(width) end
 	if item.desc then Describe(widget, item.desc, width) end
@@ -3701,6 +3705,59 @@ local function BuildWitness()
 	searchIndex[#searchIndex + 1] = { text = Plain(L["Mode test"]), more = Plain(L[TEST_HINT]), widget = test,
 		label = L["Mode test"], where = L["Case témoin"], Show = Blink }
 
+	-- « À quoi ça sert » (refonte des options, lot 4) : nom, valeur d'installation et aide du réglage survolé
+	-- (Explain, plus haut), dans la place qui reste au bas de la colonne. L'aide reste jusqu'au survol suivant :
+	-- rien ne bouge quand la souris traverse la page. Fenêtre trop basse pour le bloc, ou aide coupée faute de
+	-- place : elle part aussi en bulle au-dessus du réglage, rien n'est perdu. La place est revue à chaque mise à
+	-- jour de la colonne (légende, faux groupe et mode test changent de hauteur).
+	local help = CreateFrame("Frame", nil, col)
+	help:SetPoint("TOPLEFT", col.testText, "BOTTOMLEFT", 0, -14)
+	help:SetPoint("BOTTOMRIGHT", col, "BOTTOMLEFT", 15 + STAGE_W, 8)
+	help.title = UI.Heading(help, 13)
+	help.title:SetPoint("TOPLEFT")
+	help.title:SetText(L["À quoi ça sert"])
+	help.name = UI.Label(help, 12, nil, "gold")
+	help.name:SetPoint("TOPLEFT", help.title, "BOTTOMLEFT", 0, -6)
+	help.name:SetWidth(STAGE_W)
+	help.name:SetJustifyH("LEFT")
+	help.default = UI.Label(help, 11, nil, "dim")
+	help.default:SetPoint("TOPLEFT", help.name, "BOTTOMLEFT", 0, -2)
+	help.default:SetWidth(STAGE_W)
+	help.default:SetJustifyH("LEFT")
+	help.text = UI.Label(help, 12)
+	help.text:SetPoint("TOPLEFT", help.default, "BOTTOMLEFT", 0, -4)
+	help.text:SetPoint("BOTTOMRIGHT")
+	help.text:SetJustifyH("LEFT")
+	help.text:SetJustifyV("TOP")
+	help.text:SetSpacing(2)
+	col.help = help
+	local HELP_MIN = 80 -- titre, nom et deux lignes d'aide
+	local function Fits() -- place sous le mode test (inconnue avant le premier affichage : on suppose que oui)
+		local low, bottom = col.testText:GetBottom(), col:GetBottom()
+		return not (low and bottom) or low - bottom - 22 >= HELP_MIN
+	end
+	local function Write(label, value, text) -- renvoie vrai si le bloc a la place
+		help.name:SetText(label or "")
+		help.default:SetText(value ~= "" and L["À l'installation : %s"]:format(value) or "")
+		help.text:SetText(text or "")
+		local fits = Fits()
+		help:SetShown(fits)
+		return fits
+	end
+	local function Rest() -- à l'ouverture : l'invitation à survoler
+		Write(nil, "", L["Survolez un réglage : son explication s'écrit ici."])
+	end
+	col.Explain = function(owner, label, text, item)
+		local key = item and item[2]
+		local value = key and Z.defaults[key] ~= nil and ValueText(item, Z.defaults[key]) or ""
+		local fits = Write(label, value, text)
+		if not text or (fits and not help.text:IsTruncated()) then return end
+		if GameTooltip:IsShown() and GameTooltip:GetOwner() == owner then return end -- sa propre bulle (rune d'or, valeur)
+		GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+		GameTooltip:SetText(text, 1, 1, 1, 1, true)
+		GameTooltip:Show()
+	end
+
 	col.Update = function()
 		local db = Z.db
 		local width, height = Z.CellSize()
@@ -3724,6 +3781,7 @@ local function BuildWitness()
 		test:Update()
 		col.testText:SetText(Z.previewActive and L["Faux groupe de %d joueurs à l'écran. Recliquez pour le fermer."]:format(Z:PreviewSize())
 			or L[TEST_HINT])
+		help:SetShown(Fits()) -- la hauteur au-dessus du bloc vient de changer
 	end
 	-- Après un réglage changé (effets magiques, au plus 3 éclairs par seconde) : éclat de soin sur la case, et sa
 	-- vie qui remonte quand les barres sont animées (c'est le jeu qui anime la barre)
@@ -3739,7 +3797,11 @@ local function BuildWitness()
 		end
 	end
 	witness, window.witness = col, col
-	col:SetScript("OnShow", function() Z:Try("case témoin", col.Update) end)
+	col:SetScript("OnShow", function()
+		Rest()
+		Z:Try("case témoin", col.Update)
+	end)
+	Rest()
 	col.Update()
 end
 

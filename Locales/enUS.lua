@@ -566,8 +566,8 @@ Z.translations.enUS = {
 			.. "ou « Annuler mes changements » au bas de la fenêtre."] =
 		"Each part of the chapter has its |cff33dd88tab|r, below its name; the page scrolls with the wheel. \"Fine settings\" unfolds the less common settings. A number is set on a rail: its |cffffd140golden line|r marks the default value.\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" next to the chapter name, or \"Undo my changes\" at the bottom of the window.",
 	["La |cff33dd88case témoin|r suit chaque réglage en direct, avec un faux groupe dessous.\n\n"
-			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test."] =
-		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"25\" and \"40\" buttons open test mode.",
+			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test. Tout en bas, |cff33dd88À quoi ça sert|r explique le réglage que vous survolez."] =
+		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"25\" and \"40\" buttons open test mode. At the very bottom, |cff33dd88What it does|r explains the setting under your mouse.",
 	["Un réglage introuvable ? Tapez un mot dans la |cff33dd88recherche|r (|cff33dd88Ctrl F|r) : un réglage, avec sa valeur, ou un chapitre ; un clic vous y mène. Votre |cff33dd88profil|r, en haut à droite, mène à Profils et partage.\n\n"
 			.. "L'|cff33dd88Accueil|r, en haut de la barre, liste vos réglages changés et relance ce tutoriel. "
 			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : |cff33dd88Me montrer|r mène au réglage de chacune. "
@@ -1034,7 +1034,9 @@ Z.translations.enUS = {
 	["vos clics reviendront à la fin du combat."] = "your clicks will come back when combat ends.",
 
 	-- Fenêtre d'options à chapitres (1.26.0) : case témoin et mode test
-	["Case témoin"] = "Preview cell", ["Elle suit chaque réglage, en direct."] = "It follows every setting, live.",
+	["À quoi ça sert"] = "What it does", ["Survolez un réglage : son explication s'écrit ici."] = "Hover a setting: its explanation shows here.",
+	["À l'installation : %s"] = "Default: %s",
+	["Case témoin"] = "Preview cell",["Elle suit chaque réglage, en direct."] = "It follows every setting, live.",
 	["cadre de couleur : affaiblissement à dissiper"] = "colored frame: debuff to dispel",
 	["bouclier à la suite de la vie"] = "shield after the health", ["bouclier en bande sous la vie"] = "shield as a strip under the health",
 	["coins : %s"] = "corners: %s", ["1 soin sur la durée"] = "1 heal over time", ["%d soins sur la durée"] = "%d heals over time",

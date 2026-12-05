@@ -15234,7 +15234,7 @@ step("audit lot 13 : bordure sans table neuve, choix de rangee habilles une fois
   assert(ok, err)
 end)
 
-step("audit lot 14a : chaque reglage qui a une aide la montre en bulle", function()
+step("audit lot 14a : chaque reglage qui a une aide la montre (colonne « A quoi ca sert » depuis la refonte, lot 4)", function()
   -- B033 : l'aide d'un nombre (step, 4e place) n'était jamais montrée, celle de deux choix côte à côte (seg) était à la
   -- 4e place au lieu de la 5e : ni bulle ni recherche
   Z:OptionLabels()
@@ -15248,8 +15248,7 @@ step("audit lot 14a : chaque reglage qui a une aide la montre en bulle", functio
         if item[1] == "seg" then assert(item[4] == nil, "B033 : aide de " .. item[2] .. " a la 4e place") end
         if type(item[at]) == "string" then
           local widget = part.widget
-          local target = widget.button or widget
-          assert(target.tip == Z.L[item[at]], "B033 : pas de bulle pour " .. item[2])
+          assert(widget.help == Z.L[item[at]], "B033 : pas d'aide pour " .. item[2])
           seen = seen + 1
         end
       end
@@ -16435,6 +16434,63 @@ step("refonte des options, lot 3 : familles de la barre laterale, Nouveautes et 
 
   Z.db.newsSeen, Z.db.profiles, Z.db.activeProfile, Z.db.notebook = saved.seen, saved.profiles, saved.active, saved.notebook
   Z:Refresh()
+  w:Hide()
+end)
+
+step("refonte des options, lot 4 : « A quoi ca sert » dans la colonne de la case temoin", function()
+  local L = Z.L
+  Z:ToggleOptions("Apparence")
+  local w = Z:OptionsWindow()
+  local col = w.witness
+  local help = col.help
+  col:Run("OnShow")
+  assert(help:IsShown() and help.title:GetText() == L["À quoi ça sert"], "bloc « À quoi ça sert »")
+  assert(help.text:GetText() == L["Survolez un réglage : son explication s'écrit ici."] and help.name:GetText() == "", "invitation a l'ouverture")
+
+  -- Une ligne de réglage avec aide : la ligne, et chacun de ses éléments, écrivent son aide dans la colonne
+  local check, step
+  for _, chapter in ipairs(Z:OptionsTabs()) do
+    for _, part in ipairs(chapter.page and chapter.page.parts or {}) do
+      local item = part.item
+      if item and type(item[4]) == "string" and Z.defaults[item[2]] ~= nil then
+        if item[1] == "check" and not check then check = part end
+        if item[1] == "step" and not step then step = part end
+      end
+    end
+  end
+  assert(check and step, "lignes de reglage trouvees")
+  GameTooltip._text = nil
+  check.widget:Run("OnEnter")
+  assert(help.name:GetText() == L[check.item[3]] and help.text:GetText() == L[check.item[4]], "aide de la case a cocher")
+  local installed = L[Z.defaults[check.item[2]] and "Activé" or "Coupé"]
+  assert(help.default:GetText() == L["À l'installation : %s"]:format(installed), "valeur d'installation : " .. help.default:GetText())
+  assert(GameTooltip._text == nil, "plus de bulle quand la colonne a la place")
+  local child = select(1, step.widget:GetChildren())
+  assert(child, "element du curseur")
+  child:Run("OnEnter")
+  assert(help.name:GetText() == L[step.item[3]] and help.text:GetText() == L[step.item[4]], "aide du curseur, survol d'un de ses elements")
+  assert(help.default:GetText() == L["À l'installation : %s"]:format(tostring(Z.defaults[step.item[2]])), "valeur d'installation du curseur : " .. help.default:GetText())
+
+  -- Fenêtre trop basse : le bloc s'efface, l'aide part en bulle et se ferme en quittant l'élément
+  col.GetBottom = function() return 100 end
+  col.testText.GetBottom = function() return 130 end
+  check.widget:Run("OnEnter")
+  assert(not help:IsShown() and GameTooltip._text == L[check.item[4]], "bulle de repli")
+  GameTooltip.GetOwner = function() return check.widget end
+  GameTooltip:Show()
+  check.widget:Run("OnLeave")
+  assert(not GameTooltip:IsShown(), "bulle fermee en quittant la ligne")
+  GameTooltip.GetOwner = nil
+  col.GetBottom, col.testText.GetBottom = nil, nil
+  col.Update()
+  assert(help:IsShown(), "place retrouvee a la mise a jour")
+  col.GetBottom = function() return 100 end
+  col.testText.GetBottom = function() return 130 end
+  col.Update()
+  assert(not help:IsShown(), "place revue a la mise a jour de la colonne (faux groupe, mode test)")
+  col.GetBottom, col.testText.GetBottom = nil, nil
+  col:Run("OnShow")
+  assert(help:IsShown() and help.name:GetText() == "", "le bloc revient a l'ouverture")
   w:Hide()
 end)
 
