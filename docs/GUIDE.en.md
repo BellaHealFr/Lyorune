@@ -12,23 +12,23 @@ On the very first launch, a **setup assistant** asks three questions before the 
 
 Type `/lyorune` (or click Lyorune's button on the edge of the minimap). The window has three columns.
 
-**On the left, the sidebar**: thirteen chapters, each with its own rune, sorted by what you look at (your clicks, where the frames go, how the cells look, then each part of the cell), the most useful at the top. One click opens a chapter. At each login, the window opens on Home; during the session, it reopens the chapter you used last. A small golden badge counts, in each chapter, the settings you chose yourself that differ from the default: Lyorune never changes anything by itself.
+**On the left, the sidebar**: thirteen chapters, each with its own rune, sorted into five families whose discreet name comes before them: Get started, Heal, Display, Group, Share. One click opens a chapter. At each login, the window opens on Home; during the session, it reopens the chapter you used last. A golden number, at the end of each chapter, counts the settings you chose yourself that differ from the default: Lyorune never changes anything by itself.
 
-| Chapter | What you set there |
-|---|---|
-| Home | Your profile, your changed settings, the tutorial, the assistant and what's new |
-| Spells and bindings | Your spells on clicks and keys, ranks and trinkets, tracking your clicks, your macros |
-| Layout | Shown frames (tanks, target, pets, pinned players...), sorting, position |
-| Look | Cell size, shape, colours, transparency, text and name, mana bar |
-| Health and range | Incoming heals, shields, low health and good health, players far away or out of sight |
-| My heals | Your heals over time, the cell corners, your tracked spells, the global cooldown and the channel line, your cooldowns and the group's, your totems |
-| Debuffs | Dispelling (colour, type picture and sound), icons and their seconds, important debuffs, crowd-controlled player, boss private auras |
-| Players | Role, marker, leader, big defensives, centre icon, threat, healers' mana, tooltip |
-| Buffs and assignments | Your buffs on the cells, the buffs to cast, your players, the leader's assignments and the paladin agreement |
-| Alerts | Chat announcements, your mana signals (five-second rule, edge, sound) |
-| Profiles and sharing | Profiles, sharing a configuration, sync between players, reset |
-| General and help | Language, minimap button, this window's theme, effects, help, performance, reading a cell, commands |
-| Friends of Lyorune | Lyorune in numbers, the healers' channel, your notebook, a word from the author and the thanks |
+| Family | Chapter | What you set there |
+|---|---|---|
+| Get started | Home | Your profile, your changed settings, the tutorial, the assistant and what's new |
+| Heal | Spells and bindings | Your spells on clicks and keys, ranks and trinkets, tracking your clicks, your macros |
+| | My heals | Your heals over time, the cell corners, your tracked spells, the global cooldown and the channel line, your cooldowns and the group's, your totems |
+| | Health and range | Incoming heals, shields, low health and good health, players far away or out of sight |
+| | Debuffs | Dispelling (colour, type picture and sound), icons and their seconds, important debuffs, crowd-controlled player, boss private auras |
+| Display | Layout | Shown frames (tanks, target, pets, pinned players...), sorting, position |
+| | Look | Cell size, shape, colours, transparency, text and name, mana bar |
+| | Players | Role, marker, leader, big defensives, centre icon, threat, healers' mana, tooltip |
+| Group | Buffs and assignments | Your buffs on the cells, the buffs to cast, your players, the leader's assignments and the paladin agreement |
+| | Alerts | Chat announcements, your mana signals (five-second rule, edge, sound) |
+| Share | Profiles and sharing | Profiles, sharing a configuration, sync between players, reset |
+| | General and help | Language, minimap button, this window's theme, effects, help, performance, reading a cell, commands |
+| | Friends of Lyorune | Lyorune in numbers, the healers' channel, your notebook, a word from the author and the thanks |
 
 **In the middle, the open chapter**: below its name, one tab per part ("Cell size", "Cell shape"...); a click on a tab shows its settings, and the page scrolls with the mouse wheel. During the session, each chapter reopens its last used tab; search, Home and the news open the right tab by themselves. The settings are read on a calm plate, inside the theme's look.
 
@@ -49,13 +49,13 @@ Type `/lyorune` (or click Lyorune's button on the edge of the minimap). The wind
 - **"Undo my changes"**: at the bottom right of the window, as soon as you have changed something since it was opened. Two clicks, and everything goes back to the value it had when you opened the window: settings, clicks, lists (pinned players included), the macros of your library, announcement texts and element placement. Your saved profiles do not move. Opening another Lyorune window, starting the tour or the setup assistant does not count as closing it; closing the window does. In combat, your clicks come back as soon as combat ends.
 - **"Save my settings"**: at the bottom left, under the chapters. Type a name and press Enter (Escape cancels): your current settings become a profile, which you will find in Profiles and sharing (see part 11).
 
-**Finding a setting**: at the top right, type a word in "Search a setting..." ("mana", "tank", "theme"...). Lyorune looks in the setting names, then in their explanations. Capitals and accents do not matter. Clicking a result opens the right chapter, unfolds the fine settings if needed and makes the setting flash. "Test mode" makes the 5, 10, 25 and 40 buttons under the preview cell flash, without leaving the page.
+**Finding a setting**: at the top right, type a word in "Search a setting..." ("mana", "tank", "theme"...), or press Ctrl F with the window open to type there at once. Lyorune first looks for chapters (old names included: "Clics", "Indicateurs"...), then in the setting names, then in their explanations. Each result shows its chapter and the current value of the setting. Right of the search box, the name of your active profile: a click opens "Profiles and sharing" to change it. Capitals and accents do not matter. Clicking a result opens the right chapter, unfolds the fine settings if needed and makes the setting flash. "Test mode" makes the 5, 10, 25 and 40 buttons under the preview cell flash, without leaving the page.
 
 **The Home page** shows:
 
 - **Active profile**: the current profile and how it was chosen, with the "Change profile" button;
 - **Your changed settings**: all your settings that are no longer as installed. Click a name to go there; click its golden rune to reset it;
-- **Discover**: "Start the tutorial", "Setup assistant" and "What's new in Lyorune". The news also opens again at any time from the "What's new" button at the top of the window, left of the search box, with Shift + click on the minimap button or with `/lyorune nouveautes`; after an update, a line in the chat reminds you when you close it. In the news, "Show me" at the end of a line opens the options on its setting, highlighted. The tour closes the window while it shows the cells, then presents the window area by area (sidebar, chapter page, preview cell, search), and gives the window back on the chapter you were in. Its cards sit next to your frames, never on top of them; if your frames are hidden ("In combat only", or solo without your own frame), it opens the fake group of the test mode to show you the cells, then closes it. Escape or the close button stop the tour at any time, and the window comes back the same way. A window open next to the options (My macros, Placement, Report a bug...) is closed when the tour starts; opening one during the tour stops it, and the options stay on the page you are on. The setup assistant also closes the window during its three questions and gives it back on the Home page.
+- **Discover**: "Start the tutorial", "Setup assistant" and "What's new in Lyorune". The news also opens again at any time from the "What's new" button at the top of the window, left of the search box (a golden number counts the versions released since you last read them), with Shift + click on the minimap button or with `/lyorune nouveautes`; after an update, a line in the chat reminds you when you close it. In the news, "Show me" at the end of a line opens the options on its setting, highlighted. The tour closes the window while it shows the cells, then presents the window area by area (sidebar, chapter page, preview cell, search), and gives the window back on the chapter you were in. Its cards sit next to your frames, never on top of them; if your frames are hidden ("In combat only", or solo without your own frame), it opens the fake group of the test mode to show you the cells, then closes it. Escape or the close button stop the tour at any time, and the window comes back the same way. A window open next to the options (My macros, Placement, Report a bug...) is closed when the tour starts; opening one during the tour stops it, and the options stay on the page you are on. The setup assistant also closes the window during its three questions and gives it back on the Home page.
 
 At the bottom of the General and help chapter, "Reading a cell" recalls what the main colours of a cell mean, and "Commands" lists the `/lyorune` commands.
 

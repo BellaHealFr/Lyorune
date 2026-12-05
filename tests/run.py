@@ -1991,7 +1991,7 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
     assert(kit ~= "CLASSIC" or (layers.gameUp._tex == tex.button and layers.gameDown._tex == tex.buttonDown and button.gameLight._tex == tex.buttonLight), theme .. " : images du bouton du jeu")
     assert((layers.plate and layers.plate:IsShown() or false) == (kit == "MMO"), theme .. " : plaque")
     assert(kit ~= "MMO" or (layers.plate._tex == tex.plate and layers.plateDown._tex == tex.plateDown), theme .. " : image de la plaque")
-    local side = Z:OptionsTabs()[4].button -- Apparence, le chapitre ouvert
+    local side = Z:OptionsTabs()[7].button -- Apparence, le chapitre ouvert
     -- La marque du thème (sideMark), s'il en a une, remplace la bordure du chapitre ouvert
     assert(side.active and side.border:IsShown() == (skin.sideMark == nil) and side.round:IsShown() == (kit == "MODERN"), theme .. " : chapitre ouvert")
     assert(side.label._color[1] == (kit == "MODERN" and UI.text or UI.gold)[1], theme .. " : nom du chapitre ouvert")
@@ -2015,7 +2015,7 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
   -- (une plaque créée en MMORPG prend celle de l'autre thème sur place), et un second tour ne crée aucun calque
   local function Count()
     local n = 0
-    for _, region in ipairs({ button, w.search, stage, group, w, Z:OptionsTabs()[4].button }) do
+    for _, region in ipairs({ button, w.search, stage, group, w, Z:OptionsTabs()[7].button }) do
       for _ in pairs(region.layers or {}) do n = n + 1 end
     end
     return n
@@ -4206,8 +4206,8 @@ step("refonte 1.26.0, lot 2 : fenetre a chapitres, defilement, recherche", funct
   Z:ToggleOptions("Accueil")
   local w = Z:OptionsWindow()
   local chapters = w.chapters
-  -- Treize chapitres dans la barre latérale, dans l'ordre de la maquette, textes traduits
-  local names = { "Accueil", "Sorts et raccourcis", "Disposition", "Apparence", "Vie et portée", "Mes soins", "Affaiblissements",
+  -- Treize chapitres dans la barre latérale, dans l'ordre de la maquette (par famille), textes traduits
+  local names = { "Accueil", "Sorts et raccourcis", "Mes soins", "Vie et portée", "Affaiblissements", "Disposition", "Apparence",
     "Joueurs", "Buffs et répartition", "Alertes", "Profils et partage", "Général et aide", "Les amis de Lyorune" }
   local missing, inChapters = {}, {}
   local function Need(text) if text and not Z.translations.enUS[text] then missing[#missing + 1] = text end end
@@ -4805,7 +4805,7 @@ step("refonte 1.26.0, lot 6b : visite guidee et messages avec les chapitres", fu
   end
   -- Lot 6c bis b : la fenêtre d'options en quatre cartes courtes (barre, page, case témoin, recherche)
   local window = table.concat(fr, "|", 7, 10)
-  for _, word in ipairs({ "chapitre", "pastille", "Réglages fins", "rune d'or", "Rétablir cette page", "case témoin",
+  for _, word in ipairs({ "chapitre", "chiffre d'or", "familles", "Ctrl F", "Réglages fins", "rune d'or", "Rétablir cette page", "case témoin",
     "mode test", "recherche", "Accueil" }) do
     assert(window:find(word, 1, true), "cartes de la fenetre sans : " .. word)
   end
@@ -4824,7 +4824,7 @@ step("refonte 1.26.0, lot 6b : visite guidee et messages avec les chapitres", fu
     assert(not tab and (i == 3 or not body:find("[\195][\160-\191]")), "etape " .. i .. " : " .. body:sub(1, 60))
   end
   window = table.concat(en, "|", 7, 10)
-  for _, word in ipairs({ "chapter", "badge", "Fine settings", "golden rune", "Reset this page", "preview cell",
+  for _, word in ipairs({ "chapter", "golden number", "Ctrl F", "Fine settings", "golden rune", "Reset this page", "preview cell",
     "test mode", "search", "Home" }) do
     assert(window:find(word, 1, true), "options window cards without: " .. word)
   end
@@ -4889,7 +4889,7 @@ step("refonte 1.26.0, lot 6c bis b : visite qui rend la fenetre, explique les op
   -- Quatre cartes sur la fenêtre, chacune sur sa zone et son chapitre
   local zones = {
     { "La fenêtre d'options", "Accueil", function() return w.side end },
-    { "Une page par chapitre", "Disposition", function() return Z:OptionsTabs()[3].page.area end },
+    { "Une page par chapitre", "Disposition", function() return Z:OptionsTabs()[6].page.area end },
     { "La case témoin", "Disposition", function() return w.witness end },
     { "Recherche et Accueil", "Accueil", function() return w.search end },
   }
@@ -5005,11 +5005,11 @@ step("refonte 1.26.0, lot 6c ter : fenetres a la mesure de l'ecran, jamais l'une
   Screen(1024, 768) UI.Fit(w)
   assert(math.abs(w:GetScale() - 984 / 1080) < 0.001 and w:GetHeight() == 708, "options reduites d'un bloc : " .. w:GetScale())
   Screen(1365, 600) UI.Fit(w)
-  local step = math.floor((540 - 58 - 34 - 16) / 13)
+  local step = math.min(36, math.floor((540 - 58 - 34 - 16 - 5 * 20) / 13)) -- cinq noms de famille
   assert(w:GetScale() == 1 and w:GetHeight() == 540 and w.chapters[1].button:GetHeight() == step - 2, "options moins hautes")
   -- l'échelle de l'interface change, fenêtre ouverte : elle reprend sa taille
   w:Show() Screen(1365, 768) FireEvent("UI_SCALE_CHANGED")
-  assert(w:GetHeight() == 708 and w.chapters[1].button:GetHeight() == 38, "taille reprise")
+  assert(w:GetHeight() == 708 and w.chapters[1].button:GetHeight() == 34, "taille reprise")
   Screen(2560, 1440) FireEvent("DISPLAY_SIZE_CHANGED")
   assert(w:GetScale() == 1 and w:GetHeight() == 708, "grand ecran")
 
@@ -16351,6 +16351,93 @@ step("refonte des options, lot 2 : coche runique, curseur a pas, choix rectangul
   w:Hide()
 end)
 
+step("refonte des options, lot 3 : familles de la barre laterale, Nouveautes et leur chiffre, lien du profil, recherche Ctrl F", function()
+  local UI, L = Z.UI, Z.L
+  local saved = { seen = Z.db.newsSeen, profiles = CopyTable(Z.db.profiles), active = Z.db.activeProfile, notebook = Z.db.notebook }
+  Z:ToggleOptions("Accueil")
+  local w = Z:OptionsWindow()
+
+  -- Cinq familles, chacune nommée au-dessus de son premier chapitre, dans l'ordre de la maquette
+  local families = { "Commencer", "Soigner", "Voir", "Groupe", "Partager" }
+  assert(#w.families == 5, "familles : " .. #w.families)
+  local seen, last = 0, nil
+  for i, chapter in ipairs(w.chapters) do
+    assert(chapter.family, chapter.name .. " sans famille")
+    if chapter.family ~= last then
+      seen = seen + 1
+      assert(chapter.family == families[seen] and chapter.familyLabel == w.families[seen], "famille " .. seen)
+      assert(chapter.familyLabel:GetText() == L[families[seen]] and Z.translations.enUS[families[seen]], "nom de famille " .. seen)
+      -- le nom de la famille est au-dessus du bouton de son premier chapitre
+      assert(chapter.familyLabel._point[5] > chapter.button._point[3], "famille sous son chapitre : " .. chapter.name)
+    else
+      assert(not chapter.familyLabel, "famille nommee deux fois : " .. chapter.name)
+    end
+    last = chapter.family
+  end
+  assert(w.chapters[3].name == "Mes soins" and w.chapters[7].name == "Apparence", "ordre des chapitres")
+
+  -- Réglages changés : un simple chiffre d'or, sans pastille
+  local side = w.chapters[2].button
+  side:SetCount(4)
+  assert(not side.badge.bg and side.badge.text:GetText() == "4" and side.badge.text._color[1] == UI.gold[1], "chiffre d'or")
+  w.Select("Accueil")
+
+  -- Nouveautés : le nombre de versions non lues, en or ; il s'en va une fois la fenêtre des nouveautés lue
+  Z.db.newsSeen = Z.changes[3].version
+  w.UpdateHeader()
+  assert(Z:NewsUnread() == 2 and w.news.label:GetText():find("2", 1, true) and w.news.tip:find("2 versions", 1, true), "chiffre des nouveautes")
+  Z.db.newsSeen = Z.changes[2].version w.UpdateNews()
+  assert(w.news.tip:find("^Une version"), "une seule version : singulier")
+  Z:ShowNews() LyoruneNews:Hide() LyoruneNews:Run("OnHide")
+  assert(Z:NewsUnread() == 0 and w.news.label:GetText() == L["Nouveautés"], "nouveautes lues : chiffre parti")
+
+  -- Profil actif : un lien vers « Profils et partage », jamais un second sélecteur
+  Z.db.profiles["Essai lot 3"] = {}
+  Z.db.activeProfile = "Essai lot 3"
+  w.UpdateHeader()
+  assert(w.profile.label:GetText():find("Essai lot 3", 1, true), "nom du profil")
+  w.profile:Run("OnEnter") assert(w.profile.under:IsShown(), "lien souligne au survol")
+  w.profile:Run("OnLeave") assert(not w.profile.under:IsShown(), "soulignement reste")
+  w.profile:Run("OnClick", "LeftButton")
+  assert(Z:OptionChapter() == "Profils et partage", "le lien n'ouvre pas Profils et partage")
+  Z.db.activeProfile = ""
+  w.UpdateHeader()
+  assert(w.profile.label:GetText():find(L["Aucun profil"], 1, true), "sans profil")
+
+  -- Recherche : un chapitre par son ancien nom, puis la valeur actuelle d'un réglage
+  w.search:SetText("indicateurs") w.search:Run("OnTextChanged", true)
+  local row = w.results.rows[1]
+  assert(w.results:IsShown() and row.entry.isChapter and row.label:GetText():find(L["Chapitre"], 1, true), "chapitre par son ancien nom")
+  row:Run("OnClick", "LeftButton")
+  assert(Z:OptionChapter() == "Vie et portée" and not w.results:IsShown(), "le chapitre ne s'ouvre pas")
+  Z.db.notebook = false
+  w.search:SetText("tenir mon carnet") w.search:Run("OnTextChanged", true)
+  row = w.results.rows[1]
+  assert(row.entry.key == "notebook" and row.value:GetText() == L["Coupé"]
+    and row.label:GetText():find(L["Les amis de Lyorune"], 1, true), "valeur et chapitre dans le resultat")
+  w.search:SetText("") w.search:Run("OnTextChanged", true)
+
+  -- Ctrl F : branché hors combat seulement, les touches vont toujours au jeu
+  w.keys = nil w._keyboard = nil
+  COMBAT = true w.Keys() COMBAT = false
+  assert(not w.keys and not w._keyboard, "clavier branche en combat")
+  w.search.Hint(w.search)
+  assert(not w.search.hint:IsShown(), "rappel Ctrl F montre sans raccourci")
+  w.Keys()
+  assert(w.keys and w._keyboard and w._propagate, "clavier de la fenetre")
+  assert(w.search.hint:IsShown() and w.search.hint:GetText() == L["Ctrl F"], "rappel du raccourci")
+  CTRL = true w:Run("OnKeyDown", "F") CTRL = false
+  assert(w.search:HasFocus() and not w.search.hint:IsShown(), "Ctrl F ne met pas le curseur dans la recherche")
+  w.search:ClearFocus()
+  assert(w.search.hint:IsShown(), "rappel revenu")
+  w:Run("OnKeyDown", "F")
+  assert(not w.search:HasFocus(), "F seul ne doit rien faire")
+
+  Z.db.newsSeen, Z.db.profiles, Z.db.activeProfile, Z.db.notebook = saved.seen, saved.profiles, saved.active, saved.notebook
+  Z:Refresh()
+  w:Hide()
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
@@ -16617,7 +16704,7 @@ def sans_commentaires(s):
 
 # Rangement des options (1.56.0) : un message, une infobulle ou la visite qui cite « chapitre X » nomme un chapitre
 # qui existe dans la barre latérale. Les anciennes nouveautés (Changes.lua) gardent les noms de leur époque.
-chapitres = set(re.findall(r'\{ name = "([^"]+)", rune =', read(os.path.join(addon, 'Options.lua'))))
+chapitres = set(re.findall(r'\{ name = "([^"]+)", family = "[^"]+", rune =', read(os.path.join(addon, 'Options.lua'))))
 mauvais = []
 nettoyes = {f: sans_commentaires(read(os.path.join(addon, f))) for f in files}
 for f in files:

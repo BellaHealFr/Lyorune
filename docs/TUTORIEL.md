@@ -11,23 +11,23 @@ Au tout premier lancement, un **assistant** pose trois questions avant la visite
 
 Tapez `/lyorune` (ou cliquez sur le bouton de Lyorune au bord de la mini-carte). La fenêtre a trois colonnes.
 
-**À gauche, la barre latérale** : treize chapitres, chacun avec sa rune, rangés d'après ce que vous regardez (vos clics, la place des cadres, l'allure des cases, puis chaque partie de la case), le plus utile en haut. Un clic ouvre un chapitre. À chaque connexion, la fenêtre s'ouvre sur l'Accueil ; pendant la partie, elle rouvre le dernier chapitre utilisé. Une petite pastille d'or compte, dans chaque chapitre, les réglages que vous avez choisis vous-même et qui diffèrent de l'installation : Lyorune ne change rien tout seul.
+**À gauche, la barre latérale** : treize chapitres, chacun avec sa rune, rangés en cinq familles dont le nom, discret, les précède : Commencer, Soigner, Voir, Groupe, Partager. Un clic ouvre un chapitre. À chaque connexion, la fenêtre s'ouvre sur l'Accueil ; pendant la partie, elle rouvre le dernier chapitre utilisé. Un chiffre d'or, au bout de chaque chapitre, compte les réglages que vous avez choisis vous-même et qui diffèrent de l'installation : Lyorune ne change rien tout seul.
 
-| Chapitre | Ce que vous y réglez |
-|---|---|
-| Accueil | Votre profil, vos réglages changés, le tutoriel, l'assistant et les nouveautés |
-| Sorts et raccourcis | Vos sorts sur les clics et les touches, rangs et bijoux, suivi de vos clics, vos macros |
-| Disposition | Cadres affichés (tanks, cible, familiers, joueurs épinglés...), rangement, position |
-| Apparence | Taille des cases, forme, couleurs, transparence, texte et nom, barre de mana |
-| Vie et portée | Soins en route, boucliers, vie basse et bonne santé, joueurs loin ou hors de vue |
-| Mes soins | Vos soins sur la durée, les coins de la case, vos sorts suivis, la recharge globale et le trait de canalisation, vos recharges et celles du groupe, vos totems |
-| Affaiblissements | Dissipation (couleur, image du type et son), icônes et leurs secondes, affaiblissements importants, joueur sous contrôle, auras privées des boss |
-| Joueurs | Rôle, marqueur, chef, gros défensifs, icône au centre, menace, mana des soigneurs, infobulle |
-| Buffs et répartition | Vos buffs sur les cases, les buffs à poser, vos joueurs, la répartition du chef et l'entente entre paladins |
-| Alertes | Annonces dans le chat, signaux de votre mana (règle des 5 secondes, liseré, son) |
-| Profils et partage | Profils, partage de configuration, synchronisation entre joueurs, remise à zéro |
-| Général et aide | Langue, bouton de la mini-carte, thème de cette fenêtre, effets, aide, performances, lecture d'une case, commandes |
-| Les amis de Lyorune | Lyorune en chiffres, canal des soigneurs, votre carnet, un mot de l'auteur et les remerciements |
+| Famille | Chapitre | Ce que vous y réglez |
+|---|---|---|
+| Commencer | Accueil | Votre profil, vos réglages changés, le tutoriel, l'assistant et les nouveautés |
+| Soigner | Sorts et raccourcis | Vos sorts sur les clics et les touches, rangs et bijoux, suivi de vos clics, vos macros |
+| | Mes soins | Vos soins sur la durée, les coins de la case, vos sorts suivis, la recharge globale et le trait de canalisation, vos recharges et celles du groupe, vos totems |
+| | Vie et portée | Soins en route, boucliers, vie basse et bonne santé, joueurs loin ou hors de vue |
+| | Affaiblissements | Dissipation (couleur, image du type et son), icônes et leurs secondes, affaiblissements importants, joueur sous contrôle, auras privées des boss |
+| Voir | Disposition | Cadres affichés (tanks, cible, familiers, joueurs épinglés...), rangement, position |
+| | Apparence | Taille des cases, forme, couleurs, transparence, texte et nom, barre de mana |
+| | Joueurs | Rôle, marqueur, chef, gros défensifs, icône au centre, menace, mana des soigneurs, infobulle |
+| Groupe | Buffs et répartition | Vos buffs sur les cases, les buffs à poser, vos joueurs, la répartition du chef et l'entente entre paladins |
+| | Alertes | Annonces dans le chat, signaux de votre mana (règle des 5 secondes, liseré, son) |
+| Partager | Profils et partage | Profils, partage de configuration, synchronisation entre joueurs, remise à zéro |
+| | Général et aide | Langue, bouton de la mini-carte, thème de cette fenêtre, effets, aide, performances, lecture d'une case, commandes |
+| | Les amis de Lyorune | Lyorune en chiffres, canal des soigneurs, votre carnet, un mot de l'auteur et les remerciements |
 
 **Au milieu, le chapitre ouvert** : sous son nom, un onglet par partie (« Taille des cases », « Forme des cases »...) ; un clic sur un onglet montre ses réglages, et la page défile à la molette. Pendant la partie, chaque chapitre rouvre le dernier onglet utilisé ; la recherche, l'Accueil et les nouveautés ouvrent tout seuls le bon onglet. Les réglages se lisent sur une plaque calme, au milieu de l'habillage du thème.
 
@@ -48,13 +48,13 @@ Tapez `/lyorune` (ou cliquez sur le bouton de Lyorune au bord de la mini-carte).
 - **« Annuler mes changements »** : en bas à droite de la fenêtre, dès que vous avez changé quelque chose depuis son ouverture. Deux clics, et tout reprend la valeur qu'il avait quand vous avez ouvert la fenêtre : réglages, clics, listes (joueurs épinglés compris), macros de votre bibliothèque, textes d'annonce et placement des éléments. Vos profils enregistrés ne bougent pas. Ouvrir une autre fenêtre de Lyorune, lancer la visite ou l'assistant ne compte pas comme une fermeture ; fermer la fenêtre, si. En combat, vos clics reviennent dès la fin du combat.
 - **« Enregistrer mes réglages »** : en bas à gauche, sous les chapitres. Tapez un nom et appuyez sur Entrée (Échap annule) : vos réglages du moment deviennent un profil, que vous retrouverez dans Profils et partage (voir la partie 11).
 
-**Retrouver un réglage** : en haut à droite, tapez un mot dans « Rechercher un réglage... » (« mana », « tank », « thème »...). Lyorune cherche dans le nom des réglages, puis dans leurs explications. Majuscules et accents ne comptent pas : « echelle » trouve « Échelle générale ». Un clic sur un résultat ouvre le bon chapitre, déplie les réglages fins si besoin et fait clignoter le réglage. « Mode test » fait clignoter les boutons 5, 10, 25 et 40 sous la case témoin, sans quitter la page.
+**Retrouver un réglage** : en haut à droite, tapez un mot dans « Rechercher un réglage... » (« mana », « tank », « thème »...), ou appuyez sur Ctrl F, fenêtre ouverte, pour y écrire tout de suite. Lyorune cherche d'abord les chapitres (anciens noms compris : « Clics », « Indicateurs »...), puis le nom des réglages, puis leurs explications. Chaque résultat dit son chapitre et la valeur actuelle du réglage. À droite de la recherche, le nom de votre profil actif : un clic ouvre « Profils et partage » pour en changer. Majuscules et accents ne comptent pas : « echelle » trouve « Échelle générale ». Un clic sur un résultat ouvre le bon chapitre, déplie les réglages fins si besoin et fait clignoter le réglage. « Mode test » fait clignoter les boutons 5, 10, 25 et 40 sous la case témoin, sans quitter la page.
 
 **L'Accueil** montre :
 
 - **Profil actif** : le profil en cours et comment il a été choisi, avec le bouton « Changer de profil » ;
 - **Vos réglages changés** : tous vos réglages qui ne sont plus comme à l'installation. Un clic sur un nom vous y emmène ; un clic sur sa rune d'or le rétablit ;
-- **Découvrir** : « Lancer le tutoriel », « Assistant de départ » et « Nouveautés de Lyorune ». Les nouveautés se rouvrent aussi à tout moment par le bouton « Nouveautés » en haut de la fenêtre, à gauche de la recherche, par Maj + clic sur le bouton de la mini-carte ou par `/lyorune nouveautes` ; après une mise à jour, une ligne dans la discussion le rappelle quand vous les fermez. Dans les nouveautés, « Me montrer » au bout d'une ligne ouvre les options sur son réglage, mis en lumière. La visite ferme la fenêtre le temps de montrer les cases, présente ensuite la fenêtre zone par zone (barre latérale, page du chapitre, case témoin, recherche), puis vous rend la fenêtre sur le chapitre où vous étiez. Ses cartes se posent à côté de vos cadres, jamais dessus ; si vos cadres sont cachés (« En combat seulement », ou seul sans votre propre cadre), elle ouvre le faux groupe du mode test pour vous montrer les cases, puis le referme. Échap ou la croix arrêtent la visite à tout moment, et la fenêtre revient de la même façon. Une fenêtre ouverte à côté des options (Mes macros, Placement, Signaler un bug...) est fermée au départ de la visite ; en ouvrir une pendant la visite l'arrête, et les options restent sur la page où vous êtes. L'assistant ferme aussi la fenêtre le temps de ses trois questions et vous la rend sur l'Accueil.
+- **Découvrir** : « Lancer le tutoriel », « Assistant de départ » et « Nouveautés de Lyorune ». Les nouveautés se rouvrent aussi à tout moment par le bouton « Nouveautés » en haut de la fenêtre, à gauche de la recherche (un chiffre d'or y compte les versions sorties depuis votre dernière lecture), par Maj + clic sur le bouton de la mini-carte ou par `/lyorune nouveautes` ; après une mise à jour, une ligne dans la discussion le rappelle quand vous les fermez. Dans les nouveautés, « Me montrer » au bout d'une ligne ouvre les options sur son réglage, mis en lumière. La visite ferme la fenêtre le temps de montrer les cases, présente ensuite la fenêtre zone par zone (barre latérale, page du chapitre, case témoin, recherche), puis vous rend la fenêtre sur le chapitre où vous étiez. Ses cartes se posent à côté de vos cadres, jamais dessus ; si vos cadres sont cachés (« En combat seulement », ou seul sans votre propre cadre), elle ouvre le faux groupe du mode test pour vous montrer les cases, puis le referme. Échap ou la croix arrêtent la visite à tout moment, et la fenêtre revient de la même façon. Une fenêtre ouverte à côté des options (Mes macros, Placement, Signaler un bug...) est fermée au départ de la visite ; en ouvrir une pendant la visite l'arrête, et les options restent sur la page où vous êtes. L'assistant ferme aussi la fenêtre le temps de ses trois questions et vous la rend sur l'Accueil.
 
 Au bas du chapitre Général et aide, « Lire une case » rappelle ce que veulent dire les couleurs principales d'une case, et « Commandes » liste les commandes `/lyorune`.
 

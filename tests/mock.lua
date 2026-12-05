@@ -95,7 +95,19 @@ function Obj:List() return { "Flat", "Glossy" } end
 function Obj:Fetch() return "tex" end
 function Obj:StartMoving() end
 function Obj:StopMovingOrSizing() end
-function Obj:ClearFocus() end
+function Obj:ClearFocus()
+	if self._focus then self._focus = false self:Run("OnEditFocusLost") end
+end
+function Obj:SetFocus()
+	if not self._focus then self._focus = true self:Run("OnEditFocusGained") end
+end
+function Obj:HasFocus() return self._focus or false end
+-- Clavier d'un cadre : le jeu refuse SetPropagateKeyboardInput en combat
+function Obj:EnableKeyboard(on) self._keyboard = on and true or false end
+function Obj:SetPropagateKeyboardInput(on)
+	assert(not COMBAT, "SetPropagateKeyboardInput en combat")
+	self._propagate = on and true or false
+end
 -- Couleurs, police et animations : notées pour que les tests puissent les vérifier
 function Obj:GetObjectType() return self._kind end
 function Obj:SetVertexColor(r, g, b, a) self._color = { r, g, b, a } if a ~= nil then self._alpha = a end end -- comme le jeu : l'opacité de la couleur remplace celle de la texture

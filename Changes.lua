@@ -1659,6 +1659,22 @@ function Z.ChangeShow(version, section, index)
 	if key and Z.TabOfSetting and Z.TabOfSetting(key) then return key end
 end
 
+-- Nombre de versions sorties depuis la dernière lecture de la fenêtre des nouveautés (chiffre d'or du bouton
+-- Nouveautés, en haut des options)
+-- Une version sortie après la dernière lecture (seen : son numéro, nil avant toute lecture)
+local function Fresh(entry, seen)
+	return seen and Z.VersionNumber(entry.version) > seen
+end
+
+function Z:NewsUnread()
+	local seen = Z.db.newsSeen and Z.VersionNumber(Z.db.newsSeen)
+	local count = 0
+	for _, entry in ipairs(Z.changes) do
+		if Fresh(entry, seen) then count = count + 1 end
+	end
+	return count
+end
+
 function Z:NewsText()
 	local L = Z.L
 	local lines = {}
@@ -1669,7 +1685,7 @@ function Z:NewsText()
 	local fresh = "  " .. NEW_RUNE .. " |cffffd24d" .. L["Nouveau pour vous"] .. "|r"
 	for _, entry in ipairs(Z.changes) do
 		lines[#lines + 1] = "|cff" .. accent .. "Lyorune " .. entry.version .. "|r  |cff" .. dim .. entry.date .. "|r"
-			.. ((seen and Z.VersionNumber(entry.version) > seen) and fresh or "")
+			.. (Fresh(entry, seen) and fresh or "")
 		for _, section in ipairs(Z.changeSections) do
 			local notes = entry[section[1]]
 			if notes and #notes > 0 then
@@ -1734,6 +1750,8 @@ function Z:ShowNews()
 				Z:Print(Z.L["Pour relire les nouveautés : bouton Nouveautés en haut des options, Maj + clic sur le bouton de la mini-carte, ou /lyorune nouveautes."])
 			end
 			Z.db.newsSeen = Z.version
+			local options = Z:OptionsWindow()
+			if options and options.UpdateNews then options.UpdateNews() end -- le chiffre des Nouveautés s'en va
 		end)
 	end
 	-- Relu à chaque appel (couleurs du thème en cours), depuis le haut ; ouverte, elle passe devant

@@ -1266,7 +1266,7 @@ end
 -- Barre latérale (élément avec .bg, le fond peint) : un thème peut la faire descendre vers une couleur plus profonde
 -- (sideFade) ou faire briller son bord droit (sideGlint), par des calques à part posés sur le fond, qui garde sa
 -- couleur. Chacun est créé au premier thème qui en a un ; rien en contraste élevé.
-local GLINT = 28 -- largeur du reflet du bord droit (il s'arrête sous les pastilles, avant les noms des chapitres)
+local GLINT = 28 -- largeur du reflet du bord droit (il s'arrête sous les chiffres, avant les noms des chapitres)
 local function Overlay(f, key, color, place)
 	local t = f[key]
 	if color and not t then
@@ -1847,8 +1847,8 @@ function UI.Scroll(parent)
 	return s
 end
 
--- Bouton de chapitre de la barre latérale : rune, nom, pastille du nombre de réglages changés.
--- b:SetActive(vrai) pour le chapitre ouvert, b:SetCount(n) pour la pastille (cachée à zéro).
+-- Bouton de chapitre de la barre latérale : rune, nom, chiffre d'or du nombre de réglages changés.
+-- b:SetActive(vrai) pour le chapitre ouvert, b:SetCount(n) pour ce chiffre (caché à zéro).
 function UI.SideButton(parent, rune, name, onClick)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(192, 38)
@@ -1878,13 +1878,12 @@ function UI.SideButton(parent, rune, name, onClick)
 	b.label:SetJustifyH("LEFT")
 	b.label:SetWordWrap(false)
 	b.label:SetText(name)
+	-- Réglages changés : un simple chiffre d'or, sans pastille (règle 4 de la refonte des options)
 	b.badge = CreateFrame("Frame", nil, b)
 	b.badge:SetSize(18, 18)
 	b.badge:SetPoint("RIGHT", -8, 0)
-	b.badge.bg = UI.Paint(UI.RoundTex(b.badge, "ARTWORK"), "gold")
-	b.badge.bg:SetAllPoints()
-	b.badge.text = UI.Label(b.badge, 11, nil, "bg")
-	b.badge.text:SetPoint("CENTER")
+	b.badge.text = UI.Label(b.badge, 11, nil, "gold")
+	b.badge.text:SetPoint("RIGHT")
 	b.SetActive = function(self, active)
 		self.active = active and true or false
 		UI.styles.side(self, UI.Kit())
@@ -1893,7 +1892,7 @@ function UI.SideButton(parent, rune, name, onClick)
 		self.count = count or 0
 		self.badge:SetShown(self.count > 0)
 		self.badge.text:SetText(self.count > 99 and "99+" or tostring(self.count))
-		self.badge:SetWidth(math.max(18, math.ceil(self.badge.text:GetStringWidth()) + 10))
+		self.badge:SetWidth(math.max(18, math.ceil(self.badge.text:GetStringWidth())))
 		-- Ce sont les choix du joueur, pas des changements de Lyorune : le texte le dit (retour d'essai)
 		self.tip = self.count == 1 and L["1 réglage différent de l'installation, choisi par vous. Une rune d'or le marque dans le chapitre."]
 			or self.count > 1 and L["%d réglages différents de l'installation, choisis par vous. Une rune d'or les marque dans le chapitre."]:format(self.count)
