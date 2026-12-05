@@ -17086,6 +17086,53 @@ step("refonte des options, lot 8 : Noel, foret enneigee, metal du jeu, guirlande
   assert(ok, err)
 end)
 
+step("refonte des options, lot 9 : vitre de nuit des petites fenetres sur la foret de Noel", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast, texture = rawget(_G, "C_Texture") }
+  local ok, err = pcall(function()
+    local atlases = {
+      ["shop-bg-environment-snow"] = { width = 1612, height = 914, file = 5150, leftTexCoord = 0, rightTexCoord = 0.8, topTexCoord = 0.1, bottomTexCoord = 0.6 },
+    }
+    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return atlases[name] end })
+    Z.db.highContrast, Z.db.windowTheme = false, "MODERN" Z:Refresh()
+    local small = UI.Window(nil, "Essai", 372, 200)
+    assert(not small.glass, "Moderne : aucune vitre construite")
+    Z.db.windowTheme = "WINTER" Z:Refresh()
+    assert(not small.glass, "fenetre fermee : vitre pas encore construite")
+    small:Show()
+    local glass = small.glass
+    assert(glass and glass:IsShown() and glass.lipBottom:IsShown() and glass._color[4] == 0.85, "Noel : vitre de nuit")
+    assert(glass._points.TOPLEFT[3] == -36 and glass._points.TOPLEFT[2] == 7 and glass._points.BOTTOMRIGHT[3] == 7, "vitre sous la guirlande, entre les bords")
+    assert(glass._layer == "BORDER" and small.scene._layer == "BACKGROUND", "vitre sur la foret")
+    -- Les fenêtres à plaque de lecture n'en prennent pas une seconde
+    Z:ToggleOptions("Apparence")
+    local w = Z:OptionsWindow()
+    assert(not w.glass and w.plate:IsShown(), "options : leur plaque seule, aucune vitre construite")
+    Z:ShowNews()
+    assert(not LyoruneNews.glass and LyoruneNews.plate:IsShown(), "nouveautes : leur plaque seule, aucune vitre construite")
+    LyoruneNews:Hide() w:Hide()
+    local later = UI.Window(nil, "Plaque ensuite", 300, 200)
+    later:Show()
+    assert(later.glass:IsShown(), "vitre au premier affichage")
+    UI.ReadingPlate(later)
+    assert(not later.glass:IsShown() and not later.glass.lipRight:IsShown(), "plaque posee ensuite : vitre cachee")
+    UI.ApplySkin()
+    assert(not later.glass:IsShown(), "et elle le reste")
+    -- Autres thèmes, contraste élevé, forêt absente : pas de vitre
+    Z.db.windowTheme = "CLASSIC" Z:Refresh()
+    assert(not glass:IsShown() and not glass.shadowTop:IsShown(), "Classique : pas de vitre")
+    Z.db.windowTheme, Z.db.highContrast = "WINTER", true Z:Refresh()
+    assert(not glass:IsShown(), "contraste eleve : pas de vitre")
+    Z.db.highContrast = false rawset(_G, "C_Texture", nil) Z:Refresh() UI.ApplySkin()
+    assert(not glass:IsShown() and UI.bgAlpha > 0.9, "foret absente : voile presque opaque, pas de vitre")
+    small:Hide() later:Hide()
+  end)
+  rawset(_G, "C_Texture", saved.texture)
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
