@@ -3312,8 +3312,12 @@ end
 -- « Rétablir cette page » et les onglets de ses parties ; dessous, la partie ouverte, qui défile. Le chapitre
 -- s'ouvre sur sa première partie ; l'onglet choisi reste ouvert pendant la partie de jeu.
 -- Bas d'une page de chapitre : au-dessus du pied, et de l'ornement du bas de la page de parchemin s'il y en a une
+-- Haut du pied : relevé au-dessus du bord du bas d'un cadre épais (MMORPG)
+local function Foot()
+	return FOOT + UI.FootLift()
+end
 local function PlaceScroll(scroll)
-	scroll:SetPoint("BOTTOMRIGHT", -WITNESS - 8, FOOT + UI.PageMargin("bottom"))
+	scroll:SetPoint("BOTTOMRIGHT", -WITNESS - 8, Foot() + UI.PageMargin("bottom"))
 end
 
 local function BuildChapter(index)
@@ -3611,7 +3615,6 @@ end
 local function BuildWitness()
 	local col = UI.InkZone(CreateFrame("Frame", nil, window)) -- à l'encre sur la page droite du MMORPG
 	col:SetPoint("TOPRIGHT", -10, -HEAD)
-	col:SetPoint("BOTTOMRIGHT", -10, FOOT)
 	col:SetWidth(WITNESS - 10)
 	col.bg = UI.Paint(UI.Tex(col, "BACKGROUND"), "side", "sideAlpha")
 	col.bg:SetAllPoints()
@@ -3645,7 +3648,6 @@ local function BuildWitness()
 	stage.cell:SetPoint("CENTER")
 	stage.burst = UI.HealBurst(stage) -- éclat de soin quand un réglage change
 	stage.emblem = UI.ClassEmblem(stage) -- thèmes de classe : emblème au coin haut droit, à cheval sur le cadre
-	stage.emblem:SetPoint("CENTER", stage, "TOPRIGHT", -1, 1)
 	col.stage = stage
 	col.legend = UI.Label(col, 11, nil, "dim")
 	col.legend:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 0, -6)
@@ -3962,11 +3964,10 @@ local function SaveBox(save)
 end
 
 local function BuildFoot()
-	-- À gauche, sous la barre latérale ; en retrait des cadres épais (Classique, MMORPG)
+	-- À gauche, sous la barre latérale ; en retrait des cadres épais (Classique, MMORPG) ; placés par PlacePages
 	local save = UI.Button(window, L["Enregistrer mes réglages"], SIDE - 16, 22, function()
 		if window.saveBox:IsShown() then window.saveBox:Hide() else window.saveBox:Show() end
 	end)
-	save:SetPoint("BOTTOMLEFT", 16, 7)
 	save.label:SetJustifyH("CENTER")
 	save.tip = L["Tout s'enregistre déjà tout seul. Ce bouton garde en plus vos réglages du moment sous un nom, comme profil : vous y reviendrez par Profils et partage. Vos clics et vos listes restent les mêmes dans tous les profils."]
 	window.save, window.saveBox = save, SaveBox(save)
@@ -3974,7 +3975,6 @@ local function BuildFoot()
 	-- À droite, sous la case témoin : montré seulement si un réglage a changé depuis l'ouverture
 	local undo = ArmedButton(window, "Annuler mes changements", "Cliquez encore pour confirmer", 214, UndoChanges)
 	undo:SetHeight(22)
-	undo:SetPoint("BOTTOMRIGHT", -16, 7)
 	undo.tip = L["Tout ce que vous avez changé depuis l'ouverture de cette fenêtre reprend sa valeur d'avant : réglages, clics, listes et macros. Vos profils enregistrés ne changent pas."]
 	undo:Hide()
 	window.undo = undo
@@ -4015,10 +4015,9 @@ end
 -- change (UI.Fit) ; screen : hauteur de l'écran dans l'échelle de la fenêtre. Le nom d'une famille prend
 -- FAMILY_H au-dessus de son premier chapitre.
 local FAMILY_H = 20
-local function Stretch(screen)
-	local height = Z.OptionsHeight(screen)
-	window:SetHeight(height)
-	local step = math.min(36, math.floor((height - HEAD - FOOT - 16 - #window.families * FAMILY_H) / #chapters))
+local function PlaceSide(height)
+	local foot = Foot()
+	local step = math.min(36, math.floor((height - HEAD - foot - 16 - #window.families * FAMILY_H) / #chapters))
 	local y = -4
 	for _, chapter in ipairs(chapters) do
 		local family = chapter.familyLabel
@@ -4030,14 +4029,28 @@ local function Stretch(screen)
 		chapter.button:SetPoint("TOPLEFT", 5, y)
 		y = y - step
 	end
-	UI.FigureRoom(window.side.figure, height - HEAD - FOOT + y) -- place sous le dernier chapitre
+	UI.FigureRoom(window.side.figure, height - HEAD - foot + y) -- place sous le dernier chapitre
+end
+local function Stretch(screen)
+	local height = Z.OptionsHeight(screen)
+	window:SetHeight(height)
+	PlaceSide(height)
 end
 
 -- Place des ornements des pages de parchemin (MMORPG, lot 6b) : rien ne s'écrit dessus. La colonne de la case
 -- témoin descend sous celui du haut de la page droite ; chaque page de chapitre s'arrête au-dessus de celui du bas
--- de la page gauche. Refait à chaque thème (sans pages : la place de toujours).
+-- de la page gauche. Le pied monte au-dessus du bord du bas d'un cadre épais (retour d'essai du 05/12 : en MMORPG,
+-- le métal couvrait les runes et touchait les boutons). Refait à chaque thème (sans pages : la place de toujours).
 local function PlacePages()
-	local col, top = window.witness, UI.PageMargin("top")
+	local col, top, foot = window.witness, UI.PageMargin("top"), Foot()
+	window.side:SetPoint("BOTTOMLEFT", 10, foot)
+	col:SetPoint("BOTTOMRIGHT", -10, foot)
+	window.plate:SetPoint("BOTTOMRIGHT", -WITNESS - 2, foot + 4)
+	window.foot:SetPoint("BOTTOMLEFT", 10, foot)
+	window.foot:SetPoint("BOTTOMRIGHT", -10, foot)
+	window.save:SetPoint("BOTTOMLEFT", 16, foot - FOOT + 7)
+	window.undo:SetPoint("BOTTOMRIGHT", -16, foot - FOOT + 7)
+	PlaceSide(window:GetHeight()) -- boutons des chapitres dans la hauteur qui reste
 	col.title:SetPoint("TOPLEFT", 15, -12 - top)
 	col.intro:SetPoint("TOPLEFT", 15, -32 - top)
 	col.stage:SetPoint("TOPLEFT", 15, -52 - top)
@@ -4074,7 +4087,6 @@ local function Build()
 	-- Plaque de lecture sous la page du chapitre : la matière du thème l'entoure, on lit sur un fond calme
 	window.plate = UI.ReadingPlate(window)
 	window.plate:SetPoint("TOPLEFT", SIDE + 10, -HEAD - 2)
-	window.plate:SetPoint("BOTTOMRIGHT", -WITNESS - 2, FOOT + 4)
 	-- MMORPG : la page gauche du livre de sorts du jeu par-dessus (cachée dans les autres thèmes)
 	window.pageArt = UI.PageArt(window, "left")
 	window.pageArt:SetAllPoints(window.plate)
@@ -4119,11 +4131,9 @@ local function Build()
 		if Z.QueueBuffPanel then Z:QueueBuffPanel() end -- l'exemple des buffs manquants s'en va
 	end)
 
-	-- Bas de la fenêtre : un trait sur toute la largeur, puis l'inscription runique au milieu (Runes.lua)
+	-- Bas de la fenêtre : un trait sur toute la largeur, puis l'inscription runique au milieu (Runes.lua), placés par PlacePages
 	window.foot = UI.Paint(UI.Tex(window, "ARTWORK"), "line")
 	window.foot:SetHeight(1)
-	window.foot:SetPoint("BOTTOMLEFT", 10, FOOT)
-	window.foot:SetPoint("BOTTOMRIGHT", -10, FOOT)
 	BuildFoot() -- Enregistrer mes réglages, Annuler mes changements
 
 	BuildSearch()

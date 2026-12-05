@@ -16726,7 +16726,7 @@ step("refonte des options, lot 6b : MMORPG, cadre a diamants du jeu, pages du li
     -- Rien sur les ornements : la colonne descend, la page s'arrête plus haut
     assert(col.title._points.TOPLEFT[3] == -12 - page.top and col.stage._points.TOPLEFT[3] == -52 - page.top, "colonne sous l'ornement du haut")
     local bottom = look.scroll._points.BOTTOMRIGHT[3]
-    assert(UI.PageMargin("bottom") == page.bottom and bottom == 34 + page.bottom, "page au-dessus de l'ornement du bas")
+    assert(UI.PageMargin("bottom") == page.bottom and bottom == 34 + UI.FootLift() + page.bottom, "page au-dessus de l'ornement du bas et du pied")
     -- Encre : titre et rune du chapitre, phrase, titres de la colonne ; ombre claire sous l'encre
     assert(Same(look.title._color, ink.accent) and Same(look.intro._color, ink.dim) and Same(look.rune._color, ink.gold), "en-tete de page a l'encre")
     assert(look.title._shadowColor[1] == 1 and look.title._shadowColor[4] < 0.5, "ombre claire sous l'encre")
@@ -17113,6 +17113,57 @@ step("refonte des options, lot 9 : vitre de nuit des petites fenetres sur la for
   end)
   rawset(_G, "C_Texture", saved.texture)
   Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  Z:Refresh()
+  assert(ok, err)
+end)
+step("refonte des options, lot 9b : pied releve au-dessus du metal a diamants, fond du MMORPG opaque, blason dans la case temoin", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast, runes = Z.db.showRunes, texture = rawget(_G, "C_Texture") }
+  local ok, err = pcall(function()
+    Z.db.highContrast, Z.db.showRunes, Z.db.windowTheme = false, true, "MODERN" Z:Refresh()
+    Z:ToggleOptions("Apparence")
+    local w = Z:OptionsWindow()
+    Z:RefreshRunes(w)
+    local strip, col = Z:RuneStrip(), w.witness
+    -- Pied à sa place de toujours hors MMORPG
+    local function Foot(lift)
+      local y = 34 + lift
+      assert(UI.FootLift() == lift, "relevement du pied")
+      assert(w.foot._points.BOTTOMLEFT[3] == y and w.foot._points.BOTTOMRIGHT[3] == y, "trait du pied")
+      assert(w.side._points.BOTTOMLEFT[3] == y and col._points.BOTTOMRIGHT[3] == y and w.plate._points.BOTTOMRIGHT[3] == y + 4, "barre laterale, colonne et plaque au-dessus du pied")
+      assert(w.save._points.BOTTOMLEFT[3] == 7 + lift and w.undo._points.BOTTOMRIGHT[3] == 7 + lift, "boutons du pied")
+      assert(strip._points.BOTTOM[3] == 9 + lift, "runes du pied")
+    end
+    Foot(0)
+    -- MMORPG : le bord du bas du métal à diamants est peint jusqu'à 24 pixels ; tout le pied passe au-dessus
+    Z.db.windowTheme = "MMO" Z:Refresh()
+    Foot(22)
+    assert(w.save._points.BOTTOMLEFT[3] > 24 and strip._points.BOTTOM[3] > 24, "pied hors du metal")
+    assert(UI.bgAlpha == 1, "MMORPG : fond opaque, le monde ne se voit plus au travers")
+    -- Nouveautés : même pied relevé (barre latérale, plaque, phrase et bouton du bas)
+    Z:ShowNews()
+    local news = LyoruneNews
+    assert(news.plate._points.BOTTOMRIGHT[3] == 56 and news.foot._points.BOTTOMLEFT[3] == 34 and news.all._points.BOTTOMRIGHT[3] == 29, "Nouveautes : pied hors du metal")
+    -- Contraste élevé sur le MMORPG : plus de métal, la place de toujours
+    Z.db.highContrast = true Z:Refresh()
+    Foot(0)
+    assert(news.all._points.BOTTOMRIGHT[3] == 7, "Nouveautes : place de toujours en contraste eleve")
+    news:Hide()
+    Z.db.highContrast = false Z:Refresh()
+    -- Retour au Classique : la place de toujours
+    Z.db.windowTheme = "CLASSIC" Z:Refresh()
+    Foot(0)
+    -- Blason d'or : à cheval sur le haut de la case, son dessin (34) dans la largeur de la case
+    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return (name:find("^talents%-animations%-class%-") and { width = 120, height = 120, file = 7, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }) or MOCK_ATLASES[name] end })
+    Z.db.windowTheme = "DRUID" Z:Refresh() UI.ApplySkin()
+    local emblem = col.stage.emblem
+    local p = emblem._points.CENTER
+    assert(emblem.sigil:IsShown() and p[2] == col.stage and p[3] == "TOPRIGHT", "blason au coin de la case")
+    assert(p[4] + 17 <= 0 and p[5] > 0, "dessin du blason dans la largeur de la case, a cheval sur son haut")
+    Z.db.windowTheme = "MODERN" Z:Refresh()
+  end)
+  rawset(_G, "C_Texture", saved.texture)
+  Z.db.windowTheme, Z.db.highContrast, Z.db.showRunes = saved.theme, saved.contrast, saved.runes
   Z:Refresh()
   assert(ok, err)
 end)
