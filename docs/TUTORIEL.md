@@ -35,9 +35,9 @@ Tapez `/lyorune` (ou cliquez sur le bouton de Lyorune au bord de la mini-carte).
 
 **Régler** :
 
-- **Interrupteur** : un clic l'allume ou le coupe (dans le thème Classique, il a l'allure d'une case à cocher du jeu).
-- **Choix côte à côte** : cliquez sur celui que vous voulez. Une liste de choix plus longue passe au suivant à chaque clic (clic droit : au précédent).
-- **Nombre** : boutons « - » et « + », ou cliquez sur la valeur : tapez le nombre et appuyez sur Entrée, ou ajustez-le à la molette. Maj + molette change la valeur sans clic ; sinon la molette fait défiler la page, sans changer un réglage au passage.
+- **Case à cocher** : à droite du nom du réglage, un clic l'allume (une rune s'y grave) ou le coupe (dans le thème Classique, c'est la case à cocher du jeu).
+- **Choix côte à côte** : cliquez sur celui que vous voulez ; le choix retenu prend l'or du logo (ou l'habillage du thème). Une liste de choix plus longue passe au suivant à chaque clic (clic droit : au précédent).
+- **Nombre** : un curseur à pas. Les flèches de part et d'autre du rail baissent ou montent d'un cran ; un clic sur le rail y porte la valeur, et vous pouvez la faire glisser. La partie remplie du rail montre où vous en êtes, le petit trait d'or marque la valeur d'installation. Vous pouvez aussi cliquer sur la valeur : tapez le nombre et appuyez sur Entrée, ou ajustez-le à la molette. Maj + molette change la valeur sans clic ; sinon la molette fait défiler la page, sans changer un réglage au passage.
 - **Réglages fins (n)** : au bas de chaque partie, les réglages moins courants sont repliés. Un clic les déplie ; Lyorune retient ce que vous avez déplié.
 - **Réglage grisé** : il dépend d'un autre réglage qui est coupé (par exemple la hauteur de la barre de mana quand la barre de mana est coupée). Il reste réglable et compte dès que l'autre est rallumé.
 

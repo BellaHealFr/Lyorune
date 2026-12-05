@@ -265,7 +265,7 @@ local steps = {
 	-- zone ; la carte se pose à côté de la fenêtre entière, jamais sur la zone présentée
 	{
 		title = "La fenêtre d'options",
-		text = "Tout se règle ici et s'enregistre tout seul. Rien n'est obligatoire : chaque élément a son interrupteur.\n\n"
+		text = "Tout se règle ici et s'enregistre tout seul. Rien n'est obligatoire : chaque élément a sa case à cocher.\n\n"
 			.. "À gauche, un |cff33dd88chapitre|r par sujet ; sa pastille d'or compte vos réglages changés. "
 			.. "Dessous, « Enregistrer mes réglages » les garde sous un nom.\n\n"
 			.. "Son habillage se choisit dans Général et aide : Moderne, Classique, MMORPG, Noël ou celui de votre classe.",
@@ -274,7 +274,7 @@ local steps = {
 	},
 	{
 		title = "Une page par chapitre",
-		text = "Chaque partie du chapitre a son |cff33dd88onglet|r, sous son nom ; la page défile à la molette. « Réglages fins » déplie les réglages plus rares.\n\n"
+		text = "Chaque partie du chapitre a son |cff33dd88onglet|r, sous son nom ; la page défile à la molette. « Réglages fins » déplie les réglages plus rares. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation.\n\n"
 			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » à côté du nom du chapitre, "
 			.. "ou « Annuler mes changements » au bas de la fenêtre.",
 		window = "Disposition",

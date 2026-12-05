@@ -113,8 +113,9 @@ local GAME = {
 }
 UI.GAME = GAME
 UI.skins = {
-	MODERN = { -- net, gris ardoise, bleu givre et or du logo ; angles arrondis, éléments plats
-		accent = { 0.45, 0.78, 1.00 }, gold = { 0.93, 0.75, 0.35 },
+	MODERN = { -- net, gris ardoise ; l'or du logo pour les choix, le givre aux runes seulement (refonte des options,
+		-- lot 2 : plus de bleu vif sur l'ardoise) ; angles arrondis, éléments plats
+		accent = { 0.93, 0.75, 0.35 }, gold = { 0.93, 0.75, 0.35 },
 		bg = { 0.09, 0.10, 0.12 }, side = { 0.12, 0.13, 0.16 }, panel = { 0.17, 0.18, 0.22 },
 		line = { 0.26, 0.29, 0.36 }, edge = { 0.30, 0.34, 0.42 },
 		text = { 0.88, 0.90, 0.93 }, dim = { 0.66, 0.70, 0.76 }, btext = { 0.88, 0.90, 0.93 },
@@ -1104,38 +1105,34 @@ function UI.ReadingPlate(owner)
 	return plate
 end
 
--- Case à cocher. Moderne : carré plat et marque pleine. Classique : case et coche du jeu.
--- MMORPG : creux cerclé d'or (image), la marque est une rune.
+-- Case à cocher. Moderne et contraste élevé : carré plat, la coche est une rune. Classique : case et coche du jeu.
+-- MMORPG et thèmes habillés : creux cerclé d'or (image), la coche est une rune.
 function UI.styles.check(c, kit)
+	local tex = Images(kit)
 	c.box:ClearAllPoints()
 	c.mark:ClearAllPoints()
-	if kit == "CLASSIC" or kit == "MMO" then
-		local classic, tex = kit == "CLASSIC", Images(kit)
+	c.box:SetTexCoord(0, 1, 0, 1)
+	if tex.box then
+		local size = kit == "CLASSIC" and 22 or 18
 		c.box:SetTexture(tex.box)
-		c.box:SetTexCoord(0, 1, 0, 1)
 		c.box:SetVertexColor(1, 1, 1, 1)
-		c.box:SetSize(classic and 22 or 18, classic and 22 or 18)
-		c.box:SetPoint("LEFT", classic and -3 or -1, 0)
+		c.box:SetSize(size, size)
+		c.box:SetPoint("LEFT", kit == "CLASSIC" and -3 or -1, 0)
 		c.border:Hide()
-		if tex.check then
-			c.mark:SetTexture(tex.check)
-			c.mark:SetTexCoord(0, 1, 0, 1)
-			c.mark:SetVertexColor(1, 1, 1, 1)
-			c.mark:SetAllPoints(c.box)
-		else
-			UI.CutRune(c.mark, 20, 12)
-			c.mark:SetPoint("CENTER", c.box)
-		end
 	else
 		c.box:SetTexture(WHITE)
-		c.box:SetTexCoord(0, 1, 0, 1)
 		c.box:SetSize(16, 16)
 		c.box:SetPoint("LEFT")
 		c.border:Show()
-		c.mark:SetTexture(WHITE)
+	end
+	if tex.check then
+		c.mark:SetTexture(tex.check)
 		c.mark:SetTexCoord(0, 1, 0, 1)
-		c.mark:SetPoint("TOPLEFT", c.box, 3, -3)
-		c.mark:SetPoint("BOTTOMRIGHT", c.box, -3, 3)
+		c.mark:SetVertexColor(1, 1, 1, 1)
+		c.mark:SetAllPoints(c.box)
+	else
+		UI.CutRune(c.mark, 20, 12) -- sa couleur d'accent revient au repeint du thème (UI.ApplySkin, avant les styles)
+		c.mark:SetPoint("CENTER", c.box)
 	end
 	c.label:ClearAllPoints()
 	c.label:SetPoint("LEFT", c.box, "LEFT", 24, 0)
@@ -1187,71 +1184,20 @@ function UI.styles.divider(f, kit)
 	f.right:SetShown(rune)
 end
 
--- Interrupteur. Moderne : pastille qui glisse dans un rail arrondi. Contraste élevé : même chose, rail carré.
--- Classique : case et coche du jeu. MMORPG : creux cerclé d'or et rune. Toujours à droite de son libellé.
-local SWITCH_W, SWITCH_H, KNOB = 34, 18, 12
-
-local function KnobX(on)
-	return on and (SWITCH_W - KNOB - 3) or 3
-end
-
-local function PlaceKnob(c)
-	c.knob:ClearAllPoints()
-	c.knob:SetPoint("LEFT", c.box, "LEFT", KnobX(c.on), 0)
-end
-
--- Allure de l'interrupteur selon son état ; animate : la pastille glisse (0,15 s, jamais en animations réduites)
-local function SwitchLook(c, animate)
-	local on = c.on
-	if c.textured then
-		c.mark:SetShown(on)
-		return
-	end
-	c.mark:Hide()
-	UI.Paint(c.knob, on and "accent" or "dim")
-	UI.Paint(c.track, on and "accent" or "panel", on and 0.3 or 1)
-	UI.Paint(c.box, on and "accent" or "panel", on and 0.3 or 1)
-	UI.Paint(c.border, on and "accent" or "line")
-	c.slide:Stop()
-	if animate and not UI.Calm() then
-		local from = KnobX(not on)
-		c.knob:ClearAllPoints()
-		c.knob:SetPoint("LEFT", c.box, "LEFT", from, 0)
-		c.move:SetOffset(KnobX(on) - from, 0)
-		c.slide:Play() -- à la fin, la pastille est posée à sa place (PlaceKnob)
-	else
-		PlaceKnob(c)
-	end
-end
-UI.SwitchLook = SwitchLook
-
+-- Réglage qui s'allume ou s'éteint dans la page d'options : la case à coche runique du thème, à droite de son
+-- libellé (nom à gauche, commande à droite). Jamais d'interrupteur de téléphone (règle 5 de la refonte).
 function UI.styles.switch(c, kit)
-	c.textured = kit == "CLASSIC" or kit == "MMO"
-	if c.textured then
-		UI.styles.check(c, kit) -- la case du thème, puis replacée à droite
-		c.box:ClearAllPoints()
-		c.box:SetPoint("RIGHT", kit == "CLASSIC" and 3 or 1, 0)
-	else
-		c.box:SetTexture(WHITE)
-		c.box:SetTexCoord(0, 1, 0, 1)
-		c.box:SetSize(SWITCH_W, SWITCH_H)
-		c.box:ClearAllPoints()
-		c.box:SetPoint("RIGHT")
-		c.border:Show()
-		c.border:SetRounded(kit == "MODERN")
-	end
-	c.box:SetShown(kit ~= "MODERN") -- rail carré du contraste élevé, ou case des thèmes texturés
-	c.track:SetShown(kit == "MODERN")
-	c.knob:SetShown(not c.textured)
+	UI.styles.check(c, kit)
+	c.box:ClearAllPoints()
+	c.box:SetPoint("RIGHT", kit == "CLASSIC" and 3 or 0, 0)
 	c.label:ClearAllPoints()
 	c.label:SetPoint("LEFT")
 	c.label:SetPoint("RIGHT", c.box, "LEFT", -10, 0)
 	c.label:SetJustifyH("LEFT")
-	SwitchLook(c)
 end
 
--- Un choix d'une rangée de choix côte à côte. Choisi : pastille d'accent (Moderne), fond d'accent (contraste
--- élevé), bouton du jeu (Classique) ou plaque dorée (MMORPG). Les autres restent transparents.
+-- Un choix d'une rangée de choix côte à côte. Choisi : fond d'accent rectangulaire (Moderne, l'or du logo, et
+-- contraste élevé), bouton du jeu (Classique) ou plaque dorée (MMORPG). Les autres restent transparents.
 function UI.styles.segment(b, kit)
 	UI.styles.button(b, kit)
 	local textured = b.restKey ~= nil
@@ -1262,18 +1208,9 @@ function UI.styles.segment(b, kit)
 	end
 	b.gameLook = b.selected and kit == "CLASSIC"
 	if b.gameLight then b.gameLight:SetShown(b.gameLook) end
-	b.bg:SetShown(b.selected and not textured and kit ~= "MODERN")
-	b.pill:SetShown(b.selected and kit == "MODERN")
+	b.bg:SetShown(b.selected and not textured)
 	b.border:Hide()
 	UI.Paint(b.label, b.selected and (textured and "btext" or "bg") or "dim")
-end
-
--- Cadre de la rangée de choix : arrondi en Moderne, droit ailleurs
-function UI.styles.segmented(s, kit)
-	local rounded = kit == "MODERN"
-	s.strip.round:SetShown(rounded)
-	s.strip.bg:SetShown(not rounded)
-	s.strip.border:SetRounded(rounded)
 end
 
 -- Marque du chapitre ouvert (champ sideMark du thème) : trait plein contre le bord gauche, et lueur de la couleur
@@ -1397,8 +1334,9 @@ local function Changed(widget)
 	if widget.changed then widget.changed:Update() end
 end
 
--- Case à cocher ou interrupteur : même fonctionnement, seule l'allure change (style « check » ou « switch »).
--- get() donne l'état, set(valeur) l'enregistre.
+-- Case à cocher, libellé à droite (« check ») ou à gauche (« switch », lignes de la page d'options) : même
+-- fonctionnement, seule la place change. get() donne l'état, set(valeur) l'enregistre. Cochée d'un clic, la rune
+-- apparaît en fondu court (0,15 s, rien en animations réduites).
 local function Toggle(parent, label, get, set, kind)
 	local c = CreateFrame("Button", nil, parent)
 	c:SetSize(250, kind == "switch" and 26 or 20)
@@ -1407,22 +1345,15 @@ local function Toggle(parent, label, get, set, kind)
 	c.border:ClearAllPoints()
 	c.border:SetAllPoints(c.box)
 	c.mark = UI.Paint(UI.Tex(c, "ARTWORK"), "accent")
+	c.markIn = c.mark:CreateAnimationGroup()
+	AlphaAnim(c.markIn, 0, 1, 0.15)
 	c.label = UI.Label(c, 12)
 	c.label:SetText(label)
-	if kind == "switch" then
-		c.track = UI.Paint(UI.RoundTex(c, "BACKGROUND"), "panel")
-		c.track:SetAllPoints(c.box)
-		c.knob = UI.Paint(UI.RoundTex(c, "ARTWORK"), "dim") -- 12 pixels aux coins de 6 : un rond
-		c.knob:SetSize(KNOB, KNOB)
-		c.slide = c.knob:CreateAnimationGroup()
-		c.move = c.slide:CreateAnimation("Translation")
-		c.move:SetDuration(0.15)
-		c.move:SetSmoothing("OUT")
-		c.slide:SetScript("OnFinished", function() PlaceKnob(c) end)
-	end
 	c.Update = function(self, animate)
 		self.on = get() and true or false
-		if kind == "switch" then SwitchLook(self, animate) else self.mark:SetShown(self.on) end
+		self.mark:SetShown(self.on)
+		self.markIn:Stop()
+		if animate and self.on and not UI.Calm() then self.markIn:Play() end
 		Changed(self)
 	end
 	c:SetScript("OnClick", function(self)
@@ -1442,7 +1373,7 @@ function UI.Check(parent, label, get, set)
 	return Toggle(parent, label, get, set, "check")
 end
 
--- Interrupteur : un réglage qui s'allume ou s'éteint, libellé à gauche, interrupteur à droite
+-- Réglage qui s'allume ou s'éteint : libellé à gauche, case à droite (le nom est resté, l'allure a changé)
 function UI.Switch(parent, label, get, set)
 	return Toggle(parent, label, get, set, "switch")
 end
@@ -1460,10 +1391,24 @@ local function PassWheel(frame, delta)
 	end
 end
 
--- Valeur numérique : boutons - et +, molette sur la valeur, ou saisie directe (clic sur la valeur, Entrée).
--- La molette change le nombre seulement quand sa valeur est active (après un clic dessus) ou avec Maj : sinon elle
--- fait défiler la page, sans changer un réglage au passage.
--- Un nombre saisi est ramené entre les limites et sur le pas le plus proche.
+-- Curseur à pas (refonte des options, lot 2) : flèche, rail, flèche, puis la valeur. La part remplie du rail dit où
+-- en est la valeur entre ses limites ; un trait d'or marque la valeur d'installation (SetMark, posé par
+-- UI.ChangedRune). Un clic sur le rail y porte la valeur, le glisser la suit (seulement pendant qu'on le tient).
+-- La valeur se saisit aussi au clavier (clic dessus, Entrée). La molette change le nombre seulement quand la valeur
+-- est active (après un clic dessus) ou avec Maj : sinon elle fait défiler la page, sans changer un réglage au
+-- passage. Un nombre saisi ou pointé est ramené entre les limites et sur le pas le plus proche.
+local RAIL_W, RAIL_H, ARROW_W = 88, 12, 18
+
+-- Petite flèche du jeu (vers la droite, ou la gauche) sur un bouton de curseur
+local function Arrow(b, left)
+	b.arrow = UI.Paint(b:CreateTexture(nil, "OVERLAY"), "accent")
+	b.arrow:SetTexture(GAME.arrow)
+	b.arrow:SetSize(10, 10)
+	b.arrow:SetPoint("CENTER")
+	if left then b.arrow:SetRotation(math.pi) end
+	return b
+end
+
 function UI.Stepper(parent, label, min, max, step, get, set)
 	local s = CreateFrame("Frame", nil, parent)
 	s:SetSize(250, 22)
@@ -1472,32 +1417,94 @@ function UI.Stepper(parent, label, min, max, step, get, set)
 	s.label:SetText(label)
 	local e = CreateFrame("EditBox", nil, s)
 	e:SetSize(40, 22)
-	e:SetPoint("RIGHT", -30, 0)
+	e:SetPoint("RIGHT")
 	e:SetAutoFocus(false)
 	e:SetFont(UI.Font(), 12, "")
 	e:SetJustifyH("CENTER")
 	UI.Paint(e, "accent")
 	s.value = e
+	-- Rail : habillé comme un champ ; part remplie, trait d'or de l'installation, repère de la valeur
+	local rail = CreateFrame("Frame", nil, s)
+	rail:SetSize(RAIL_W, RAIL_H)
+	rail.bg = UI.Paint(UI.Tex(rail, "BACKGROUND"), "panel")
+	rail.bg:SetAllPoints()
+	rail.border = UI.Paint(UI.Border(rail, 1), "line")
+	UI.Field(rail, rail.bg, rail.border)
+	rail.fill = UI.Paint(UI.Tex(rail, "ARTWORK"), "accent", 0.45)
+	rail.fill:SetPoint("TOPLEFT", 2, -2)
+	rail.fill:SetPoint("BOTTOMLEFT", 2, 2)
+	rail.mark = UI.Paint(rail:CreateTexture(nil, "OVERLAY", nil, 1), "gold")
+	rail.mark:SetTexture(WHITE)
+	rail.mark:SetSize(2, RAIL_H + 6)
+	rail.mark:Hide()
+	rail.thumb = UI.Paint(rail:CreateTexture(nil, "OVERLAY", nil, 2), "text")
+	rail.thumb:SetTexture(WHITE)
+	rail.thumb:SetSize(4, RAIL_H + 4)
+	s.rail = rail
+	local inner = RAIL_W - 4
+	local function Offset(value) -- position d'une valeur dans le rail, en pixels depuis son bord gauche
+		if max <= min then return 2 end
+		return 2 + inner * math.max(0, math.min(1, (value - min) / (max - min)))
+	end
+	local function Place(t, value)
+		t:ClearAllPoints()
+		t:SetPoint("CENTER", rail, "LEFT", Offset(value), 0)
+	end
 	s.Update = function(self)
-		self.value:SetText(tostring(get()))
+		local value = get()
+		self.value:SetText(tostring(value))
+		Place(rail.thumb, value)
+		local width = Offset(value) - 2
+		rail.fill:SetShown(width >= 1)
+		rail.fill:SetWidth(math.max(width, 1))
 		Changed(self)
 	end
-	local function apply(value)
+	s.SetMark = function(_, value)
+		rail.mark:SetShown(type(value) == "number")
+		if type(value) == "number" then Place(rail.mark, value) end
+	end
+	local function apply(value, quiet)
 		value = math.max(min, math.min(max, value))
 		if value == get() then return s:Update() end
 		set(value)
 		s:Update()
-		UI.Confirm(s)
+		if quiet then s.dragged = true else UI.Confirm(s) end
 	end
 	local function change(delta) apply(get() + delta) end
 	s.Snap = function(value)
 		return math.max(min, math.min(max, min + math.floor((value - min) / step + 0.5) * step))
 	end
-	e:EnableMouseWheel(true)
-	e:SetScript("OnMouseWheel", function(self, delta)
-		if self:HasFocus() or IsShiftKeyDown() then return change(delta > 0 and step or -step) end
-		PassWheel(self, delta)
+	-- Valeur sous la souris (x : pixels depuis le bord gauche du rail)
+	s.ValueAt = function(x)
+		return s.Snap(min + (max - min) * math.max(0, math.min(1, (x - 2) / inner)))
+	end
+	local function Follow()
+		local left = rail:GetLeft()
+		if not left then return end
+		local value = s.ValueAt(GetCursorPosition() / rail:GetEffectiveScale() - left)
+		if value ~= get() then apply(value, true) end -- souris tenue sans changer de cran : rien à refaire
+	end
+	local function Release(self)
+		self:SetScript("OnUpdate", nil)
+		if s.dragged then s.dragged = nil UI.Confirm(s) end
+	end
+	rail:EnableMouse(true)
+	rail:SetScript("OnMouseDown", function(self, button)
+		if button ~= "LeftButton" then return end -- le clic droit a un autre sens ailleurs (choix précédent)
+		Click()
+		Follow()
+		self:SetScript("OnUpdate", Follow)
 	end)
+	rail:SetScript("OnMouseUp", Release)
+	rail:SetScript("OnHide", Release)
+	local function Wheel(self, delta)
+		if (self.HasFocus and self:HasFocus()) or IsShiftKeyDown() then return change(delta > 0 and step or -step) end
+		PassWheel(self, delta)
+	end
+	rail:EnableMouseWheel(true)
+	rail:SetScript("OnMouseWheel", Wheel)
+	e:EnableMouseWheel(true)
+	e:SetScript("OnMouseWheel", Wheel)
 	e:SetScript("OnEnterPressed", function(self)
 		local typed = tonumber((self:GetText():gsub(",", ".")))
 		self:ClearFocus()
@@ -1513,12 +1520,11 @@ function UI.Stepper(parent, label, min, max, step, get, set)
 		GameTooltip:Show()
 	end)
 	e:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	s.plus = UI.Button(s, "+", 22, 22, function() change(step) end)
-	s.plus:SetPoint("RIGHT")
-	s.plus.label:SetJustifyH("CENTER")
-	s.minus = UI.Button(s, "-", 22, 22, function() change(-step) end)
-	s.minus:SetPoint("RIGHT", -74, 0)
-	s.minus.label:SetJustifyH("CENTER")
+	s.plus = Arrow(UI.Button(s, "", ARROW_W, 22, function() change(step) end))
+	s.plus:SetPoint("RIGHT", e, "LEFT", -2, 0)
+	rail:SetPoint("RIGHT", s.plus, "LEFT", -4, 0)
+	s.minus = Arrow(UI.Button(s, "", ARROW_W, 22, function() change(-step) end), true)
+	s.minus:SetPoint("RIGHT", rail, "LEFT", -4, 0)
 	s:SetScript("OnShow", s.Update)
 	s:Update()
 	return s
@@ -1565,10 +1571,8 @@ end
 -- avant le premier choix du groupe (le cycle de repli reste une liste plate).
 function UI.Dropdown(parent, label, choices, get, set)
 	local c = UI.Cycle(parent, label, choices, get, set)
-	local b = c.button
-	b.arrow = UI.Paint(b:CreateTexture(nil, "OVERLAY"), "accent")
-	b.arrow:SetTexture(GAME.arrow)
-	b.arrow:SetSize(10, 10)
+	local b = Arrow(c.button)
+	b.arrow:ClearAllPoints()
 	b.arrow:SetPoint("RIGHT", -6, 0)
 	b.arrow:SetRotation(-math.pi / 2)
 	b.label:SetPoint("RIGHT", b.arrow, "LEFT", -2, 0)
@@ -1612,8 +1616,6 @@ function UI.Segmented(parent, label, choices, get, set)
 	strip:SetPoint("RIGHT")
 	strip.bg = UI.Paint(UI.Tex(strip, "BACKGROUND"), "panel")
 	strip.bg:SetAllPoints()
-	strip.round = UI.Paint(UI.RoundTex(strip, "BACKGROUND"), "panel")
-	strip.round:SetAllPoints()
 	strip.border = UI.Paint(UI.Border(strip, 1), "line")
 	s.strip = strip
 	s.segments = {}
@@ -1627,9 +1629,7 @@ function UI.Segmented(parent, label, choices, get, set)
 		end)
 		b.value = choice[1]
 		b.label:SetJustifyH("CENTER")
-		UI.Paint(b.bg, "accent", 0.85) -- fond du choix sélectionné (contraste élevé)
-		b.pill = UI.Paint(UI.RoundTex(b, "BACKGROUND"), "accent", 0.85) -- le même, arrondi (Moderne)
-		b.pill:SetAllPoints()
+		UI.Paint(b.bg, "accent", 0.85) -- fond du choix sélectionné (Moderne et contraste élevé), rectangulaire
 		local width = math.max(48, math.ceil(b.label:GetStringWidth()) + 20)
 		b:SetWidth(width)
 		b:SetPoint("LEFT", strip, "LEFT", x, 0)
@@ -1648,7 +1648,6 @@ function UI.Segmented(parent, label, choices, get, set)
 	end
 	for _, b in ipairs(s.segments) do UI.Style(b, "segment") end
 	s:SetScript("OnShow", s.Update)
-	UI.Style(s, "segmented")
 	s:Update()
 	return s
 end
@@ -1725,7 +1724,8 @@ end
 -- Rune d'or à côté d'un réglage changé (valeur différente de Z.defaults). Infobulle « Rétablir : valeur »,
 -- clic : le réglage reprend sa valeur d'installation. Elle suit toute seule l'élément « widget » (case,
 -- interrupteur, nombre, choix) : sa mise à jour la montre ou la cache. Elle se pose à gauche de « anchor »
--- (la commande de la ligne, entre le nom et elle), ou à gauche de l'élément. describe(valeur) donne la valeur en
+-- (la commande de la ligne, entre le nom et elle), ou à gauche de l'élément ; un curseur à pas y prend le trait
+-- d'or de la valeur d'installation. describe(valeur) donne la valeur en
 -- mots quand le réglage a sa propre liste de choix (Thème, Texture) : jamais un nom interne dans l'infobulle.
 function UI.ChangedRune(widget, key, get, set, anchor, describe)
 	local r = CreateFrame("Button", nil, widget)
@@ -1755,6 +1755,7 @@ function UI.ChangedRune(widget, key, get, set, anchor, describe)
 		self:Update()
 	end)
 	widget.changed = r
+	if widget.SetMark then widget:SetMark(Z.defaults[key]) end -- trait d'or de la valeur d'installation (curseur)
 	r:Update()
 	return r
 end
