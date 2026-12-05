@@ -561,10 +561,10 @@ Z.translations.enUS = {
 			.. "Dessous, « Enregistrer mes réglages » les garde sous un nom.\n\n"
 			.. "Son habillage se choisit dans Général et aide : Moderne, Classique, MMORPG, Noël ou celui de votre classe."] =
 		"Everything is set here and saved by itself. Nothing is mandatory: every element has its checkbox.\n\nOn the left, the |cff33dd88chapters|r, sorted into five families (Get started, Heal, Display, Group, Share); a golden number counts your changed settings. Below, \"Save my settings\" keeps them under a name.\n\nIts look is picked in General and help: Modern, Classic, MMORPG, Christmas or the one for your class.",
-	["Chaque partie du chapitre a son |cff33dd88onglet|r, sous son nom ; la page défile à la molette. « Réglages fins » déplie les réglages plus rares. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation.\n\n"
+	["Chaque partie du chapitre a son |cff33dd88onglet|r, sous son nom ; la page défile à la molette, tous ses réglages en vue. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation.\n\n"
 			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » à côté du nom du chapitre, "
 			.. "ou « Annuler mes changements » au bas de la fenêtre."] =
-		"Each part of the chapter has its |cff33dd88tab|r, below its name; the page scrolls with the wheel. \"Fine settings\" unfolds the less common settings. A number is set on a rail: its |cffffd140golden line|r marks the default value.\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" next to the chapter name, or \"Undo my changes\" at the bottom of the window.",
+		"Each part of the chapter has its |cff33dd88tab|r, below its name; the page scrolls with the wheel, all its settings in view. A number is set on a rail: its |cffffd140golden line|r marks the default value.\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" next to the chapter name, or \"Undo my changes\" at the bottom of the window.",
 	["La |cff33dd88case témoin|r suit chaque réglage en direct, avec un faux groupe dessous.\n\n"
 			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test. Tout en bas, |cff33dd88À quoi ça sert|r explique le réglage que vous survolez."] =
 		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"25\" and \"40\" buttons open test mode. At the very bottom, |cff33dd88What it does|r explains the setting under your mouse.",
@@ -911,7 +911,7 @@ Z.translations.enUS = {
 	["Si le « clic pour lancer » du jeu utilise la même combinaison qu'un clic de Lyorune : un message, et la ligne en orange dans ce chapitre. Lyorune ne modifie jamais les raccourcis du jeu."] = "If the game's click casting uses the same combination as a Lyorune click: a message, and the line in orange in this chapter. Lyorune never changes the game's bindings.",
 	["Le clic pour lancer du jeu lance aussi %s avec cette combinaison, et peut passer avant Lyorune. Changez l'un des deux : cliquez ici pour une autre combinaison, ou retirez-la dans le clic pour lancer du jeu."] = "The game's click casting also casts %s with this combination, and may go before Lyorune. Change one of them: click here for another combination, or remove it in the game's click casting.",
 	["le clic pour lancer du jeu prend aussi : %s. Il peut passer avant Lyorune : changez l'un des deux (chapitre Sorts et raccourcis, ligne en orange)."] = "the game's click casting also uses: %s. It may go before Lyorune: change one of them (Spells and bindings chapter, line in orange).",
-	["Un bijou avec un sort ? Chapitre Sorts et raccourcis, réglages fins : « Bijoux avec les sorts »."] = "A trinket with a spell? Spells and bindings chapter, fine settings: Trinkets with spells.",
+	["Un bijou avec un sort ? Chapitre Sorts et raccourcis, partie Rangs et bijoux : « Bijoux avec les sorts »."] = "A trinket with a spell? Spells and bindings chapter, Ranks and trinkets part: Trinkets with spells.",
 	["Combien de fois chaque clic a servi ? « Compter mes clics », même chapitre."] = "How many times each click was used? Count my clicks, same chapter.",
 	["Bijou avec le sort : sur chaque ligne de l'onglet Clics, deux petites icônes utilisent votre bijou du haut ou du bas juste avant le sort, sur un joueur vivant (#42)."] = "Trinket with the spell: on each line of the Clicks tab, two small icons use your top or bottom trinket right before the spell, on a living player (#42).",
 	["Arrêter l'incantation : un clic ou une touche peut interrompre le sort en cours (#42)."] = "Stop casting: a click or a key can interrupt the spell being cast (#42).",
@@ -997,7 +997,6 @@ Z.translations.enUS = {
 
 	-- Fenêtre d'options à chapitres (1.26.0) : briques d'interface
 	["Clic : saisir la valeur au clavier, ou l'ajuster à la molette. Maj + molette : la changer sans clic."] = "Click: type the value in, or adjust it with the mouse wheel. Shift + wheel: change it without clicking.",
-	["Réglages fins (%d)"] = "Fine settings (%d)", ["Masquer les réglages fins (%d)"] = "Hide fine settings (%d)",
 	["Activé"] = "On", ["Coupé"] = "Off",
 	["Rétablir : %s"] = "Reset: %s", ["Rétablir comme à l'installation"] = "Reset to default",
 	["1 réglage différent de l'installation, choisi par vous. Une rune d'or le marque dans le chapitre."] = "1 setting different from the default, chosen by you. A golden rune marks it in the chapter.",

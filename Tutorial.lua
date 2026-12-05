@@ -189,7 +189,7 @@ local steps = {
 				and "Cliquez n'importe où sur une case, comme celle encadrée ici, icônes comprises : le sort part sur ce joueur, sans le cibler."
 				or "Cliquez n'importe où sur une case, icônes comprises : le sort part sur ce joueur, sans le cibler."
 			return Z.L[where] .. "\n\n" .. ClickSummary()
-				.. "\n\n" .. Z.L["Un bijou avec un sort ? Chapitre Sorts et raccourcis, réglages fins : « Bijoux avec les sorts »."]
+				.. "\n\n" .. Z.L["Un bijou avec un sort ? Chapitre Sorts et raccourcis, partie Rangs et bijoux : « Bijoux avec les sorts »."]
 				.. "\n" .. Z.L["Combien de fois chaque clic a servi ? « Compter mes clics », même chapitre."]
 				.. "\n" .. Z.L["Tous vos soins et buffs y sont, même sans cible (Feu intérieur, totems). Un sort manque ? /lyorune sorts dit pourquoi."]
 				.. "\n" .. Z.L["Un rang plus bas pour garder de la mana ? « Choisir le rang des sorts », même chapitre."]
@@ -274,7 +274,7 @@ local steps = {
 	},
 	{
 		title = "Une page par chapitre",
-		text = "Chaque partie du chapitre a son |cff33dd88onglet|r, sous son nom ; la page défile à la molette. « Réglages fins » déplie les réglages plus rares. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation.\n\n"
+		text = "Chaque partie du chapitre a son |cff33dd88onglet|r, sous son nom ; la page défile à la molette, tous ses réglages en vue. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation.\n\n"
 			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » à côté du nom du chapitre, "
 			.. "ou « Annuler mes changements » au bas de la fenêtre.",
 		window = "Disposition",
