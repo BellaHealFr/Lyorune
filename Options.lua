@@ -3406,8 +3406,10 @@ ShowTab = function(page, tab, quiet)
 	if not page.tabs[tab] then return end
 	page.scroll:ScrollTo(0)
 	if page.tab == tab then return end
+	-- Seuls deux onglets changent d'état (un changement de thème les restyle tous, UI.ApplySkin)
+	if page.tabs[page.tab] then UI.SetTab(page.tabs[page.tab], false) end
 	page.tab = tab
-	for i, button in ipairs(page.tabs) do UI.SetTab(button, i == tab) end
+	UI.SetTab(page.tabs[tab], true)
 	Layout(page)
 	RefreshPage(page)
 	if not quiet then Enter(page.scroll) end

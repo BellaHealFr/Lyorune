@@ -252,9 +252,11 @@ local PRIEST_FOCUS = { { 0.50, 0.40 }, { 0.50, 0.36 }, { 0.40, 0.34 } }
 local function ClassSkin(class, skin)
 	skin.class, skin.edge, skin.bgAlpha, skin.sideAlpha, skin.kit = class, { 1, 1, 1 }, 0.78, 0.5, "MMO"
 	skin.headFont, skin.headSize = skin.headFont or "Fonts\\MORPHEUS.TTF", skin.headSize or 15
-	skin.sparks, skin.tex = true, skin.tex or UI.skins.MMO.tex
+	skin.sparks = true
+	if not skin.tex then skin.tex, skin.ink = UI.skins.MMO.tex, skin.ink or UI.skins.MMO.ink end
 	return skin
 end
+UI.ClassSkin = ClassSkin -- pour un thème de classe ajouté plus tard (et les essais hors jeu)
 -- Les images d'un thème habillé (outils/habillage.py), avec les découpes et le débord qu'il y note ; « shared » :
 -- le fond et la case témoin sont ceux d'un autre thème (l'Ombre reprend ceux du prêtre, teints autrement). Cadre et
 -- onglets : ceux des talents du jeu (Blizzard_ClassTalentsFrame.xml de Camelot), les mêmes pour chaque classe.
@@ -348,6 +350,30 @@ UI.CONTRAST = CONTRAST -- pour les tests
 function UI.Kit()
 	if Z.db and Z.db.highContrast then return "FLAT" end
 	return UI.skin.kit
+end
+
+-- Champs d'un atlas du jeu (C_Texture.GetAtlasInfo), lus une fois par nom : les atlas du client ne changent pas
+-- pendant la partie (la mémoire repart à zéro si C_Texture est remplacé, comme dans les essais hors jeu)
+local atlasInfo, atlasSource = {}, nil
+local function AtlasInfo(name)
+	if not (name and C_Texture and C_Texture.GetAtlasInfo) then return end
+	if atlasSource ~= C_Texture then atlasInfo, atlasSource = {}, C_Texture end
+	local info = atlasInfo[name]
+	if info == nil then
+		info = C_Texture.GetAtlasInfo(name) or false
+		atlasInfo[name] = info
+	end
+	return info or nil
+end
+-- Atlas du jeu, s'il existe dans ce client (un build peut en retirer un : l'appelant garde alors son repli)
+local function GameAtlas(name)
+	if AtlasInfo(name) then return name end
+end
+-- Pages de parchemin d'un thème (tex.page), seulement si le jeu a les deux pages : sans elles, ni encre ni place
+-- gardée pour leurs ornements
+local function Pages(tex)
+	local page = tex and tex.page
+	if page and GameAtlas(page.left) and GameAtlas(page.right) then return page end
 end
 
 -- Images du thème en vigueur pour la famille « kit » : aucune en cadre plat (contraste élevé)
@@ -506,7 +532,7 @@ function UI.ApplySkin()
 	UI.skin = skin
 	UI.applied = { db.windowTheme, db.highContrast and true or false }
 	-- Encre : seulement si le thème a des pages de parchemin, jamais en contraste élevé (cadre plat, sans pages)
-	local ink = not db.highContrast and skin.tex and skin.tex.page and skin.ink
+	local ink = not db.highContrast and Pages(skin.tex) and skin.ink
 	UI.inkOn = ink and true or false
 	for _, role in ipairs(UI.ROLES) do
 		local c = db.highContrast and CONTRAST[role] or skin[role]
@@ -518,7 +544,7 @@ function UI.ApplySkin()
 	-- Paysage du thème que le jeu n'a plus (nouveau build) : le voile uni redevient presque opaque, rien du monde
 	-- ne se lit au travers de la fenêtre
 	local scene = not db.highContrast and skin.tex and skin.tex.scene
-	if scene and not (C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(scene.atlas)) then UI.bgAlpha = SCENE_GONE_ALPHA end
+	if scene and not AtlasInfo(scene.atlas) then UI.bgAlpha = SCENE_GONE_ALPHA end
 	UI.sideAlpha = db.highContrast and CONTRAST.sideAlpha or skin.sideAlpha
 	UI.plateAlpha = not db.highContrast and skin.plateAlpha or PLATE_ALPHA
 	-- Chaque élément est repeint à part : une erreur sur l'un (notée dans le journal) n'arrête pas les autres
@@ -1066,19 +1092,23 @@ end
 -- thème de classe, et si le jeu n'a pas l'icône de la classe.
 local EMBLEM = 26 -- l'icône (6 de moins) remplit le creux de l'anneau, qui la cercle
 local SIGIL = 60  -- blason d'or de la classe (son dessin en occupe un peu plus de la moitié, le reste est transparent)
--- Atlas du jeu, s'il existe dans ce client (un build peut en retirer un : l'appelant garde alors son repli)
-local function GameAtlas(name)
-	if name and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) then return name end
-end
 -- Blason d'or du thème en vigueur (sigil), s'il existe dans le jeu ; aucun en contraste élevé
 local function Sigil()
 	return UI.Kit() ~= "FLAT" and GameAtlas(UI.skin.sigil) or nil
 end
--- Atlas posé seulement s'il change (SetAtlas remet la taille et les coordonnées de l'image)
+-- Atlas posé seulement s'il change (SetAtlas remet la taille et les coordonnées de l'image) ; rend vrai s'il a changé
 local function SetSkinAtlas(t, atlas)
 	if atlas and t.skinAtlas ~= atlas then
 		t.skinAtlas = atlas
 		t:SetAtlas(atlas)
+		return true
+	end
+end
+-- Image d'un thème quitté, relâchée (le jeu la libère quand plus rien n'y renvoie) ; reposée au retour du thème
+local function Release(t)
+	if t.skinFile or t.skinAtlas then
+		t:SetTexture(nil)
+		t.skinFile, t.skinAtlas = nil, nil
 	end
 end
 
@@ -1168,7 +1198,7 @@ end
 
 -- Fichier et champs d'un atlas du jeu (C_Texture.GetAtlasInfo), nil s'il n'existe pas dans ce client
 local function AtlasFile(atlas)
-	local info = atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
+	local info = AtlasInfo(atlas)
 	local file = info and (info.file or info.filename)
 	if file then return file, info end
 end
@@ -1205,7 +1235,10 @@ local function Crop(p, veils)
 	local shown = l and true or false
 	p.tex:SetShown(shown)
 	for _, veil in ipairs(p.veils) do veil:SetShown(shown) end
-	if not shown then return end
+	if not shown then
+		Release(p.tex)
+		return
+	end
 	SetSkinFile(p.tex, file)
 	p.tex:SetTexCoord(l, r, t, b)
 	if not veils then return end -- taille changée : les voiles gardent leurs couleurs
@@ -1339,35 +1372,31 @@ local function AtlasLayer(owner, key, atlas, group, layer, init)
 		t.group = group
 		owner.layers[key] = t
 	end
-	if t.skinAtlas ~= atlas then
-		t.skinAtlas = atlas
-		t:SetAtlas(atlas)
-		if init then init(t) end
-	end
+	if SetSkinAtlas(t, atlas) and init then init(t) end
 	return t
 end
 
 -- Bouton du jeu en trois parties, comme son gabarit (Blizzard_SharedXML, SecureUIPanelTemplates.xml,
 -- UIPanelButtonNoTooltipTemplate) : bords de 12 pixels, le milieu s'étire ; jamais plus que la moitié d'un bouton étroit
 local GAME_BUTTON = { { 0, 0.09375 }, { 0.09375, 0.53125 }, { 0.53125, 0.625 } }
+local PARTS = { "L", "M", "R" }
 local function GameButton(b, key, file)
 	local side = math.min(12, math.floor((b:GetWidth() or 24) / 2))
-	local pieces = {}
-	for i, part in ipairs({ "L", "M", "R" }) do
+	for i, part in ipairs(PARTS) do
 		local t = Layer(b, key .. part, file)
 		t.group = key
 		t:SetTexCoord(GAME_BUTTON[i][1], GAME_BUTTON[i][2], 0, 0.6875)
 		t:ClearAllPoints()
-		pieces[i] = t
 	end
-	pieces[1]:SetPoint("TOPLEFT")
-	pieces[1]:SetPoint("BOTTOMLEFT")
-	pieces[1]:SetWidth(side)
-	pieces[3]:SetPoint("TOPRIGHT")
-	pieces[3]:SetPoint("BOTTOMRIGHT")
-	pieces[3]:SetWidth(side)
-	pieces[2]:SetPoint("TOPLEFT", pieces[1], "TOPRIGHT")
-	pieces[2]:SetPoint("BOTTOMRIGHT", pieces[3], "BOTTOMLEFT")
+	local left, middle, right = b.layers[key .. "L"], b.layers[key .. "M"], b.layers[key .. "R"]
+	left:SetPoint("TOPLEFT")
+	left:SetPoint("BOTTOMLEFT")
+	left:SetWidth(side)
+	right:SetPoint("TOPRIGHT")
+	right:SetPoint("BOTTOMRIGHT")
+	right:SetWidth(side)
+	middle:SetPoint("TOPLEFT", left, "TOPRIGHT")
+	middle:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT")
 end
 
 -- Onglets du haut du jeu (Blizzard_SharedXML, SharedUIPanelTemplates : PanelTopTabButtonMixin) : les morceaux de
@@ -1399,7 +1428,8 @@ local function GameTab(b, key)
 	local left = AtlasLayer(b, key .. "L", spec[1], key, nil, Flip)
 	local middle = AtlasLayer(b, key .. "M", spec[2], key, nil, Flip)
 	local right = AtlasLayer(b, key .. "R", spec[3], key, nil, Flip)
-	for _, t in ipairs({ left, middle, right }) do
+	for _, part in ipairs(PARTS) do
+		local t = b.layers[key .. part]
 		t:ClearAllPoints()
 		t:SetHeight(height)
 	end
@@ -1410,8 +1440,8 @@ local function GameTab(b, key)
 	middle:SetPoint("BOTTOMLEFT", left, "BOTTOMRIGHT")
 	middle:SetPoint("TOPRIGHT", right, "TOPLEFT")
 	if key == "gameTab" then -- reflet au survol de l'onglet fermé, comme le jeu : ses morceaux, ajoutés, à 40 %
-		for i, piece in ipairs({ left, middle, right }) do
-			AtlasLayer(b, key .. "Light" .. i, spec[i], key, "HIGHLIGHT", TabLight):SetAllPoints(piece)
+		for i, part in ipairs(PARTS) do
+			AtlasLayer(b, key .. "Light" .. i, spec[i], key, "HIGHLIGHT", TabLight):SetAllPoints(b.layers[key .. part])
 		end
 	end
 end
@@ -1445,7 +1475,8 @@ end
 -- Un onglet (b.isTab) prend l'image d'onglet du thème, plus claire quand il est actif (UI.SetTab).
 function UI.styles.button(b, kit)
 	local tex, key = Images(kit)
-	if b.textTab and tex.gameTabs then
+	local gameTabs = tex.gameTabs and GameAtlas(GAME_TABS.gameTab[1]) and GameAtlas(GAME_TABS.gameTabOn[1])
+	if b.textTab and gameTabs then
 		-- Onglet de partie : celui du jeu, normal ou actif (il déborde du bouton : jamais sur un bouton à bascule)
 		key = b.active and "gameTabOn" or "gameTab"
 		GameTab(b, key)
@@ -1493,7 +1524,7 @@ function UI.styles.button(b, kit)
 	local textured = key ~= nil
 	SetInkStop(b, textured) -- texte sur la plaque ou l'onglet : jamais à l'encre, même posé sur une page de parchemin
 	-- Image du jeu avec son propre reflet au survol : pas de bordure qui s'allume en plus (Glow)
-	b.gameLook = key == "cross" or kit == "CLASSIC" and (not b.isTab or b.textTab and tex.gameTabs) and true or false
+	b.gameLook = key == "cross" or kit == "CLASSIC" and (not b.isTab or b.textTab and gameTabs) and true or false
 	b.bg:SetShown(not textured)
 	b.border:SetShown(not textured)
 	if b.label then b.label:SetShown(key ~= "cross") end
@@ -1630,6 +1661,7 @@ end
 local NO_OUTSET = { 0, 0, 0, 0 }
 function UI.styles.frame(f, kit)
 	local spec = Images(kit).witness
+	if spec and spec.atlas and not GameAtlas(spec.atlas) then spec = nil end
 	local key = spec and (spec.atlas and "witnessAtlas" or "witness")
 	if spec then
 		local tint = Tint()
@@ -1658,19 +1690,16 @@ function UI.PageArt(owner, side, layer, sublevel)
 end
 
 function UI.styles.page(t, kit)
-	local page = Images(kit).page
-	local atlas = page and page[t.pageSide]
-	if atlas and t.skinAtlas ~= atlas then
-		t.skinAtlas = atlas
-		t:SetAtlas(atlas)
-	end
+	local page = Pages(Images(kit))
+	local atlas = page and GameAtlas(page[t.pageSide])
+	if atlas then SetSkinAtlas(t, atlas) else Release(t) end
 	t:SetShown(atlas and true or false)
 end
 
 -- Place à laisser aux ornements des pages de parchemin (« top » : haut de la page droite, « bottom » : bas de la
 -- page gauche), 0 sans pages
 function UI.PageMargin(edge)
-	local page = Images(UI.Kit()).page
+	local page = Pages(Images(UI.Kit()))
 	return page and page[edge] or 0
 end
 
@@ -1683,17 +1712,14 @@ end
 -- l'étire en largeur à 15 de haut (QuestMapFrame.xml). Créé au premier thème qui en a un.
 local DIVIDER_W, DIVIDER_H = 150, 15
 function UI.styles.divider(f, kit)
-	local atlas = Images(kit).divider
+	local atlas = GameAtlas(Images(kit).divider)
 	if atlas and not f.art then
 		f.art = f:CreateTexture(nil, "ARTWORK")
 		f.art:SetSize(DIVIDER_W, DIVIDER_H)
 		f.art:SetPoint(f.align or "LEFT")
 	end
 	if f.art then
-		if atlas and f.art.skinAtlas ~= atlas then
-			f.art.skinAtlas = atlas
-			f.art:SetAtlas(atlas)
-		end
+		if atlas then SetSkinAtlas(f.art, atlas) else Release(f.art) end
 		f.art:SetShown(atlas and true or false)
 	end
 	local rune = kit ~= "CLASSIC" and not atlas
@@ -2580,7 +2606,7 @@ local function HeaderPlaces(w, metal, restyled)
 		if w.disc then w.disc:SetShown(metal) end
 	end
 	local close = w.close
-	close.cross = metal
+	close.cross = metal and GameAtlas("RedButton-Exit") and true
 	close:ClearAllPoints()
 	if metal then
 		close:SetSize(28, 28)
@@ -2618,7 +2644,12 @@ local function Scene(w, spec)
 		w:HookScript("OnSizeChanged", function() if w.scene.spec then SceneCrop(w) end end)
 	end
 	w.scene.spec = spec
-	if spec then SceneCrop(w) else w.scene:Hide() end
+	if spec then
+		SceneCrop(w)
+	else
+		w.scene:Hide()
+		Release(w.scene)
+	end
 end
 
 -- Vitre de lecture d'une petite fenêtre sur un paysage (Noël) : la plaque de lecture des options, du bas de la
@@ -2676,7 +2707,10 @@ end
 local function Garland(w, spec)
 	local file, info = AtlasFile(w.metalShown and spec and spec.atlas)
 	if not file then
-		if w.garland then w.garland:Hide() end
+		if w.garland then
+			w.garland:Hide()
+			for _, t in ipairs(w.garland.pieces) do Release(t) end
+		end
 		return
 	end
 	local g = w.garland
@@ -2716,6 +2750,8 @@ function UI.styles.figure(t, kit)
 		SetSkinFile(t, file)
 		t:SetTexCoord(UI.AtlasCrop(info, spec.crop))
 		t:SetSize(spec.width, spec.height)
+	else
+		Release(t)
 	end
 	t:SetShown(t.spec and (t.room or spec.height) >= spec.height or false)
 end

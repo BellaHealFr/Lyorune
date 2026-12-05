@@ -606,3 +606,15 @@ end
 DEFAULT_CHAT_FRAME = CreateFrame("Frame", "ChatFrame1")
 function DEFAULT_CHAT_FRAME:GetID() return 1 end
 function DEFAULT_CHAT_FRAME:AddChannel(name) self.added = self.added or {} self.added[#self.added + 1] = name end
+
+-- Atlas du jeu que Lyorune vérifie avant de les poser (pages du livre de sorts, cadre et trait du journal de quêtes,
+-- croix rouge, onglets du haut) : présents dans le faux client, comme dans le jeu. Tout autre atlas y manque ; un
+-- essai qui en veut d'autres remplace C_Texture et reprend ceux-ci (MOCK_ATLASES).
+MOCK_ATLASES = {}
+for _, name in ipairs({ "spellbook-background-evergreen-left", "spellbook-background-evergreen-right",
+	"spellbook-background-evergreen-ribbon", "QuestLog-frame", "QuestLog-frame-devider", "RedButton-Exit",
+	"uiframe-tab-left", "uiframe-activetab-left" }) do
+	MOCK_ATLASES[name] = {}
+end
+MOCK_TEXTURE = { GetAtlasInfo = function(name) return MOCK_ATLASES[name] end }
+C_Texture = MOCK_TEXTURE

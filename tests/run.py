@@ -1819,10 +1819,10 @@ step("etape 3 : auras privees, absorption de soins, invocation, phase, infobulle
   -- C45 : sans l'atlas, le fichier du jeu ; avec, l'atlas des cadres de raid (nom moderne)
   SUMMON = 1 FireEvent("INCOMING_SUMMON_CHANGED", "player")
   assert(atlas == nil and texture and texture:find("Raid-Icon-SummonPending", 1, true) and b.center:IsShown(), "invocation proposee : fichier")
-  C_Texture = { GetAtlasInfo = function(name) return name:find("^RaidFrame%-Icon%-") and {} or nil end }
+  C_Texture = { GetAtlasInfo = function(name) return (name:find("^RaidFrame%-Icon%-") and {} or nil) or MOCK_ATLASES[name] end }
   SUMMON = 3 FireEvent("INCOMING_SUMMON_CHANGED", "player")
   assert(atlas == "RaidFrame-Icon-SummonDeclined" and b.center:IsShown(), "invocation refusee : atlas")
-  C_Texture = nil
+  C_Texture = MOCK_TEXTURE
   SUMMON = 0 PHASE = 2 FireEvent("UNIT_PHASE", "player")
   assert(texture and texture:find("PhasingIcon"), "autre phase")
   Z.db.showSummonPhase = false Z:Refresh() assert(not b.center:IsShown(), "interrupteur invocation et phase")
@@ -7033,7 +7033,7 @@ step("etape 22, lot 3 : gros defensifs des joueurs et controles sur la case (con
     cell.center.SetAtlas = function(_, a) seen[#seen + 1] = "A:" .. a end
     local oldTexture, oldReady = C_Texture, READY_CHECK_READY_TEXTURE
     READY_CHECK_READY_TEXTURE = "UI-LFG-ReadyMark-Raid"
-    C_Texture = { GetAtlasInfo = function(name) return name:find("ReadyMark", 1, true) and {} or nil end }
+    C_Texture = { GetAtlasInfo = function(name) return (name:find("ReadyMark", 1, true) and {} or nil) or MOCK_ATLASES[name] end }
     cell.sampleStep = nil
     Z.DrawFakeCell(cell, 1, true)
     assert(cell.center:IsShown() and seen[#seen] == "A:UI-LFG-ReadyMark-Raid", "case temoin : appel pas en atlas : " .. tostring(seen[#seen]))
@@ -15865,7 +15865,7 @@ step("etape 48, lot C2 : matiere des runes, marque du chapitre ouvert et embleme
   local UI = Z.UI
   local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast, class = Z.class, magic = Z.db.magicEffects, calm = Z.db.reduceMotion, texture = rawget(_G, "C_Texture") }
   -- Le jeu connaît les blasons des classes (lot 7a)
-  rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return name:find("^talents%-animations%-class%-") and {} or nil end })
+  rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return (name:find("^talents%-animations%-class%-") and {} or nil) or MOCK_ATLASES[name] end })
   local function lum(c)
     local function ch(v) return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
     return 0.2126 * ch(c[1]) + 0.7152 * ch(c[2]) + 0.0722 * ch(c[3])
@@ -16294,6 +16294,7 @@ step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de l
   assert(w.plate and w.plate.shadowTop and w.plate.lipBottom, "plaque de lecture")
   for _, theme in ipairs(Themes()) do
     Z.db.windowTheme = theme Z:Refresh()
+    local look = w.Select("Apparence")
     local tab = look.tabs[look.tab]
     local image = tab.layers and (tab.layers.tab and tab.layers.tab:IsShown() or tab.layers.gameTabOnM and tab.layers.gameTabOnM:IsShown())
     assert(not tab.bg:IsShown() and tab.under:IsShown() == not image, theme .. " : onglet actif")
@@ -16866,7 +16867,7 @@ step("refonte des options, lot 7a : themes de classe, peinture de la specialisat
     -- Atlas du jeu : triptyque de 2046 x 1177 au coin haut gauche d'un fichier de 2048 x 2048
     local atlas = { width = 2046, height = 1177, leftTexCoord = 0, rightTexCoord = 2046 / 2048, topTexCoord = 0,
       bottomTexCoord = 1177 / 2048, file = 4242 }
-    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return (name:find("^talent%-background%-") or name:find("^talents%-animations%-class%-")) and atlas or nil end })
+    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return ((name:find("^talent%-background%-") or name:find("^talents%-animations%-class%-")) and atlas or nil) or MOCK_ATLASES[name] end })
     -- Recadrage : la zone est remplie sans déformation, dans le volet demandé, le point choisi en vue
     local l, r, t, b = UI.PaintCoords(atlas, 3, 682, 1177, 0.5, 0.5)
     assert(math.abs(l - 1364 / 2048) < 1e-9 and math.abs(r - 2046 / 2048) < 1e-9 and t == 0 and math.abs(b - 1177 / 2048) < 1e-9, "volet entier")
@@ -16913,7 +16914,7 @@ step("refonte des options, lot 7a : themes de classe, peinture de la specialisat
     rawset(_G, "C_Texture", nil) UI.Repaint() UI.ApplySkin()
     assert(not band:IsShown() and not side.paint:IsShown(), "atlas absent : rien")
     assert(not filigree:IsShown() and not emblem.sigil:IsShown() and emblem.ring:IsShown(), "blason absent : filigrane cache, anneau de retour")
-    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return (name:find("^talent%-background%-") or name:find("^talents%-animations%-class%-")) and atlas or nil end })
+    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return ((name:find("^talent%-background%-") or name:find("^talents%-animations%-class%-")) and atlas or nil) or MOCK_ATLASES[name] end })
     -- « Ma classe » : le volet de l'arbre le plus rempli, relu quand les talents changent ; un thème choisi garde le sien
     local spent = { [11328] = 31, [11347] = 0, [11340] = 5 }
     rawset(_G, "UnitClass", function() return "Druide", "DRUID" end)
@@ -16959,7 +16960,7 @@ step("refonte des options, lot 7b : themes de classe, cadre et onglets des talen
   local UI = Z.UI
   local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast, texture = rawget(_G, "C_Texture") }
   local ok, err = pcall(function()
-    local known = function(name) return name:find("^Talents%-") and {} or nil end
+    local known = function(name) return (name:find("^Talents%-") and {} or nil) or MOCK_ATLASES[name] end
     rawset(_G, "C_Texture", { GetAtlasInfo = known })
     Z:ToggleOptions("Apparence")
     local w = Z:OptionsWindow()
@@ -17015,7 +17016,7 @@ step("refonte des options, lot 8 : Noel, foret enneigee, metal du jeu, guirlande
       ["perks-theme-winterveil-tl-top"] = { width = 801, height = 161, file = 5151, leftTexCoord = 0, rightTexCoord = 0.5, topTexCoord = 0, bottomTexCoord = 0.25 },
       ["perks-theme-winterveil-tp-bottombig"] = { width = 527, height = 171, file = 5152, leftTexCoord = 0.5, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 0.5 },
     }
-    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return atlases[name] end })
+    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return (atlases[name]) or MOCK_ATLASES[name] end })
     Z:ToggleOptions("Apparence")
     local w = Z:OptionsWindow()
     local side, col = w.side, w.witness
@@ -17073,7 +17074,7 @@ step("refonte des options, lot 8 : Noel, foret enneigee, metal du jeu, guirlande
     assert(not scene:IsShown() and not g:IsShown() and not fig:IsShown() and not wit:IsShown() and w.metal:IsShown(), "repli : metal seul")
     assert(UI.bgAlpha > 0.9 and w.shade._color[4] > 0.9, "repli : voile uni presque opaque, rien du monde au travers")
     -- Jeu sans les mises en page : bordure de boîte de dialogue, pas de guirlande (rien où pendre)
-    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return atlases[name] end })
+    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return (atlases[name]) or MOCK_ATLASES[name] end })
     NINESLICE_GONE = true UI.ApplySkin()
     assert(w._backdrop == UI.skins.WINTER.tex.plainBackdrop and not g:IsShown() and scene:IsShown() and scene._points.TOPLEFT[3] == -2, "repli : bordure du jeu")
     NINESLICE_GONE = nil
@@ -17093,7 +17094,7 @@ step("refonte des options, lot 9 : vitre de nuit des petites fenetres sur la for
     local atlases = {
       ["shop-bg-environment-snow"] = { width = 1612, height = 914, file = 5150, leftTexCoord = 0, rightTexCoord = 0.8, topTexCoord = 0.1, bottomTexCoord = 0.6 },
     }
-    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return atlases[name] end })
+    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return (atlases[name]) or MOCK_ATLASES[name] end })
     Z.db.highContrast, Z.db.windowTheme = false, "MODERN" Z:Refresh()
     local small = UI.Window(nil, "Essai", 372, 200)
     assert(not small.glass, "Moderne : aucune vitre construite")
@@ -17126,6 +17127,65 @@ step("refonte des options, lot 9 : vitre de nuit des petites fenetres sur la for
     Z.db.highContrast = false rawset(_G, "C_Texture", nil) Z:Refresh() UI.ApplySkin()
     assert(not glass:IsShown() and UI.bgAlpha > 0.9, "foret absente : voile presque opaque, pas de vitre")
     small:Hide() later:Hide()
+  end)
+  rawset(_G, "C_Texture", saved.texture)
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("relecture du plan des options : atlas absents (repli), images relachees au changement de theme, theme de classe sans images", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast, texture = rawget(_G, "C_Texture") }
+  local ok, err = pcall(function()
+    Z.db.highContrast, Z.db.windowTheme = false, "MMO" Z:Refresh()
+    Z:ToggleOptions("Apparence")
+    local w = Z:OptionsWindow()
+    local col, stage = w.witness, w.witness.stage
+    local page = UI.skins.MMO.tex.page
+    assert(UI.inkOn and w.pageArt:IsShown() and w.pageArt.skinAtlas == page.left and UI.PageMargin("top") == page.top, "MMORPG : ses pages")
+    -- Nouveau build sans les pages du livre de sorts ni les images du journal de quêtes : ni encre, ni place gardée
+    -- pour des ornements absents, trait fin autour de la case témoin, aucun trait de rubrique vide
+    rawset(_G, "C_Texture", { GetAtlasInfo = function(name)
+      return not name:find("^spellbook%-") and not name:find("^QuestLog%-") and MOCK_ATLASES[name] or nil end })
+    UI.ApplySkin()
+    assert(not UI.inkOn and not w.pageArt:IsShown() and not col.ribbon:IsShown(), "pages absentes : ni pages ni encre")
+    assert(UI.PageMargin("top") == 0 and UI.PageMargin("bottom") == 0, "pages absentes : aucune marge")
+    assert(w.pageArt.skinAtlas == nil and w.pageArt._tex == nil, "page relachee")
+    assert(stage.border:IsShown() and not (stage.layers and stage.layers.witnessAtlas and stage.layers.witnessAtlas:IsShown()), "cadre absent : trait fin")
+    -- Classique sans la croix rouge ni les onglets du haut du jeu : le « x » du thème reste, les onglets se dessinent
+    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return name ~= "RedButton-Exit" and not name:find("tab%-left$") and MOCK_ATLASES[name] or nil end })
+    Z.db.windowTheme = "CLASSIC" Z:Refresh()
+    assert(not w.close.cross and w.close.label:IsShown(), "croix absente : le x du theme")
+    local look = w.Select("Apparence")
+    local tab = look.tabs[look.tab]
+    assert(not (tab.layers and tab.layers.gameTabOnL and tab.layers.gameTabOnL:IsShown()), "onglets du jeu absents : aucun morceau vide")
+    rawset(_G, "C_Texture", saved.texture)
+    -- Changer d'onglet : l'ancien s'éteint, le nouveau s'allume, les autres ne bougent pas
+    if #look.tabs >= 2 then
+      local other = look.tab == 1 and 2 or 1
+      look.tabs[other]:Run("OnClick", "LeftButton")
+      for i, b in ipairs(look.tabs) do assert(b.active == (i == other), "onglet " .. i .. " : etat") end
+    end
+    -- Noël quitté : forêt, guirlande et bonshommes relâchés (rien ne garde l'image chargée)
+    local atlases = {
+      ["shop-bg-environment-snow"] = { width = 1612, height = 914, file = 5150, leftTexCoord = 0, rightTexCoord = 0.8, topTexCoord = 0.1, bottomTexCoord = 0.6 },
+      ["perks-theme-winterveil-tl-top"] = { width = 801, height = 161, file = 5151, leftTexCoord = 0, rightTexCoord = 0.5, topTexCoord = 0, bottomTexCoord = 0.25 },
+    }
+    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return atlases[name] or MOCK_ATLASES[name] end })
+    Z.db.windowTheme = "WINTER" Z:Refresh()
+    assert(w.scene and w.scene:IsShown() and w.scene.skinFile == 5150, "Noel : foret")
+    Z.db.windowTheme = "MODERN" Z:Refresh()
+    assert(not w.scene:IsShown() and w.scene.skinFile == nil and w.scene._tex == nil, "Moderne : foret relachee")
+    if w.garland then
+      for _, t in ipairs(w.garland.pieces) do assert(t.skinFile == nil, "Moderne : guirlande relachee") end
+    end
+    Z.db.windowTheme = "WINTER" Z:Refresh()
+    assert(w.scene:IsShown() and w.scene._tex == 5150, "retour de Noel : foret reposee")
+    -- Thème de classe ajouté sans images à lui : celles de MMORPG avec leur encre, jamais du texte clair sur le parchemin
+    local skin = UI.ClassSkin("PRIEST", { accent = { 1, 1, 1 } })
+    assert(skin.tex == UI.skins.MMO.tex and skin.ink == UI.skins.MMO.ink, "classe sans images : pages et encre de MMORPG")
+    w:Hide()
   end)
   rawset(_G, "C_Texture", saved.texture)
   Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
