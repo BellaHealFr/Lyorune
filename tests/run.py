@@ -17144,6 +17144,12 @@ step("relecture du plan des options : atlas absents (repli), images relachees au
     local col, stage = w.witness, w.witness.stage
     local page = UI.skins.MMO.tex.page
     assert(UI.inkOn and w.pageArt:IsShown() and w.pageArt.skinAtlas == page.left and UI.PageMargin("top") == page.top, "MMORPG : ses pages")
+    -- Barre latérale des options, faite par UI.SidePanel (la même que celle des nouveautés) : fond au ton de la barre,
+    -- trait fin à droite
+    local panel = UI.SidePanel(w, 120, 40, 30)
+    assert(panel:GetWidth() == 120 and panel._points.TOPLEFT[3] == -40 and panel._points.BOTTOMLEFT[3] == 30, "barre : place")
+    assert(panel.bg._color[1] == UI.side[1] and panel.line:IsShown() and w.side.bg._color[1] == UI.side[1] and w.side.line, "barre : fond et trait")
+    panel:Hide()
     -- Nouveau build sans les pages du livre de sorts ni les images du journal de quêtes : ni encre, ni place gardée
     -- pour des ornements absents, trait fin autour de la case témoin, aucun trait de rubrique vide
     rawset(_G, "C_Texture", { GetAtlasInfo = function(name)

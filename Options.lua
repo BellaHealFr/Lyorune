@@ -4070,23 +4070,13 @@ local function Build()
 	UI.OnSkin(Recolor)
 
 	-- Barre latérale : un bouton par chapitre (rune, nom, pastille des réglages changés)
-	local side = CreateFrame("Frame", nil, window)
-	side:SetPoint("TOPLEFT", 10, -HEAD)
-	side:SetPoint("BOTTOMLEFT", 10, FOOT)
-	side:SetWidth(SIDE - 10)
-	side.bg = UI.Paint(UI.Tex(side, "BACKGROUND"), "side", "sideAlpha") -- un ton à part de la page
-	side.bg:SetAllPoints()
-	UI.Style(side, "sidebar") -- dégradé (druide) ou reflet du bord droit (paladin), si le thème en a un
+	local side = UI.SidePanel(window, SIDE - 10, HEAD, FOOT)
 	-- Noël : un bonhomme de neige sur le rebord libre sous le dernier chapitre, s'il a la place (Stretch)
 	side.figure = UI.Figure(side, "side")
 	side.figure:SetPoint("BOTTOMLEFT", 12, 0)
 	-- Thèmes de classe : la peinture de la spécialisation sous le fond, qui la voile à moitié, assombrie vers le bas
 	side.paint = UI.ClassPaint(side, false, function() return side:GetWidth(), side:GetHeight() end, "BACKGROUND", -2)
 	side.paint:SetAllPoints()
-	side.line = UI.Paint(UI.Tex(side, "ARTWORK"), "line")
-	side.line:SetWidth(1)
-	side.line:SetPoint("TOPRIGHT")
-	side.line:SetPoint("BOTTOMRIGHT")
 	window.side = side
 	-- Plaque de lecture sous la page du chapitre : la matière du thème l'entoure, on lit sur un fond calme
 	window.plate = UI.ReadingPlate(window)

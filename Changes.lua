@@ -1864,17 +1864,7 @@ local function Build()
 	UI.OnSkin(SubParent)
 
 	-- À gauche : « Depuis votre visite », puis les versions et leur date, sur le ton de la barre latérale
-	local side = CreateFrame("Frame", nil, window)
-	side:SetPoint("TOPLEFT", 10, -HEAD)
-	side:SetPoint("BOTTOMLEFT", 10, FOOT)
-	side:SetWidth(LIST_W)
-	side.bg = UI.Paint(UI.Tex(side, "BACKGROUND"), "side", "sideAlpha")
-	side.bg:SetAllPoints()
-	UI.Style(side, "sidebar")
-	side.line = UI.Paint(UI.Tex(side, "ARTWORK"), "line")
-	side.line:SetWidth(1)
-	side.line:SetPoint("TOPRIGHT")
-	side.line:SetPoint("BOTTOMRIGHT")
+	local side = UI.SidePanel(window, LIST_W, HEAD, FOOT)
 	window.rowOf = {}
 	window.list = UI.Scroll(side)
 	window.list:SetPoint("TOPLEFT", 4, -4)

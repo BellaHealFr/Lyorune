@@ -1574,6 +1574,24 @@ local function ShowPlate(plate, shown)
 	plate.lipRight:SetShown(shown)
 end
 
+-- Barre latérale d'une grande fenêtre (options, nouveautés) : à gauche, de head pixels sous le haut jusqu'à foot
+-- pixels du bas, sur un ton à part de la page (side, sideAlpha), habillée par le thème (dégradé du druide, reflet du
+-- paladin) et fermée à droite par un trait fin
+function UI.SidePanel(window, width, head, foot)
+	local side = CreateFrame("Frame", nil, window)
+	side:SetPoint("TOPLEFT", 10, -head)
+	side:SetPoint("BOTTOMLEFT", 10, foot)
+	side:SetWidth(width)
+	side.bg = UI.Paint(UI.Tex(side, "BACKGROUND"), "side", "sideAlpha")
+	side.bg:SetAllPoints()
+	UI.Style(side, "sidebar")
+	side.line = UI.Paint(UI.Tex(side, "ARTWORK"), "line")
+	side.line:SetWidth(1)
+	side.line:SetPoint("TOPRIGHT")
+	side.line:SetPoint("BOTTOMRIGHT")
+	return side
+end
+
 function UI.ReadingPlate(owner)
 	owner.plated = true
 	if owner.glass then ShowPlate(owner.glass, false) end
