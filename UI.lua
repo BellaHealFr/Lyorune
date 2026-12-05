@@ -108,6 +108,11 @@ end
 --   sideFont  : "STANDARD", les noms des chapitres gardent la police du jeu (sinon : celle des titres, en MMORPG)
 --   sideFade  : { r, g, b, a }, la barre latérale descend vers cette couleur (dégradé vertical par-dessus son fond)
 --   sideGlint : { r, g, b, a }, reflet de cette couleur le long du bord droit de la barre latérale
+--   paint     : peinture de la classe que le jeu montre derrière ses talents (lot 7a) : { atlas, tree = volet montré
+--               d'office (1 à 3, l'arbre de soin), focus = { { x, y } par volet } : point à garder en vue, de 0 à 1
+--               (x dans la barre latérale, y dans le bandeau de l'en-tête) } ; « Ma classe » montre le volet de
+--               l'arbre le plus rempli du personnage (Z.MyTalentTree, Roles.lua)
+--   sigil     : blason d'or de la classe (atlas du jeu), en filigrane sous la page et au coin de la case témoin
 --   btextStyle : "GRAVURE", le texte des boutons paraît creusé (son ombre passe au-dessus) ; sans lui, l'ombre portée
 --               habituelle le montre en relief (l'ombre en bas à droite, comme les runes en relief)
 local MEDIA = "Interface\\AddOns\\Lyorune\\Media\\"
@@ -217,6 +222,8 @@ UI.skins = {
 		},
 	},
 }
+-- Discipline, Sacré, Ombre (le château sous l'orage) : volets du prêtre, pour la Lumière et pour l'Ombre
+local PRIEST_FOCUS = { { 0.50, 0.40 }, { 0.50, 0.36 }, { 0.40, 0.34 } }
 -- Thèmes de classe (étape 48), de la famille MMORPG, chacun avec ses couleurs (accent 7:1 sur les gris du contraste
 -- élevé, qui le garde), la matière de ses runes, la marque du chapitre ouvert et l'emblème de sa classe. Un thème
 -- sans images ni police à lui prend celles de MMORPG. « Ma classe » : Z.classSkin (Data.lua).
@@ -249,6 +256,9 @@ UI.skins.DRUID = ClassSkin("DRUID", { -- Songe d'émeraude : écorce, mousse et 
 	headFont = "Fonts\\FRIZQT__.TTF", headSize = 14, -- sobre, jamais « médiéval lourd »
 	sideFade = { 0.03, 0.10, 0.04, 0.6 }, -- la barre latérale descend vers un vert plus profond
 	tex = Dressed("Druide", 16, 20, 4), -- ronces de la case témoin : découpe 20 (les épines ne tiennent pas dans 16)
+	-- Équilibre, Farouche, Restauration (la cascade)
+	paint = { atlas = "talent-background-druid", tree = 3, focus = { { 0.30, 0.30 }, { 0.40, 0.30 }, { 0.45, 0.38 } } },
+	sigil = "talents-animations-class-druid",
 })
 UI.skins.PRIEST = ClassSkin("PRIEST", { -- Lumière et Ombre, la Lumière : lumière prismatique, filets de vitrail, or pâle
 	accent = { 0.96, 0.88, 0.62 }, gold = { 1.00, 0.86, 0.50 },
@@ -259,6 +269,8 @@ UI.skins.PRIEST = ClassSkin("PRIEST", { -- Lumière et Ombre, la Lumière : lumi
 	headFont = "Fonts\\K_PAGETEXT.TTF", headSize = 15, -- police des livres du jeu, fine, à empattements
 	texTint = { 1.00, 0.93, 0.76 }, -- fond, cadre et case témoin voilés de blanc-or
 	tex = Dressed("Pretre", 16, 12, 4), -- case témoin : filet de vitrail et halo doux, qui déborde de 4 pixels
+	paint = { atlas = "talent-background-priest", tree = 2, focus = PRIEST_FOCUS },
+	sigil = "talents-animations-class-priest",
 })
 UI.skins.SHADOW = ClassSkin("PRIEST", { -- Prêtre (Ombre) : violet du Vide
 	accent = { 0.84, 0.70, 1.00 }, gold = { 0.93, 0.80, 0.55 },
@@ -269,6 +281,8 @@ UI.skins.SHADOW = ClassSkin("PRIEST", { -- Prêtre (Ombre) : violet du Vide
 	headFont = "Fonts\\K_PAGETEXT.TTF", headSize = 15,
 	texTint = { 0.74, 0.58, 1.00 }, -- les filets du prêtre, teints de mauve
 	tex = Dressed("Ombre", 16, 12, 4, "Pretre"), -- nacre violette au liseré d'argent ; fond, cadre et case du prêtre
+	paint = { atlas = "talent-background-priest", tree = 3, focus = PRIEST_FOCUS },
+	sigil = "talents-animations-class-priest",
 })
 UI.skins.PALADIN = ClassSkin("PALADIN", { -- Lumière incarnée : or chaud, acier bleuté
 	accent = { 1.00, 0.80, 0.36 }, gold = { 1.00, 0.84, 0.42 },
@@ -279,6 +293,9 @@ UI.skins.PALADIN = ClassSkin("PALADIN", { -- Lumière incarnée : or chaud, acie
 	headFont = "Fonts\\NIM_____.TTF", headSize = 15, -- droite, comme gravée ; aussi aux noms des chapitres
 	sideGlint = { 1.00, 0.84, 0.42, 0.18 }, -- reflet doré le long du bord droit de la barre latérale
 	tex = Dressed("Paladin", 20, 12, 4), -- cadre : découpe 20 (les équerres de fer ne tiennent pas dans 16)
+	-- Sacré (la cathédrale), Protection, Vindicte
+	paint = { atlas = "talent-background-paladin", tree = 1, focus = { { 0.50, 0.44 }, { 0.35, 0.40 }, { 0.50, 0.62 } } },
+	sigil = "talents-animations-class-paladin",
 })
 UI.skins.SHAMAN = ClassSkin("SHAMAN", { -- Les Quatre Éléments : bois, pierre brute et l'eau de la Restauration
 	accent = { 0.50, 0.80, 1.00 }, gold = { 0.90, 0.76, 0.46 },
@@ -290,6 +307,9 @@ UI.skins.SHAMAN = ClassSkin("SHAMAN", { -- Les Quatre Éléments : bois, pierre 
 	sideFont = "STANDARD", -- les noms des chapitres gardent la police du jeu (Skurri, large, les couperait)
 	btextStyle = "GRAVURE", -- texte des boutons creusé dans la pierre
 	tex = Dressed("Chaman", 20, 8, 3), -- cadre : découpe 20 (dans 16, la grande pierre cachait les petites)
+	-- Élémentaire, Amélioration, Restauration
+	paint = { atlas = "talent-background-shaman", tree = 3, focus = { { 0.35, 0.40 }, { 0.55, 0.30 }, { 0.50, 0.45 } } },
+	sigil = "talents-animations-class-shaman",
 })
 -- Contraste élevé : appliqué par-dessus le thème choisi (cadre plat, fond opaque gris très foncé, texte blanc
 -- cassé, bordure blanche). Le blanc pur sur noir pur « bave » à la lecture : ni l'un ni l'autre ici.
@@ -1014,6 +1034,20 @@ end
 -- thème d'une autre classe) : fondu et léger grossissement en 0,6 s avec les effets magiques, fixe sinon. Caché hors
 -- thème de classe, et si le jeu n'a pas l'icône de la classe.
 local EMBLEM = 26 -- l'icône (6 de moins) remplit le creux de l'anneau, qui la cercle
+local SIGIL = 60  -- blason d'or de la classe (son dessin en occupe un peu plus de la moitié, le reste est transparent)
+-- Blason d'or du thème en vigueur (sigil), s'il existe dans le jeu ; aucun en contraste élevé
+local function Sigil()
+	local sigil = UI.Kit() ~= "FLAT" and UI.skin.sigil
+	if sigil and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(sigil) then return sigil end
+end
+-- Atlas posé seulement s'il change (SetAtlas remet la taille et les coordonnées de l'image)
+local function SetSkinAtlas(t, atlas)
+	if atlas and t.skinAtlas ~= atlas then
+		t.skinAtlas = atlas
+		t:SetAtlas(atlas)
+	end
+end
+
 function UI.ClassEmblem(parent)
 	local e = CreateFrame("Frame", nil, parent)
 	e:SetSize(EMBLEM, EMBLEM)
@@ -1039,8 +1073,22 @@ function UI.ClassEmblem(parent)
 	end
 	function e.Update()
 		local class = UI.skin.class
-		local shown = class and Z.SetClassIcon(e.icon, class) or false
-		if shown then
+		-- Thème qui a le blason de la classe (lot 7a) : lui seul, plus grand ; l'anneau en contraste élevé ou si le
+		-- jeu n'a plus le blason
+		local sigil = Sigil()
+		if sigil and not e.sigil then
+			e.sigil = e:CreateTexture(nil, "ARTWORK")
+			e.sigil:SetSize(SIGIL, SIGIL)
+			e.sigil:SetPoint("CENTER")
+		end
+		if e.sigil then
+			SetSkinAtlas(e.sigil, sigil)
+			e.sigil:SetShown(sigil and true or false)
+		end
+		e.icon:SetShown(not sigil)
+		e.ring:SetShown(not sigil)
+		local shown = sigil and true or class and Z.SetClassIcon(e.icon, class) or false
+		if shown and not sigil then
 			local c = C_ClassColor.GetClassColor(class)
 			if c then e.ring:SetVertexColor(c.r, c.g, c.b) else e.ring:SetVertexColor(UI.gold[1], UI.gold[2], UI.gold[3]) end
 		end
@@ -1053,6 +1101,124 @@ function UI.ClassEmblem(parent)
 	UI.OnSkin(e.Update)
 	e.Update()
 	return e
+end
+
+-- Peinture de la classe (lot 7a) : le triptyque que le jeu montre derrière ses trois arbres de talents
+-- (talent-background-<classe>, Blizzard_PlayerSpells/Camelot/ClassTalents : un volet par arbre, de gauche à droite),
+-- appelé par son nom. Un seul volet est montré, recadré pour remplir sa zone sans se déformer. Coordonnées du volet
+-- « panel » (1 à 3) d'un atlas (champs de C_Texture.GetAtlasInfo) pour une zone de w × h pixels : le point fx, fy du
+-- volet (de 0 à 1) reste en vue ; zoom > 1 approche encore. Rien (nil) pour une taille ou un atlas sans mesure.
+function UI.PaintCoords(info, panel, w, h, fx, fy, zoom)
+	local width, height = info.width or 0, info.height or 0
+	local pw = width / 3
+	w, h = w or 0, h or 0
+	if pw <= 0 or height <= 0 or w <= 0 or h <= 0 then return end
+	local scale = math.max(w / pw, h / height) * (zoom or 1)
+	local vw, vh = w / scale, h / scale -- pixels du volet en vue
+	local x0, y0 = (panel - 1) * pw + (pw - vw) * fx, (height - vh) * fy
+	local u = (info.rightTexCoord - info.leftTexCoord) / width
+	local v = (info.bottomTexCoord - info.topTexCoord) / height
+	return info.leftTexCoord + x0 * u, info.leftTexCoord + (x0 + vw) * u, info.topTexCoord + y0 * v, info.topTexCoord + (y0 + vh) * v
+end
+
+-- Volet montré : celui de l'arbre le plus rempli du personnage avec « Ma classe », sinon l'arbre de soin du thème
+local function PaintPanel(paint)
+	local tree = Z.db and Z.db.windowTheme == "CLASS" and Z.MyTalentTree and Z.MyTalentTree()
+	return paint.focus[tree] and tree or paint.tree
+end
+
+-- Zones peintes : { tex, voiles, mesure, axe } ; recadrées au changement de thème, de taille et de talents
+local paintings = {}
+local function Crop(p, veils)
+	local paint = UI.Kit() ~= "FLAT" and UI.skin.paint
+	local info = paint and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(paint.atlas)
+	local file = info and (info.file or info.filename)
+	local l, r, t, b
+	if file then
+		local panel = PaintPanel(paint)
+		local focus, w, h = paint.focus[panel], p.Size()
+		if p.band then
+			l, r, t, b = UI.PaintCoords(info, panel, w, h, 0.5, focus[2])
+		else
+			l, r, t, b = UI.PaintCoords(info, panel, w, h, focus[1], 0.4, 1.28)
+		end
+	end
+	local shown = l and true or false
+	p.tex:SetShown(shown)
+	for _, veil in ipairs(p.veils) do veil:SetShown(shown) end
+	if not shown then return end
+	if p.tex.skinFile ~= file then
+		p.tex.skinFile = file
+		p.tex:SetTexture(file)
+	end
+	p.tex:SetTexCoord(l, r, t, b)
+	if not veils then return end -- taille changée : les voiles gardent leurs couleurs
+	-- Voiles de la couleur du fond, pour lire par-dessus : bandeau sombre aux deux bouts (titre, recherche), plus
+	-- clair au milieu ; barre latérale qui s'assombrit vers le bas, sous le fond du thème qui la voile déjà à moitié
+	local c = UI.bg
+	local dark, light = CreateColor(c[1], c[2], c[3], 0.85), CreateColor(c[1], c[2], c[3], 0.35)
+	if p.band then
+		p.veils[1]:SetGradient("HORIZONTAL", dark, light)
+		p.veils[2]:SetGradient("HORIZONTAL", light, dark)
+	else
+		p.veils[1]:SetGradient("VERTICAL", dark, light) -- de bas en haut
+	end
+end
+
+local function Veil(owner, layer, sublevel)
+	local t = owner:CreateTexture(nil, layer, nil, sublevel)
+	t:SetTexture(WHITE)
+	return t
+end
+
+-- Peinture de la classe sur owner, cachée hors des thèmes de classe et en contraste élevé. band : bandeau de
+-- l'en-tête (cadré en hauteur, deux voiles côte à côte), sinon colonne (barre latérale, cadrée en largeur, un voile
+-- vertical). Size() rend la taille de la zone ; layer, sublevel : calque de la peinture, ses voiles juste au-dessus.
+-- Rend la texture, à placer comme une autre ; ses voiles la suivent.
+function UI.ClassPaint(owner, band, Size, layer, sublevel)
+	local p = { band = band, Size = Size, veils = {} }
+	p.tex = owner:CreateTexture(nil, layer, nil, sublevel)
+	p.tex:Hide()
+	for i = 1, band and 2 or 1 do
+		local veil = Veil(owner, layer, sublevel + 1)
+		veil:Hide()
+		p.veils[i] = veil
+	end
+	if band then
+		p.veils[1]:SetPoint("TOPLEFT", p.tex)
+		p.veils[1]:SetPoint("BOTTOMRIGHT", p.tex, "BOTTOM")
+		p.veils[2]:SetPoint("TOPLEFT", p.tex, "TOP")
+		p.veils[2]:SetPoint("BOTTOMRIGHT", p.tex)
+	else
+		p.veils[1]:SetAllPoints(p.tex)
+	end
+	paintings[#paintings + 1] = p
+	owner:HookScript("OnSizeChanged", function() Crop(p) end)
+	Crop(p, true)
+	return p.tex
+end
+
+-- Toutes les peintures recadrées (changement de thème, de talents)
+function UI.Repaint()
+	for _, p in ipairs(paintings) do Crop(p, true) end
+end
+UI.OnSkin(UI.Repaint)
+
+-- Blason d'or de la classe en filigrane (sous la page d'un chapitre) : à peine visible, caché hors des thèmes de
+-- classe et en contraste élevé
+local FILIGREE_ALPHA = 0.08
+function UI.Filigree(owner, size)
+	local t = owner:CreateTexture(nil, "BORDER", nil, -1)
+	t:SetSize(size, size)
+	t:SetAlpha(FILIGREE_ALPHA)
+	local function Update()
+		local sigil = Sigil()
+		SetSkinAtlas(t, sigil)
+		t:SetShown(sigil and true or false)
+	end
+	UI.OnSkin(Update)
+	Update()
+	return t
 end
 
 -- Bordure qui s'allume en douceur au survol d'un bouton (créée au premier survol seulement).

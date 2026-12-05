@@ -9,6 +9,7 @@
 -- Message (préfixe « Lyorune ») : T:H soigneur, T:D DPS, T:T tank, T:- aucun rôle tiré des talents.
 
 local _, Z = ...
+local UI = Z.UI
 local issecret = Z.IsSecret
 
 
@@ -19,6 +20,7 @@ local GATHER = 3              -- annonces demandées en rafale (arrivée dans un
 local RETRY = 10              -- annonce freinée hors combat : un nouvel essai 10 secondes après
 
 local myRole, myGroup, mySpent -- mon rôle tiré des talents, le groupe de talents qui le donne, ses points
+local myTree                  -- place de mon arbre le plus rempli (1 à 3), toutes classes : peinture des thèmes de classe
 local myKey                   -- la clé de mon nom (Comm.lua), gardée une fois connue
 local ready = false           -- mes talents ont été lus au moins une fois : rien n'est annoncé avant
 local others, otherCount = {}, 0 -- clé du nom -> rôle annoncé (false : aucun rôle tiré des talents)
@@ -28,7 +30,9 @@ local gatherAt, retryAt = -60, -60 -- heure de la dernière annonce groupée, du
 local readAfterCombat = false
 
 -- Le groupe de talents le plus rempli (C_Traits : les trois arbres de Forever sont des groupes d'un même arbre).
--- Rend lisible (vrai ou faux), puis le groupe et ses points. Sans aucun point : lisible, sans groupe.
+-- Rend lisible (vrai ou faux), puis le groupe, ses points et sa place dans la liste du jeu (1 à 3 : l'arbre de
+-- gauche à droite, comme le jeu les pose sur la peinture de la classe, Blizzard_ClassTalentsFrame.lua de Camelot).
+-- Sans aucun point : lisible, sans groupe.
 -- Une réponse absente, mal formée ou secrète rend « illisible » : le rôle déjà connu est gardé.
 local function BestGroup()
 	local CT, TR = C_ClassTalents, C_Traits
@@ -40,8 +44,8 @@ local function BestGroup()
 	if type(tree) ~= "number" then return false end
 	local okGroups, groups = pcall(TR.GetGroupDisplayInfoByTreeID, tree)
 	if not okGroups or type(groups) ~= "table" or not groups[1] then return false end
-	local best, bestSpent = nil, 0
-	for _, group in ipairs(groups) do
+	local best, bestSpent, bestPlace = nil, 0, nil
+	for place, group in ipairs(groups) do
 		local id = type(group) == "table" and group.groupID
 		if type(id) ~= "number" then return false end
 		local okSpent, currency = pcall(TR.GetGroupCurrencyInfo, config, { id })
@@ -49,9 +53,9 @@ local function BestGroup()
 		local list = type(entry) == "table" and entry.currencyInfos
 		local spent = type(list) == "table" and type(list[1]) == "table" and list[1].spent
 		if type(spent) ~= "number" or issecret(spent) then return false end
-		if spent > bestSpent then best, bestSpent = id, spent end
+		if spent > bestSpent then best, bestSpent, bestPlace = id, spent, place end
 	end
-	return true, best, bestSpent
+	return true, best, bestSpent, bestPlace
 end
 
 local function MyClassRoles()
@@ -91,6 +95,11 @@ Announce = function(force)
 end
 Z.AnnounceTalentRole = Announce
 
+-- Place de mon arbre de talents le plus rempli (1 à 3), nil sans aucun point ou avant la première lecture
+function Z.MyTalentTree()
+	return myTree
+end
+
 -- Relit mes talents. Les événements de talents arrivent par paquets : une seule lecture, une seconde après.
 -- En combat, le jeu interdit de changer de talents et peut cacher les points : lecture à la sortie du combat.
 local timer
@@ -98,9 +107,12 @@ local function Read()
 	timer = nil
 	if InCombatLockdown() then readAfterCombat = true return end
 	local roles = MyClassRoles()
-	local readable, group, spent = false, nil, nil
-	if roles then readable, group, spent = BestGroup() end
+	local readable, group, spent, tree = BestGroup()
 	if roles and not readable then return end -- illisible pour l'instant : le rôle connu reste, le prochain événement relira
+	-- Arbre le plus rempli, pour toute classe (thème « Ma classe ») ; illisible : celui déjà connu reste
+	local treeChanged = readable and tree ~= myTree
+	if treeChanged then myTree = tree end
+	if not roles then group, spent = nil, nil end -- classe sans rôle tiré des talents : rien d'autre ne change
 	myGroup, mySpent = group, spent
 	local role = roles and group and roles[group] or nil
 	local first = not ready
@@ -111,6 +123,8 @@ local function Read()
 	end
 	-- Première lecture : le groupe apprend mon rôle ; ensuite, seulement s'il change
 	Announce(first)
+	-- Peinture du thème « Ma classe » : après le rôle, une erreur d'affichage ne l'empêche jamais
+	if treeChanged and UI and UI.Repaint and Z.db and Z.db.windowTheme == "CLASS" then Z:Try("peinture des talents", UI.Repaint) end
 end
 local function ReadSoon()
 	if timer then return end
