@@ -3,6 +3,7 @@
 MISSING = {}
 RAID = false
 local frames = {}
+MOCK_FRAMES = frames -- tous les cadres créés, pour les essais qui les passent en revue
 local Obj = {}
 Obj.__index = function(t, k)
 	local v = Obj[k]
@@ -18,17 +19,24 @@ local HIDE_RUNS_ONHIDE = { LyorunePicker = true, LyoruneMacroImport = true, Lyor
 local function new(kind, name, parent)
 	local o = setmetatable({ _kind = kind, _name = name, _parent = parent, _scripts = {}, _attr = {}, _events = {}, _shown = true, _w = 100, _h = 20,
 		_hideRuns = name and HIDE_RUNS_ONHIDE[name], _level = parent and (parent._level or 1) + 1 or 1 }, Obj)
+	if kind == "Button" or kind == "CheckButton" then o._mouse = true end -- un bouton prend la souris dès sa création
 	frames[#frames + 1] = o
 	if name then _G[name] = o end
 	return o
 end
 
-function Obj:SetScript(n, f) self._scripts[n] = f end
+-- Comme en jeu (vu le 05/12/2026) : accrocher OnEnter ou OnLeave à un cadre lui donne la souris
+local MOUSE_SCRIPTS = { OnEnter = true, OnLeave = true }
+function Obj:SetScript(n, f)
+	self._scripts[n] = f
+	if f and MOUSE_SCRIPTS[n] then self._mouse = true end
+end
 function Obj:SetHyperlinksEnabled(on) self._links = on end
 function Obj:GetScript(n) return self._scripts[n] end
 function Obj:HookScript(n, f)
 	local old = self._scripts[n]
 	self._scripts[n] = old and function(...) old(...) f(...) end or f
+	if f and MOUSE_SCRIPTS[n] then self._mouse = true end
 end
 function Obj:Run(n, ...) if self._scripts[n] then return self._scripts[n](self, ...) end end
 function Obj:SetAttribute(k, v) self._attr[k] = v; self:Run("OnAttributeChanged", k, v) end

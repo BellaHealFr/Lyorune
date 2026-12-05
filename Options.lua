@@ -142,9 +142,14 @@ local function Explain(widget, label, text, item)
 	local function Enter(self)
 		if witness then witness.Explain(self, label, widget.help, item) end
 	end
+	-- Seulement les éléments qui prennent déjà la souris (boutons, rail, rune d'or) : en jeu, accrocher OnEnter à un
+	-- cadre lui donne la souris (vu en jeu, 05/12/2026) ; une bordure ou une bande de choix avalait alors les clics
+	-- des boutons qu'elle couvre. Leur survol passe à la ligne, qui prévient la colonne.
 	local function Hook(frame)
-		frame:HookScript("OnEnter", Enter)
-		frame:HookScript("OnLeave", LeaveHelp)
+		if frame:IsMouseEnabled() then
+			frame:HookScript("OnEnter", Enter)
+			frame:HookScript("OnLeave", LeaveHelp)
+		end
 		for _, child in ipairs({ frame:GetChildren() }) do Hook(child) end
 	end
 	widget:EnableMouse(true) -- la ligne entière, nom compris

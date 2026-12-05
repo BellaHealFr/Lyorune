@@ -17199,6 +17199,44 @@ step("relecture du plan des options : atlas absents (repli), images relachees au
   assert(ok, err)
 end)
 
+step("aucun cadre ne prend les clics des boutons qu'il couvre (bordure, bande de choix), dans toutes les fenetres", function()
+  -- Toutes les pages des options et chacun de leurs onglets, construites ici si un essai ne l'a pas fait
+  Z:ToggleOptions("Accueil")
+  local w = Z:OptionsWindow()
+  local opened = 0
+  for i in ipairs(w.chapters) do
+    local page = w.Select(i)
+    for _, tab in ipairs(page.tabs or {}) do tab:Run("OnClick", "LeftButton") opened = opened + 1 end
+  end
+  assert(#w.chapters >= 13 and opened >= #w.chapters, "toutes les pages et leurs onglets")
+  w:Hide()
+  -- Un cadre qui prend la souris (sans être un bouton) étendu sur tout son parent passe devant les autres éléments
+  -- cliquables de ce parent et avale leurs clics (bug du 05/12/2026 : bordure d'une bande de choix)
+  local function Covers(f, parent)
+    if f._all == parent then return true end
+    local tl, br = f._points and f._points.TOPLEFT, f._points and f._points.BOTTOMRIGHT
+    return tl and br and (tl[2] == parent or tl[2] == nil) and (br[2] == parent or br[2] == nil) and true or false
+  end
+  local bad = {}
+  for _, f in ipairs(MOCK_FRAMES) do
+    local parent = f._parent
+    if parent and f._mouse and f._kind ~= "Button" and f._kind ~= "CheckButton" and f._kind ~= "EditBox" and Covers(f, parent) then
+      for _, other in ipairs(parent._children or {}) do
+        if other ~= f and other._mouse and (other._level or 1) <= (f._level or 1) then
+          bad[#bad + 1] = (f.isBorder and "bordure" or f._kind) .. " sur " .. tostring(other._kind)
+          break
+        end
+      end
+    end
+  end
+  assert(#bad == 0, "cadres qui avalent des clics : " .. table.concat(bad, ", ", 1, math.min(#bad, 5)) .. " (" .. #bad .. ")")
+  -- Une ligne de choix : bande et bordure sans souris, ses boutons la prennent
+  local value = "a"
+  local seg = Z.UI.Segmented(UIParent, "essai", { { "a", "A" }, { "b", "B" } }, function() return value end, function(v) value = v end)
+  seg:Hide()
+  assert(not seg.strip.border._mouse and seg.segments[1]._mouse, "bande de choix : boutons cliquables")
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
