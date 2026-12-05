@@ -1707,23 +1707,29 @@ end
 function Z:NewsText(selection, kind)
 	local L, UI = Z.L, Z.UI
 	local lines, links = {}, {} -- links : la ligne « Me montrer dans » de chaque cible, faite une fois
-	local accent, dim = UI.Hex("accent"), UI.Hex("dim") -- (lus une fois, pas à chacune des versions)
+	-- Couleurs du texte qui l'affiche : l'encre sur la page de parchemin du MMORPG (lues une fois, pas à chacune des
+	-- versions) ; l'or vif des rubriques devient l'or de l'encre, lisible sur le parchemin
+	local shown = window and window.text
+	local palette = UI.Palette(shown)
+	local accent, dim = UI.Hex("accent", shown), UI.Hex("dim", shown)
+	local inked = palette == UI.ink
+	local gold, goldHex = inked and UI.ink.gold or GOLD, inked and UI.Hex("gold", shown) or "ffd24d"
 	local link = "      %s |H" .. "lyorune:%s|h|cff" .. accent .. L["Me montrer dans %s"] .. "|r|h"
 	-- versions sorties depuis la dernière lecture de cette fenêtre : une rune d'or et « Nouveau pour vous »
 	local seen = Z.db.newsSeen and Z.VersionNumber(Z.db.newsSeen)
-	local fresh = "  " .. RuneText(1, 14, GOLD) .. " |cffffd24d" .. L["Nouveau pour vous"] .. "|r"
+	local fresh = "  " .. RuneText(1, 14, gold) .. " |cff" .. goldHex .. L["Nouveau pour vous"] .. "|r"
 	for _, entry in ipairs(Z.changes) do
 		if not selection or selection == "all" or selection == entry.version or selection == "since" and Fresh(entry, seen) then
 			local first = #lines + 1
 			for _, section in ipairs(Z.changeSections) do
 				local notes = entry[section[1]]
 				if notes and #notes > 0 and (not kind or kind == "all" or kind == section[1]) then
-					lines[#lines + 1] = "  |cffffd24d" .. L[section[2]] .. "|r"
+					lines[#lines + 1] = "  |cff" .. goldHex .. L[section[2]] .. "|r"
 					for i, note in ipairs(notes) do
 						local target, chapter = Z.ChangeLink(entry.version, section[1], i, note)
 						if target then
 							lines[#lines + 1] = "    - " .. L[note]:gsub(PATH, "")
-							links[target] = links[target] or link:format(RuneText(chapter.rune, 12, UI.dim), target, L[chapter.name])
+							links[target] = links[target] or link:format(RuneText(chapter.rune, 12, palette.dim), target, L[chapter.name])
 							lines[#lines + 1] = links[target]
 						else
 							lines[#lines + 1] = "    - " .. L[note]
@@ -1874,20 +1880,33 @@ local function Build()
 	window.list:SetPoint("TOPLEFT", 4, -4)
 	window.list:SetPoint("BOTTOMRIGHT", -4, 4)
 
-	-- À droite, sur la plaque de lecture : le filtre par rubrique, puis les notes
+	-- À droite, sur la plaque de lecture : le filtre par rubrique, puis les notes. MMORPG : page droite du livre de
+	-- sorts sous la plaque, filtre et notes à l'encre (UI.InkZone), sous l'ornement du haut de la page.
 	window.plate = UI.ReadingPlate(window)
 	window.plate:SetPoint("TOPLEFT", LIST_W + 14, -HEAD)
 	window.plate:SetPoint("BOTTOMRIGHT", -10, FOOT)
+	window.pageArt = UI.PageArt(window, "right")
+	window.pageArt:SetAllPoints(window.plate)
+	local page = UI.InkZone(CreateFrame("Frame", nil, window))
+	page:SetAllPoints(window.plate)
 	window.kind = "all"
 	local kinds = { { "all", L["Tout"] } }
 	for _, section in ipairs(Z.changeSections) do kinds[#kinds + 1] = { section[1], L[section[2]] } end
-	window.filter = UI.Segmented(window, "", kinds, function() return window.kind end,
+	window.filter = UI.Segmented(page, "", kinds, function() return window.kind end,
 		function(value) window.kind = value ShowNotes() end)
-	window.filter:SetPoint("TOPLEFT", window.plate, 10, -8)
 	window.filter:SetWidth(window.filter.strip:GetWidth())
-	window.notes = UI.Scroll(window)
-	window.notes:SetPoint("TOPLEFT", window.plate, 14, -42)
+	window.notes = UI.Scroll(window, true)
 	window.notes:SetPoint("BOTTOMRIGHT", window.plate, -4, 6)
+	local function Place() -- au changement de thème : place des ornements, couleurs du texte
+		local top = UI.PageMargin("top")
+		window.filter:SetPoint("TOPLEFT", window.plate, 10, -8 - top)
+		window.notes:SetPoint("TOPLEFT", window.plate, 14, -42 - top)
+		if window:IsShown() then -- réécrite aux couleurs du thème, à la même place de lecture
+			local offset = window.notes.offset
+			ShowNotes()
+			window.notes:ScrollTo(offset)
+		end
+	end
 	local content = window.notes.content
 	content:EnableMouse(true) -- la molette reste au cadre qui défile
 	content:SetHyperlinksEnabled(true) -- liens « Me montrer » du texte
@@ -1900,6 +1919,8 @@ local function Build()
 	window.text:SetJustifyH("LEFT")
 	window.text:SetSpacing(4)
 	window.content, window.scroll = content, window.notes
+	Place()
+	UI.OnSkin(Place)
 
 	-- Pied : où régler l'ouverture après une mise à jour, et le journal complet
 	window.foot = UI.Label(window, 11, nil, "dim")

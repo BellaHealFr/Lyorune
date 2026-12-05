@@ -16784,6 +16784,67 @@ step("refonte des options, lot 6b : MMORPG, cadre a diamants du jeu, pages du li
   assert(ok, err)
 end)
 
+step("refonte des options, lot 6c : MMORPG, traits du journal de quetes, nouveautes sur la page droite, couleurs de classe lisibles a l'encre", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast }
+  local ok, err = pcall(function()
+    Z:ToggleOptions("Apparence")
+    local w = Z:OptionsWindow()
+    local look = w.Select("Apparence")
+    local help = w.witness.help
+    local function Same(c, role) return c[1] == role[1] and c[2] == role[2] and c[3] == role[3] end
+    local divider = UI.Divider(look.content) divider:Hide()
+    Z.db.highContrast, Z.db.windowTheme = false, "MMO" Z:Refresh()
+    local atlas, page = UI.skins.MMO.tex.divider, UI.skins.MMO.tex.page
+    -- Trait du journal de quêtes : sous un titre de rubrique à gauche, au-dessus de « À quoi ça sert » au milieu
+    assert(atlas == "QuestLog-frame-devider", "trait du jeu")
+    assert(divider.art:IsShown() and divider.art._atlas == atlas and divider.art._points.LEFT and not divider.rune:IsShown()
+      and not divider.left:IsShown() and not divider.right:IsShown(), "rubrique : trait du jeu seul, a gauche")
+    assert(help.divider.art:IsShown() and help.divider.art._points.CENTER and help.title._points.TOPLEFT[3] == -14, "a quoi ca sert : trait au milieu, titre dessous")
+    -- Moderne et contraste élevé : trait à rune ; Classique : trait doré
+    Z.db.windowTheme = "MODERN" Z:Refresh()
+    assert(not divider.art:IsShown() and divider.rune:IsShown() and divider.left:IsShown() and help.divider.rune:IsShown(), "Moderne : trait a rune")
+    Z.db.windowTheme = "CLASSIC" Z:Refresh()
+    assert(not divider.art:IsShown() and not divider.rune:IsShown() and divider.left:IsShown(), "Classique : trait dore")
+    Z.db.windowTheme, Z.db.highContrast = "MMO", true Z:Refresh()
+    assert(not divider.art:IsShown() and divider.rune:IsShown(), "contraste eleve : trait a rune")
+    Z.db.highContrast = false Z:Refresh()
+    -- Couleur de classe sur le parchemin : 4,5:1 au moins, teinte gardée ; telle quelle hors des pages
+    local function Lum(r, g, b)
+      local function L(c) return c <= 0.03928 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4 end
+      return 0.2126 * L(r) + 0.7152 * L(g) + 0.0722 * L(b)
+    end
+    local paper = UI.ink.panel
+    for _, c in ipairs({ { 1, 1, 1 }, { 1, 0.96, 0.41 }, { 0.25, 0.78, 0.92 }, { 0.2, 0.1, 0.05 } }) do
+      local r, g, b = UI.InkColor(c[1], c[2], c[3], look.title)
+      assert((Lum(paper[1], paper[2], paper[3]) + 0.05) / (Lum(r, g, b) + 0.05) >= 4.5, "nom lisible sur le parchemin")
+      assert(math.abs(r * c[2] - g * c[1]) < 1e-9, "teinte gardee")
+    end
+    local r, g, b = UI.InkColor(0.2, 0.1, 0.05, look.title)
+    assert(r == 0.2 and g == 0.1 and b == 0.05, "couleur deja sombre : intacte")
+    r, g, b = UI.InkColor(1, 1, 1, w.title)
+    assert(r == 1 and g == 1 and b == 1, "hors des pages : couleur de classe intacte")
+    -- Nouveautés : page droite du livre sous la plaque, filtre et notes à l'encre, sous l'ornement du haut
+    Z:ShowNews()
+    local news = LyoruneNews
+    assert(news.pageArt:IsShown() and news.pageArt._atlas == page.right, "nouveautes : page droite")
+    assert(news.filter._points.TOPLEFT[4] == -8 - page.top and news.notes._points.TOPLEFT[4] == -42 - page.top, "nouveautes : sous l'ornement")
+    assert(UI.Inked(news.text) and Same(news.text._color, UI.skins.MMO.ink.text), "nouveautes : texte a l'encre")
+    local text = news.text:GetText()
+    assert(not text:find("ffd24d", 1, true) and text:find("|cff" .. UI.Hex("gold", news.text), 1, true), "nouveautes : rubriques a l'or de l'encre")
+    assert(not UI.Inked(news.title), "nouveautes : titre hors encre")
+    -- Retour au Moderne fenêtre ouverte : places, couleurs et or vif d'avant
+    Z.db.windowTheme = "MODERN" Z:Refresh()
+    assert(not news.pageArt:IsShown() and news.filter._points.TOPLEFT[4] == -8 and news.notes._points.TOPLEFT[4] == -42, "Moderne : places de toujours")
+    assert(news.text:GetText():find("ffd24d", 1, true) and Same(news.text._color, UI.text), "Moderne : couleurs du theme")
+    news:Hide()
+    w:Hide()
+  end)
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,

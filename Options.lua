@@ -2715,12 +2715,13 @@ local function AuthorWord(page, width)
 end
 
 -- Un ami du mur : son nom à la couleur de sa classe, puis sa classe et son mode de jeu (traduits mot par mot) ;
--- shown : le texte qui l'affiche (à l'encre sur une page de parchemin)
+-- shown : le texte qui l'affiche (à l'encre sur une page de parchemin, couleur de classe assombrie pour rester lisible)
 local function FriendLine(friend, shown)
 	if type(friend) == "string" then return friend end
 	local text = friend.name or ""
 	if friend.class and friend.class ~= "" then
 		local r, g, b = Z.ClassColor(friend.class)
+		r, g, b = UI.InkColor(r, g, b, shown) -- assombrie sur le parchemin
 		text = ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), text)
 	end
 	local about = {}
@@ -3742,8 +3743,11 @@ local function BuildWitness()
 	local help = CreateFrame("Frame", nil, col)
 	help:SetPoint("TOPLEFT", col.testText, "BOTTOMLEFT", 0, -14)
 	help:SetPoint("BOTTOMRIGHT", col, "BOTTOMLEFT", 15 + STAGE_W, 8)
+	help.divider = UI.Divider(help, "CENTER") -- trait au-dessus du bloc (celui du journal de quêtes en MMORPG)
+	help.divider:SetPoint("TOPLEFT", 0, -2)
+	help.divider:SetPoint("TOPRIGHT", 0, -2)
 	help.title = UI.Heading(help, 13)
-	help.title:SetPoint("TOPLEFT")
+	help.title:SetPoint("TOPLEFT", 0, -14)
 	help.title:SetText(L["À quoi ça sert"])
 	help.name = UI.Label(help, 12, nil, "gold")
 	help.name:SetPoint("TOPLEFT", help.title, "BOTTOMLEFT", 0, -6)
@@ -3760,7 +3764,7 @@ local function BuildWitness()
 	help.text:SetJustifyV("TOP")
 	help.text:SetSpacing(2)
 	col.help = help
-	local HELP_MIN = 80 -- titre, nom et deux lignes d'aide
+	local HELP_MIN = 94 -- trait, titre, nom et deux lignes d'aide
 	local function Fits() -- place sous le mode test (inconnue avant le premier affichage : on suppose que oui)
 		local low, bottom = col.testText:GetBottom(), col:GetBottom()
 		return not (low and bottom) or low - bottom - 22 >= HELP_MIN
