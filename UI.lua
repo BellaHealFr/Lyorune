@@ -93,7 +93,8 @@ end
 --                 bare = cadre seul, sans barre de titre } ; plainBackdrop prend la place de backdrop si le jeu n'a
 --                 plus ces mises en page
 --     page      : pages de parchemin (atlas du jeu) { left, right, ribbon, top, bottom }, voir UI.PageArt
---   ink       : couleurs de l'encre écrite sur ces pages, par rôle (UI.InkZone)
+--     divider   : trait du jeu (atlas) à la place du trait à rune des séparateurs (UI.Divider)
+--   ink    : couleurs de l'encre écrite sur ces pages, par rôle (UI.InkZone)
 --     gameTabs  : onglets du haut du jeu (atlas uiframe-tab-*) pour les onglets de partie (UI.Tab) ; les autres
 --                 boutons à bascule (UI.SetTab) gardent tab et tabActive
 --   texTint   : { r, g, b }, teinte posée en jeu sur le fond, le cadre et la case témoin dessinés en gris neutres
@@ -191,6 +192,9 @@ UI.skins = {
 			-- Case témoin et faux groupe sur fond sombre, dans le cadre du journal de quêtes, qui déborde comme dans
 			-- le jeu (QuestMapFrame.xml, QuestLogBorderFrameTemplate)
 			witness = { atlas = "QuestLog-frame", outset = { 3, 7, 3, 6 }, dark = true },
+			-- Trait du journal de quêtes du jeu (QuestMapFrame.xml) sous les titres de rubrique et au-dessus de « À quoi
+			-- ça sert » (UI.Divider)
+			divider = "QuestLog-frame-devider",
 		},
 	},
 	WINTER = { -- Noël, dans l'esprit du Voile d'hiver : vert sapin, velours rouge, givre, neige qui tombe, guirlande
@@ -422,6 +426,23 @@ end
 function UI.Hex(role, obj)
 	local c = UI.Palette(obj)[role]
 	return string.format("%02x%02x%02x", c[1] * 255 + 0.5, c[2] * 255 + 0.5, c[3] * 255 + 0.5)
+end
+
+-- Couleur vive (couleur de classe) pour le texte obj : sur une page de parchemin, assombrie par pas de 10 % jusqu'à
+-- 4,5:1 de contraste avec le papier (prêtre blanc, voleur jaune deviennent lisibles), la teinte gardée ; telle
+-- quelle ailleurs
+local function Luminance(r, g, b)
+	local function Linear(c) return c <= 0.03928 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4 end
+	return 0.2126 * Linear(r) + 0.7152 * Linear(g) + 0.0722 * Linear(b)
+end
+function UI.InkColor(r, g, b, obj)
+	if not Inked(obj) then return r, g, b end
+	local paper = Luminance(UI.ink.panel[1], UI.ink.panel[2], UI.ink.panel[3]) + 0.05
+	for _ = 1, 20 do
+		if paper / (Luminance(r, g, b) + 0.05) >= 4.5 then break end
+		r, g, b = r * 0.9, g * 0.9, b * 0.9
+	end
+	return r, g, b
 end
 
 -- Nom du thème à montrer pour une valeur du réglage : « Ma classe » (CLASS) prend celui de la classe du personnage
@@ -1407,14 +1428,32 @@ function UI.Framed(frame)
 	return UI.Style(frame, "frame")
 end
 
--- Séparateur de rubrique. Moderne et MMORPG : trait coupé par une rune. Classique : simple trait doré du jeu.
+-- Séparateur de rubrique. Moderne : trait coupé par une rune. Classique : simple trait doré du jeu. Thème à trait
+-- du jeu (tex.divider, MMORPG) : ce trait seul, 150 × 15, à gauche (f.align = "CENTER" : au milieu) ; le jeu
+-- l'étire en largeur à 15 de haut (QuestMapFrame.xml). Créé au premier thème qui en a un.
+local DIVIDER_W, DIVIDER_H = 150, 15
 function UI.styles.divider(f, kit)
-	local rune = kit ~= "CLASSIC"
+	local atlas = Images(kit).divider
+	if atlas and not f.art then
+		f.art = f:CreateTexture(nil, "ARTWORK")
+		f.art:SetSize(DIVIDER_W, DIVIDER_H)
+		f.art:SetPoint(f.align or "LEFT")
+	end
+	if f.art then
+		if atlas and f.art.skinAtlas ~= atlas then
+			f.art.skinAtlas = atlas
+			f.art:SetAtlas(atlas)
+		end
+		f.art:SetShown(atlas and true or false)
+	end
+	local rune = kit ~= "CLASSIC" and not atlas
 	f.rune:SetShown(rune)
+	f.left:SetShown(not atlas)
+	f.right:SetShown(rune)
+	if atlas then return end
 	f.left:ClearAllPoints()
 	f.left:SetPoint("LEFT")
 	f.left:SetPoint("RIGHT", rune and f.rune or f, rune and "LEFT" or "RIGHT", rune and -5 or 0, 0)
-	f.right:SetShown(rune)
 end
 
 -- Réglage qui s'allume ou s'éteint dans la page d'options : la case à coche runique du thème, à droite de son
@@ -2195,9 +2234,11 @@ function UI.Edit(parent, width, onEnter)
 	return UI.Style(e, "field")
 end
 
--- Séparateur de rubrique : un trait fin coupé en son milieu par une petite rune dorée
-function UI.Divider(parent)
+-- Séparateur de rubrique : un trait fin coupé en son milieu par une petite rune dorée ; align : place du trait du
+-- jeu quand le thème en a un ("LEFT" sans rien dire, "CENTER")
+function UI.Divider(parent, align)
 	local f = CreateFrame("Frame", nil, parent)
+	f.align = align
 	f:SetHeight(9)
 	f.rune = UI.Paint(UI.Rune(f, "ARTWORK", 20, 9), "gold", 0.8)
 	f.rune:SetPoint("CENTER")
