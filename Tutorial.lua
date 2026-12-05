@@ -291,7 +291,7 @@ local steps = {
 		title = "Recherche et Accueil",
 		text = "Un réglage introuvable ? Tapez un mot dans la |cff33dd88recherche|r (|cff33dd88Ctrl F|r) : un réglage, avec sa valeur, ou un chapitre ; un clic vous y mène. Votre |cff33dd88profil|r, en haut à droite, mène à Profils et partage.\n\n"
 			.. "L'|cff33dd88Accueil|r, en haut de la barre, liste vos réglages changés et relance ce tutoriel. "
-			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : |cff33dd88Me montrer|r mène au réglage de chacune. "
+			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : les versions à gauche, un filtre Nouveau, Amélioré, Corrigé, et |cff33dd88Me montrer dans|r un chapitre sous chaque nouveauté. "
 			.. "Tout en bas, |cff33dd88Les amis de Lyorune|r : Lyorune en chiffres, le canal des soigneurs (français, anglais) et votre carnet de soigneur.",
 		window = "Accueil",
 		target = function() return Z:OptionsWindow().search end,

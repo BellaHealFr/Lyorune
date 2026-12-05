@@ -3163,6 +3163,21 @@ function Z.TabOfSetting(key)
 	return settingChapter[key]
 end
 
+-- Un chapitre par son nom ou un ancien nom (« Me montrer dans <chapitre> » des nouveautés, Changes.lua) : son
+-- nom d'aujourd'hui et sa rune, nil s'il n'existe plus. Lu une seule fois dans la liste, au premier besoin.
+local chapterInfo
+function Z.ChapterInfo(name)
+	if not chapterInfo then
+		chapterInfo = {}
+		for _, chapter in ipairs(Chapters()) do
+			local info = { name = chapter.name, rune = chapter.rune }
+			chapterInfo[chapter.name] = info
+			for _, old in ipairs(chapter.old or {}) do chapterInfo[old] = info end
+		end
+	end
+	return chapterInfo[name]
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Fenêtre, barre latérale, pages qui défilent et recherche
 ----------------------------------------------------------------------------------------------------

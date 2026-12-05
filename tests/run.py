@@ -11695,7 +11695,7 @@ step("1.47.0 : Me montrer, nouveautes pas encore vues, bilan du donjon et de la 
       end
     end
     local text = Z:NewsText()
-    assert(text:find("|Hlyorune:show:pets|h", 1, true) and text:find("[Me montrer]", 1, true), "lien Me montrer absent")
+    assert(text:find("|Hlyorune:show:pets|h", 1, true) and text:find("Me montrer dans Disposition", 1, true), "lien Me montrer absent")
     assert(not text:find("lyorune:show:false", 1, true), "lien vers rien")
     -- un clic sur le lien ouvre les options sur le reglage
     Z:ShowNews()
@@ -11707,7 +11707,7 @@ step("1.47.0 : Me montrer, nouveautes pas encore vues, bilan du donjon et de la 
     assert(content and content:GetScript("OnHyperlinkClick"), "liens des nouveautes non actifs")
     local w = Z:OptionsWindow()
     if w and w:IsShown() then w:Hide() end
-    content:Run("OnHyperlinkClick", "lyorune:show:showDpsRole", "[Me montrer]", "LeftButton")
+    content:Run("OnHyperlinkClick", "lyorune:show:showDpsRole", "Me montrer", "LeftButton")
     w = Z:OptionsWindow()
     assert(w:IsShown() and Z:OptionChapter() == Z.TabOfSetting("showDpsRole"), "Me montrer : mauvais chapitre " .. tostring(Z:OptionChapter()))
     assert(w.found and w.found.key == "showDpsRole", "Me montrer : reglage pas mis en lumiere")
@@ -11764,7 +11764,7 @@ step("1.47.0 : Me montrer, nouveautes pas encore vues, bilan du donjon et de la 
     Z:ShowNews() news:Hide() news:Run("OnHide")
     -- (la rune elle-meme : une note de version peut citer ces mots)
     assert(Z.db.newsSeen == Z.version and not Z:NewsText():find("|cffffd24dNouveau pour vous|r", 1, true), "nouveautes lues : rune restee")
-    for _, key in ipairs({ "En tout", "Aujourd'hui", "Me montrer", "Nouveau pour vous", "%s soins, %s résurrections, %s buffs",
+    for _, key in ipairs({ "En tout", "Aujourd'hui", "Me montrer dans %s", "Nouveau pour vous", "%s soins, %s résurrections, %s buffs",
       "Bilan du jour : %s.", "%s (%d min) : %s.",
       "Mène au réglage de cette nouveauté dans les options." }) do
       assert(Z.translations.enUS[key], "sans traduction anglaise : " .. key)
@@ -16492,6 +16492,113 @@ step("refonte des options, lot 4 : « A quoi ca sert » dans la colonne de la ca
   col:Run("OnShow")
   assert(help:IsShown() and help.name:GetText() == "", "le bloc revient a l'ouverture")
   w:Hide()
+end)
+
+step("refonte des options, lot 5 : nouveautes en deux colonnes, Me montrer dans <chapitre>, controle J1", function()
+  local L = Z.L
+  local saved = { seen = Z.db.newsSeen, theme = Z.db.windowTheme }
+  local ok, err = pcall(function()
+    -- Le chapitre d'une note : « (Options › X) » ou « (Options › X › Réglage) », ancien nom compris
+    assert(Z.NoteChapter("Texte. (Options › Apparence)").name == "Apparence", "chapitre en fin de note")
+    assert(Z.NoteChapter("Texte (Options › Joueurs › Montrer la menace).").name == "Joueurs", "chapitre suivi d'un reglage")
+    local old = Z.NoteChapter("Texte (Options › Clics).")
+    assert(old.name == "Sorts et raccourcis" and old.rune == 1, "ancien nom d'un chapitre")
+    assert(not Z.NoteChapter("Texte (Options › Inconnu).") and not Z.NoteChapter("Sans chemin."), "chapitre inconnu")
+    -- chaque chemin écrit dans Changes.lua mène à un chapitre qui existe ; une note avec lien perd son chemin
+    local plain
+    for _, entry in ipairs(Z.changes) do
+      for _, section in ipairs(Z.changeSections) do
+        for i, note in ipairs(entry[section[1]] or {}) do
+          if note:find("(Options ›", 1, true) then
+            assert(Z.NoteChapter(note), "chapitre introuvable : " .. note)
+            if not Z.ChangeShow(entry.version, section[1], i) then plain = plain or { entry.version, section[1], note } end
+          end
+        end
+      end
+    end
+    assert(plain, "aucune note avec un chemin seul")
+    local text = Z:NewsText(plain[1], plain[2])
+    local chapter = Z.NoteChapter(plain[3])
+    assert(text:find("|Hlyorune:chapter:" .. chapter.name .. "|h", 1, true)
+      and text:find(L["Me montrer dans %s"]:format(chapter.name), 1, true), "lien du chapitre absent")
+    assert(not text:find("(Options ›", 1, true), "chemin reste dans la note : " .. text)
+
+    -- Choix de la colonne de gauche : depuis la visite, une version, une rubrique, rien de ce type
+    Z.db.newsSeen = Z.changes[3].version
+    text = Z:NewsText("since")
+    assert(text:find("Lyorune " .. Z.changes[1].version, 1, true) and text:find("Lyorune " .. Z.changes[2].version, 1, true)
+      and not text:find("Lyorune " .. Z.changes[3].version, 1, true), "depuis votre visite")
+    local fixedOnly
+    for _, entry in ipairs(Z.changes) do
+      if #entry.fixed > 0 and #entry.added == 0 and #entry.improved == 0 then fixedOnly = entry break end
+    end
+    text = Z:NewsText(fixedOnly.version, "fixed")
+    assert(text:find(L["Corrigé"], 1, true) and not text:find(L["Nouveau"] .. "|r", 1, true), "filtre Corrige")
+    assert(Z:NewsText(fixedOnly.version, "added") == "|cff" .. Z.UI.Hex("dim") .. L["Rien de ce type à montrer ici."] .. "|r", "rien de ce type")
+
+    -- La fenêtre : « Depuis votre visite » choisi à l'ouverture, avec le nombre de versions
+    Z:ShowNews()
+    local news = LyoruneNews
+    assert(news.selection == "since" and news.rowOf.since:IsShown() and news.rowOf.since.bg:IsShown(), "depuis votre visite a l'ouverture")
+    assert(news.sub:GetText() == L["%d versions depuis votre dernière visite"]:format(2), "sous-titre : " .. news.sub:GetText())
+    assert(news.rowOf[Z.changes[1].version].label:GetText():find("|T", 1, true)
+      and not news.rowOf[Z.changes[3].version].label:GetText():find("|T", 1, true), "rune d'or des versions non lues")
+    assert(news.all.label:GetText() == L["Journal complet (%d versions)"]:format(#Z.changes), "journal complet")
+    assert(news.plate and news.plate.lipBottom, "plaque de lecture des notes")
+    -- une version, puis une rubrique, puis le journal complet
+    news.rowOf[fixedOnly.version]:Run("OnClick", "LeftButton")
+    assert(news.selection == fixedOnly.version and news.rowOf[fixedOnly.version].bg:IsShown() and not news.rowOf.since.bg:IsShown(), "version choisie")
+    news.filter.segments[4]:Run("OnClick")
+    assert(news.kind == "fixed" and news.text:GetText():find(L["Corrigé"], 1, true), "filtre de la fenetre")
+    news.filter.segments[2]:Run("OnClick")
+    assert(news.text:GetText():find(L["Rien de ce type à montrer ici."], 1, true), "filtre sans note")
+    news.filter.segments[1]:Run("OnClick")
+    news.all:Run("OnClick", "LeftButton")
+    assert(news.selection == "all" and news.text:GetText():find("Lyorune " .. Z.changes[#Z.changes].version, 1, true), "journal complet montre")
+    -- le lien d'un chapitre ouvre les options sur ce chapitre
+    local w = Z:OptionsWindow()
+    if w and w:IsShown() then w:Hide() end
+    news.content:Run("OnHyperlinkClick", "lyorune:chapter:Alertes", "Me montrer", "LeftButton")
+    assert(Z:OptionsWindow():IsShown() and Z:OptionChapter() == "Alertes", "Me montrer dans un chapitre")
+    news.content:Run("OnHyperlinkClick", "lyorune:chapter:Inconnu", "Me montrer", "LeftButton")
+    assert(Z:OptionChapter() == "Alertes", "chapitre inconnu ouvert")
+    -- lue à la fermeture : rouverte, plus de « Depuis votre visite », la dernière version choisie
+    news.filter.segments[4]:Run("OnClick")
+    news:Hide() news:Run("OnHide")
+    Z:ShowNews()
+    assert(news.kind == "all" and news.filter.segments[1].selected, "filtre garde a la reouverture")
+    assert(Z.changeSections[1][2] == "Nouveau", "rubriques partagees modifiees")
+    assert(not news.rowOf.since:IsShown() and news.selection == Z.changes[1].version and news.sub:GetText() == L["Tout est lu"], "rouverte apres lecture")
+    assert(news.rowOf[Z.changes[1].version]._points.TOPLEFT[3] == 0, "versions remontees")
+    news:Hide() news:Run("OnHide")
+    -- rien encore lu (première installation) : pas de « Tout est lu »
+    Z.db.newsSeen = nil
+    Z:ShowNews()
+    assert(news.sub:GetText() == "" and news.selection == Z.changes[1].version, "sous-titre avant toute lecture")
+    news:Hide() news:Run("OnHide")
+
+    -- Contrôle J1 : chaque thème, chaque chapitre et la fenêtre des nouveautés s'ouvrent sans erreur
+    for _, theme in ipairs(Themes()) do
+      Z.db.windowTheme = theme Z:Refresh()
+      for _, ch in ipairs(Z:OptionsTabs()) do
+        local page = Z:OptionsWindow().Select(ch.name)
+        assert(page.head:IsShown(), theme .. " : " .. ch.name)
+      end
+      Z:ShowNews()
+      assert(news:IsShown() and news.text:GetText() ~= "", theme .. " : nouveautes")
+      news:Hide() news:Run("OnHide")
+    end
+    for _, key in ipairs({ "Me montrer dans %s", "Ouvre les options sur le chapitre de cette nouveauté.", "Rien de ce type à montrer ici.",
+      "Tout", "Depuis votre visite", "Tout est lu", "1 version depuis votre dernière visite", "%d versions depuis votre dernière visite",
+      "Journal complet (%d versions)", "S'ouvre seule après une mise à jour : réglage dans « Général et aide »." }) do
+      assert(Z.translations.enUS[key], "sans traduction anglaise : " .. key)
+    end
+    Z:OptionsWindow():Hide()
+  end)
+  Z.db.newsSeen, Z.db.windowTheme = saved.seen, saved.theme
+  Z:Refresh()
+  if LyoruneNews then LyoruneNews:Hide() end
+  assert(ok, err)
 end)
 
 step("aucune variable globale imprevue", function()

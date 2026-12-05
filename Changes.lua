@@ -1647,25 +1647,51 @@ Z.changeShows = {
 -- Rubriques, dans l'ordre d'affichage
 Z.changeSections = { { "added", "Nouveau" }, { "improved", "Amélioré" }, { "fixed", "Corrigé" } }
 
+
 local window
 
--- Première rune de l'atlas (128 x 64 pixels, runes de 16), en or, dans le texte
-local NEW_RUNE = "|TInterface\\AddOns\\Lyorune\\Media\\Runes:14:14:0:0:128:64:0:16:0:16:255:210:77|t"
+-- Une rune de l'atlas (128 x 64 pixels, 8 colonnes de runes de 16) dans le texte, de la couleur d'un rôle du thème
+local RUNE_TEXT = "|TInterface\\AddOns\\Lyorune\\Media\\Runes:%d:%d:0:0:128:64:%d:%d:%d:%d:%d:%d:%d|t"
+local function RuneText(index, size, color)
+	local x, y = (index - 1) % 8 * 16, math.floor((index - 1) / 8) * 16
+	return RUNE_TEXT:format(size, size, x, x + 16, y, y + 16, color[1] * 255, color[2] * 255, color[3] * 255)
+end
+local GOLD = { 1, 210 / 255, 77 / 255 } -- or de « Nouveau pour vous »
 
--- Le réglage d'une ligne des nouveautés, s'il a encore sa ligne dans les options
+-- Le réglage d'une ligne des nouveautés, s'il a encore sa ligne dans les options (et le nom de son chapitre)
 function Z.ChangeShow(version, section, index)
 	local shows = Z.changeShows[version]
 	local key = shows and shows[section] and shows[section][index]
-	if key and Z.TabOfSetting and Z.TabOfSetting(key) then return key end
+	local tab = key and Z.TabOfSetting and Z.TabOfSetting(key)
+	if tab then return key, tab end
 end
 
--- Nombre de versions sorties depuis la dernière lecture de la fenêtre des nouveautés (chiffre d'or du bouton
--- Nouveautés, en haut des options)
+-- Le chapitre d'une note, écrit à sa fin par outils/publier.py : « (Options › Chapitre) » ou
+-- « (Options › Chapitre › Réglage) ». Son nom d'aujourd'hui et sa rune (Z.ChapterInfo), nil sans chapitre connu.
+local PATH = "%s*%(Options › ([^%)]+)%)"
+function Z.NoteChapter(note)
+	local path = note:match(PATH)
+	local name = path and (path:match("^(.-) › ") or path)
+	return name and Z.ChapterInfo(name)
+end
+
+-- Où mène « Me montrer » pour une ligne : le réglage (Z.changeShows), sinon le chapitre écrit dans la note.
+-- Rend le lien (« show:clé » ou « chapter:nom ») et le chapitre ({ name, rune }), ou rien.
+function Z.ChangeLink(version, section, index, note)
+	local key, tab = Z.ChangeShow(version, section, index)
+	local chapter = tab and Z.ChapterInfo(tab)
+	if chapter then return "show:" .. key, chapter end
+	chapter = Z.NoteChapter(note)
+	if chapter then return "chapter:" .. chapter.name, chapter end
+end
+
 -- Une version sortie après la dernière lecture (seen : son numéro, nil avant toute lecture)
 local function Fresh(entry, seen)
 	return seen and Z.VersionNumber(entry.version) > seen
 end
 
+-- Nombre de versions sorties depuis la dernière lecture de la fenêtre des nouveautés (chiffre d'or du bouton
+-- Nouveautés, en haut des options)
 function Z:NewsUnread()
 	local seen = Z.db.newsSeen and Z.VersionNumber(Z.db.newsSeen)
 	local count = 0
@@ -1675,89 +1701,228 @@ function Z:NewsUnread()
 	return count
 end
 
-function Z:NewsText()
-	local L = Z.L
-	local lines = {}
-	local accent, dim = Z.UI.Hex("accent"), Z.UI.Hex("dim") -- (lus une fois, pas à chacune des versions)
-	local link = " |Hlyorune:show:%s|h|cff" .. accent .. "[" .. L["Me montrer"] .. "]|r|h"
+-- Le texte des nouveautés. selection : nil ou "all" (toutes les versions), "since" (celles sorties depuis la
+-- dernière lecture) ou un numéro de version ; kind : nil ou "all", sinon une rubrique (added, improved, fixed).
+-- Sous chaque note qui en a un, le lien « Me montrer dans <chapitre> » (le chemin écrit dans la note s'efface).
+function Z:NewsText(selection, kind)
+	local L, UI = Z.L, Z.UI
+	local lines, links = {}, {} -- links : la ligne « Me montrer dans » de chaque cible, faite une fois
+	local accent, dim = UI.Hex("accent"), UI.Hex("dim") -- (lus une fois, pas à chacune des versions)
+	local link = "      %s |H" .. "lyorune:%s|h|cff" .. accent .. L["Me montrer dans %s"] .. "|r|h"
 	-- versions sorties depuis la dernière lecture de cette fenêtre : une rune d'or et « Nouveau pour vous »
 	local seen = Z.db.newsSeen and Z.VersionNumber(Z.db.newsSeen)
-	local fresh = "  " .. NEW_RUNE .. " |cffffd24d" .. L["Nouveau pour vous"] .. "|r"
+	local fresh = "  " .. RuneText(1, 14, GOLD) .. " |cffffd24d" .. L["Nouveau pour vous"] .. "|r"
 	for _, entry in ipairs(Z.changes) do
-		lines[#lines + 1] = "|cff" .. accent .. "Lyorune " .. entry.version .. "|r  |cff" .. dim .. entry.date .. "|r"
-			.. (Fresh(entry, seen) and fresh or "")
-		for _, section in ipairs(Z.changeSections) do
-			local notes = entry[section[1]]
-			if notes and #notes > 0 then
-				lines[#lines + 1] = "  |cffffd24d" .. L[section[2]] .. "|r"
-				for i, note in ipairs(notes) do
-					local key = Z.ChangeShow(entry.version, section[1], i)
-					lines[#lines + 1] = "    - " .. L[note] .. (key and link:format(key) or "")
+		if not selection or selection == "all" or selection == entry.version or selection == "since" and Fresh(entry, seen) then
+			local first = #lines + 1
+			for _, section in ipairs(Z.changeSections) do
+				local notes = entry[section[1]]
+				if notes and #notes > 0 and (not kind or kind == "all" or kind == section[1]) then
+					lines[#lines + 1] = "  |cffffd24d" .. L[section[2]] .. "|r"
+					for i, note in ipairs(notes) do
+						local target, chapter = Z.ChangeLink(entry.version, section[1], i, note)
+						if target then
+							lines[#lines + 1] = "    - " .. L[note]:gsub(PATH, "")
+							links[target] = links[target] or link:format(RuneText(chapter.rune, 12, UI.dim), target, L[chapter.name])
+							lines[#lines + 1] = links[target]
+						else
+							lines[#lines + 1] = "    - " .. L[note]
+						end
+					end
 				end
 			end
+			if #lines >= first then -- un titre seulement pour une version qui a des notes à montrer
+				table.insert(lines, first, "|cff" .. accent .. "Lyorune " .. entry.version .. "|r  |cff" .. dim .. entry.date .. "|r"
+					.. (Fresh(entry, seen) and fresh or ""))
+				lines[#lines + 1] = ""
+			end
 		end
-		lines[#lines + 1] = ""
 	end
+	if #lines == 0 then return "|cff" .. dim .. L["Rien de ce type à montrer ici."] .. "|r" end
 	return table.concat(lines, "\n")
 end
 
--- « Me montrer » : le lien mène au réglage dans les options, ouvertes à côté de cette fenêtre
+-- « Me montrer » : le lien mène au réglage, ou au chapitre, dans les options ouvertes à côté de cette fenêtre
 local function LinkClick(_, data)
-	local key = type(data) == "string" and data:match("^lyorune:show:(.+)$")
-	if key and Z:GoToOption(key) and window and window:IsShown() then
+	local kind, value = (type(data) == "string" and data or ""):match("^lyorune:(%a+):(.+)$")
+	local shown = kind == "show" and Z:GoToOption(value)
+	if kind == "chapter" and Z.ChapterInfo(value) then
+		Z:ToggleOptions(value)
+		shown = true
+	end
+	if shown and window and window:IsShown() then
 		Z.UI.PlaceBeside(window) -- options ouvertes par le lien : cette fenêtre se range à côté, sans cacher le réglage
 	end
 end
 
-local function LinkEnter(self)
+local function LinkEnter(self, data)
 	GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
-	GameTooltip:SetText(Z.L["Mène au réglage de cette nouveauté dans les options."], 1, 1, 1, 1, true)
+	local chapter = type(data) == "string" and data:find("^lyorune:chapter:")
+	GameTooltip:SetText(Z.L[chapter and "Ouvre les options sur le chapitre de cette nouveauté."
+		or "Mène au réglage de cette nouveauté dans les options."], 1, 1, 1, 1, true)
 	GameTooltip:Show()
 end
 
-function Z:ShowNews()
-	local UI = Z.UI
-	if not window then
-		window = UI.Window("LyoruneNews", Z.L["Nouveautés de Lyorune"], 560, 400)
-		window.beside = true -- à côté des options, jamais dessous ni par-dessus
-		window:SetFrameStrata("FULLSCREEN_DIALOG")
-		tinsert(UISpecialFrames, "LyoruneNews")
-		local scroll = CreateFrame("ScrollFrame", nil, window)
-		scroll:SetPoint("TOPLEFT", 16, -46)
-		scroll:SetPoint("BOTTOMRIGHT", -16, 16)
-		scroll:EnableMouseWheel(true)
-		scroll:SetScript("OnMouseWheel", function(self, delta)
-			local position = self:GetVerticalScroll() - delta * 40
-			self:SetVerticalScroll(math.max(0, math.min(position, self:GetVerticalScrollRange())))
-		end)
-		local content = CreateFrame("Frame", nil, scroll)
-		content:SetSize(520, 10)
-		content:EnableMouse(true) -- la molette reste au cadre qui défile
-		content:SetHyperlinksEnabled(true) -- liens « Me montrer » du texte
-		content:SetScript("OnHyperlinkClick", LinkClick)
-		content:SetScript("OnHyperlinkEnter", LinkEnter)
-		content:SetScript("OnHyperlinkLeave", function() GameTooltip:Hide() end)
-		scroll:SetScrollChild(content)
-		window.text = UI.Label(content, 12)
-		window.text:SetPoint("TOPLEFT")
-		window.text:SetWidth(520)
-		window.text:SetJustifyH("LEFT")
-		window.text:SetSpacing(4)
-		window.content, window.scroll = content, scroll
-		window:HookScript("OnHide", function() -- lue : plus rien de nouveau pour vous
-			-- Première fermeture après une mise à jour : dire où les relire
-			if Z.db.newsSeen ~= Z.version then
-				Z:Print(Z.L["Pour relire les nouveautés : bouton Nouveautés en haut des options, Maj + clic sur le bouton de la mini-carte, ou /lyorune nouveautes."])
-			end
-			Z.db.newsSeen = Z.version
-			local options = Z:OptionsWindow()
-			if options and options.UpdateNews then options.UpdateNews() end -- le chiffre des Nouveautés s'en va
-		end)
+local WIDTH, LIST_W, ROW_H, HEAD, FOOT = 660, 168, 24, 46, 34
+-- Largeur du texte des notes, fixe : le contenu qui défile ne prend la sienne qu'au calcul de la mise en page,
+-- après la première mesure du texte (plaque, marges du défilement, barre de 8 et ses marges)
+local TEXT_W = WIDTH - (LIST_W + 14) - 10 - 14 - 4 - 8 - 6 - 6
+
+-- Colonne de droite : les notes de ce qui est choisi à gauche, filtrées par rubrique, lues depuis le haut
+local function ShowNotes()
+	window.text:SetText(Z:NewsText(window.selection, window.kind))
+	window.notes:SetContentHeight(window.text:GetStringHeight() + 10)
+	window.notes:ScrollTo(0)
+end
+
+-- Une ligne de la colonne de gauche : « Depuis votre visite » ou une version (et sa date). value : ce qui est
+-- montré à droite (Z:NewsText), nil pour « Journal complet » (aucune ligne choisie)
+local function Pick(value)
+	window.selection = value or "all"
+	for _, row in pairs(window.rowOf) do
+		local on = row.value == value
+		row.bg:SetShown(on)
+		Z.UI.Paint(row.label, on and "text" or "dim")
 	end
-	-- Relu à chaque appel (couleurs du thème en cours), depuis le haut ; ouverte, elle passe devant
-	window.text:SetText(Z:NewsText())
-	window.content:SetHeight(window.text:GetStringHeight() + 10)
-	window.scroll:SetVerticalScroll(0)
-	UI.Reopen(window)
+	ShowNotes()
+end
+
+local function RowClick(row) Pick(row.value) end
+
+-- Créée une fois par ligne, à la première ouverture ; le texte suit à chaque ouverture (rune des versions non lues)
+local function Row(value, date)
+	local row = window.rowOf[value]
+	if row then return row end
+	local UI = Z.UI
+	row = CreateFrame("Button", nil, window.list.content)
+	row:SetHeight(ROW_H)
+	row:SetPoint("RIGHT", window.list.content)
+	row.value = value
+	row.bg = UI.Paint(UI.Tex(row, "BACKGROUND"), "accent", 0.14)
+	row.bg:SetAllPoints()
+	row.bg:Hide()
+	local light = row:CreateTexture(nil, "HIGHLIGHT") -- reflet discret au survol
+	light:SetTexture("Interface\\Buttons\\WHITE8X8")
+	light:SetVertexColor(1, 1, 1, 0.05)
+	light:SetAllPoints()
+	row.label = UI.Label(row, 12, nil, "dim")
+	row.label:SetPoint("LEFT", 8, 0)
+	row.label:SetJustifyH("LEFT")
+	if date then
+		row.date = UI.Label(row, 10, nil, "dim")
+		row.date:SetPoint("RIGHT", -6, 0)
+		row.date:SetText(date)
+	end
+	row:SetScript("OnClick", RowClick)
+	window.rowOf[value] = row
+	return row
+end
+
+-- La colonne de gauche, remise à jour à chaque ouverture (les versions lues perdent leur rune d'or). Rend ce qui
+-- est montré d'abord : « Depuis votre visite » s'il y a du nouveau, sinon la dernière version.
+local function FillList()
+	local L = Z.L
+	local seen = Z.db.newsSeen and Z.VersionNumber(Z.db.newsSeen)
+	local unread = Z:NewsUnread()
+	local n = 0
+	local function Add(value, text, date)
+		local row = Row(value, date)
+		row.label:SetText(text)
+		row:SetPoint("TOPLEFT", 0, -n * ROW_H)
+		row:Show()
+		n = n + 1
+	end
+	if unread > 0 then Add("since", L["Depuis votre visite"]) elseif window.rowOf.since then window.rowOf.since:Hide() end
+	for _, entry in ipairs(Z.changes) do
+		Add(entry.version, entry.version .. (Fresh(entry, seen) and " " .. RuneText(1, 10, GOLD) or ""), entry.date)
+	end
+	window.list:SetContentHeight(n * ROW_H)
+	window.list:ScrollTo(0)
+	window.sub:SetText(not seen and "" or unread == 0 and L["Tout est lu"] or unread == 1 and L["1 version depuis votre dernière visite"]
+		or L["%d versions depuis votre dernière visite"]:format(unread))
+	window.all.label:SetText(L["Journal complet (%d versions)"]:format(#Z.changes))
+	return unread > 0 and "since" or Z.changes[1].version
+end
+
+local function Build()
+	local UI, L = Z.UI, Z.L
+	window = UI.Window("LyoruneNews", L["Nouveautés de Lyorune"], WIDTH, 470)
+	window.beside = true -- à côté des options, jamais dessous ni par-dessus
+	window:SetFrameStrata("FULLSCREEN_DIALOG")
+	tinsert(UISpecialFrames, "LyoruneNews")
+	window.sub = UI.Label(window, 11, nil, "dim")
+	window.sub:SetPoint("LEFT", window.title, "RIGHT", 10, 0)
+
+	-- À gauche : « Depuis votre visite », puis les versions et leur date, sur le ton de la barre latérale
+	local side = CreateFrame("Frame", nil, window)
+	side:SetPoint("TOPLEFT", 10, -HEAD)
+	side:SetPoint("BOTTOMLEFT", 10, FOOT)
+	side:SetWidth(LIST_W)
+	side.bg = UI.Paint(UI.Tex(side, "BACKGROUND"), "side", "sideAlpha")
+	side.bg:SetAllPoints()
+	UI.Style(side, "sidebar")
+	side.line = UI.Paint(UI.Tex(side, "ARTWORK"), "line")
+	side.line:SetWidth(1)
+	side.line:SetPoint("TOPRIGHT")
+	side.line:SetPoint("BOTTOMRIGHT")
+	window.rowOf = {}
+	window.list = UI.Scroll(side)
+	window.list:SetPoint("TOPLEFT", 4, -4)
+	window.list:SetPoint("BOTTOMRIGHT", -4, 4)
+
+	-- À droite, sur la plaque de lecture : le filtre par rubrique, puis les notes
+	window.plate = UI.ReadingPlate(window)
+	window.plate:SetPoint("TOPLEFT", LIST_W + 14, -HEAD)
+	window.plate:SetPoint("BOTTOMRIGHT", -10, FOOT)
+	window.kind = "all"
+	local kinds = { { "all", L["Tout"] } }
+	for _, section in ipairs(Z.changeSections) do kinds[#kinds + 1] = { section[1], L[section[2]] } end
+	window.filter = UI.Segmented(window, "", kinds, function() return window.kind end,
+		function(value) window.kind = value ShowNotes() end)
+	window.filter:SetPoint("TOPLEFT", window.plate, 10, -8)
+	window.filter:SetWidth(window.filter.strip:GetWidth())
+	window.notes = UI.Scroll(window)
+	window.notes:SetPoint("TOPLEFT", window.plate, 14, -42)
+	window.notes:SetPoint("BOTTOMRIGHT", window.plate, -4, 6)
+	local content = window.notes.content
+	content:EnableMouse(true) -- la molette reste au cadre qui défile
+	content:SetHyperlinksEnabled(true) -- liens « Me montrer » du texte
+	content:SetScript("OnHyperlinkClick", LinkClick)
+	content:SetScript("OnHyperlinkEnter", LinkEnter)
+	content:SetScript("OnHyperlinkLeave", function() GameTooltip:Hide() end)
+	window.text = UI.Label(content, 12)
+	window.text:SetPoint("TOPLEFT")
+	window.text:SetWidth(TEXT_W)
+	window.text:SetJustifyH("LEFT")
+	window.text:SetSpacing(4)
+	window.content, window.scroll = content, window.notes
+
+	-- Pied : où régler l'ouverture après une mise à jour, et le journal complet
+	window.foot = UI.Label(window, 11, nil, "dim")
+	window.foot:SetPoint("BOTTOMLEFT", 18, 12)
+	window.foot:SetText(L["S'ouvre seule après une mise à jour : réglage dans « Général et aide »."])
+	window.all = UI.Button(window, "", 190, 22, function() Pick(nil) end)
+	window.all:SetPoint("BOTTOMRIGHT", -12, 7)
+	window.all.label:SetJustifyH("CENTER")
+
+	window:HookScript("OnHide", function() -- lue : plus rien de nouveau pour vous
+		-- Première fermeture après une mise à jour : dire où les relire
+		if Z.db.newsSeen ~= Z.version then
+			Z:Print(L["Pour relire les nouveautés : bouton Nouveautés en haut des options, Maj + clic sur le bouton de la mini-carte, ou /lyorune nouveautes."])
+		end
+		Z.db.newsSeen = Z.version
+		local options = Z:OptionsWindow()
+		if options and options.UpdateNews then options.UpdateNews() end -- le chiffre des Nouveautés s'en va
+	end)
+end
+
+function Z:ShowNews()
+	if not window then Build() end
+	-- Refaite à chaque appel (couleurs du thème en cours, versions lues), sur « Depuis votre visite » s'il y a
+	-- du nouveau, sinon sur la dernière version ; ouverte, elle passe devant
+	window.kind = "all" -- vue neuve : toutes les rubriques
+	window.filter:Update()
+	Pick(FillList())
+	Z.UI.Reopen(window)
 	window:Raise()
 end
