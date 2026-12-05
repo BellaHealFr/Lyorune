@@ -36,9 +36,9 @@ Type `/lyorune` (or click Lyorune's button on the edge of the minimap). The wind
 
 **Setting things**:
 
-- **Switch**: one click turns it on or off (in the Classic theme, it looks like one of the game's checkboxes).
-- **Side by side choices**: click the one you want. A longer list of choices moves to the next one on each click (right-click: the previous one).
-- **Number**: "-" and "+" buttons, or click the value: type the number and press Enter, or adjust it with the mouse wheel. Shift + wheel changes the value without clicking; otherwise the wheel scrolls the page, without changing a setting on the way.
+- **Checkbox**: to the right of the setting's name, one click turns it on (a rune is carved in it) or off (in the Classic theme, it is the game's own checkbox).
+- **Side by side choices**: click the one you want; the chosen one takes the logo's gold (or the theme's look). A longer list of choices moves to the next one on each click (right-click: the previous one).
+- **Number**: a step slider. The arrows on each side of the rail lower or raise it by one step; a click on the rail moves the value there, and you can drag it. The filled part of the rail shows where you are, the small gold line marks the default value. You can also click the value: type the number and press Enter, or adjust it with the mouse wheel. Shift + wheel changes the value without clicking; otherwise the wheel scrolls the page, without changing a setting on the way.
 - **Fine settings (n)**: at the bottom of each part, the less common settings are folded away. One click unfolds them; Lyorune remembers what you unfolded.
 - **Greyed-out setting**: it depends on another setting that is off (for example the mana bar height while the mana bar is off). You can still change it, and it counts as soon as the other one is back on.
 

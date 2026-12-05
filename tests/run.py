@@ -1999,7 +1999,7 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
     local field = w.search.layers and w.search.layers.field
     assert((field and field:IsShown() or false) == (tex.field ~= nil), theme .. " : champ creuse")
     assert(not tex.field or field._tex == tex.field, theme .. " : image du champ")
-    assert(sample.mark._tex == (tex.check or kit == "MMO" and UI.RUNES or UI.WHITE), theme .. " : case a cocher")
+    assert(sample.mark._tex == (tex.check or UI.RUNES), theme .. " : case a cocher (coche du jeu ou rune)")
     assert(sample.box._tex == (tex.box or UI.WHITE), theme .. " : creux de la case")
     for _, area in ipairs({ stage, group }) do
       local framed = area.layers and area.layers.witness
@@ -2049,7 +2049,7 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
   Z.db.highContrast = true Z:Refresh()
   assert(UI.bg[1] == UI.CONTRAST.bg[1] and UI.text[1] == UI.CONTRAST.text[1] and w.bg:IsShown(), "contraste eleve")
   Z.db.highContrast = false Z:Refresh()
-  assert(UI.Hex("accent") == "73c7ff", UI.Hex("accent"))
+  assert(UI.Hex("accent") == "edbf59", UI.Hex("accent")) -- or du logo (Moderne retouché)
 
   -- Réglage changé : une rune s'allume à côté
   local c = UI.Check(UIParent, "essai", function() return false end, function() end)
@@ -4067,19 +4067,20 @@ step("refonte 1.26.0, lot 1 : briques de la fenetre a chapitres", function()
     for _, w in ipairs({ early, Build() }) do
       local sw = w.switch
       sw:Update()
-      assert(sw.track:IsShown() == (kit == "MODERN") and sw.knob:IsShown() == (kit == "MODERN" or kit == "FLAT"), look .. " : rail de l'interrupteur")
-      assert(sw.box:IsShown() == (kit ~= "MODERN"), look .. " : case de l'interrupteur")
-      assert(sw.box._tex == (kit ~= "FLAT" and tex.box or UI.WHITE), look .. " : allure de l'interrupteur")
-      assert(sw.mark:IsShown() == ((kit == "CLASSIC" or kit == "MMO") and sw.on), look .. " : marque")
+      -- lot 2 de la refonte : plus d'interrupteur de téléphone, la case à coche runique du thème, à droite
+      assert(not sw.track and not sw.knob, look .. " : interrupteur de telephone")
+      assert(sw.box:IsShown() and sw.box._point[1] == "RIGHT", look .. " : case a droite du libelle")
+      assert(sw.box._tex == (kit ~= "FLAT" and tex.box or UI.WHITE), look .. " : allure de la case")
+      assert(sw.mark:IsShown() == sw.on and sw.mark._tex == (kit ~= "FLAT" and tex.check or UI.RUNES), look .. " : coche runique")
       w.seg:Update()
       for _, b in ipairs(w.seg.segments) do
         local layers = b.layers or {}
-        assert(b.pill:IsShown() == (b.selected and kit == "MODERN"), look .. " : pastille du choix")
-        assert(b.bg:IsShown() == (b.selected and kit == "FLAT"), look .. " : fond du choix")
+        assert(not b.pill, look .. " : pastille du choix")
+        assert(b.bg:IsShown() == (b.selected and (kit == "FLAT" or kit == "MODERN")), look .. " : fond du choix, rectangulaire")
         assert((layers.gameUp and layers.gameUp:IsShown() or false) == (b.selected and kit == "CLASSIC"), look .. " : bouton du jeu")
         assert((layers.plate and layers.plate:IsShown() or false) == (b.selected and kit == "MMO"), look .. " : plaque doree")
       end
-      assert(w.seg.strip.round:IsShown() == (kit == "MODERN"), look .. " : cadre des choix")
+      assert(not w.seg.strip.round, look .. " : cadre des choix arrondi")
       w.side:SetActive(true)
       local mark = kit ~= "FLAT" and UI.skin.sideMark or nil
       local function Marked(part) return w.side[part] and w.side[part]:IsShown() or false end
@@ -4095,14 +4096,18 @@ step("refonte 1.26.0, lot 1 : briques de la fenetre a chapitres", function()
   end
   Z.db.windowTheme, Z.db.highContrast = "MODERN", false Z:Refresh()
 
-  -- Interrupteur : écrit le réglage, la pastille glisse (sauf en animations réduites) et prend l'accent
+  -- Case d'un réglage (UI.Switch) : écrit le réglage, la rune apparaît en fondu court (sauf en animations réduites)
   local sw = UI.Switch(UIParent, "Familiers", Get("showFocus"), Set("showFocus"))
   sw:Run("OnClick")
-  assert(Z.db.showFocus == true and sw.on and sw.slide:IsPlaying(), "interrupteur")
-  assert(sw.knob._color[1] == UI.accent[1] and sw.confirm:IsPlaying(), "interrupteur allume")
+  assert(Z.db.showFocus == true and sw.on and sw.mark:IsShown() and sw.markIn:IsPlaying(), "case cochee")
+  assert(sw.mark._color[1] == UI.accent[1] and sw.confirm:IsPlaying(), "coche a l'accent")
+  sw:Run("OnClick")
+  assert(Z.db.showFocus == false and not sw.mark:IsShown(), "case decochee")
+  sw.markIn:Stop()
   Z.db.reduceMotion = true
   sw:Run("OnClick")
-  assert(Z.db.showFocus == false and not sw.slide:IsPlaying() and sw.knob._color[1] == UI.dim[1], "interrupteur en animations reduites")
+  assert(Z.db.showFocus == true and sw.mark:IsShown() and not sw.markIn:IsPlaying(), "case en animations reduites")
+  sw:Run("OnClick")
   Z.db.reduceMotion = false
   -- Une case à cocher garde son allure d'avant
   local check = UI.Check(UIParent, "essai", Get("showFocus"), Set("showFocus"))
@@ -4813,7 +4818,10 @@ step("refonte 1.26.0, lot 6b : visite guidee et messages avec les chapitres", fu
   local en = Tour()
   for i, body in ipairs(en) do
     -- l'étape 3 montre les sorts du joueur, avec leur nom du jeu
-    assert(not body:find("%f[%a]tab%f[%A]") and (i == 3 or not body:find("[\195][\160-\191]")), "etape " .. i .. " : " .. body:sub(1, 60))
+    -- (codes de couleur ôtés : « |cffedbf59tab » ne doit pas dépendre de la couleur d'accent du thème)
+    local plain = body:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    local tab = plain:find("%f[%a]tab%f[%A]") and not plain:find("Each part of the chapter has its", 1, true)
+    assert(not tab and (i == 3 or not body:find("[\195][\160-\191]")), "etape " .. i .. " : " .. body:sub(1, 60))
   end
   window = table.concat(en, "|", 7, 10)
   for _, word in ipairs({ "chapter", "badge", "Fine settings", "golden rune", "Reset this page", "preview cell",
@@ -15215,7 +15223,7 @@ step("audit lot 13 : bordure sans table neuve, choix de rangee habilles une fois
       assert(calls == #s.segments, "O037 : " .. theme .. " : boutons habilles " .. calls .. " fois au lieu de " .. #s.segments)
       local chosen, other = s.segments[2], s.segments[1]
       assert(chosen.selected and not other.selected, "O037 : choix")
-      assert(chosen.pill:IsShown() == (kit == "MODERN") and not other.pill:IsShown(), "O037 : pastille " .. theme)
+      assert(chosen.bg:IsShown() == (kit == "MODERN") and not other.bg:IsShown(), "O037 : fond du choix " .. theme)
       assert(other.restKey == nil and (kit == "MODERN" or chosen.restKey ~= nil), "O037 : plaque " .. theme)
       assert(chosen.gameLook == (kit == "CLASSIC") and not other.gameLook, "O037 : bouton du jeu " .. theme)
     end
@@ -16268,6 +16276,77 @@ step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de l
     assert(not look.tabs[1].under:IsShown() or look.tab == 1, theme .. " : onglet inactif souligne")
   end
   Z.db.windowTheme, Z.db.frameAlpha = saved.theme, saved.alpha
+  Z:Refresh()
+  w:Hide()
+end)
+
+step("refonte des options, lot 2 : coche runique, curseur a pas, choix rectangulaires, Moderne a l'or du logo", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast, width = Z.db.width, focus = Z.db.showFocus }
+  -- Moderne retouché : l'or du logo pour les choix, le givre aux runes seulement
+  local modern = UI.skins.MODERN
+  assert(UI.Same(modern.accent, modern.gold), "Moderne : accent qui n'est pas l'or du logo")
+  assert(modern.runeBase[3] > modern.runeBase[1], "Moderne : runes qui ne sont plus de givre")
+  Z.db.windowTheme, Z.db.highContrast = "MODERN", false Z:Refresh()
+
+  -- Chaque réglage oui/non de la page d'options est une case à coche runique, à droite de son nom
+  Z:ToggleOptions("Apparence")
+  local w = Z:OptionsWindow()
+  local settings = w.Select("Apparence").content.settings
+  local boxes, steppers = 0, 0
+  for key, widget in pairs(settings) do
+    if widget.mark and widget.on ~= nil then
+      boxes = boxes + 1
+      assert(not widget.knob and widget.box._point[1] == "RIGHT", key .. " : case a droite")
+    end
+    if widget.rail then
+      steppers = steppers + 1
+      -- trait d'or de la valeur d'installation, posé par la rune des réglages changés
+      assert(widget.rail.mark:IsShown() and widget.rail.mark._color[1] == UI.gold[1], key .. " : trait d'or absent")
+    end
+  end
+  assert(boxes > 0 and steppers > 0, "Apparence sans case ni curseur")
+
+  -- Curseur à pas : flèches, rail rempli jusqu'à la valeur, repère, clic sur le rail, glisser
+  local st = settings.width
+  local lo, hi, pas = unpack(Z.limits.width)
+  local function X(value) return st.rail.thumb._point[4] end
+  Z.db.width = lo st:Update()
+  assert(X() == 2 and not st.rail.fill:IsShown(), "valeur au minimum : repere au bord gauche, rail vide")
+  Z.db.width = hi st:Update()
+  assert(X() == 86 and st.rail.fill:IsShown() and st.rail.fill._w == 84, "valeur au maximum : rail plein")
+  local def = Z.defaults.width
+  local expect = 2 + 84 * (def - lo) / (hi - lo)
+  assert(math.abs(st.rail.mark._point[4] - expect) < 0.01, "trait d'or mal place")
+  st.minus:Run("OnClick") assert(Z.db.width == hi - pas and st.value:GetText() == tostring(hi - pas), "fleche gauche")
+  st.plus:Run("OnClick") assert(Z.db.width == hi, "fleche droite")
+  assert(st.minus.arrow._tex == UI.GAME.arrow and st.plus.arrow._tex == UI.GAME.arrow, "fleches du jeu")
+  -- valeur sous la souris : bornée et ramenée au pas
+  assert(st.ValueAt(-50) == lo and st.ValueAt(500) == hi and st.ValueAt(2 + 42) == st.Snap(lo + (hi - lo) / 2), "valeur pointee")
+  -- clic sur le rail, puis glisser : la valeur suit pendant qu'on tient, la confirmation vient au lâcher
+  st.rail.GetLeft = function() return 100 end
+  CURSOR_X = 100 + 2
+  st.confirm = nil
+  st.rail:Run("OnMouseDown", "RightButton")
+  assert(Z.db.width == hi and not st.rail:GetScript("OnUpdate"), "clic droit sur le rail")
+  st.rail:Run("OnMouseDown", "LeftButton")
+  assert(Z.db.width == lo and st.rail:GetScript("OnUpdate"), "clic sur le rail")
+  CURSOR_X = 100 + 86
+  st.rail:GetScript("OnUpdate")(st.rail)
+  assert(Z.db.width == hi and st.dragged, "glisser")
+  st.rail:Run("OnMouseUp")
+  assert(not st.rail:GetScript("OnUpdate") and not st.dragged and st.confirm and st.confirm:IsPlaying(), "lacher")
+  CURSOR_X, st.rail.GetLeft = nil, nil
+
+  -- Choix côte à côte : rectangulaires, l'or du logo pour le choix retenu, texte sombre lisible dessus
+  for _, look in ipairs({ "MODERN", "CONTRAST" }) do
+    Z.db.highContrast = look == "CONTRAST" Z:Refresh()
+    local seg = UI.Segmented(UIParent, "Sens", { { false, "a" }, { true, "b" } }, function() return false end, function() end)
+    local chosen = seg.segments[1]
+    assert(chosen.bg:IsShown() and not chosen.pill and not seg.strip.round and chosen.bg._color[1] == UI.accent[1], look .. " : choix retenu")
+    assert(not seg.segments[2].bg:IsShown() and chosen.label._color[1] == UI.bg[1], look .. " : texte du choix")
+  end
+  Z.db.windowTheme, Z.db.highContrast, Z.db.width, Z.db.showFocus = saved.theme, saved.contrast, saved.width, saved.focus
   Z:Refresh()
   w:Hide()
 end)
