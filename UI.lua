@@ -86,7 +86,9 @@ end
 --     plate, plateDown : bouton au repos et enfoncé (MMO) ; button, buttonDown, buttonLight : bouton du jeu (CLASSIC)
 --     tab, tabActive : onglet ; field : champ creusé ; box : case à cocher ; check : sa coche (sans elle : une rune)
 --     backdrop  : fond et bordure du jeu de la fenêtre (bgFile, edgeFile...) ; un fond seul se pose en mosaïque
---     frame     : bordure de fenêtre dessinée, { file, margins = { gauche, haut, droite, bas } }
+--     frame     : bordure de fenêtre dessinée, { file, margins = { gauche, haut, droite, bas } }, ou celle du jeu
+--                 { atlas } (découpée par le jeu, jamais teinte ; sans elle, aucune bordure dessinée)
+--     tabAtlas  : { onglet, onglet actif } du jeu (atlas), à la place de tab et tabActive s'il existe
 --     witness   : cadre de la case témoin et du faux groupe, { file, margins, outset = { g, h, d, b } } (sinon un trait),
 --                 ou { atlas, outset, dark = fond sombre opaque sous la case }
 --     metal     : cadre du jeu par le nom de sa mise en page, { portrait = fenêtre à logo, plain = les autres,
@@ -233,17 +235,19 @@ local function ClassSkin(class, skin)
 	skin.sparks, skin.tex = true, skin.tex or UI.skins.MMO.tex
 	return skin
 end
--- Les neuf images d'un thème habillé (outils/habillage.py), avec les découpes et le débord qu'il y note ; « shared » :
--- le fond, le cadre et la case témoin sont ceux d'un autre thème (l'Ombre reprend ceux du prêtre, teints autrement).
+-- Les images d'un thème habillé (outils/habillage.py), avec les découpes et le débord qu'il y note ; « shared » :
+-- le fond et la case témoin sont ceux d'un autre thème (l'Ombre reprend ceux du prêtre, teints autrement). Cadre et
+-- onglets : ceux des talents du jeu (Blizzard_ClassTalentsFrame.xml de Camelot), les mêmes pour chaque classe.
 -- Le test « image absente de Media » lit les noms passés ici : ils restent écrits en clair à l'appel.
-local function Dressed(name, frame, witness, outset, shared)
+local function Dressed(name, witness, outset, shared)
 	local path = ("%sTheme%s"):format(MEDIA, name)
 	local base = shared and ("%sTheme%s"):format(MEDIA, shared) or path
 	return {
 		plate = path .. "Plaque", plateDown = path .. "PlaqueClic", tab = path .. "Onglet", tabActive = path .. "OngletActif",
 		field = path .. "Champ", box = path .. "Case",
+		tabAtlas = { "Talents-Tabs-c60", "Talents-Tabs-glow-c60" },
 		backdrop = { bgFile = base .. "Fond", tile = true, tileSize = 128 },
-		frame = { file = base .. "Cadre", margins = { frame, frame, frame, frame } },
+		frame = { atlas = "Talents-inner-frame-c60" },
 		witness = { file = base .. "Temoin", margins = { witness, witness, witness, witness }, outset = { outset, outset, outset, outset } },
 	}
 end
@@ -255,7 +259,7 @@ UI.skins.DRUID = ClassSkin("DRUID", { -- Songe d'émeraude : écorce, mousse et 
 	runeStyle = "GRAVURE", sideMark = { role = "accent", glow = 0.18 }, -- lueur verte douce, sans trait
 	headFont = "Fonts\\FRIZQT__.TTF", headSize = 14, -- sobre, jamais « médiéval lourd »
 	sideFade = { 0.03, 0.10, 0.04, 0.6 }, -- la barre latérale descend vers un vert plus profond
-	tex = Dressed("Druide", 16, 20, 4), -- ronces de la case témoin : découpe 20 (les épines ne tiennent pas dans 16)
+	tex = Dressed("Druide", 20, 4), -- ronces de la case témoin : découpe 20 (les épines ne tiennent pas dans 16)
 	-- Équilibre, Farouche, Restauration (la cascade)
 	paint = { atlas = "talent-background-druid", tree = 3, focus = { { 0.30, 0.30 }, { 0.40, 0.30 }, { 0.45, 0.38 } } },
 	sigil = "talents-animations-class-druid",
@@ -267,8 +271,8 @@ UI.skins.PRIEST = ClassSkin("PRIEST", { -- Lumière et Ombre, la Lumière : lumi
 	runeBase = { 0.98, 0.92, 0.70 }, runeGlow = { 1.00, 0.97, 0.85 },
 	runeStyle = "HALO", sideMark = { role = "gold", glow = 0.20 }, -- halo doré diffus, sans trait
 	headFont = "Fonts\\K_PAGETEXT.TTF", headSize = 15, -- police des livres du jeu, fine, à empattements
-	texTint = { 1.00, 0.93, 0.76 }, -- fond, cadre et case témoin voilés de blanc-or
-	tex = Dressed("Pretre", 16, 12, 4), -- case témoin : filet de vitrail et halo doux, qui déborde de 4 pixels
+	texTint = { 1.00, 0.93, 0.76 }, -- fond et case témoin voilés de blanc-or (le cadre du jeu reste tel quel)
+	tex = Dressed("Pretre", 12, 4), -- case témoin : filet de vitrail et halo doux, qui déborde de 4 pixels
 	paint = { atlas = "talent-background-priest", tree = 2, focus = PRIEST_FOCUS },
 	sigil = "talents-animations-class-priest",
 })
@@ -280,7 +284,7 @@ UI.skins.SHADOW = ClassSkin("PRIEST", { -- Prêtre (Ombre) : violet du Vide
 	runeStyle = "HALO", sideMark = { role = "accent", glow = 0.20 }, -- lueur mauve, sans trait
 	headFont = "Fonts\\K_PAGETEXT.TTF", headSize = 15,
 	texTint = { 0.74, 0.58, 1.00 }, -- les filets du prêtre, teints de mauve
-	tex = Dressed("Ombre", 16, 12, 4, "Pretre"), -- nacre violette au liseré d'argent ; fond, cadre et case du prêtre
+	tex = Dressed("Ombre", 12, 4, "Pretre"), -- nacre violette au liseré d'argent ; fond et case du prêtre
 	paint = { atlas = "talent-background-priest", tree = 3, focus = PRIEST_FOCUS },
 	sigil = "talents-animations-class-priest",
 })
@@ -292,7 +296,7 @@ UI.skins.PALADIN = ClassSkin("PALADIN", { -- Lumière incarnée : or chaud, acie
 	runeStyle = "RELIEF", sideMark = { role = "gold", bar = 3, glow = 0.14 }, -- lame de lumière : trait or plein
 	headFont = "Fonts\\NIM_____.TTF", headSize = 15, -- droite, comme gravée ; aussi aux noms des chapitres
 	sideGlint = { 1.00, 0.84, 0.42, 0.18 }, -- reflet doré le long du bord droit de la barre latérale
-	tex = Dressed("Paladin", 20, 12, 4), -- cadre : découpe 20 (les équerres de fer ne tiennent pas dans 16)
+	tex = Dressed("Paladin", 12, 4), -- case témoin : découpe 12, débord de 4 pixels
 	-- Sacré (la cathédrale), Protection, Vindicte
 	paint = { atlas = "talent-background-paladin", tree = 1, focus = { { 0.50, 0.44 }, { 0.35, 0.40 }, { 0.50, 0.62 } } },
 	sigil = "talents-animations-class-paladin",
@@ -306,7 +310,7 @@ UI.skins.SHAMAN = ClassSkin("SHAMAN", { -- Les Quatre Éléments : bois, pierre 
 	headFont = "Fonts\\SKURRI_CYR.TTF", headSize = 15, -- rugueuse, aux titres de rubrique seulement :
 	sideFont = "STANDARD", -- les noms des chapitres gardent la police du jeu (Skurri, large, les couperait)
 	btextStyle = "GRAVURE", -- texte des boutons creusé dans la pierre
-	tex = Dressed("Chaman", 20, 8, 3), -- cadre : découpe 20 (dans 16, la grande pierre cachait les petites)
+	tex = Dressed("Chaman", 8, 3), -- case témoin : découpe 8, débord de 3 pixels
 	-- Élémentaire, Amélioration, Restauration
 	paint = { atlas = "talent-background-shaman", tree = 3, focus = { { 0.35, 0.40 }, { 0.55, 0.30 }, { 0.50, 0.45 } } },
 	sigil = "talents-animations-class-shaman",
@@ -1035,10 +1039,13 @@ end
 -- thème de classe, et si le jeu n'a pas l'icône de la classe.
 local EMBLEM = 26 -- l'icône (6 de moins) remplit le creux de l'anneau, qui la cercle
 local SIGIL = 60  -- blason d'or de la classe (son dessin en occupe un peu plus de la moitié, le reste est transparent)
+-- Atlas du jeu, s'il existe dans ce client (un build peut en retirer un : l'appelant garde alors son repli)
+local function GameAtlas(name)
+	if name and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) then return name end
+end
 -- Blason d'or du thème en vigueur (sigil), s'il existe dans le jeu ; aucun en contraste élevé
 local function Sigil()
-	local sigil = UI.Kit() ~= "FLAT" and UI.skin.sigil
-	if sigil and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(sigil) then return sigil end
+	return UI.Kit() ~= "FLAT" and GameAtlas(UI.skin.sigil) or nil
 end
 -- Atlas posé seulement s'il change (SetAtlas remet la taille et les coordonnées de l'image)
 local function SetSkinAtlas(t, atlas)
@@ -1328,6 +1335,14 @@ local function TabLight(t)
 	t:SetBlendMode("ADD")
 	t:SetAlpha(0.4)
 end
+-- Onglet des talents du jeu (123 × 34, sans découpe dans le jeu, wago.tools UiTextureAtlasElementSliceData) : posé
+-- sur tout le bouton, bords gardés sur 8 pixels (son liseré est plus fin, à la taille normale comme en haute
+-- définition)
+local function FillParent(t) t:SetAllPoints() end
+local function TabSlice(t)
+	FillParent(t)
+	if t.SetTextureSliceMargins then t:SetTextureSliceMargins(8, 8, 8, 8) end
+end
 local function GameTab(b, key)
 	local spec = GAME_TABS[key]
 	local k = (b:GetHeight() or 24) / (42 * 0.75)
@@ -1385,6 +1400,10 @@ function UI.styles.button(b, kit)
 		-- Onglet de partie : celui du jeu, normal ou actif (il déborde du bouton : jamais sur un bouton à bascule)
 		key = b.active and "gameTabOn" or "gameTab"
 		GameTab(b, key)
+	elseif b.isTab and tex.tabAtlas and GameAtlas(tex.tabAtlas[b.active and 2 or 1]) then
+		-- Onglet des talents du jeu (thèmes de classe), sa lueur d'or quand il est actif
+		key = "tabAtlas"
+		AtlasLayer(b, key, tex.tabAtlas[b.active and 2 or 1], nil, "BACKGROUND", TabSlice)
 	elseif b.isTab and tex.tab then
 		-- Onglet : l'image du thème, normale ou active
 		key = "tab"
@@ -2512,9 +2531,9 @@ end
 -- Classique : cadre de métal du jeu, pierre, titre dans la barre et logo dans l'anneau (sans les mises en page du
 -- jeu : cadre et fond de boîte de dialogue). MMORPG : fond de pierre assombri derrière le texte, cadre de métal à
 -- diamants du jeu (sans lui : bordure dorée et une rune gravée dans chaque angle, jamais sur les diamants). Un
--- thème habillé de la famille MMORPG (classes, Noël) garde ses runes d'angle ; il peut avoir son
--- fond en mosaïque (backdrop sans bordure) et sa bordure dessinée (« frame »), teints s'il le faut (texTint). Les
--- calques sont construits une fois.
+-- thème habillé de la famille MMORPG (classes, Noël) a son fond en mosaïque (backdrop sans bordure), teint s'il le
+-- faut (texTint), et sa bordure : dessinée (« frame », Noël), teinte elle aussi, avec ses runes d'angle, ou celle du
+-- jeu (classes : le cadre des talents), sans runes sur ses ornements. Les calques sont construits une fois.
 -- restyled : appelé par UI.ApplySkin, qui restyle ensuite tous les éléments (la croix comprise)
 function UI.Decorate(w, restyled)
 	local kit = UI.Kit()
@@ -2534,9 +2553,17 @@ function UI.Decorate(w, restyled)
 			w:SetBackdropBorderColor(1, 1, 1, 1)
 		end
 	end
+	-- Bordure : celle du jeu (atlas, thèmes de classe : le cadre des talents, que le jeu découpe lui-même, jamais
+	-- teint), sinon l'image dessinée, teinte du thème ; un atlas absent du jeu ne laisse aucune bordure dessinée
 	local frame = framed and tex.frame
-	if frame then Layer(w, "frame", frame.file, "BORDER", frame.margins or SLICES):SetVertexColor(tint[1], tint[2], tint[3]) end
-	ShowLayer(w, frame and "frame" or nil)
+	local atlas = frame and GameAtlas(frame.atlas)
+	local key = atlas and "frameAtlas" or frame and frame.file and "frame" or nil
+	if atlas then
+		AtlasLayer(w, key, atlas, nil, "BORDER", FillParent)
+	elseif key then
+		Layer(w, key, frame.file, "BORDER", frame.margins or SLICES):SetVertexColor(tint[1], tint[2], tint[3])
+	end
+	ShowLayer(w, key)
 	-- Voile uni derrière le texte : la pierre reste visible mais ne gêne jamais la lecture
 	w.shade:SetShown(kit == "MMO")
 	w.accent:ClearAllPoints()
@@ -2562,7 +2589,7 @@ function UI.Decorate(w, restyled)
 		end
 	end
 	if w.ornate then
-		w.ornate:SetShown(kit == "MMO" and not metal)
+		w.ornate:SetShown(kit == "MMO" and not metal and not atlas) -- jamais sur les ornements d'un cadre du jeu
 		for _, rune in ipairs(w.ornate.runes) do UI.RuneMatter(rune, "OVERLAY", 0.9) end
 	end
 	HeaderPlaces(w, w.metalShown, restyled)

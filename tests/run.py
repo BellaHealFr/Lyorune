@@ -1994,8 +1994,9 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
     assert(w.round:IsShown() == (kit == "MODERN") and w.shade:IsShown() == (kit == "MMO"), theme .. " : cadre")
     assert(w._backdrop == tex.backdrop, theme .. " : fond et bordure du jeu")
     local frame = w.layers and w.layers.frame
-    assert((frame and frame:IsShown() or false) == (tex.frame ~= nil), theme .. " : bordure dessinee")
-    assert(not tex.frame or frame._tex == tex.frame.file, theme .. " : image de la bordure")
+    local drawn = tex.frame and tex.frame.file
+    assert((frame and frame:IsShown() or false) == (drawn ~= nil), theme .. " : bordure dessinee")
+    assert(not drawn or frame._tex == drawn, theme .. " : image de la bordure")
     local layers = button.layers or {}
     assert(button.bg:IsShown() == (kit == "MODERN"), theme .. " : bouton plat")
     assert((layers.gameUpM and layers.gameUpM:IsShown() or false) == (kit == "CLASSIC"), theme .. " : bouton du jeu")
@@ -15992,19 +15993,19 @@ end)
 step("etape 48, lot C3b : themes du druide et du chaman, images, polices, degrade et texte grave", function()
   local UI = Z.UI
   local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast }
-  -- Les neuf images de chacun, avec les découpes et le débord notés en tête de outils/habillage.py, et sa police
-  local want = { DRUID = { "Druide", 16, 20, 4, "Fonts\\FRIZQT__.TTF", 14 }, SHAMAN = { "Chaman", 20, 8, 3, "Fonts\\SKURRI_CYR.TTF", 15 } }
+  -- Les huit images de chacun, avec les découpes et le débord notés en tête de outils/habillage.py, et sa police
+  local want = { DRUID = { "Druide", 20, 4, "Fonts\\FRIZQT__.TTF", 14 }, SHAMAN = { "Chaman", 8, 3, "Fonts\\SKURRI_CYR.TTF", 15 } }
   for name, w in pairs(want) do
     local skin, path = UI.skins[name], "Interface\\AddOns\\Lyorune\\Media\\Theme" .. w[1]
     local tex = skin.tex
     assert(tex ~= UI.skins.MMO.tex and tex.plate == path .. "Plaque" and tex.plateDown == path .. "PlaqueClic" and tex.tab == path .. "Onglet"
       and tex.tabActive == path .. "OngletActif" and tex.field == path .. "Champ" and tex.box == path .. "Case", name .. " : images des boutons")
     assert(tex.backdrop.bgFile == path .. "Fond" and tex.backdrop.tile and not tex.backdrop.edgeFile, name .. " : fond en mosaique")
-    assert(tex.frame.file == path .. "Cadre" and table.concat(tex.frame.margins, ",") == table.concat({ w[2], w[2], w[2], w[2] }, ","), name .. " : cadre")
+    assert(tex.frame.atlas == "Talents-inner-frame-c60" and not tex.frame.file, name .. " : cadre des talents du jeu (lot 7b)")
     local spec = tex.witness
-    assert(spec.file == path .. "Temoin" and table.concat(spec.margins, ",") == table.concat({ w[3], w[3], w[3], w[3] }, ",")
-      and table.concat(spec.outset, ",") == table.concat({ w[4], w[4], w[4], w[4] }, ","), name .. " : case temoin")
-    assert(skin.headFont == w[5] and skin.headSize == w[6], name .. " : police des titres")
+    assert(spec.file == path .. "Temoin" and table.concat(spec.margins, ",") == table.concat({ w[2], w[2], w[2], w[2] }, ",")
+      and table.concat(spec.outset, ",") == table.concat({ w[3], w[3], w[3], w[3] }, ","), name .. " : case temoin")
+    assert(skin.headFont == w[4] and skin.headSize == w[5], name .. " : police des titres")
   end
   -- Seul le druide descend vers un vert plus profond, seul le chaman grave le texte de ses boutons et garde la police
   -- du jeu aux noms des chapitres (Skurri, large, les couperait)
@@ -16035,7 +16036,8 @@ step("etape 48, lot C3b : themes du druide et du chaman, images, polices, degrad
       local metal = w.metal and w.metal:IsShown()
       assert(w._backdrop == ((skin.kit == "MMO" or skin.kit == "CLASSIC") and (not metal and tex.plainBackdrop or tex.backdrop) or nil), theme .. " : fond de la fenetre")
       local frame, witness = w.layers and w.layers.frame, (WitnessLayer(stage, tex))
-      assert((frame and frame:IsShown() or false) == (tex.frame ~= nil) and (not tex.frame or frame._tex == tex.frame.file), theme .. " : cadre")
+      local drawn = tex.frame and tex.frame.file
+      assert((frame and frame:IsShown() or false) == (drawn ~= nil) and (not drawn or frame._tex == drawn), theme .. " : cadre")
       assert((witness and witness:IsShown() or false) == (tex.witness ~= nil), theme .. " : cadre de la case temoin")
       if tex.witness then
         local o, p = tex.witness.outset, witness._points
@@ -16080,9 +16082,9 @@ step("etape 48, lot C4b : themes du pretre, d'Ombre et du paladin, images teinte
   -- Images à lui (boutons, onglets, champ, case), fond, cadre et case témoin (ceux du prêtre pour l'Ombre), découpes
   -- et débord notés en tête de outils/habillage.py, police des titres
   local want = {
-    PRIEST = { "Pretre", "Pretre", 16, 12, 4, "Fonts\\K_PAGETEXT.TTF", 15 },
-    SHADOW = { "Ombre", "Pretre", 16, 12, 4, "Fonts\\K_PAGETEXT.TTF", 15 },
-    PALADIN = { "Paladin", "Paladin", 20, 12, 4, "Fonts\\NIM_____.TTF", 15 },
+    PRIEST = { "Pretre", "Pretre", 12, 4, "Fonts\\K_PAGETEXT.TTF", 15 },
+    SHADOW = { "Ombre", "Pretre", 12, 4, "Fonts\\K_PAGETEXT.TTF", 15 },
+    PALADIN = { "Paladin", "Paladin", 12, 4, "Fonts\\NIM_____.TTF", 15 },
   }
   local function Same(list, n) return table.concat(list, ",") == table.concat({ n, n, n, n }, ",") end
   for name, w in pairs(want) do
@@ -16090,9 +16092,9 @@ step("etape 48, lot C4b : themes du pretre, d'Ombre et du paladin, images teinte
     assert(tex.plate == own .. "Plaque" and tex.plateDown == own .. "PlaqueClic" and tex.tab == own .. "Onglet"
       and tex.tabActive == own .. "OngletActif" and tex.field == own .. "Champ" and tex.box == own .. "Case", name .. " : images des boutons")
     assert(tex.backdrop.bgFile == base .. "Fond" and tex.backdrop.tile and not tex.backdrop.edgeFile, name .. " : fond en mosaique")
-    assert(tex.frame.file == base .. "Cadre" and Same(tex.frame.margins, w[3]), name .. " : cadre")
-    assert(tex.witness.file == base .. "Temoin" and Same(tex.witness.margins, w[4]) and Same(tex.witness.outset, w[5]), name .. " : case temoin")
-    assert(UI.skins[name].headFont == w[6] and UI.skins[name].headSize == w[7], name .. " : police des titres")
+    assert(tex.frame.atlas == "Talents-inner-frame-c60" and not tex.frame.file, name .. " : cadre des talents du jeu (lot 7b)")
+    assert(tex.witness.file == base .. "Temoin" and Same(tex.witness.margins, w[3]) and Same(tex.witness.outset, w[4]), name .. " : case temoin")
+    assert(UI.skins[name].headFont == w[5] and UI.skins[name].headSize == w[6], name .. " : police des titres")
   end
   -- Plus aucun thème de classe aux images ni à la police de MMORPG
   for name, skin in pairs(UI.skins) do
@@ -16129,7 +16131,7 @@ step("etape 48, lot C4b : themes du pretre, d'Ombre et du paladin, images teinte
         local c = w._backdropColor
         assert(c[1] == tint[1] and c[2] == tint[2] and c[3] == tint[3] and c[4] == 1, theme .. " : teinte du fond")
       end
-      if tex.frame then assert(Tinted(w.layers.frame) and w.layers.frame._tex == tex.frame.file, theme .. " : teinte du cadre") end
+      if tex.frame and tex.frame.file then assert(Tinted(w.layers.frame) and w.layers.frame._tex == tex.frame.file, theme .. " : teinte du cadre") end
       for _, area in ipairs({ stage, group }) do
         local framed, right = WitnessLayer(area, tex)
         if tex.witness then assert(Tinted(framed) and right, theme .. " : teinte de la case temoin") end
@@ -16948,6 +16950,57 @@ step("refonte des options, lot 7a : themes de classe, peinture de la specialisat
   assert(ok, err)
 end)
 
+step("refonte des options, lot 7b : themes de classe, cadre et onglets des talents du jeu", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast, texture = rawget(_G, "C_Texture") }
+  local ok, err = pcall(function()
+    local known = function(name) return name:find("^Talents%-") and {} or nil end
+    rawset(_G, "C_Texture", { GetAtlasInfo = known })
+    Z:ToggleOptions("Apparence")
+    local w = Z:OptionsWindow()
+    local toggle = UI.Button(w, "1", 36, 22)
+    toggle:Hide()
+    -- Les cinq thèmes de classe, mêmes atlas, écrits en entier (surveillés par impact_api)
+    for _, name in ipairs({ "DRUID", "PRIEST", "SHADOW", "PALADIN", "SHAMAN" }) do
+      local tex = UI.skins[name].tex
+      assert(tex.frame.atlas == "Talents-inner-frame-c60" and tex.tabAtlas[1] == "Talents-Tabs-c60" and tex.tabAtlas[2] == "Talents-Tabs-glow-c60", name .. " : atlas des talents")
+    end
+    -- Prêtre (teint de blanc-or) : le cadre du jeu sur toute la fenêtre, jamais teint ; plus de runes sur ses ornements
+    Z.db.highContrast, Z.db.windowTheme = false, "PRIEST" Z:Refresh()
+    local frame = w.layers.frameAtlas
+    assert(frame and frame:IsShown() and frame._atlas == "Talents-inner-frame-c60" and frame._all == w and frame._layer == "BORDER", "pretre : cadre des talents")
+    assert(not frame._color and not (w.layers.frame and w.layers.frame:IsShown()), "cadre du jeu sans teinte, sans l'image dessinee")
+    assert(w.ornate and not w.ornate:IsShown(), "runes d'angle sur les ornements du cadre")
+    -- Onglets : celui des talents, sa lueur d'or quand il est actif, sur tout le bouton ; un seul calque
+    UI.SetTab(toggle, false)
+    local tab = toggle.layers.tabAtlas
+    assert(tab and tab:IsShown() and tab._atlas == "Talents-Tabs-c60" and tab._all == toggle, "onglet des talents")
+    assert(not (toggle.layers.tab and toggle.layers.tab:IsShown()) and not toggle.bg:IsShown(), "onglet : ni image dessinee ni fond plat")
+    UI.SetTab(toggle, true)
+    assert(toggle.layers.tabAtlas == tab and tab._atlas == "Talents-Tabs-glow-c60" and tab:IsShown(), "onglet actif : lueur d'or")
+    local look = w.Select("Apparence")
+    local part = look.tabs[look.tab]
+    assert(part.layers.tabAtlas and part.layers.tabAtlas:IsShown() and part.layers.tabAtlas._atlas == "Talents-Tabs-glow-c60", "onglet de partie actif")
+    -- MMORPG : son cadre de métal et son onglet, le cadre des talents caché
+    Z.db.windowTheme = "MMO" Z:Refresh()
+    assert(not frame:IsShown() and not tab:IsShown() and toggle.layers.tab:IsShown(), "MMORPG : ni cadre ni onglet des talents")
+    -- Contraste élevé : cadre plat
+    Z.db.windowTheme, Z.db.highContrast = "SHAMAN", true Z:Refresh()
+    assert(not frame:IsShown() and not tab:IsShown() and toggle.bg:IsShown(), "contraste eleve : rien du jeu")
+    Z.db.highContrast = false Z:Refresh()
+    assert(frame:IsShown() and tab._atlas == "Talents-Tabs-glow-c60", "chaman : cadre et onglet de retour")
+    -- Atlas absents (nouveau build) : aucune bordure dessinée, les runes d'angle reviennent ; onglets de Lyorune
+    rawset(_G, "C_Texture", nil) UI.ApplySkin()
+    assert(not frame:IsShown() and not (w.layers.frame and w.layers.frame:IsShown()) and w.ornate:IsShown(), "repli : runes d'angle")
+    assert(not tab:IsShown() and toggle.layers.tab:IsShown() and toggle.layers.tab._tex == UI.skins.SHAMAN.tex.tabActive, "repli : onglet dessine")
+    w:Hide()
+  end)
+  rawset(_G, "C_Texture", saved.texture)
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
@@ -17265,11 +17318,12 @@ for f in files:
     for nom in re.findall(r'MEDIA \.\. "(\w+)"', texte) + re.findall(r'Lyorune\\\\Media\\\\(\w+)', texte) + re.findall(r'"(Magie[A-Z]\w*)"', texte):
         if nom not in images:
             revue.append('image absente de Media : %s (%s)' % (nom, f))
-    # Étape 48 : les neuf images d'un thème habillé, nommées par Dressed("Druide", ...) dans UI.lua ; un dernier nom
-    # (Dressed("Ombre", ..., "Pretre")) donne le fond, le cadre et la case témoin, pris à un autre thème
+    # Étape 48 : les huit images d'un thème habillé, nommées par Dressed("Druide", ...) dans UI.lua ; un dernier nom
+    # (Dressed("Ombre", ..., "Pretre")) donne le fond et la case témoin, pris à un autre thème (le cadre est celui
+    # des talents du jeu depuis le lot 7b de la refonte des options)
     for nom, partage in re.findall(r'Dressed\("(\w+)"[^")]*(?:"(\w+)")?\s*\)', texte):
-        for part in ('Plaque', 'PlaqueClic', 'Onglet', 'OngletActif', 'Champ', 'Case', 'Fond', 'Cadre', 'Temoin'):
-            source = partage if partage and part in ('Fond', 'Cadre', 'Temoin') else nom
+        for part in ('Plaque', 'PlaqueClic', 'Onglet', 'OngletActif', 'Champ', 'Case', 'Fond', 'Temoin'):
+            source = partage if partage and part in ('Fond', 'Temoin') else nom
             if 'Theme' + source + part not in images:
                 revue.append('image absente de Media : Theme%s%s (%s)' % (source, part, f))
 # Lot 6c septies e (constat L1) : UI.Window ne traduit pas son titre, il lui arrive déjà traduit (L[...])
