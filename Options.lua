@@ -31,6 +31,7 @@ local WIDTH, HEIGHT = 1080, 708
 local SIDE = 212            -- largeur de la barre latérale
 local HEAD = 58             -- en-tête : logo, titre, recherche
 local HEAD_DROP = 10        -- ligne de la recherche descendue sous la barre de titre du cadre de métal (Classique)
+local SEARCH_RIGHT = 226     -- recherche de l'en-tête, à cette distance du bord droit
 local FOOT = 34             -- bas de la fenêtre : inscription runique, Enregistrer et Annuler
 local ROW = 520             -- largeur d'une ligne de réglage
 local FINE = 14             -- retrait des réglages fins
@@ -3106,7 +3107,7 @@ local function Chapters()
 				{ "check", "minimapButton", "Bouton sur la mini-carte", "Clic gauche : options. Clic droit : mode test. Faites-le glisser pour le déplacer." },
 			} },
 			{ "Fenêtres de Lyorune", {
-				{ "cycle", "windowTheme", "Thème des fenêtres", nil, "Options, visite guidée et petites fenêtres (pas les cases). Moderne : net, ardoise, or du logo et runes de givre. Classique : comme les fenêtres du jeu. MMORPG : pierre sombre, cadre doré et runes gravées. Noël : sapin, neige qui tombe et guirlande de runes, dans l'esprit du Voile d'hiver. Classes : Songe d'émeraude (druide), Lumière et Ombre (prêtre), Lumière incarnée (paladin), Les Quatre Éléments (chaman) ; Ma classe prend celui de votre personnage (Moderne pour une autre classe).", desc = "Options, visite guidée et petites fenêtres (pas les cases).", menu = true },
+				{ "cycle", "windowTheme", "Thème des fenêtres", nil, "Options, visite guidée et petites fenêtres (pas les cases). Moderne : net, ardoise, or du logo et runes de givre. Classique : comme les fenêtres du jeu. MMORPG : pierre sombre, cadre doré et runes gravées. Noël : une nuit du Voile d'hiver, forêt enneigée et cadre de métal du jeu, guirlande, bonshommes de neige et neige qui tombe. Classes : Songe d'émeraude (druide), Lumière et Ombre (prêtre), Lumière incarnée (paladin), Les Quatre Éléments (chaman) ; Ma classe prend celui de votre personnage (Moderne pour une autre classe).", desc = "Options, visite guidée et petites fenêtres (pas les cases).", menu = true },
 				{ "check", "magicEffects", "Effets magiques", "Lumière de soin, or et vert, qui traverse l'en-tête, animation du logo, particules de lumière, rune du chapitre ouvert qui s'allume, éclat sur la case témoin quand un réglage change. Jamais sur vos vraies cases de soin. Coupés par « Animations réduites ».", desc = "Lumière dans l'en-tête, animation du logo, étincelle quand un réglage change." },
 				{ "seg", "logoAnimation", "Animation du logo", nil, "Autour du logo de cette fenêtre, aux couleurs des classes de soin. Aurore : des lueurs qui dérivent lentement, un reflet, des étincelles de soin. Sceau : quatre gemmes, une lumière passe de l'une à l'autre. Souffle : une onde de soin lente, d'une couleur à l'autre. Demande « Effets magiques », coupée par « Animations réduites ».", desc = "Aurore, Sceau ou Souffle, aux couleurs des classes de soin." },
 				{ "check", "reduceMotion", "Animations réduites", "Seulement des fondus courts : runes fixes, logo immobile, rien ne bouge en boucle. La lueur au survol reste." },
@@ -3765,9 +3766,23 @@ local function BuildWitness()
 	help.text:SetSpacing(2)
 	col.help = help
 	local HELP_MIN = 94 -- trait, titre, nom et deux lignes d'aide
+	-- Noël (lot 8) : un bonhomme de neige au pied de la colonne, seulement si l'aide tient encore au-dessus de lui ;
+	-- sinon il s'efface et l'aide reprend sa place. La place ne dépend pas du réglage survolé : rien ne bouge au survol.
+	col.figure = UI.Figure(col, "witness")
+	col.figure:SetPoint("BOTTOMRIGHT", -6, 0)
+	help.base = 8 -- marge du bas du bloc
 	local function Fits() -- place sous le mode test (inconnue avant le premier affichage : on suppose que oui)
 		local low, bottom = col.testText:GetBottom(), col:GetBottom()
-		return not (low and bottom) or low - bottom - 22 >= HELP_MIN
+		local space = low and bottom and low - bottom - 14 -- sous l'écart qui précède le bloc
+		local figure = UI.FigureHeight(col.figure)
+		local withFigure = figure > 0 and (not space or space - figure - 2 >= HELP_MIN)
+		UI.FigureRoom(col.figure, withFigure and figure or 0)
+		local base = withFigure and figure + 2 or 8
+		if help.base ~= base then
+			help.base = base
+			help:SetPoint("BOTTOMRIGHT", col, "BOTTOMLEFT", 15 + STAGE_W, base)
+		end
+		return not space or space - base >= HELP_MIN
 	end
 	local function Write(label, value, text) -- renvoie vrai si le bloc a la place
 		help.name:SetText(label or "")
@@ -4020,6 +4035,7 @@ local function Stretch(screen)
 		chapter.button:SetPoint("TOPLEFT", 5, y)
 		y = y - step
 	end
+	UI.FigureRoom(window.side.figure, height - HEAD - FOOT + y) -- place sous le dernier chapitre
 end
 
 -- Place des ornements des pages de parchemin (MMORPG, lot 6b) : rien ne s'écrit dessus. La colonne de la case
@@ -4059,6 +4075,9 @@ local function Build()
 	side.bg = UI.Paint(UI.Tex(side, "BACKGROUND"), "side", "sideAlpha") -- un ton à part de la page
 	side.bg:SetAllPoints()
 	UI.Style(side, "sidebar") -- dégradé (druide) ou reflet du bord droit (paladin), si le thème en a un
+	-- Noël : un bonhomme de neige sur le rebord libre sous le dernier chapitre, s'il a la place (Stretch)
+	side.figure = UI.Figure(side, "side")
+	side.figure:SetPoint("BOTTOMLEFT", 12, 0)
 	-- Thèmes de classe : la peinture de la spécialisation sous le fond, qui la voile à moitié, assombrie vers le bas
 	side.paint = UI.ClassPaint(side, false, function() return side:GetWidth(), side:GetHeight() end, "BACKGROUND", -2)
 	side.paint:SetAllPoints()
@@ -4129,6 +4148,9 @@ local function Build()
 	-- d'or le nombre de versions sorties depuis la dernière lecture
 	local news = UI.Button(window, L["Nouveautés"], 110, 22, function() Z:ShowNews() end)
 	news:SetPoint("RIGHT", window.search, "LEFT", -8, 0)
+	-- Noël : la guirlande s'arrête avant Nouveautés (rien ne s'écrit sur elle)
+	window.garlandRight = SEARCH_RIGHT + window.search:GetWidth() + 8 + news:GetWidth() + 12
+	UI.Garland(window)
 	news.label:SetJustifyH("CENTER")
 	window.news = news
 
@@ -4201,7 +4223,7 @@ local function Build()
 	-- Ligne d'en-tête (recherche, Nouveautés qui la suit, profil) : sous la barre du cadre de métal en Classique
 	local function PlaceHeader()
 		local y = -13 - UI.HeadDrop(window)
-		window.search:SetPoint("TOPRIGHT", -226, y)
+		window.search:SetPoint("TOPRIGHT", -SEARCH_RIGHT, y)
 		profile:SetPoint("TOPRIGHT", -46, y)
 	end
 	PlaceHeader()

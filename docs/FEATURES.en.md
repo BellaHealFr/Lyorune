@@ -213,7 +213,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - A golden rune marks what you changed (one click resets it).
 - The less common settings stay folded away.
 - A search finds any setting, even in the explanations.
-- Nine looks for its windows, picked from a list: Modern, Classic, MMORPG, Christmas (falling snow, a garland of runes) and those of the four healing classes, druid, priest (Light or Shadow), paladin and shaman, with the class emblem; "My class" takes your character's.
+- Nine looks for its windows, picked from a list: Modern, Classic, MMORPG, Christmas (a snowy forest at night, a garland, snowmen) and those of the four healing classes, druid, priest (Light or Shadow), paladin and shaman, with the class emblem; "My class" takes your character's.
 - A gold and green healing light brings it to life, and a checkbox turns it off.
 
 ## Friends of Lyorune
