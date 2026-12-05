@@ -1940,7 +1940,10 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
     local need = ({ MODERN = {}, CLASSIC = { "button", "buttonDown", "buttonLight", "box", "check", "gameTabs", "tab", "tabActive", "field", "backdrop", "metal", "plainBackdrop" },
       MMO = { "plate", "plateDown", "tab", "tabActive", "field", "box", "backdrop" } })[skin.kit]
     assert(need and skin.tex, name .. " : famille inconnue ou images absentes")
-    for _, key in ipairs(need) do assert(skin.tex[key], name .. " sans image " .. key) end
+    for _, key in ipairs(need) do
+      -- Noël (lot 8) : la forêt du jeu (atlas, posé à part) à la place d'un fond en mosaïque
+      assert(skin.tex[key] or key == "backdrop" and skin.tex.scene and skin.tex.metal, name .. " sans image " .. key)
+    end
     for _, key in ipairs({ "frame", "witness" }) do
       local spec = skin.tex[key]
       assert(not spec or ((spec.file or spec.atlas) and (not spec.margins or #spec.margins == 4)), name .. " : " .. key .. " mal decrit")
@@ -1964,8 +1967,9 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
     offered[choice[1]] = true
   end
   for name in pairs(UI.skins) do assert(offered[name], "theme absent du reglage : " .. name) end
-  assert(UI.skins.WINTER.tex.frame and UI.skins.WINTER.tex.witness and UI.skins.WINTER.tex.backdrop.bgFile:match("ThemeNoelFond$")
-    and not UI.skins.WINTER.tex.backdrop.edgeFile, "Noel : fond en mosaique, cadre et case temoin dessines")
+  local winter = UI.skins.WINTER.tex -- lot 8 : forêt et métal du jeu, plus de fond, de cadre ni de case témoin dessinés
+  assert(not winter.frame and not winter.witness and not winter.backdrop and winter.scene.atlas == "shop-bg-environment-snow"
+    and winter.metal and not winter.plainBackdrop.bgFile, "Noel : foret et metal du jeu")
   assert(Z.db.windowTheme == "MODERN" and Z.db.reduceMotion == false)
 
   -- Changement de thème en direct, fenêtre ouverte : tout est repeint, rien n'est créé en double
@@ -16155,7 +16159,7 @@ step("etape 48, lot C4b : themes du pretre, d'Ombre et du paladin, images teinte
     Check("SHADOW") Check("WINTER") Check("DRUID") Check("PRIEST") Check("PALADIN")
     Z.db.highContrast = true
     Check("PALADIN")
-    assert(not side.glint:IsShown() and not w._backdrop and not w.layers.frame:IsShown(), "contraste eleve : ni reflet ni images")
+    assert(not side.glint:IsShown() and not w._backdrop and not (w.layers and w.layers.frame and w.layers.frame:IsShown()), "contraste eleve : ni reflet ni images")
   end)
   Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
   Z:Refresh()
@@ -16769,15 +16773,16 @@ step("refonte des options, lot 6b : MMORPG, cadre a diamants du jeu, pages du li
       assert(framed:IsShown() and framed._atlas == "QuestLog-frame" and framed._points.TOPLEFT[3] == 7, "cadre du journal de quetes")
       assert(area.bg._color[4] > 0.9 and not area.border:IsShown(), "fond sombre")
     end
-    -- Noël (même famille, sans pages) : ni encre, ni pages, ni métal ; runes d'angle et fond d'origine de la scène
+    -- Noël (même famille, sans pages) : ni encre ni pages ; cadre de métal du Classique (lot 8), sans runes d'angle ;
+    -- trait fin autour de la case témoin, fond d'origine de la scène
     Z.db.windowTheme = "WINTER" Z:Refresh()
-    assert(not UI.inkOn and not w.pageArt:IsShown() and not col.ribbon:IsShown() and not w.metal:IsShown(), "Noel : sans pages")
-    assert(w.ornate:IsShown() and Same(look.title._color, UI.accent) and look.title._shadowColor[1] == 0, "Noel : couleurs et ombre du theme")
-    assert(stage.layers.witness:IsShown() and not stage.layers.witnessAtlas:IsShown() and stage.bg._color[4] == 0.35, "Noel : cadre dessine de la case temoin")
+    assert(not UI.inkOn and not w.pageArt:IsShown() and not col.ribbon:IsShown() and w.metal:IsShown() and w.metal.layout == "PortraitFrameTemplate", "Noel : metal sans pages")
+    assert(not w.ornate:IsShown() and Same(look.title._color, UI.accent) and look.title._shadowColor[1] == 0, "Noel : couleurs et ombre du theme")
+    assert(not (stage.layers.witness and stage.layers.witness:IsShown()) and not stage.layers.witnessAtlas:IsShown() and stage.border:IsShown() and stage.bg._color[4] == 0.35, "Noel : trait de la case temoin")
     assert(col.title._points.TOPLEFT[3] == -12 and look.scroll._points.BOTTOMRIGHT[3] == 34, "Noel : places de toujours")
     -- Retour au MMORPG puis contraste élevé : cadre plat, sans encre
     Z.db.windowTheme = "MMO" Z:Refresh()
-    assert(stage.layers.witnessAtlas:IsShown() and not stage.layers.witness:IsShown() and Same(look.title._color, ink.accent), "retour au MMORPG")
+    assert(stage.layers.witnessAtlas:IsShown() and not (stage.layers.witness and stage.layers.witness:IsShown()) and Same(look.title._color, ink.accent), "retour au MMORPG")
     Z.db.highContrast = true Z:Refresh()
     assert(not UI.inkOn and not w.pageArt:IsShown() and not w.metal:IsShown() and Same(look.title._color, UI.accent), "contraste eleve : sans encre")
     -- Jeu sans la mise en page : bordure dorée et runes d'angle, les pages restent
@@ -16995,6 +17000,86 @@ step("refonte des options, lot 7b : themes de classe, cadre et onglets des talen
     assert(not tab:IsShown() and toggle.layers.tab:IsShown() and toggle.layers.tab._tex == UI.skins.SHAMAN.tex.tabActive, "repli : onglet dessine")
     w:Hide()
   end)
+  rawset(_G, "C_Texture", saved.texture)
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("refonte des options, lot 8 : Noel, foret enneigee, metal du jeu, guirlande et bonshommes", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast, texture = rawget(_G, "C_Texture") }
+  local ok, err = pcall(function()
+    local atlases = {
+      ["shop-bg-environment-snow"] = { width = 1612, height = 914, file = 5150, leftTexCoord = 0, rightTexCoord = 0.8, topTexCoord = 0.1, bottomTexCoord = 0.6 },
+      ["perks-theme-winterveil-tl-top"] = { width = 801, height = 161, file = 5151, leftTexCoord = 0, rightTexCoord = 0.5, topTexCoord = 0, bottomTexCoord = 0.25 },
+      ["perks-theme-winterveil-tp-bottombig"] = { width = 527, height = 171, file = 5152, leftTexCoord = 0.5, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 0.5 },
+    }
+    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return atlases[name] end })
+    Z:ToggleOptions("Apparence")
+    local w = Z:OptionsWindow()
+    local side, col = w.side, w.witness
+    w:SetSize(1080, 708)
+    Z.db.highContrast, Z.db.windowTheme = false, "WINTER" Z:Refresh()
+    -- Cadre de métal du Classique : logo dans l'anneau, titre et croix du jeu dans la barre ; ni fond ni runes d'angle
+    assert(w.metalShown and w.metal.layout == "PortraitFrameTemplate" and w.close.cross and w.close.gameLook, "Noel : metal du jeu")
+    assert(not w._backdrop and not w.ornate:IsShown() and not (w.layers and w.layers.frame and w.layers.frame:IsShown()), "Noel : ni fond dessine ni runes")
+    -- Forêt sous le voile uni et sous la barre, recadrée sans déformation dans la partie gardée de l'atlas
+    local scene = w.scene
+    assert(scene:IsShown() and scene._tex == 5150 and scene._layer == "BACKGROUND" and scene._sublevel < w.shade._sublevel, "foret sous le voile")
+    assert(scene._points.TOPLEFT[3] == -21, "foret sous la barre de titre")
+    local c = scene._coords
+    assert(c[1] >= 0 and c[2] <= 0.8 + 1e-9 and c[3] >= 0.1 - 1e-9 and c[4] <= 0.6 + 1e-9, "foret dans son atlas")
+    local wide = (c[2] - c[1]) / 0.8 * 1612 / ((c[4] - c[3]) / 0.5 * 914)
+    assert(math.abs(wide - 1076 / 685) < 0.01, "foret sans deformation")
+    w._w = 900 w:Run("OnSizeChanged")
+    assert(scene._coords[2] ~= c[2] or scene._coords[1] ~= c[1], "foret recadree a la nouvelle taille")
+    w._w = 1080 w:Run("OnSizeChanged")
+    -- Vitre de nuit : la plaque de lecture plus opaque qu'ailleurs ; colonnes plus voilées que l'en-tête
+    assert(w.plate._color[4] == 0.85 and UI.sideAlpha > UI.bgAlpha and UI.bgAlpha == 0.45, "vitre de nuit, foret visible")
+    -- Guirlande : sous la barre, de l'anneau du logo jusqu'avant Nouveautés, morceaux entiers et à peine étirés
+    local g = w.garland
+    assert(g and g:IsShown() and g:GetFrameLevel() > w.metal:GetFrameLevel() and g:GetFrameLevel() < w.crown:GetFrameLevel(), "guirlande sur la barre, sous le titre")
+    assert(g._points.TOPLEFT[2] == 60 and g._points.TOPRIGHT[2] == -w.garlandRight and w.garlandRight > 226 + 230, "guirlande avant Nouveautes")
+    g._w = 900 g:Run("OnSizeChanged")
+    local shown, piece = 0, g.pieces[1]
+    for _, t in ipairs(g.pieces) do if t:IsShown() then shown = shown + 1 end end
+    local ratio = 746 / 28
+    assert(shown == 2 and math.abs(piece._w - 450) < 1e-6 and math.abs(piece._h - 450 / ratio) < 1e-6 and piece._tex == 5151, "deux morceaux entiers")
+    assert(math.abs(piece._w / piece._h - ratio) < 1e-6 and math.abs(g._h - piece._h) < 1e-6, "morceaux sans deformation")
+    g._w = 616 g:Run("OnSizeChanged")
+    assert(g.pieces[2]:IsShown() and g.pieces[1]._h >= 16 * 0.7 and g.pieces[1]._h <= 16 * 1.3, "petite fenetre : deux morceaux plus petits")
+    assert(math.abs(piece._coords[1] - 0.5 * 0.06617) < 1e-9 and math.abs(piece._coords[4] - 0.25 * 0.45963) < 1e-9, "bande de guirlande seule")
+    g._w = 300 g:Run("OnSizeChanged")
+    assert(g.pieces[1]:IsShown() and not g.pieces[2]:IsShown(), "place etroite : un morceau")
+    g._w = 200 g:Run("OnSizeChanged")
+    assert(not g.pieces[1]:IsShown() and not g.pieces[2]:IsShown(), "trop etroite : pas de guirlande")
+    -- Bonshommes : bas de la barre latérale s'il a la place, pied de la colonne avec l'aide au-dessus
+    local fig, wit = side.figure, col.figure
+    assert(fig._tex == 5151 and fig._w == 126 and fig._h == 44 and fig._points.BOTTOMLEFT, "bonhomme a l'echarpe")
+    UI.FigureRoom(fig, 30) assert(not fig:IsShown(), "barre trop courte : pas de bonhomme")
+    UI.FigureRoom(fig, 44) assert(fig:IsShown(), "barre assez haute : bonhomme")
+    assert(wit:IsShown() and wit._tex == 5152 and wit._points.BOTTOMRIGHT and col.help.base == 38, "bonhomme au chapeau, aide au-dessus")
+    assert(col.help._points.BOTTOMRIGHT[5] == 38, "aide remontee")
+    -- Moderne : rien de Noël, l'aide reprend sa place
+    Z.db.windowTheme = "MODERN" Z:Refresh()
+    assert(not scene:IsShown() and not g:IsShown() and not fig:IsShown() and not wit:IsShown() and col.help.base == 8, "Moderne : rien de Noel")
+    assert(w.plate._color[4] == 0.55, "plaque de toujours")
+    -- Contraste élevé : cadre plat, rien de Noël
+    Z.db.windowTheme, Z.db.highContrast = "WINTER", true Z:Refresh()
+    assert(not scene:IsShown() and not g:IsShown() and not wit:IsShown() and w.plate._color[4] == 0.55, "contraste eleve : rien")
+    -- Atlas absents (nouveau build) : ni forêt, ni guirlande, ni bonshommes, aucune erreur
+    Z.db.highContrast = false rawset(_G, "C_Texture", nil) Z:Refresh() UI.ApplySkin()
+    assert(not scene:IsShown() and not g:IsShown() and not fig:IsShown() and not wit:IsShown() and w.metal:IsShown(), "repli : metal seul")
+    assert(UI.bgAlpha > 0.9 and w.shade._color[4] > 0.9, "repli : voile uni presque opaque, rien du monde au travers")
+    -- Jeu sans les mises en page : bordure de boîte de dialogue, pas de guirlande (rien où pendre)
+    rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return atlases[name] end })
+    NINESLICE_GONE = true UI.ApplySkin()
+    assert(w._backdrop == UI.skins.WINTER.tex.plainBackdrop and not g:IsShown() and scene:IsShown() and scene._points.TOPLEFT[3] == -2, "repli : bordure du jeu")
+    NINESLICE_GONE = nil
+    w:Hide()
+  end)
+  NINESLICE_GONE = nil
   rawset(_G, "C_Texture", saved.texture)
   Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
   Z:Refresh()

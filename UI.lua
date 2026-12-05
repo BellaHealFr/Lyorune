@@ -96,9 +96,15 @@ end
 --                 plus ces mises en page
 --     page      : pages de parchemin (atlas du jeu) { left, right, ribbon, top, bottom }, voir UI.PageArt
 --     divider   : trait du jeu (atlas) à la place du trait à rune des séparateurs (UI.Divider)
+--     scene     : paysage du jeu derrière toute la fenêtre, { atlas, focus = hauteur gardée en vue, de 0 à 1 }
+--     garland   : guirlande sous la barre du cadre de métal, { atlas, crop, ratio = largeur / hauteur du morceau,
+--                 height } ; crop = { gauche, haut, droite, bas } en fractions de l'atlas (UI.AtlasCrop)
+--     figures   : personnages posés sur un rebord libre, { side = bas de la barre latérale, witness = pied de la
+--                 colonne de la case témoin } ; chacun { atlas, crop, width, height } (UI.Figure)
 --   ink    : couleurs de l'encre écrite sur ces pages, par rôle (UI.InkZone)
 --     gameTabs  : onglets du haut du jeu (atlas uiframe-tab-*) pour les onglets de partie (UI.Tab) ; les autres
 --                 boutons à bascule (UI.SetTab) gardent tab et tabActive
+--   plateAlpha : opacité de la plaque de lecture (0,55 sans elle), plus forte sur un paysage clair
 --   texTint   : { r, g, b }, teinte posée en jeu sur le fond, le cadre et la case témoin dessinés en gris neutres
 --               (prêtre : blanc-or pour la Lumière, mauve pour l'Ombre, sur les mêmes images)
 --   motes     : "SNOW", les particules de l'en-tête tombent en se balançant au lieu de monter
@@ -204,23 +210,37 @@ UI.skins = {
 			divider = "QuestLog-frame-devider",
 		},
 	},
-	WINTER = { -- Noël, dans l'esprit du Voile d'hiver : vert sapin, velours rouge, givre, neige qui tombe, guirlande
-		-- (rouge clair pour l'accent : il reste lisible à 7:1 quand le contraste élevé passe par-dessus)
+	WINTER = { -- Noël, une nuit du Voile d'hiver (refonte des options, lot 8) : forêt de sapins enneigée du jeu
+		-- derrière toute la fenêtre, cadre de métal argenté du jeu, guirlande à nœuds rouges sous sa barre, vitre de nuit
+		-- pour lire, bonshommes de neige sur des rebords libres, neige qui tombe ; bleu nuit (rouge clair pour l'accent :
+		-- il reste lisible à 7:1 quand le contraste élevé passe par-dessus)
 		accent = { 1.00, 0.66, 0.58 }, gold = { 0.98, 0.82, 0.45 },
-		bg = { 0.06, 0.11, 0.09 }, side = { 0.09, 0.15, 0.12 }, panel = { 0.12, 0.20, 0.16 },
-		line = { 0.32, 0.45, 0.40 }, edge = { 1, 1, 1 },
-		text = { 0.95, 0.96, 0.97 }, dim = { 0.72, 0.80, 0.82 }, btext = { 0.98, 0.95, 0.90 },
-		bgAlpha = 0.78, sideAlpha = 0.5, kit = "MMO", headFont = "Fonts\\MORPHEUS.TTF", headSize = 15,
+		bg = { 0.05, 0.08, 0.13 }, side = { 0.07, 0.11, 0.18 }, panel = { 0.11, 0.16, 0.25 },
+		line = { 0.30, 0.40, 0.54 }, edge = { 1, 1, 1 },
+		text = { 0.95, 0.96, 0.98 }, dim = { 0.74, 0.80, 0.88 }, btext = { 0.98, 0.95, 0.90 },
+		-- La forêt se voit dans l'en-tête et le pied, à peine sous les colonnes ; la vitre de lecture la couvre presque
+		bgAlpha = 0.45, sideAlpha = 0.75, plateAlpha = 0.85,
+		kit = "MMO", headFont = "Fonts\\MORPHEUS.TTF", headSize = 15,
 		runeBase = { 0.92, 0.95, 1.00 }, runeGlow = { 0.80, 0.92, 1.00 }, sparks = true, motes = "SNOW",
 		runeGlows = { { 0.97, 0.36, 0.33 }, { 0.98, 0.82, 0.45 }, { 0.45, 0.88, 0.55 } }, -- rouge, or, vert
-		-- Images et marges telles que dessinées par outils/habillage.py
 		tex = {
+			-- Plaques, onglets, champs et cases dessinés par outils/habillage.py
 			plate = MEDIA .. "ThemeNoelPlaque", plateDown = MEDIA .. "ThemeNoelPlaqueClic",
 			tab = MEDIA .. "ThemeNoelOnglet", tabActive = MEDIA .. "ThemeNoelOngletActif",
 			field = MEDIA .. "ThemeNoelChamp", box = MEDIA .. "ThemeNoelCase",
-			backdrop = { bgFile = MEDIA .. "ThemeNoelFond", tile = true, tileSize = 128 },
-			frame = { file = MEDIA .. "ThemeNoelCadre", margins = { 16, 16, 16, 16 } },
-			witness = { file = MEDIA .. "ThemeNoelTemoin", margins = { 8, 14, 8, 8 }, outset = { 3, 5, 3, 3 } },
+			-- Cadre de métal du jeu, celui du Classique (anneau du logo, titre et croix dans la barre)
+			metal = { portrait = "PortraitFrameTemplate", plain = "ButtonFrameTemplateNoPortrait" },
+			-- Sans les mises en page du jeu : bordure de boîte de dialogue autour de la forêt
+			plainBackdrop = { edgeFile = GAME.dialogEdge, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } },
+			-- Forêt enneigée de nuit (boutique du jeu, 1612 × 914), recadrée sans déformation, le haut des sapins en vue
+			scene = { atlas = "shop-bg-environment-snow", focus = 0.34 },
+			-- Morceaux d'atlas (fractions de l'image : gauche, haut, droite, bas ; mesurés sur l'image du jeu, 801 × 161
+			-- et 527 × 171) : la bande de guirlande seule, et les bonshommes coupés au ras de leur congère
+			garland = { atlas = "perks-theme-winterveil-tl-top", crop = { 0.06617, 0.28571, 0.99750, 0.45963 }, ratio = 746 / 28, height = 16 },
+			figures = {
+				side = { atlas = "perks-theme-winterveil-tl-top", crop = { 0.49938, 0.45963, 0.72409, 0.85093 }, width = 126, height = 44 },
+				witness = { atlas = "perks-theme-winterveil-tp-bottombig", crop = { 0.60152, 0.13450, 1, 0.69006 }, width = 80, height = 36 },
+			},
 		},
 	},
 }
@@ -476,6 +496,8 @@ local function SkinName(value)
 	return UI.skins[value] and value or "MODERN"
 end
 
+local SCENE_GONE_ALPHA = 0.92 -- voile uni d'un thème dont le paysage manque
+local PLATE_ALPHA = 0.55 -- plaque de lecture, sauf thème qui la veut plus opaque (plateAlpha)
 -- Remplit la palette selon le réglage, puis repeint une fois tout ce qui a été noté. Aucun coût en jeu.
 function UI.ApplySkin()
 	local db = Z.db or {}
@@ -493,7 +515,12 @@ function UI.ApplySkin()
 		UI.ink[role][1], UI.ink[role][2], UI.ink[role][3] = k[1], k[2], k[3]
 	end
 	UI.bgAlpha = db.highContrast and CONTRAST.bgAlpha or skin.bgAlpha
+	-- Paysage du thème que le jeu n'a plus (nouveau build) : le voile uni redevient presque opaque, rien du monde
+	-- ne se lit au travers de la fenêtre
+	local scene = not db.highContrast and skin.tex and skin.tex.scene
+	if scene and not (C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(scene.atlas)) then UI.bgAlpha = SCENE_GONE_ALPHA end
 	UI.sideAlpha = db.highContrast and CONTRAST.sideAlpha or skin.sideAlpha
+	UI.plateAlpha = not db.highContrast and skin.plateAlpha or PLATE_ALPHA
 	-- Chaque élément est repeint à part : une erreur sur l'un (notée dans le journal) n'arrête pas les autres
 	local failed
 	for _, obj in ipairs(paintOrder) do
@@ -1115,17 +1142,43 @@ end
 -- appelé par son nom. Un seul volet est montré, recadré pour remplir sa zone sans se déformer. Coordonnées du volet
 -- « panel » (1 à 3) d'un atlas (champs de C_Texture.GetAtlasInfo) pour une zone de w × h pixels : le point fx, fy du
 -- volet (de 0 à 1) reste en vue ; zoom > 1 approche encore. Rien (nil) pour une taille ou un atlas sans mesure.
-function UI.PaintCoords(info, panel, w, h, fx, fy, zoom)
+-- Recadrage d'une bande de l'atlas (à partir du pixel « from », large de pw) pour couvrir w × h sans se déformer
+local function Cover(info, from, pw, w, h, fx, fy, zoom)
 	local width, height = info.width or 0, info.height or 0
-	local pw = width / 3
 	w, h = w or 0, h or 0
 	if pw <= 0 or height <= 0 or w <= 0 or h <= 0 then return end
 	local scale = math.max(w / pw, h / height) * (zoom or 1)
-	local vw, vh = w / scale, h / scale -- pixels du volet en vue
-	local x0, y0 = (panel - 1) * pw + (pw - vw) * fx, (height - vh) * fy
+	local vw, vh = w / scale, h / scale -- pixels de la bande en vue
+	local x0, y0 = from + (pw - vw) * fx, (height - vh) * fy
 	local u = (info.rightTexCoord - info.leftTexCoord) / width
 	local v = (info.bottomTexCoord - info.topTexCoord) / height
 	return info.leftTexCoord + x0 * u, info.leftTexCoord + (x0 + vw) * u, info.topTexCoord + y0 * v, info.topTexCoord + (y0 + vh) * v
+end
+
+function UI.PaintCoords(info, panel, w, h, fx, fy, zoom)
+	local pw = (info.width or 0) / 3
+	return Cover(info, (panel - 1) * pw, pw, w, h, fx, fy, zoom)
+end
+
+-- Coordonnées d'un morceau d'atlas : crop = { gauche, haut, droite, bas } en fractions de l'atlas
+function UI.AtlasCrop(info, crop)
+	local l, r, t, b = info.leftTexCoord, info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
+	return l + (r - l) * crop[1], l + (r - l) * crop[3], t + (b - t) * crop[2], t + (b - t) * crop[4]
+end
+
+-- Fichier et champs d'un atlas du jeu (C_Texture.GetAtlasInfo), nil s'il n'existe pas dans ce client
+local function AtlasFile(atlas)
+	local info = atlas and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas)
+	local file = info and (info.file or info.filename)
+	if file then return file, info end
+end
+
+-- Texture posée sur un fichier d'atlas, seulement s'il change (SetTexture remet les coordonnées de l'image)
+local function SetSkinFile(t, file)
+	if t.skinFile ~= file then
+		t.skinFile = file
+		t:SetTexture(file)
+	end
 end
 
 -- Volet montré : celui de l'arbre le plus rempli du personnage avec « Ma classe », sinon l'arbre de soin du thème
@@ -1138,8 +1191,7 @@ end
 local paintings = {}
 local function Crop(p, veils)
 	local paint = UI.Kit() ~= "FLAT" and UI.skin.paint
-	local info = paint and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(paint.atlas)
-	local file = info and (info.file or info.filename)
+	local file, info = AtlasFile(paint and paint.atlas)
 	local l, r, t, b
 	if file then
 		local panel = PaintPanel(paint)
@@ -1154,10 +1206,7 @@ local function Crop(p, veils)
 	p.tex:SetShown(shown)
 	for _, veil in ipairs(p.veils) do veil:SetShown(shown) end
 	if not shown then return end
-	if p.tex.skinFile ~= file then
-		p.tex.skinFile = file
-		p.tex:SetTexture(file)
-	end
+	SetSkinFile(p.tex, file)
 	p.tex:SetTexCoord(l, r, t, b)
 	if not veils then return end -- taille changée : les voiles gardent leurs couleurs
 	-- Voiles de la couleur du fond, pour lire par-dessus : bandeau sombre aux deux bouts (titre, recherche), plus
@@ -1444,7 +1493,7 @@ function UI.styles.button(b, kit)
 	local textured = key ~= nil
 	SetInkStop(b, textured) -- texte sur la plaque ou l'onglet : jamais à l'encre, même posé sur une page de parchemin
 	-- Image du jeu avec son propre reflet au survol : pas de bordure qui s'allume en plus (Glow)
-	b.gameLook = kit == "CLASSIC" and (not b.isTab or b.textTab and tex.gameTabs) and true or false
+	b.gameLook = key == "cross" or kit == "CLASSIC" and (not b.isTab or b.textTab and tex.gameTabs) and true or false
 	b.bg:SetShown(not textured)
 	b.border:SetShown(not textured)
 	if b.label then b.label:SetShown(key ~= "cross") end
@@ -1485,7 +1534,7 @@ end
 -- sur le cadre owner (calque BORDER : sous tout ce que ses enfants dessinent) ; ses couleurs suivent le thème.
 -- plate:SetPoint(...) la place comme une texture.
 function UI.ReadingPlate(owner)
-	local plate = UI.Paint(UI.Tex(owner, "BORDER"), "bg", 0.55, 0.6)
+	local plate = UI.Paint(UI.Tex(owner, "BORDER"), "bg", "plateAlpha", 0.6)
 	plate:SetDrawLayer("BORDER", -2)
 	local function Edge(from, to, size, role, alpha, factor)
 		local t = UI.Paint(UI.Tex(owner, "BORDER"), role, alpha, factor)
@@ -2527,13 +2576,137 @@ local function HeaderPlaces(w, metal, restyled)
 	if not restyled then UI.styles.button(close, UI.Kit()) end
 end
 
+-- Paysage du thème (tex.scene, Noël) derrière toute la fenêtre, sous la barre de titre du cadre de métal ; recadré
+-- sans déformation à chaque changement de taille. Caché dans les autres thèmes et si le jeu n'a plus l'atlas.
+local function SceneCrop(w)
+	local t, spec = w.scene, w.scene.spec
+	local file, info = AtlasFile(spec and spec.atlas)
+	local width, height = w:GetWidth(), w:GetHeight()
+	local top = w.metalShown and 21 or 2
+	local l, r, tc, b
+	if file then
+		l, r, tc, b = Cover(info, 0, info.width or 0, (width or 0) - 4, (height or 0) - top - 2, 0.5, spec.focus)
+	end
+	t:SetShown(l and true or false)
+	if not l then return end
+	SetSkinFile(t, file)
+	t:SetTexCoord(l, r, tc, b)
+	t:SetPoint("TOPLEFT", 2, -top)
+	t:SetPoint("BOTTOMRIGHT", -2, 2)
+end
+
+local function Scene(w, spec)
+	if not w.scene then
+		if not spec then return end
+		w.scene = w:CreateTexture(nil, "BACKGROUND", nil, 1) -- sous le voile uni (w.shade)
+		w:HookScript("OnSizeChanged", function() if w.scene.spec then SceneCrop(w) end end)
+	end
+	w.scene.spec = spec
+	if spec then SceneCrop(w) else w.scene:Hide() end
+end
+
+-- Guirlande du thème (tex.garland, Noël) : pendue sous la barre de titre du cadre de métal, de l'anneau du logo (ou
+-- du bord gauche) jusqu'à w.garlandRight pixels du bord droit (les options s'arrêtent avant Nouveautés : rien ne
+-- s'écrit sur elle). Morceaux entiers côte à côte, grandis ou rapetissés d'un bloc (jamais déformés) pour remplir
+-- la place : jamais un bout coupé. Place où aucun nombre de morceaux ne tombe près de la taille voulue (fenêtre
+-- étroite) ou sans barre de titre : cachée.
+local GARLAND_TOP = 17 -- la corde passe sur le bas de la barre, les nœuds pendent dessous
+local GARLAND_MIN, GARLAND_MAX = 0.7, 1.3 -- hauteur d'un morceau, en part de celle voulue
+local function GarlandFill(g)
+	local spec, width = g.spec, g:GetWidth() or 0
+	local base = math.max(1, math.floor(width / (spec.height * spec.ratio) + 0.5))
+	local count, height -- le nombre de morceaux dont la hauteur est la plus proche de celle voulue
+	for n = math.max(1, base - 1), base + 1 do
+		local h = width / n / spec.ratio
+		if h >= spec.height * GARLAND_MIN and h <= spec.height * GARLAND_MAX
+			and (not height or math.abs(h - spec.height) < math.abs(height - spec.height)) then
+			count, height = n, h
+		end
+	end
+	count = count or 0
+	g:SetHeight(height or spec.height)
+	for i = 1, math.max(count, #g.pieces) do
+		local t = g.pieces[i]
+		if i <= count then
+			if not t then
+				t = g:CreateTexture(nil, "ARTWORK")
+				g.pieces[i] = t
+			end
+			SetSkinFile(t, g.file)
+			t:SetTexCoord(g.l, g.r, g.t, g.b)
+			t:SetSize(width / count, height)
+			t:SetPoint("TOPLEFT", (i - 1) * width / count, 0)
+		end
+		t:SetShown(i <= count)
+	end
+end
+
+local function Garland(w, spec)
+	local file, info = AtlasFile(w.metalShown and spec and spec.atlas)
+	if not file then
+		if w.garland then w.garland:Hide() end
+		return
+	end
+	local g = w.garland
+	if not g then
+		g = CreateFrame("Frame", nil, w)
+		g:SetFrameLevel(w.metal:GetFrameLevel() + 1) -- sur la barre de métal, sous le titre et la croix
+		g.pieces = {}
+		g:SetScript("OnSizeChanged", GarlandFill)
+		w.garland = g
+	end
+	g.spec, g.file = spec, file
+	g.l, g.r, g.t, g.b = UI.AtlasCrop(info, spec.crop) -- les mêmes pour chaque morceau
+	g:ClearAllPoints()
+	g:SetPoint("TOPLEFT", w.logo and 60 or 12, -GARLAND_TOP)
+	g:SetPoint("TOPRIGHT", -(w.garlandRight or 32), -GARLAND_TOP)
+	g:Show()
+	GarlandFill(g)
+end
+UI.Garland = function(w) Garland(w, Images(UI.Kit()).garland) end -- les options, une fois w.garlandRight connu
+
+-- Personnage du thème (tex.figures, Noël : un bonhomme de neige) posé sur un rebord libre de son cadre : « side »
+-- (bas de la barre latérale) ou « witness » (pied de la colonne de la case témoin). Caché dans les autres thèmes, si
+-- le jeu n'a plus l'atlas, ou quand la place manque : UI.FigureRoom(t, pixels de haut) la donne, nil = assez.
+-- Rend la texture, à placer.
+function UI.Figure(owner, where)
+	local t = owner:CreateTexture(nil, "ARTWORK")
+	t.where = where
+	return UI.Style(t, "figure")
+end
+
+function UI.styles.figure(t, kit)
+	local figures = Images(kit).figures
+	local spec = figures and figures[t.where]
+	local file, info = AtlasFile(spec and spec.atlas)
+	t.spec = file and spec or nil
+	if t.spec then
+		SetSkinFile(t, file)
+		t:SetTexCoord(UI.AtlasCrop(info, spec.crop))
+		t:SetSize(spec.width, spec.height)
+	end
+	t:SetShown(t.spec and (t.room or spec.height) >= spec.height or false)
+end
+
+-- Hauteur que prend le personnage dans le thème en vigueur (0 sans lui)
+function UI.FigureHeight(t)
+	return t.spec and t.spec.height or 0
+end
+
+function UI.FigureRoom(t, room)
+	if t.room == room then return end
+	t.room = room
+	UI.styles.figure(t, UI.Kit())
+end
+
 -- Habille une fenêtre selon le thème. Moderne : fond uni aux angles arrondis, bordure fine, liseré givre.
 -- Classique : cadre de métal du jeu, pierre, titre dans la barre et logo dans l'anneau (sans les mises en page du
 -- jeu : cadre et fond de boîte de dialogue). MMORPG : fond de pierre assombri derrière le texte, cadre de métal à
 -- diamants du jeu (sans lui : bordure dorée et une rune gravée dans chaque angle, jamais sur les diamants). Un
 -- thème habillé de la famille MMORPG (classes, Noël) a son fond en mosaïque (backdrop sans bordure), teint s'il le
 -- faut (texTint), et sa bordure : dessinée (« frame », Noël), teinte elle aussi, avec ses runes d'angle, ou celle du
--- jeu (classes : le cadre des talents), sans runes sur ses ornements. Les calques sont construits une fois.
+-- jeu (classes : le cadre des talents), sans runes sur ses ornements. Noël : le cadre de métal du Classique sur la
+-- forêt enneigée, la guirlande sous sa barre. Les calques sont construits une fois.
 -- restyled : appelé par UI.ApplySkin, qui restyle ensuite tous les éléments (la croix comprise)
 function UI.Decorate(w, restyled)
 	local kit = UI.Kit()
@@ -2547,8 +2720,9 @@ function UI.Decorate(w, restyled)
 	w.border:SetThickness(kit == "FLAT" and 2 or 1)
 	w.border:SetRounded(rounded)
 	if w.SetBackdrop then
-		w:SetBackdrop(framed and (not metal and tex.plainBackdrop or tex.backdrop) or nil)
-		if framed then
+		local backdrop = framed and (not metal and tex.plainBackdrop or tex.backdrop) or nil
+		w:SetBackdrop(backdrop)
+		if backdrop then -- Noël sur le métal : aucun fond (la forêt est un atlas, posé à part)
 			w:SetBackdropColor(tint[1], tint[2], tint[3], 1)
 			w:SetBackdropBorderColor(1, 1, 1, 1)
 		end
@@ -2564,6 +2738,8 @@ function UI.Decorate(w, restyled)
 		Layer(w, key, frame.file, "BORDER", frame.margins or SLICES):SetVertexColor(tint[1], tint[2], tint[3])
 	end
 	ShowLayer(w, key)
+	Scene(w, framed and tex.scene)
+	Garland(w, framed and tex.garland)
 	-- Voile uni derrière le texte : la pierre reste visible mais ne gêne jamais la lecture
 	w.shade:SetShown(kit == "MMO")
 	w.accent:ClearAllPoints()
