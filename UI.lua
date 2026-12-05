@@ -177,7 +177,7 @@ UI.skins = {
 		bg = { 0.10, 0.085, 0.07 }, side = { 0.15, 0.12, 0.09 }, panel = { 0.18, 0.14, 0.10 },
 		line = { 0.55, 0.42, 0.20 }, edge = { 1, 1, 1 },
 		text = { 0.96, 0.92, 0.84 }, dim = { 0.76, 0.70, 0.60 }, btext = { 1.00, 0.88, 0.62 },
-		bgAlpha = 0.78, sideAlpha = 0.5, kit = "MMO", headFont = "Fonts\\MORPHEUS.TTF", headSize = 15,
+		bgAlpha = 1, sideAlpha = 0.5, kit = "MMO", headFont = "Fonts\\MORPHEUS.TTF", headSize = 15,
 		runeBase = { 1.00, 0.78, 0.30 }, runeGlow = { 1.00, 0.50, 0.15 }, sparks = true,
 		-- Encre des pages : brun pour le texte, rouge sombre pour les titres et les choix, or bruni pour les runes ; champs
 		-- en creux clair. Les rôles absents gardent la couleur du thème (texte des plaques). Gris et rouge assez foncés
@@ -192,8 +192,9 @@ UI.skins = {
 			field = MEDIA .. "ThemeMMOChamp", box = MEDIA .. "ThemeMMOCase",
 			-- Cadre de métal à diamants : la mise en page « Dialog » du jeu (Blizzard_SharedXML, NineSliceLayouts.lua),
 			-- sans barre de titre (bare : l'en-tête garde sa place) ; pierre à 6 pixels du bord, comme la fenêtre de
-			-- signalement du jeu (ReportFrameShared.xml)
-			metal = { portrait = "Dialog", plain = "Dialog", bare = true },
+			-- signalement du jeu (ReportFrameShared.xml). Son bord du bas est peint de 9,5 à 24 pixels du bord
+			-- (_ui-frame-diamondmetal-edgebottom-2x, 64 de haut) : foot relève d'autant le pied des options, posé dessus
+			metal = { portrait = "Dialog", plain = "Dialog", bare = true, foot = 22 },
 			backdrop = { bgFile = GAME.rock, tile = true, tileSize = 128, insets = { left = 6, right = 6, top = 6, bottom = 6 } },
 			-- Sans la mise en page du jeu : bordure dorée de boîte de dialogue, comme avant
 			plainBackdrop = { bgFile = GAME.rock, edgeFile = GAME.goldEdge, tile = true, tileSize = 128, edgeSize = 24,
@@ -1093,6 +1094,9 @@ end
 -- thème de classe, et si le jeu n'a pas l'icône de la classe.
 local EMBLEM = 26 -- l'icône (6 de moins) remplit le creux de l'anneau, qui la cercle
 local SIGIL = 60  -- blason d'or de la classe (son dessin en occupe un peu plus de la moitié, le reste est transparent)
+-- Blason posé à cheval sur le haut de la case, son dessin (environ 34) aligné sur le bord droit : centré sur le coin,
+-- il débordait de 17 à droite, jusque sous le cadre épais de la fenêtre (retour d'essai du 05/12)
+local SIGIL_X, SIGIL_Y = -18, 4
 -- Blason d'or du thème en vigueur (sigil), s'il existe dans le jeu ; aucun en contraste élevé
 local function Sigil()
 	return UI.Kit() ~= "FLAT" and GameAtlas(UI.skin.sigil) or nil
@@ -1150,6 +1154,8 @@ function UI.ClassEmblem(parent)
 			SetSkinAtlas(e.sigil, sigil)
 			e.sigil:SetShown(sigil and true or false)
 		end
+		e:ClearAllPoints()
+		e:SetPoint("CENTER", parent, "TOPRIGHT", sigil and SIGIL_X or -1, sigil and SIGIL_Y or 1)
 		e.icon:SetShown(not sigil)
 		e.ring:SetShown(not sigil)
 		local shown = sigil and true or class and Z.SetClassIcon(e.icon, class) or false
@@ -1732,6 +1738,13 @@ end
 function UI.PageMargin(edge)
 	local page = Pages(Images(UI.Kit()))
 	return page and page[edge] or 0
+end
+
+-- Pied d'une fenêtre relevé au-dessus du bord du bas d'un cadre épais (metal.foot, MMORPG), 0 sinon. Gardé si le jeu
+-- n'a plus la mise en page : la bordure dorée de remplacement (24 pixels) est presque aussi haute
+function UI.FootLift()
+	local metal = Images(UI.Kit()).metal
+	return metal and metal.foot or 0
 end
 
 function UI.Framed(frame)

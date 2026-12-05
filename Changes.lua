@@ -1874,7 +1874,6 @@ local function Build()
 	-- sorts sous la plaque, filtre et notes à l'encre (UI.InkZone), sous l'ornement du haut de la page.
 	window.plate = UI.ReadingPlate(window)
 	window.plate:SetPoint("TOPLEFT", LIST_W + 14, -HEAD)
-	window.plate:SetPoint("BOTTOMRIGHT", -10, FOOT)
 	window.pageArt = UI.PageArt(window, "right")
 	window.pageArt:SetAllPoints(window.plate)
 	local page = UI.InkZone(CreateFrame("Frame", nil, window))
@@ -1887,8 +1886,14 @@ local function Build()
 	window.filter:SetWidth(window.filter.strip:GetWidth())
 	window.notes = UI.Scroll(window, true)
 	window.notes:SetPoint("BOTTOMRIGHT", window.plate, -4, 6)
-	local function Place() -- au changement de thème : place des ornements, couleurs du texte
-		local top = UI.PageMargin("top")
+	-- Au changement de thème : place des ornements, du pied (relevé au-dessus du bord du bas d'un cadre épais,
+	-- MMORPG), couleurs du texte
+	local function Place()
+		local top, lift = UI.PageMargin("top"), UI.FootLift()
+		side:SetPoint("BOTTOMLEFT", 10, FOOT + lift)
+		window.plate:SetPoint("BOTTOMRIGHT", -10, FOOT + lift)
+		window.foot:SetPoint("BOTTOMLEFT", 18, 12 + lift)
+		window.all:SetPoint("BOTTOMRIGHT", -12, 7 + lift)
 		window.filter:SetPoint("TOPLEFT", window.plate, 10, -8 - top)
 		window.notes:SetPoint("TOPLEFT", window.plate, 14, -42 - top)
 		if window:IsShown() then -- réécrite aux couleurs du thème, à la même place de lecture
@@ -1909,16 +1914,14 @@ local function Build()
 	window.text:SetJustifyH("LEFT")
 	window.text:SetSpacing(4)
 	window.content, window.scroll = content, window.notes
-	Place()
-	UI.OnSkin(Place)
 
-	-- Pied : où régler l'ouverture après une mise à jour, et le journal complet
+	-- Pied : où régler l'ouverture après une mise à jour, et le journal complet (placés par Place)
 	window.foot = UI.Label(window, 11, nil, "dim")
-	window.foot:SetPoint("BOTTOMLEFT", 18, 12)
 	window.foot:SetText(L["S'ouvre seule après une mise à jour : réglage dans « Général et aide »."])
 	window.all = UI.Button(window, "", 190, 22, function() Pick(nil) end)
-	window.all:SetPoint("BOTTOMRIGHT", -12, 7)
 	window.all.label:SetJustifyH("CENTER")
+	Place()
+	UI.OnSkin(Place)
 
 	window:HookScript("OnHide", function() -- lue : plus rien de nouveau pour vous
 		-- Première fermeture après une mise à jour : dire où les relire

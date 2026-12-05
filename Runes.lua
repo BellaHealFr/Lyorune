@@ -142,7 +142,6 @@ local function Build(window)
 
 	strip = CreateFrame("Frame", nil, window)
 	strip:SetSize(x, SIZE + 4)
-	strip:SetPoint("BOTTOM", 0, 9) -- au milieu de la bande du bas de la fenêtre d'options, sous son trait
 	strip:EnableMouse(true)
 	strip.base, strip.glows, strip.halos, strip.sparks = {}, {}, {}, {}
 	strip.writes, strip.waves, strip.hovers = {}, {}, {}
@@ -229,7 +228,14 @@ local function Build(window)
 		GameTooltip:Hide()
 		if not UI.Calm() then PlayAll(self.waves, true) end
 	end)
+	-- Au milieu de la bande du bas de la fenêtre d'options, sous son trait, relevée au-dessus du bord du bas d'un
+	-- cadre épais (MMORPG : sans cela, le métal la couvrait)
+	local function Place()
+		strip:SetPoint("BOTTOM", 0, 9 + UI.FootLift())
+	end
+	UI.OnSkin(Place)
 	UI.OnSkin(Paint)
+	Place()
 	Paint()
 end
 
