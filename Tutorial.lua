@@ -41,11 +41,11 @@ local function Block()
 	return list
 end
 
--- La page du chapitre ouvert dans la fenêtre d'options
+-- La page du chapitre ouvert dans la fenêtre d'options, de son en-tête (nom, onglets) au bas de la partie ouverte
 local function OpenPage()
 	local window = Z:OptionsWindow()
 	for _, chapter in ipairs(window and window.chapters or {}) do
-		if chapter.page and chapter.page.scroll:IsShown() then return chapter.page.scroll end
+		if chapter.page and chapter.page.scroll:IsShown() then return chapter.page.area end
 	end
 end
 
@@ -274,8 +274,8 @@ local steps = {
 	},
 	{
 		title = "Une page par chapitre",
-		text = "La page défile et se range par parties. « Réglages fins » déplie les réglages plus rares.\n\n"
-			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » tout en bas, "
+		text = "Chaque partie du chapitre a son |cff33dd88onglet|r, sous son nom ; la page défile à la molette. « Réglages fins » déplie les réglages plus rares.\n\n"
+			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » à côté du nom du chapitre, "
 			.. "ou « Annuler mes changements » au bas de la fenêtre.",
 		window = "Disposition",
 		target = OpenPage,
