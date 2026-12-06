@@ -1542,6 +1542,12 @@ function UI.styles.button(b, kit)
 	if b.gameLight then b.gameLight:SetShown(key == "gameUp") end
 	if b.glow then b.glow:SetAlpha(0) end
 	Engrave(b, textured)
+	if b.primary then -- bouton principal (« Enregistrer mes réglages ») : plein d'or et texte sombre en Moderne ; les
+		-- thèmes à images gardent leur plaque, le contraste élevé son bouton sombre
+		local gold = kit == "MODERN"
+		UI.Paint(b.bg, gold and "gold" or "panel")
+		UI.Paint(b.label, gold and "bg" or "btext")
+	end
 	if b.textTab then -- onglet de partie (UI.Tab) : sans image d'onglet, un simple texte souligné quand il est actif
 		-- Nom à la hauteur que le jeu donne à ses onglets ; centré sur les autres
 		local y = (key == "gameTab" or key == "gameTabOn") and b.textY or 0
@@ -1895,6 +1901,18 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Éléments des fenêtres
 ----------------------------------------------------------------------------------------------------
+-- Bulle d'un bouton ou d'un lien (champ tip) et clic (son, puis onClick) : communs à UI.Button et UI.Link
+local function ShowTip(self)
+	if not self.tip then return end
+	GameTooltip:SetOwner(self, "ANCHOR_TOP")
+	GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
+	GameTooltip:Show()
+end
+local function Clicked(self, button)
+	Click()
+	if self.onClick then self.onClick(self, button) end
+end
+
 function UI.Button(parent, text, width, height, onClick)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(width, height)
@@ -1908,21 +1926,48 @@ function UI.Button(parent, text, width, height, onClick)
 	b.label:SetText(text or "")
 	b:SetScript("OnEnter", function(self)
 		Glow(self, true)
-		if self.tip then
-			GameTooltip:SetOwner(self, "ANCHOR_TOP")
-			GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
-			GameTooltip:Show()
-		end
+		ShowTip(self)
 	end)
 	b:SetScript("OnLeave", function(self)
 		Glow(self, false)
 		GameTooltip:Hide()
 	end)
-	b:SetScript("OnClick", function(self, button)
-		Click()
-		if onClick then onClick(self, button) end
-	end)
+	b.onClick = onClick
+	b:SetScript("OnClick", Clicked)
 	return UI.Style(b, "button")
+end
+
+-- Lien de texte (maquette des options : « Rétablir cette page », « Rejouer », « Annuler mes changements ») : des
+-- mots à la couleur du rôle, soulignés au survol, sans plaque ni bordure, jamais sur deux lignes. Sa largeur suit
+-- son texte : b:Write(texte) le change et la refait. Bulle : b.tip.
+function UI.Link(parent, text, role, onClick, size)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetHeight(20)
+	b.isLink = true
+	b.label = UI.Label(b, size or 12, nil, role)
+	b.label:SetPoint("LEFT")
+	b.label:SetWordWrap(false)
+	b.under = UI.Paint(UI.Tex(b, "ARTWORK"), role)
+	b.under:SetHeight(1)
+	b.under:SetPoint("TOPLEFT", b.label, "BOTTOMLEFT", 0, -1)
+	b.under:SetPoint("TOPRIGHT", b.label, "BOTTOMRIGHT", 0, -1)
+	b.under:Hide()
+	function b.Write(self, value)
+		self.label:SetText(value or "")
+		self:SetWidth(math.max(1, math.ceil(self.label:GetStringWidth())))
+	end
+	b:Write(text)
+	b:SetScript("OnEnter", function(self)
+		self.under:Show()
+		ShowTip(self)
+	end)
+	b:SetScript("OnLeave", function(self)
+		self.under:Hide()
+		GameTooltip:Hide()
+	end)
+	b.onClick = onClick
+	b:SetScript("OnClick", Clicked)
+	return b
 end
 
 -- Après chaque mise à jour d'un réglage affiché : sa rune des réglages changés suit (UI.ChangedRune)

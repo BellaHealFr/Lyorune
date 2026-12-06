@@ -1963,31 +1963,46 @@ end
 -- Bouton à confirmer : un premier clic l'arme (texte rouge pendant 4 secondes), le second agit.
 -- Chaque armement a son numéro : un délai ne désarme que le sien (armé, confirmé puis réarmé avant la fin des
 -- 4 secondes, le bouton reste armé ses 4 secondes). Donné aussi aux autres fenêtres (Z.ArmedButton).
-local function ArmedButton(parent, text, armed, width, onConfirm)
+-- link : rôle de couleur d'un lien de texte (UI.Link, largeur suivant le texte) à la place d'un bouton ; text : la
+-- clé du texte, ou une fonction qui le donne déjà traduit (« Annuler mes changements (3) ») ; button.Refresh() le
+-- réécrit quand il n'attend pas de confirmation
+local function ArmedButton(parent, text, armed, width, onConfirm, link)
 	local button
-	button = UI.Button(parent, L[text], width, 24, function(self)
+	local function Text() return type(text) == "function" and text() or L[text] end
+	local function Write(value)
+		if button.isLink then button:Write(value) else button.label:SetText(value) end
+	end
+	local function Click(self)
 		self.arming = (self.arming or 0) + 1
 		if not self.armed then
 			self.armed = true
-			self.label:SetText(BAD .. L[armed] .. "|r")
+			Write(BAD .. L[armed] .. "|r")
 			local mine = self.arming
 			C_Timer.After(4, function()
 				if button.arming ~= mine then return end -- confirmé ou réarmé depuis
 				button.armed = false
-				button.label:SetText(L[text])
+				Write(Text())
 			end)
 			return
 		end
 		self.armed = false
-		self.label:SetText(L[text])
+		Write(Text())
 		onConfirm()
-	end)
-	button.label:SetJustifyH("CENTER")
+	end
+	if link then
+		button = UI.Link(parent, Text(), link, Click)
+	else
+		button = UI.Button(parent, Text(), width, 24, Click)
+		button.label:SetJustifyH("CENTER")
+	end
 	-- Désarme tout de suite (la chose visée a changé : une autre macro choisie)
 	function button.Disarm()
 		button.arming = (button.arming or 0) + 1
 		button.armed = false
-		button.label:SetText(L[text])
+		Write(Text())
+	end
+	function button.Refresh()
+		if not button.armed then Write(Text()) end
 	end
 	return button
 end
@@ -3325,12 +3340,14 @@ local function ResetChapter(chapter)
 	AfterChange()
 end
 
--- En-tête de la page, à droite du nom : « Rétablir cette page », montré seulement si le chapitre a un réglage changé
+-- En-tête de la page, à droite du nom : « Rétablir cette page », un lien d'or (maquette), montré seulement si le
+-- chapitre a un réglage changé ; deux clics, le premier demande confirmation
 local function ResetLine(chapter, page)
 	local line = CreateFrame("Frame", nil, page.head)
 	line:SetSize(200, 24)
 	line:SetPoint("TOPRIGHT", 0, -2)
-	line.button = ArmedButton(line, "Rétablir cette page", "Cliquez encore pour confirmer", 200, function() ResetChapter(chapter) end)
+	line.button = ArmedButton(line, "Rétablir cette page", "Cliquez encore pour confirmer", nil,
+		function() ResetChapter(chapter) end, "gold")
 	line.button:SetPoint("RIGHT")
 	line.button.tip = L["Chaque réglage de ce chapitre reprend sa valeur d'installation. Vos listes, vos textes d'annonce, vos raccourcis et vos profils ne changent pas."]
 	page.reset = line
@@ -3654,8 +3671,13 @@ local function BuildSearch()
 	window.flash = flash
 
 	local edit = UI.Edit(window, 230)
-	-- placée par PlaceHeader (Build)
-	Placeholder(edit, "Rechercher un réglage...")
+	-- placée par PlaceHeader (Build). Loupe du jeu à gauche (texture vérifiée sur Forever : BetterForeverChat, Core.lua)
+	edit:SetTextInsets(24, 6, 0, 0) -- pas sur la loupe (le rappel « Ctrl F » part dès la saisie)
+	edit.glass = UI.Paint(edit:CreateTexture(nil, "OVERLAY"), "dim")
+	edit.glass:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+	edit.glass:SetSize(14, 14)
+	edit.glass:SetPoint("LEFT", 6, -1)
+	Placeholder(edit, "Chercher un réglage"):SetPoint("LEFT", 24, 0) -- après la loupe
 	results:SetPoint("TOPRIGHT", edit, "BOTTOMRIGHT", 0, -2)
 	-- Raccourci rappelé dans le champ vide, tant qu'il n'a pas le clavier, une fois Ctrl F branché (hors combat)
 	edit.hint = UI.Label(edit, 10, nil, "dim")
@@ -3994,20 +4016,33 @@ local function BuildWitness()
 		col.testText:SetText(Z.previewActive and L["Faux groupe de %d joueurs à l'écran. Recliquez pour le fermer."]:format(Z:PreviewSize())
 			or L[TEST_HINT])
 		help:SetShown(Fits()) -- la hauteur au-dessus du bloc vient de changer
+		if col.Replayable then col.Replayable() end
 	end
 	-- Après un réglage changé (effets magiques, au plus 3 éclairs par seconde) : éclat de soin sur la case, et sa
-	-- vie qui remonte quand les barres sont animées (c'est le jeu qui anime la barre)
+	-- vie qui remonte quand les barres sont animées (c'est le jeu qui anime la barre). « Rejouer » relance la scène
+	-- sans changer de réglage : la vie qui remonte même sans effets magiques, l'éclat seulement avec eux.
 	local SMOOTH = Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut
-	col.Spark = function()
-		if not UI.Magic() or not col:IsVisible() or not UI.Flash() then return end
-		stage.burst.Play()
+	local function Play()
+		if not col:IsVisible() or not UI.Flash() then return end
+		if UI.Magic() then stage.burst.Play() end
 		local hp = stage.cell.hp
 		local health = hp:GetValue() -- valeur d'exemple de la fausse case, jamais celle d'un vrai joueur
-		if Z.db.smooth and SMOOTH and health and health > 14 then
+		if Z.db.smooth and SMOOTH and not Z.db.reduceMotion and health and health > 14 then
 			hp:SetValue(health - 14)
 			hp:SetValue(health, SMOOTH)
 		end
 	end
+	col.Spark = function()
+		if UI.Magic() then Play() end
+	end
+	-- Rien à rejouer sans effets magiques ni barres animées (ou avec « Réduire les mouvements ») : le lien se cache
+	col.replay = UI.Link(col, L["Rejouer"], "dim", Play, 11)
+	col.replay:SetPoint("BOTTOMRIGHT", col.title, "BOTTOMLEFT", STAGE_W, 0)
+	col.replay.tip = L["Rejoue l'éclat de soin et la vie qui remonte sur la case témoin, sans changer de réglage."]
+	col.Replayable = function()
+		col.replay:SetShown(UI.Magic() or Z.db.smooth and SMOOTH and not Z.db.reduceMotion and true or false)
+	end
+	col.Replayable()
 	witness, window.witness = col, col
 	col:SetScript("OnShow", function()
 		Rest()
@@ -4056,14 +4091,16 @@ local function TakeCopy()
 	return copy
 end
 
--- Un réglage a changé depuis l'ouverture. Le profil en cours seul ne compte pas : enregistrer un profil ne change
--- aucun réglage (il revient quand même avec le reste, sinon le profil d'avant recevrait de mauvais réglages).
+-- Nombre de réglages changés depuis l'ouverture (une liste compte pour un). Le profil en cours seul ne compte pas :
+-- enregistrer un profil ne change aucun réglage (il revient quand même avec le reste, sinon le profil d'avant
+-- recevrait de mauvais réglages).
 local function ChangedSinceOpen()
-	if not opened then return false end
+	local count = 0
+	if not opened then return count end
 	for key, value in pairs(opened) do
-		if key ~= "activeProfile" and not UI.Same(value, Z.db[key]) then return true end
+		if key ~= "activeProfile" and not UI.Same(value, Z.db[key]) then count = count + 1 end
 	end
-	return false
+	return count
 end
 
 local function UndoChanges()
@@ -4080,15 +4117,19 @@ local function UndoChanges()
 end
 
 UpdateFoot = function()
-	if window and window.undo then window.undo:SetShown(ChangedSinceOpen()) end
+	local undo = window and window.undo
+	if not undo then return end
+	undo.count = ChangedSinceOpen()
+	undo:SetShown(undo.count > 0)
+	if undo.count > 0 then undo.Refresh() end
 end
 
 -- Case de nom au-dessus de « Enregistrer mes réglages »
 local function SaveBox(save)
 	local box = CreateFrame("Frame", nil, window)
 	box:SetSize(save:GetWidth(), 84) -- le message peut tenir sur deux lignes
-	box:SetPoint("BOTTOMLEFT", save, "TOPLEFT", 0, 6)
-	box:SetFrameLevel(window:GetFrameLevel() + 30) -- au-dessus de la barre latérale
+	box:SetPoint("BOTTOMRIGHT", save, "TOPRIGHT", 0, 6)
+	box:SetFrameLevel(window:GetFrameLevel() + 30) -- au-dessus de la case témoin
 	box:EnableMouse(true)
 	box.bg = UI.Paint(UI.Tex(box, "BACKGROUND"), "bg", 0.98)
 	box.bg:SetAllPoints()
@@ -4131,17 +4172,22 @@ local function SaveBox(save)
 end
 
 local function BuildFoot()
-	-- À gauche, sous la barre latérale ; en retrait des cadres épais (Classique, MMORPG) ; placés par PlacePages
-	local save = UI.Button(window, L["Enregistrer mes réglages"], SIDE - 16, 22, function()
+	-- Comme la maquette : à droite, sous la case témoin, le bouton d'or ; en retrait des cadres épais (Classique,
+	-- MMORPG) ; placés par PlacePages
+	local save = UI.Button(window, L["Enregistrer mes réglages"], 200, 22, function() -- largeur de la maquette
 		if window.saveBox:IsShown() then window.saveBox:Hide() else window.saveBox:Show() end
 	end)
+	save.primary = true
+	UI.Style(save, "button")
 	save.label:SetJustifyH("CENTER")
 	save.tip = L["Tout s'enregistre déjà tout seul. Ce bouton garde en plus vos réglages du moment sous un nom, comme profil : vous y reviendrez par Profils et partage. Vos raccourcis et vos listes restent les mêmes dans tous les profils."]
 	window.save, window.saveBox = save, SaveBox(save)
 
-	-- À droite, sous la case témoin : montré seulement si un réglage a changé depuis l'ouverture
-	local undo = ArmedButton(window, "Annuler mes changements", "Cliquez encore pour confirmer", 214, UndoChanges)
-	undo:SetHeight(22)
+	-- À gauche, sous la barre latérale, un lien avec le nombre de réglages changés : montré seulement si un réglage a
+	-- changé depuis l'ouverture
+	local undo
+	undo = ArmedButton(window, function() return L["Annuler mes changements (%d)"]:format(undo and undo.count or 0) end,
+		"Cliquez encore pour confirmer", nil, UndoChanges, "dim")
 	undo.tip = L["Tout ce que vous avez changé depuis l'ouverture de cette fenêtre reprend sa valeur d'avant : réglages, raccourcis, listes et macros. Vos profils enregistrés ne changent pas."]
 	undo:Hide()
 	window.undo = undo
@@ -4215,8 +4261,8 @@ local function PlacePages()
 	window.plate:SetPoint("BOTTOMRIGHT", -WITNESS - 2, foot + 4)
 	window.foot:SetPoint("BOTTOMLEFT", 10, foot)
 	window.foot:SetPoint("BOTTOMRIGHT", -10, foot)
-	window.save:SetPoint("BOTTOMLEFT", 16, foot - FOOT + 7)
-	window.undo:SetPoint("BOTTOMRIGHT", -16, foot - FOOT + 7)
+	window.undo:SetPoint("BOTTOMLEFT", 16, foot - FOOT + 8)
+	window.save:SetPoint("BOTTOMRIGHT", -16, foot - FOOT + 7)
 	PlaceSide(window:GetHeight()) -- boutons des chapitres dans la hauteur qui reste
 	col.title:SetPoint("TOPLEFT", 15, -12 - top)
 	col.intro:SetPoint("TOPLEFT", 15, -32 - top)
@@ -4313,15 +4359,28 @@ local function Build()
 	-- Noël : la guirlande s'arrête avant Nouveautés (rien ne s'écrit sur elle)
 	window.garlandRight = SEARCH_RIGHT + window.search:GetWidth() + 8 + news:GetWidth() + 12
 	UI.Garland(window)
-	news.label:SetJustifyH("CENTER")
+	-- Comme la maquette : « Nouveautés », puis la rune d'or ᛟ et le chiffre d'or, centrés ensemble (UpdateNews)
+	news.label:SetJustifyH("LEFT")
+	news.label:ClearAllPoints()
+	news.rune = UI.Paint(UI.Rune(news, "OVERLAY", 22, 10), "gold")
+	news.rune:SetPoint("LEFT", news.label, "RIGHT", 7, 0)
+	news.count = UI.Label(news, 11, nil, "gold")
+	news.count:SetPoint("LEFT", news.rune, "RIGHT", 2, 0)
+	news.gap = 7 + 10 + 2 -- écart, rune et écart entre le mot et le chiffre (ancres ci-dessus)
 	window.news = news
 
 	-- Profil actif, à droite de la recherche : un simple lien vers « Profils et partage » (jamais un second
 	-- sélecteur de profil)
 	local profile = CreateFrame("Button", nil, window)
 	profile:SetSize(170, 22) -- placé par PlaceHeader, comme la recherche
+	-- Petite flèche vers le bas après le nom (maquette) : la flèche des sous-menus du jeu, tournée
+	profile.arrow = UI.Paint(profile:CreateTexture(nil, "OVERLAY"), "dim")
+	profile.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
+	profile.arrow:SetSize(9, 9)
+	profile.arrow:SetRotation(-math.pi / 2)
+	profile.arrow:SetPoint("RIGHT")
 	profile.label = UI.Label(profile, 12)
-	profile.label:SetPoint("RIGHT")
+	profile.label:SetPoint("RIGHT", -13, 0)
 	profile.label:SetWordWrap(false)
 	profile.label:SetJustifyH("RIGHT")
 	profile.under = UI.Paint(UI.Tex(profile, "ARTWORK"), "accent")
@@ -4346,7 +4405,10 @@ local function Build()
 	-- Chiffre des Nouveautés : à l'ouverture, à la lecture des nouveautés, au changement de thème
 	window.UpdateNews = function()
 		local unread = Z:NewsUnread()
-		news.label:SetText(L["Nouveautés"] .. (unread > 0 and "  |cff" .. UI.Hex("gold") .. unread .. "|r" or ""))
+		news.count:SetText(unread > 0 and tostring(unread) or "")
+		news.rune:SetShown(unread > 0)
+		local width = news.label:GetStringWidth() + (unread > 0 and news.gap + news.count:GetStringWidth() or 0)
+		news.label:SetPoint("LEFT", math.max(6, math.floor((news:GetWidth() - width) / 2)), 0)
 		news.tip = unread == 1 and L["Une version depuis votre dernière lecture des nouveautés. Un clic pour la lire, avec « Me montrer » pour aller au réglage."]
 			or unread > 1 and L["%d versions depuis votre dernière lecture des nouveautés. Un clic pour les lire, avec « Me montrer » pour aller au réglage."]:format(unread)
 			or L["Relire les nouveautés de chaque version, avec « Me montrer » pour aller au réglage."]
@@ -4360,9 +4422,9 @@ local function Build()
 			profile.label:SetText("|cff" .. UI.Hex("dim") .. L["Aucun profil"] .. "|r")
 		end
 		profile.label:SetWidth(0)
-		local width = math.min(170, math.ceil(profile.label:GetStringWidth()))
+		local width = math.min(157, math.ceil(profile.label:GetStringWidth()))
 		profile.label:SetWidth(width)
-		profile:SetWidth(width)
+		profile:SetWidth(width + 13)
 	end
 	window.UpdateHeader = function()
 		window.UpdateNews()

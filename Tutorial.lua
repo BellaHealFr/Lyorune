@@ -266,8 +266,7 @@ local steps = {
 	{
 		title = "La fenêtre d'options",
 		text = "Tout se règle ici et s'enregistre tout seul. Rien n'est obligatoire : chaque élément a sa case à cocher.\n\n"
-			.. "À gauche, les |cff33dd88chapitres|r, rangés en cinq familles (Commencer, Soigner, Voir, Groupe, Partager) ; un chiffre d'or compte vos réglages changés. "
-			.. "Dessous, « Enregistrer mes réglages » les garde sous un nom.\n\n"
+			.. "À gauche, les |cff33dd88chapitres|r, rangés en cinq familles (Commencer, Soigner, Voir, Groupe, Partager) ; un chiffre d'or compte vos réglages changés.\n\n"
 			.. "Son habillage se choisit dans Général et aide : Moderne, Classique, MMORPG, Noël ou celui de votre classe.",
 		window = "Accueil",
 		target = function() return Z:OptionsWindow().side end,
@@ -276,13 +275,13 @@ local steps = {
 		title = "Une page par chapitre",
 		text = "Tout le chapitre tient sur une page, chaque partie sous son titre ; ses |cff33dd88onglets|r, sous son nom, y font défiler et suivent votre lecture. La case au bout d'un titre allume ou coupe la fonction de sa partie ; les réglages qui en dépendent se grisent. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation. Les noms y sont courts, la recherche garde le nom complet ; survolez un réglage, son explication s'écrit dans « À quoi ça sert ».\n\n"
 			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » à côté du nom du chapitre, "
-			.. "ou « Annuler mes changements » au bas de la fenêtre.",
+			.. "ou « Annuler mes changements », en bas à gauche. En bas à droite, « Enregistrer mes réglages » les garde sous un nom.",
 		window = "Disposition",
 		target = OpenPage,
 	},
 	{
 		title = "La case témoin",
-		text = "La |cff33dd88case témoin|r suit chaque réglage en direct, avec un faux groupe dessous.\n\n"
+		text = "La |cff33dd88case témoin|r suit chaque réglage en direct, avec un faux groupe dessous ; « Rejouer » relance son éclat de soin.\n\n"
 			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test. Tout en bas, |cff33dd88À quoi ça sert|r explique le réglage que vous survolez.",
 		window = "Disposition",
 		target = function() return Z:OptionsWindow().witness end,

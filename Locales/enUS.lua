@@ -9,7 +9,7 @@ Z.translations.enUS = {
 	-- Onglets
 	["Cadres"] = "Frames", ["Apparence"] = "Look", ["Indicateurs"] = "Indicators", ["Listes"] = "Lists",
 	["Clics"] = "Clicks", ["Sorts et raccourcis"] = "Spells and bindings", ["Alertes"] = "Alerts", ["Profils"] = "Profiles", ["Aide"] = "Help",
-	["Rechercher un réglage..."] = "Search a setting...",
+	["Chercher un réglage"] = "Search a setting",
 
 	-- Chapitres de la fenêtre d'options (1.26.0)
 	["Accueil"] = "Home", ["Disposition"] = "Layout", ["Vie et portée"] = "Health and range", ["Mes soins"] = "My heals",
@@ -558,17 +558,16 @@ Z.translations.enUS = {
 			.. "Ouvrez-le avec |cff33dd88/lyorune test|r, ou avec « 5 », « 10 », « 25 » ou « 40 » sous la case témoin des options. Glissez son bandeau pour le déplacer ; un second clic sur le même nombre, ou le bouton |cff33dd88Fermer|r au bout du bandeau, le quitte ; il se ferme aussi tout seul en combat."] =
 		"|cff33dd88Test mode|r shows a fake group that lives like a real one: wounded players, incoming heals, dispels, low health. Click a cell: your real spell is cast on you, and the cell reacts (heal, buff, Leeroy's resurrection).\n\nOpen it with |cff33dd88/lyorune test|r, or with \"5\", \"10\", \"25\" or \"40\" under the preview cell of the options. Drag its banner to move it; a second click on the same number, or the |cff33dd88Close|r button at the end of the banner, leaves it; it also closes by itself in combat.",
 	["Tout se règle ici et s'enregistre tout seul. Rien n'est obligatoire : chaque élément a sa case à cocher.\n\n"
-			.. "À gauche, les |cff33dd88chapitres|r, rangés en cinq familles (Commencer, Soigner, Voir, Groupe, Partager) ; un chiffre d'or compte vos réglages changés. "
-			.. "Dessous, « Enregistrer mes réglages » les garde sous un nom.\n\n"
+			.. "À gauche, les |cff33dd88chapitres|r, rangés en cinq familles (Commencer, Soigner, Voir, Groupe, Partager) ; un chiffre d'or compte vos réglages changés.\n\n"
 			.. "Son habillage se choisit dans Général et aide : Moderne, Classique, MMORPG, Noël ou celui de votre classe."] =
-		"Everything is set here and saved by itself. Nothing is mandatory: every element has its checkbox.\n\nOn the left, the |cff33dd88chapters|r, sorted into five families (Get started, Heal, Display, Group, Share); a golden number counts your changed settings. Below, \"Save my settings\" keeps them under a name.\n\nIts look is picked in General and help: Modern, Classic, MMORPG, Christmas or the one for your class.",
+		"Everything is set here and saved by itself. Nothing is mandatory: every element has its checkbox.\n\nOn the left, the |cff33dd88chapters|r, sorted into five families (Get started, Heal, Display, Group, Share); a golden number counts your changed settings.\n\nIts look is picked in General and help: Modern, Classic, MMORPG, Christmas or the one for your class.",
 	["Tout le chapitre tient sur une page, chaque partie sous son titre ; ses |cff33dd88onglets|r, sous son nom, y font défiler et suivent votre lecture. La case au bout d'un titre allume ou coupe la fonction de sa partie ; les réglages qui en dépendent se grisent. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation. Les noms y sont courts, la recherche garde le nom complet ; survolez un réglage, son explication s'écrit dans « À quoi ça sert ».\n\n"
 			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » à côté du nom du chapitre, "
-			.. "ou « Annuler mes changements » au bas de la fenêtre."] =
-		"The whole chapter fits on one page, each part under its title; its |cff33dd88tabs|r, below its name, scroll to them and follow your reading. The box at the end of a title turns its part's feature on or off; the settings that depend on it turn grey. A number is set on a rail: its |cffffd140golden line|r marks the default value. Names are short there, the search keeps the full name; hover a setting and its explanation shows in \"What it does\".\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" next to the chapter name, or \"Undo my changes\" at the bottom of the window.",
-	["La |cff33dd88case témoin|r suit chaque réglage en direct, avec un faux groupe dessous.\n\n"
+			.. "ou « Annuler mes changements », en bas à gauche. En bas à droite, « Enregistrer mes réglages » les garde sous un nom."] =
+		"The whole chapter fits on one page, each part under its title; its |cff33dd88tabs|r, below its name, scroll to them and follow your reading. The box at the end of a title turns its part's feature on or off; the settings that depend on it turn grey. A number is set on a rail: its |cffffd140golden line|r marks the default value. Names are short there, the search keeps the full name; hover a setting and its explanation shows in \"What it does\".\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" next to the chapter name, or \"Undo my changes\", at the bottom left. At the bottom right, \"Save my settings\" keeps them under a name.",
+	["La |cff33dd88case témoin|r suit chaque réglage en direct, avec un faux groupe dessous ; « Rejouer » relance son éclat de soin.\n\n"
 			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test. Tout en bas, |cff33dd88À quoi ça sert|r explique le réglage que vous survolez."] =
-		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"25\" and \"40\" buttons open test mode. At the very bottom, |cff33dd88What it does|r explains the setting under your mouse.",
+		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it; \"Replay\" plays its healing burst again.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"25\" and \"40\" buttons open test mode. At the very bottom, |cff33dd88What it does|r explains the setting under your mouse.",
 	["Un réglage introuvable ? Tapez un mot dans la |cff33dd88recherche|r (|cff33dd88Ctrl F|r) : un réglage, avec sa valeur, ou un chapitre ; un clic vous y mène. Votre |cff33dd88profil|r, en haut à droite, mène à Profils et partage.\n\n"
 			.. "L'|cff33dd88Accueil|r, en haut de la barre, liste vos réglages changés et relance ce tutoriel. "
 			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : |cff33dd88Me montrer dans|r mène au chapitre de chacune. "
@@ -1025,7 +1024,7 @@ Z.translations.enUS = {
 	["Chaque réglage de ce chapitre reprend sa valeur d'installation. Vos listes, vos textes d'annonce, vos raccourcis et vos profils ne changent pas."] = "Every setting in this chapter goes back to its default value. Your lists, announcement texts, shortcuts and profiles do not change.",
 
 	-- Fenêtre d'options à chapitres (1.26.0) : bas de la fenêtre, enregistrer et annuler
-	["Enregistrer mes réglages"] = "Save my settings", ["Annuler mes changements"] = "Undo my changes",
+	["Enregistrer mes réglages"] = "Save my settings", ["Annuler mes changements (%d)"] = "Undo my changes (%d)",
 	["Par exemple : Raid"] = "For example: Raid", ["Entrée : enregistrer. Échap : annuler."] = "Enter: save. Escape: cancel.",
 	["Tout s'enregistre déjà tout seul. Ce bouton garde en plus vos réglages du moment sous un nom, comme profil : vous y reviendrez par Profils et partage. Vos raccourcis et vos listes restent les mêmes dans tous les profils."] =
 		"Everything is already saved by itself. This button also keeps your current settings under a name, as a profile: you can come back to it from Profiles and sharing. Your shortcuts and lists stay the same in every profile.",
@@ -1036,7 +1035,9 @@ Z.translations.enUS = {
 	-- Fenêtre d'options à chapitres (1.26.0) : case témoin et mode test
 	["À quoi ça sert"] = "What it does", ["Survolez un réglage : son explication s'écrit ici."] = "Hover a setting: its explanation shows here.",
 	["À l'installation : %s"] = "Default: %s",
-	["Case témoin"] = "Preview cell",["Elle suit chaque réglage, en direct."] = "It follows every setting, live.",
+	["Case témoin"] = "Preview cell",["Rejouer"] = "Replay",
+	["Rejoue l'éclat de soin et la vie qui remonte sur la case témoin, sans changer de réglage."] = "Replays the healing burst and the health coming back on the preview cell, without changing a setting.",
+	["Elle suit chaque réglage, en direct."] = "It follows every setting, live.",
 	["cadre de couleur : affaiblissement à dissiper"] = "colored frame: debuff to dispel",
 	["bouclier à la suite de la vie"] = "shield after the health", ["bouclier en bande sous la vie"] = "shield as a strip under the health",
 	["coins : %s"] = "corners: %s", ["1 soin sur la durée"] = "1 heal over time", ["%d soins sur la durée"] = "%d heals over time",

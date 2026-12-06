@@ -5087,13 +5087,20 @@ step("refonte 1.26.0, lot 6c quater : annuler mes changements, enregistrer mes r
   assert(copy.profiles == nil and copy.macros and copy.pinned and copy.language == nil and copy.clicks,
     "copie : reglages prives exclus (sauf les epingles et les macros, constats O12 et M1), clics compris")
 
-  -- Bande du bas : un bouton de chaque côté de l'inscription runique, sans la toucher, dans la bande (34 de haut),
-  -- en retrait des cadres épais ; la fenêtre réduite d'un bloc garde ce rapport
+  -- Bande du bas (maquette, sous-lot 10b2a) : « Annuler mes changements (n) » en lien à gauche, « Enregistrer mes
+  -- réglages » en bouton d'or à droite, chacun d'un côté de l'inscription runique sans la toucher, dans la bande
+  -- (34 de haut), en retrait des cadres épais ; la fenêtre réduite d'un bloc garde ce rapport
   local strip, width = Z:RuneStrip(), w:GetWidth()
-  local s, u = w.save._point, w.undo._point
-  assert(s[1] == "BOTTOMLEFT" and u[1] == "BOTTOMRIGHT" and s[2] >= 14 and u[2] <= -14, "places des boutons")
-  assert(s[2] + w.save:GetWidth() + 20 <= (width - strip:GetWidth()) / 2, "Enregistrer touche l'inscription")
-  assert(width + u[2] - w.undo:GetWidth() - 20 >= (width + strip:GetWidth()) / 2, "Annuler touche l'inscription")
+  local u, s = w.undo._point, w.save._point
+  assert(u[1] == "BOTTOMLEFT" and s[1] == "BOTTOMRIGHT" and u[2] >= 14 and s[2] <= -14, "places des boutons")
+  assert(w.undo.isLink and w.save.primary and w.save:GetWidth() == 200, "lien et bouton d'or de la maquette")
+  -- le lien s'élargit (nombre à deux chiffres, texte de confirmation) sans toucher l'inscription
+  w.undo.count = 12 w.undo.Refresh()
+  assert(u[2] + w.undo:GetWidth() + 20 <= (width - strip:GetWidth()) / 2, "Annuler touche l'inscription")
+  w.undo.armed = true w.undo:Write(Z.L["Cliquez encore pour confirmer"])
+  assert(u[2] + w.undo:GetWidth() + 20 <= (width - strip:GetWidth()) / 2, "Annuler arme touche l'inscription")
+  w.undo.Disarm()
+  assert(width + s[2] - w.save:GetWidth() - 20 >= (width + strip:GetWidth()) / 2, "Enregistrer touche l'inscription")
   assert(s[3] >= 6 and s[3] + w.save:GetHeight() <= 34 and u[3] + w.undo:GetHeight() <= 34, "boutons hors de la bande")
 
   -- Enregistrer mes réglages : la case de nom s'ouvre, Entrée enregistre le profil, aucun réglage n'a changé
@@ -16419,11 +16426,11 @@ step("refonte des options, lot 3 : familles de la barre laterale, Nouveautes et 
   -- Nouveautés : le nombre de versions non lues, en or ; il s'en va une fois la fenêtre des nouveautés lue
   Z.db.newsSeen = Z.changes[3].version
   w.UpdateHeader()
-  assert(Z:NewsUnread() == 2 and w.news.label:GetText():find("2", 1, true) and w.news.tip:find("2 versions", 1, true), "chiffre des nouveautes")
+  assert(Z:NewsUnread() == 2 and w.news.count:GetText() == "2" and w.news.rune:IsShown() and w.news.tip:find("2 versions", 1, true), "chiffre des nouveautes")
   Z.db.newsSeen = Z.changes[2].version w.UpdateNews()
   assert(w.news.tip:find("^Une version"), "une seule version : singulier")
   Z:ShowNews() LyoruneNews:Hide() LyoruneNews:Run("OnHide")
-  assert(Z:NewsUnread() == 0 and w.news.label:GetText() == L["Nouveautés"], "nouveautes lues : chiffre parti")
+  assert(Z:NewsUnread() == 0 and w.news.label:GetText() == L["Nouveautés"] and w.news.count:GetText() == "" and not w.news.rune:IsShown(), "nouveautes lues : chiffre parti")
 
   -- Profil actif : un lien vers « Profils et partage », jamais un second sélecteur
   Z.db.profiles["Essai lot 3"] = {}
@@ -17157,14 +17164,14 @@ step("refonte des options, lot 9b : pied releve au-dessus du metal a diamants, f
       assert(UI.FootLift() == lift, "relevement du pied")
       assert(w.foot._points.BOTTOMLEFT[3] == y and w.foot._points.BOTTOMRIGHT[3] == y, "trait du pied")
       assert(w.side._points.BOTTOMLEFT[3] == y and col._points.BOTTOMRIGHT[3] == y and w.plate._points.BOTTOMRIGHT[3] == y + 4, "barre laterale, colonne et plaque au-dessus du pied")
-      assert(w.save._points.BOTTOMLEFT[3] == 7 + lift and w.undo._points.BOTTOMRIGHT[3] == 7 + lift, "boutons du pied")
+      assert(w.save._points.BOTTOMRIGHT[3] == 7 + lift and w.undo._points.BOTTOMLEFT[3] == 8 + lift, "boutons du pied")
       assert(strip._points.BOTTOM[3] == 9 + lift, "runes du pied")
     end
     Foot(0)
     -- MMORPG : le bord du bas du métal à diamants est peint jusqu'à 24 pixels ; tout le pied passe au-dessus
     Z.db.windowTheme = "MMO" Z:Refresh()
     Foot(22)
-    assert(w.save._points.BOTTOMLEFT[3] > 24 and strip._points.BOTTOM[3] > 24, "pied hors du metal")
+    assert(w.save._points.BOTTOMRIGHT[3] > 24 and strip._points.BOTTOM[3] > 24, "pied hors du metal")
     assert(UI.bgAlpha == 1, "MMORPG : fond opaque, le monde ne se voit plus au travers")
     -- Nouveautés : même pied relevé (barre latérale, plaque, phrase et bouton du bas)
     Z:ShowNews()
@@ -17595,6 +17602,56 @@ step("refonte des options, sous-lot 10b1 : lignes compactes, rune d'or devant le
   local width = w.Select("Apparence").content.settings.width
   assert(width.value:GetText() == tostring(Z.db.width), "nombre sans unite")
   Z.db.lowHealthAt, Z.db.lowHealth, Z.db.showFocus = saved.lowHealthAt, saved.lowHealth, saved.showFocus
+  Z:Refresh()
+  w:Hide()
+end)
+
+step("refonte des options, sous-lot 10b2a : Retablir en lien d'or, Rejouer, en-tete et pied de la maquette", function()
+  local UI, L = Z.UI, Z.L
+  local saved = { magic = Z.db.magicEffects, motion = Z.db.reduceMotion,
+    smooth = Z.db.smooth, theme = Z.db.windowTheme, contrast = Z.db.highContrast }
+  Z.db.windowTheme, Z.db.highContrast = "MODERN", false Z:Refresh()
+  Z:ToggleOptions("Vie et portée")
+  local w = Z:OptionsWindow()
+  local page = w.Select("Vie et portée")
+  -- « Rétablir cette page » : un lien d'or (sans plaque), deux clics, sa largeur suit le texte
+  local reset = page.reset.button
+  assert(reset.isLink and not reset.bg and reset.label:GetText() == L["Rétablir cette page"], "Retablir en lien")
+  assert(reset:GetWidth() == math.ceil(reset.label:GetStringWidth()), "largeur du lien")
+  -- Pied : « Annuler mes changements (n) » compte les réglages changés depuis l'ouverture
+  local before, low = Z.db.lowHealthAt, Z.db.lowHealth
+  Z.SetOptions({ lowHealthAt = before + 5, lowHealth = not low })
+  assert(w.undo:IsShown() and w.undo.count == 2, "nombre de changements : " .. tostring(w.undo.count))
+  assert(w.undo.label:GetText() == L["Annuler mes changements (%d)"]:format(2), "texte d'Annuler : " .. tostring(w.undo.label:GetText()))
+  w.undo:Run("OnClick", "LeftButton")
+  assert(Z.db.lowHealthAt == before + 5, "Annuler demande confirmation")
+  w.undo.armed = true -- le faux client lance les minuteries tout de suite : second clic dans les 4 secondes
+  w.undo:Run("OnClick", "LeftButton")
+  assert(Z.db.lowHealthAt == before and Z.db.lowHealth == low and not w.undo:IsShown(), "changements annules")
+  -- Enregistrer : bouton d'or en Moderne, plaque du thème ailleurs ; sa case de nom s'ouvre au-dessus de lui
+  assert(w.save.primary and w.saveBox._point[1] == "BOTTOMRIGHT", "case de nom au-dessus d'Enregistrer")
+  -- Case témoin : « Rejouer » à droite du titre ; caché sans effets magiques ni barres animées
+  local col = w.witness
+  assert(col.replay.isLink and col.replay.label:GetText() == L["Rejouer"], "Rejouer")
+  Z.db.magicEffects, Z.db.reduceMotion, Z.db.smooth = true, false, true col.Update()
+  assert(col.replay:IsShown(), "Rejouer montre")
+  local played, play = 0, col.stage.burst.Play
+  col.stage.burst.Play = function() played = played + 1 end
+  NOW = NOW + 2 -- les éclairs des étapes d'avant sont passés
+  col.replay:Run("OnClick", "LeftButton")
+  col.stage.burst.Play = play
+  assert(played == 1, "Rejouer relance l'eclat")
+  Z.db.reduceMotion = true col.Update()
+  assert(not col.replay:IsShown(), "Rejouer cache avec Reduire les mouvements")
+  Z.db.reduceMotion = false
+  Z.db.magicEffects, Z.db.smooth = false, false col.Update()
+  assert(not col.replay:IsShown(), "Rejouer cache : rien a rejouer")
+  -- En-tête : loupe et « Chercher un réglage », rune d'or devant le chiffre des Nouveautés, flèche du profil
+  assert(w.search.glass and w.search.placeholder:GetText() == L["Chercher un réglage"], "loupe et invitation")
+  assert(w.news.rune and w.news.count, "rune et chiffre des nouveautes")
+  assert(w.profile.arrow and w.profile:GetWidth() == w.profile.label:GetWidth() + 13, "fleche du profil")
+  Z.db.magicEffects, Z.db.reduceMotion, Z.db.smooth = saved.magic, saved.motion, saved.smooth
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
   Z:Refresh()
   w:Hide()
 end)
