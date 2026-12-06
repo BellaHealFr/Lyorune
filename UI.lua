@@ -2083,6 +2083,125 @@ function UI.Unbreak(text)
 	return (text:sub(2):gsub("(%d) ", "%1" .. NBSP):gsub(" (%d)", NBSP .. "%1"))
 end
 
+----------------------------------------------------------------------------------------------------
+-- Bande d'illustration (maquette de la refonte, sous-lot 10c) : de fausses cases côte à côte dans un cadre sombre,
+-- chacune avec sa légende dessous. Sa palette claire est fixe, quel que soit le thème de la fenêtre : les cases y
+-- sont posées comme à l'écran. Trop large pour sa place (page plus étroite d'un thème), tout le dessin se réduit à
+-- la même échelle, cases et légendes ensemble. Jamais de vraie unité ni de bouton protégé : des fausses cases
+-- (Z.FakeCell) dans l'état que la bande veut montrer (Z.FakePose), avec les vraies règles des cases.
+--   draw() renvoie la liste des figures, puis l'écart entre elles (16 sinon) :
+--     { { pose = Z.FakePose({...}), index = n, w = 140, h = 40, caption = "Légende" }, ... }
+--     w et h : la place de la case ; la case garde les proportions de vos cases et s'y loge.
+--   keys : les réglages que la bande montre. band.Changed() la redessine seulement si l'un d'eux (ou la taille des
+--   cases) a changé ; band:Update() la redessine toujours (RefreshPage :
+--   ouverture du chapitre, profil chargé).
+-- Partie coupée (band.SetOff) : un voile gris sombre par-dessus, jamais une bande transparente sur la page du thème.
+----------------------------------------------------------------------------------------------------
+UI.BAND = { PAD_TOP = 13, PAD_BOTTOM = 9, PAD_X = 12, GAP = 16, CAPTION_W = 150, CAPTION_GAP = 6, MIN_SCALE = 0.6,
+	CAPTION_SIZE = 10.5, BG = { 0.031, 0.035, 0.043 }, LINE = { 0.227, 0.235, 0.259 }, MUTE = { 0.663, 0.675, 0.694 },
+	VEIL = { 0.09, 0.09, 0.10, 0.62 } }
+
+function UI.Band(parent, width, draw, keys)
+	local B = UI.BAND
+	local band = CreateFrame("Frame", nil, parent)
+	band:SetSize(width, 60)
+	band.isBand = true -- (Options.lua : grisée sous son voile, redessinée par band.Changed)
+	band.inkStop = true -- fond sombre : jamais l'encre de la page de parchemin (MMORPG)
+	band.bg = UI.Tex(band, "BACKGROUND", B.BG[1], B.BG[2], B.BG[3], 1)
+	band.bg:SetAllPoints()
+	band.border = UI.Border(band, 1)
+	band.border:SetColor(B.LINE[1], B.LINE[2], B.LINE[3], 1)
+	band.holder = CreateFrame("Frame", nil, band)
+	band.figs = {}
+	band.veil = CreateFrame("Frame", nil, band)
+	band.veil:SetAllPoints()
+	band.veil.tex = UI.Tex(band.veil, "OVERLAY", B.VEIL[1], B.VEIL[2], B.VEIL[3], B.VEIL[4])
+	band.veil.tex:SetAllPoints()
+	band.veil:SetAlpha(0)
+
+	local signature
+	local function Signature()
+		local db, width, height = Z.db, Z.CellSize()
+		local parts = { width, height }
+		for _, key in ipairs(keys or {}) do parts[#parts + 1] = tostring(db[key]) end
+		return table.concat(parts, "|")
+	end
+
+	function band:Update()
+		signature = Signature()
+		local figs, gap = draw()
+		gap = gap or B.GAP
+		local cellW, cellH = Z.CellSize()
+		local x, tallest = 0, 0
+		for i, fig in ipairs(figs) do
+			local f = band.figs[i]
+			if not f then
+				f = CreateFrame("Frame", nil, band.holder)
+				f.cell = Z.FakeCell(f)
+				f.caption = UI.Text(f, B.CAPTION_SIZE)
+				f.caption:SetTextColor(B.MUTE[1], B.MUTE[2], B.MUTE[3])
+				f.caption:SetJustifyH("CENTER")
+				f.caption:SetJustifyV("TOP")
+				f.caption:SetSpacing(1)
+				band.figs[i] = f
+			end
+			local scale = math.min((fig.w or 140) / cellW, (fig.h or 40) / cellH)
+			f.cell:SetScale(scale)
+			Z.DrawFakeCell(f.cell, fig.index or 3, false, cellW, cellH, nil, fig.pose)
+			local w, h = cellW * scale, cellH * scale
+			f.caption:SetWidth(B.CAPTION_W)
+			f.caption:SetText(UI.Unbreak(fig.caption or ""))
+			-- (2 pixels de marge : une largeur au pixel près peut renvoyer le dernier mot à la ligne)
+			local fw = math.max(w, math.min(B.CAPTION_W, math.ceil(f.caption:GetStringWidth()) + 2))
+			f.caption:SetWidth(fw)
+			f:SetSize(fw, h + B.CAPTION_GAP + f.caption:GetStringHeight())
+			f.cell:ClearAllPoints()
+			f.cell:SetPoint("TOP", f, "TOP", 0, 0)
+			f.caption:ClearAllPoints()
+			f.caption:SetPoint("TOP", f, "TOP", 0, -(h + B.CAPTION_GAP))
+			f:ClearAllPoints()
+			f:SetPoint("TOPLEFT", band.holder, "TOPLEFT", x, 0)
+			f:Show()
+			x = x + fw + gap
+			tallest = math.max(tallest, f:GetHeight())
+		end
+		for i = #figs + 1, #band.figs do band.figs[i]:Hide() end
+		-- trop large pour sa place : réduit à la même échelle (jamais en dessous de MIN_SCALE)
+		local total = math.max(1, x - gap)
+		local k = math.max(B.MIN_SCALE, math.min(1, (band:GetWidth() - 2 * B.PAD_X) / total))
+		band.scale = k
+		band.holder:SetScale(k)
+		band.holder:SetSize(total, tallest)
+		band.holder:ClearAllPoints()
+		band.holder:SetPoint("TOP", band, "TOP", 0, -B.PAD_TOP / k) -- (décalage compté à l'échelle du dessin)
+		band.veil:SetFrameLevel(band:GetFrameLevel() + 50) -- au-dessus des cases et de leurs icônes
+		local height, was = math.floor(B.PAD_TOP + tallest * k + B.PAD_BOTTOM + 0.5), band:GetHeight()
+		band:SetHeight(height)
+		if height ~= was and band.Relayout then band.Relayout() end -- la page se range de nouveau
+	end
+
+	-- Après un changement : redessinée seulement si un réglage qu'elle montre a changé
+	function band.Changed()
+		if Signature() ~= signature then band:Update() end
+	end
+
+	-- Partie coupée : le voile paraît ou s'efface (fondu de 0,2 s quand la page est à l'écran)
+	function band.SetOff(off, fade)
+		band.off = off
+		band.veil:SetAlpha(off and 1 or 0)
+		if not fade then return end
+		if not band.veilFade then
+			band.veilFade = band.veil:CreateAnimationGroup()
+			band.veilAnim = AlphaAnim(band.veilFade, 0, 1, 0.2)
+		end
+		band.veilFade:Stop()
+		band.veilAnim:SetFromAlpha(off and 0 or 1)
+		band.veilAnim:SetToAlpha(off and 1 or 0)
+		band.veilFade:Play()
+	end
+	return band
+end
+
 -- Petite flèche du jeu (vers la droite, ou la gauche) sur un bouton de curseur
 local function Arrow(b, left)
 	b.arrow = UI.Paint(b:CreateTexture(nil, "OVERLAY"), "accent")

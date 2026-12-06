@@ -17749,6 +17749,100 @@ step("refonte des options, sous-lot 10b2b : vignettes de choix, onglets de la ma
   w:Hide()
 end)
 
+step("refonte des options, sous-lot 10c1 : bandes d'illustration de Vie et portee (fausses cases posees, legendes, voile, echelle, aucune unite lue)", function()
+  local UI, L = Z.UI, Z.L
+  local keys = { "showIncoming", "incomingSplit", "castFill", "overhealWarn", "lowHealth", "lowHealthAt", "healthyFade",
+    "healthyFadeAt", "farHint", "losHint", "showCenter", "showAbsorb", "absorbStyle", "showHealAbsorb", "reduceMotion" }
+  local saved, oldClass = {}, Z.class
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  Z.db.reduceMotion = false
+  Z:ToggleOptions("Vie et portée")
+  local w = Z:OptionsWindow()
+  local page = w.Select("Vie et portée")
+  -- Une bande par partie, en tête de sa partie, avant ses réglages
+  assert(page.bands and #page.bands == 4, "quatre bandes : " .. tostring(page.bands and #page.bands))
+  local incoming, shield, life, range = page.bands[1], page.bands[2], page.bands[3], page.bands[4]
+  for i, band in ipairs(page.bands) do
+    assert(band.isBand and band.inkStop and band.part, "bande " .. i)
+    assert(#band.figs >= 2 and band.figs[1]:IsShown() and band.figs[1].caption:GetText() ~= "", "figures de la bande " .. i)
+    -- palette fixe : fond sombre et légendes claires, quel que soit le thème
+    assert(band.bg._color[1] < 0.05 and band.figs[1].caption._color[1] > 0.6, "palette fixe de la bande " .. i)
+  end
+  assert(#incoming.figs == 3 and #shield.figs == 2 and #life.figs == 5 and #range.figs == 4, "figures de la maquette")
+  -- Le réglage change, la bande suit (légende et case), sans rien redessiner d'autre
+  Z.SetOptions({ incomingSplit = "MINE" })
+  assert(incoming.figs[2].caption:GetText() == UI.Unbreak(L["Seulement le vôtre"]), "legende des soins en route : " .. tostring(incoming.figs[2].caption:GetText()))
+  assert(incoming.figs[2].cell.incomingOthers == nil or incoming.figs[2].cell.incomingOthers:GetValue() == 0, "soin des autres cache")
+  Z.SetOptions({ incomingSplit = "SPLIT" })
+  assert(incoming.figs[2].cell.incomingOthers == nil or incoming.figs[2].cell.incomingOthers:GetValue() > 0, "soin des autres montre")
+  -- Trop de soins : le segment s'arrête à la vie qui manque, la part perdue se voit
+  local over = incoming.figs[3].cell
+  assert(over.incoming:GetValue() == 18 and over.overheal:GetAlpha() == 1, "gaspillage sur la bande")
+  -- Vie basse : mêmes règles que les cases (vie au plus le seuil)
+  Z.SetOptions({ lowHealth = true, lowHealthAt = 35 })
+  assert(life.figs[4].cell.low.fill:GetAlpha() == 1 and life.figs[3].cell.low.fill:GetAlpha() == 0, "lisere rouge sous le seuil")
+  assert(life.figs[4].caption:GetText():find(L["liseré rouge"], 1, true), "legende du lisere")
+  assert(not life.figs[3].caption:GetText():find(L["liseré rouge"], 1, true), "pas de lisere au-dessus du seuil")
+  -- aucun nombre seul à la ligne : « 31 % » insécable
+  assert(life.figs[4].caption:GetText():find("31" .. UI.NBSP .. "%", 1, true), "nombre et unite lies")
+  Z.SetOptions({ healthyFade = true, healthyFadeAt = 90 })
+  assert(life.figs[1].caption:GetText():find(L["estompé"], 1, true) and not life.figs[3].caption:GetText():find(L["estompé"], 1, true), "estompe")
+  -- Portée : hors de portée estompé ; très loin et hors de vue avec leur icône au centre
+  Z.SetOptions({ farHint = true, losHint = true, showCenter = true })
+  assert(range.figs[1].cell:GetAlpha() == 1 and range.figs[2].cell:GetAlpha() < 1, "hors de portee estompe")
+  assert(range.figs[3].cell.center:IsShown() and range.figs[4].cell.center:IsShown(), "empreintes et oeil")
+  assert(range.figs[3].cell:GetAlpha() < range.figs[2].cell:GetAlpha(), "tres loin plus estompe")
+  Z.SetOptions({ losHint = false, farHint = false })
+  assert(not range.figs[3].cell.center:IsShown() and not range.figs[4].cell.center:IsShown(), "icones coupees")
+  assert(range.figs[4].caption:GetText() == UI.Unbreak(L["Hors de vue (rien)"]) and range.figs[3].caption:GetText() == UI.Unbreak(L["Très loin"]), "legendes de la portee")
+  -- Partie coupée : bande sous un voile, jamais transparente, en fondu (page à l'écran)
+  Z.SetOptions({ showIncoming = false })
+  assert(incoming.off and incoming:GetAlpha() == 1 and incoming.veil:GetAlpha() == 1, "bande grisee sous son voile")
+  assert(incoming.veilFade and incoming.veilFade:IsPlaying(), "voile en fondu")
+  Z.SetOptions({ showIncoming = true })
+  assert(not incoming.off and incoming.veil:GetAlpha() == 0, "bande rallumee")
+  -- Redessinée seulement quand un réglage qu'elle montre change
+  local drawn = 0
+  local update = shield.Update
+  shield.Update = function(self) drawn = drawn + 1 return update(self) end
+  -- (clic sur les cases de la page : Z.SetOptions, venu d'ailleurs, redessine toute la page ouverte)
+  local settings = page.content.settings
+  settings.farHint:Run("OnClick", "LeftButton")
+  assert(drawn == 0, "bande des boucliers redessinee pour un autre reglage")
+  -- le liseré de vie basse change toutes les cases : chaque bande le suit
+  settings.lowHealth:Run("OnClick", "LeftButton")
+  assert(drawn == 1, "bande des boucliers sans le liseré")
+  drawn = 0
+  settings.showHealAbsorb:Run("OnClick", "LeftButton")
+  assert(drawn == 1, "bande des boucliers non redessinee : " .. drawn)
+  -- Fenêtre fermée : rien n'est redessiné
+  w:Hide()
+  settings.showHealAbsorb:Run("OnClick", "LeftButton")
+  assert(drawn == 1, "bande redessinee fenetre fermee")
+  shield.Update = update
+  -- Aucune vraie unité lue en dessinant une bande
+  local guarded, old = { "UnitHealth", "UnitHealthMax", "UnitExists", "UnitInRange", "UnitIsVisible", "UnitGetIncomingHeals", "UnitGetTotalAbsorbs" }, {}
+  for _, f in ipairs(guarded) do old[f] = _G[f] _G[f] = function() error("unite lue par une bande : " .. f) end end
+  local ok, err = pcall(function() for _, band in ipairs(page.bands) do band:Update() end end)
+  for _, f in ipairs(guarded) do _G[f] = old[f] end
+  assert(ok, err)
+  -- Page plus étroite : tout le dessin réduit à la même échelle, jamais sous 0,6
+  local width = life:GetWidth()
+  life:SetWidth(200) life:Update()
+  assert(life.scale < 1 and life.scale >= UI.BAND.MIN_SCALE, "bande reduite : " .. tostring(life.scale))
+  life:SetWidth(width) life:Update()
+  -- Paladin : aucun soin sur la durée sur la barre de la bande (Z.hotSpells)
+  Z.class = "PALADIN"
+  incoming:Update()
+  assert(incoming.figs[1].cell.hot:GetValue() == 0, "paladin sans soin sur la duree")
+  Z.class = "DRUID"
+  incoming:Update()
+  assert(incoming.figs[1].cell.hot:GetValue() > 0, "druide : ses soins sur la duree")
+  Z.class = oldClass
+  for _, k in ipairs(keys) do Z.db[k] = saved[k] end
+  Z:Refresh()
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
