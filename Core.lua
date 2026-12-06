@@ -31,7 +31,7 @@ Z.IsSecret = issecretvalue
 ----------------------------------------------------------------------------------------------------
 -- Réglages. Trois tables décrivent TOUT réglage, une seule fois :
 --   Z.defaults : la valeur par défaut
---   Z.limits   : pour un nombre, { minimum, maximum, pas }
+--   Z.limits   : pour un nombre, { minimum, maximum, pas, unit = "%" } (unité écrite après la valeur, facultative)
 --   Z.choices  : pour un choix, la liste { valeur, "libellé" }
 -- La fenêtre d'options, le partage et la réinitialisation s'appuient sur ces tables.
 ----------------------------------------------------------------------------------------------------
@@ -242,10 +242,10 @@ Z.defaults = {
 
 Z.limits = {
 	width = { 50, 240, 2 }, height = { 24, 90, 2 }, spacing = { 0, 12, 1 }, fontSize = { 8, 16, 1 },
-	frameAlpha = { 30, 100, 5 }, brightness = { 40, 100, 5 }, rangeAlpha = { 10, 100, 5 },
-	scale = { 50, 200, 5 }, petSize = { 40, 100, 5 }, gridSize = { 2, 20, 1 }, placement = { -240, 240, 1, size = { 50, 300, 10 } }, -- placement : décalage d'un élément dans chaque sens (jusqu'à la plus grande largeur de case, 1.49.0), et sa taille en % de sa taille d'origine
-	lowHealthAt = { 10, 60, 5 }, threatGlow = { 0, 100, 25 }, healthyFadeAt = { 50, 100, 5 }, powerHeight = { 2, 60, 1 }, privateAuraSize = { 12, 40, 2 }, hotCount = { 1, 6, 1 }, otherHotCount = { 1, 3, 1 }, debuffCount = { 2, 5, 1 }, dispelCount = { 1, 3, 1 }, manaThreshold = { 5, 80, 5 }, regenThreshold = { 50, 100, 5 },
-	buffRenew = { 0, 900, 15 }, buffGroupAt = { 2, 5, 1 },
+	frameAlpha = { 30, 100, 5, unit = "%" }, brightness = { 40, 100, 5, unit = "%" }, rangeAlpha = { 10, 100, 5, unit = "%" },
+	scale = { 50, 200, 5, unit = "%" }, petSize = { 40, 100, 5, unit = "%" }, gridSize = { 2, 20, 1 }, placement = { -240, 240, 1, size = { 50, 300, 10 } }, -- placement : décalage d'un élément dans chaque sens (jusqu'à la plus grande largeur de case, 1.49.0), et sa taille en % de sa taille d'origine
+	lowHealthAt = { 10, 60, 5, unit = "%" }, threatGlow = { 0, 100, 25, unit = "%" }, healthyFadeAt = { 50, 100, 5, unit = "%" }, powerHeight = { 2, 60, 1 }, privateAuraSize = { 12, 40, 2, unit = "px" }, hotCount = { 1, 6, 1 }, otherHotCount = { 1, 3, 1 }, debuffCount = { 2, 5, 1 }, dispelCount = { 1, 3, 1 }, manaThreshold = { 5, 80, 5, unit = "%" }, regenThreshold = { 50, 100, 5, unit = "%" },
+	buffRenew = { 0, 900, 15, unit = "s" }, buffGroupAt = { 2, 5, 1, unit = "joueurs" },
 }
 
 Z.choices = {

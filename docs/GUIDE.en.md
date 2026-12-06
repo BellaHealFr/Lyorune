@@ -36,16 +36,19 @@ Type `/lyorune` (or click Lyorune's button on the edge of the minimap). The wind
 
 **Setting things**:
 
-- **Checkbox**: to the right of the setting's name, one click turns it on (a rune is carved in it) or off (in the Classic theme, it is the game's own checkbox).
+- **One line per setting**: its name, and its control. The explanation is not written under the line: hover it, and it shows in "What it does".
+- **Checkbox**: in front of the setting's name, one click turns it on (a rune is carved in it) or off (in the Classic theme, it is the game's own checkbox). Two simple checkboxes in a row share a line, in two columns.
+- **Sub-setting**: a setting that depends on the one above is moved slightly right, linked to it by a thin line on the left.
 - **Side by side choices**: click the one you want; the chosen one takes the logo's gold (or the theme's look). A longer list of choices moves to the next one on each click (right-click: the previous one).
-- **Number**: a step slider. The arrows on each side of the rail lower or raise it by one step; a click on the rail moves the value there, and you can drag it. The filled part of the rail shows where you are, the small gold line marks the default value. You can also click the value: type the number and press Enter, or adjust it with the mouse wheel. Shift + wheel changes the value without clicking; otherwise the wheel scrolls the page, without changing a setting on the way.
+- **Number**: a step slider. The small arrows on each side of the rail lower or raise it by one step; a click on the rail moves the value there, and you can drag it. The filled part of the rail shows where you are, the small gold line marks the default value. The value is written in a small field, with its unit ("30 %", "24 px", "3 players"). You can also click the value: type the number and press Enter, or adjust it with the mouse wheel. Shift + wheel changes the value without clicking; otherwise the wheel scrolls the page, without changing a setting on the way.
 - **Everything in view**: each part shows all its settings, the most common at the top, the rarest at the end.
 - **Box at the end of a title**: some parts ("Heals over time", "Incoming heals", "Debuff icons"...) have their main switch at the end of their title; a click on the title turns the part's feature on or off, and the settings that depend on it fade to grey. Search finds it under its full name ("My heals over time").
 - **Greyed-out setting**: it depends on another setting that is off (for example the mana bar height while the mana bar is off). You can still change it, and it counts as soon as the other one is back on.
 
 **What you changed**: everything is saved by itself, as soon as you touch a setting. To go back:
 
-- **Golden rune**: it lights up next to every setting that no longer has its default value. Hover it to see that value, click it to go back to it.
+- **Golden rune**: it lights up in front of the name of every setting that no longer has its default value. Hover it to see that value, click it to go back to it.
+
 - **"Reset this page"**: to the right of the name of a chapter where a setting has changed. Two clicks, and every setting of the chapter goes back to its default value. Your lists, announcement texts, clicks and profiles do not move.
 - **"Undo my changes"**: at the bottom right of the window, as soon as you have changed something since it was opened. Two clicks, and everything goes back to the value it had when you opened the window: settings, clicks, lists (pinned players included), the macros of your library, announcement texts and element placement. Your saved profiles do not move. Opening another Lyorune window, starting the tour or the setup assistant does not count as closing it; closing the window does. In combat, your clicks come back as soon as combat ends.
 - **"Save my settings"**: at the bottom left, under the chapters. Type a name and press Enter (Escape cancels): your current settings become a profile, which you will find in Profiles and sharing (see part 11).

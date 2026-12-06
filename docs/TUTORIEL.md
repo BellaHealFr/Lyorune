@@ -35,16 +35,19 @@ Tapez `/lyorune` (ou cliquez sur le bouton de Lyorune au bord de la mini-carte).
 
 **Régler** :
 
-- **Case à cocher** : à droite du nom du réglage, un clic l'allume (une rune s'y grave) ou le coupe (dans le thème Classique, c'est la case à cocher du jeu).
+- **Une ligne par réglage** : le nom, et sa commande. L'explication n'est pas écrite sous la ligne : survolez-la, elle s'affiche dans « À quoi ça sert ».
+- **Case à cocher** : devant le nom du réglage, un clic l'allume (une rune s'y grave) ou le coupe (dans le thème Classique, c'est la case à cocher du jeu). Deux cases simples qui se suivent partagent une ligne, sur deux colonnes.
+- **Sous-réglage** : un réglage qui dépend de celui du dessus est un peu décalé, relié à lui par un fil fin à gauche.
 - **Choix côte à côte** : cliquez sur celui que vous voulez ; le choix retenu prend l'or du logo (ou l'habillage du thème). Une liste de choix plus longue passe au suivant à chaque clic (clic droit : au précédent).
-- **Nombre** : un curseur à pas. Les flèches de part et d'autre du rail baissent ou montent d'un cran ; un clic sur le rail y porte la valeur, et vous pouvez la faire glisser. La partie remplie du rail montre où vous en êtes, le petit trait d'or marque la valeur d'installation. Vous pouvez aussi cliquer sur la valeur : tapez le nombre et appuyez sur Entrée, ou ajustez-le à la molette. Maj + molette change la valeur sans clic ; sinon la molette fait défiler la page, sans changer un réglage au passage.
+- **Nombre** : un curseur à pas. Les petites flèches de part et d'autre du rail baissent ou montent d'un cran ; un clic sur le rail y porte la valeur, et vous pouvez la faire glisser. La partie remplie du rail montre où vous en êtes, le petit trait d'or marque la valeur d'installation. La valeur s'écrit dans un petit champ, avec son unité (« 30 % », « 24 px », « 3 joueurs »). Vous pouvez aussi cliquer sur la valeur : tapez le nombre et appuyez sur Entrée, ou ajustez-le à la molette. Maj + molette change la valeur sans clic ; sinon la molette fait défiler la page, sans changer un réglage au passage.
 - **Tout en vue** : chaque partie montre tous ses réglages, les plus courants en haut, les plus rares à la fin.
 - **Case au bout d'un titre** : certaines parties (« Soins sur la durée », « Soins en route », « Icônes des affaiblissements »...) ont leur interrupteur principal au bout de leur titre ; un clic sur le titre allume ou coupe la fonction de la partie, et les réglages qui en dépendent se grisent en fondu. La recherche le trouve sous son nom complet (« Mes soins sur la durée »).
 - **Réglage grisé** : il dépend d'un autre réglage qui est coupé (par exemple la hauteur de la barre de mana quand la barre de mana est coupée). Il reste réglable et compte dès que l'autre est rallumé.
 
 **Ce que vous avez changé** : tout s'enregistre tout seul, dès que vous touchez un réglage. Pour revenir en arrière :
 
-- **Rune d'or** : elle s'allume à côté de chaque réglage qui n'a plus sa valeur d'installation. Survolez-la pour voir cette valeur, cliquez dessus pour la reprendre.
+- **Rune d'or** : elle s'allume devant le nom de chaque réglage qui n'a plus sa valeur d'installation. Survolez-la pour voir cette valeur, cliquez dessus pour la reprendre.
+
 - **« Rétablir cette page »** : à droite du nom d'un chapitre où un réglage a changé. Deux clics, et chaque réglage du chapitre reprend sa valeur d'installation. Vos listes, vos textes d'annonce, vos clics et vos profils ne bougent pas.
 - **« Annuler mes changements »** : en bas à droite de la fenêtre, dès que vous avez changé quelque chose depuis son ouverture. Deux clics, et tout reprend la valeur qu'il avait quand vous avez ouvert la fenêtre : réglages, clics, listes (joueurs épinglés compris), macros de votre bibliothèque, textes d'annonce et placement des éléments. Vos profils enregistrés ne bougent pas. Ouvrir une autre fenêtre de Lyorune, lancer la visite ou l'assistant ne compte pas comme une fermeture ; fermer la fenêtre, si. En combat, vos clics reviennent dès la fin du combat.
 - **« Enregistrer mes réglages »** : en bas à gauche, sous les chapitres. Tapez un nom et appuyez sur Entrée (Échap annule) : vos réglages du moment deviennent un profil, que vous retrouverez dans Profils et partage (voir la partie 11).

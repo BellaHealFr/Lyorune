@@ -4533,7 +4533,7 @@ step("refonte 1.26.0, lot 4a : rune sur chaque ligne, pastilles, retablir une pa
   Z.db.manaBars = Z.defaults.manaBars
   -- Contraste élevé : il remplace le thème et la texture, qui sont grisés (retour d'essai 10)
   local style = w.Select("Apparence").content.settings
-  assert(style.theme:GetAlpha() == 1 and style.texture:GetAlpha() == 1 and style.theme.desc, "theme et texture reglables")
+  assert(style.theme:GetAlpha() == 1 and style.texture:GetAlpha() == 1 and style.theme.help:find(Z.L["Sans effet quand « Contraste élevé » est allumé : il le remplace."], 1, true), "theme et texture reglables")
   style.highContrast:Run("OnClick")
   assert(Z.db.highContrast and style.theme:GetAlpha() < 1 and style.texture:GetAlpha() < 1, "contraste eleve : theme et texture grises")
   style.highContrast:Run("OnClick")
@@ -15267,7 +15267,9 @@ step("audit lot 14a : chaque reglage qui a une aide la montre (colonne « A quoi
         if item[1] == "seg" then assert(item[4] == nil, "B033 : aide de " .. item[2] .. " a la 4e place") end
         if type(item[at]) == "string" then
           local widget = part.widget
-          assert(widget.help == Z.L[item[at]], "B033 : pas d'aide pour " .. item[2])
+          -- sous-lot 10b : la phrase de la ligne (desc) passe avant l'aide dans « À quoi ça sert »
+          local expect = item.desc and (Z.L[item.desc] .. "\n\n" .. Z.L[item[at]]) or Z.L[item[at]]
+          assert(widget.help == expect, "B033 : pas d'aide pour " .. item[2])
           seen = seen + 1
         end
       end
@@ -16320,7 +16322,8 @@ step("refonte des options, lot 2 : coche runique, curseur a pas, choix rectangul
   assert(modern.runeBase[3] > modern.runeBase[1], "Moderne : runes qui ne sont plus de givre")
   Z.db.windowTheme, Z.db.highContrast = "MODERN", false Z:Refresh()
 
-  -- Chaque réglage oui/non de la page d'options est une case à coche runique, à droite de son nom
+  -- Chaque réglage oui/non de la page d'options est une case à coche runique, devant son nom (maquette, sous-lot
+  -- 10b), après la marge de la rune d'or
   Z:ToggleOptions("Apparence")
   local w = Z:OptionsWindow()
   local settings = w.Select("Apparence").content.settings
@@ -16328,7 +16331,7 @@ step("refonte des options, lot 2 : coche runique, curseur a pas, choix rectangul
   for key, widget in pairs(settings) do
     if widget.mark and widget.on ~= nil then
       boxes = boxes + 1
-      assert(not widget.knob and widget.box._point[1] == "RIGHT", key .. " : case a droite")
+      assert(not widget.knob and widget.box._point[1] == "LEFT" and widget.box._point[2] >= 13, key .. " : case devant le nom")
     end
     if widget.rail then
       steppers = steppers + 1
@@ -16343,26 +16346,26 @@ step("refonte des options, lot 2 : coche runique, curseur a pas, choix rectangul
   local lo, hi, pas = unpack(Z.limits.width)
   local function X(value) return st.rail.thumb._point[4] end
   Z.db.width = lo st:Update()
-  assert(X() == 2 and not st.rail.fill:IsShown(), "valeur au minimum : repere au bord gauche, rail vide")
+  assert(X() == 0 and not st.rail.fill:IsShown(), "valeur au minimum : repere au bord gauche, rail vide")
   Z.db.width = hi st:Update()
-  assert(X() == 86 and st.rail.fill:IsShown() and st.rail.fill._w == 84, "valeur au maximum : rail plein")
+  assert(X() == 128 and st.rail.fill:IsShown() and st.rail.fill._w == 128, "valeur au maximum : rail plein")
   local def = Z.defaults.width
-  local expect = 2 + 84 * (def - lo) / (hi - lo)
+  local expect = 128 * (def - lo) / (hi - lo)
   assert(math.abs(st.rail.mark._point[4] - expect) < 0.01, "trait d'or mal place")
   st.minus:Run("OnClick") assert(Z.db.width == hi - pas and st.value:GetText() == tostring(hi - pas), "fleche gauche")
   st.plus:Run("OnClick") assert(Z.db.width == hi, "fleche droite")
   assert(st.minus.arrow._tex == UI.GAME.arrow and st.plus.arrow._tex == UI.GAME.arrow, "fleches du jeu")
   -- valeur sous la souris : bornée et ramenée au pas
-  assert(st.ValueAt(-50) == lo and st.ValueAt(500) == hi and st.ValueAt(2 + 42) == st.Snap(lo + (hi - lo) / 2), "valeur pointee")
+  assert(st.ValueAt(-50) == lo and st.ValueAt(500) == hi and st.ValueAt(64) == st.Snap(lo + (hi - lo) / 2), "valeur pointee")
   -- clic sur le rail, puis glisser : la valeur suit pendant qu'on tient, la confirmation vient au lâcher
   st.rail.GetLeft = function() return 100 end
-  CURSOR_X = 100 + 2
+  CURSOR_X = 100
   st.confirm = nil
   st.rail:Run("OnMouseDown", "RightButton")
   assert(Z.db.width == hi and not st.rail:GetScript("OnUpdate"), "clic droit sur le rail")
   st.rail:Run("OnMouseDown", "LeftButton")
   assert(Z.db.width == lo and st.rail:GetScript("OnUpdate"), "clic sur le rail")
-  CURSOR_X = 100 + 86
+  CURSOR_X = 100 + 128
   st.rail:GetScript("OnUpdate")(st.rail)
   assert(Z.db.width == hi and st.dragged, "glisser")
   st.rail:Run("OnMouseUp")
@@ -17490,7 +17493,8 @@ step("refonte des options, sous-lot 10a3 : noms courts dans la page, nom long da
     else
       assert(not MUST[n.key], n.key .. " : nom court attendu dans la page, trouve : " .. shown)
       assert(LATER[at[1]], n.key .. " (" .. at[1] .. ") : nom court « " .. n.short .. " » absent, trouve « " .. shown .. " »")
-      assert(shown == n.long, n.key .. " : ni le nom court ni le nom d'aujourd'hui : " .. shown)
+      -- un nombre à unité perd sa parenthèse dans la page (« Taille des familiers (%) ») : l'unité est dans le champ
+      assert(shown == n.long or shown == n.long:gsub("%s*%b()$", ""), n.key .. " : ni le nom court ni le nom d'aujourd'hui : " .. shown)
       waiting = waiting + 1
     end
     -- La recherche (Ctrl F) garde le nom long d'aujourd'hui
@@ -17527,6 +17531,71 @@ step("refonte des options, sous-lot 10a3 : noms courts dans la page, nom long da
   assert(Z:CanUndoImport() and receive.undo:GetAlpha() == 1, "Annuler l'import : rallume apres un import")
   receive.undo:Run("OnClick", "LeftButton")
   assert(not Z:CanUndoImport() and receive.undo:GetAlpha() < 1, "Annuler l'import : grise apres l'annulation")
+  w:Hide()
+end)
+step("refonte des options, sous-lot 10b1 : lignes compactes, rune d'or devant le nom, deux colonnes, fil des sous-reglages, curseur de la maquette", function()
+  local UI, L = Z.UI, Z.L
+  local saved = { lowHealthAt = Z.db.lowHealthAt, lowHealth = Z.db.lowHealth, showFocus = Z.db.showFocus }
+  Z:ToggleOptions("Accueil")
+  local w = Z:OptionsWindow()
+  local ROW, pairs_, threads = 520, 0, {}
+  local half = (ROW - 18) / 2
+  for _, chapter in ipairs(w.chapters) do
+    local page = w.Select(chapter.name)
+    local prev
+    for _, part in ipairs(page.parts) do
+      local item, widget = part.item, part.widget
+      -- Ligne compacte : aucune phrase sous une ligne ; la phrase passe dans « À quoi ça sert »
+      local setting = item and (item[1] == "check" or item[1] == "step" or item[1] == "seg" or item[1] == "cycle")
+      assert(not (setting and widget.desc), chapter.name .. " : phrase sous une ligne")
+      if setting and item.desc then
+        assert(widget.help and widget.help:find(L[item.desc], 1, true), "phrase absente de l'aide : " .. item[2])
+      end
+      -- Rune d'or devant le nom, dans la marge de gauche de la ligne
+      if widget.changed and not part.title then
+        local at = widget.changed._point
+        assert(at[1] == "LEFT" and at[3] == "LEFT" and at[4] == 0, "rune d'or hors de la marge : " .. item[2])
+      end
+      -- Case simple devant son nom ; deux cases simples qui se suivent partagent une ligne
+      if item and item[1] == "check" then
+        assert(widget.box._point[1] == "LEFT" and widget.label._point[2] >= 38, "case devant son nom : " .. item[2])
+      end
+      if part.half then
+        assert(widget:GetWidth() == half and widget.label:GetStringWidth() <= half - 38 - 4, "case simple trop large : " .. item[2])
+        if prev and prev.half and prev.y == part.y then
+          pairs_ = pairs_ + 1
+          assert(widget._point[4] == ROW - half and prev.widget._point[4] == 0, "colonne de droite : " .. item[2])
+        end
+      elseif item and (item[1] == "step" or item[1] == "seg" or item[1] == "cycle") and widget.label then
+        -- Noms des nombres et des choix alignés sur ceux des cases (décalés d'un cran pour un sous-réglage)
+        assert(widget.label._point[2] == (widget.thread and 56 or 38), "nom mal aligne : " .. item[2])
+      end
+      if widget.thread then threads[item[2]] = true assert(not part.half, "sous-reglage sur deux colonnes : " .. item[2]) end
+      prev = part
+    end
+  end
+  assert(pairs_ >= 10, "cases simples sur deux colonnes : " .. pairs_)
+  -- Fil : un sous-réglage sous son réglage parent ; jamais pour l'interrupteur du titre (toute la partie en dépend)
+  assert(threads.absorbStyle and threads.absorbText and threads.regenThreshold, "fil des sous-reglages")
+  assert(not threads.hotCount, "fil vers l'interrupteur du titre")
+  -- Curseur : l'unité dans le champ, après une espace insécable ; le nom perd sa parenthèse, pas la recherche
+  local st = w.Select("Vie et portée").content.settings.lowHealthAt
+  assert(st.label:GetText() == (L["Seuil de vie basse (%)"]:gsub("%s*%b()$", "")), "nom sans unite : " .. tostring(st.label:GetText()))
+  assert(("|" .. table.concat(Z:OptionLabels(), "|") .. "|"):find("|" .. L["Seuil de vie basse (%)"] .. "|", 1, true), "nom long dans la recherche")
+  Z.db.lowHealthAt = 30 st:Update()
+  assert(st.value:GetText() == "30\194\160%" and st.value:GetWidth() >= 40, "valeur et unite : " .. tostring(st.value:GetText()))
+  st.value:Run("OnEditFocusGained")
+  assert(st.value:GetText() == "30", "saisie : le nombre seul")
+  st.value:SetText("45 %") st.value:Run("OnEnterPressed")
+  assert(Z.db.lowHealthAt == 45, "saisie avec l'unite")
+  st.value:Run("OnEditFocusLost")
+  assert(st.value:GetText() == "45\194\160%", "unite revenue apres la saisie")
+  assert(not st.minus.bg and not st.plus.bg and st.minus.arrow and st.rail:GetWidth() == 128, "fleches discretes, rail fin")
+  -- Un nombre sans unité reste un nombre
+  local width = w.Select("Apparence").content.settings.width
+  assert(width.value:GetText() == tostring(Z.db.width), "nombre sans unite")
+  Z.db.lowHealthAt, Z.db.lowHealth, Z.db.showFocus = saved.lowHealthAt, saved.lowHealth, saved.showFocus
+  Z:Refresh()
   w:Hide()
 end)
 
