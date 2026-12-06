@@ -4632,26 +4632,28 @@ step("refonte 1.26.0, lot 4b : case temoin, faux groupe, boutons du mode test", 
   Z.db.color = "HEALTH" Z:Refresh()
   assert(math.abs(cell.hp._barColor[1] - 0.38) < 0.001, "couleur selon la vie")
 
+  -- Légende sans ses espaces insécables (UI.Unbreak : jamais un nombre ou un mot court seul à la ligne)
+  local function Legend() return (col.legend:GetText():gsub("\194\160", " ")) end
   -- Soins sur la durée : jusqu'à trois, et la légende les compte
   Z.db.showHots, Z.db.hotCount = true, 3 Z:Refresh()
   assert(cell.hots[1] and cell.hots[1]:IsShown(), "soin sur la duree montre")
-  assert(col.legend:GetText():find("sur la durée", 1, true), "legende des soins : " .. col.legend:GetText())
+  assert(Legend():find("sur la durée", 1, true), "legende des soins : " .. Legend())
   Z.db.showHots = false Z:Refresh()
-  assert(not cell.hots[1]:IsShown() and not col.legend:GetText():find("sur la durée", 1, true), "soins coupes")
+  assert(not cell.hots[1]:IsShown() and not Legend():find("sur la durée", 1, true), "soins coupes")
 
   -- Coins : le carré du sort choisi, et son nom dans la légende
   Z.db.cornerSpells[Z.class] = { TOPLEFT = "Récupération" } Z:Refresh()
   assert(cell.corners and cell.corners.TOPLEFT:IsShown(), "coin montre sur la case temoin")
-  assert(col.legend:GetText():find("Récupération", 1, true), "coin dans la legende")
+  assert(Legend():find("Récupération", 1, true), "coin dans la legende")
   Z.db.cornerSpells[Z.class] = nil Z:Refresh()
   assert(not cell.corners.TOPLEFT:IsShown(), "coin retire")
 
   -- Dissipation, bouclier : allumés, ils se voient ; tout coupé, la case est nue
   Z.db.showDispel, Z.db.showAbsorb, Z.db.absorbStyle = true, true, "FOLLOW" Z:Refresh()
-  assert(col.legend:GetText():find("dissiper", 1, true) and col.legend:GetText():find("à la suite", 1, true), "dissipation et bouclier")
+  assert(Legend():find("dissiper", 1, true) and Legend():find("à la suite", 1, true), "dissipation et bouclier")
   assert(cell.absorb:IsShown() and cell.absorb._value > 0, "bouclier sur la case temoin")
   Z.db.showDispel, Z.db.showAbsorb = false, false Z:Refresh()
-  assert(col.legend:GetText() == Z.L["Case nue : tous les indicateurs sont coupés."], "case nue : " .. col.legend:GetText())
+  assert(Legend() == Z.L["Case nue : tous les indicateurs sont coupés."], "case nue : " .. Legend())
 
   -- Opacité des cadres : la case et le faux groupe, pas leur fond
   Z.db.frameAlpha = 50 Z:Refresh()
@@ -17651,6 +17653,97 @@ step("refonte des options, sous-lot 10b2a : Retablir en lien d'or, Rejouer, en-t
   assert(w.news.rune and w.news.count, "rune et chiffre des nouveautes")
   assert(w.profile.arrow and w.profile:GetWidth() == w.profile.label:GetWidth() + 13, "fleche du profil")
   Z.db.magicEffects, Z.db.reduceMotion, Z.db.smooth = saved.magic, saved.motion, saved.smooth
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
+  Z:Refresh()
+  w:Hide()
+end)
+
+step("refonte des options, sous-lot 10b2b : vignettes de choix, onglets de la maquette, boutons jamais coupes, legendes", function()
+  local UI, L = Z.UI, Z.L
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast }
+  Z.db.windowTheme, Z.db.highContrast = "MODERN", false Z:Refresh()
+  local function Same(color, role, alpha)
+    return color and math.abs(color[1] - UI[role][1]) < 0.001 and math.abs(color[3] - UI[role][3]) < 0.001
+      and (alpha == nil or math.abs((color[4] or 1) - alpha) < 0.001)
+  end
+  -- Vignettes : le nom en haut, les vignettes dessous ; 92 pixels au moins ; choisie : trait de l'accent
+  local value, drawn = "B", 0
+  local holder = CreateFrame("Frame", nil, UIParent)
+  local picks = UI.Picks(holder, "Forme", { { "A", "Un" }, { "B", "Deux" }, { "C", "Trois" } },
+    function() return value end, function(v) value = v end,
+    { height = 20, draw = function(tile, v) drawn = drawn + 1 tile.drawn = v end }, 38, 340)
+  assert(#picks.tiles == 3 and picks.label._point[1] == "TOPLEFT" and picks.label._point[2] == 38, "nom des vignettes")
+  for _, t in ipairs(picks.tiles) do
+    assert(t:GetWidth() >= UI.PICK.MIN_W and t.art:GetHeight() == 20 and t.drawn == t.value, "vignette " .. t.value)
+  end
+  assert(picks.tiles[2].chosen and not picks.tiles[1].chosen, "vignette choisie")
+  assert(Same(picks.tiles[2].border[1]._color, "accent") and Same(picks.tiles[1].border[1]._color, "line"), "trait de la vignette")
+  assert(Same(picks.tiles[2].label._color, "text") and Same(picks.tiles[1].label._color, "dim"), "nom de la vignette")
+  -- Rangées : 3 vignettes de 138 (nom de 120 dans le faux client) ne tiennent pas sur 340 : la 3e passe dessous
+  assert(picks.tiles[3]._point[2] == 38 and picks.tiles[2]._point[3] == picks.tiles[1]._point[3] and picks.tiles[3]._point[3] < picks.tiles[1]._point[3], "vignette a la ligne")
+  assert(picks:GetHeight() > 2 * picks.tiles[1]:GetHeight(), "hauteur des vignettes")
+  -- Survol : trait plus clair ; clic : le choix change, la rune d'or suit, le dessin est refait
+  picks.tiles[1]:Run("OnEnter")
+  assert(Same(picks.tiles[1].border[1]._color, "edge") and Same(picks.tiles[1].label._color, "text"), "survol")
+  picks.tiles[1]:Run("OnLeave")
+  assert(Same(picks.tiles[1].border[1]._color, "line"), "fin du survol")
+  drawn = 0
+  picks.tiles[3]:Run("OnClick", "LeftButton")
+  assert(value == "C" and picks.tiles[3].chosen and not picks.tiles[2].chosen and drawn == 3, "clic sur une vignette")
+  -- Rune d'or d'une ligne haute : à la hauteur du nom
+  Z.defaults.essaiVignettes = "A"
+  local rune = UI.ChangedRune(picks, "essaiVignettes", function() return value end, function(v) value = v end, "MARGIN")
+  assert(rune._point[1] == "TOPLEFT" and rune:IsShown(), "rune d'or en haut de la ligne")
+  Z.defaults.essaiVignettes = nil
+  holder:Hide()
+
+  -- Onglets de partie (Moderne) : gris fondu au repos, clair au survol et actif, souligné sur la largeur du nom
+  Z:ToggleOptions("Mes soins")
+  local w = Z:OptionsWindow()
+  local page = w.Select("Mes soins")
+  assert(#page.tabs >= 2, "onglets de Mes soins")
+  local on, off
+  for _, tab in ipairs(page.tabs) do if tab.active then on = tab else off = off or tab end end
+  assert(on and off, "un onglet actif et un autre")
+  assert(Same(on.label._color, "text") and on.under:IsShown(), "onglet actif")
+  assert(on.under:GetWidth() == math.ceil(on.label:GetStringWidth()) and on.under._point[1] == "BOTTOM", "souligne sur le nom")
+  assert(Same(off.label._color, "dim", 0.8) and not off.under:IsShown(), "onglet au repos")
+  off:Run("OnEnter")
+  assert(Same(off.label._color, "text"), "onglet survole")
+  off:Run("OnLeave")
+  assert(Same(off.label._color, "dim", 0.8), "onglet apres le survol")
+
+  -- Boutons : jamais coupés, élargis à leur nom, jamais rétrécis
+  local small = UI.FitButton(UI.Button(UIParent, "Semi-transparent", 50, 24))
+  assert(small:GetWidth() == math.ceil(small.label:GetStringWidth()) + 16, "bouton elargi")
+  local wide = UI.FitButton(UI.Button(UIParent, "Ok", 300, 24))
+  assert(wide:GetWidth() == 300, "bouton jamais retreci")
+  -- Rangée de boutons (Apparence, opacité) : chacun à sa place, sans chevauchement
+  local look = w.Select("Apparence")
+  local row
+  for _, part in ipairs(look.parts) do if part.widget.buttons then row = part.widget break end end
+  assert(row, "rangee de boutons d'Apparence")
+  for i = 2, #row.buttons do
+    local a, b = row.buttons[i - 1], row.buttons[i]
+    assert(b._point[2] == a._point[2] + a:GetWidth() + 6 and b._point[3] == 0, "boutons cote a cote : " .. i)
+    assert(a:GetWidth() >= math.ceil(a.label:GetStringWidth()) + 16, "bouton entier : " .. i)
+  end
+
+  -- Champs de texte : jamais de flèche de menu (nom du profil, du joueur, lien Discord, recherche)
+  assert(not w.search.arrow, "recherche sans fleche")
+
+  -- Légendes : jamais un nombre ou un mot court seul à la ligne (espace insécable du jeu)
+  local NB = "\194\160"
+  assert(UI.Unbreak("espacement 4") == "espacement" .. NB .. "4", "nombre lie")
+  assert(UI.Unbreak("Bande en bas") == "Bande en" .. NB .. "bas", "mot court en fin")
+  assert(UI.Unbreak("Bande en bas.") == "Bande en" .. NB .. "bas.", "mot court en fin, point compris")
+  assert(UI.Unbreak("affaiblissement à dissiper") == "affaiblissement à" .. NB .. "dissiper", "mot court lie au suivant")
+  assert(UI.Unbreak("coins : Récupération") == "coins" .. NB .. ":" .. NB .. "Récupération", "deux-points")
+  assert(UI.Unbreak("3 soins") == "3" .. NB .. "soins" and UI.Unbreak("Oui") == "Oui" and UI.Unbreak("") == "", "bords")
+  assert(UI.Unbreak("Case nue : tous les indicateurs sont coupés.") == "Case nue" .. NB .. ":" .. NB .. "tous les indicateurs sont coupés.", "phrase longue")
+  local legend = w.witness.legend:GetText()
+  assert(legend and not legend:find(" %d") and not legend:find("%d "), "legende de la case temoin : " .. tostring(legend))
+
   Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
   Z:Refresh()
   w:Hide()

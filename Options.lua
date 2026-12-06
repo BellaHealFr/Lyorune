@@ -216,6 +216,8 @@ end
 --   fine = true         réglage plus rare : placé à la fin de sa partie, après les réglages courants
 --   dep = { cle, v }    réglage qui n'a d'effet que si le réglage cle vaut v ("!v" : tout sauf v) : grisé sinon
 --   menu = true         « cycle » en liste déroulante (menu du jeu), pour une longue liste de choix
+--   pick = true         « seg » en vignettes (UI.Picks), pour un choix qui se voit ; pick = { height = n,
+--                       draw = function(vignette, valeur) } : le dessin que le chapitre pose dans chaque vignette
 -- Chaque ligne de réglage reçoit sa rune d'or (réglage changé) devant son nom, dans la marge de gauche.
 ----------------------------------------------------------------------------------------------------
 local SETTING_KINDS = { check = true, seg = true, step = true, cycle = true } -- lignes qui portent un réglage
@@ -238,8 +240,10 @@ local function ValueText(item, value)
 end
 
 
+-- Un bouton de la page tient toujours son nom sur une ligne, sans le couper : il s'élargit au besoin (maquette)
 local function BuildButton(page, item)
 	local button = UI.Button(page, L[item[2]], item.width or 200, 24, item[3])
+	UI.FitButton(button)
 	button.label:SetJustifyH("CENTER")
 	button.tip = item[4] and L[item[4]]
 	Register(page, L[item[2]], button, item[4] and L[item[4]])
@@ -265,6 +269,10 @@ local function BuildItem(page, item, width, master, indent)
 		widget:SetHeight(26)
 		widget.indent = LINE.INDENT + indent
 		UI.Style(widget, "check")
+	elseif kind == "seg" and item.pick then
+		local get, set = Option(item[2])
+		widget = UI.Picks(page, shown, TranslatedChoices(Z.choices[item[2]]), get, set,
+			type(item.pick) == "table" and item.pick or nil, LINE.NAME_X + indent, width)
 	elseif kind == "seg" then
 		widget = UI.Segmented(page, shown, TranslatedChoices(Z.choices[item[2]]), Option(item[2]))
 	elseif kind == "step" then
@@ -281,14 +289,18 @@ local function BuildItem(page, item, width, master, indent)
 		widget = CreateFrame("Frame", nil, page)
 		widget:SetSize(width, 24)
 		widget.buttons = {}
-		local each = math.floor((width - 6 * (#item[2] - 1)) / #item[2])
+		local each, x, y = math.floor((width - 6 * (#item[2] - 1)) / #item[2]), 0, 0
 		for i, sub in ipairs(item[2]) do
 			sub.width = math.min(each, 160)
-			local button = BuildButton(page, sub)
+			local button = BuildButton(page, sub) -- plus large que sa part si son nom le demande
 			button:SetParent(widget)
-			button:SetPoint("TOPLEFT", (i - 1) * (sub.width + 6), 0)
+			-- Trop long pour la ligne (noms anglais) : à la ligne suivante, jamais sous la colonne de droite
+			if x > 0 and x + button:GetWidth() > width then x, y = 0, y - 30 end
+			button:SetPoint("TOPLEFT", x, y)
+			x = x + button:GetWidth() + 6
 			widget.buttons[i] = button
 		end
+		widget:SetHeight(24 - y)
 	elseif kind == "note" then
 		widget = CreateFrame("Frame", nil, page)
 		widget:SetSize(width, item[3] or 30)
@@ -301,7 +313,7 @@ local function BuildItem(page, item, width, master, indent)
 		page.settings = page.settings or {}
 		page.settings[item[2]] = widget
 		-- Nom aligné sur ceux des cases (la case à cocher a déjà le sien) ; le titre d'une partie garde le sien
-		if kind ~= "check" and widget.label then
+		if kind ~= "check" and widget.label and not item.pick then -- les vignettes placent le leur, en haut
 			widget.label:SetPoint("LEFT", LINE.NAME_X + indent, 0)
 			widget.label:SetWordWrap(false) -- nom serré contre une bande de choix : coupé, jamais sur la ligne suivante
 		end
@@ -397,10 +409,8 @@ local function DrawThumb(thumb)
 	cell:SetScale(math.min(1, (THUMB_W - 20) / shape.width, (THUMB_H - 22) / shape.height))
 	Z.WithShape(thumb.id, function() Z.DrawFakeCell(cell, 2, true, shape.width, shape.height) end)
 
-	local chosen = db.shape == thumb.id
-	thumb.chosen = chosen
-	thumb.border:SetColor(unpack(UI.Palette(thumb)[chosen and "accent" or "line"])) -- encre sur une page de parchemin
-	UI.Paint(thumb.label, chosen and "accent" or "dim")
+	thumb.chosen = db.shape == thumb.id
+	UI.PickColors(thumb) -- couleurs des vignettes de choix (UI.PickTile)
 end
 
 local function BuildThumb(parent, id, label, onClick)
@@ -425,7 +435,8 @@ local function BuildThumb(parent, id, label, onClick)
 	end)
 	thumb:SetScript("OnEnter", function(self)
 		local shape = Z.shapes[self.id]
-		self.border:SetColor(unpack(UI.Palette(self).accent)) -- rouge sombre sur une page de parchemin
+		self.hover = true
+		UI.PickColors(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(L[label], UI.accent[1], UI.accent[2], UI.accent[3])
 		GameTooltip:AddLine(L["Cases de %d x %d, texte %d."]:format(shape.width, shape.height, shape.fontSize), 1, 1, 1)
@@ -433,7 +444,8 @@ local function BuildThumb(parent, id, label, onClick)
 		GameTooltip:Show()
 	end)
 	thumb:SetScript("OnLeave", function(self)
-		self.border:SetColor(unpack(UI.Palette(self)[self.chosen and "accent" or "line"]))
+		self.hover = false
+		UI.PickColors(self)
 		GameTooltip:Hide()
 	end)
 	return thumb
@@ -3798,7 +3810,7 @@ local function WitnessLegend(hots)
 	if hots > 1 then bits[#bits + 1] = L["%d soins sur la durée"]:format(hots) end
 	if #bits == 0 then return L["Case nue : tous les indicateurs sont coupés."] end
 	local text = table.concat(bits, ", ") -- chaque morceau commence par une lettre sans accent
-	return text:sub(1, 1):upper() .. text:sub(2) .. "."
+	return UI.Unbreak(text:sub(1, 1):upper() .. text:sub(2) .. ".") -- jamais un nombre ou un mot court seul à la ligne
 end
 
 local function BuildWitness()
