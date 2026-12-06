@@ -38,7 +38,7 @@ Type `/lyorune` (or click Lyorune's button on the edge of the minimap). The wind
 
 - **One line per setting**: its name, and its control. The explanation is not written under the line: hover it, and it shows in "What it does".
 - **Checkbox**: in front of the setting's name, one click turns it on (a rune is carved in it) or off (in the Classic theme, it is the game's own checkbox). Two simple checkboxes in a row share a line, in two columns.
-- **Sub-setting**: a setting that depends on the one above is moved slightly right, linked to it by a thin line on the left.
+- **Sub-setting**: a setting that depends on the one above sits right under it (or beside it); it fades when the one above is off.
 - **Side by side choices**: click the one you want; the chosen one takes the logo's gold (or the theme's look). A longer list of choices moves to the next one on each click (right-click: the previous one).
 - **Number**: a step slider. The small arrows on each side of the rail lower or raise it by one step; a click on the rail moves the value there, and you can drag it. The filled part of the rail shows where you are, the small gold line marks the default value. The value is written in a small field, with its unit ("30 %", "24 px", "3 players"). You can also click the value: type the number and press Enter, or adjust it with the mouse wheel. Shift + wheel changes the value without clicking; otherwise the wheel scrolls the page, without changing a setting on the way.
 - **Everything in view**: each part shows all its settings, the most common at the top, the rarest at the end.

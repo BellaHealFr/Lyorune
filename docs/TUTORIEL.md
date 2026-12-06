@@ -37,7 +37,7 @@ Tapez `/lyorune` (ou cliquez sur le bouton de Lyorune au bord de la mini-carte).
 
 - **Une ligne par réglage** : le nom, et sa commande. L'explication n'est pas écrite sous la ligne : survolez-la, elle s'affiche dans « À quoi ça sert ».
 - **Case à cocher** : devant le nom du réglage, un clic l'allume (une rune s'y grave) ou le coupe (dans le thème Classique, c'est la case à cocher du jeu). Deux cases simples qui se suivent partagent une ligne, sur deux colonnes.
-- **Sous-réglage** : un réglage qui dépend de celui du dessus est un peu décalé, relié à lui par un fil fin à gauche.
+- **Sous-réglage** : un réglage qui dépend de celui du dessus se place juste sous lui (ou à côté) ; il pâlit quand celui du dessus est coupé.
 - **Choix côte à côte** : cliquez sur celui que vous voulez ; le choix retenu prend l'or du logo (ou l'habillage du thème). Une liste de choix plus longue passe au suivant à chaque clic (clic droit : au précédent).
 - **Nombre** : un curseur à pas. Les petites flèches de part et d'autre du rail baissent ou montent d'un cran ; un clic sur le rail y porte la valeur, et vous pouvez la faire glisser. La partie remplie du rail montre où vous en êtes, le petit trait d'or marque la valeur d'installation. La valeur s'écrit dans un petit champ, avec son unité (« 30 % », « 24 px », « 3 joueurs »). Vous pouvez aussi cliquer sur la valeur : tapez le nombre et appuyez sur Entrée, ou ajustez-le à la molette. Maj + molette change la valeur sans clic ; sinon la molette fait défiler la page, sans changer un réglage au passage.
 - **Tout en vue** : chaque partie montre tous ses réglages, les plus courants en haut, les plus rares à la fin.
