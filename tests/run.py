@@ -2498,6 +2498,64 @@ step("etape 2 : reprise des anciens reglages", function()
   FireEvent("ADDON_LOADED", "Lyorune")
 end)
 
+step("C64 : profil en cours propre a chaque personnage", function()
+  local savedDB, savedChar = LyoruneDB, LyoruneCharDB
+  -- compte a deux personnages, profil « A » en cours dans l'ancien reglage du compte
+  local db = { lastVersion = Z.version, profiles = { A = { width = 70 } }, activeProfile = "A", width = 99,
+    placements = { ["Autre Perso"] = {} } }
+  LyoruneDB, LyoruneCharDB = db, nil
+  FireEvent("ADDON_LOADED", "Lyorune")
+  assert(db.activeProfile == "" and LyoruneCharDB.activeProfile == "", "2e personnage : jamais le profil d'un autre")
+  assert(db.width == 99, "reglages du moment gardes")
+  FireEvent("PLAYER_LOGOUT")
+  assert(db.profiles.A.width == 70, "la deconnexion n'ecrit plus dans le profil d'un autre personnage")
+  -- addon pas demarre (jeu incompatible) : rien
+  local header = Z.header
+  Z.header = nil Z:MakeCharProfile() Z.header = header
+  assert(db.activeProfile == "" and not LyoruneCharDB.profileMade, "rien sans Lyorune demarre")
+  -- connexion : un profil a son nom, une seule fois, et l'ancien profil du compte est rappele
+  local printed = {}
+  local print0 = Z.Print
+  Z.Print = function(_, text) printed[#printed + 1] = text end
+  Z:MakeCharProfile()
+  Z.Print = print0
+  assert(printed[1] and printed[1]:find("« A »", 1, true), "message : l'ancien profil reste dans la liste")
+  local own = db.activeProfile
+  assert(own ~= "" and own ~= "A" and db.profiles[own] and db.profiles[own].width == 99, "profil cree au nom du personnage")
+  assert(LyoruneCharDB.activeProfile == own and LyoruneCharDB.profileMade, "retenu par le personnage")
+  db.activeProfile = "" Z:MakeCharProfile()
+  assert(db.activeProfile == "", "jamais recree apres « Aucun profil »")
+  -- l'autre personnage revient : il reprend son profil et ses reglages
+  local other = { activeProfile = "A" }
+  db.width = 55 LyoruneCharDB = other
+  FireEvent("ADDON_LOADED", "Lyorune")
+  assert(db.activeProfile == "A" and db.width == 70, "chaque personnage recharge son profil")
+  -- profil supprime ailleurs : aucun
+  other.activeProfile = "Disparu" FireEvent("ADDON_LOADED", "Lyorune")
+  assert(db.activeProfile == "" and other.activeProfile == "", "profil disparu : aucun")
+  -- un seul personnage connu : il garde l'ancien profil du compte
+  local solo = { lastVersion = Z.version, profiles = { B = { width = 75 } }, activeProfile = "B" }
+  LyoruneDB, LyoruneCharDB = solo, nil
+  FireEvent("ADDON_LOADED", "Lyorune")
+  assert(solo.activeProfile == "B" and LyoruneCharDB.activeProfile == "B" and solo.width == 75, "seul personnage : son profil")
+  Z:MakeCharProfile()
+  assert(solo.activeProfile == "B" and LyoruneCharDB.profileMade, "aucun profil de plus")
+  -- profils automatiques qui en choisissent un : aucun profil au nom du personnage
+  local auto = { lastVersion = Z.version, profiles = { R = { width = 75 } }, autoProfile = true,
+    autoProfiles = { [Z.class] = { ["5"] = "R" } }, placements = { ["Autre Perso"] = {} } }
+  LyoruneDB, LyoruneCharDB = auto, nil
+  FireEvent("ADDON_LOADED", "Lyorune") Z:MakeCharProfile()
+  assert(auto.profiles.R and #Z:ProfileNames() == 1 and LyoruneCharDB.profileMade, "profils automatiques : rien de cree")
+  -- 18 profils deja : la place reste aux profils du joueur
+  local full = { lastVersion = Z.version, profiles = {}, placements = { ["Autre Perso"] = {} } }
+  for i = 1, 18 do full.profiles["P" .. i] = {} end
+  LyoruneDB, LyoruneCharDB = full, nil
+  FireEvent("ADDON_LOADED", "Lyorune") Z:MakeCharProfile()
+  assert(#Z:ProfileNames() == 18 and full.activeProfile == "", "limite : aucun profil cree")
+  LyoruneDB, LyoruneCharDB = savedDB, savedChar
+  FireEvent("ADDON_LOADED", "Lyorune")
+end)
+
 step("etape 8 : profils automatiques, cible et focalisation", function()
   local width, shape, clicks = Z.db.width, Z.db.shape, CopyTable(Z:GetClicks())
   Z.db.profiles, Z.db.autoProfiles, Z.db.activeProfile = {}, {}, ""

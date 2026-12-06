@@ -670,6 +670,7 @@ Z:On("ADDON_LOADED", function(name)
 	LoadCharacter(LyoruneDB)
 	LoadPlacements(LyoruneDB)
 	Z.db = LyoruneDB
+	Z.LoadCharProfile(LyoruneDB, Z.char) -- profil en cours propre au personnage (C64, Share.lua)
 	Z:SetLanguage()
 	Z.UI.ApplySkin()
 end)

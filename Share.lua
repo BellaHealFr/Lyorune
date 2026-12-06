@@ -456,19 +456,79 @@ function Z:SaveProfile(text)
 	return true, (L["Profil « %s » enregistré."]):format(name)
 end
 
+-- Les réglages d'un profil, contrôlés, copiés dans les réglages « db »
+local function ApplyProfile(db, profile)
+	for key, value in pairs(profile) do
+		local accepted = Accept(key, value)
+		if accepted ~= nil then db[key] = accepted end
+	end
+end
+
 -- Charge un profil. Le profil en cours garde d'abord ce qui a été réglé pendant qu'il était actif.
 function Z:LoadProfile(name)
 	local profile = Z.db.profiles[name]
 	if not profile then return false end
 	local active = Z.db.activeProfile
 	if active ~= name and Z.db.profiles[active] then Z.db.profiles[active] = Snapshot() end
-	for key, value in pairs(profile) do
-		local accepted = Accept(key, value)
-		if accepted ~= nil then Z.db[key] = accepted end
-	end
+	ApplyProfile(Z.db, profile)
 	Z.db.activeProfile = name
 	Z:Refresh()
 	return true
+end
+
+-- Profil en cours propre à chaque personnage (C64) : LyoruneCharDB.activeProfile. La liste des profils reste commune
+-- au compte. À la connexion, le personnage reprend son profil et ses réglages ; sans profil, il garde les réglages du
+-- moment et n'écrit dans aucun profil (avant, un 2e personnage réécrivait le profil du 1er à sa déconnexion).
+-- Z.db.activeProfile sert pendant la session, recopié dans le personnage à la déconnexion.
+-- Passage (1re connexion depuis C64) : l'ancien profil du compte ne revient qu'au seul personnage connu (placements,
+-- sans les anciennes clés « Prénom-Royaume » ni les placements d'un profil d'avant la 1.49.0), jamais à un autre par
+-- erreur ; avec plusieurs personnages, son nom est gardé pour le message de MakeCharProfile.
+local function KnownCharacters(db)
+	local known = 0
+	for key in pairs(db.placements or {}) do
+		if (key ~= Z.oldCharKey or Z.charKey == Z.oldCharKey) and key:find(Z.PROFILE_PLACES, 1, true) ~= 1 then
+			known = known + 1
+		end
+	end
+	return known
+end
+
+function Z.LoadCharProfile(db, char)
+	local name = char.activeProfile
+	if name == nil then
+		name = db.activeProfile
+		if KnownCharacters(db) > 1 then
+			if type(name) == "string" and db.profiles[name] then Z.formerProfile = name end
+			name = ""
+		end
+	end
+	local profile = type(name) == "string" and db.profiles[name]
+	if profile then ApplyProfile(db, profile) else name = "" end
+	db.activeProfile, char.activeProfile = name, name
+end
+
+-- Un personnage sans profil en reçoit un à son nom, une seule fois (C64, comme AceDB : chaque personnage garde ses
+-- réglages sans rien faire). Fait à la connexion : le nom du personnage est sûr. Un profil quitté ensuite par le
+-- joueur (« Aucun profil », réinitialisation) n'est pas recréé. Rien si Lyorune n'a pas démarré, si les profils
+-- automatiques vont en choisir un, ni s'il ne resterait que deux places sur 20 (place gardée aux profils du joueur).
+function Z:MakeCharProfile()
+	local char = Z.char
+	if not (char and Z.header) or char.profileMade then return end
+	if Z.db.activeProfile ~= "" or (Z.db.autoProfile and Z:WantedProfile()) then char.profileMade = true return end
+	local first = UnitName("player")
+	if Z.IsSecret(first) or type(first) ~= "string" or first == "" then return end -- nom illisible : prochaine connexion
+	char.profileMade = true
+	local key = Z.CharKey()
+	local name = Z.ProfileName(key) and not key:find("?", 1, true) and key or first
+	if Z.db.profiles[name] or #Z:ProfileNames() >= MAX_PROFILES - 2 then return end -- jamais un profil remplacé
+	if Z:SaveProfile(name) then
+		char.activeProfile = name
+		local L = Z.L
+		local former = Z.formerProfile and Z.db.profiles[Z.formerProfile] and Z.formerProfile
+		Z:Print(former and L["profil « %s » créé pour ce personnage : ses réglages lui restent propres. Votre profil « %s » reste dans la liste : chargez-le pour le reprendre."]:format(name, former)
+			or L["profil « %s » créé pour ce personnage : ses réglages lui restent propres."]:format(name))
+	end
+	Z.formerProfile = nil
 end
 
 -- Partie d'un réglage du profil : le chapitre où il se règle. Ce qui n'est dans aucun de ces chapitres (forme,
@@ -609,6 +669,7 @@ do
 	Z:On("PLAYER_ENTERING_WORLD", Changed)
 	Z:On("ZONE_CHANGED_NEW_AREA", Changed)
 	Z:On("PLAYER_LOGIN", function()
+		Z:MakeCharProfile()
 		lastSize = Z.Situation()
 		Z:CheckAutoProfile()
 	end)
@@ -618,5 +679,6 @@ do
 	-- Ce qui a été réglé pendant la session reste dans le profil en cours
 	Z:On("PLAYER_LOGOUT", function()
 		if Z.db and Z.db.profiles[Z.db.activeProfile] then Z.db.profiles[Z.db.activeProfile] = Snapshot() end
+		if Z.db and Z.char then Z.char.activeProfile = Z.db.activeProfile end -- C64 : propre au personnage
 	end)
 end
