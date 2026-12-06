@@ -8,6 +8,16 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.65.4", date = "2026-12-06",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Chaque personnage garde son propre profil en cours : un profil créé sur un autre personnage n'est plus écrasé à la déconnexion, et un personnage sans profil en reçoit un à son nom à sa première connexion.",
+		},
+	},
+	{
 		version = "1.65.3", date = "2026-12-04",
 		added = {
 		},
