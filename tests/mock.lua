@@ -160,8 +160,11 @@ end
 function Obj:ClearAllPoints() self._points, self._all = nil, nil end
 function Obj:SetAllPoints(relative) self._points, self._all = nil, relative or self._parent end
 function Obj:Play() self._playing = true end
-function Obj:Stop() self._playing = false end
+-- Comme en jeu : Stop sur une animation en cours lance OnStop (titre qui s'éclaire, page quittée pendant l'éclat)
+function Obj:Stop() local was = self._playing; self._playing = false; if was then self:Run("OnStop") end end
 function Obj:IsPlaying() return self._playing or false end
+function Obj:SetDuration(d) self._duration = d end -- durée d'une animation (titre qui s'éclaire)
+function Obj:GetDuration() return self._duration end
 
 function FireEvent(e, ...)
 	if e == "PLAYER_REGEN_DISABLED" or e == "PLAYER_REGEN_ENABLED" then ApplyStateDrivers() end

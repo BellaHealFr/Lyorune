@@ -30,7 +30,7 @@ Type `/lyorune` (or click Lyorune's button on the edge of the minimap). The wind
 | | General and help | Language, minimap button, this window's theme, effects, help, performance, reading a cell, commands |
 | | Friends of Lyorune | Lyorune in numbers, the healers' channel, your notebook, a word from the author and the thanks |
 
-**In the middle, the open chapter**: the whole page at once, each part under its title, one below the other; it scrolls with the mouse wheel. Below the chapter name, its tabs ("Shape and size", "Colours and transparency"...): a click scrolls to their part, and the lit tab follows your reading. A chapter that fits on one screen (Home, Alerts) has no tabs. Search, Home and the news take you to the right setting by themselves. The settings are read on a calm plate, inside the theme's look.
+**In the middle, the open chapter**: the whole page at once, each part under its title, one below the other; it scrolls with the mouse wheel. Below the chapter name, its tabs ("Shape and size", "Colours and transparency"...): a click scrolls to their part, and the lit tab follows your reading. A chapter that fits on one screen (Home, Alerts) has no tabs. Search, Home and the news take you to the right setting by themselves, and the title of its part lights up for a moment. The settings are read on a calm plate, inside the theme's look.
 
 **On the right, the preview cell**: an enlarged fake cell that follows every setting live and shows every element turned on where you placed it, with a short sentence saying what it shows (shield, corners, heals over time...). Below it, the "Place the cell elements..." button (the same as in the Look chapter, see part 6), a fake group of five, then the test mode buttons (see part 7).
 
@@ -40,6 +40,7 @@ Type `/lyorune` (or click Lyorune's button on the edge of the minimap). The wind
 - **Side by side choices**: click the one you want; the chosen one takes the logo's gold (or the theme's look). A longer list of choices moves to the next one on each click (right-click: the previous one).
 - **Number**: a step slider. The arrows on each side of the rail lower or raise it by one step; a click on the rail moves the value there, and you can drag it. The filled part of the rail shows where you are, the small gold line marks the default value. You can also click the value: type the number and press Enter, or adjust it with the mouse wheel. Shift + wheel changes the value without clicking; otherwise the wheel scrolls the page, without changing a setting on the way.
 - **Everything in view**: each part shows all its settings, the most common at the top, the rarest at the end.
+- **Box at the end of a title**: some parts ("Heals over time", "Incoming heals", "Debuff icons"...) have their main switch at the end of their title; a click on the title turns the part's feature on or off, and the settings that depend on it fade to grey. Search finds it under its full name ("My heals over time").
 - **Greyed-out setting**: it depends on another setting that is off (for example the mana bar height while the mana bar is off). You can still change it, and it counts as soon as the other one is back on.
 
 **What you changed**: everything is saved by itself, as soon as you touch a setting. To go back:
