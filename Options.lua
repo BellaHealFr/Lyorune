@@ -36,11 +36,10 @@ local FOOT = 34             -- bas de la fenêtre : inscription runique, Enregis
 local ROW = 520             -- largeur d'une ligne de réglage
 -- Ligne de réglage (maquette, sous-lot 10b) : la rune d'or d'un réglage changé dans la marge de gauche, puis la case,
 -- puis le nom ; les noms des nombres et des choix s'alignent sur ceux des cases. Un sous-réglage (réglage qui
--- dépend de celui du dessus) se décale d'un cran, relié à lui par un fil.
+-- dépend de celui du dessus) s'aligne sur lui, sans décalage ni fil (maquette v4), et pâlit quand il est sans effet.
 local LINE = {
 	INDENT = 14,            -- marge de la rune d'or, devant la case ou le nom
 	NAME_X = 14 + 24,       -- début du nom d'une ligne (après la case d'une case à cocher)
-	THREAD = 18,            -- décalage d'un sous-réglage, la place de son fil
 	HALF = (ROW - 18) / 2,  -- largeur d'une case simple dans sa colonne (18 pixels entre les deux colonnes)
 }
 local WITNESS = 290         -- largeur de la colonne de la case témoin, à droite
@@ -251,10 +250,9 @@ local function BuildButton(page, item)
 end
 
 -- master : l'interrupteur principal d'une partie, posé ensuite dans son titre (case à droite) ; ailleurs, une case
--- à cocher est devant son nom. indent : décalage d'un sous-réglage (LINE.THREAD), 0 sinon.
-local function BuildItem(page, item, width, master, indent)
+-- à cocher est devant son nom.
+local function BuildItem(page, item, width, master)
 	local kind, widget = item[1], nil
-	indent = indent or 0
 	width = width or ROW
 	local tip = item[(kind == "seg" or kind == "cycle") and 5 or 4]
 	-- La phrase « desc » passe avant l'aide, sauf si l'aide la dit déjà (vu en jeu : Thème des fenêtres en double)
@@ -271,12 +269,12 @@ local function BuildItem(page, item, width, master, indent)
 	elseif kind == "check" then
 		widget = UI.Check(page, shown, Option(item[2]))
 		widget:SetHeight(26)
-		widget.indent = LINE.INDENT + indent
+		widget.indent = LINE.INDENT
 		UI.Style(widget, "check")
 	elseif kind == "seg" and item.pick then
 		local get, set = Option(item[2])
 		widget = UI.Picks(page, shown, TranslatedChoices(Z.choices[item[2]]), get, set,
-			type(item.pick) == "table" and item.pick or nil, LINE.NAME_X + indent, width)
+			type(item.pick) == "table" and item.pick or nil, LINE.NAME_X, width)
 	elseif kind == "seg" then
 		widget = UI.Segmented(page, shown, TranslatedChoices(Z.choices[item[2]]), Option(item[2]))
 	elseif kind == "step" then
@@ -318,7 +316,7 @@ local function BuildItem(page, item, width, master, indent)
 		page.settings[item[2]] = widget
 		-- Nom aligné sur ceux des cases (la case à cocher a déjà le sien) ; le titre d'une partie garde le sien
 		if kind ~= "check" and widget.label and not item.pick then -- les vignettes placent le leur, en haut
-			widget.label:SetPoint("LEFT", LINE.NAME_X + indent, 0)
+			widget.label:SetPoint("LEFT", LINE.NAME_X, 0)
 			widget.label:SetWordWrap(false) -- nom serré contre une bande de choix : coupé, jamais sur la ligne suivante
 		end
 		-- Rune d'or devant le nom quand le réglage n'est plus celui de l'installation (dans le titre : devant la case)
@@ -3443,36 +3441,6 @@ function LINE.Order(section)
 	return order
 end
 
--- Sous-réglage relié par un fil : il dépend du réglage posé juste au-dessus de lui (ou de ses frères avant lui),
--- jamais de l'interrupteur du titre (toute la partie en dépend). Renvoie la clé de son réglage parent.
-function LINE.Threaded(order, i, master)
-	local dep = order[i] and order[i].dep
-	local parent = dep and dep[1]
-	if not parent or parent == master or not SETTING_KINDS[order[i][1]] then return nil end
-	for j = i - 1, 1, -1 do
-		local item = order[j]
-		if item[2] == parent then return parent end
-		if not (item.dep and item.dep[1] == parent) then return nil end
-	end
-end
-
--- Fil discret à gauche d'un sous-réglage : il descend de la case de son réglage parent et tourne vers lui ; il
--- continue vers le sous-réglage suivant, sauf pour le dernier (last).
-function LINE.Thread(widget, last)
-	local x = LINE.INDENT + 8
-	local down = UI.Paint(UI.Tex(widget, "BACKGROUND"), "line")
-	down:SetWidth(1)
-	down:SetPoint("TOP", widget, "TOPLEFT", x, 12) -- jusque sous la case du dessus, par l'écart entre les lignes
-	down:SetPoint("BOTTOM", widget, last and "LEFT" or "BOTTOMLEFT", x, 0)
-	local turn = UI.Paint(UI.Tex(widget, "BACKGROUND"), "line")
-	turn:SetHeight(1)
-	turn:SetPoint("LEFT", widget, "LEFT", x, 0)
-	turn:SetPoint("RIGHT", widget.box or widget.label, "LEFT", -3, 0) -- s'arrête devant la case, ou devant le nom
-	down:SetDrawLayer("BACKGROUND", -1) -- toujours sous la case
-	turn:SetDrawLayer("BACKGROUND", -1)
-	widget.thread = { down, turn }
-end
-
 local function BuildChapter(index)
 	local chapter = chapters[index]
 	if chapter.page then return chapter.page end
@@ -3518,34 +3486,22 @@ local function BuildChapter(index)
 		page.titles[s] = title
 		if section.tab then page.tabTitle[tab] = title end -- titre qui s'éclaire au clic sur l'onglet
 		page.parts[#page.parts + 1] = head
-		local order, threads = LINE.Order(section), {}
-		for i in ipairs(order) do threads[i] = LINE.Threaded(order, i, section.master) end
-		for i, item in ipairs(order) do
+		local order = LINE.Order(section)
+		for _, item in ipairs(order) do
 			-- Un réglage qui échoue est noté au journal et ne cache pas les suivants
 			Z:Try("option " .. tostring(type(item[2]) == "string" and item[2] or item[1]), function()
 				local master = section.master and item[2] == section.master
-				local widget = BuildItem(content, item, ROW, master, threads[i] and LINE.THREAD or 0)
+				local widget = BuildItem(content, item, ROW, master)
 				if master then return TitleSwitch(title, widget) end -- dans le titre
 				local part = { widget = widget, item = item, tab = tab, section = s }
 				widget.part = part
 				widget.Relayout = function() Layout(page) end -- Fit : la ligne a changé de hauteur
-				if threads[i] then
-					part.thread = threads[i] -- fil posé après la partie, d'après les lignes vraiment construites
-				elseif item[1] == "check" and not threads[i + 1] and widget.label:GetStringWidth() <= LINE.HALF - LINE.NAME_X - 4 then
+				if item[1] == "check" and widget.label:GetStringWidth() <= LINE.HALF - LINE.NAME_X - 4 then
 					part.half = true -- case simple : sur deux colonnes avec sa voisine
 					widget:SetWidth(LINE.HALF)
 				end
 				page.parts[#page.parts + 1] = part
 			end)
-		end
-		-- Fil des sous-réglages : le dernier d'une suite (la ligne suivante n'a pas le même parent) arrête le sien
-		for p = #page.parts, 1, -1 do
-			local part = page.parts[p]
-			if part.section ~= s then break end
-			if part.thread then
-				local after = page.parts[p + 1]
-				LINE.Thread(part.widget, not (after and after.thread == part.thread))
-			end
 		end
 	end
 	if content.settings then ResetLine(chapter, page) end -- chapitre qui porte des réglages

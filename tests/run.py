@@ -17550,7 +17550,7 @@ step("refonte des options, sous-lot 10b1 : lignes compactes, rune d'or devant le
   local saved = { lowHealthAt = Z.db.lowHealthAt, lowHealth = Z.db.lowHealth, showFocus = Z.db.showFocus }
   Z:ToggleOptions("Accueil")
   local w = Z:OptionsWindow()
-  local ROW, pairs_, threads = 520, 0, {}
+  local ROW, pairs_ = 520, 0
   local half = (ROW - 18) / 2
   for _, chapter in ipairs(w.chapters) do
     local page = w.Select(chapter.name)
@@ -17579,17 +17579,14 @@ step("refonte des options, sous-lot 10b1 : lignes compactes, rune d'or devant le
           assert(widget._point[4] == ROW - half and prev.widget._point[4] == 0, "colonne de droite : " .. item[2])
         end
       elseif item and (item[1] == "step" or item[1] == "seg" or item[1] == "cycle") and widget.label then
-        -- Noms des nombres et des choix alignés sur ceux des cases (décalés d'un cran pour un sous-réglage)
-        assert(widget.label._point[2] == (widget.thread and 56 or 38), "nom mal aligne : " .. item[2])
+        -- Noms des nombres et des choix alignés sur ceux des cases, sous-réglages compris (maquette v4 : ni décalage ni fil)
+        assert(widget.label._point[2] == 38, "nom mal aligne : " .. item[2])
       end
-      if widget.thread then threads[item[2]] = true assert(not part.half, "sous-reglage sur deux colonnes : " .. item[2]) end
+      assert(not widget.thread, "fil d'un sous-reglage (absent de la maquette) : " .. tostring(item and item[2]))
       prev = part
     end
   end
   assert(pairs_ >= 10, "cases simples sur deux colonnes : " .. pairs_)
-  -- Fil : un sous-réglage sous son réglage parent ; jamais pour l'interrupteur du titre (toute la partie en dépend)
-  assert(threads.absorbStyle and threads.absorbText and threads.regenThreshold, "fil des sous-reglages")
-  assert(not threads.hotCount, "fil vers l'interrupteur du titre")
   -- Curseur : l'unité dans le champ, après une espace insécable ; le nom perd sa parenthèse, pas la recherche
   local st = w.Select("Vie et portée").content.settings.lowHealthAt
   assert(st.label:GetText() == (L["Seuil de vie basse (%)"]:gsub("%s*%b()$", "")), "nom sans unite : " .. tostring(st.label:GetText()))
