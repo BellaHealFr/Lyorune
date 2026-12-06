@@ -2326,10 +2326,12 @@ local function ScrollRange(s)
 	return math.max(0, (s.content:GetHeight() or 0) - (s:GetHeight() or 0))
 end
 
+-- s.OnScrolled(s) : appelé à chaque défilement (onglet d'une page qui suit la lecture), jamais en boucle
 local function ScrollTo(s, y)
 	s.offset = math.max(0, math.min(y, s:Range()))
 	s:SetVerticalScroll(s.offset)
 	ScrollBar(s)
+	if s.OnScrolled then s:OnScrolled() end
 end
 
 -- Fait défiler jusqu'à un élément de la page (recherche) : il arrive en haut, avec un peu de marge

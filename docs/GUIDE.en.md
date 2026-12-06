@@ -30,7 +30,7 @@ Type `/lyorune` (or click Lyorune's button on the edge of the minimap). The wind
 | | General and help | Language, minimap button, this window's theme, effects, help, performance, reading a cell, commands |
 | | Friends of Lyorune | Lyorune in numbers, the healers' channel, your notebook, a word from the author and the thanks |
 
-**In the middle, the open chapter**: below its name, one tab per part ("Cell size", "Cell shape"...); a click on a tab shows its settings, and the page scrolls with the mouse wheel. During the session, each chapter reopens its last used tab; search, Home and the news open the right tab by themselves. The settings are read on a calm plate, inside the theme's look.
+**In the middle, the open chapter**: the whole page at once, each part under its title, one below the other; it scrolls with the mouse wheel. Below the chapter name, its tabs ("Shape and size", "Colours and transparency"...): a click scrolls to their part, and the lit tab follows your reading. A chapter that fits on one screen (Home, Alerts) has no tabs. Search, Home and the news take you to the right setting by themselves. The settings are read on a calm plate, inside the theme's look.
 
 **On the right, the preview cell**: an enlarged fake cell that follows every setting live and shows every element turned on where you placed it, with a short sentence saying what it shows (shield, corners, heals over time...). Below it, the "Place the cell elements..." button (the same as in the Look chapter, see part 6), a fake group of five, then the test mode buttons (see part 7).
 
@@ -142,7 +142,7 @@ To choose your spells: `/lyorune`, **Spells and bindings** chapter. All your sho
 
 A variant has its own "x" to remove it alone; removing the binding also removes its variants, and changing its combination takes them along. They go into sharing codes and into the frames' "My clicks" tooltip.
 
-**No healing on an enemy** (Behaviour section, ticked at first): on a frame showing an enemy, a binding without an "On an enemy" variant does nothing, instead of sending your heal to them (otherwise the game may cast it on you). Target, Player menu and Stop casting work everywhere.
+**No healing on an enemy** (Casting the spell part, ticked at first): on a frame showing an enemy, a binding without an "On an enemy" variant does nothing, instead of sending your heal to them (otherwise the game may cast it on you). Target, Player menu and Stop casting work everywhere.
 
 **What is impossible**: choosing a spell by the player's health or mana. The game hides these values in combat and no macro can read them.
 
@@ -151,15 +151,15 @@ There is no limit: add as many lines as you like. All lines stay visible; when t
 - **Changing the spell**: click the spell of the line, or drag a spell from your spellbook onto it.
 - **Changing the shortcut**: click the click or key of the line, then do the new combination. If it was already taken, the two spells are swapped: nothing is lost.
 - **Using a trinket with the spell**: first turn on "Trinkets with spells" (Ranks and trinkets part). Each line then has two small squares at its end, your top (1) and bottom (2) trinkets; the tooltip says which one. Click one to light it up (golden border, your trinket's icon): the trinket is used right before the spell, only if the player is alive. Click again to turn it off. If the trinket is not ready, the spell is still cast.
-- **See which clicks you use**: turn on "Count my clicks" (Tracking my clicks part). A number appears next to each line: how many times you used it, for this character and this specialization (the tooltip says since when). A line never used is greyed out: a click you may want to free. Every click counts, even if the spell fails (out of range, on cooldown). Changing the spell of a line resets its count; swapping two bindings keeps each spell's count. "Reset my counts" starts again from zero for the specialization shown.
+- **See which clicks you use**: turn on "Count my clicks" (Tracking my shortcuts part). A number appears next to each line: how many times you used it, for this character and this specialization (the tooltip says since when). A line never used is greyed out: a click you may want to free. Every click counts, even if the spell fails (out of range, on cooldown). Changing the spell of a line resets its count; swapping two bindings keeps each spell's count. "Reset my counts" starts again from zero for the specialization shown.
 - **Stop casting**: in the spell choice window, this button turns a click into a "stop" that interrupts the spell being cast (a long heal that is no longer needed, for example).
 - A left or right click without a spell, alone or with Shift, Ctrl, Alt, keeps its usual role: target the player, open their menu.
 
-The settings of the click itself are in the **Behaviour** part, below the list: "Cast on key press (faster)", "The same click resurrects a dead player", "No healing on an enemy", then further down the clicks per specialization and "Let Clique or the game handle clicks". Choosing ranks and trinkets have their own part, **Ranks and trinkets**; counting your clicks and the two warnings explained below have theirs, **Tracking my clicks**.
+The settings of the click itself are in the **Casting the spell** part, below the list: "Cast on key press (faster)", "The same click resurrects a dead player", "No healing on an enemy", then further down the clicks per specialization and "Let Clique or the game handle clicks". Choosing ranks and trinkets have their own part, **Ranks and trinkets**; counting your clicks and the two warnings explained below have theirs, **Tracking my shortcuts**.
 
 ### A click the game also uses
 
-The game has its own click casting (in the spellbook). If it uses the same combination as a Lyorune click, it may go first. Lyorune tells you once in the chat, and the line turns orange in the **Spells and bindings** chapter: change the combination on one side or the other. Lyorune never changes the game's bindings. To stop being warned, turn off "Warn about a click the game also uses" (Tracking my clicks part).
+The game has its own click casting (in the spellbook). If it uses the same combination as a Lyorune click, it may go first. Lyorune tells you once in the chat, and the line turns orange in the **Spells and bindings** chapter: change the combination on one side or the other. Lyorune never changes the game's bindings. To stop being warned, turn off "Warn about a click the game also uses" (Tracking my shortcuts part).
 
 Example for a priest: left click for Flash Heal, right click for Renew, Shift + right click for the shield, middle click to dispel, Ctrl + Shift + left click for Prayer of Healing.
 
@@ -170,7 +170,7 @@ You just learned a spell usable on an ally, and none of your clicks or keys cast
 - "Assign": then do, on the "Add" button, the click or key you want, and the spell is put on it straight away;
 - "x": Lyorune stops suggesting it.
 
-Your resurrection and your group buffs are never reported. To see nothing at all, turn off "Report a new spell without a click" (Tracking my clicks part).
+Your resurrection and your group buffs are never reported. To see nothing at all, turn off "Report a new spell without a click" (Tracking my shortcuts part).
 
 Your clicks are saved per class: each character keeps its own.
 
@@ -181,7 +181,7 @@ Your character has two specializations (two talent groups)? Each one has its own
 - Just above the list of the **Spells and bindings** chapter, Lyorune shows which specialization's clicks you are looking at.
 - The first time, your second specialization takes over the clicks of the first. Then change whatever you like.
 - "Copy the other specialization", on the same line, takes over all the clicks and keys of the other one.
-- Want the same clicks everywhere? Turn off "Separate clicks for each specialization" (Behaviour part).
+- Want the same clicks everywhere? Turn off "Separate clicks for each specialization" (Casting the spell part).
 
 ### My macros: several actions in one click
 
@@ -265,7 +265,7 @@ Then hover a frame and press the key: the spell is cast on that player. The key 
 
 ## 5. Resurrecting a player
 
-With "The same click resurrects a dead player" (Spells and bindings chapter, Behaviour part, on by default), simply click a dead player with your usual heal click: Lyorune casts your resurrection instead. No extra key.
+With "The same click resurrects a dead player" (Spells and bindings chapter, Casting the spell part, on by default), simply click a dead player with your usual heal click: Lyorune casts your resurrection instead. No extra key.
 
 ## 6. Moving and sizing the frames
 
@@ -370,7 +370,7 @@ Lyorune adapts to your class (priest, druid, paladin or shaman): it tracks your 
 - **Heals shown**: from 1 to 6 per cell (4 at first). In the Debuffs chapter, **Debuffs shown** (Icons part) does the same for debuffs: from 2 to 5 (2 at first). The ones you can dispel always come first, the most important first: **Debuffs to dispel** (Icons part) shows 1 to 3 of them (2 at first), and the row grows to match. A change made in combat applies when the fight ends.
 - **Icons or thin bars**: pick the display. On icons, four settings combine as you like:
   - **Draining circle**: a shade turns as time passes;
-  - **Countdown in seconds**: the remaining seconds, drawn by the game, sized to the icon (they never spill onto the next one);
+  - **Countdown in seconds** (on at first): the remaining seconds, drawn by the game, sized to the icon (they never spill onto the next one);
   - **Icon fades at the end**: near the end of the heal the icon darkens. Time to recast;
   - **Number of charges**: a small number when the heal has several.
 - **Cell corners**: place one of your spells in each corner. It becomes a small coloured square (green, blue, yellow, pink) that drains over time, and leaves the icon row. At a glance you see who lacks your Renew or Rejuvenation. Each class keeps its own corners: your druid and your priest never mix. The chosen corners also show on the preview cell and in test mode.
@@ -378,7 +378,7 @@ Lyorune adapts to your class (priest, druid, paladin or shaman): it tracks your 
 - **Spell I cannot cast again** (priest and paladin, on at first): after a Power Word: Shield, yours or another priest's, Weakened Soul prevents a new shield on that player. For the paladin, Forbearance (after Divine Shield, Divine Protection or Blessing of Protection) prevents all three. Its grey, darkened icon takes the last place in the row of your heals (with 4 heals set: 3 heals, then it), and leaves the debuff row. It works in combat, with its seconds left ("Its seconds left", fine settings).
 - **Other healers' heals** (off at first): Renew, Rejuvenation, Regrowth, Wild Growth, Riptide or Prayer of Mending cast by another healer show too, even in combat. Their grey-bordered icon takes the last place in the row of your heals, after yours (with 4 heals set: 3 of yours, then one of theirs). "Places for their heals" gives them up to 3. Not to be confused with "Whose incoming heals" (Health and range chapter), which shows on the health bar the heal another healer is casting: here, it is their heals over time already in place.
 - **Global cooldown and casting** (Casting part, off at first): a thin bar under the frames, or a ring around the cursor, your choice. White during the global cooldown, accent colour during your cast. You see at a glance when the next heal can go, even in combat.
-- **My cooldowns** (Cooldowns and totems part, off at first): a row of icons under your frames, under the missing buffs strip when it is there. It holds your bound spells whose cooldown is longer than the global cooldown (Prayer of Mending, Swiftmend, Riptide...), and your big spells even when cast from a bar (Penance, Innervate, Nature's Swiftness, Lay on Hands, Mana Tide Totem...). The game draws the sweep and the seconds itself, in the middle of combat too; the icon is grey while the spell is cooling down, sharp as soon as it is ready. Hover an icon: its binding, and whether it is ready. **Icons shown**: "All my spells" (you also see what is ready) or "Cooling down only" (the row only shows up when a spell is cooling down). A spell you do not want there: type its name in **Cooldowns not to show**. Out of combat, a cell's "My clicks" tooltip writes a spell that is cooling down in red, with its seconds.
+- **My cooldowns** (Cooldowns and totems part, on at first): a row of icons under your frames, under the missing buffs strip when it is there. It holds your bound spells whose cooldown is longer than the global cooldown (Prayer of Mending, Swiftmend, Riptide...), and your big spells even when cast from a bar (Penance, Innervate, Nature's Swiftness, Lay on Hands, Mana Tide Totem...). The game draws the sweep and the seconds itself, in the middle of combat too; the icon is grey while the spell is cooling down, sharp as soon as it is ready. Hover an icon: its binding, and whether it is ready. **Icons shown**: "All my spells" (you also see what is ready) or "Cooling down only" (the row only shows up when a spell is cooling down). A spell you do not want there: type its name in **Cooldowns not to show**. Out of combat, a cell's "My clicks" tooltip writes a spell that is cooling down in red, with its seconds.
 - **My totems** (same part, off at first, for the shaman): a row under your cooldowns, one slot per element (Fire, Earth, Water, Air). The totem down shows its picture and its time running, even in combat; an empty slot stays pale, and when nothing is down the row disappears. Hover an icon: the totem and its element.
 - **Group cooldowns** (same part, off at first): under your cooldowns, one line per big spell of your allies: combat resurrection (Rebirth), mana (Innervate, Power Infusion, Mana Tide Totem), protections cast on someone else (Lay on Hands, Blessings of Protection and Sacrifice, Fear Ward, Divine Intervention), big group heal (Tranquility). On each line, everyone's name in their class colour: sharp when their spell is ready, pale with its seconds otherwise (written by the game). Hover a name: the spell and how long until it is ready. **Only players who have Lyorune show up**: the game hides spells cast by others from addons. During a boss fight or a PvP match, the game blocks messages between addons: the line keeps the last known state (the title says "before the boss") and updates at the end. A spell you do not want to see: same list, **Cooldowns not to show**. Your own spells reach the others with "Share my cooldowns" (same part, just below; see part 12).
 - **Channel line** (Casting part, on at first): when you channel a heal on a player (the priest's Penance), a line in the accent colour empties at the top of their cell as the channel goes. You see who gets it and when it ends, even in combat. It follows the click or hover key that cast the spell; never for a heal without a target (Tranquility), nor on an enemy.
@@ -441,7 +441,7 @@ Good to know: outside dungeons and raids, the game does not let an addon write i
 
 **My low mana edge** (Alerts chapter, My mana part): without announcing anything, a soft blue edge lights up around the screen when your mana drops below the chosen threshold (20% at first), clearer and clearer as it goes down. The game works it out itself: it works in combat, even when mana is hidden. It covers no window and gets in the way of no click.
 
-**Five-second rule on my frame** (same part, off at first: up to you to turn it on): after a spell that costs mana, the game stops your regeneration for 5 seconds. A thin line, just above the mana bar of your own frame, empties during that time: once it is gone, your mana comes back again. Waiting for it to end before the next heal, when the group allows it, makes your mana last. A wand or an item does not restart it.
+**Five-second rule on my frame** (My mana signals part, on at first): after a spell that costs mana, the game stops your regeneration for 5 seconds. A thin line, just above the mana bar of your own frame, empties during that time: once it is gone, your mana comes back again. Waiting for it to end before the next heal, when the group allows it, makes your mana last. A wand or an item does not restart it.
 
 **Sound when my mana is low** (same part, off at first): an alert sound when your mana drops below the "Low mana threshold (%)", even when the announcement is off.
 

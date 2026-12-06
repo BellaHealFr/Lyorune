@@ -274,7 +274,7 @@ local steps = {
 	},
 	{
 		title = "Une page par chapitre",
-		text = "Chaque partie du chapitre a son |cff33dd88onglet|r, sous son nom ; la page défile à la molette, tous ses réglages en vue. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation.\n\n"
+		text = "Tout le chapitre tient sur une page, chaque partie sous son titre ; ses |cff33dd88onglets|r, sous son nom, y font défiler et suivent votre lecture. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation.\n\n"
 			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » à côté du nom du chapitre, "
 			.. "ou « Annuler mes changements » au bas de la fenêtre.",
 		window = "Disposition",

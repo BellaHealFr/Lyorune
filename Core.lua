@@ -114,7 +114,7 @@ Z.defaults = {
 	showHots = true, hotStyle = "ICONS",
 	hotCount = 4,              -- nombre de mes soins sur la durée affichés par case (icônes ou barres)
 	hotSwipe = true,           -- icônes de mes soins : cercle qui se vide
-	hotCountdown = false,      -- icônes de mes soins : secondes restantes, écrites par le jeu
+	hotCountdown = true,       -- icônes de mes soins : secondes restantes, écrites par le jeu (allumé au départ depuis la refonte des options, choix de l'auteur)
 	hotFade = false,           -- icônes de mes soins : l'icône s'assombrit vers la fin du soin
 	hotCharges = true,         -- icônes de mes soins : nombre de charges
 	showLockouts = true,       -- affaiblissement qui bloque un de mes sorts (Âme affaiblie, Longanimité, Z.lockouts) : assombri après mes soins
@@ -147,7 +147,7 @@ Z.defaults = {
 	buffGroups = {},           -- groupes de raid que je buffe : buffGroups[3] = false écarte le groupe 3 ; vide : tous (BuffAssign.lua)
 	blessingPick = {},         -- bénédiction par type de joueur : blessingPick.TANK = numéro du sort, 0 = aucune ; absent : le départ
 	castIndicator = "OFF",     -- temps de recharge global et incantation (Cast.lua) : aucun, barre sous les cadres, anneau au curseur
-	cooldownPanel = false,     -- « Mes recharges » : rangée d'icônes de mes sorts à recharge sous les cadres, même en combat (Cooldowns.lua)
+	cooldownPanel = true,      -- (allumé au départ depuis la refonte des options, choix de l'auteur) « Mes recharges » : rangée d'icônes de mes sorts à recharge sous les cadres, même en combat (Cooldowns.lua)
 	cooldownShow = "ALL",      -- icônes montrées : tous mes sorts (prêts nets, en recharge grisés) ou seulement ceux qui rechargent
 	cooldownIgnored = {},      -- sorts à ne pas montrer dans « Mes recharges » et les recharges du groupe, par leur nom
 	totemPanel = false,        -- « Mes totems » : mes totems posés (Feu, Terre, Eau, Air) sous les cadres, même en combat (Totems.lua)
@@ -156,7 +156,7 @@ Z.defaults = {
 	manaBars = "ALL",          -- barre de mana : personne, soigneurs, tous
 	powerHeight = 4,           -- hauteur de la barre de mana, en pixels
 	manaColor = "BLUE",        -- couleur de la barre de mana (teintes de Z.manaColors, Frames.lua)
-	fiveSecondRule = false,    -- (éteint au départ, au choix du joueur) trait sur ma case pendant les 5 secondes sans régénération après un sort (Mana.lua)
+	fiveSecondRule = true,     -- (allumé au départ depuis la refonte des options, choix de l'auteur) trait sur ma case pendant les 5 secondes sans régénération après un sort (Mana.lua)
 	manaEdge = 20,             -- liseré bleu au bord de l'écran quand ma mana passe sous ce % (0 : jamais ; courbe du jeu)
 	lowManaHealers = 20,       -- icône de boisson sur la case d'un soigneur sous ce % de mana (0 : jamais ; courbe du jeu, marche en combat)
 	drinkHealers = true,       -- soigneur qui boit : l'icône de sa boisson à côté de sa mana basse (Z.drinkSpells, Data.lua)
@@ -519,10 +519,11 @@ local function Migrate(db)
 			end
 		end
 	end
-	-- 1.29.1 : la règle des 5 secondes devient éteinte au départ (demande de l'auteur). La 1.29.0 l'avait allumée
-	-- pour tous sans que le joueur la choisisse : elle repart du nouveau défaut, une seule fois.
+	-- 1.29.1 : la règle des 5 secondes devient éteinte (demande de l'auteur). La 1.29.0 l'avait allumée pour tous
+	-- sans que le joueur la choisisse : elle est éteinte, une seule fois. Écrit « false » et non la valeur d'installation,
+	-- allumée depuis la refonte des options : un joueur venu de la 1.29.0 la retrouve éteinte, comme voulu alors.
 	if last and last == 12900 and now >= 12901 then
-		db.fiveSecondRule = nil
+		db.fiveSecondRule = false
 	end
 	-- 1.33.7 : un buff est proposé 2 minutes avant sa fin (demande de l'auteur). Le départ était 0 de la 1.33.0 à la
 	-- 1.33.6 : un joueur resté sur 0 passe au départ, une seule fois ; un autre choix est gardé (en secondes plus bas).

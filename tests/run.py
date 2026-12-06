@@ -16,7 +16,18 @@ rt.globals().TOC_VERSION = re.search(r'## Version: (\S+)', read(os.path.join(add
 rt.execute(read(os.path.join(here, 'mock.lua')))
 
 rt.globals().RUNES_LUA = read(os.path.join(addon, 'Runes.lua')) # rechargé à part (inscription pas encore construite)
+rt.globals().OPTIONS_LUA = read(os.path.join(addon, 'Options.lua')) # fenêtre d'options reconstruite pour chaque classe (sous-lot 10a)
 rt.globals().BINDINGS_XML = read(os.path.join(addon, 'Bindings.xml')) # raccourcis du jeu (étape 22, lot 4)
+# Structure cible des pages d'options, lue dans la maquette (refonte-options/outils-maquette/structure.py, sous-lot 10a)
+import json
+def _lit(v):
+    if isinstance(v, bool): return 'true' if v else 'false'
+    if v is None: return 'nil'
+    if isinstance(v, (int, float)): return repr(v)
+    if isinstance(v, str): return '"' + v.replace('\\', '\\\\').replace('"', '\\"') + '"'
+    if isinstance(v, list): return '{' + ','.join(_lit(x) for x in v) + '}'
+    return '{' + ','.join('[%s]=%s' % (_lit(k), _lit(x)) for k, x in v.items()) + '}'
+rt.execute('STRUCTURE_V4 = ' + _lit(json.loads(read(os.path.join(here, 'structure-v4.json')))))
 rt.execute('BEFORE = {} for k in pairs(_G) do BEFORE[k] = true end')
 files = [l.strip().replace('\\', '/') for l in read(os.path.join(addon, 'Lyorune.toc')).splitlines() if l.strip().endswith('.lua')]
 rt.execute('NS = {}')
@@ -3347,6 +3358,7 @@ end)
 step("etape 16 : buffs uniques, temps de recharge global", function()
   local saved = {} for k, v in pairs(Z.db) do saved[k] = type(v) == "table" and CopyTable(v) or v end
   Z.db.buffPlace = "FREE"
+  Z.db.cooldownPanel = false -- « Mes recharges » (allumé au départ) lirait d'autres sorts que celui de la recharge globale
   local oldRole, oldAfter = UnitGroupRolesAssigned, C_Timer.After
   -- un buff unique pour le pretre du faux client (Data.lua : Z.uniqueBuffs), dans ma liste au depart
   local dataUnique = Z.uniqueBuffs.PRIEST
@@ -4801,7 +4813,7 @@ step("refonte 1.26.0, lot 6b : visite guidee et messages avec les chapitres", fu
   local fr = Tour()
   -- les chapitres ne sont plus des onglets ; seuls les onglets de partie (refonte des options, lot 1) en sont
   for i, body in ipairs(fr) do
-    assert(not body:lower():find("onglet", 1, true) or body:find("Chaque partie du chapitre a son", 1, true), "etape " .. i .. " cite un onglet")
+    assert(not body:lower():find("onglet", 1, true) or body:find("Tout le chapitre tient sur une page", 1, true), "etape " .. i .. " cite un onglet")
   end
   -- Lot 6c bis b : la fenêtre d'options en quatre cartes courtes (barre, page, case témoin, recherche)
   local window = table.concat(fr, "|", 7, 10)
@@ -7292,7 +7304,7 @@ end)
 step("etape 23, lot 5 : regle des 5 secondes, un trait qui se vide sur ma case apres un sort paye en mana", function()
   local kept, isUnit, cost, class = Z.db.fiveSecondRule, UnitIsUnit, C_Spell.GetSpellPowerCost, Z.class
   local ok, err = pcall(function()
-    assert(Z.defaults.fiveSecondRule == false, "reglage fiveSecondRule : eteint au depart")
+    assert(Z.defaults.fiveSecondRule == true, "reglage fiveSecondRule : allume au depart (refonte des options)")
     local b = Z.buttons[1]
     b:SetAttribute("unit", "player") b.unit = "player"
     UnitIsUnit = function(a, c) return a == "player" and c == "player" end
@@ -7332,7 +7344,8 @@ step("etape 23, lot 5 : regle des 5 secondes, un trait qui se vide sur ma case a
     for _, text in ipairs({ "Règle des 5 secondes sur ma case", "Un trait qui se vide jusqu'au retour de la régénération." }) do
       assert(Z.translations.enUS[text], "sans traduction : " .. text)
     end
-    -- 1.29.1 : éteinte au départ ; la 1.29.0 l'avait allumée pour tous, elle repart éteinte une seule fois
+    -- 1.29.1 : la 1.29.0 l'avait allumée pour tous, elle est éteinte une seule fois. Allumée au départ depuis la
+    -- refonte des options : un joueur venu de la 1.29.0 la garde éteinte, un nouveau joueur l'a allumée
     local savedDB, savedChar, version = LyoruneDB, LyoruneCharDB, Z.version
     local fine, why = pcall(function()
       local db = { lastVersion = "1.29.0", fiveSecondRule = true }
@@ -7344,7 +7357,9 @@ step("etape 23, lot 5 : regle des 5 secondes, un trait qui se vide sur ma case a
       db.lastVersion, db.fiveSecondRule = "1.29.1", true FireEvent("ADDON_LOADED", "Lyorune")
       assert(db.fiveSecondRule == true, "choix du joueur ecrase apres la 1.29.1")
       db = { lastVersion = "1.28.0" } LyoruneDB = db FireEvent("ADDON_LOADED", "Lyorune")
-      assert(db.fiveSecondRule == false, "ancien joueur : regle allumee")
+      assert(db.fiveSecondRule == true, "nouveau joueur : regle eteinte")
+      db = { lastVersion = "1.29.0" } LyoruneDB = db FireEvent("ADDON_LOADED", "Lyorune")
+      assert(db.fiveSecondRule == false, "1.29.0 sans le reglage : la migration doit l'eteindre")
     end)
     Z.version = version
     LyoruneDB, LyoruneCharDB = savedDB, savedChar
@@ -10188,7 +10203,7 @@ step("1.42.0 : mes recharges sous les cadres, trait de canalisation sur la case 
   local BASE = { [402261] = 12000, [401859] = 10000, [6346] = 30000, [10060] = 180000, [13908] = 600000, [17] = 4000 }
   local COOL, SECRET_CD = {}, false
   local ok, err = pcall(function()
-    assert(Z.defaults.cooldownPanel == false and Z.defaults.cooldownShow == "ALL" and Z.defaults.channelMark == true, "departs")
+    assert(Z.defaults.cooldownPanel == true and Z.defaults.cooldownShow == "ALL" and Z.defaults.channelMark == true, "departs")
     assert(Z.notInProfile.cooldownPanel and Z.notInProfile.cooldownIgnored, "hors profil comme la recharge globale")
     Z.class = "PRIEST"
     C_Spell.GetSpellName = function(id) return extra[id] or old.name(id) end
@@ -10219,8 +10234,8 @@ step("1.42.0 : mes recharges sous les cadres, trait de canalisation sur la case 
     Z.db.cooldownIgnored = { ["Gardien de peur"] = true }
     for _, e in ipairs(Z.CooldownList()) do assert(e.name ~= "Gardien de peur", "sort ecarte encore montre") end
 
-    -- eteint au depart : rien ; allume : une icone par sort
-    Z:Refresh()
+    -- eteint : rien ; allume (valeur d'installation depuis la refonte des options) : une icone par sort
+    Z.db.cooldownPanel = false Z:Refresh()
     local row = Z:CooldownRow()
     assert(not row or not row:IsShown(), "rangee visible reglage eteint")
     Z.db.cooldownPanel = true Z:Refresh()
@@ -10564,6 +10579,8 @@ step("1.43.0 : secondes des affaiblissements, Longanimite au bout des soins du p
     AnchorUtil = { FlowDirection = { Right = 1, Left = 2, Up = 3, Down = 4 }, FlowLayoutAxis = { Horizontal = 1, Vertical = 2 } }
     Enum.CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 1, Icon = 3 }
     Z.db.debuffMode, Z.db.bossDebuffs, Z.db.showHots, Z.db.showLockouts = "ALL", true, true, true
+    assert(Z.defaults.hotCountdown == true, "secondes de mes soins : allumees au depart (refonte des options)")
+    Z.db.hotCountdown = false
     local c = CreateFrame("Button", "LyoruneHeaderUnitButton43", Z.header)
     Z.header:InitButton(c:GetName())
     made[#made + 1] = c
@@ -16217,57 +16234,61 @@ step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de l
   Z:ToggleOptions("Accueil")
   local w = Z:OptionsWindow()
   Z:OptionLabels() -- tous les chapitres construits
-  -- Inventaire : 13 chapitres, 59 parties, un onglet chacune, chaque onglet montre au moins une ligne et rien d'autre
-  local chapters, parts = Z:OptionsTabs(), 0
+  -- Inventaire (sous-lot 10a) : 13 chapitres, chacun en page entière, chaque partie sous son titre. Une partie qui
+  -- porte « tab » ouvre un onglet, les suivantes le partagent ; Accueil et Alertes n'en ont pas.
+  local chapters, parts, tabs = Z:OptionsTabs(), 0, 0
   assert(#chapters == 13, "chapitres : " .. #chapters)
   for _, chapter in ipairs(chapters) do
     local page = w.Select(chapter.name)
-    assert(page.head:IsShown() and #page.tabs == #chapter.sections, "onglets de " .. chapter.name)
-    for s, section in ipairs(chapter.sections) do
-      parts = parts + 1
-      page.tabs[s]:Run("OnClick", "LeftButton")
-      assert(page.tab == s and page.tabs[s].active and page.scroll.offset == 0, "onglet ouvert : " .. section[1])
-      local shown = 0
-      for _, part in ipairs(page.parts) do
-        if part.widget:IsShown() then
-          shown = shown + 1
-          assert(part.tab == s, "ligne d'un autre onglet montree dans " .. section[1])
-        end
-      end
-      assert(shown > 0, "onglet vide : " .. section[1])
-      for t, tab in ipairs(page.tabs) do assert(tab.active == (t == s), "un seul onglet allume") end
-      -- les onglets tiennent dans la largeur de la page
-      for _, tab in ipairs(page.tabs) do
-        local _, _, _, x = tab:GetPoint(1)
-        assert(x + tab:GetWidth() <= 542, "onglet hors de la page : " .. section[1])
-      end
+    local want = 0
+    for _, section in ipairs(chapter.sections) do if section.tab then want = want + 1 end end
+    assert(page.head:IsShown() and #page.tabs == want, "onglets de " .. chapter.name)
+    assert((want == 0) == (page.tabLine == nil), "trait sous les onglets de " .. chapter.name)
+    if chapter.name == "Accueil" or chapter.name == "Alertes" then assert(want == 0, "onglets dans " .. chapter.name) end
+    parts, tabs = parts + #chapter.sections, tabs + want
+    local titles = 0
+    for _, part in ipairs(page.parts) do
+      assert(part.widget:IsShown(), "ligne cachee dans la page entiere de " .. chapter.name)
+      if part.title then titles = titles + 1 end
     end
-    page.tabs[1]:Run("OnClick", "LeftButton")
+    assert(titles == #chapter.sections, "titres des parties de " .. chapter.name)
+    for t, tab in ipairs(page.tabs) do
+      local _, _, _, x = tab:GetPoint(1)
+      assert(x + tab:GetWidth() <= 542, "onglet hors de la page dans " .. chapter.name)
+      tab:Run("OnClick", "LeftButton")
+      assert(page.tab == t and tab.active, "onglet allume au clic dans " .. chapter.name)
+      assert(page.scroll.offset == math.max(0, math.min(page.tabY[t] - 4, page.scroll:Range())), "defilement jusqu'a l'onglet " .. t .. " de " .. chapter.name)
+      for o, other in ipairs(page.tabs) do assert(other.active == (o == t), "un seul onglet allume") end
+    end
+    -- L'onglet suit la lecture : en haut le premier, tout en bas le dernier
+    page.scroll:ScrollTo(0)
+    assert(want == 0 or page.tab == 1 and page.tabs[1].active, "onglet du haut de " .. chapter.name)
+    if want > 1 and page.scroll:Range() > 0 then
+      page.scroll:ScrollTo(page.scroll:Range())
+      assert(page.tab == want, "onglet du bas de " .. chapter.name)
+      page.scroll:ScrollTo(0)
+    end
   end
-  assert(parts == 59, "parties : " .. parts)
+  assert(parts == 59 and tabs == 25, "parties : " .. parts .. ", onglets : " .. tabs)
   -- Un seul en-tête visible, celui du chapitre ouvert ; il suit sa page
   w.Select("Apparence")
   local heads = 0
   for _, chapter in ipairs(chapters) do if chapter.page.head:IsShown() then heads = heads + 1 end end
   assert(heads == 1, "en-tetes montres : " .. heads)
-  -- L'onglet choisi reste ouvert pendant la partie, chapitre quitté puis repris
+  -- Recherche : le résultat est montré dans la page, son onglet allumé
   local look = w.Select("Apparence")
   look.tabs[3]:Run("OnClick", "LeftButton")
-  w.Select("Accueil") w.Select("Apparence")
-  assert(look.tab == 3, "onglet garde")
-  -- Recherche : le résultat ouvre l'onglet de sa partie
-  look.tabs[1]:Run("OnClick", "LeftButton")
   w.search:SetText("echelle") w.search:Run("OnTextChanged", true)
   local entry = w.results.rows[1].entry
   w.results.rows[1]:Run("OnClick", "LeftButton")
   local holder = entry.widget
   while not holder.part do holder = holder:GetParent() end
-  assert(holder:IsShown() and look.tab == holder.part.tab, "la recherche ouvre l'onglet")
-  -- Aller à un réglage replié dans un autre onglet (Me montrer, /lyorune)
-  w.Select("Mes soins").tabs[2]:Run("OnClick", "LeftButton")
+  assert(holder:IsShown() and look.tab == holder.part.tab, "la recherche allume l'onglet")
+  -- Aller à un réglage d'un autre onglet (Me montrer, /lyorune)
+  w.Select("Mes soins").tabs[3]:Run("OnClick", "LeftButton")
   assert(Z:GoToOption("hotFade"))
   local soins = w.Select("Mes soins")
-  assert(soins.tab == 1 and soins.content.settings.hotFade:IsShown(), "aller a un reglage fin d'un autre onglet")
+  assert(soins.tab == 1 and soins.content.settings.hotFade:IsShown(), "aller a un reglage d'un autre onglet")
   -- « Rétablir cette page » dans l'en-tête, montré seulement avec un réglage changé
   Z.db.frameAlpha = Z.defaults.frameAlpha w.Select("Apparence")
   assert(look.reset:GetParent() == look.head and not look.reset:IsShown(), "Retablir cache sans changement")
@@ -17269,6 +17290,106 @@ step("aucun cadre ne prend les clics des boutons qu'il couvre (bordure, bande de
   local seg = Z.UI.Segmented(UIParent, "essai", { { "a", "A" }, { "b", "B" } }, function() return value end, function(v) value = v end)
   seg:Hide()
   assert(not seg.strip.border._mouse and seg.segments[1]._mouse, "bande de choix : boutons cliquables")
+end)
+
+step("refonte des options, sous-lot 10a : structure v4 de la maquette, fonctions a garder, toutes les classes", function()
+  -- Parties de la maquette qui ne sont pas encore dans le code : le sous-lot qui les pose (liste vidée en 10n)
+  local LATER = { ["Votre cadre de raid"] = "10d", ["Vos raccourcis"] = "10d", ["Dernière version"] = "10d" }
+  -- Parties du code que la maquette dessine autrement : le sous-lot qui les reprend
+  local CODE_ONLY = { ["Profil actif"] = "10d" } -- la ligne du profil, en haut de l'Accueil
+  -- Fonctions à garder que la page ne montre pas en texte : pourquoi, ou le sous-lot qui pose le nom de la maquette
+  local HIDDEN = {
+    ["Sur un ennemi"] = "menu du « + » d'une ligne de raccourci (Clicks.lua), pas dans la page",
+    ["Mes joueurs choisis"] = "10j : nom de la maquette pour « Joueurs dont je m'occupe »",
+  }
+  local function Plain(t) return (tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("’", "'"):gsub("\194\160", " ")) end
+  local function Texts(f, out)
+    if type(f._text) == "string" then out[#out + 1] = Plain(f._text) end
+    for _, fs in ipairs(f._texts or {}) do out[#out + 1] = Plain(fs._text or "") end -- textes du cadre (faux client)
+    if f.tip and type(f.tip) == "string" then out[#out + 1] = Plain(f.tip) end
+    for _, child in ipairs({ f:GetChildren() }) do Texts(child, out) end
+    return out
+  end
+  local MISSING_F
+  local function Check(className)
+    MISSING_F = {}
+    Z:ToggleOptions("Accueil")
+    local w = Z:OptionsWindow()
+    Z:OptionLabels() -- tous les chapitres construits
+    local byName, where = {}, {}
+    for _, chapter in ipairs(Z:OptionsTabs()) do
+      byName[chapter.name] = chapter
+      local tab = 0
+      for _, section in ipairs(chapter.sections) do
+        if section.tab then tab = tab + 1 end
+        for _, item in ipairs(section[2]) do
+          local key = type(item[2]) == "string" and item[2]
+          if key and Z.defaults[key] ~= nil then where[key] = { chapter.name, section[1], math.max(tab, 1) } end
+        end
+      end
+    end
+    for _, mc in ipairs(STRUCTURE_V4) do
+      local chapter = assert(byName[mc.name], "chapitre absent : " .. mc.name)
+      local page = w.Select(mc.name)
+      local index, last, t = {}, 0, 0
+      for s, section in ipairs(chapter.sections) do
+        index[section[1]] = s
+        assert(CODE_ONLY[section[1]] or (function()
+          for _, ms in ipairs(mc.sections) do if ms.title:gsub(" : .*$", "") == section[1] then return true end end
+        end)(), mc.name .. " : partie du code absente de la maquette : " .. section[1])
+      end
+      for _, ms in ipairs(mc.sections) do
+        if ms.tab then t = t + 1 end
+        local title = ms.title:gsub(" : .*$", "")
+        if not LATER[title] then
+          local s = assert(index[title], mc.name .. " : partie absente : " .. title)
+          assert(s > last, mc.name .. " : partie dans le desordre : " .. title)
+          last = s
+          assert(chapter.sections[s].tab == ms.tab, mc.name .. " : onglet de " .. title .. " : " .. tostring(chapter.sections[s].tab))
+          local keys = { ms.master }
+          for _, k in ipairs(ms.keys) do keys[#keys + 1] = k end
+          for _, key in ipairs(keys) do
+            local at = where[key]
+            assert(at and at[1] == mc.name and at[2] == title and at[3] == math.max(t, 1),
+              key .. " : attendu dans " .. mc.name .. " > " .. title .. ", trouve dans " .. (at and (at[1] .. " > " .. at[2]) or "aucune page"))
+            local widget = page.content.settings[key]
+            assert(widget and widget:IsShown() and widget.part.tab == math.max(t, 1), key .. " : pas montre dans sa page")
+          end
+        end
+      end
+      -- Fonctions à garder : chacune se lit dans la page de son chapitre
+      local text = table.concat(Texts(page.content, Texts(page.head, {})), " | ")
+      for _, f in ipairs(mc.fonctions) do
+        -- « Qui reçoit » mon buff unique : seulement pour une classe qui en a un (Data.lua, Z.uniqueBuffs)
+        local unique = f == "Sur :" or f == "Un joueur" or f == "Ma cible"
+        if not HIDDEN[f] and (not unique or Z.uniqueBuffs[className]) then
+          local found
+          for alt in f:gmatch("[^|]+") do if text:find(alt, 1, true) then found = true end end
+          if not found then MISSING_F[#MISSING_F + 1] = mc.name .. " : " .. f end
+        end
+      end
+    end
+    w:Hide()
+    assert(#MISSING_F == 0, className .. " : fonctions absentes : " .. table.concat(MISSING_F, " ; "))
+  end
+  -- Toutes les classes : la fenêtre reconstruite pour chacune, chaque chapitre construit sans erreur
+  local oldClass, oldZ = UnitClass, Z.class
+  local before = #(Z.db.errors or {})
+  local ok, err = pcall(function()
+    for _, class in ipairs({ "DRUID", "PRIEST", "PALADIN", "SHAMAN", "MAGE", "WARRIOR" }) do
+      UnitClass = function() return class, class end
+      Z.class = class
+      if Z:OptionsWindow() then Z:OptionsWindow():Hide() end
+      assert(loadstring(OPTIONS_LUA, "@Options.lua"))("Lyorune", NS)
+      Check(class)
+      local errors = Z.db.errors or {}
+      assert(#errors == before, class .. " : erreur en construisant les pages : " .. tostring(errors[#errors] and (errors[#errors].text or errors[#errors][2])))
+    end
+  end)
+  UnitClass, Z.class = oldClass, oldZ
+  if Z:OptionsWindow() then Z:OptionsWindow():Hide() end
+  assert(loadstring(OPTIONS_LUA, "@Options.lua"))("Lyorune", NS)
+  assert(ok, err)
 end)
 
 step("aucune variable globale imprevue", function()

@@ -1,0 +1,705 @@
+[
+ {
+  "name": "Accueil",
+  "sections": [
+   {
+    "title": "Votre cadre de raid",
+    "tab": null,
+    "master": null,
+    "keys": []
+   },
+   {
+    "title": "Vos raccourcis : Restauration",
+    "tab": null,
+    "master": null,
+    "keys": []
+   },
+   {
+    "title": "Vos réglages changés",
+    "tab": null,
+    "master": null,
+    "keys": []
+   },
+   {
+    "title": "Dernière version : 1.65.3",
+    "tab": null,
+    "master": null,
+    "keys": []
+   },
+   {
+    "title": "Découvrir",
+    "tab": null,
+    "master": null,
+    "keys": []
+   }
+  ],
+  "fonctions": [
+   "Changer de profil",
+   "Vos réglages changés",
+   "tutoriel",
+   "Assistant de départ",
+   "Nouveautés"
+  ]
+ },
+ {
+  "name": "Sorts et raccourcis",
+  "sections": [
+   {
+    "title": "Mes raccourcis",
+    "tab": "Mes raccourcis",
+    "master": null,
+    "keys": []
+   },
+   {
+    "title": "Lancement du sort",
+    "tab": "Lancement et rangs",
+    "master": null,
+    "keys": [
+     "castOnDown",
+     "autoRes",
+     "enemyGuard",
+     "clicksPerSpec",
+     "externalClicks"
+    ]
+   },
+   {
+    "title": "Rangs et bijoux",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "rankChoice",
+     "rankAdapt",
+     "trinketButtons"
+    ]
+   },
+   {
+    "title": "Suivi de mes raccourcis",
+    "tab": "Suivi et macros",
+    "master": null,
+    "keys": [
+     "clickStats",
+     "newSpellAlert",
+     "clickConflictAlert"
+    ]
+   },
+   {
+    "title": "Macros pour les barres",
+    "tab": null,
+    "master": "actionBarMacros",
+    "keys": []
+   }
+  ],
+  "fonctions": [
+   "Copier l'autre spécialisation",
+   "Ajouter",
+   "Attribuer",
+   "Cibler",
+   "Menu du joueur",
+   "Mes macros",
+   "Remettre mes comptes à zéro",
+   "Retirer les macros",
+   "Sur un ennemi"
+  ]
+ },
+ {
+  "name": "Mes soins",
+  "sections": [
+   {
+    "title": "Soins sur la durée",
+    "tab": "Soins sur la durée",
+    "master": "showHots",
+    "keys": [
+     "hotStyle",
+     "hotCount",
+     "hotSwipe",
+     "hotCountdown",
+     "hotFade",
+     "hotCharges",
+     "showLockouts",
+     "lockoutCountdown",
+     "otherHots",
+     "otherHotCount"
+    ]
+   },
+   {
+    "title": "Coins de la case",
+    "tab": "Coins et incantation",
+    "master": null,
+    "keys": []
+   },
+   {
+    "title": "Incantation",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "castIndicator",
+     "channelMark"
+    ]
+   },
+   {
+    "title": "Recharges et totems",
+    "tab": "Recharges et totems",
+    "master": null,
+    "keys": [
+     "cooldownPanel",
+     "totemPanel",
+     "groupCooldowns",
+     "cooldownShare",
+     "cooldownShow"
+    ]
+   }
+  ],
+  "fonctions": [
+   "Mes sorts à suivre",
+   "Recharges à ne pas montrer"
+  ]
+ },
+ {
+  "name": "Vie et portée",
+  "sections": [
+   {
+    "title": "Soins en route",
+    "tab": "Soins en route et boucliers",
+    "master": "showIncoming",
+    "keys": [
+     "incomingSplit",
+     "overhealWarn",
+     "incomingText",
+     "healLanding",
+     "castFill",
+     "hotPrediction",
+     "hotPending"
+    ]
+   },
+   {
+    "title": "Boucliers",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "showAbsorb",
+     "showHealAbsorb",
+     "absorbStyle",
+     "absorbText"
+    ]
+   },
+   {
+    "title": "Vie basse et bonne santé",
+    "tab": "Vie basse et portée",
+    "master": null,
+    "keys": [
+     "lowHealth",
+     "lowHealthAt",
+     "healthyFade",
+     "healthyFadeAt"
+    ]
+   },
+   {
+    "title": "Portée",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "farHint",
+     "losHint"
+    ]
+   }
+  ],
+  "fonctions": []
+ },
+ {
+  "name": "Affaiblissements",
+  "sections": [
+   {
+    "title": "Dissipation",
+    "tab": "Dissipation et icônes",
+    "master": null,
+    "keys": [
+     "showDispel",
+     "dispelIcon",
+     "soundDispel"
+    ]
+   },
+   {
+    "title": "Icônes des affaiblissements",
+    "tab": null,
+    "master": "showDebuffs",
+    "keys": [
+     "debuffMode",
+     "dispelCount",
+     "debuffCount",
+     "debuffCountdown",
+     "auraTooltips",
+     "auraTooltipsWhich"
+    ]
+   },
+   {
+    "title": "Importants",
+    "tab": "Importants et auras des boss",
+    "master": null,
+    "keys": [
+     "bossDebuffs",
+     "importantGlow",
+     "showControls",
+     "importantSound"
+    ]
+   },
+   {
+    "title": "Auras privées des boss",
+    "tab": null,
+    "master": "privateAuras",
+    "keys": [
+     "privateAuraPoint",
+     "privateAuraSize"
+    ]
+   }
+  ],
+  "fonctions": [
+   "Toujours montrés",
+   "À ignorer",
+   "À mettre en avant"
+  ]
+ },
+ {
+  "name": "Disposition",
+  "sections": [
+   {
+    "title": "Cadres affichés",
+    "tab": "Cadres affichés",
+    "master": null,
+    "keys": [
+     "visibility",
+     "showSolo",
+     "showTanks",
+     "showTarget",
+     "showTargetTarget",
+     "showFocus",
+     "showPinned",
+     "pets",
+     "petSize"
+    ]
+   },
+   {
+    "title": "Rangement",
+    "tab": "Rangement et position",
+    "master": null,
+    "keys": [
+     "layout",
+     "keepGroupPlace",
+     "sortOrder",
+     "horizontal",
+     "groupPanel",
+     "showGroupLabels",
+     "roleOrder",
+     "gridSize"
+    ]
+   },
+   {
+    "title": "Position",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "lockMode"
+    ]
+   }
+  ],
+  "fonctions": [
+   "Joueurs épinglés",
+   "Épingler ma cible",
+   "Remettre les cadres au centre"
+  ]
+ },
+ {
+  "name": "Apparence",
+  "sections": [
+   {
+    "title": "Forme des cases",
+    "tab": "Forme et taille",
+    "master": null,
+    "keys": [
+     "corners"
+    ]
+   },
+   {
+    "title": "Taille des cases",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "width",
+     "height",
+     "scale",
+     "spacing",
+     "autoShrink"
+    ]
+   },
+   {
+    "title": "Couleurs",
+    "tab": "Couleurs et transparence",
+    "master": null,
+    "keys": [
+     "highContrast",
+     "smooth",
+     "theme",
+     "color",
+     "classIntensity",
+     "texture"
+    ]
+   },
+   {
+    "title": "Transparence",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "frameAlpha",
+     "rangeAlpha",
+     "brightness"
+    ]
+   },
+   {
+    "title": "Texte",
+    "tab": "Texte et mana",
+    "master": null,
+    "keys": [
+     "showName",
+     "text",
+     "fontSize"
+    ]
+   },
+   {
+    "title": "Barre de mana",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "manaBars",
+     "powerHeight",
+     "manaColor",
+     "manaPercent"
+    ]
+   }
+  ],
+  "fonctions": [
+   "Placer les éléments",
+   "Discret",
+   "Semi-transparent",
+   "Bien visible",
+   "Revenir",
+   "Voir en vrai"
+  ]
+ },
+ {
+  "name": "Joueurs",
+  "sections": [
+   {
+    "title": "Sur la case",
+    "tab": "Sur la case",
+    "master": null,
+    "keys": [
+     "showRole",
+     "showDpsRole",
+     "talentRole",
+     "showClassIcon",
+     "showMarker",
+     "showLeader",
+     "showDefensives"
+    ]
+   },
+   {
+    "title": "Icône au centre",
+    "tab": null,
+    "master": "showCenter",
+    "keys": [
+     "showSummonPhase",
+     "centerTimers",
+     "resSync"
+    ]
+   },
+   {
+    "title": "Menace",
+    "tab": "Menace, mana et survol",
+    "master": null,
+    "keys": [
+     "threatShow",
+     "threatGlow"
+    ]
+   },
+   {
+    "title": "Mana des soigneurs",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "lowManaHealers",
+     "drinkHealers"
+    ]
+   },
+   {
+    "title": "Au survol d'une case",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "showTooltip",
+     "clickTooltip",
+     "pingCells"
+    ]
+   }
+  ],
+  "fonctions": []
+ },
+ {
+  "name": "Buffs et répartition",
+  "sections": [
+   {
+    "title": "Mes buffs sur les cases",
+    "tab": "Mes buffs",
+    "master": "missingBuffs",
+    "keys": [
+     "uniqueLive",
+     "combatBuffs",
+     "pvpBuffs"
+    ]
+   },
+   {
+    "title": "Buffs à poser",
+    "tab": null,
+    "master": "buffPanel",
+    "keys": [
+     "buffPlace",
+     "buffGroupAt",
+     "buffRenew",
+     "combatKey"
+    ]
+   },
+   {
+    "title": "Mes joueurs",
+    "tab": "Répartition",
+    "master": null,
+    "keys": [
+     "assignMark",
+     "assignFade",
+     "assignAccept"
+    ]
+   },
+   {
+    "title": "Répartition des buffs",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "blessingSync"
+    ]
+   }
+  ],
+  "fonctions": [
+   "Comme mes soins",
+   "Mes joueurs choisis",
+   "Répartir les soigneurs",
+   "Répartir les buffs",
+   "Sur :",
+   "Un joueur",
+   "Ma cible"
+  ]
+ },
+ {
+  "name": "Alertes",
+  "sections": [
+   {
+    "title": "Annonces dans le chat",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "alertChannel"
+    ]
+   },
+   {
+    "title": "Ma mana, faible puis remontée",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "manaThreshold",
+     "manaAlert",
+     "soundMana",
+     "regenAlert",
+     "regenThreshold"
+    ]
+   },
+   {
+    "title": "Résurrection",
+    "tab": null,
+    "master": "resAlert",
+    "keys": []
+   },
+   {
+    "title": "Signaux de ma mana",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "fiveSecondRule",
+     "manaEdge"
+    ]
+   }
+  ],
+  "fonctions": [
+   "{mana}",
+   "{nom}",
+   "Tester"
+  ]
+ },
+ {
+  "name": "Profils et partage",
+  "sections": [
+   {
+    "title": "Mes profils",
+    "tab": "Mes profils",
+    "master": null,
+    "keys": []
+   },
+   {
+    "title": "Profils automatiques",
+    "tab": null,
+    "master": "autoProfile",
+    "keys": []
+   },
+   {
+    "title": "Profils prêts à l'emploi",
+    "tab": null,
+    "master": null,
+    "keys": []
+   },
+   {
+    "title": "Entre joueurs",
+    "tab": "Partager",
+    "master": "syncEnabled",
+    "keys": [
+     "versionNotice",
+     "acceptConfigs"
+    ]
+   },
+   {
+    "title": "Donner et recevoir une configuration",
+    "tab": null,
+    "master": null,
+    "keys": []
+   },
+   {
+    "title": "Remise à zéro",
+    "tab": null,
+    "master": null,
+    "keys": []
+   }
+  ],
+  "fonctions": [
+   "Charger",
+   "Supprimer",
+   "Copier",
+   "Enregistrer sous",
+   "Envoyer",
+   "Importer",
+   "Annuler l'import",
+   "Tout réinitialiser",
+   "Reprendre les clics proposés",
+   "Champ de bataille"
+  ]
+ },
+ {
+  "name": "Général et aide",
+  "sections": [
+   {
+    "title": "Langue et mini-carte",
+    "tab": "Réglages",
+    "master": null,
+    "keys": [
+     "language",
+     "minimapButton"
+    ]
+   },
+   {
+    "title": "Fenêtres de Lyorune",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "magicEffects",
+     "reduceMotion",
+     "showRunes",
+     "logoAnimation"
+    ]
+   },
+   {
+    "title": "Performances",
+    "tab": null,
+    "master": "perfMode",
+    "keys": []
+   },
+   {
+    "title": "Aide",
+    "tab": "Aide",
+    "master": null,
+    "keys": [
+     "showNews",
+     "errorNotice"
+    ]
+   },
+   {
+    "title": "Lire une case",
+    "tab": null,
+    "master": null,
+    "keys": []
+   },
+   {
+    "title": "Commandes",
+    "tab": null,
+    "master": null,
+    "keys": []
+   }
+  ],
+  "fonctions": [
+   "Signaler un bug",
+   "Journal d'erreurs",
+   "Mesurer les performances",
+   "Lire une case",
+   "/lyorune"
+  ]
+ },
+ {
+  "name": "Les amis de Lyorune",
+  "sections": [
+   {
+    "title": "Lyorune en chiffres",
+    "tab": "Chiffres et canal",
+    "master": null,
+    "keys": []
+   },
+   {
+    "title": "Canal des soigneurs",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "channelFR",
+     "channelEN"
+    ]
+   },
+   {
+    "title": "Votre carnet",
+    "tab": "Carnet et merci",
+    "master": "notebook",
+    "keys": [
+     "tallyExit"
+    ]
+   },
+   {
+    "title": "Un mot de BellaDroode",
+    "tab": null,
+    "master": null,
+    "keys": []
+   },
+   {
+    "title": "Merci",
+    "tab": null,
+    "master": null,
+    "keys": []
+   }
+  ],
+  "fonctions": [
+   "Lyorune en chiffres",
+   "Canal",
+   "Remettre mon carnet à zéro",
+   "BellaDroode",
+   "Merci"
+  ]
+ }
+]

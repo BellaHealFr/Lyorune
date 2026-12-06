@@ -1,5 +1,5 @@
 -- Lyorune (c) 2026 BellaDroode. Tous droits réservés, voir LICENSE.
--- Lyorune - Cooldowns.lua : « Mes recharges » (réglage « cooldownPanel », éteint au départ).
+-- Lyorune - Cooldowns.lua : « Mes recharges » (réglage « cooldownPanel », allumé au départ).
 -- Une rangée d'icônes collée sous les cadres du groupe, sous le bandeau des buffs manquants quand il est là :
 -- les sorts de mes raccourcis (clics, touches au survol, variantes) dont la recharge dépasse la recharge globale,
 -- puis mes gros sorts de Data.lua (Z.cooldownSpells), s'ils sont connus. Rien d'écrit par classe ailleurs.

@@ -2789,14 +2789,14 @@ local function Chapters()
 			} },
 		} },
 		{ name = "Sorts et raccourcis", family = "Soigner", rune = 1, old = { "Clics" }, intro = "Un clic sur une case, un sort lancé.", sections = {
-			{ "Mes clics", {
+			{ "Mes raccourcis", tab = "Mes raccourcis", {
 				{ "note", "Un clic ou une touche par ligne, autant que vous voulez, avec Alt, Ctrl, Maj ou leurs combinaisons. Le sort part sur la case survolée.", 30 },
 				{ "custom", SpecLine },
 				{ "custom", ClickList },
 				{ "note", "Au départ, Alt + clic gauche cible le joueur et Alt + clic droit ouvre son menu. « Cibler » et « Menu du joueur » se posent sur toute ligne : en haut de la fenêtre des sorts. Glissez un sort du grimoire sur une ligne pour le poser. Le « + » d'une ligne ajoute une variante : sur un ennemi, en JcJ, sur un tank, hors combat.", 58 },
 				{ "button", "Mes macros...", function() Z:OpenMacros() end, "Votre bibliothèque de macros : écrire, vérifier, importer de /macro, puis glisser sur un clic ou dans une barre de sorts." },
 			} },
-			{ "Comportement", {
+			{ "Lancement du sort", tab = "Lancement et rangs", {
 				{ "check", "castOnDown", "Lancer le sort dès l'appui (plus rapide)" },
 				{ "check", "autoRes", "Le même clic relève un joueur mort", "Si la cible est morte, votre sort de soin est remplacé par votre résurrection." },
 				{ "check", "enemyGuard", "Aucun soin sur un ennemi", "Sur une case qui montre un ennemi (Cible, Focalisation, allié sous Contrôle mental), un raccourci sans variante « Sur un ennemi » ne fait rien : votre soin ne part jamais vers lui. Cibler, Menu du joueur et Arrêter l'incantation marchent partout.", desc = "Un raccourci sans variante ennemie n'y fait rien." },
@@ -2808,7 +2808,7 @@ local function Chapters()
 				{ "check", "rankAdapt", "Rang adapté au niveau du joueur soigné", "Un rang choisi trop fort pour un joueur de bas niveau est remplacé, sur sa case, par le meilleur de vos rangs qu'il peut recevoir (jamais plus fort que celui choisi). Calculé hors combat ; en combat, la case garde son rang. Le rang le plus haut est déjà adapté par le jeu.", fine = true, dep = { "rankChoice", true } },
 				{ "check", "trinketButtons", "Bijoux avec les sorts", "Deux boutons au bout de chaque ligne : votre bijou du haut ou du bas, utilisé juste avant le sort, sur un joueur vivant. Une ligne qui a déjà un bijou garde ses boutons.", fine = true },
 			} },
-			{ "Suivi de mes clics", {
+			{ "Suivi de mes raccourcis", tab = "Suivi et macros", {
 				{ "check", "clickStats", "Compter mes clics", "À côté de chaque ligne de ce chapitre : combien de fois vous l'avez utilisée, par personnage et par spécialisation. Une ligne jamais utilisée est grisée. Chaque clic compte, même si le sort échoue. Changer le sort d'une ligne remet son compte à zéro.", desc = "Combien de fois chaque ligne a servi." },
 				{ "button", "Remettre mes comptes à zéro", function()
 					Z:ResetClickStats()
@@ -2817,7 +2817,7 @@ local function Chapters()
 				{ "check", "newSpellAlert", "Signaler un nouveau sort sans clic", "Quand vous apprenez un sort utilisable sur un allié qui n'a encore ni clic ni touche : un message, et le sort en haut de ce chapitre avec le bouton « Attribuer ».", fine = true },
 				{ "check", "clickConflictAlert", "Signaler un clic pris aussi par le jeu", "Si le « clic pour lancer » du jeu utilise la même combinaison qu'un clic de Lyorune : un message, et la ligne en orange dans ce chapitre. Lyorune ne modifie jamais les raccourcis du jeu.", fine = true },
 			} },
-			{ "Macros pour vos barres de sorts", {
+			{ "Macros pour les barres", {
 				{ "check", "actionBarMacros", "Créer une macro par sort de mes clics", "Lyorune crée et tient à jour de vraies macros du jeu (leur nom commence par « Lyo: »), rangées dans /macro, onglet de votre personnage. Il ne touche à aucune autre macro." },
 				{ "note", "Cliquez sur une icône, puis déposez-la dans une barre de sorts. La macro vise le joueur sous la souris, sinon votre cible, sinon vous.", 30, dep = { "actionBarMacros", true } },
 				{ "custom", BarIcons, dep = { "actionBarMacros", true } },
@@ -2829,7 +2829,7 @@ local function Chapters()
 			} },
 		} },
 		{ name = "Mes soins", family = "Soigner", rune = 23, old = { "Soins" }, intro = "Ce que vous voyez de vos soins posés sur les joueurs.", sections = {
-			{ "Mes soins sur la durée", {
+			{ "Soins sur la durée", tab = "Soins sur la durée", {
 				{ "check", "showHots", "Mes soins sur la durée" },
 				{ "seg", "hotStyle", "Affichage des soins sur la durée", dep = { "showHots", true } },
 				{ "step", "hotCount", "Nombre de soins affichés", dep = { "showHots", true } },
@@ -2842,22 +2842,20 @@ local function Chapters()
 				{ "check", "otherHots", "Soins des autres soigneurs", "Rénovation, Récupération, Rétablissement, Croissance sauvage, Remous et Prière de guérison posés par un autre soigneur, même en combat : leur icône bordée de gris prend les dernières places de la rangée de vos soins, après les vôtres.", desc = "Leurs soins sur la durée, bordés de gris, après les vôtres.", dep = { "showHots", true } },
 				{ "step", "otherHotCount", "Places pour leurs soins", fine = true, dep = { "otherHots", true } },
 			} },
-			{ "Coins de la case", {
+			{ "Coins de la case", tab = "Coins et incantation", {
 				{ "note", "Un de vos sorts par coin : un carré de couleur qui se vide avec le temps. Le sort quitte alors la rangée d'icônes. Chaque classe garde ses propres coins ; la liste propose les sorts de votre classe et ceux de « Mes sorts à suivre », plus bas.", 46 },
 				CornerPicker("TOPLEFT", "En haut à gauche"),
 				CornerPicker("TOPRIGHT", "En haut à droite"),
 				CornerPicker("BOTTOMLEFT", "En bas à gauche"),
 				CornerPicker("BOTTOMRIGHT", "En bas à droite"),
-				{ "note", "En combat, le jeu cache le nom des auras : Lyorune reconnaît vos soins à leur numéro, ou au sort que vous venez de lancer. Un soin qu'il ne peut pas reconnaître reste dans la rangée d'icônes, jamais dans un mauvais coin.", 46, fine = true },
-			} },
-			{ "Sorts suivis", {
 				ListBox("extraTracked", "Mes sorts à suivre", "Vos sorts affichés avec vos soins sur la durée, et proposés pour les coins. Tous leurs rangs sont suivis."),
+				{ "note", "En combat, le jeu cache le nom des auras : Lyorune reconnaît vos soins à leur numéro, ou au sort que vous venez de lancer. Un soin qu'il ne peut pas reconnaître reste dans la rangée d'icônes, jamais dans un mauvais coin.", 46, fine = true },
 			} },
 			{ "Incantation", {
 				{ "cycle", "castIndicator", "Recharge globale et incantation", nil, "Une fine barre sous les cadres, ou un anneau autour du curseur, qui suit le temps de recharge global (blanc) et votre incantation en cours (couleur d'accent) : vous savez quand le prochain soin peut partir, même en combat." },
 				{ "check", "channelMark", "Trait de canalisation", "Quand vous canalisez un soin sur un joueur (Pénitence), un trait à la couleur d'accent se vide en haut de sa case au rythme de la canalisation : vous voyez qui reçoit le soin et quand il finit, même en combat. Jamais pour un soin sans cible (Tranquillité).", desc = "Pénitence : un trait se vide sur la case soignée." },
 			} },
-			{ "Recharges et totems", {
+			{ "Recharges et totems", tab = "Recharges et totems", {
 				{ "check", "cooldownPanel", "Mes recharges", "Une rangée d'icônes sous les cadres (sous les buffs manquants s'ils sont là) : vos sorts de raccourcis dont la recharge dépasse la recharge globale, et vos gros sorts (Pénitence, Innervation, Imposition des mains, Rapidité de la nature...). Le jeu y dessine le balayage et les secondes, même en combat ; l'icône est grisée tant que le sort recharge, nette quand il est prêt. Survolez une icône : son raccourci.", desc = "Vos sorts à recharge sous les cadres, même en combat." },
 				{ "seg", "cooldownShow", "Icônes montrées", nil, "Tous mes sorts : vous voyez aussi ce qui est prêt. En recharge seulement : la rangée n'apparaît que quand un sort recharge.", dep = { "cooldownPanel", true } },
 				{ "check", "totemPanel", "Mes totems (chaman)", "Une rangée sous vos recharges : un emplacement par élément (Feu, Terre, Eau, Air), avec l'image du totem posé et le temps qui tourne, même en combat. Un emplacement vide reste pâle ; rien de posé, la rangée disparaît. Sans effet pour une autre classe.", desc = "Vos totems posés et leur temps, sous les cadres." },
@@ -2867,7 +2865,7 @@ local function Chapters()
 			} },
 		} },
 		{ name = "Vie et portée", family = "Soigner", rune = 16, old = { "Indicateurs" }, intro = "Ce que la barre de vie vous dit, et qui est à portée.", sections = {
-			{ "Soins en route", {
+			{ "Soins en route", tab = "Soins en route et boucliers", {
 				{ "check", "showIncoming", "Soins en route", desc = "La part de vie que les soins en cours vont rendre." },
 				{ "seg", "incomingSplit", "Soins en route de qui", nil, "Séparés : votre soin au bout de la vie, puis celui des autres soigneurs, plus pâle. Les miens : seulement les vôtres. Tous ensemble : une seule couleur.", dep = { "showIncoming", true } },
 				{ "check", "overhealWarn", "Alerte de gaspillage", "Votre soin en route devient ambre quand les soins en route dépassent la vie qui manque, cuivre quand ils la dépassent de plus d'un quart de la vie. La part qui sera perdue se voit aussi en rayures de la même teinte, sur un voile sombre, au bout de la vie et de la mana, même à pleine vie ; vos soins sur la durée y comptent aussi, s'ils sont affichés. Calculé par le jeu, marche en combat.", desc = "Votre soin en route change de teinte s'il va être perdu.", dep = { "showIncoming", true } },
@@ -2883,7 +2881,7 @@ local function Chapters()
 				{ "check", "absorbText", "Chiffre du bouclier", "Ce qui reste à absorber, tous boucliers comptés (le vôtre, celui d'un autre prêtre ou d'un paladin, Barrière de glace...), en petit à la couleur du bouclier : « +1,2k ». Écrit par le jeu, il marche en combat. Il s'efface quand le dernier bouclier est cassé ou fini. Il suit le texte de vie dans l'éditeur de placement.", desc = "Ce qui reste à absorber, même en combat.", dep = { "showAbsorb", true } },
 				{ "check", "showHealAbsorb", "Absorption de soins", "Bande rouge sombre au bout de la vie : la part qu'un affaiblissement « mange » avant que vos soins comptent. Calculée par le jeu, visible en combat.", desc = "Bande rouge sombre : la part qu'un affaiblissement mange avant vos soins.", fine = true },
 			} },
-			{ "Vie basse et bonne santé", {
+			{ "Vie basse et bonne santé", tab = "Vie basse et portée", {
 				{ "check", "lowHealth", "Liseré rouge quand la vie est basse", "En combat, sous le seuil, un liseré rouge fixe entoure la case, sans clignoter. Hors combat, rien : la vie remonte toute seule. Le jeu le calcule lui-même, et Lyorune le revoit deux fois par seconde : il ne reste jamais affiché à tort. Le mode test le montre même hors combat, pour le voir." },
 				{ "step", "lowHealthAt", "Seuil de vie basse (%)", fine = true, dep = { "lowHealth", true } },
 				{ "check", "healthyFade", "Estomper les joueurs en bonne santé", "Au-dessus du seuil, la vie, la mana et le nom d'un joueur s'estompent : ceux qui ont besoin de soins ressortent. Ses icônes, la dissipation et la menace restent nettes. La case survolée reste nette. Le jeu le calcule lui-même : ça marche en combat.", desc = "Ceux qui ont besoin de soins ressortent." },
@@ -2895,12 +2893,12 @@ local function Chapters()
 			} },
 		} },
 		{ name = "Affaiblissements", family = "Soigner", rune = 3, old = { "Listes" }, intro = "Les affaiblissements à voir, à dissiper ou à surveiller.", sections = {
-			{ "Dissipation", {
+			{ "Dissipation", tab = "Dissipation et icônes", {
 				{ "check", "showDispel", "Cadre coloré quand je peux dissiper", "Bleu magie, violet malédiction, vert poison, brun maladie, autour de la case. Le liseré de chaque icône d'affaiblissement prend aussi la couleur de son type : deux types différents se voient ensemble.", desc = "Bleu magie, violet malédiction, vert poison, brun maladie." },
 				{ "check", "dispelIcon", "Icône du type à dissiper", "Goutte de magie, crâne de malédiction, fiole de poison... : l'image du type de l'affaiblissement que vous pouvez dissiper, posée par le jeu sur la case, même en combat. Utile si les couleurs se distinguent mal. Sa place et sa taille se règlent dans le placement des éléments.", desc = "L'image du type, en plus de la couleur." },
 				{ "check", "soundDispel", "Son quand je peux dissiper un affaiblissement" },
 			} },
-			{ "Icônes", {
+			{ "Icônes des affaiblissements", {
 				{ "check", "showDebuffs", "Icônes des affaiblissements" },
 				{ "check", "debuffCountdown", "Secondes restantes", "Sur les icônes d'affaiblissements, celle du contrôle subi et la grande icône des affaiblissements importants : les secondes restantes, écrites par le jeu, même en combat. Vous voyez s'il faut dissiper ou attendre la fin.", desc = "Dissiper tout de suite, ou attendre la fin ?" },
 				{ "seg", "auraTooltips", "Infos des icônes", nil, "Passez la souris sur une icône d'une case : la petite infobulle du jeu dit ce que fait l'aura et son temps restant, même en combat. Le clic et vos touches au survol partent toujours sur la case : le clic-soin reste intact. Toujours : en combat aussi. Hors combat : jamais pendant un combat. Non : les icônes restent muettes. La grande icône des affaiblissements importants (boss, votre liste) l'a sur sa seule image. Essayez sur la case témoin.", desc = "Survolez une icône : ce que fait l'aura." },
@@ -2911,7 +2909,7 @@ local function Chapters()
 				ShownList("Toujours montrés", "Montrés dans les trois modes (en « Tous », parmi les autres si « Nombre d'affaiblissements » vaut moins de 3), même s'ils ne se dissipent pas, en combat aussi, sans son ni contour. Au départ : Âme affaiblie et Longanimité, pour savoir qu'un bouclier ou une bulle ne peut pas être relancé. Le bouton ouvre la liste : cochez ceux à montrer, elle propose aussi ceux déjà vus sur votre groupe. Tapez un nom ou un numéro pour filtrer la liste ; Entrée, ou Maj-clic sur un sort, pour en ajouter un."),
 				ListBox("ignoredNames", "À ignorer", "Affaiblissements à ne jamais afficher, sauf s'ils sont dans « À mettre en avant » ou cochés dans « Toujours montrés ». Un nom, un numéro, ou Maj-clic sur un sort. Un nom en gris ne peut pas être écarté : survolez-le.", nil, nil, IgnoredStatus),
 			} },
-			{ "Importants", {
+			{ "Importants", tab = "Importants et auras des boss", {
 				{ "check", "bossDebuffs", "Affaiblissement important en grand", "Ceux des boss, et ceux de votre liste « À mettre en avant », plus bas." },
 				{ "check", "importantGlow", "Contour lumineux si important", "La case s'entoure d'un contour doré qui pulse. Marche en combat pour les affaiblissements de boss : le jeu décide lui-même." },
 				{ "check", "showControls", "Joueur sous contrôle", "Étourdi, apeuré, métamorphosé, endormi... : l'icône du contrôle au centre de la case, avec un liseré rouge. Le jeu le reconnaît lui-même, même en combat.", desc = "Étourdi, apeuré, métamorphosé : son icône au centre de la case." },
@@ -2925,7 +2923,7 @@ local function Chapters()
 			} },
 		} },
 		{ name = "Disposition", family = "Voir", rune = 5, old = { "Cadres" }, intro = "Où et comment les cases sont rangées à l'écran.", sections = {
-			{ "Cadres affichés", {
+			{ "Cadres affichés", tab = "Cadres affichés", {
 				{ "seg", "visibility", "Afficher les cadres", nil, "En permanence (pratique pour se soigner en quête, en combat comme hors combat), ou seulement pendant les combats : les cadres apparaissent alors tout seuls au début du combat." },
 				{ "check", "showSolo", "Mon cadre quand je suis seul" },
 				{ "check", "showTanks", "Cadre séparé pour les tanks", desc = "Un second cadre, déplaçable, qui ne montre que les tanks." },
@@ -2938,7 +2936,7 @@ local function Chapters()
 				ListBox("pinned", "Joueurs épinglés", "Montrés dans le cadre « Épinglés ». Tapez un nom puis Entrée.", Z.CleanPinName, { fine = true, dep = { "showPinned", true } }),
 				{ "button", "Épingler ma cible", PinTarget, "Aussi : survolez une case et tapez /lyorune epingler (une macro sur une touche, par exemple).", fine = true },
 			} },
-			{ "Rangement", {
+			{ "Rangement", tab = "Rangement et position", {
 				{ "seg", "layout", "Rangement des joueurs", nil, "Par groupe : un bloc par groupe de raid. Par rôle : un bloc par rôle. Grille : tout le raid d'un seul tenant, sans trou entre les groupes." },
 				{ "cycle", "sortOrder", "Ordre dans chaque bloc", nil, "Le jeu tient l'ordre à jour tout seul, même en combat. En rangement par rôle, « par classe » range par nom." },
 				{ "cycle", "roleOrder", "Ordre des rôles", desc = "Utilisé quand le rangement est « Par rôle ».", fine = true, dep = { "layout", "ROLE" } },
@@ -2946,14 +2944,19 @@ local function Chapters()
 				{ "step", "gridSize", "Cases par colonne en grille", fine = true, dep = { "layout", "GRID" } },
 				{ "seg", "horizontal", "Sens des groupes", fine = true },
 				{ "check", "groupPanel", "Fond et bordure par groupe", "Chaque groupe (ou chaque rôle) est posé sur un fond aux couleurs du thème.", fine = true },
+				{ "check", "showGroupLabels", "Numéro de groupe au-dessus des cases", "« Groupe 1 » à « Groupe 8 » en raid, ou le rôle en rangement par rôle. Décoché, l'étiquette ne revient que pour déplacer les cadres." },
 			} },
 			{ "Position", {
 				{ "cycle", "lockMode", "Déplacement des cadres", nil, "Libre : glisser une étiquette « Groupe ». Verrouillé : rien ne bouge. Avec Alt, Ctrl ou Maj : maintenir la touche puis glisser. Jamais en combat.", desc = "Jamais en combat." },
-				{ "check", "showGroupLabels", "Numéro de groupe au-dessus des cases", "« Groupe 1 » à « Groupe 8 » en raid, ou le rôle en rangement par rôle. Décoché, l'étiquette ne revient que pour déplacer les cadres." },
 				{ "button", "Remettre les cadres au centre", function() SlashCmdList.LYORUNE("reset") end },
 			} },
 		} },
 		{ name = "Apparence", family = "Voir", rune = 14, intro = "Taille, forme, couleurs et texte des cases.", sections = {
+			{ "Forme des cases", tab = "Forme et taille", {
+				{ "custom", ShapePicker },
+				{ "seg", "corners", "Angles des cases", nil, "Droits ou arrondis, pour toutes les formes et tous les thèmes." },
+				{ "button", "Placer les éléments de la case...", function() Z:OpenPlacement() end, PLACE_HINT },
+			} },
 			{ "Taille des cases", {
 				{ "step", "width", "Largeur" },
 				{ "step", "height", "Hauteur" },
@@ -2961,12 +2964,7 @@ local function Chapters()
 				{ "step", "spacing", "Espacement", fine = true },
 				{ "check", "autoShrink", "Réduire les cases en grand raid", desc = "Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 25 de 15 %, jamais sous les tailles minimales. Barre et Bandeau en largeur seulement, le Carré ne change pas.", fine = true },
 			} },
-			{ "Forme des cases", {
-				{ "custom", ShapePicker },
-				{ "seg", "corners", "Angles des cases", nil, "Droits ou arrondis, pour toutes les formes et tous les thèmes." },
-				{ "button", "Placer les éléments de la case...", function() Z:OpenPlacement() end, PLACE_HINT },
-			} },
-			{ "Couleurs", {
+			{ "Couleurs", tab = "Couleurs et transparence", {
 				-- Le contraste élevé remplace le thème et la texture : grisés tant qu'il est allumé (retour d'essai)
 				{ "cycle", "theme", "Thème", ThemeChoices(), desc = "Sans effet quand « Contraste élevé » est allumé : il le remplace.", dep = { "highContrast", false } },
 				{ "check", "highContrast", "Contraste élevé", "Cases sur fond noir, bordure blanche, texte plus gros : pour une lecture facile. Les fenêtres de Lyorune passent aussi en contraste élevé (gris très foncé, texte clair).", desc = "Fond noir, bordure blanche, texte plus gros." },
@@ -2982,7 +2980,7 @@ local function Chapters()
 				{ "note", "Un rendu en un clic, à ajuster ensuite avec les trois réglages ci-dessus.", 22, fine = true },
 				{ "buttons", { OpacityButton("Discret", 55, 25), OpacityButton("Semi-transparent", 80, 35), OpacityButton("Bien visible", 100, 45) }, fine = true },
 			} },
-			{ "Texte", {
+			{ "Texte", tab = "Texte et mana", {
 				{ "check", "showName", "Nom du joueur" },
 				{ "seg", "text", "Texte de vie" },
 				{ "step", "fontSize", "Taille du texte" },
@@ -2995,7 +2993,7 @@ local function Chapters()
 			} },
 		} },
 		{ name = "Joueurs", family = "Voir", rune = 18, intro = "Qui est qui dans le groupe, et ce qui lui arrive.", sections = {
-			{ "Sur la case", {
+			{ "Sur la case", tab = "Sur la case", {
 				{ "check", "showRole", "Icône de rôle (tank, soigneur)" },
 				{ "check", "showDpsRole", "Icône des DPS aussi", "L'épée des DPS sur leur case, à la place de l'icône de rôle. Éteinte : seuls les tanks et les soigneurs ont une icône, les cases restent plus lisibles.", desc = "L'épée des DPS, à côté des tanks et des soigneurs.", dep = { "showRole", true } },
 				{ "check", "talentRole", "Rôle du druide d'après ses talents", "Sur WoW Forever, le jeu change le rôle d'un druide selon sa forme (ours : tank, félin : DPS) et ne le remet pas en forme normale. Cochée : un druide Restauration reste soigneur, un druide Équilibre reste DPS, quelle que soit sa forme (un druide Farouche garde le rôle du jeu). Le vôtre est lu dans vos talents ; celui des autres druides arrive par la synchronisation, s'ils ont Lyorune. Sert à l'icône, à la mana des soigneurs, aux buffs et à la répartition. Le rangement « par rôle » reste celui du jeu. /lyorune role dit ce que Lyorune sait.", desc = "Un druide Restauration reste soigneur, même en félin ou en ours.", fine = true },
@@ -3010,7 +3008,7 @@ local function Chapters()
 				{ "check", "centerTimers", "Temps restant et coche à l'arrivée", "Icône au centre de la case : le temps qu'il reste pour accepter une résurrection reçue (la vôtre, ou celle d'un soigneur synchronisé) ou une invocation proposée, avec le cadran du jeu qui se vide. Un joueur qui se relève a une coche verte pendant 3 secondes.", fine = true, dep = { "showCenter", true } },
 				{ "check", "resSync", "Montrer qui relève qui", "Quand un soigneur commence une résurrection, son nom remplace « Mort » sur la case, chez tous ceux qui ont Lyorune. Pendant un combat de boss ou un match JcJ, le jeu bloque ces messages.", dep = { "syncEnabled", true } },
 			} },
-			{ "Menace", {
+			{ "Menace", tab = "Menace, mana et survol", {
 				{ "cycle", "threatShow", "Montrer la menace", nil, "Barre lumineuse : un trait en haut de la vie, jaune quand le joueur va prendre le monstre, orange quand il l'a mais va le perdre, rouge quand il l'a solidement. Bordure rouge : le tour de la case, seulement quand il a le monstre.", desc = "Barre lumineuse en haut de la vie, bordure rouge, ou les deux." },
 				{ "step", "threatGlow", "Intensité de la surbrillance (%)", "Halo doux de la même couleur autour du trait, pour le voir d'un coup d'œil. Fixe, sans clignotement. 0 : pas de halo.", fine = true, dep = { "threatShow", { "BAR", "BOTH" } } },
 			} },
@@ -3025,7 +3023,7 @@ local function Chapters()
 			} },
 		} },
 		{ name = "Buffs et répartition", family = "Groupe", rune = 8, intro = "Vos buffs sur les joueurs, et qui soigne ou buffe qui dans le groupe.", sections = {
-			{ "Buffs sur les cases", {
+			{ "Mes buffs sur les cases", tab = "Mes buffs", {
 				{ "check", "missingBuffs", "Mes buffs sur la case", "En bas à gauche de la case, seulement vos buffs à reposer sur ce joueur, gris à bord rouge : absent, perdu, ou bientôt fini. Un buff posé ne se montre pas, la case reste propre. Le même affichage hors combat, en combat et en champ de bataille.", desc = "Gris à bord rouge : à reposer. Un buff posé ne se montre pas." },
 				{ "check", "uniqueLive", "Buffs uniques en temps réel", "Bouclier de terre, Gardien de peur, Épines, Serment de lumière : sur le joueur qui le porte, votre buff unique se montre en couleur avec ses charges, dessiné par le jeu, même en combat. Dessous attend son repère gris à bord rouge : dès que le buff tombe (charges épuisées, dissipé, fini), le repère apparaît, sans délai. Il quitte alors la rangée de vos soins.", desc = "En couleur avec ses charges ; gris dès qu'il tombe, même en combat.", dep = { "missingBuffs", true } },
 				{ "check", "combatBuffs", "En combat", "En combat (et contre un boss), le jeu cache les buffs : Lyorune garde ce qu'il a lu avant le combat et vos sorts réussis. Un buff revient en gris quand il finit bientôt, ou à la mort du joueur. Un buff dissipé en combat se voit à la fin du combat. Éteint : rien sur les cases en combat.", desc = "Gris à bord rouge : à reposer, d'après ce que Lyorune retient.", dep = { "missingBuffs", true } },
@@ -3040,7 +3038,7 @@ local function Chapters()
 				{ "custom", BuffGroups },
 				{ "step", "buffRenew", "Proposer à nouveau sous (secondes)", "Un buff qui finit dans moins de secondes que ce nombre est proposé comme s'il manquait, en gris sur la case : pratique avant un boss. Jamais avant le dernier quart d'un buff court. 0 : seulement quand il manque.", desc = "Au départ : 75 secondes avant la fin. 0 : seulement quand le buff manque." },
 			} },
-			{ "Mes joueurs (répartition entre soigneurs)", {
+			{ "Mes joueurs", tab = "Répartition", {
 				{ "note", "Les joueurs dont vous vous occupez portent un trait doré au bord gauche de leur case. Utile même si vous êtes seul à avoir Lyorune.", 30 },
 				{ "check", "assignMark", "Repère sur mes joueurs", "Un trait doré au bord gauche de la case de chaque joueur dont vous vous occupez : vos groupes de raid et vos joueurs choisis. Rien ne s'affiche tant que vous n'avez rien choisi." },
 				{ "custom", AssignGroups },
@@ -3059,25 +3057,29 @@ local function Chapters()
 		{ name = "Alertes", family = "Groupe", rune = 4, intro = "Annonces dans le chat, et les signaux de votre mana.", sections = {
 			{ "Annonces dans le chat", {
 				{ "cycle", "alertChannel", "Canal des annonces" },
+				{ "note", "Dans les textes, {mana} est remplacé par votre pourcentage de mana et {nom} par le joueur relevé. Les annonces ne partent qu'en groupe. Règle du jeu : hors instance, un addon ne peut pas écrire en /dire tout seul ; l'annonce part alors dans le canal du groupe ou du raid.", 60 },
+			} },
+			{ "Ma mana, faible puis remontée", {
 				{ "check", "manaAlert", "Annoncer quand ma mana est faible" },
 				{ "step", "manaThreshold", "Seuil de mana faible (%)", dep = { "manaAlert", true } },
 				AlertText("manaText", function() Z:Announce(Z:ManaText(Z.db.manaThreshold), true) end, { "manaAlert", true }),
 				{ "check", "regenAlert", "Annoncer quand ma mana est remontée" },
 				{ "step", "regenThreshold", "Seuil de mana remontée (%)", dep = { "regenAlert", true } },
 				AlertText("regenText", function() Z:Announce(Z:RegenText(Z.db.regenThreshold), true) end, { "regenAlert", true }),
-				{ "check", "resAlert", "Annoncer quand je ressuscite un joueur" },
-				AlertText("resText", function() Z:Announce(Z:ResText(UnitName("player")), true) end, { "resAlert", true }),
-				{ "note", "Dans les textes, {mana} est remplacé par votre pourcentage de mana et {nom} par le joueur relevé. Les annonces ne partent qu'en groupe. Règle du jeu : hors instance, un addon ne peut pas écrire en /dire tout seul ; l'annonce part alors dans le canal du groupe ou du raid.", 60 },
-			} },
-			{ "Ma mana", {
-				{ "check", "fiveSecondRule", "Règle des 5 secondes sur ma case", "Après un sort qui coûte de la mana, le jeu coupe votre régénération pendant 5 secondes. Un trait fin sur votre case se vide pendant ce temps : quand il a disparu, votre mana remonte de nouveau.", desc = "Un trait qui se vide jusqu'au retour de la régénération." },
-				{ "cycle", "manaEdge", "Liseré de ma mana basse", nil, "Un liseré bleu doux au bord de l'écran, de plus en plus net à mesure que votre mana descend sous ce seuil. Le jeu le calcule lui-même : il marche en combat, même quand la mana est cachée.", desc = "Un liseré bleu doux au bord de l'écran." },
 				{ "check", "soundMana", "Son quand ma mana est faible" },
 				{ "custom", RulerNote },
 			} },
+			{ "Résurrection", {
+				{ "check", "resAlert", "Annoncer quand je ressuscite un joueur" },
+				AlertText("resText", function() Z:Announce(Z:ResText(UnitName("player")), true) end, { "resAlert", true }),
+			} },
+			{ "Signaux de ma mana", {
+				{ "check", "fiveSecondRule", "Règle des 5 secondes sur ma case", "Après un sort qui coûte de la mana, le jeu coupe votre régénération pendant 5 secondes. Un trait fin sur votre case se vide pendant ce temps : quand il a disparu, votre mana remonte de nouveau.", desc = "Un trait qui se vide jusqu'au retour de la régénération." },
+				{ "cycle", "manaEdge", "Liseré de ma mana basse", nil, "Un liseré bleu doux au bord de l'écran, de plus en plus net à mesure que votre mana descend sous ce seuil. Le jeu le calcule lui-même : il marche en combat, même quand la mana est cachée.", desc = "Un liseré bleu doux au bord de l'écran." },
+			} },
 		} },
 		{ name = "Profils et partage", family = "Partager", rune = 20, old = { "Profils" }, intro = "Vos profils, le partage avec vos amis et la synchronisation.", sections = {
-			{ "Mes profils", {
+			{ "Mes profils", tab = "Mes profils", {
 				{ "note", "Vos réglages d'apparence, enregistrés sous un nom. Clics, macros, listes et annonces n'en font pas partie : ils ne changent jamais avec le profil.", 30 },
 				{ "custom", ProfileBox },
 			} },
@@ -3089,24 +3091,22 @@ local function Chapters()
 				{ "note", "La taille des cases, dans votre forme ; le reste de vos réglages ne change pas.", 18 },
 				{ "custom", PresetButtons },
 			} },
-			{ "Donner ma configuration", {
-				{ "custom", ExportBox },
-			} },
-			{ "Recevoir une configuration", {
-				{ "custom", ImportBox },
-			} },
-			{ "Entre joueurs", {
+			{ "Entre joueurs", tab = "Partager", {
 				{ "check", "syncEnabled", "Synchronisation entre joueurs", "Messages invisibles entre joueurs qui ont Lyorune. Décochée : rien ne part, rien n'est lu. Pendant un combat de boss ou un match JcJ, le jeu les bloque : rien ne part." },
 				{ "check", "acceptConfigs", "Accepter qu'on me propose une configuration", "Seulement d'un membre du groupe, de la guilde ou d'un ami. Rien n'est appliqué sans votre accord : une fenêtre vous demande.", fine = true, dep = { "syncEnabled", true } },
 				{ "check", "versionNotice", "Me prévenir si une version plus récente existe", fine = true, dep = { "syncEnabled", true } },
 				{ "custom", SyncWho }, -- après « Synchronisation entre joueurs », qu'il suit
+			} },
+			{ "Donner et recevoir une configuration", {
+				{ "custom", ExportBox },
+				{ "custom", ImportBox },
 			} },
 			{ "Remise à zéro", {
 				{ "custom", ResetBox },
 			} },
 		} },
 		{ name = "Général et aide", family = "Partager", rune = 21, old = { "Aide", "Fenêtre et aide" }, intro = "La langue, les fenêtres de Lyorune, et de l'aide si besoin.", sections = {
-			{ "Langue et mini-carte", {
+			{ "Langue et mini-carte", tab = "Réglages", {
 				{ "cycle", "language", "Langue de Lyorune", desc = "Le changement s'applique après /reload." },
 				{ "check", "minimapButton", "Bouton sur la mini-carte", "Clic gauche : options. Clic droit : mode test. Faites-le glisser pour le déplacer." },
 			} },
@@ -3117,17 +3117,17 @@ local function Chapters()
 				{ "check", "reduceMotion", "Animations réduites", "Seulement des fondus courts : runes fixes, logo immobile, rien ne bouge en boucle. La lueur au survol reste." },
 				{ "check", "showRunes", "Inscription runique au bas de cette fenêtre", "Passez la souris sur les runes pour lire leur traduction." },
 			} },
-			{ "Aide", {
+			{ "Performances", {
+				{ "check", "perfMode", "Mode performance", "Pour les grands raids ou un ordinateur modeste : portée vérifiée une fois par seconde au lieu de deux, icônes des soins et des affaiblissements regroupées (un dixième de seconde de retard au plus). Rien ne disparaît. Peut être gardé dans un profil de raid." },
+				{ "button", "Mesurer les performances", function() Z:ShowMeasure() end, "Fait tourner Lyorune sur un faux groupe de 5, 25 et 40 joueurs, et compare sa mémoire et son temps aux autres addons de soin chargés. Hors combat. Aussi : /lyorune mesure.", fine = true },
+			} },
+			{ "Aide", tab = "Aide", {
 				{ "check", "showNews", "Montrer les nouveautés après une mise à jour" },
 				{ "buttons", {
 					{ "button", "Signaler un bug", function() Z:ShowBug() end, "Trois questions, et un rapport prêt à copier. Fonctionne aussi pour un défaut d'affichage." },
 					{ "button", "Journal d'erreurs", function() Z:ShowLog() end, "Le journal note chaque erreur avec son contexte. Copiez-le pour obtenir de l'aide." },
 				} },
 				{ "check", "errorNotice", "Me prévenir quand Lyorune rencontre une erreur", desc = "Un seul message discret par session, jamais de fenêtre.", fine = true },
-			} },
-			{ "Performances", {
-				{ "check", "perfMode", "Mode performance", "Pour les grands raids ou un ordinateur modeste : portée vérifiée une fois par seconde au lieu de deux, icônes des soins et des affaiblissements regroupées (un dixième de seconde de retard au plus). Rien ne disparaît. Peut être gardé dans un profil de raid." },
-				{ "button", "Mesurer les performances", function() Z:ShowMeasure() end, "Fait tourner Lyorune sur un faux groupe de 5, 25 et 40 joueurs, et compare sa mémoire et son temps aux autres addons de soin chargés. Hors combat. Aussi : /lyorune mesure.", fine = true },
 			} },
 			{ "Lire une case", {
 				{ "custom", Legend },
@@ -3137,7 +3137,7 @@ local function Chapters()
 			} },
 		} },
 		{ name = "Les amis de Lyorune", family = "Partager", rune = 7, intro = "Lyorune en chiffres, le canal des soigneurs, votre carnet et un grand merci.", sections = {
-			{ "Lyorune en chiffres", {
+			{ "Lyorune en chiffres", tab = "Chiffres et canal", {
 				{ "custom", FriendsNumbers },
 			} },
 			{ "Canal des soigneurs", {
@@ -3145,7 +3145,7 @@ local function Chapters()
 				{ "check", "channelEN", "Canal en anglais", "Rejoint le canal du jeu « LyoruneEN », pour échanger entre soigneurs en anglais : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/6 Hello). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneEN », pour parler soins et Lyorune en anglais." },
 				{ "custom", ChannelBox },
 			} },
-			{ "Votre carnet", {
+			{ "Votre carnet", tab = "Carnet et merci", {
 				{ "check", "notebook", "Tenir mon carnet", "Compte vos soins, vos résurrections et vos buffs réussis, pour chaque personnage, d'où qu'ils partent : cases, barres, macros, touches. Les dissipations ne comptent pas. Rien n'est envoyé : le carnet reste sur votre ordinateur.", desc = "Vos soins, résurrections et buffs réussis, par personnage." },
 				{ "check", "tallyExit", "Bilan en sortant d'un donjon", "En sortant d'un donjon ou d'un raid, une ligne dans la discussion donne son nom, sa durée et vos soins, résurrections et buffs dedans, puis ceux du jour (depuis votre connexion). Rien quand vous sortez mort, pour revenir après un wipe.", dep = { "notebook", true } },
 				{ "custom", NotebookBox },
@@ -3205,19 +3205,19 @@ local function PartHeight(part)
 	return widget:GetHeight() + (widget.desc and widget.desc:GetStringHeight() + 3 or 0)
 end
 
--- Range la page de haut en bas : seules les lignes de l'onglet ouvert (page.tab) sont montrées
+-- Range la page entière de haut en bas : chaque partie sous son titre, l'une sous l'autre. page.tabY : la hauteur
+-- où commence chaque onglet (le titre de sa première partie), où un clic sur l'onglet fait défiler.
+local SECTION_GAP = 14 -- au-dessus du titre d'une partie, sauf la première
 local function Layout(page)
 	local y = page.top
 	for _, part in ipairs(page.parts) do
-		local shown = part.tab == page.tab
-		part.widget:SetShown(shown)
-		if shown then
-			y = y - (part.before or 0)
-			part.widget:ClearAllPoints()
-			part.widget:SetPoint("TOPLEFT", page.content, "TOPLEFT", 0, y)
-			part.y = -y
-			y = y - PartHeight(part) - 8
-		end
+		part.widget:Show()
+		y = y - (part.before or 0)
+		part.widget:ClearAllPoints()
+		part.widget:SetPoint("TOPLEFT", page.content, "TOPLEFT", 0, y)
+		part.y = -y
+		if part.opens then page.tabY[part.tab] = -y end
+		y = y - PartHeight(part) - 8
 	end
 	page.used = -y -- hauteur occupée (contrôlée par les tests)
 	page.scroll:SetContentHeight(-y + 12)
@@ -3286,21 +3286,29 @@ AfterChange = function()
 	if window and window.UpdateProfile then window.UpdateProfile() end
 end
 
-local ShowTab -- ouvre un onglet de partie (plus bas)
+local ShowTab, FollowTab -- onglets d'un chapitre (plus bas)
 
--- Onglets des parties, sous la phrase du chapitre, sur une ou plusieurs rangées selon la longueur des noms.
--- Renvoie la hauteur prise.
+-- Onglets du chapitre, sous sa phrase, sur une ou plusieurs rangées selon la longueur des noms : une partie qui
+-- porte « tab = nom » ouvre un onglet, les suivantes le partagent. Un chapitre sans onglet tient sur un écran : pas de
+-- rangée d'onglets. Renvoie la hauteur prise.
+-- page.tabOf[s] : l'onglet qui mène à la partie s (1 pour une partie d'avant le premier onglet, ou sans onglet).
 local function PartTabs(page, chapter, y)
-	page.tabs = {}
+	page.tabs, page.tabOf = {}, {}
 	local x, rows = 0, 1
 	for s, section in ipairs(chapter.sections) do
-		local tab = UI.Tab(page.head, L[section[1]], function() ShowTab(page, s) end)
-		local width = tab:GetWidth()
-		if x > 0 and x + width > PAGE_W then x, rows = 0, rows + 1 end
-		tab:SetPoint("TOPLEFT", x, y - (rows - 1) * TAB_H)
-		x = x + width + 4
-		page.tabs[s] = tab
+		page.tabOf[s] = math.max(#page.tabs, 1)
+		if section.tab then
+			local t = #page.tabs + 1
+			local tab = UI.Tab(page.head, L[section.tab], function() ShowTab(page, t) end)
+			local width = tab:GetWidth()
+			if x > 0 and x + width > PAGE_W then x, rows = 0, rows + 1 end
+			tab:SetPoint("TOPLEFT", x, y - (rows - 1) * TAB_H)
+			x = x + width + 4
+			page.tabs[t] = tab
+			page.tabOf[s] = t
+		end
 	end
+	if #page.tabs == 0 then return 0 end
 	page.tabLine = UI.Paint(UI.Tex(page.head, "ARTWORK"), "line") -- un trait sous les onglets
 	page.tabLine:SetHeight(1)
 	page.tabLine:SetPoint("TOPLEFT", 0, y - rows * TAB_H + 1)
@@ -3352,15 +3360,23 @@ local function BuildChapter(index)
 	local height = 54 + PartTabs(page, chapter, -54) + 8
 	head:SetHeight(height)
 	scroll:SetPoint("TOPLEFT", SIDE + 28, -HEAD - 10 - height)
-	UI.SetTab(page.tabs[1], true)
+	page.tabY = {}
+	if page.tabs[1] then UI.SetTab(page.tabs[1], true) end
+	scroll.OnScrolled = function() FollowTab(page) end -- l'onglet s'allume en suivant la lecture
 
+	-- Page entière : chaque partie sous son titre, l'une sous l'autre (part.tab : l'onglet qui y mène)
 	for s, section in ipairs(chapter.sections) do
+		local tab = page.tabOf[s]
+		local title = Heading(content, section[1])
+		local head = { widget = title, tab = tab, section = s, title = true, opens = section.tab and true, before = s > 1 and SECTION_GAP or 0 }
+		title.part = head
+		page.parts[#page.parts + 1] = head
 		local fine = {}
 		for _, item in ipairs(section[2]) do
 			-- Un réglage qui échoue est noté au journal et ne cache pas les suivants
 			Z:Try("option " .. tostring(type(item[2]) == "string" and item[2] or item[1]), function()
 				local widget = BuildItem(content, item, ROW)
-				local part = { widget = widget, item = item, tab = s }
+				local part = { widget = widget, item = item, tab = tab, section = s }
 				widget.part = part
 				widget.Relayout = function() Layout(page) end -- Fit : la ligne a changé de hauteur
 				if item.fine then fine[#fine + 1] = part else page.parts[#page.parts + 1] = part end
@@ -3398,19 +3414,40 @@ local function Enter(scroll)
 	scroll.enter:Play()
 end
 
--- Ouvre une partie du chapitre (son onglet) : la page montre ses lignes, remises à jour, depuis le haut (un clic
--- sur l'onglet déjà ouvert remonte en haut). quiet : sans le fondu d'entrée (recherche, aller à un réglage).
-ShowTab = function(page, tab, quiet)
-	if not page.tabs[tab] then return end
-	page.scroll:ScrollTo(0)
-	if page.tab == tab then return end
-	-- Seuls deux onglets changent d'état (un changement de thème les restyle tous, UI.ApplySkin)
+-- Allume l'onglet t. Seuls deux onglets changent d'état (un changement de thème les restyle tous, UI.ApplySkin).
+local function LightTab(page, t)
+	if page.tab == t or not page.tabs[t] then return end
 	if page.tabs[page.tab] then UI.SetTab(page.tabs[page.tab], false) end
-	page.tab = tab
-	UI.SetTab(page.tabs[tab], true)
-	Layout(page)
-	RefreshPage(page)
-	if not quiet then Enter(page.scroll) end
+	page.tab = t
+	UI.SetTab(page.tabs[t], true)
+end
+
+-- Onglet qui suit la lecture : le dernier dont le titre est passé sous le haut de la page (à 60 pixels près) ; tout
+-- en bas de la page, le dernier onglet si son titre est en vue (sa partie peut être trop courte pour monter jusqu'en
+-- haut). Appelé seulement quand la page défile ; pas pendant le défilement d'un clic sur un onglet (page.pinned).
+FollowTab = function(page)
+	if not page.tabs[2] or page.pinned then return end
+	local scroll, at, last = page.scroll, 1, #page.tabs
+	local offset = scroll.offset
+	if offset > 0 and offset >= scroll:Range() - 2 and (page.tabY[last] or math.huge) - offset < (scroll:GetHeight() or 0) then
+		at = last
+	else
+		for t = 2, last do -- les titres des onglets vont de haut en bas
+			if (page.tabY[t] or math.huge) - offset >= 60 then break end
+			at = t
+		end
+	end
+	LightTab(page, at)
+end
+
+-- Un clic sur un onglet fait défiler la page jusqu'au titre de sa première partie et l'allume, même si la page ne
+-- peut pas défiler assez loin pour que ce titre monte en haut
+ShowTab = function(page, tab)
+	if not page.tabs[tab] then return end
+	page.pinned = true
+	page.scroll:ScrollTo((page.tabY[tab] or 0) - 4)
+	page.pinned = nil
+	LightTab(page, tab)
 end
 
 local current
@@ -3445,8 +3482,8 @@ local function Select(index, quiet)
 	return page
 end
 
--- Montre un élément d'une page : son chapitre et l'onglet de sa partie (recherche, aller à
--- un réglage, visite guidée). Renvoie la page, la ligne qui le porte (lui-même, ou la ligne dessinée à part qui le
+-- Montre un élément d'une page : son chapitre, la page entière (recherche, aller à un réglage, visite guidée) ;
+-- l'appelant fait défiler jusqu'à lui (l'onglet suit). Renvoie la page, la ligne qui le porte (lui-même, ou la ligne dessinée à part qui le
 -- contient) et l'élément de cette ligne ; rien si l'élément n'est sur aucune page.
 local function Reveal(widget)
 	local holder = widget
@@ -3454,9 +3491,7 @@ local function Reveal(widget)
 	local part = holder and holder.part
 	local index = part and holder:GetParent() and holder:GetParent().tabIndex
 	if not index then return end
-	local page = Select(index)
-	if part.tab then ShowTab(page, part.tab, true) end
-	return page, part, holder
+	return Select(index), part, holder
 end
 
 -- Valeur actuelle d'un réglage trouvé par la recherche, en mots (nil pour une couleur ou une liste)
