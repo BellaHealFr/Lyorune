@@ -161,11 +161,14 @@ UI.skins = {
 			-- boutons à bascule (groupes de raid, liste du placement...) : l'onglet dessiné, à bords découpés en 9
 			tab = MEDIA .. "ThemeClassiqueOnglet", tabActive = MEDIA .. "ThemeClassiqueOngletActif",
 			field = MEDIA .. "ThemeClassiqueChamp",
-			-- Cadre de métal : les mises en page du jeu (Blizzard_SharedXML, NineSliceLayouts.lua), avec l'anneau du
-			-- portrait pour une fenêtre à logo ; barre de titre de 21 pixels, pierre dessous comme dans le jeu
-			metal = { portrait = "PortraitFrameTemplate", plain = "ButtonFrameTemplateNoPortrait" },
+			-- Cadre de métal : la mise en page du jeu (Blizzard_SharedXML, NineSliceLayouts.lua) sans portrait, en métal
+			-- fin sur les quatre côtés (thin : le bas retourné en haut), sans barre de titre (bare) : logo, nom et
+			-- version à leur place de toujours (maquette, s29 : l'anneau du portrait rapetissait le logo) ; la croix
+			-- rouge du jeu dans l'en-tête (cross)
+			metal = { portrait = "ButtonFrameTemplateNoPortrait", plain = "ButtonFrameTemplateNoPortrait", thin = true,
+				bare = true, cross = true },
 			backdrop = { bgFile = GAME.rock, tile = true, tileSize = 256,
-				insets = { left = 2, right = 2, top = 21, bottom = 2 } },
+				insets = { left = 2, right = 2, top = 2, bottom = 2 } },
 			-- Sans les mises en page du jeu (version qui les retirerait) : la boîte de dialogue du jeu, comme avant
 			plainBackdrop = { bgFile = GAME.dialogBg, edgeFile = GAME.dialogEdge, tile = true, tileSize = 32, edgeSize = 24,
 				insets = { left = 6, right = 6, top = 6, bottom = 6 } },
@@ -2770,9 +2773,49 @@ end
 -- Forever, Blizzard_SharedXML/Camelot/NineSliceLayoutOverrides.lua), l'anneau du portrait pour une fenêtre à logo.
 -- Faux si le thème n'en a pas ou si le jeu n'a plus la mise en page : la fenêtre garde alors l'ancien habillage.
 -- MMORPG (lot 6b) : cadre seul (bare), sans barre de titre ; w.metalShown ne dit vrai que pour une barre de titre.
+-- Métal fin (Classique, maquette s29) : la mise en page du jeu dont le haut reprend les pièces du bas (coins et bord),
+-- décalages renversés ; métal égal sur les quatre côtés, sans barre de titre. NineSliceUtil.ApplyLayout accepte une
+-- table propre, chaque pièce avec son atlas (wow-ui-source, branche forever, Blizzard_SharedXML/NineSlice.lua) ; le
+-- jeu ne retourne que les pièces du bas et de droite : celles du haut sont retournées ici (MirrorTop).
+local THIN_TOP = { TopLeftCorner = "BottomLeftCorner", TopRightCorner = "BottomRightCorner", TopEdge = "BottomEdge" }
+local thinLayouts = {}
+local function ThinLayout(base, name)
+	if thinLayouts[name] then return thinLayouts[name] end
+	local layout = {}
+	for key, value in pairs(base) do layout[key] = value end
+	for top, bottom in pairs(THIN_TOP) do
+		local from, piece = base[bottom], {}
+		if not from then return nil end
+		for key, value in pairs(from) do piece[key] = value end
+		if top == "TopEdge" then -- bord : ses deux points d'ancrage échangés, renversés
+			piece.y, piece.y1 = from.y1 and -from.y1, from.y and -from.y
+		else
+			piece.y = from.y and -from.y
+		end
+		layout[top] = piece
+	end
+	thinLayouts[name] = layout
+	return layout
+end
+
+-- Retourne de haut en bas les pièces du haut posées par ApplyLayout (coordonnées de l'atlas gardées, rangées inversées)
+local function MirrorTop(container)
+	for top in pairs(THIN_TOP) do
+		local piece = container[top]
+		if piece and piece.GetTexCoord then
+			local ulx, uly, llx, lly, urx, ury, lrx, lry = piece:GetTexCoord()
+			if lry then piece:SetTexCoord(llx, lly, ulx, uly, lrx, lry, urx, ury) end
+		end
+	end
+end
+
 local function Metal(w, spec)
 	local name = spec and (w.logo and spec.portrait or spec.plain)
 	local layout = name and NineSliceUtil and NineSliceUtil.GetLayout and NineSliceUtil.GetLayout(name)
+	if layout and spec.thin then
+		layout = ThinLayout(layout, name)
+		name = layout and "thin:" .. name
+	end
 	w.metalShown = layout and not spec.bare and true or false
 	if not layout then
 		if w.metal then w.metal:Hide() end
@@ -2790,6 +2833,7 @@ local function Metal(w, spec)
 	end
 	if w.metal.layout ~= name then
 		NineSliceUtil.ApplyLayout(w.metal, layout)
+		if spec.thin then MirrorTop(w.metal) end
 		w.metal.layout = name
 	end
 	w.metal:Show()
@@ -2807,7 +2851,7 @@ end
 -- portrait sous un masque rond de 58 pixels centré à (26, -22) ; croix de 28 pixels à (0, 3), valeurs de Camelot.
 -- Ailleurs, la place de toujours (w.titleX : titre décalé par un logo).
 local LOGO_CENTER_X, LOGO_CENTER_Y = 26, -22
-local function HeaderPlaces(w, metal, restyled)
+local function HeaderPlaces(w, metal, restyled, crossed)
 	local title = w.title
 	title:SetParent(metal and w.crown or w)
 	title:ClearAllPoints()
@@ -2837,7 +2881,7 @@ local function HeaderPlaces(w, metal, restyled)
 		if w.disc then w.disc:SetShown(metal) end
 	end
 	local close = w.close
-	close.cross = metal and GameAtlas("RedButton-Exit") and true
+	close.cross = (metal or crossed) and GameAtlas("RedButton-Exit") and true -- crossed : métal sans barre (Classique)
 	close:ClearAllPoints()
 	if metal then
 		close:SetSize(28, 28)
@@ -3068,7 +3112,7 @@ function UI.Decorate(w, restyled)
 		w.ornate:SetShown(kit == "MMO" and not metal and not atlas) -- jamais sur les ornements d'un cadre du jeu
 		for _, rune in ipairs(w.ornate.runes) do UI.RuneMatter(rune, "OVERLAY", 0.9) end
 	end
-	HeaderPlaces(w, w.metalShown, restyled)
+	HeaderPlaces(w, w.metalShown, restyled, metal and tex.metal.cross)
 end
 
 -- Taille à la mesure de l'écran : une fenêtre plus grande que l'écran (moins une marge) est réduite d'un bloc,

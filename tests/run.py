@@ -16651,7 +16651,7 @@ step("refonte des options, lot 5 : nouveautes en deux colonnes, Me montrer dans 
   assert(ok, err)
 end)
 
-step("refonte des options, lot 6a : Classique, cadre de metal du jeu, titre dans la barre, logo dans l'anneau, boutons et onglets du jeu", function()
+step("refonte des options, lot 6a : Classique, metal fin du jeu, en-tete de toujours, croix du jeu, boutons et onglets du jeu", function()
   local UI = Z.UI
   local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast }
   local ok, err = pcall(function()
@@ -16666,31 +16666,28 @@ step("refonte des options, lot 6a : Classique, cadre de metal du jeu, titre dans
     narrow:Hide() toggle:Hide()
     Z:ShowNews()
     Z.db.highContrast, Z.db.windowTheme = false, "CLASSIC" Z:Refresh()
-    -- Cadre de métal : la mise en page du jeu, à portrait pour la fenêtre à logo ; la pierre dessous
-    assert(w.metal:IsShown() and w.metal.layout == "PortraitFrameTemplate", "cadre a portrait des options")
-    assert(w.metal.TopLeftCorner._atlas == "UI-Frame-PortraitMetal-CornerTopLeft", "anneau du portrait")
-    assert(w._backdrop == UI.skins.CLASSIC.tex.backdrop and w._backdrop.insets.top == 21, "pierre sous la barre de titre")
-    assert(small.metal:IsShown() and small.metal.layout == "ButtonFrameTemplateNoPortrait", "petite fenetre : cadre sans portrait")
-    -- Titre dans la barre (au-dessus du métal), centré entre l'anneau et la croix ; croix du jeu au-dessus de tout
-    assert(w.title:GetParent() == w.crown and w.crown:GetFrameLevel() > w.metal:GetFrameLevel(), "titre au-dessus du metal")
-    local top = w.title._points.TOP
-    assert(top and top[4] == 17 and top[5] == -5, "titre centre dans la barre")
-    assert(small.title._points.TOP[4] == 0, "petite fenetre : titre au milieu")
+    -- Cadre de métal fin (maquette s29) : la mise en page du jeu sans portrait, le bas retourné en haut, sans barre
+    -- de titre ; pierre sur toute la fenêtre
+    assert(w.metal:IsShown() and w.metal.layout == "thin:ButtonFrameTemplateNoPortrait", "metal fin des options")
+    assert(small.metal:IsShown() and small.metal.layout == "thin:ButtonFrameTemplateNoPortrait", "petite fenetre : metal fin")
+    assert(w.metal.TopLeftCorner._atlas == "UI-Frame-Metal-CornerBottomLeft" and w.metal.TopEdge._atlas == "_UI-Frame-Metal-EdgeBottom"
+      and w.metal.TopRightCorner._atlas == "UI-Frame-Metal-CornerBottomRight", "haut : les pieces du bas")
+    local c = w.metal.TopEdge._coords
+    assert(c and #c == 8 and c[2] == 1 and c[4] == 0 and c[6] == 1 and c[8] == 0, "haut retourne")
+    assert(not w.metal.BottomEdge._coords, "bas laisse au jeu")
+    assert(w._backdrop == UI.skins.CLASSIC.tex.backdrop and w._backdrop.insets.top == 2, "pierre jusqu'en haut")
+    -- En-tête de toujours : logo de 26 pixels à sa place, sans anneau ni disque, titre à gauche, ligne en haut
+    assert(not w.metalShown and w.title:GetParent() == w and w.title._points.TOPLEFT[4] == 48, "titre a sa place")
+    assert(w.logo._w == 26 and w.logo._points.TOPLEFT[4] == 16 and not (w.disc and w.disc:IsShown()), "logo sans anneau")
+    assert(LyoruneNews.sub:GetParent() == LyoruneNews, "sous-titre des nouveautes avec le titre")
+    assert(w.search._points.TOPRIGHT[3] == -13 and w.profile._points.TOPRIGHT[3] == -13, "recherche en haut")
+    -- Croix rouge du jeu dans l'en-tête, à la place de toujours
     local close = w.close
-    assert(close:GetFrameLevel() > w.crown:GetFrameLevel() and close.cross, "croix au-dessus du titre")
-    assert(close._w == 28 and close._points.TOPRIGHT[2] == 0 and close._points.TOPRIGHT[3] == 3, "croix a la place du jeu")
+    assert(close.cross and close._w == 22 and close._points.TOPRIGHT[2] == -12 and close._points.TOPRIGHT[3] == -12, "croix dans l'en-tete")
     assert(close.layers.cross:IsShown() and close.layers.cross._atlas == "RedButton-Exit" and not close.label:IsShown(), "croix du jeu")
     assert(close.layers.crossLight._layer == "HIGHLIGHT" and close.gameLook and not close.bg:IsShown(), "reflet de la croix")
     close:Run("OnMouseDown") assert(close.layers.crossDown:IsShown() and not close.layers.cross:IsShown(), "croix enfoncee")
     close:Run("OnMouseUp") assert(close.layers.cross:IsShown(), "croix relachee")
-    -- Logo dans l'anneau, sur un disque sombre au masque rond
-    assert(w.logo._w == 26 and w.logo._points.CENTER[4] == 26 and w.disc:IsShown() and w.disc._masks, "logo dans l'anneau")
-    assert(w.disc._layer == "BACKGROUND", "disque sous les lueurs du logo")
-    assert(LyoruneNews.sub:GetParent() == LyoruneNews.crown, "sous-titre des nouveautes avec le titre")
-    -- Ligne d'en-tête sous la barre : recherche, profil, trait d'or et faisceau
-    assert(w.search._points.TOPRIGHT[3] == -23 and w.profile._points.TOPRIGHT[3] == -23, "recherche sous la barre")
-    assert(w.accent._points.TOPLEFT[3] == -54 and w.magic.track._points.TOPLEFT[3] == -47, "trait et faisceau sous la recherche")
-    assert(w.magic.field._points.TOPLEFT[2] == w, "particules depuis l'anneau")
     -- Boutons du jeu en trois parties (bords de 12 pixels, moitié d'un bouton étroit)
     local news = w.news
     assert(news.layers.gameUpL:IsShown() and news.layers.gameUpM:IsShown() and news.layers.gameUpR:IsShown(), "bouton en trois parties")

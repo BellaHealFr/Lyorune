@@ -236,8 +236,15 @@ function NineSliceUtil.ApplyLayout(container, layout)
 		container[piece]:SetAtlas(spec.atlas)
 	end
 end
-function Obj:SetAtlas(atlas) self._atlas = atlas end
+function Obj:SetAtlas(atlas) self._atlas, self._coords = atlas, nil end
 function Obj:SetTexCoord(...) self._coords = { ... } end
+-- Comme le jeu : toujours huit nombres (coins haut gauche, bas gauche, haut droit, bas droit)
+function Obj:GetTexCoord()
+	local c = self._coords or { 0, 1, 0, 1 }
+	if #c == 8 then return unpack(c) end
+	local l, r, t, b = c[1], c[2], c[3], c[4]
+	return l, t, l, b, r, t, r, b
+end
 function Obj:SetBlendMode(mode) self._blend = mode end
 SlashCmdList = {}
 STANDARD_TEXT_FONT = "font"
