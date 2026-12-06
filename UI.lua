@@ -2572,13 +2572,14 @@ function UI.PickTile(parent, label, artHeight, onClick)
 	return t
 end
 
--- Choix en vignettes, pour un choix qui se voit : le nom sur sa ligne (à x du bord gauche), les vignettes dessous,
--- à la suite, sur plusieurs rangées si la largeur (width) manque. art = { height = n, draw = function(tile, value) }
+-- Choix en vignettes, pour un choix qui se voit (maquette : .lab et .pick) : le nom en petit et en gris au-dessus
+-- (à x du bord gauche), les vignettes dessous, qui se partagent toute la largeur jusqu'à width, à parts égales ;
+-- sur plusieurs rangées seulement si leurs noms ne tiennent pas. art = { height = n, draw = function(tile, value) }
 -- facultatif : chaque chapitre y met ses dessins (sans art, une vignette garde une bande vide de 14 pixels).
 function UI.Picks(parent, label, choices, get, set, art, x, width)
 	local p = CreateFrame("Frame", nil, parent)
 	x, width = x or 0, width or 250
-	p.label = UI.Label(p, 12)
+	p.label = UI.Label(p, 11.5, nil, "dim")
 	p.label:SetPoint("TOPLEFT", x, -4)
 	p.label:SetJustifyH("LEFT")
 	p.label:SetWordWrap(false)
@@ -2586,7 +2587,8 @@ function UI.Picks(parent, label, choices, get, set, art, x, width)
 	p.runeY = 0 -- rune d'or d'un réglage changé : à la hauteur du nom (UI.ChangedRune)
 	p.tiles = {}
 	local height = art and art.height or 14
-	local left, top, tileH = x, -22, 0
+	local left, top, tileH = x, -20, 0
+	local rows, row = {}, nil
 	for i, choice in ipairs(choices) do
 		local t = UI.PickTile(p, choice[2], height, function()
 			if get() == choice[1] then return end
@@ -2597,9 +2599,22 @@ function UI.Picks(parent, label, choices, get, set, art, x, width)
 		t.value = choice[1]
 		tileH = t:GetHeight()
 		if left > x and left + t:GetWidth() > width then left, top = x, top - tileH - PICK.SPACE end
-		t:SetPoint("TOPLEFT", left, top)
+		if left == x then row = { top = top } rows[#rows + 1] = row end
+		row[#row + 1] = t
 		left = left + t:GetWidth() + PICK.SPACE
 		p.tiles[i] = t
+	end
+	-- chaque rangée prend toute la largeur : parts égales, ou la place qui reste partagée si un nom est plus long
+	for _, r in ipairs(rows) do
+		local room, natural, widest = width - x - PICK.SPACE * (#r - 1), 0, 0
+		for _, t in ipairs(r) do natural, widest = natural + t:GetWidth(), math.max(widest, t:GetWidth()) end
+		local share, extra = room / #r, math.max(0, room - natural) / #r -- (jamais sous la largeur de son nom)
+		local at = x
+		for _, t in ipairs(r) do
+			t:SetWidth(math.floor(widest <= share and share or t:GetWidth() + extra))
+			t:SetPoint("TOPLEFT", at, r.top)
+			at = at + t:GetWidth() + PICK.SPACE
+		end
 	end
 	p:SetSize(width, -top + tileH + 6)
 	p.Update = function(self)
