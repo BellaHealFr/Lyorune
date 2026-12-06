@@ -15277,8 +15277,14 @@ step("audit lot 14a : chaque reglage qui a une aide la montre (colonne « A quoi
         if type(item[at]) == "string" then
           local widget = part.widget
           -- sous-lot 10b : la phrase de la ligne (desc) passe avant l'aide dans « À quoi ça sert »
-          local expect = item.desc and (Z.L[item.desc] .. "\n\n" .. Z.L[item[at]]) or Z.L[item[at]]
+          -- sauf si l'aide dit déjà cette phrase (vu en jeu s43 : Thème des fenêtres, Déplacement des cadres en double)
+          local desc, help = item.desc and Z.L[item.desc], Z.L[item[at]]
+          local expect = desc and not help:find(desc, 1, true) and (desc .. "\n\n" .. help) or help
           assert(widget.help == expect, "B033 : pas d'aide pour " .. item[2])
+          if desc then
+            local first = widget.help:find(desc, 1, true)
+            assert(not widget.help:find(desc, first + 1, true), "phrase en double dans l'aide : " .. item[2])
+          end
           seen = seen + 1
         end
       end

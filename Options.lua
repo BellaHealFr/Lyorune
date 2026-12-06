@@ -257,7 +257,11 @@ local function BuildItem(page, item, width, master, indent)
 	indent = indent or 0
 	width = width or ROW
 	local tip = item[(kind == "seg" or kind == "cycle") and 5 or 4]
-	local more = (item.desc and L[item.desc] or "") .. " " .. (type(tip) == "string" and L[tip] or "")
+	-- La phrase « desc » passe avant l'aide, sauf si l'aide la dit déjà (vu en jeu : Thème des fenêtres en double)
+	local help = type(tip) == "string" and L[tip] or ""
+	local desc = item.desc and L[item.desc] or ""
+	if desc ~= "" and help:find(desc, 1, true) then desc = "" end
+	local more = desc .. " " .. help
 	-- Nom court dans la page (maquette) ; la recherche et « À quoi ça sert » gardent le nom long (item[3])
 	local shown = SETTING_KINDS[kind] and L[item.short or item[3]]
 	if kind == "head" then
@@ -325,7 +329,7 @@ local function BuildItem(page, item, width, master, indent)
 		end
 		Explain(widget, L[item[3]], type(tip) == "string" and tip or item.desc, item) -- après la rune d'or, qui prévient aussi la colonne
 		-- La phrase d'une ligne passe dans « À quoi ça sert », avant l'aide (ligne compacte de la maquette)
-		if item.desc and type(tip) == "string" then widget.help = L[item.desc] .. "\n\n" .. L[tip] end
+		if desc ~= "" and help ~= "" then widget.help = desc .. "\n\n" .. help end
 	end
 	if widget.SetWidth and kind ~= "button" then widget:SetWidth(width) end
 	return widget
