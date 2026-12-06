@@ -57,7 +57,13 @@ end
 function Obj:RegisterUnitEvent(e, u) self._events[e] = u end
 function Obj:UnregisterAllEvents() self._events = {} end
 function Obj:CreateTexture(_, layer, _, sub) local t = new("Texture", nil, self) t._layer, t._sublevel = layer, sub return t end
-function Obj:CreateFontString() return new("FontString", nil, self) end
+-- les textes d'un cadre, dans l'ordre de création (relevé des fonctions à garder d'une page, sous-lot 10a)
+function Obj:CreateFontString()
+	local fs = new("FontString", nil, self)
+	self._texts = self._texts or {}
+	self._texts[#self._texts + 1] = fs
+	return fs
+end
 function Obj:CreateAnimationGroup() return new("AnimationGroup", nil, self) end
 -- Animations d'un groupe notées dans l'ordre, avec leur genre et leur déplacement (neige qui tombe, particules qui montent)
 function Obj:CreateAnimation(kind)

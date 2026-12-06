@@ -29,7 +29,7 @@ Tapez `/lyorune` (ou cliquez sur le bouton de Lyorune au bord de la mini-carte).
 | | Général et aide | Langue, bouton de la mini-carte, thème de cette fenêtre, effets, aide, performances, lecture d'une case, commandes |
 | | Les amis de Lyorune | Lyorune en chiffres, canal des soigneurs, votre carnet, un mot de l'auteur et les remerciements |
 
-**Au milieu, le chapitre ouvert** : sous son nom, un onglet par partie (« Taille des cases », « Forme des cases »...) ; un clic sur un onglet montre ses réglages, et la page défile à la molette. Pendant la partie, chaque chapitre rouvre le dernier onglet utilisé ; la recherche, l'Accueil et les nouveautés ouvrent tout seuls le bon onglet. Les réglages se lisent sur une plaque calme, au milieu de l'habillage du thème.
+**Au milieu, le chapitre ouvert** : toute la page d'un coup, chaque partie sous son titre, l'une sous l'autre ; elle défile à la molette. Sous le nom du chapitre, ses onglets (« Forme et taille », « Couleurs et transparence »...) : un clic fait défiler jusqu'à leur partie, et l'onglet allumé suit votre lecture. Un chapitre qui tient sur un écran (Accueil, Alertes) n'a pas d'onglet. La recherche, l'Accueil et les nouveautés mènent tout seuls au bon réglage. Les réglages se lisent sur une plaque calme, au milieu de l'habillage du thème.
 
 **À droite, la case témoin** : une fausse case agrandie qui suit chaque réglage en direct et montre chaque élément allumé à la place où vous l'avez mis, avec une petite phrase qui dit ce qu'elle montre (bouclier, coins, soins sur la durée...). Dessous, le bouton « Placer les éléments de la case... » (le même que dans le chapitre Apparence, voir la partie 6), un faux groupe de cinq, puis les boutons du mode test (voir la partie 7). Tout en bas, **« À quoi ça sert »** : survolez un réglage de la page, son nom ou sa commande, et son explication s'y écrit, avec sa valeur d'installation ; elle reste là jusqu'au réglage suivant. Si la fenêtre est trop basse pour ce bloc (petit écran) ou l'explication trop longue pour la place, elle s'affiche aussi en bulle au-dessus du réglage.
 
@@ -141,7 +141,7 @@ Pour choisir vos sorts : `/lyorune`, chapitre **Sorts et raccourcis**. Tous vos 
 
 Une variante a son « x » pour la retirer seule ; retirer le raccourci retire aussi ses variantes, et changer sa combinaison les emmène avec lui. Elles passent dans les codes de partage et dans l'infobulle « Mes clics » des cases.
 
-**Aucun soin sur un ennemi** (partie Comportement, coché au départ) : sur une case qui montre un ennemi, un raccourci sans variante « Sur un ennemi » ne fait rien, au lieu d'envoyer votre soin vers lui (le jeu peut sinon le lancer sur vous). Cibler, Menu du joueur et Arrêter l'incantation marchent partout.
+**Aucun soin sur un ennemi** (partie Lancement du sort, coché au départ) : sur une case qui montre un ennemi, un raccourci sans variante « Sur un ennemi » ne fait rien, au lieu d'envoyer votre soin vers lui (le jeu peut sinon le lancer sur vous). Cibler, Menu du joueur et Arrêter l'incantation marchent partout.
 
 **Ce qui est impossible** : choisir un sort selon la vie ou la mana du joueur. Le jeu cache ces valeurs en combat et aucune macro ne peut les lire.
 
@@ -150,15 +150,15 @@ Il n'y a pas de limite : ajoutez autant de lignes que vous voulez. Toutes les li
 - **Changer le sort** : cliquez sur le sort de la ligne, ou glissez-y un sort de votre grimoire.
 - **Changer le raccourci** : cliquez sur le clic ou la touche de la ligne, puis faites la nouvelle combinaison. Si elle était déjà prise, les deux sorts sont échangés : rien n'est perdu.
 - **Utiliser un bijou avec le sort** : allumez d'abord « Bijoux avec les sorts » (partie Rangs et bijoux). Chaque ligne a alors deux petits carrés au bout, vos bijoux du haut (1) et du bas (2) ; l'infobulle dit lequel. Cliquez sur l'un pour l'allumer (bordure d'or, icône de votre bijou) : le bijou est utilisé juste avant le sort, seulement si le joueur est vivant. Cliquez de nouveau pour l'éteindre. Si le bijou n'est pas prêt, le sort part quand même.
-- **Savoir quels clics servent** : allumez « Compter mes clics » (partie Suivi de mes clics). Un nombre apparaît à côté de chaque ligne : combien de fois vous l'avez utilisée, pour ce personnage et cette spécialisation (l'infobulle dit depuis quand). Une ligne jamais utilisée est grisée : un clic que vous pouvez peut-être libérer. Chaque clic compte, même si le sort échoue (hors de portée, en recharge). Changer le sort d'une ligne remet son compte à zéro ; échanger deux raccourcis garde le compte de chaque sort. « Remettre mes comptes à zéro » repart de zéro pour la spécialisation affichée.
+- **Savoir quels clics servent** : allumez « Compter mes clics » (partie Suivi de mes raccourcis). Un nombre apparaît à côté de chaque ligne : combien de fois vous l'avez utilisée, pour ce personnage et cette spécialisation (l'infobulle dit depuis quand). Une ligne jamais utilisée est grisée : un clic que vous pouvez peut-être libérer. Chaque clic compte, même si le sort échoue (hors de portée, en recharge). Changer le sort d'une ligne remet son compte à zéro ; échanger deux raccourcis garde le compte de chaque sort. « Remettre mes comptes à zéro » repart de zéro pour la spécialisation affichée.
 - **Arrêter l'incantation** : dans la fenêtre de choix du sort, ce bouton fait d'un clic un « stop » qui interrompt le sort en cours (un long soin devenu inutile, par exemple).
 - Un clic gauche ou droit sans sort, seul ou avec Maj, Ctrl, Alt, garde son rôle habituel : cibler le joueur, ouvrir son menu.
 
-Les réglages du clic lui-même sont dans la partie **Comportement**, sous la liste : « Lancer le sort dès l'appui (plus rapide) », « Le même clic relève un joueur mort », « Aucun soin sur un ennemi », puis plus bas les clics par spécialisation et « Laisser Clique ou le jeu gérer les clics ». Le choix des rangs et les bijoux ont leur partie, **Rangs et bijoux** ; le compte de vos clics et les deux signalements expliqués plus bas, la leur, **Suivi de mes clics**.
+Les réglages du clic lui-même sont dans la partie **Lancement du sort**, sous la liste : « Lancer le sort dès l'appui (plus rapide) », « Le même clic relève un joueur mort », « Aucun soin sur un ennemi », puis plus bas les clics par spécialisation et « Laisser Clique ou le jeu gérer les clics ». Le choix des rangs et les bijoux ont leur partie, **Rangs et bijoux** ; le compte de vos clics et les deux signalements expliqués plus bas, la leur, **Suivi de mes raccourcis**.
 
 ### Un clic que le jeu prend aussi
 
-Le jeu a son propre « clic pour lancer » (dans le grimoire). S'il utilise la même combinaison qu'un clic de Lyorune, il peut passer avant. Lyorune vous le dit une fois dans la discussion, et la ligne apparaît en orange dans le chapitre **Sorts et raccourcis** : changez la combinaison d'un côté ou de l'autre. Lyorune ne modifie jamais les raccourcis du jeu. Pour ne plus être prévenu, coupez « Signaler un clic pris aussi par le jeu » (partie Suivi de mes clics).
+Le jeu a son propre « clic pour lancer » (dans le grimoire). S'il utilise la même combinaison qu'un clic de Lyorune, il peut passer avant. Lyorune vous le dit une fois dans la discussion, et la ligne apparaît en orange dans le chapitre **Sorts et raccourcis** : changez la combinaison d'un côté ou de l'autre. Lyorune ne modifie jamais les raccourcis du jeu. Pour ne plus être prévenu, coupez « Signaler un clic pris aussi par le jeu » (partie Suivi de mes raccourcis).
 
 Exemple pour un prêtre : clic gauche pour Soins rapides, clic droit pour Rénovation, Maj + clic droit pour le bouclier, clic milieu pour dissiper, Ctrl + Maj + clic gauche pour Prière de soins.
 
@@ -169,7 +169,7 @@ Vous venez d'apprendre un sort utilisable sur un allié, et aucun de vos clics n
 - « Attribuer » : faites ensuite sur le bouton « Ajouter » le clic ou la touche voulu, le sort y est posé directement ;
 - « x » : Lyorune ne vous le propose plus.
 
-Votre résurrection et vos buffs de groupe ne sont jamais signalés. Pour ne plus rien voir, coupez « Signaler un nouveau sort sans clic » (partie Suivi de mes clics).
+Votre résurrection et vos buffs de groupe ne sont jamais signalés. Pour ne plus rien voir, coupez « Signaler un nouveau sort sans clic » (partie Suivi de mes raccourcis).
 
 Vos clics sont enregistrés par classe : chaque personnage garde les siens.
 
@@ -180,7 +180,7 @@ Votre personnage a deux spécialisations (deux groupes de talents) ? Chacune a s
 - Juste au-dessus de la liste du chapitre **Sorts et raccourcis**, Lyorune indique la spécialisation dont vous voyez les clics.
 - La première fois, votre seconde spécialisation reprend les clics de la première. Changez ensuite ce que vous voulez.
 - « Copier l'autre spécialisation », sur la même ligne, reprend tous les clics et les touches de l'autre.
-- Vous voulez les mêmes clics partout ? Coupez « Clics propres à chaque spécialisation » (partie Comportement).
+- Vous voulez les mêmes clics partout ? Coupez « Clics propres à chaque spécialisation » (partie Lancement du sort).
 
 ### Mes macros : plusieurs actions en un clic
 
@@ -247,7 +247,7 @@ Vous utilisiez déjà des macros avec une version précédente ? Elles sont rang
 
 Si vous le demandez, Lyorune crée une vraie macro du jeu pour chaque sort de vos clics. Rien n'est créé tant que le réglage n'est pas allumé.
 
-1. Chapitre **Sorts et raccourcis**, partie « Macros pour vos barres de sorts » : allumez « Créer une macro par sort de mes clics ». Une icône par macro apparaît.
+1. Chapitre **Sorts et raccourcis**, partie « Macros pour les barres » : allumez « Créer une macro par sort de mes clics ». Une icône par macro apparaît.
 2. Cliquez sur une icône, puis déposez-la dans une barre de sorts. Vous les retrouvez aussi dans `/macro`, onglet de votre personnage : leur nom commence par « Lyo: ».
 
 La macro soigne le joueur sous votre souris (une case ou un personnage), sinon votre cible, sinon vous, même quand le clic porte une macro de votre bibliothèque. Elle se met à jour quand vous changez vos clics. Lyorune ne touche jamais à vos autres macros. Pour vous en passer, coupez « Créer une macro par sort de mes clics » ou cliquez sur « Retirer les macros de Lyorune » : les macros que vous avez glissées depuis Mes macros restent dans vos barres.
@@ -264,7 +264,7 @@ Passez ensuite la souris sur une case et appuyez sur la touche : le sort part su
 
 ## 5. Relever un joueur
 
-Avec « Le même clic relève un joueur mort » (chapitre Sorts et raccourcis, partie Comportement, allumé par défaut), cliquez simplement sur un joueur mort avec votre clic de soin habituel : Lyorune lance votre résurrection à la place. Aucune touche supplémentaire.
+Avec « Le même clic relève un joueur mort » (chapitre Sorts et raccourcis, partie Lancement du sort, allumé par défaut), cliquez simplement sur un joueur mort avec votre clic de soin habituel : Lyorune lance votre résurrection à la place. Aucune touche supplémentaire.
 
 ## 6. Placer et dimensionner les cadres
 
@@ -369,7 +369,7 @@ Lyorune s'adapte à votre classe (prêtre, druide, paladin ou chaman) : il suit 
 - **Nombre de soins affichés** : de 1 à 6 par case (4 au départ). Dans le chapitre Affaiblissements, **Nombre d'affaiblissements** (partie Icônes) fait de même pour les affaiblissements : de 2 à 5 (2 au départ). Ceux que vous pouvez dissiper passent toujours en premier, le plus important d'abord : **Affaiblissements à dissiper** (partie Icônes) en montre de 1 à 3 (2 au départ), et la rangée s'allonge d'autant. Un changement fait en combat s'applique dès la fin du combat.
 - **Icônes ou barres fines** : choisissez l'affichage. Sur les icônes, quatre réglages se combinent comme vous voulez :
   - **Cercle qui se vide** : un voile tourne à mesure que le temps passe ;
-  - **Décompte en secondes** : les secondes restantes, écrites par le jeu, à la taille de l'icône (elles ne débordent jamais sur la voisine) ;
+  - **Décompte en secondes** (allumé au départ) : les secondes restantes, écrites par le jeu, à la taille de l'icône (elles ne débordent jamais sur la voisine) ;
   - **Icône qui s'efface à la fin** : vers la fin du soin, l'icône s'assombrit. C'est le moment de relancer ;
   - **Nombre de charges** : un petit chiffre quand le soin en a plusieurs.
 - **Coins de la case** : placez un de vos sorts dans chaque coin. Il devient un petit carré de couleur (vert, bleu, jaune, rose) qui se vide avec le temps, et quitte la rangée d'icônes. D'un coup d'œil, vous voyez qui n'a pas votre Rénovation ou votre Récupération. Chaque classe garde ses propres coins : votre druide et votre prêtre ne se mélangent pas. Les coins choisis se voient aussi sur la case témoin et dans le mode test.
@@ -377,7 +377,7 @@ Lyorune s'adapte à votre classe (prêtre, druide, paladin ou chaman) : il suit 
 - **Sort que je ne peux pas relancer** (prêtre et paladin, allumé au départ) : après un Mot de pouvoir : Bouclier, le vôtre ou celui d'un autre prêtre, Âme affaiblie empêche un nouveau bouclier sur ce joueur. Chez le paladin, Longanimité (après Bouclier divin, Protection divine ou Bénédiction de protection) empêche les trois. Son icône, grise et assombrie, prend la dernière place de la rangée de vos soins (avec 4 soins réglés : 3 soins, puis elle), et quitte la rangée des affaiblissements. Elle marche en combat, avec ses secondes restantes (« Ses secondes restantes », réglages fins).
 - **Soins des autres soigneurs** (éteint au départ) : la Rénovation, la Récupération, le Rétablissement, la Croissance sauvage, le Remous ou la Prière de guérison posés par un autre soigneur se voient aussi, même en combat. Leur icône, bordée de gris, prend la dernière place de la rangée de vos soins, après les vôtres (avec 4 soins réglés : 3 des vôtres, puis un des leurs). « Places pour leurs soins » leur en donne jusqu'à 3. À ne pas confondre avec « Soins en route de qui » (chapitre Vie et portée), qui montre sur la barre de vie le soin qu'un autre soigneur est en train de lancer : ici, ce sont ses soins sur la durée déjà posés.
 - **Recharge globale et incantation** (partie Incantation, coupé au départ) : une fine barre sous les cadres, ou un anneau autour du curseur, au choix. Blanc pendant le temps de recharge global, couleur d'accent pendant votre incantation. Vous voyez d'un coup d'œil quand le prochain soin peut partir, même en combat.
-- **Mes recharges** (partie Recharges et totems, éteint au départ) : une rangée d'icônes sous vos cadres, sous le bandeau des buffs manquants quand il est là. On y trouve les sorts de vos raccourcis dont la recharge dépasse la recharge globale (Prière de guérison, Prompte guérison, Remous...), et vos gros sorts même lancés d'une barre (Pénitence, Innervation, Rapidité de la nature, Imposition des mains, Totem de vague de mana...). Le jeu dessine lui-même le balayage et les secondes, en plein combat aussi ; l'icône est grisée tant que le sort recharge, nette dès qu'il est prêt. Survolez une icône : son raccourci, et s'il est prêt. **Icônes montrées** : « Tous mes sorts » (vous voyez aussi ce qui est prêt) ou « En recharge seulement » (la rangée n'apparaît que quand un sort recharge). Un sort que vous ne voulez pas y voir : tapez son nom dans **Recharges à ne pas montrer**. Hors combat, l'infobulle « Mes clics » d'une case écrit en rouge un sort en recharge, avec ses secondes.
+- **Mes recharges** (partie Recharges et totems, allumé au départ) : une rangée d'icônes sous vos cadres, sous le bandeau des buffs manquants quand il est là. On y trouve les sorts de vos raccourcis dont la recharge dépasse la recharge globale (Prière de guérison, Prompte guérison, Remous...), et vos gros sorts même lancés d'une barre (Pénitence, Innervation, Rapidité de la nature, Imposition des mains, Totem de vague de mana...). Le jeu dessine lui-même le balayage et les secondes, en plein combat aussi ; l'icône est grisée tant que le sort recharge, nette dès qu'il est prêt. Survolez une icône : son raccourci, et s'il est prêt. **Icônes montrées** : « Tous mes sorts » (vous voyez aussi ce qui est prêt) ou « En recharge seulement » (la rangée n'apparaît que quand un sort recharge). Un sort que vous ne voulez pas y voir : tapez son nom dans **Recharges à ne pas montrer**. Hors combat, l'infobulle « Mes clics » d'une case écrit en rouge un sort en recharge, avec ses secondes.
 - **Mes totems** (même partie, éteint au départ, pour le chaman) : une rangée sous vos recharges, un emplacement par élément (Feu, Terre, Eau, Air). Le totem posé montre son image et son temps qui tourne, même en combat ; un emplacement vide reste pâle, et quand rien n'est posé la rangée disparaît. Survolez une icône : le totem et son élément.
 - **Recharges du groupe** (même partie, éteint au départ) : sous vos recharges, une ligne par gros sort de vos alliés : résurrection en combat (Renaissance), mana (Innervation, Infusion de puissance, Totem de vague de mana), protections posées sur un autre (Imposition des mains, Bénédictions de protection et de sacrifice, Gardien de peur, Intervention divine), gros soin de groupe (Tranquillité). Sur chaque ligne, le nom de chacun à la couleur de sa classe : net quand son sort est prêt, pâle avec ses secondes sinon (écrites par le jeu). Survolez un nom : le sort et dans combien de temps il est prêt. **Seuls les joueurs qui ont Lyorune y figurent** : le jeu cache aux addons les sorts lancés par les autres. Pendant un combat de boss ou un match JcJ, le jeu bloque les messages entre addons : la ligne garde le dernier état connu (le titre dit « avant le boss ») et se met à jour à la fin. Un sort que vous ne voulez pas voir : même liste, **Recharges à ne pas montrer**. Vos propres sorts partent chez les autres avec « Partager mes recharges » (même partie, juste dessous ; voir la partie 12).
 - **Trait de canalisation** (partie Incantation, allumé au départ) : quand vous canalisez un soin sur un joueur (Pénitence du prêtre), un trait à la couleur d'accent se vide en haut de sa case au rythme de la canalisation. Vous voyez qui le reçoit et quand il finit, même en combat. Il suit le clic ou la touche au survol qui a lancé le sort ; jamais pour un soin sans cible (Tranquillité), ni sur un ennemi.
@@ -440,7 +440,7 @@ Chapitre **Alertes** : Lyorune peut annoncer que votre mana est faible, qu'elle 
 
 **Liseré de ma mana basse** (chapitre Alertes, partie Ma mana) : sans rien annoncer, un liseré bleu doux s'allume au bord de l'écran quand votre mana passe sous le seuil choisi (20 % au départ), de plus en plus net à mesure qu'elle descend. Le jeu le calcule lui-même : il marche en combat, même quand la mana est cachée. Il ne couvre aucune fenêtre et ne gêne aucun clic.
 
-**Règle des 5 secondes sur ma case** (même partie, éteinte au départ : à vous de l'allumer) : après un sort qui coûte de la mana, le jeu coupe votre régénération pendant 5 secondes. Un trait fin, juste au-dessus de la barre de mana de votre propre case, se vide pendant ce temps : quand il a disparu, votre mana remonte de nouveau. Attendre sa fin avant le soin suivant, quand le groupe le permet, fait durer votre mana. Une baguette ou un objet ne le relancent pas.
+**Règle des 5 secondes sur ma case** (partie Signaux de ma mana, allumée au départ) : après un sort qui coûte de la mana, le jeu coupe votre régénération pendant 5 secondes. Un trait fin, juste au-dessus de la barre de mana de votre propre case, se vide pendant ce temps : quand il a disparu, votre mana remonte de nouveau. Attendre sa fin avant le soin suivant, quand le groupe le permet, fait durer votre mana. Une baguette ou un objet ne le relancent pas.
 
 **Son quand ma mana est faible** (même partie, éteint au départ) : un son d'alerte quand votre mana passe sous le « Seuil de mana faible (%) », même si l'annonce est coupée. Le son et l'annonce ne reviennent qu'après une remontée de votre mana au « Seuil de mana remontée (%) ».
 

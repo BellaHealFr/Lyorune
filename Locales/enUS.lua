@@ -561,10 +561,10 @@ Z.translations.enUS = {
 			.. "Dessous, « Enregistrer mes réglages » les garde sous un nom.\n\n"
 			.. "Son habillage se choisit dans Général et aide : Moderne, Classique, MMORPG, Noël ou celui de votre classe."] =
 		"Everything is set here and saved by itself. Nothing is mandatory: every element has its checkbox.\n\nOn the left, the |cff33dd88chapters|r, sorted into five families (Get started, Heal, Display, Group, Share); a golden number counts your changed settings. Below, \"Save my settings\" keeps them under a name.\n\nIts look is picked in General and help: Modern, Classic, MMORPG, Christmas or the one for your class.",
-	["Chaque partie du chapitre a son |cff33dd88onglet|r, sous son nom ; la page défile à la molette, tous ses réglages en vue. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation.\n\n"
+	["Tout le chapitre tient sur une page, chaque partie sous son titre ; ses |cff33dd88onglets|r, sous son nom, y font défiler et suivent votre lecture. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation.\n\n"
 			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » à côté du nom du chapitre, "
 			.. "ou « Annuler mes changements » au bas de la fenêtre."] =
-		"Each part of the chapter has its |cff33dd88tab|r, below its name; the page scrolls with the wheel, all its settings in view. A number is set on a rail: its |cffffd140golden line|r marks the default value.\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" next to the chapter name, or \"Undo my changes\" at the bottom of the window.",
+		"The whole chapter fits on one page, each part under its title; its |cff33dd88tabs|r, below its name, scroll to them and follow your reading. A number is set on a rail: its |cffffd140golden line|r marks the default value.\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" next to the chapter name, or \"Undo my changes\" at the bottom of the window.",
 	["La |cff33dd88case témoin|r suit chaque réglage en direct, avec un faux groupe dessous.\n\n"
 			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test. Tout en bas, |cff33dd88À quoi ça sert|r explique le réglage que vous survolez."] =
 		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"25\" and \"40\" buttons open test mode. At the very bottom, |cff33dd88What it does|r explains the setting under your mouse.",
@@ -1565,4 +1565,15 @@ Z.translations.enUS = {
 	["Cases jusqu'à 240 de large : en Bandeau, « Grand et lisible » est enfin plus grand que « Donjon », et « Compact » rétrécit vraiment."] = "Cells up to 240 wide: on Strip, \"Large and readable\" is finally bigger than \"Dungeon\", and \"Compact\" really shrinks.",
 	["Vignettes de « Forme des cases » : chaque forme montrée comme une vraie case, avec vos icônes et vos placements."] = "\"Cell shape\" thumbnails: each shape shown as a real cell, with your icons and placements.",
 	["Chaque personnage garde son propre profil en cours : un profil créé sur un autre personnage n'est plus écrasé à la déconnexion, et un personnage sans profil en reçoit un à son nom à sa première connexion."] = "Each character keeps its own current profile: a profile made on another character is no longer overwritten at logout, and a character without a profile gets one named after it at its first login.",
+	-- Refonte des options, sous-lot 10a : parties et onglets de la page entière
+	["Mes raccourcis"] = "My shortcuts", ["Lancement du sort"] = "Casting the spell", ["Suivi de mes raccourcis"] = "Tracking my shortcuts",
+	["Macros pour les barres"] = "Macros for the bars", ["Soins sur la durée"] = "Heals over time", ["Mes buffs sur les cases"] = "My buffs on the cells",
+	["Mes joueurs"] = "My players", ["Ma mana, faible puis remontée"] = "My mana, low then back up", ["Résurrection"] = "Resurrection",
+	["Signaux de ma mana"] = "My mana signals", ["Donner et recevoir une configuration"] = "Give and receive a configuration",
+	["Lancement et rangs"] = "Casting and ranks", ["Suivi et macros"] = "Tracking and macros", ["Coins et incantation"] = "Corners and casting",
+	["Soins en route et boucliers"] = "Incoming heals and shields", ["Vie basse et portée"] = "Low health and range",
+	["Dissipation et icônes"] = "Dispel and icons", ["Importants et auras des boss"] = "Important and boss auras",
+	["Rangement et position"] = "Sorting and position", ["Forme et taille"] = "Shape and size", ["Couleurs et transparence"] = "Colours and transparency",
+	["Texte et mana"] = "Text and mana", ["Menace, mana et survol"] = "Threat, mana and hover", ["Répartition"] = "Assignments",
+	["Réglages"] = "Settings", ["Chiffres et canal"] = "Numbers and channel", ["Carnet et merci"] = "Notebook and thanks",
 }
