@@ -102,6 +102,7 @@ local function Heading(parent, text)
 	local label = UI.Heading(f, 13)
 	label:SetPoint("BOTTOMLEFT", 0, 6)
 	label:SetText(L[text])
+	f.label = label -- le nom de la partie (et de son interrupteur, dans le titre)
 	local divider = UI.Divider(f) -- trait fin coupé par une rune
 	divider:SetPoint("BOTTOMLEFT", 0, -4)
 	divider:SetPoint("BOTTOMRIGHT", 0, -4)
@@ -257,21 +258,19 @@ local function BuildItem(page, item, width)
 	width = width or ROW
 	local tip = item[(kind == "seg" or kind == "cycle") and 5 or 4]
 	local more = (item.desc and L[item.desc] or "") .. " " .. (type(tip) == "string" and L[tip] or "")
+	-- Nom court dans la page (maquette) ; la recherche et « À quoi ça sert » gardent le nom long (item[3])
+	local shown = SETTING_KINDS[kind] and L[item.short or item[3]]
 	if kind == "head" then
 		widget = Heading(page, item[2])
 	elseif kind == "check" then
-		widget = UI.Switch(page, L[item[3]], Option(item[2]))
-		Register(page, L[item[3]], widget, more, item)
+		widget = UI.Switch(page, shown, Option(item[2]))
 	elseif kind == "seg" then
-		widget = UI.Segmented(page, L[item[3]], TranslatedChoices(Z.choices[item[2]]), Option(item[2]))
-		Register(page, L[item[3]], widget, more, item)
+		widget = UI.Segmented(page, shown, TranslatedChoices(Z.choices[item[2]]), Option(item[2]))
 	elseif kind == "step" then
 		local limit = Z.limits[item[2]]
-		widget = UI.Stepper(page, L[item[3]], limit[1], limit[2], limit[3], Option(item[2]))
-		Register(page, L[item[3]], widget, more, item)
+		widget = UI.Stepper(page, shown, limit[1], limit[2], limit[3], Option(item[2]))
 	elseif kind == "cycle" then
-		widget = (item.menu and UI.Dropdown or UI.Cycle)(page, L[item[3]], TranslatedChoices(item[4] or Z.choices[item[2]]), Option(item[2]))
-		Register(page, L[item[3]], widget, more, item)
+		widget = (item.menu and UI.Dropdown or UI.Cycle)(page, shown, TranslatedChoices(item[4] or Z.choices[item[2]]), Option(item[2]))
 	elseif kind == "button" then
 		widget = BuildButton(page, item)
 	elseif kind == "buttons" then
@@ -294,6 +293,7 @@ local function BuildItem(page, item, width)
 		widget = item[2](page, width)
 	end
 	if SETTING_KINDS[kind] then -- un outil de la page peut retrouver un réglage (page.settings.syncEnabled)
+		Register(page, L[item[3]], widget, more, item)
 		page.settings = page.settings or {}
 		page.settings[item[2]] = widget
 		-- Rune d'or entre le nom et la commande quand le réglage n'est plus celui de l'installation
@@ -1349,7 +1349,7 @@ function RefreshClicks()
 	-- Spécialisation dont on voit les clics
 	if specLine then
 		local perSpec = Z.db.clicksPerSpec
-		specLine.label:SetText(perSpec and L["Clics de la spécialisation %d"]:format(Z:SpecGroup()) or L["Mêmes clics dans toutes les spécialisations"])
+		specLine.label:SetText(perSpec and L["Raccourcis de la spécialisation %d"]:format(Z:SpecGroup()) or L["Mêmes raccourcis dans toutes les spécialisations"])
 		specLine.copy:SetShown(perSpec)
 	end
 	if UpdateFoot then UpdateFoot() end -- un clic changé, même en combat
@@ -1489,7 +1489,7 @@ local function OpenPicker(title, onChoose, spellsOnly, side)
 		end)
 		macro:SetPoint("LEFT", none, "RIGHT", 6, 0)
 		macro.label:SetJustifyH("CENTER")
-		macro.tip = L["Plusieurs actions en un clic : écrivez vos macros une fois, posez-les sur autant de clics que vous voulez."]
+		macro.tip = L["Plusieurs actions en un clic : écrivez vos macros une fois, posez-les sur autant de raccourcis que vous voulez."]
 		local stop = UI.Button(picker.actions, L["Arrêter l'incantation"], 186, 22, function() Choose("@stop") end)
 		stop:SetPoint("TOPLEFT", target, "BOTTOMLEFT", 0, -4)
 		stop.label:SetJustifyH("CENTER")
@@ -1805,7 +1805,7 @@ local function SpecLine(page, width)
 	end)
 	specLine.copy:SetPoint("RIGHT")
 	specLine.copy.label:SetJustifyH("CENTER")
-	specLine.copy.tip = L["Remplace les clics et les touches de cette spécialisation par ceux de l'autre."]
+	specLine.copy.tip = L["Remplace les raccourcis de cette spécialisation par ceux de l'autre."]
 	specLine.Update = function() RefreshClicks() end
 	specLine:SetScript("OnShow", specLine.Update)
 	return specLine
@@ -2273,12 +2273,12 @@ local function ExportBox(page, width)
 	return box
 end
 
--- Recevoir une configuration : coller le code, puis Importer
+-- Recevoir une configuration : coller le code, puis Importer ; « Annuler l'import » à côté (maquette s21)
 local function ImportBox(page, width)
 	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, 66)
+	box:SetSize(width, 94)
 	Note(box, "Collez le code reçu (Ctrl+V), puis Importer. Votre position à l'écran est conservée.", 0, 0, width)
-	local result = Result(box, -50, width)
+	local result = Result(box, -78, width)
 	local import
 	local function DoImport()
 		local ok, message = Z:Import(import:GetText())
@@ -2288,13 +2288,30 @@ local function ImportBox(page, width)
 		end
 		Say(result, ok, message)
 	end
-	import = UI.Edit(box, width - 166, DoImport)
+	import = UI.Edit(box, width, DoImport)
 	import:SetPoint("TOPLEFT", 0, -20)
-	local button = UI.Button(box, L["Importer"], 160, 22, DoImport)
-	button:SetPoint("LEFT", import, "RIGHT", 6, 0)
+	-- Sauvegarde avant import : grisé tant qu'aucun import n'a eu lieu
+	local undo = UI.Button(box, L["Annuler l'import"], 160, 24, function()
+		local ok, message = Z:UndoImport()
+		if ok then RefreshShownPages() end
+		Say(result, ok, message)
+	end)
+	undo:SetPoint("TOPRIGHT", 0, -48)
+	undo.label:SetJustifyH("CENTER")
+	undo.tip = L["Remet la configuration d'avant le dernier import (code collé ou configuration reçue). Aussi : /lyorune annuler."]
+	local button = UI.Button(box, L["Importer"], 160, 24, DoImport)
+	button:SetPoint("RIGHT", undo, "LEFT", -6, 0)
 	button.label:SetJustifyH("CENTER")
-	box.import = import
+	box.import, box.undo = import, undo
+	box.Update = function()
+		local can = Z:CanUndoImport()
+		undo:SetAlpha(can and 1 or 0.4)
+		undo:EnableMouse(can)
+	end
+	box:SetScript("OnShow", box.Update)
+	box:Update()
 	Register(page, L["Recevoir une configuration"], box)
+	Register(page, L["Annuler l'import"], undo)
 	return box
 end
 
@@ -2335,7 +2352,7 @@ local function SyncWho(page, width)
 	return who
 end
 
--- Remise à zéro : clics de la classe, tous les réglages, ou l'annulation du dernier import (#29)
+-- Remise à zéro : clics de la classe ou tous les réglages (#29 ; « Annuler l'import » est dans Recevoir)
 local function ResetBox(page, width)
 	local box = CreateFrame("Frame", nil, page)
 	box:SetSize(width, 76)
@@ -2346,7 +2363,7 @@ local function ResetBox(page, width)
 		function()
 			Z:ResetClassClicks()
 			RefreshShownPages()
-			Say(result, true, L["Clics de la classe rétablis."])
+			Say(result, true, L["Raccourcis de la classe rétablis."])
 		end)
 	clicks:SetPoint("TOPLEFT")
 	box.classClicks = clicks
@@ -2359,23 +2376,6 @@ local function ResetBox(page, width)
 	reset:SetPoint("TOPLEFT", 0, -30)
 	reset.tip = L["Remet tous les réglages d'origine. La position des cadres et vos profils enregistrés sont conservés."]
 	Register(page, L["Tout réinitialiser"], reset)
-	-- Sauvegarde avant import : grisé tant qu'aucun import n'a eu lieu
-	local undo = UI.Button(box, L["Annuler l'import"], HALF, 24, function()
-		local ok, message = Z:UndoImport()
-		if ok then RefreshShownPages() end
-		Say(result, ok, message)
-	end)
-	undo:SetPoint("LEFT", reset, "RIGHT", 6, 0)
-	undo.label:SetJustifyH("CENTER")
-	undo.tip = L["Remet la configuration d'avant le dernier import (code collé ou configuration reçue). Aussi : /lyorune annuler."]
-	Register(page, L["Annuler l'import"], undo)
-	box.undo = undo
-	box.Update = function()
-		undo:SetAlpha(Z:CanUndoImport() and 1 or 0.4)
-		undo:EnableMouse(Z:CanUndoImport())
-	end
-	box:SetScript("OnShow", box.Update)
-	box:Update()
 	return box
 end
 
@@ -2838,9 +2838,9 @@ local function Chapters()
 			} },
 			{ "Lancement du sort", tab = "Lancement et rangs", {
 				{ "check", "castOnDown", "Lancer le sort dès l'appui (plus rapide)" },
-				{ "check", "autoRes", "Le même clic relève un joueur mort", "Si la cible est morte, votre sort de soin est remplacé par votre résurrection." },
+				{ "check", "autoRes", "Le même clic relève un joueur mort", short = "Le même raccourci relève un mort", "Si la cible est morte, votre sort de soin est remplacé par votre résurrection." },
 				{ "check", "enemyGuard", "Aucun soin sur un ennemi", "Sur une case qui montre un ennemi (Cible, Focalisation, allié sous Contrôle mental), un raccourci sans variante « Sur un ennemi » ne fait rien : votre soin ne part jamais vers lui. Cibler, Menu du joueur et Arrêter l'incantation marchent partout.", desc = "Un raccourci sans variante ennemie n'y fait rien." },
-				{ "check", "clicksPerSpec", "Clics propres à chaque spécialisation", "Chaque groupe de talents a ses clics et ses touches ; ils changent tout seuls avec vos talents. Décoché : les mêmes partout.", fine = true },
+				{ "check", "clicksPerSpec", "Clics propres à chaque spécialisation", short = "Raccourcis par spécialisation", "Chaque groupe de talents a ses clics et ses touches ; ils changent tout seuls avec vos talents. Décoché : les mêmes partout.", fine = true },
 				{ "check", "externalClicks", "Laisser Clique ou le jeu gérer les clics", "À cocher seulement si vous préférez Clique ou le clic-soin du jeu : les clics de Lyorune sont alors coupés.", fine = true },
 			} },
 			{ "Rangs et bijoux", {
@@ -2854,7 +2854,7 @@ local function Chapters()
 					Z:ResetClickStats()
 					RefreshClicks()
 				end, "Remet à zéro les comptes de la spécialisation affichée.", dep = { "clickStats", true } },
-				{ "check", "newSpellAlert", "Signaler un nouveau sort sans clic", "Quand vous apprenez un sort utilisable sur un allié qui n'a encore ni clic ni touche : un message, et le sort en haut de ce chapitre avec le bouton « Attribuer ».", fine = true },
+				{ "check", "newSpellAlert", "Signaler un nouveau sort sans clic", short = "Signaler un sort sans raccourci", "Quand vous apprenez un sort utilisable sur un allié qui n'a encore ni clic ni touche : un message, et le sort en haut de ce chapitre avec le bouton « Attribuer ».", fine = true },
 				{ "check", "clickConflictAlert", "Signaler un clic pris aussi par le jeu", "Si le « clic pour lancer » du jeu utilise la même combinaison qu'un clic de Lyorune : un message, et la ligne en orange dans ce chapitre. Lyorune ne modifie jamais les raccourcis du jeu.", fine = true },
 			} },
 			{ "Macros pour les barres", master = "actionBarMacros", {
@@ -2967,7 +2967,7 @@ local function Chapters()
 				{ "seg", "visibility", "Afficher les cadres", nil, "En permanence (pratique pour se soigner en quête, en combat comme hors combat), ou seulement pendant les combats : les cadres apparaissent alors tout seuls au début du combat." },
 				{ "check", "showSolo", "Mon cadre quand je suis seul" },
 				{ "check", "showTanks", "Cadre séparé pour les tanks", desc = "Un second cadre, déplaçable, qui ne montre que les tanks." },
-				{ "check", "showTarget", "Case de ma cible", "Dans un petit cadre « Cible », déplaçable : mêmes clics et même apparence que les autres cases. Un ennemi est en rouge, sans icônes." },
+				{ "check", "showTarget", "Case de ma cible", "Dans un petit cadre « Cible », déplaçable : mêmes raccourcis et même apparence que les autres cases. Un ennemi est en rouge, sans icônes." },
 				{ "seg", "pets", "Familiers", nil, "En groupe : les familiers forment une colonne à part, à droite du groupe, chacun en face de son maître, aux couleurs de son maître en plus pâle. En raid aussi : une colonne « Familiers » à droite des groupes, rangée dans l'ordre des groupes, chaque case portant le nom du maître. Un familier apparaît dès qu'il est appelé, même en combat.", desc = "En groupe : en face de leur maître. En raid : une colonne à droite des groupes." },
 				{ "step", "petSize", "Taille des familiers (%)", "Taille de leurs cases, par rapport à celle d'un joueur.", fine = true, dep = { "pets", "!OFF" } },
 				{ "check", "showTargetTarget", "Case de la cible de ma cible", "Par exemple le joueur que le boss frappe. Revue deux fois par seconde : le jeu ne prévient pas quand elle change.", fine = true },
@@ -3058,7 +3058,7 @@ local function Chapters()
 			} },
 			{ "Au survol d'une case", {
 				{ "check", "showTooltip", "Infobulle au survol (hors combat)" },
-				{ "check", "clickTooltip", "Mes clics dans l'infobulle", "Au survol d'une case, hors combat : chaque clic et chaque touche avec son sort ou sa macro.", fine = true },
+				{ "check", "clickTooltip", "Mes clics dans l'infobulle", short = "Mes raccourcis dans l'infobulle", "Au survol d'une case, hors combat : chaque clic et chaque touche avec son sort ou sa macro.", fine = true },
 				{ "check", "pingCells", "Signal du jeu sur une case", "Survolez une case et appuyez sur la touche de signal du jeu : le joueur est marqué pour tout le groupe, sans viser son personnage.", fine = true },
 			} },
 		} },
@@ -3075,20 +3075,20 @@ local function Chapters()
 				{ "seg", "buffPlace", "Emplacement des buffs manquants", nil, "Avec les cadres : un bandeau fin sous le dernier groupe (le joueur, puis « +N autres » ou le sort), qui passe au buff suivant après chaque sort. Où vous voulez : une petite fenêtre à déplacer." },
 				{ "custom", BuffWatchList },
 				{ "step", "buffGroupAt", "Sort de groupe dès (joueurs sans le buff)", "Nombre de joueurs sans le buff, à portée du sort, à partir duquel une seule ligne « Tout le raid » lance la version de groupe (Prière de robustesse, Don du fauve...), qui touche tout le raid. Leurs cases montrent alors l'icône de cette version. Un joueur trop loin ne compte pas : il garde sa propre ligne.", desc = "Ex. : à 3, trois joueurs sans Marque du fauve donnent une seule ligne qui lance Don du fauve." },
-				{ "custom", BuffGroups },
 				{ "step", "buffRenew", "Proposer à nouveau sous (secondes)", "Un buff qui finit dans moins de secondes que ce nombre est proposé comme s'il manquait, en gris sur la case : pratique avant un boss. Jamais avant le dernier quart d'un buff court. 0 : seulement quand il manque.", desc = "Au départ : 75 secondes avant la fin. 0 : seulement quand le buff manque." },
 			} },
 			{ "Mes joueurs", tab = "Répartition", {
 				{ "note", "Les joueurs dont vous vous occupez portent un trait doré au bord gauche de leur case. Utile même si vous êtes seul à avoir Lyorune.", 30 },
-				{ "check", "assignMark", "Repère sur mes joueurs", "Un trait doré au bord gauche de la case de chaque joueur dont vous vous occupez : vos groupes de raid et vos joueurs choisis. Rien ne s'affiche tant que vous n'avez rien choisi." },
-				{ "custom", AssignGroups },
+				{ "custom", AssignGroups }, -- groupes et joueurs choisis avant le trait doré (maquette s21)
 				ListBox("assignPlayers", "Joueurs dont je m'occupe", "Un tank, un joueur à surveiller. Tapez un nom puis Entrée, ou survolez sa case et tapez /lyorune pourmoi.", Z.CleanPinName),
+				{ "check", "assignMark", "Repère sur mes joueurs", "Un trait doré au bord gauche de la case de chaque joueur dont vous vous occupez : vos groupes de raid et vos joueurs choisis. Rien ne s'affiche tant que vous n'avez rien choisi." },
 				{ "check", "assignFade", "Estomper un peu les autres", "Les joueurs dont vous ne vous occupez pas sont un peu plus transparents. Votre propre case reste nette.", fine = true },
 				{ "custom", AssignStatus },
 				{ "check", "assignAccept", "Appliquer la répartition du chef", "Le chef ou un assistant envoie qui soigne quoi et qui buffe quoi : vos repères et vos buffs suivent tout de suite, avec une ligne dans la discussion. Votre propre choix revient quand vous quittez le groupe. Décochée : les répartitions reçues sont ignorées. Pendant un combat de boss ou un match JcJ, le jeu bloque les messages : la répartition part avant.", dep = { "syncEnabled", true } },
 				{ "button", "Répartir les soigneurs...", function() Z:OpenAssign() end, "Chef ou assistant : cochez ce que chaque soigneur soigne et envoyez-le avant le combat. Ceux qui ont Lyorune le voient sur leurs cases, et le soigneur prévu s'affiche au survol. Aussi : /lyorune repartir." },
 			} },
 			{ "Répartition des buffs", {
+				{ "custom", BuffGroups }, -- déplacé de « Buffs à poser » (maquette s21)
 				{ "custom", BlessingGrid },
 				{ "check", "blessingSync", "Entente entre paladins", "Les paladins qui ont Lyorune s'annoncent leurs bénédictions avant le combat : aucun ne pose celle d'un autre sur le même joueur. Sans cette case, une bénédiction déjà posée par un autre paladin est tout de même respectée.", dep = { "syncEnabled", true } },
 				{ "button", "Répartir les buffs...", function() Z:OpenBuffAssign() end, "Chef ou assistant : cochez les groupes que chacun buffe et la bénédiction que chaque paladin pose en premier, puis envoyez avant le combat. Aussi : /lyorune repartir buffs." },
@@ -3120,7 +3120,7 @@ local function Chapters()
 		} },
 		{ name = "Profils et partage", family = "Partager", rune = 20, old = { "Profils" }, intro = "Vos profils, le partage avec vos amis et la synchronisation.", sections = {
 			{ "Mes profils", tab = "Mes profils", {
-				{ "note", "Vos réglages d'apparence, enregistrés sous un nom. Clics, macros, listes et annonces n'en font pas partie : ils ne changent jamais avec le profil.", 30 },
+				{ "note", "Vos réglages d'apparence, enregistrés sous un nom. Raccourcis, macros, listes et annonces n'en font pas partie : ils ne changent jamais avec le profil.", 30 },
 				{ "custom", ProfileBox },
 			} },
 			{ "Profils automatiques", master = "autoProfile", {
@@ -3318,7 +3318,7 @@ local function ResetLine(chapter, page)
 	line:SetPoint("TOPRIGHT", 0, -2)
 	line.button = ArmedButton(line, "Rétablir cette page", "Cliquez encore pour confirmer", 200, function() ResetChapter(chapter) end)
 	line.button:SetPoint("RIGHT")
-	line.button.tip = L["Chaque réglage de ce chapitre reprend sa valeur d'installation. Vos listes, vos textes d'annonce, vos clics et vos profils ne changent pas."]
+	line.button.tip = L["Chaque réglage de ce chapitre reprend sa valeur d'installation. Vos listes, vos textes d'annonce, vos raccourcis et vos profils ne changent pas."]
 	page.reset = line
 end
 
@@ -4007,7 +4007,7 @@ local function UndoChanges()
 	if Z.RefreshClicks then Z.RefreshClicks() end
 	RefreshShownPages()
 	if witness then witness.Spark() end
-	if InCombatLockdown() then Z:Print(L["vos clics reviendront à la fin du combat."]) end
+	if InCombatLockdown() then Z:Print(L["vos raccourcis reviendront à la fin du combat."]) end
 end
 
 UpdateFoot = function()
@@ -4067,13 +4067,13 @@ local function BuildFoot()
 		if window.saveBox:IsShown() then window.saveBox:Hide() else window.saveBox:Show() end
 	end)
 	save.label:SetJustifyH("CENTER")
-	save.tip = L["Tout s'enregistre déjà tout seul. Ce bouton garde en plus vos réglages du moment sous un nom, comme profil : vous y reviendrez par Profils et partage. Vos clics et vos listes restent les mêmes dans tous les profils."]
+	save.tip = L["Tout s'enregistre déjà tout seul. Ce bouton garde en plus vos réglages du moment sous un nom, comme profil : vous y reviendrez par Profils et partage. Vos raccourcis et vos listes restent les mêmes dans tous les profils."]
 	window.save, window.saveBox = save, SaveBox(save)
 
 	-- À droite, sous la case témoin : montré seulement si un réglage a changé depuis l'ouverture
 	local undo = ArmedButton(window, "Annuler mes changements", "Cliquez encore pour confirmer", 214, UndoChanges)
 	undo:SetHeight(22)
-	undo.tip = L["Tout ce que vous avez changé depuis l'ouverture de cette fenêtre reprend sa valeur d'avant : réglages, clics, listes et macros. Vos profils enregistrés ne changent pas."]
+	undo.tip = L["Tout ce que vous avez changé depuis l'ouverture de cette fenêtre reprend sa valeur d'avant : réglages, raccourcis, listes et macros. Vos profils enregistrés ne changent pas."]
 	undo:Hide()
 	window.undo = undo
 

@@ -462,7 +462,8 @@ local function Ask(sender, code)
 		prompt.text:SetJustifyH("LEFT")
 		prompt.accept = UI.Button(prompt, L["Importer"], 110, 26, function()
 			if GetTime() < prompt.readyAt then return end
-			local _, message = Z:Import(prompt.code)
+			local ok, message = Z:Import(prompt.code)
+			if ok and Z.RefreshOptionPages then Z.RefreshOptionPages() end -- options ouvertes : réglages et « Annuler l'import » suivent
 			Z:Print(message)
 			prompt:Hide()
 		end)
