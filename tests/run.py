@@ -28,6 +28,8 @@ def _lit(v):
     if isinstance(v, list): return '{' + ','.join(_lit(x) for x in v) + '}'
     return '{' + ','.join('[%s]=%s' % (_lit(k), _lit(x)) for k, x in v.items()) + '}'
 rt.execute('STRUCTURE_V4 = ' + _lit(json.loads(read(os.path.join(here, 'structure-v4.json')))))
+# Les 66 noms courts de la maquette (refonte-options/outils-maquette/inventaire.py --noms-json, sous-lot 10a3)
+rt.execute('SHORT_NAMES = ' + _lit(json.loads(read(os.path.join(here, 'noms-courts.json')))))
 rt.execute('BEFORE = {} for k in pairs(_G) do BEFORE[k] = true end')
 files = [l.strip().replace('\\', '/') for l in read(os.path.join(addon, 'Lyorune.toc')).splitlines() if l.strip().endswith('.lua')]
 rt.execute('NS = {}')
@@ -17458,6 +17460,73 @@ step("refonte des options, sous-lot 10a2 : interrupteur dans le titre, partie gr
   assert(Z:OptionChapter() == "Mes soins" and title.glow:IsShown() and title.light:IsPlaying(), "recherche : titre de la partie eclaire")
   for key, value in pairs(saved) do Z.db[key] = value end
   Z:Refresh()
+  w:Hide()
+end)
+
+step("refonte des options, sous-lot 10a3 : noms courts dans la page, nom long dans la recherche, deplacements de s21", function()
+  -- Un nom court pas encore posé est permis jusqu'au sous-lot de son chapitre ; un sous-lot fini retire son
+  -- chapitre de cette table, vide en 10n. Les noms « raccourcis » (10a3) et les titres à interrupteur (10a2) sont posés.
+  local LATER = { ["Sorts et raccourcis"] = "10e", ["Mes soins"] = "10f", ["Vie et portée"] = "10c", ["Affaiblissements"] = "10g",
+    ["Disposition"] = "10h", ["Joueurs"] = "10h", ["Apparence"] = "10i", ["Buffs et répartition"] = "10j", ["Alertes"] = "10j",
+    ["Profils et partage"] = "10k", ["Général et aide"] = "10k", ["Les amis de Lyorune"] = "10l" }
+  local MUST = { autoRes = true, clicksPerSpec = true, newSpellAlert = true, clickTooltip = true }
+  local function Plain(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("’", "'"):gsub("\194\160", " ")) end
+  Z:ToggleOptions("Accueil")
+  local w = Z:OptionsWindow()
+  local labels = "|" .. table.concat(Z:OptionLabels(), "|") .. "|"
+  local where = {}
+  for _, chapter in ipairs(w.chapters) do
+    local page = w.Select(chapter.name)
+    for key, widget in pairs(page.content.settings or {}) do where[key] = { chapter.name, widget } end
+  end
+  local placed, waiting = 0, 0
+  for _, n in ipairs(SHORT_NAMES) do
+    local at = assert(where[n.key], "reglage absent des pages : " .. n.key)
+    local widget = at[2]
+    local title = widget:GetParent().switch == widget and widget:GetParent() -- interrupteur dans le titre (10a2)
+    local shown = Plain((title or widget).label:GetText())
+    if shown == n.short then
+      placed = placed + 1
+    else
+      assert(not MUST[n.key], n.key .. " : nom court attendu dans la page, trouve : " .. shown)
+      assert(LATER[at[1]], n.key .. " (" .. at[1] .. ") : nom court « " .. n.short .. " » absent, trouve « " .. shown .. " »")
+      assert(shown == n.long, n.key .. " : ni le nom court ni le nom d'aujourd'hui : " .. shown)
+      waiting = waiting + 1
+    end
+    -- La recherche (Ctrl F) garde le nom long d'aujourd'hui
+    assert(labels:find("|" .. n.long .. "|", 1, true), n.key .. " : nom long absent de la recherche")
+  end
+  assert(placed >= 4 + 7 and placed + waiting == #SHORT_NAMES, "noms poses : " .. placed)
+  -- La recherche sur un nom long tombe sur le réglage au nom court
+  w.search:SetText("Clics propres a chaque") w.search:Run("OnTextChanged", true)
+  assert(w.results.rows[1]:IsShown() and w.results.rows[1].entry.key == "clicksPerSpec", "recherche par le nom long")
+  w.search:SetText("") w.search:Run("OnTextChanged", true)
+  -- Déplacements de s21 : groupes à buffer en tête de Répartition des buffs, « Annuler l'import » dans Recevoir,
+  -- groupes et joueurs choisis avant le trait doré
+  local buffs = w.Select("Buffs et répartition")
+  local index, titleOf = {}, {}
+  local title
+  for i, part in ipairs(buffs.parts) do
+    local f = part.widget
+    if part.title then title = Plain(f.label:GetText()) end
+    index[f] = i
+    titleOf[f] = title
+    if f.label and f.label.GetText then index[Plain(f.label:GetText())] = i end
+  end
+  assert(titleOf[Z.buffGroupsBox] == "Répartition des buffs" and index[Z.buffGroupsBox] < index[Z.blessingGridBox], "groupes a buffer : en tete de Repartition des buffs")
+  local mark = index[buffs.content.settings.assignMark]
+  assert(index["Groupes de raid dont je m'occupe"] < mark and index["Joueurs dont je m'occupe"] < mark, "groupes et joueurs choisis apres le trait dore")
+  local profiles = w.Select("Profils et partage")
+  local receive
+  for _, part in ipairs(profiles.parts) do if part.widget.import then receive = part.widget end end
+  assert(receive and receive.undo and receive.undo:GetParent() == receive, "Annuler l'import hors de Recevoir")
+  Z.db.importBackup = nil receive:Update()
+  assert(receive.undo:GetAlpha() < 1, "Annuler l'import : grise sans import")
+  -- Un vrai import depuis la page : le bouton se rallume (RefreshShownPages), l'annulation le grise de nouveau
+  receive.import:SetText(Z:Export()) receive.import:Run("OnEnterPressed")
+  assert(Z:CanUndoImport() and receive.undo:GetAlpha() == 1, "Annuler l'import : rallume apres un import")
+  receive.undo:Run("OnClick", "LeftButton")
+  assert(not Z:CanUndoImport() and receive.undo:GetAlpha() < 1, "Annuler l'import : grise apres l'annulation")
   w:Hide()
 end)
 

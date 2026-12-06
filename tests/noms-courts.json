@@ -1,0 +1,332 @@
+[
+ {
+  "key": "castOnDown",
+  "long": "Lancer le sort dès l'appui (plus rapide)",
+  "short": "Lancer dès l'appui"
+ },
+ {
+  "key": "autoRes",
+  "long": "Le même clic relève un joueur mort",
+  "short": "Le même raccourci relève un mort"
+ },
+ {
+  "key": "clicksPerSpec",
+  "long": "Clics propres à chaque spécialisation",
+  "short": "Raccourcis par spécialisation"
+ },
+ {
+  "key": "rankAdapt",
+  "long": "Rang adapté au niveau du joueur soigné",
+  "short": "Rang adapté au niveau du joueur"
+ },
+ {
+  "key": "clickStats",
+  "long": "Compter mes clics",
+  "short": "Compter mes clics et mes touches"
+ },
+ {
+  "key": "newSpellAlert",
+  "long": "Signaler un nouveau sort sans clic",
+  "short": "Signaler un sort sans raccourci"
+ },
+ {
+  "key": "clickConflictAlert",
+  "long": "Signaler un clic pris aussi par le jeu",
+  "short": "Signaler un clic pris par le jeu"
+ },
+ {
+  "key": "actionBarMacros",
+  "long": "Créer une macro par sort de mes clics",
+  "short": "Macros pour les barres"
+ },
+ {
+  "key": "showHots",
+  "long": "Mes soins sur la durée",
+  "short": "Soins sur la durée"
+ },
+ {
+  "key": "hotCount",
+  "long": "Nombre de soins affichés",
+  "short": "Nombre de mes soins affichés"
+ },
+ {
+  "key": "hotFade",
+  "long": "Icône qui s'efface à la fin",
+  "short": "Icône qui pâlit à la fin"
+ },
+ {
+  "key": "incomingText",
+  "long": "Chiffre des soins en route",
+  "short": "Chiffre des soins"
+ },
+ {
+  "key": "healLanding",
+  "long": "Éclat quand mon soin arrive",
+  "short": "Éclat à l'arrivée du soin"
+ },
+ {
+  "key": "castFill",
+  "long": "Mon soin se remplit pendant l'incantation",
+  "short": "Remplissage pendant l'incantation"
+ },
+ {
+  "key": "hotPrediction",
+  "long": "Mes soins sur la durée sur la barre",
+  "short": "Mes soins sur la durée à venir"
+ },
+ {
+  "key": "hotPending",
+  "long": "Ma Prière de guérison en attente",
+  "short": "Prière de guérison en attente"
+ },
+ {
+  "key": "showAbsorb",
+  "long": "Bouclier d'absorption",
+  "short": "Boucliers d'absorption"
+ },
+ {
+  "key": "lowHealthAt",
+  "long": "Seuil de vie basse (%)",
+  "short": "Seuil de vie basse"
+ },
+ {
+  "key": "healthyFadeAt",
+  "long": "Seuil de bonne santé (%)",
+  "short": "Seuil de bonne santé"
+ },
+ {
+  "key": "farHint",
+  "long": "Joueur très loin : empreintes",
+  "short": "Empreintes au-delà de 100 m"
+ },
+ {
+  "key": "losHint",
+  "long": "Soin refusé, hors de vue : un œil",
+  "short": "Œil quand le joueur est hors de vue"
+ },
+ {
+  "key": "showDispel",
+  "long": "Cadre coloré quand je peux dissiper",
+  "short": "Cadre coloré si je peux dissiper"
+ },
+ {
+  "key": "soundDispel",
+  "long": "Son quand je peux dissiper un affaiblissement",
+  "short": "Son si je peux dissiper"
+ },
+ {
+  "key": "dispelCount",
+  "long": "Affaiblissements à dissiper",
+  "short": "À dissiper, montrés d'abord"
+ },
+ {
+  "key": "bossDebuffs",
+  "long": "Affaiblissement important en grand",
+  "short": "Important en grand"
+ },
+ {
+  "key": "importantGlow",
+  "long": "Contour lumineux si important",
+  "short": "Contour lumineux"
+ },
+ {
+  "key": "importantSound",
+  "long": "Son pour ceux de ma liste",
+  "short": "Son pour ma liste"
+ },
+ {
+  "key": "privateAuras",
+  "long": "Afficher les auras privées",
+  "short": "Auras privées des boss"
+ },
+ {
+  "key": "privateAuraSize",
+  "long": "Taille des auras privées",
+  "short": "Taille"
+ },
+ {
+  "key": "showTanks",
+  "long": "Cadre séparé pour les tanks",
+  "short": "Cadre des tanks"
+ },
+ {
+  "key": "petSize",
+  "long": "Taille des familiers (%)",
+  "short": "Taille de leurs cases"
+ },
+ {
+  "key": "showGroupLabels",
+  "long": "Numéro de groupe au-dessus des cases",
+  "short": "Numéro de groupe au-dessus"
+ },
+ {
+  "key": "gridSize",
+  "long": "Cases par colonne en grille",
+  "short": "Cases par colonne"
+ },
+ {
+  "key": "scale",
+  "long": "Échelle générale (%)",
+  "short": "Échelle générale"
+ },
+ {
+  "key": "frameAlpha",
+  "long": "Opacité des cadres (%)",
+  "short": "Opacité des cadres"
+ },
+ {
+  "key": "rangeAlpha",
+  "long": "Opacité hors de portée (%)",
+  "short": "Opacité hors de portée"
+ },
+ {
+  "key": "brightness",
+  "long": "Luminosité des barres (%)",
+  "short": "Luminosité des barres"
+ },
+ {
+  "key": "showLeader",
+  "long": "Chef de groupe et assistants",
+  "short": "Chef et assistants"
+ },
+ {
+  "key": "showCenter",
+  "long": "Icône au centre de la case",
+  "short": "Icône au centre"
+ },
+ {
+  "key": "showSummonPhase",
+  "long": "Invocation en cours, autre phase",
+  "short": "Invocation, autre phase"
+ },
+ {
+  "key": "centerTimers",
+  "long": "Temps restant et coche à l'arrivée",
+  "short": "Temps restant et coche verte"
+ },
+ {
+  "key": "threatGlow",
+  "long": "Intensité de la surbrillance (%)",
+  "short": "Halo autour du trait"
+ },
+ {
+  "key": "showTooltip",
+  "long": "Infobulle au survol (hors combat)",
+  "short": "Infobulle hors combat"
+ },
+ {
+  "key": "clickTooltip",
+  "long": "Mes clics dans l'infobulle",
+  "short": "Mes raccourcis dans l'infobulle"
+ },
+ {
+  "key": "missingBuffs",
+  "long": "Mes buffs sur la case",
+  "short": "Mes buffs sur les cases"
+ },
+ {
+  "key": "uniqueLive",
+  "long": "Buffs uniques en temps réel",
+  "short": "Buff unique en temps réel"
+ },
+ {
+  "key": "buffPanel",
+  "long": "Buffs manquants à poser",
+  "short": "Buffs à poser"
+ },
+ {
+  "key": "buffGroupAt",
+  "long": "Sort de groupe dès (joueurs sans le buff)",
+  "short": "Sort de groupe dès"
+ },
+ {
+  "key": "buffRenew",
+  "long": "Proposer à nouveau sous (secondes)",
+  "short": "Proposer à nouveau sous"
+ },
+ {
+  "key": "combatKey",
+  "long": "En combat, la touche relance mon buff unique",
+  "short": "Touche de combat : mon buff unique"
+ },
+ {
+  "key": "assignMark",
+  "long": "Repère sur mes joueurs",
+  "short": "Trait d'or sur mes joueurs"
+ },
+ {
+  "key": "assignAccept",
+  "long": "Appliquer la répartition du chef",
+  "short": "Suivre la répartition du chef"
+ },
+ {
+  "key": "manaThreshold",
+  "long": "Seuil de mana faible (%)",
+  "short": "Seuil de mana faible"
+ },
+ {
+  "key": "manaAlert",
+  "long": "Annoncer quand ma mana est faible",
+  "short": "Annoncer ma mana faible"
+ },
+ {
+  "key": "regenAlert",
+  "long": "Annoncer quand ma mana est remontée",
+  "short": "Annoncer ma mana remontée"
+ },
+ {
+  "key": "regenThreshold",
+  "long": "Seuil de mana remontée (%)",
+  "short": "Seuil de mana remontée"
+ },
+ {
+  "key": "resAlert",
+  "long": "Annoncer quand je ressuscite un joueur",
+  "short": "Résurrection"
+ },
+ {
+  "key": "autoProfile",
+  "long": "Changer de profil tout seul",
+  "short": "Profils automatiques"
+ },
+ {
+  "key": "syncEnabled",
+  "long": "Synchronisation entre joueurs",
+  "short": "Entre joueurs"
+ },
+ {
+  "key": "versionNotice",
+  "long": "Me prévenir si une version plus récente existe",
+  "short": "Prévenir d'une version plus récente"
+ },
+ {
+  "key": "acceptConfigs",
+  "long": "Accepter qu'on me propose une configuration",
+  "short": "Accepter les configurations"
+ },
+ {
+  "key": "showRunes",
+  "long": "Inscription runique au bas de cette fenêtre",
+  "short": "Inscription runique en bas"
+ },
+ {
+  "key": "perfMode",
+  "long": "Mode performance",
+  "short": "Performances"
+ },
+ {
+  "key": "showNews",
+  "long": "Montrer les nouveautés après une mise à jour",
+  "short": "Nouveautés après une mise à jour"
+ },
+ {
+  "key": "errorNotice",
+  "long": "Me prévenir quand Lyorune rencontre une erreur",
+  "short": "Prévenir d'une erreur"
+ },
+ {
+  "key": "notebook",
+  "long": "Tenir mon carnet",
+  "short": "Votre carnet"
+ }
+]

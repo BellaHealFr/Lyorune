@@ -214,7 +214,7 @@ Z.translations.enUS = {
 	["Soin refusé, hors de vue : un œil"] = "Heal refused, out of sight: an eye",
 	["Quand le jeu refuse votre soin parce que le joueur est derrière un pilier ou un mur, un œil apparaît 3 secondes au centre de sa case."] = "When the game refuses your heal because the player is behind a pillar or a wall, an eye shows for 3 seconds in the middle of their cell.",
 	["Icône au centre de la case : invocation proposée, acceptée ou refusée, ou joueur dans une autre phase (proche en apparence, mais hors d'atteinte)."] = "Icon in the middle of the cell: summon offered, accepted or declined, or a player in another phase (seemingly close, but out of reach).",
-	["Mes clics dans l'infobulle"] = "My clicks in the tooltip",
+	["Mes clics dans l'infobulle"] = "My clicks in the tooltip", ["Mes raccourcis dans l'infobulle"] = "My shortcuts in the tooltip",
 	["Au survol d'une case, hors combat : chaque clic et chaque touche avec son sort ou sa macro."] = "When hovering a cell, out of combat: each click and key with its spell or macro.",
 	["Contour lumineux si important"] = "Glow for important debuffs",
 	["La case s'entoure d'un contour doré qui pulse. Marche en combat pour les affaiblissements de boss : le jeu décide lui-même."] = "The cell gets a pulsing golden outline. Works in combat for boss debuffs: the game decides by itself.",
@@ -256,10 +256,10 @@ Z.translations.enUS = {
 	["Touches au survol"] = "Hover keys", ["Comportement"] = "Behaviour",
 	["Ou tapez le nom exact d'un sort, puis Entrée :"] = "Or type a spell's exact name, then Enter:",
 	["Macro"] = "Macro", ["macro"] = "macro", ["touche"] = "key",
-	["Clics de la spécialisation %d"] = "Specialization %d clicks",
-	["Mêmes clics dans toutes les spécialisations"] = "Same clicks in every specialization",
+	["Raccourcis de la spécialisation %d"] = "Specialization %d shortcuts",
+	["Mêmes raccourcis dans toutes les spécialisations"] = "Same shortcuts in every specialization",
 	["Copier l'autre spécialisation"] = "Copy the other specialization",
-	["Remplace les clics et les touches de cette spécialisation par ceux de l'autre."] = "Replaces this specialization's clicks and keys with the other one's.",
+	["Remplace les raccourcis de cette spécialisation par ceux de l'autre."] = "Replaces this specialization's shortcuts with the other one's.",
 	["Ctrl + Maj"] = "Ctrl + Shift", ["Alt + Maj"] = "Alt + Shift", ["Alt + Ctrl"] = "Alt + Ctrl", ["Alt + Ctrl + Maj"] = "Alt + Ctrl + Shift", ["Cmd"] = "Cmd",
 	["Bouton %s"] = "Button %s", ["Molette haut"] = "Wheel up", ["Molette bas"] = "Wheel down", ["Espace"] = "Space", ["Tab"] = "Tab",
 	["Entrée"] = "Enter", ["Retour arrière"] = "Backspace", ["Suppr"] = "Delete", ["Inser"] = "Insert", ["Début"] = "Home", ["Fin"] = "End",
@@ -274,18 +274,18 @@ Z.translations.enUS = {
 	["... et %d autre(s) : chapitre Sorts et raccourcis."] = "... and %d more: Spells and bindings chapter.",
 	["Nouveau sort sans clic :"] ="New spell without a click:", ["Attribuer"] = "Assign", ["Ne plus proposer ce sort."] = "Stop suggesting this spell.",
 	["Puis, sur le bouton « Ajouter », faites le clic ou la touche qui lancera ce sort."] = "Then, on the \"Add\" button, do the click or key that will cast this spell.",
-	["Signaler un nouveau sort sans clic"] = "Report a new spell without a click",
+	["Signaler un nouveau sort sans clic"] = "Report a new spell without a click", ["Signaler un sort sans raccourci"] = "Report a spell without a shortcut",
 	["Quand vous apprenez un sort utilisable sur un allié qui n'a encore ni clic ni touche : un message, et le sort en haut de ce chapitre avec le bouton « Attribuer »."] = "When you learn a spell usable on an ally that has no click or key yet: a message, and the spell at the top of this chapter with the \"Assign\" button.",
 	["nouveau : Alt + clic gauche cible un joueur, Alt + clic droit ouvre son menu (si ces clics étaient libres). Chapitre Sorts et raccourcis pour les changer."] = "new: Alt + left click targets a player, Alt + right click opens their menu (if these clicks were free). Spells and bindings chapter to change them.",
 	["Pour cibler un joueur : %s sur sa case."] = "To target a player: %s on their cell.",
 	["Pour cibler un joueur : chapitre Sorts et raccourcis, bouton « Cibler » en haut de la fenêtre des sorts."] = "To target a player: Spells and bindings chapter, \"Target\" button at the top of the spell window.",
 	["nouveau sort sans clic : %s. Chapitre Sorts et raccourcis des options, bouton « Attribuer »."] = "new spell without a click: %s. Spells and bindings chapter of the options, \"Assign\" button.",
-	["Clics propres à chaque spécialisation"] = "Separate clicks for each specialization",
+	["Clics propres à chaque spécialisation"] = "Separate clicks for each specialization", ["Raccourcis par spécialisation"] = "Shortcuts per specialization",
 	["Chaque groupe de talents a ses clics et ses touches ; ils changent tout seuls avec vos talents. Décoché : les mêmes partout."] = "Each talent group has its own clicks and keys; they switch by themselves with your talents. Unticked: the same everywhere.",
 	-- Mes macros
 	["Mes macros"] = "My macros", ["Mes macros..."] = "My macros...", ["Mes macros :"] = "My macros:",
 	["Votre bibliothèque de macros : écrire, vérifier, importer de /macro, puis glisser sur un clic ou dans une barre de sorts."] = "Your macro library: write, check, import from /macro, then drag onto a click or an action bar.",
-	["Plusieurs actions en un clic : écrivez vos macros une fois, posez-les sur autant de clics que vous voulez."] = "Several actions in one click: write your macros once, put them on as many clicks as you like.",
+	["Plusieurs actions en un clic : écrivez vos macros une fois, posez-les sur autant de raccourcis que vous voulez."] = "Several actions in one click: write your macros once, put them on as many shortcuts as you like.",
 	["Nouvelle"] = "New", ["Assistant..."] = "Wizard...", ["Importer de /macro..."] = "Import from /macro...",
 	["Importer de /macro"] = "Import from /macro",
 	["Une macro écrite pour vous : cochez ce que vous voulez, Lyorune écrit le texte."] = "A macro written for you: tick what you want, Lyorune writes the text.",
@@ -344,7 +344,7 @@ Z.translations.enUS = {
 	["plus de place pour une macro de personnage : supprimez-en une dans /macro, ou coupez l'option dans le chapitre Sorts et raccourcis."] = "no room left for a character macro: delete one in /macro, or turn the option off in the Spells and bindings chapter.",
 	["%d macro(s) créée(s) pour vos barres de sorts : chapitre Sorts et raccourcis des options, ou /macro, onglet de votre personnage."] = "%d macro(s) created for your action bars: Spells and bindings chapter of the options, or /macro, your character's tab.",
 	["Lancer le sort dès l'appui (plus rapide)"] = "Cast on key press (faster)",
-	["Le même clic relève un joueur mort"] = "The same click resurrects a dead player",
+	["Le même clic relève un joueur mort"] = "The same click resurrects a dead player", ["Le même raccourci relève un mort"] = "The same shortcut raises the dead",
 	["Si la cible est morte, votre sort de soin est remplacé par votre résurrection."] = "If the target is dead, your heal is replaced by your resurrection spell.",
 	["Laisser Clique ou le jeu gérer les clics"] = "Let Clique or the game handle clicks",
 	["Compter mes clics"] = "Count my clicks",
@@ -379,7 +379,7 @@ Z.translations.enUS = {
 	["Forme %s : cases de %d x %d, texte %d."] = "%s shape: %d x %d cells, text %d.",
 	["Remise à zéro"] = "Reset", ["Reprendre les clics proposés pour ma classe"] = "Restore the suggested clicks for my class",
 	["Tout réinitialiser"] = "Reset everything", ["Cliquez encore pour confirmer"] = "Click again to confirm",
-	["Clics de la classe rétablis."] = "Class clicks restored.", ["Tous les réglages sont revenus à l'origine."] = "All settings are back to default.",
+	["Raccourcis de la classe rétablis."] = "Class shortcuts restored.", ["Tous les réglages sont revenus à l'origine."] = "All settings are back to default.",
 	["Entre joueurs"] = "Between players",
 	["Accepter qu'on me propose une configuration"] = "Let players offer me their configuration",
 	["Seulement d'un membre du groupe, de la guilde ou d'un ami. Rien n'est appliqué sans votre accord : une fenêtre vous demande."] = "Only from a group member, a guild member or a friend. Nothing is applied without your consent: a window asks you first.",
@@ -561,10 +561,10 @@ Z.translations.enUS = {
 			.. "Dessous, « Enregistrer mes réglages » les garde sous un nom.\n\n"
 			.. "Son habillage se choisit dans Général et aide : Moderne, Classique, MMORPG, Noël ou celui de votre classe."] =
 		"Everything is set here and saved by itself. Nothing is mandatory: every element has its checkbox.\n\nOn the left, the |cff33dd88chapters|r, sorted into five families (Get started, Heal, Display, Group, Share); a golden number counts your changed settings. Below, \"Save my settings\" keeps them under a name.\n\nIts look is picked in General and help: Modern, Classic, MMORPG, Christmas or the one for your class.",
-	["Tout le chapitre tient sur une page, chaque partie sous son titre ; ses |cff33dd88onglets|r, sous son nom, y font défiler et suivent votre lecture. La case au bout d'un titre allume ou coupe la fonction de sa partie ; les réglages qui en dépendent se grisent. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation.\n\n"
+	["Tout le chapitre tient sur une page, chaque partie sous son titre ; ses |cff33dd88onglets|r, sous son nom, y font défiler et suivent votre lecture. La case au bout d'un titre allume ou coupe la fonction de sa partie ; les réglages qui en dépendent se grisent. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation. Les noms y sont courts ; la recherche garde le nom complet.\n\n"
 			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » à côté du nom du chapitre, "
 			.. "ou « Annuler mes changements » au bas de la fenêtre."] =
-		"The whole chapter fits on one page, each part under its title; its |cff33dd88tabs|r, below its name, scroll to them and follow your reading. The box at the end of a title turns its part's feature on or off; the settings that depend on it turn grey. A number is set on a rail: its |cffffd140golden line|r marks the default value.\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" next to the chapter name, or \"Undo my changes\" at the bottom of the window.",
+		"The whole chapter fits on one page, each part under its title; its |cff33dd88tabs|r, below its name, scroll to them and follow your reading. The box at the end of a title turns its part's feature on or off; the settings that depend on it turn grey. A number is set on a rail: its |cffffd140golden line|r marks the default value. Names are short there; the search keeps the full name.\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" next to the chapter name, or \"Undo my changes\" at the bottom of the window.",
 	["La |cff33dd88case témoin|r suit chaque réglage en direct, avec un faux groupe dessous.\n\n"
 			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test. Tout en bas, |cff33dd88À quoi ça sert|r explique le réglage que vous survolez."] =
 		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"25\" and \"40\" buttons open test mode. At the very bottom, |cff33dd88What it does|r explains the setting under your mouse.",
@@ -761,12 +761,12 @@ Z.translations.enUS = {
 	-- 1.14.0 : cases cible et focalisation, profils
 	["Cible"] = "Target",
 	["Case de ma cible"] = "My target's cell",
-	["Dans un petit cadre « Cible », déplaçable : mêmes clics et même apparence que les autres cases. Un ennemi est en rouge, sans icônes."] = "In a small movable \"Target\" frame: same clicks and same look as the other cells. An enemy is red, with no icons.",
+	["Dans un petit cadre « Cible », déplaçable : mêmes raccourcis et même apparence que les autres cases. Un ennemi est en rouge, sans icônes."] = "In a small movable \"Target\" frame: same shortcuts and same look as the other cells. An enemy is red, with no icons.",
 	["Case de la cible de ma cible"] = "My target's target cell",
 	["Par exemple le joueur que le boss frappe. Revue deux fois par seconde : le jeu ne prévient pas quand elle change."] = "For example the player the boss is hitting. Checked twice a second: the game gives no notice when it changes.",
 	["Case de ma focalisation"] = "My focus cell",
 	["Mes profils"] = "My profiles",
-	["Vos réglages d'apparence, enregistrés sous un nom. Clics, macros, listes et annonces n'en font pas partie : ils ne changent jamais avec le profil."] = "Your appearance settings, saved under a name. Clicks, macros, lists and announcements are not part of it: they never change with the profile.",
+	["Vos réglages d'apparence, enregistrés sous un nom. Raccourcis, macros, listes et annonces n'en font pas partie : ils ne changent jamais avec le profil."] = "Your appearance settings, saved under a name. Shortcuts, macros, lists and announcements are not part of it: they never change with the profile.",
 	["Profil"] = "Profile",
 	["(aucun)"] = "(none)",
 	["aucun"] = "none",
@@ -1021,16 +1021,16 @@ Z.translations.enUS = {
 
 	-- Fenêtre d'options à chapitres (1.26.0) : rétablir une page
 	["Rétablir cette page"] = "Reset this page",
-	["Chaque réglage de ce chapitre reprend sa valeur d'installation. Vos listes, vos textes d'annonce, vos clics et vos profils ne changent pas."] = "Every setting in this chapter goes back to its default value. Your lists, announcement texts, clicks and profiles do not change.",
+	["Chaque réglage de ce chapitre reprend sa valeur d'installation. Vos listes, vos textes d'annonce, vos raccourcis et vos profils ne changent pas."] = "Every setting in this chapter goes back to its default value. Your lists, announcement texts, shortcuts and profiles do not change.",
 
 	-- Fenêtre d'options à chapitres (1.26.0) : bas de la fenêtre, enregistrer et annuler
 	["Enregistrer mes réglages"] = "Save my settings", ["Annuler mes changements"] = "Undo my changes",
 	["Par exemple : Raid"] = "For example: Raid", ["Entrée : enregistrer. Échap : annuler."] = "Enter: save. Escape: cancel.",
-	["Tout s'enregistre déjà tout seul. Ce bouton garde en plus vos réglages du moment sous un nom, comme profil : vous y reviendrez par Profils et partage. Vos clics et vos listes restent les mêmes dans tous les profils."] =
-		"Everything is already saved by itself. This button also keeps your current settings under a name, as a profile: you can come back to it from Profiles and sharing. Your clicks and lists stay the same in every profile.",
-	["Tout ce que vous avez changé depuis l'ouverture de cette fenêtre reprend sa valeur d'avant : réglages, clics, listes et macros. Vos profils enregistrés ne changent pas."] =
-		"Everything you changed since this window was opened goes back to its previous value: settings, clicks, lists and macros. Your saved profiles do not change.",
-	["vos clics reviendront à la fin du combat."] = "your clicks will come back when combat ends.",
+	["Tout s'enregistre déjà tout seul. Ce bouton garde en plus vos réglages du moment sous un nom, comme profil : vous y reviendrez par Profils et partage. Vos raccourcis et vos listes restent les mêmes dans tous les profils."] =
+		"Everything is already saved by itself. This button also keeps your current settings under a name, as a profile: you can come back to it from Profiles and sharing. Your shortcuts and lists stay the same in every profile.",
+	["Tout ce que vous avez changé depuis l'ouverture de cette fenêtre reprend sa valeur d'avant : réglages, raccourcis, listes et macros. Vos profils enregistrés ne changent pas."] =
+		"Everything you changed since this window was opened goes back to its previous value: settings, shortcuts, lists and macros. Your saved profiles do not change.",
+	["vos raccourcis reviendront à la fin du combat."] = "your shortcuts will come back when combat ends.",
 
 	-- Fenêtre d'options à chapitres (1.26.0) : case témoin et mode test
 	["À quoi ça sert"] = "What it does", ["Survolez un réglage : son explication s'écrit ici."] = "Hover a setting: its explanation shows here.",
