@@ -17566,7 +17566,9 @@ step("refonte des options, sous-lot 10b1 : lignes compactes, rune d'or devant le
       -- Rune d'or devant le nom, dans la marge de gauche de la ligne
       if widget.changed and not part.title then
         local at = widget.changed._point
-        assert(at[1] == "LEFT" and at[3] == "LEFT" and at[4] == 0, "rune d'or hors de la marge : " .. item[2])
+        -- (vignettes : la rune en haut, à la hauteur du nom, toujours dans la marge)
+        local top = widget.runeY and at[1] == "TOPLEFT" and at[3] == "TOPLEFT"
+        assert((top or at[1] == "LEFT" and at[3] == "LEFT") and at[4] == 0, "rune d'or hors de la marge : " .. item[2])
       end
       -- Case simple devant son nom ; deux cases simples qui se suivent partagent une ligne
       if item and item[1] == "check" then
@@ -17580,7 +17582,8 @@ step("refonte des options, sous-lot 10b1 : lignes compactes, rune d'or devant le
         end
       elseif item and (item[1] == "step" or item[1] == "seg" or item[1] == "cycle") and widget.label then
         -- Noms des nombres et des choix alignés sur ceux des cases, sous-réglages compris (maquette v4 : ni décalage ni fil)
-        assert(widget.label._point[2] == 38, "nom mal aligne : " .. item[2])
+        -- (vignettes : leur nom, en petit au-dessus, s'aligne sur les cases à cocher, comme le .lab de la maquette)
+        assert(widget.label._point[2] == (item.pick and 14 or 38), "nom mal aligne : " .. item[2])
       end
       assert(not widget.thread, "fil d'un sous-reglage (absent de la maquette) : " .. tostring(item and item[2]))
       prev = part
@@ -17892,6 +17895,19 @@ step("refonte des options, sous-lot 10c2 : animations des bandes (barres qui gli
   assert(order.healLanding < order.hotPrediction and order.castFill < order.hotPrediction and order.hotPending == order.hotPrediction + 1, "ordre des soins en route")
   assert(settings.losHint.label:GetText() == Z.L["Œil quand le joueur est hors de vue"], "nom court de l'oeil")
   assert(settings.incomingSplit.label:GetText() == Z.L["De qui"], "nom court du choix des soins en route")
+  -- Vignettes de la maquette : nom en petit au-dessus, aligné sur les cases ; vignettes sur toute la largeur, chacune
+  -- avec sa petite barre (vie, puis les segments du choix)
+  for key, count in pairs({ incomingSplit = 3, absorbStyle = 2 }) do
+    local picks = settings[key]
+    assert(picks.tiles and #picks.tiles == count, key .. " en vignettes")
+    local first, last = picks.tiles[1], picks.tiles[count]
+    assert(first._point[2] == picks.label._point[2], key .. " : vignettes alignees sur le nom")
+    assert(math.abs(last._point[2] + last:GetWidth() - picks:GetWidth()) <= count, key .. " : vignettes sur toute la largeur")
+    assert(math.abs(first:GetWidth() - last:GetWidth()) < 1, key .. " : parts egales")
+    for _, t in ipairs(picks.tiles) do assert(t.art.bars and t.art.bars[2]:IsShown(), key .. " : petite barre de " .. t.value) end
+  end
+  local mine = settings.incomingSplit.tiles[2].art.bars[3]
+  assert(not (mine and mine:IsShown()) and settings.incomingSplit.tiles[1].art.bars[3]:IsShown(), "Les miens : sans le soin des autres")
   -- Éclat et remplissage pâlissent en « Tous ensemble » (maquette), et reviennent sur « Séparés »
   Z.SetOptions({ incomingSplit = "ALL" })
   assert(settings.healLanding.part.dimmed and settings.castFill.part.dimmed and not settings.incomingText.part.dimmed, "eclat et remplissage pales en Tous ensemble")

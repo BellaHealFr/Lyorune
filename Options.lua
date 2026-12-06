@@ -275,7 +275,7 @@ local function BuildItem(page, item, width, master)
 	elseif kind == "seg" and item.pick then
 		local get, set = Option(item[2])
 		widget = UI.Picks(page, shown, TranslatedChoices(Z.choices[item[2]]), get, set,
-			type(item.pick) == "table" and item.pick or nil, LINE.NAME_X, width)
+			type(item.pick) == "table" and item.pick or nil, LINE.INDENT, width) -- (nom et vignettes alignés sur les cases)
 	elseif kind == "seg" then
 		widget = UI.Segmented(page, shown, TranslatedChoices(Z.choices[item[2]]), Option(item[2]))
 	elseif kind == "step" then
@@ -2931,6 +2931,45 @@ ILL.Range = ILL.Make(function()
 	}
 end, { "farHint", "losHint", "showCenter" })
 
+-- Petites barres des vignettes de choix (maquette : .pick .mb et MB) : fond sombre, trait noir, la vie à la couleur
+-- de sa classe puis les segments du choix, en part de la barre : { début, largeur, couleur, hauteur (bande) }.
+-- Couleurs de la maquette : mon soin, celui d'un autre soigneur (plus pâle), tous ensemble, bouclier.
+local MINI = { W = 72, H = 12, ME = { 0.384, 0.878, 0.549, 1 }, OTHER = { 0.384, 0.878, 0.549, 0.45 },
+	ALL = { 0.498, 0.827, 0.604, 1 }, SHIELD = { 0.910, 0.933, 0.961, 0.85 } }
+MINI.PARTS = {
+	SPLIT = { { 0, 0.50 }, { 0.50, 0.18, MINI.ME }, { 0.68, 0.16, MINI.OTHER } },
+	MINE = { { 0, 0.50 }, { 0.50, 0.18, MINI.ME } },
+	ALL = { { 0, 0.50 }, { 0.50, 0.34, MINI.ALL } },
+	BAND = { { 0, 0.62 }, { 0, 0.50, MINI.SHIELD, 3 } },
+	FOLLOW = { { 0, 0.62 }, { 0.62, 0.20, MINI.SHIELD } },
+}
+function MINI.Draw(tile, value)
+	local art, parts = tile.art, MINI.PARTS[value] or {}
+	if not art.bars then
+		art.bg = UI.Tex(art, "BACKGROUND", 0.102, 0.059, 0.031, 1)
+		art.bg:SetAllPoints()
+		UI.Border(art, 1) -- (noir)
+		art.bars = {}
+	end
+	local r, g, b = Z.ClassColor("WARRIOR") -- la vie du guerrier, comme Torvald dans les bandes
+	for i, part in ipairs(parts) do
+		local bar = art.bars[i]
+		if not bar then
+			bar = UI.Tex(art, "ARTWORK")
+			bar:SetDrawLayer("ARTWORK", i) -- chaque segment au-dessus du précédent (la bande sur la vie)
+			art.bars[i] = bar
+		end
+		local color = part[3]
+		if color then bar:SetVertexColor(color[1], color[2], color[3], color[4]) else bar:SetVertexColor(r, g, b, 1) end
+		bar:ClearAllPoints()
+		bar:SetPoint("BOTTOMLEFT", art, "BOTTOMLEFT", part[1] * MINI.W, 0)
+		bar:SetSize(part[2] * MINI.W, part[4] or MINI.H)
+		bar:Show()
+	end
+	for i = #parts + 1, #art.bars do art.bars[i]:Hide() end
+end
+MINI.Pick = { height = MINI.H, draw = MINI.Draw }
+
 ----------------------------------------------------------------------------------------------------
 -- Les chapitres, dans l'ordre de la barre latérale : nom, famille, rune de l'atlas (1 à 24, ordre de outils/runes.py), phrase sous le titre, anciens noms
 -- d'onglet encore acceptés (Z:ToggleOptions("Clics") du tutoriel), parties { titre, lignes }.
@@ -3034,7 +3073,7 @@ local function Chapters()
 			{ "Soins en route", tab = "Soins en route et boucliers", master = "showIncoming", {
 				{ "check", "showIncoming", "Soins en route", desc = "La part de vie que les soins en cours vont rendre." },
 				{ "custom", ILL.Incoming, dep = { "showIncoming", true } },
-				{ "seg", "incomingSplit", "Soins en route de qui", short = "De qui", nil, "Séparés : votre soin au bout de la vie, puis celui des autres soigneurs, plus pâle. Les miens : seulement les vôtres. Tous ensemble : une seule couleur.", dep = { "showIncoming", true } },
+				{ "seg", "incomingSplit", "Soins en route de qui", short = "De qui", pick = MINI.Pick, nil, "Séparés : votre soin au bout de la vie, puis celui des autres soigneurs, plus pâle. Les miens : seulement les vôtres. Tous ensemble : une seule couleur.", dep = { "showIncoming", true } },
 				{ "check", "overhealWarn", "Alerte de gaspillage", "Votre soin en route devient ambre quand les soins en route dépassent la vie qui manque, cuivre quand ils la dépassent de plus d'un quart de la vie. La part qui sera perdue se voit aussi en rayures de la même teinte, sur un voile sombre, au bout de la vie et de la mana, même à pleine vie ; vos soins sur la durée y comptent aussi, s'ils sont affichés. Calculé par le jeu, marche en combat.", desc = "Votre soin en route change de teinte s'il va être perdu.", dep = { "showIncoming", true } },
 				{ "check", "incomingText", "Chiffre des soins en route", short = "Chiffre des soins", "Le montant des soins en route, en petit à leur couleur : « +2,1k ». Les miens seulement si « Soins en route de qui » est sur « Les miens », sinon tous. Écrit par le jeu, il marche en combat et s'efface quand plus rien n'arrive. Il suit le texte de vie dans l'éditeur de placement.", desc = "Le montant des soins en route, même en combat.", dep = { "showIncoming", true } },
 				{ "check", "healLanding", "Éclat quand mon soin arrive", short = "Éclat à l'arrivée du soin", "Quand votre incantation réussit, votre soin en route s'éclaire un court instant sur le joueur soigné : vous voyez où le soin est tombé. Pas en « Tous ensemble ».", dep = { { "showIncoming", true }, { "incomingSplit", "!ALL" } } },
@@ -3046,7 +3085,7 @@ local function Chapters()
 				{ "custom", ILL.Shield },
 				{ "check", "showAbsorb", "Bouclier d'absorption", short = "Boucliers d'absorption" },
 				{ "check", "showHealAbsorb", "Absorption de soins", "Bande rouge sombre au bout de la vie : la part qu'un affaiblissement « mange » avant que vos soins comptent. Calculée par le jeu, visible en combat.", desc = "Bande rouge sombre : la part qu'un affaiblissement mange avant vos soins." },
-				{ "seg", "absorbStyle", "Place du bouclier", nil, "Bande en bas : un trait fin sous la vie. À la suite de la vie : comme les cadres du jeu, le bouclier prolonge la vie, et un trait lumineux s'allume au bout quand il dépasse la vie manquante.", dep = { "showAbsorb", true } },
+				{ "seg", "absorbStyle", "Place du bouclier", pick = MINI.Pick, nil, "Bande en bas : un trait fin sous la vie. À la suite de la vie : comme les cadres du jeu, le bouclier prolonge la vie, et un trait lumineux s'allume au bout quand il dépasse la vie manquante.", dep = { "showAbsorb", true } },
 				{ "check", "absorbText", "Chiffre du bouclier", "Ce qui reste à absorber, tous boucliers comptés (le vôtre, celui d'un autre prêtre ou d'un paladin, Barrière de glace...), en petit à la couleur du bouclier : « +1,2k ». Écrit par le jeu, il marche en combat. Il s'efface quand le dernier bouclier est cassé ou fini. Il suit le texte de vie dans l'éditeur de placement.", desc = "Ce qui reste à absorber, même en combat.", dep = { "showAbsorb", true } },
 			} },
 			{ "Vie basse et bonne santé", tab = "Vie basse et portée", {
