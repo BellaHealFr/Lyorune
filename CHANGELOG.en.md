@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.65.4] - 2026-12-06
+
+### Fixed
+
+- Each character keeps its own current profile: a profile made on another character is no longer overwritten at logout, and a character without a profile gets one named after it at its first login.
+
 ## [1.65.3] - 2026-12-04
 
 ### Fixed
@@ -1270,6 +1276,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.65.4]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.3...v1.65.4
 [1.65.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.2...v1.65.3
 [1.65.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.1...v1.65.2
 [1.65.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.0...v1.65.1
