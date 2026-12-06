@@ -17353,7 +17353,11 @@ step("refonte des options, sous-lot 10a : structure v4 de la maquette, fonctions
             assert(at and at[1] == mc.name and at[2] == title and at[3] == math.max(t, 1),
               key .. " : attendu dans " .. mc.name .. " > " .. title .. ", trouve dans " .. (at and (at[1] .. " > " .. at[2]) or "aucune page"))
             local widget = page.content.settings[key]
-            assert(widget and widget:IsShown() and widget.part.tab == math.max(t, 1), key .. " : pas montre dans sa page")
+            local part = widget and (widget.part or widget:GetParent().part) -- l'interrupteur d'une partie est dans son titre
+            assert(widget and widget:IsShown() and part.tab == math.max(t, 1), key .. " : pas montre dans sa page")
+            if key == ms.master then
+              assert(widget:GetParent() == page.titles[part.section] and part.title, key .. " : interrupteur hors du titre de " .. title)
+            end
           end
         end
       end
@@ -17390,6 +17394,71 @@ step("refonte des options, sous-lot 10a : structure v4 de la maquette, fonctions
   if Z:OptionsWindow() then Z:OptionsWindow():Hide() end
   assert(loadstring(OPTIONS_LUA, "@Options.lua"))("Lyorune", NS)
   assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10a2 : interrupteur dans le titre, partie grisee en fondu, titre qui s'eclaire, marge du bas", function()
+  local saved = { showHots = Z.db.showHots, manaAlert = Z.db.manaAlert, reduceMotion = Z.db.reduceMotion }
+  Z.db.showHots, Z.db.reduceMotion = true, false
+  Z:ToggleOptions("Mes soins")
+  local w = Z:OptionsWindow()
+  local page = w.Select("Mes soins")
+  local switch = page.content.settings.showHots
+  local title = switch:GetParent()
+  -- L'interrupteur est le réglage lui-même, posé dans le titre : nom court visible, nom long pour la recherche
+  assert(title == page.titles[1] and title.switch == switch and switch.label:GetText() == "", "interrupteur dans le titre")
+  local count = page.content.settings.hotCount
+  assert(count:GetAlpha() == 1 and not (count.dimFade and count.dimFade:IsPlaying()), "partie allumee")
+  -- Un clic sur le titre coupe la partie : grisée tout de suite, en fondu (page à l'écran)
+  switch:Run("OnClick", "LeftButton")
+  assert(not Z.db.showHots and count:GetAlpha() < 1 and count.dimFade:IsPlaying(), "partie coupee : grisee en fondu")
+  switch:Run("OnClick", "LeftButton")
+  assert(Z.db.showHots and count:GetAlpha() == 1, "partie rallumee")
+  -- La rune d'or de l'interrupteur le rétablit, et un profil chargé ailleurs le fait suivre (RefreshPage)
+  Z.SetOptions({ showHots = false })
+  assert(not switch.on and switch.changed:IsShown() and count:GetAlpha() < 1, "le titre suit un changement fait ailleurs")
+  switch.changed:Run("OnClick")
+  assert(Z.db.showHots and switch.on, "rune d'or du titre")
+  -- Page cachée : aucun fondu, seulement l'opacité
+  local alerts = w.Select("Alertes")
+  count.dimFade:Stop()
+  Z.SetOptions({ showHots = false })
+  assert(count:GetAlpha() < 1 and not count.dimFade:IsPlaying(), "page cachee : pas de fondu")
+  Z.SetOptions({ showHots = true })
+  -- Seuil de mana faible : sert aussi au son et à la remontée, jamais grisé
+  local threshold = alerts.content.settings.manaThreshold
+  Z.SetOptions({ manaAlert = false })
+  assert(threshold:GetAlpha() == 1 and not threshold.part.item.dep, "seuil de mana sans dependance")
+  Z.SetOptions({ manaAlert = saved.manaAlert })
+  -- La phrase visible d'un interrupteur passe dans « À quoi ça sert »
+  local center = w.Select("Joueurs").content.settings.showCenter
+  assert(center and center.help and center.help:find("Appel, r", 1, true) and center.help:find("Réponse à l'appel", 1, true), "phrase du titre dans l'aide")
+  -- Marge de 24 pixels sous le dernier réglage de chaque chapitre
+  for _, chapter in ipairs(w.chapters) do
+    local p = w.Select(chapter.name)
+    assert(math.abs(p.scroll.content:GetHeight() - (p.used - 8 + 24)) < 0.5, "marge du bas : " .. chapter.name)
+  end
+  -- Le titre de la partie s'éclaire à l'arrivée : clic sur un onglet, puis recherche
+  page = w.Select("Mes soins")
+  NOW = NOW + 2 -- au plus 3 éclairs par seconde
+  page.tabs[3]:Run("OnClick", "LeftButton")
+  local lit = page.tabTitle[3]
+  assert(lit and lit.glow:IsShown() and lit.light:IsPlaying() and lit.lightFade:GetDuration() == 0.9, "onglet : titre eclaire")
+  Z.db.reduceMotion = true
+  NOW = NOW + 2
+  page.tabs[1]:Run("OnClick", "LeftButton")
+  assert(page.tabTitle[1].lightFade:GetDuration() == 0.3, "animations reduites : eclat court")
+  Z.db.reduceMotion = false
+  NOW = NOW + 2
+  w.search:SetText("Mes soins sur la duree") w.search:Run("OnTextChanged", true)
+  local row = w.results.rows[1]
+  assert(row:IsShown() and row.entry.widget == switch, "recherche : nom long de l'interrupteur")
+  title.light:Stop()
+  assert(not title.glow:IsShown(), "eclat arrete (page quittee) : fond cache")
+  row:Run("OnClick", "LeftButton")
+  assert(Z:OptionChapter() == "Mes soins" and title.glow:IsShown() and title.light:IsPlaying(), "recherche : titre de la partie eclaire")
+  for key, value in pairs(saved) do Z.db[key] = value end
+  Z:Refresh()
+  w:Hide()
 end)
 
 step("aucune variable globale imprevue", function()
