@@ -83,7 +83,8 @@ Z.translations.enUS = {
 	["En groupe"] = "In a party", ["En groupe et en raid"] = "In a party and a raid",
 	["Taille des familiers (%)"] = "Pet size (%)",
 	["Taille de leurs cases, par rapport à celle d'un joueur."] = "Size of their cells, compared with a player's.",
-	["Mode test"] = "Test mode", ["joueurs"] = "players", ["Joueur"] = "Player",
+	["Mode test"] = "Test mode", ["joueurs"] = "players", ["%"] = "%", ["px"] = "px", ["s"] = "s", -- unités des curseurs (Z.limits)
+	["Joueur"] = "Player",
 	["Par groupe"] = "By group", ["Par rôle"] = "By role", ["Grille"] = "Grid",
 	["Ordre du groupe"] = "Group order", ["Par nom"] = "By name", ["Par classe, puis nom"] = "By class, then name",
 	["Ordre dans chaque bloc"] = "Order in each block", ["Chaque groupe garde sa place"] = "Each group keeps its place",
@@ -561,10 +562,10 @@ Z.translations.enUS = {
 			.. "Dessous, « Enregistrer mes réglages » les garde sous un nom.\n\n"
 			.. "Son habillage se choisit dans Général et aide : Moderne, Classique, MMORPG, Noël ou celui de votre classe."] =
 		"Everything is set here and saved by itself. Nothing is mandatory: every element has its checkbox.\n\nOn the left, the |cff33dd88chapters|r, sorted into five families (Get started, Heal, Display, Group, Share); a golden number counts your changed settings. Below, \"Save my settings\" keeps them under a name.\n\nIts look is picked in General and help: Modern, Classic, MMORPG, Christmas or the one for your class.",
-	["Tout le chapitre tient sur une page, chaque partie sous son titre ; ses |cff33dd88onglets|r, sous son nom, y font défiler et suivent votre lecture. La case au bout d'un titre allume ou coupe la fonction de sa partie ; les réglages qui en dépendent se grisent. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation. Les noms y sont courts ; la recherche garde le nom complet.\n\n"
+	["Tout le chapitre tient sur une page, chaque partie sous son titre ; ses |cff33dd88onglets|r, sous son nom, y font défiler et suivent votre lecture. La case au bout d'un titre allume ou coupe la fonction de sa partie ; les réglages qui en dépendent se grisent. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation. Les noms y sont courts, la recherche garde le nom complet ; survolez un réglage, son explication s'écrit dans « À quoi ça sert ».\n\n"
 			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » à côté du nom du chapitre, "
 			.. "ou « Annuler mes changements » au bas de la fenêtre."] =
-		"The whole chapter fits on one page, each part under its title; its |cff33dd88tabs|r, below its name, scroll to them and follow your reading. The box at the end of a title turns its part's feature on or off; the settings that depend on it turn grey. A number is set on a rail: its |cffffd140golden line|r marks the default value. Names are short there; the search keeps the full name.\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" next to the chapter name, or \"Undo my changes\" at the bottom of the window.",
+		"The whole chapter fits on one page, each part under its title; its |cff33dd88tabs|r, below its name, scroll to them and follow your reading. The box at the end of a title turns its part's feature on or off; the settings that depend on it turn grey. A number is set on a rail: its |cffffd140golden line|r marks the default value. Names are short there, the search keeps the full name; hover a setting and its explanation shows in \"What it does\".\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" next to the chapter name, or \"Undo my changes\" at the bottom of the window.",
 	["La |cff33dd88case témoin|r suit chaque réglage en direct, avec un faux groupe dessous.\n\n"
 			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test. Tout en bas, |cff33dd88À quoi ça sert|r explique le réglage que vous survolez."] =
 		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"25\" and \"40\" buttons open test mode. At the very bottom, |cff33dd88What it does|r explains the setting under your mouse.",

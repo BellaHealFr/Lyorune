@@ -1642,8 +1642,11 @@ end
 -- Case à cocher. Moderne et contraste élevé : carré plat, la coche est une rune. Classique : case et coche du jeu.
 -- MMORPG et thèmes habillés : creux cerclé d'or (image), la coche est une rune. Sur une page de parchemin : creux
 -- clair au trait d'encre, la coche est une rune rouge sombre.
+-- c.indent : la case commence à cette distance du bord gauche (ligne de la page d'options : la rune d'or d'un
+-- réglage changé se pose devant, dans cette marge)
 function UI.styles.check(c, kit)
 	local tex = Inked(c) and NO_IMAGES or Images(kit)
+	local indent = c.indent or 0
 	c.box:ClearAllPoints()
 	c.mark:ClearAllPoints()
 	c.box:SetTexCoord(0, 1, 0, 1)
@@ -1652,12 +1655,12 @@ function UI.styles.check(c, kit)
 		c.box:SetTexture(tex.box)
 		c.box:SetVertexColor(1, 1, 1, 1)
 		c.box:SetSize(size, size)
-		c.box:SetPoint("LEFT", kit == "CLASSIC" and -3 or -1, 0)
+		c.box:SetPoint("LEFT", indent + (kit == "CLASSIC" and -3 or -1), 0)
 		c.border:Hide()
 	else
 		c.box:SetTexture(WHITE)
 		c.box:SetSize(16, 16)
-		c.box:SetPoint("LEFT")
+		c.box:SetPoint("LEFT", indent, 0)
 		c.border:Show()
 	end
 	if tex.check then
@@ -1670,7 +1673,7 @@ function UI.styles.check(c, kit)
 		c.mark:SetPoint("CENTER", c.box)
 	end
 	c.label:ClearAllPoints()
-	c.label:SetPoint("LEFT", c.box, "LEFT", 24, 0)
+	c.label:SetPoint("LEFT", indent + 24, 0) -- même place dans chaque thème : les noms des lignes s'alignent
 end
 
 -- Champ de saisie, liste ou zone de texte (élément avec .bg et, s'il en a une, .border).
@@ -1984,13 +1987,16 @@ local function PassWheel(frame, delta)
 	end
 end
 
--- Curseur à pas (refonte des options, lot 2) : flèche, rail, flèche, puis la valeur. La part remplie du rail dit où
--- en est la valeur entre ses limites ; un trait d'or marque la valeur d'installation (SetMark, posé par
--- UI.ChangedRune). Un clic sur le rail y porte la valeur, le glisser la suit (seulement pendant qu'on le tient).
--- La valeur se saisit aussi au clavier (clic dessus, Entrée). La molette change le nombre seulement quand la valeur
--- est active (après un clic dessus) ou avec Maj : sinon elle fait défiler la page, sans changer un réglage au
--- passage. Un nombre saisi ou pointé est ramené entre les limites et sur le pas le plus proche.
-local RAIL_W, RAIL_H, ARROW_W = 88, 12, 18
+-- Curseur à pas (maquette de la refonte, sous-lot 10b) : flèche discrète, rail fin, flèche, puis la valeur et son
+-- unité dans un petit champ. La part remplie du rail dit où en est la valeur entre ses limites ; un trait d'or
+-- marque la valeur d'installation (SetMark, posé par UI.ChangedRune). Un clic sur le rail y porte la valeur, le
+-- glisser la suit (seulement pendant qu'on le tient). La valeur se saisit aussi au clavier (clic dessus, Entrée) :
+-- le champ ne montre alors que le nombre. La molette change le nombre seulement quand la valeur est active (après un
+-- clic dessus) ou avec Maj : sinon elle fait défiler la page, sans changer un réglage au passage. Un nombre saisi ou
+-- pointé est ramené entre les limites et sur le pas le plus proche. unit : « % », « px »... (Z.limits), après une
+-- espace insécable : le nombre et son unité ne se séparent jamais.
+local RAIL_W, RAIL_H, BAR_H, ARROW_W, VALUE_W = 128, 16, 3, 16, 40
+local NBSP = "\194\160"
 
 -- Petite flèche du jeu (vers la droite, ou la gauche) sur un bouton de curseur
 local function Arrow(b, left)
@@ -2002,57 +2008,95 @@ local function Arrow(b, left)
 	return b
 end
 
-function UI.Stepper(parent, label, min, max, step, get, set)
+-- Flèche discrète du curseur : sans fond ni bordure, grise, claire au survol
+local function StepArrow(parent, left, onClick)
+	local b = Arrow(CreateFrame("Button", nil, parent), left)
+	b:SetSize(ARROW_W, 20)
+	UI.Paint(b.arrow, "dim")
+	b:SetScript("OnClick", function() Click() onClick() end)
+	b:SetScript("OnEnter", function(self) UI.Paint(self.arrow, "text") end)
+	b:SetScript("OnLeave", function(self) UI.Paint(self.arrow, "dim") end)
+	return b
+end
+
+function UI.Stepper(parent, label, min, max, step, get, set, unit)
 	local s = CreateFrame("Frame", nil, parent)
 	s:SetSize(250, 22)
 	s.label = UI.Label(s, 12)
 	s.label:SetPoint("LEFT")
 	s.label:SetText(label)
+	s.unit = unit
+	-- Valeur : petit champ habillé comme les autres, élargi pour une unité longue (jamais pliée)
 	local e = CreateFrame("EditBox", nil, s)
-	e:SetSize(40, 22)
+	e:SetSize(VALUE_W, 20)
 	e:SetPoint("RIGHT")
 	e:SetAutoFocus(false)
-	e:SetFont(UI.Font(), 12, "")
+	e:SetFont(UI.Font(), 11, "")
 	e:SetJustifyH("CENTER")
-	UI.Paint(e, "accent")
+	UI.Paint(e, "text")
+	UI.Field(e, UI.Paint(UI.Tex(e, "BACKGROUND"), "panel"), UI.Paint(UI.Border(e, 1), "line"))
+	e.bg:SetAllPoints()
 	s.value = e
-	-- Rail : habillé comme un champ ; part remplie, trait d'or de l'installation, repère de la valeur
+	-- Rail : un trait fin habillé comme un champ ; part remplie, trait d'or de l'installation, repère de la valeur.
+	-- Le cadre garde 16 pixels de haut pour la souris.
 	local rail = CreateFrame("Frame", nil, s)
 	rail:SetSize(RAIL_W, RAIL_H)
 	rail.bg = UI.Paint(UI.Tex(rail, "BACKGROUND"), "panel")
-	rail.bg:SetAllPoints()
+	rail.bg:SetPoint("LEFT")
+	rail.bg:SetPoint("RIGHT")
+	rail.bg:SetHeight(BAR_H)
 	rail.border = UI.Paint(UI.Border(rail, 1), "line")
-	UI.Field(rail, rail.bg, rail.border)
-	rail.fill = UI.Paint(UI.Tex(rail, "ARTWORK"), "accent", 0.45)
-	rail.fill:SetPoint("TOPLEFT", 2, -2)
-	rail.fill:SetPoint("BOTTOMLEFT", 2, 2)
+	rail.border:ClearAllPoints()
+	rail.border:SetPoint("TOPLEFT", rail.bg, -1, 1)
+	rail.border:SetPoint("BOTTOMRIGHT", rail.bg, 1, -1)
+	rail.fill = UI.Paint(UI.Tex(rail, "ARTWORK"), "accent", 0.85)
+	rail.fill:SetPoint("LEFT", rail.bg)
+	rail.fill:SetHeight(BAR_H)
 	rail.mark = UI.Paint(rail:CreateTexture(nil, "OVERLAY", nil, 1), "gold")
 	rail.mark:SetTexture(WHITE)
-	rail.mark:SetSize(2, RAIL_H + 6)
+	rail.mark:SetSize(1, 11)
 	rail.mark:Hide()
-	rail.thumb = UI.Paint(rail:CreateTexture(nil, "OVERLAY", nil, 2), "text")
+	rail.knobEdge = rail:CreateTexture(nil, "OVERLAY", nil, 2) -- liseré noir du repère
+	rail.knobEdge:SetTexture(WHITE)
+	rail.knobEdge:SetVertexColor(0, 0, 0, 1)
+	rail.knobEdge:SetSize(10, 14)
+	rail.thumb = UI.Paint(rail:CreateTexture(nil, "OVERLAY", nil, 3), "text")
 	rail.thumb:SetTexture(WHITE)
-	rail.thumb:SetSize(4, RAIL_H + 4)
+	rail.thumb:SetSize(8, 12)
 	s.rail = rail
-	local inner = RAIL_W - 4
 	local function Offset(value) -- position d'une valeur dans le rail, en pixels depuis son bord gauche
-		if max <= min then return 2 end
-		return 2 + inner * math.max(0, math.min(1, (value - min) / (max - min)))
+		if max <= min then return 0 end
+		return RAIL_W * math.max(0, math.min(1, (value - min) / (max - min)))
 	end
 	local function Place(t, value)
 		t:ClearAllPoints()
 		t:SetPoint("CENTER", rail, "LEFT", Offset(value), 0)
 	end
+	s.Text = function(value) -- la valeur en mots : le nombre, et son unité après une espace insécable
+		return unit and (tostring(value) .. NBSP .. unit) or tostring(value)
+	end
 	s.Update = function(self)
 		local value = get()
-		self.value:SetText(tostring(value))
+		self.value:SetText(self.value:HasFocus() and tostring(value) or self.Text(value))
 		Place(rail.thumb, value)
-		local width = Offset(value) - 2
+		Place(rail.knobEdge, value)
+		local width = Offset(value)
 		rail.fill:SetShown(width >= 1)
 		rail.fill:SetWidth(math.max(width, 1))
 		Changed(self)
 	end
+	-- Largeur du champ fixée une fois, pour la valeur la plus longue : le rail ne bouge jamais sous la souris, et les
+	-- rails d'une page restent alignés. Un EditBox ne mesure pas son texte : un texte caché le fait.
+	local measure = UI.Text(s, 11)
+	measure:Hide()
+	local widest = 0
+	for _, value in ipairs({ min, max }) do
+		measure:SetText(s.Text(value))
+		widest = math.max(widest, math.ceil(measure:GetStringWidth() or 0))
+	end
+	e:SetWidth(math.max(VALUE_W, widest + 12))
 	s.SetMark = function(_, value)
+
 		rail.mark:SetShown(type(value) == "number")
 		if type(value) == "number" then Place(rail.mark, value) end
 	end
@@ -2069,7 +2113,7 @@ function UI.Stepper(parent, label, min, max, step, get, set)
 	end
 	-- Valeur sous la souris (x : pixels depuis le bord gauche du rail)
 	s.ValueAt = function(x)
-		return s.Snap(min + (max - min) * math.max(0, math.min(1, (x - 2) / inner)))
+		return s.Snap(min + (max - min) * math.max(0, math.min(1, x / RAIL_W)))
 	end
 	local function Follow()
 		local left = rail:GetLeft()
@@ -2099,24 +2143,35 @@ function UI.Stepper(parent, label, min, max, step, get, set)
 	e:EnableMouseWheel(true)
 	e:SetScript("OnMouseWheel", Wheel)
 	e:SetScript("OnEnterPressed", function(self)
-		local typed = tonumber((self:GetText():gsub(",", ".")))
+		local number = self:GetText():gsub(NBSP, " "):match("^%s*(%-?[%d%.,]+)") -- l'unité tapée avec est permise
+		local typed = number and tonumber((number:gsub(",", ".")))
 		self:ClearFocus()
 		if typed then apply(s.Snap(typed)) else s:Update() end
 	end)
 	e:SetScript("OnEscapePressed", function(self) self:ClearFocus() s:Update() end)
 	e:SetScript("OnHide", e.ClearFocus) -- fenêtre fermée : le clavier revient au jeu
-	e:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
-	e:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) s:Update() end)
+	e:SetScript("OnEditFocusGained", function(self)
+		self.focused = true
+		UI.Style(self, "field") -- bordure montrée pendant la saisie
+		self:SetText(tostring(get())) -- le nombre seul, à saisir
+		self:HighlightText()
+	end)
+	e:SetScript("OnEditFocusLost", function(self)
+		self.focused = nil
+		UI.Style(self, "field")
+		self:HighlightText(0, 0)
+		s:Update()
+	end)
 	e:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(L["Clic : saisir la valeur au clavier, ou l'ajuster à la molette. Maj + molette : la changer sans clic."], 1, 1, 1, 1, true)
 		GameTooltip:Show()
 	end)
 	e:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	s.plus = Arrow(UI.Button(s, "", ARROW_W, 22, function() change(step) end))
-	s.plus:SetPoint("RIGHT", e, "LEFT", -2, 0)
+	s.plus = StepArrow(s, false, function() change(step) end)
+	s.plus:SetPoint("RIGHT", e, "LEFT", -4, 0)
 	rail:SetPoint("RIGHT", s.plus, "LEFT", -4, 0)
-	s.minus = Arrow(UI.Button(s, "", ARROW_W, 22, function() change(-step) end), true)
+	s.minus = StepArrow(s, true, function() change(-step) end)
 	s.minus:SetPoint("RIGHT", rail, "LEFT", -4, 0)
 	s:SetScript("OnShow", s.Update)
 	s:Update()
@@ -2269,16 +2324,18 @@ end
 -- Rune d'or à côté d'un réglage changé (valeur différente de Z.defaults). Infobulle « Rétablir : valeur »,
 -- clic : le réglage reprend sa valeur d'installation. Elle suit toute seule l'élément « widget » (case,
 -- interrupteur, nombre, choix) : sa mise à jour la montre ou la cache. Elle se pose à gauche de « anchor »
--- (la commande de la ligne, entre le nom et elle), ou à gauche de l'élément ; un curseur à pas y prend le trait
+-- (la commande de la ligne, entre le nom et elle), ou à gauche de l'élément ; anchor = "MARGIN" : plus petite, dans
+-- la marge gauche de l'élément, devant son nom (lignes de la page d'options) ; un curseur à pas y prend le trait
 -- d'or de la valeur d'installation. describe(valeur) donne la valeur en
 -- mots quand le réglage a sa propre liste de choix (Thème, Texture) : jamais un nom interne dans l'infobulle.
 function UI.ChangedRune(widget, key, get, set, anchor, describe)
 	local r = CreateFrame("Button", nil, widget)
-	r:SetSize(20, 20)
-	r:SetPoint("RIGHT", anchor or widget, "LEFT", -4, 0)
-	r.halo = UI.Paint(UI.CutRune(r:CreateTexture(nil, "BACKGROUND"), 22, 20, UI.HALOS), "gold", 0.5)
+	local margin = anchor == "MARGIN"
+	r:SetSize(margin and 14 or 20, 20)
+	if margin then r:SetPoint("LEFT", widget, "LEFT", 0, 0) else r:SetPoint("RIGHT", anchor or widget, "LEFT", -4, 0) end
+	r.halo = UI.Paint(UI.CutRune(r:CreateTexture(nil, "BACKGROUND"), 22, margin and 15 or 20, UI.HALOS), "gold", 0.5)
 	r.halo:SetPoint("CENTER")
-	r.rune = UI.Paint(UI.Rune(r, "ARTWORK", 22, 14), "gold")
+	r.rune = UI.Paint(UI.Rune(r, "ARTWORK", 22, margin and 10 or 14), "gold")
 	r.rune:SetPoint("CENTER")
 	r.key = key
 	r.Update = function(self) self:SetShown(not UI.Same(get(), Z.defaults[self.key])) end
