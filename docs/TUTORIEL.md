@@ -69,13 +69,13 @@ Chaque joueur de votre groupe a une case. La barre colorée est sa vie : plus el
 | Ce que vous voyez | Ce que cela veut dire |
 |---|---|
 | Vert clair au bout de la barre | Des soins sont déjà en route ; sur une barre verte (chasseur, moine, ou vie presque pleine en « Vie restante »), cette part est plus pâle pour rester visible |
-| Votre soin, puis une part plus pâle | « Soins en route de qui » (chapitre Vie et portée) : Séparés, votre soin au bout de la vie puis celui des autres soigneurs ; Les miens, seulement les vôtres ; Tous ensemble, une seule couleur. Marche en combat |
-| Un voile clair qui remplit votre soin | Vous incantez : plein, le soin arrive ; il s'efface si l'incantation est interrompue (« Mon soin se remplit pendant l'incantation » ; pas en « Tous ensemble ») |
+| Votre soin, puis une part plus pâle | « De qui » (chapitre Vie et portée, partie Soins en route) : Séparés, votre soin au bout de la vie puis celui des autres soigneurs ; Les miens, seulement les vôtres ; Tous ensemble, une seule couleur. Marche en combat |
+| Un voile clair qui remplit votre soin | Vous incantez : plein, le soin arrive ; il s'efface si l'incantation est interrompue (« Remplissage pendant l'incantation » ; pâle en « Tous ensemble ») |
 | Votre soin en ambre, ou en cuivre | Alerte de gaspillage : les soins en route dépassent la vie qui manque (ambre), ou la dépassent de plus d'un quart de la vie (cuivre). La part qui sera perdue se voit aussi en rayures de la même teinte, sur un voile sombre, au bout de la vie et de la mana, même à pleine vie ; vos soins sur la durée y comptent aussi, s'ils sont affichés. Calculé par le jeu, même en combat |
-| Une dernière teinte après les soins en route, plus franche au début | Ce que vos soins sur la durée vont encore rendre (Rénovation, Récupération, Rétablissement, Remous, Pénitence, Croissance sauvage) ; la partie plus franche est le prochain coup. Le segment descend à chaque coup, glisse quand vous relancez et pâlit pendant les 3 dernières secondes (« Mes soins sur la durée sur la barre », chapitre Vie et portée, même en combat) |
-| Un cadre clair à peine rempli | Votre Prière de guérison attend que ce joueur soit touché ; elle suit son nouveau porteur quand elle saute, si le jeu laisse lire l'aura (« Ma Prière de guérison en attente », réglages fins) |
-| Petit chiffre « +2,1k » à la couleur des soins | Le montant des soins en route (les vôtres seulement en « Les miens »), même en combat ; vide quand rien n'arrive (« Chiffre des soins en route », éteint au départ) |
-| Bref éclat blanc sur votre soin | Votre incantation vient de réussir : il montre le joueur soigné (« Éclat quand mon soin arrive » ; pas en « Tous ensemble ») |
+| Une dernière teinte après les soins en route, plus franche au début | Ce que vos soins sur la durée vont encore rendre (Rénovation, Récupération, Rétablissement, Remous, Pénitence, Croissance sauvage) ; la partie plus franche est le prochain coup. Le segment descend à chaque coup, glisse quand vous relancez et pâlit pendant les 3 dernières secondes (« Mes soins sur la durée à venir », chapitre Vie et portée, même en combat) |
+| Un cadre clair à peine rempli | Votre Prière de guérison attend que ce joueur soit touché ; elle suit son nouveau porteur quand elle saute, si le jeu laisse lire l'aura (« Prière de guérison en attente », juste sous « Mes soins sur la durée à venir ») |
+| Petit chiffre « +2,1k » à la couleur des soins | Le montant des soins en route (les vôtres seulement en « Les miens »), même en combat ; vide quand rien n'arrive (« Chiffre des soins », éteint au départ) |
+| Bref éclat blanc sur votre soin | Votre incantation vient de réussir : il montre le joueur soigné (« Éclat à l'arrivée du soin » ; pâle en « Tous ensemble ») |
 | Bande claire en bas de la barre | Il a un bouclier (au choix, chapitre Vie et portée, « Place du bouclier » : à la suite de la vie, rayé comme les cadres du jeu, avec un trait lumineux au bout quand le bouclier dépasse la vie manquante) |
 | Petit chiffre « +1,2k » à la couleur du bouclier | Ce qui reste à absorber, tous boucliers comptés, même en combat ; il s'efface quand le dernier bouclier est cassé ou fini (« Chiffre du bouclier », chapitre Vie et portée, éteint au départ). En Barre et Bandeau, une case trop étroite ne garde que les chiffres qui tiennent, celui des soins en premier : le chiffre de vie reste toujours lisible |
 | Une boisson en bas à gauche | Ce soigneur est à court de mana (seuil au choix dans le chapitre Joueurs, partie Mana des soigneurs) : marche en combat, même quand le jeu cache la mana |
@@ -355,7 +355,7 @@ Les fenêtres des macros, du placement des éléments, du rapport de bug, du jou
 
 Chaque élément de la case a son interrupteur, rangé selon ce qu'il montre. Rien n'est obligatoire. Vous pouvez par exemple n'afficher que les affaiblissements que vous pouvez dissiper.
 
-- **Vie et portée** : soins en route (de qui, alerte de gaspillage, leur chiffre éteint au départ ; voile pendant l'incantation et éclat à l'arrivée plus bas dans la même partie), vos soins sur la durée sur la barre (Prière de guérison en attente plus bas dans la même partie), bouclier et son chiffre (éteint au départ), liseré de vie basse, en combat seulement et jamais sur les familiers (son seuil plus bas dans la même partie), absorption de soins, joueurs en bonne santé estompés (éteint au départ, leur seuil plus bas dans la même partie), et les deux indices de portée ci-dessous.
+- **Vie et portée** : chaque partie s'ouvre sur une bande d'exemple, des cases qui suivent vos réglages (leurs barres glissent quand vous changez un réglage, comme vos cases avec « Barres animées »). Soins en route (de qui, alerte de gaspillage, leur chiffre éteint au départ, éclat à l'arrivée et remplissage pendant l'incantation, pâles en « Tous ensemble »), vos soins sur la durée à venir et la Prière de guérison en attente juste dessous, boucliers d'absorption et absorption de soins côte à côte, puis la place et le chiffre du bouclier (éteint au départ), liseré de vie basse, en combat seulement et jamais sur les familiers (son seuil juste dessous), joueurs en bonne santé estompés (éteint au départ, leur seuil juste dessous), et les deux indices de portée ci-dessous.
 - **Apparence** : nom du joueur, texte de vie, barre de mana.
 - **Mes soins** : vos soins sur la durée, les coins de la case, vos sorts suivis, la recharge globale et le trait de canalisation, vos recharges et celles du groupe, vos totems.
 - **Affaiblissements** : dissipation, image du type et son, icônes et leurs secondes, affaiblissements importants, joueur sous contrôle, auras privées des boss.
@@ -364,7 +364,7 @@ Chaque élément de la case a son interrupteur, rangé selon ce qu'il montre. Ri
 
 ### La portée (chapitre Vie et portée)
 
-**Joueur très loin : empreintes** et **Soin refusé, hors de vue : un œil** : deux interrupteurs, partie Portée. Le jeu ne donne pas la position des joueurs en donjon ni en raid (pas de flèche possible) ; ces deux indices marchent partout, même en combat.
+**Empreintes au-delà de 100 m** et **Œil quand le joueur est hors de vue** : deux interrupteurs, partie Portée. Le jeu ne donne pas la position des joueurs en donjon ni en raid (pas de flèche possible) ; ces deux indices marchent partout, même en combat.
 
 ### Vos soins sur la durée (chapitre Mes soins)
 

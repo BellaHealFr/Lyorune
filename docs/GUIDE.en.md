@@ -70,13 +70,13 @@ Every player in your group has a frame. The coloured bar is their health: the sh
 | What you see | What it means |
 |---|---|
 | Light green at the end of the bar | Heals are already on their way; on a green bar (hunter, monk, or almost full health with "Remaining health"), this part is paler to stay visible |
-| Your heal, then a paler part | "Whose incoming heals" (Health and range chapter): Separate, your heal at the end of the health then other healers' heals; Mine, only yours; All together, a single colour. Works in combat |
-| A light veil filling your heal | You are casting: once full, the heal lands; it disappears if the cast is interrupted ("My heal fills up while casting"; not with "All together") |
+| Your heal, then a paler part | "Whose" (Health and range chapter, Incoming heals part): Separate, your heal at the end of the health then other healers' heals; Mine, only yours; All together, a single colour. Works in combat |
+| A light veil filling your heal | You are casting: once full, the heal lands; it disappears if the cast is interrupted ("Fill while casting"; pale with "All together") |
 | Your heal in amber, or copper | Overheal warning: incoming heals exceed the missing health (amber), or exceed it by more than a quarter of the health (copper). The part that will be wasted also shows as stripes of the same tint, on a dark veil, at the end of the health and the mana, even at full health; your heals over time count too, if shown. Worked out by the game, even in combat |
-| A last tint after the incoming heals, brighter at its start | What your heals over time will still restore (Renew, Rejuvenation, Regrowth, Riptide, Penance, Wild Growth); the brighter part is the next tick. The segment goes down at each tick, glides when you cast again and turns paler during the last 3 seconds ("My heals over time on the bar", Health and range chapter, even in combat) |
-| A light frame, barely filled | Your Prayer of Mending is waiting for this player to get hit; it follows its new carrier when it jumps, if the game lets the aura be read ("My pending Prayer of Mending", fine settings) |
-| Small "+2.1k" number in the heal colour | The amount of incoming heals (only yours with "Mine"), even in combat; empty when nothing is coming ("Incoming heal amount", off at first) |
-| Short white flash on your heal | Your cast just succeeded: it shows the healed player ("Flash when my heal lands"; not with "All together") |
+| A last tint after the incoming heals, brighter at its start | What your heals over time will still restore (Renew, Rejuvenation, Regrowth, Riptide, Penance, Wild Growth); the brighter part is the next tick. The segment goes down at each tick, glides when you cast again and turns paler during the last 3 seconds ("My upcoming heals over time", Health and range chapter, even in combat) |
+| A light frame, barely filled | Your Prayer of Mending is waiting for this player to get hit; it follows its new carrier when it jumps, if the game lets the aura be read ("Pending Prayer of Mending", just below "My upcoming heals over time") |
+| Small "+2.1k" number in the heal colour | The amount of incoming heals (only yours with "Mine"), even in combat; empty when nothing is coming ("Heal amount", off at first) |
+| Short white flash on your heal | Your cast just succeeded: it shows the healed player ("Flash when the heal lands"; pale with "All together") |
 | Light strip at the bottom of the bar | They have a shield (your choice, Health and range chapter, "Shield position": following the health, striped like the game's frames, with a bright line at the end when the shield exceeds the missing health) |
 | Small "+1.2k" number in the shield color | What is left to absorb, every shield counted, even in combat; it disappears when the last shield breaks or ends ("Shield amount", Health and range chapter, off at first) |
 | A drink at the bottom left | This healer is low on mana (threshold of your choice in the Players chapter, Healers' mana part): works in combat, even when the game hides mana |
@@ -356,7 +356,7 @@ The macros, element placement, bug report, error log, news and performance windo
 
 Every element of the cell has its switch, filed according to what it shows. Nothing is mandatory. You can, for example, only show the debuffs you can dispel.
 
-- **Health and range**: incoming heals (whose, overheal warning, their amount off at first; veil while casting and flash when it lands further down the same part), your heals over time on the bar (pending Prayer of Mending further down the same part), shield and its amount (off at first), low health edge, in combat only and never on pets (its threshold further down the same part), heal absorb, healthy players faded (off by default, its threshold further down the same part), and the two range hints below.
+- **Health and range**: each part opens on an example strip, cells that follow your settings (their bars glide when you change a setting, like your cells with "Animated bars"). Incoming heals (whose, overheal warning, their amount off at first, flash when the heal lands and fill while casting, pale with "All together"), your upcoming heals over time with the pending Prayer of Mending just below, absorb shields and heal absorb side by side, then the shield position and amount (off at first), low health edge, in combat only and never on pets (its threshold just below), healthy players faded (off by default, its threshold just below), and the two range hints below.
 - **Look**: player name, health text, mana bar.
 - **My heals**: your heals over time, the cell corners, your tracked spells, the global cooldown and the channel line, your cooldowns and the group's, your totems.
 - **Debuffs**: dispelling, type picture and sound, icons and their seconds, important debuffs, crowd-controlled player, boss private auras.
@@ -365,7 +365,7 @@ Every element of the cell has its switch, filed according to what it shows. Noth
 
 ### Range (Health and range chapter)
 
-**Player far away: footprints** and **Heal refused, out of sight: an eye**: two switches, Range part. The game does not give player positions in dungeons or raids (no arrow possible); these two hints work everywhere, even in combat.
+**Footprints beyond 100 m** and **Eye when the player is out of sight**: two switches, Range part. The game does not give player positions in dungeons or raids (no arrow possible); these two hints work everywhere, even in combat.
 
 ### Your heals over time (My heals chapter)
 

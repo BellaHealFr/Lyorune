@@ -4245,7 +4245,7 @@ step("refonte 1.26.0, lot 2 : fenetre a chapitres, defilement, recherche", funct
           assert(Z.defaults[item[2]] ~= nil, "reglage inconnu : " .. item[2])
           inChapters[item[2]] = chapter.name
           assert(kind ~= "seg" or (#Z.choices[item[2]] >= 2 and #Z.choices[item[2]] <= 4), "trop de choix cote a cote : " .. item[2])
-          if item.dep then assert(Z.defaults[item.dep[1]] ~= nil, "reglage parent inconnu : " .. item.dep[1]) end
+          for _, dep in ipairs(item.dep and (type(item.dep[1]) == "table" and item.dep or { item.dep }) or {}) do assert(Z.defaults[dep[1]] ~= nil, "reglage parent inconnu : " .. tostring(dep[1])) end
         end
       end
     end
@@ -17481,7 +17481,7 @@ end)
 step("refonte des options, sous-lot 10a3 : noms courts dans la page, nom long dans la recherche, deplacements de s21", function()
   -- Un nom court pas encore posé est permis jusqu'au sous-lot de son chapitre ; un sous-lot fini retire son
   -- chapitre de cette table, vide en 10n. Les noms « raccourcis » (10a3) et les titres à interrupteur (10a2) sont posés.
-  local LATER = { ["Sorts et raccourcis"] = "10e", ["Mes soins"] = "10f", ["Vie et portée"] = "10c", ["Affaiblissements"] = "10g",
+  local LATER = { ["Sorts et raccourcis"] = "10e", ["Mes soins"] = "10f", ["Affaiblissements"] = "10g",
     ["Disposition"] = "10h", ["Joueurs"] = "10h", ["Apparence"] = "10i", ["Buffs et répartition"] = "10j", ["Alertes"] = "10j",
     ["Profils et partage"] = "10k", ["Général et aide"] = "10k", ["Les amis de Lyorune"] = "10l" }
   local MUST = { autoRes = true, clicksPerSpec = true, newSpellAlert = true, clickTooltip = true }
@@ -17512,7 +17512,7 @@ step("refonte des options, sous-lot 10a3 : noms courts dans la page, nom long da
     -- La recherche (Ctrl F) garde le nom long d'aujourd'hui
     assert(labels:find("|" .. n.long .. "|", 1, true), n.key .. " : nom long absent de la recherche")
   end
-  assert(placed >= 4 + 7 and placed + waiting == #SHORT_NAMES, "noms poses : " .. placed)
+  assert(placed >= 4 + 7 + 10 and placed + waiting == #SHORT_NAMES, "noms poses : " .. placed)
   -- La recherche sur un nom long tombe sur le réglage au nom court
   w.search:SetText("Clics propres a chaque") w.search:Run("OnTextChanged", true)
   assert(w.results.rows[1]:IsShown() and w.results.rows[1].entry.key == "clicksPerSpec", "recherche par le nom long")
@@ -17841,6 +17841,70 @@ step("refonte des options, sous-lot 10c1 : bandes d'illustration de Vie et porte
   Z.class = oldClass
   for _, k in ipairs(keys) do Z.db[k] = saved[k] end
   Z:Refresh()
+end)
+
+step("refonte des options, sous-lot 10c2 : animations des bandes (barres qui glissent, case qui parait en fondu), ordre et noms de la maquette", function()
+  local UI = Z.UI
+  local SMOOTH = Enum.StatusBarInterpolation.ExponentialEaseOut
+  local keys = { "overhealWarn", "hotPrediction", "smooth", "reduceMotion", "showIncoming", "incomingSplit", "castFill" }
+  local saved, oldClass = {}, Z.class
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  Z.class = "DRUID"
+  Z.db.smooth, Z.db.reduceMotion, Z.db.showIncoming, Z.db.incomingSplit = true, false, true, "SPLIT"
+  Z:ToggleOptions("Vie et portée")
+  local w = Z:OptionsWindow()
+  local page = w.Select("Vie et portée")
+  local settings, incoming = page.content.settings, page.bands[1]
+  -- Ouverture de la page (RefreshPage) : rien ne glisse, rien ne paraît en fondu
+  for _, band in ipairs(page.bands) do
+    band:Update()
+    for _, f in ipairs(band.figs) do if f.fade then f.fade:Stop() end end -- (le temps ne passe pas ici)
+  end
+  assert(incoming.figs[3].cell.incoming._smoothing == nil, "ouverture : la barre saute")
+  assert(not (incoming.figs[3].fade and incoming.figs[3].fade:IsPlaying()), "ouverture : pas de fondu")
+  -- Un réglage changé : la case dont la légende change paraît en fondu, les autres non ; ses barres glissent
+  settings.overhealWarn:Run("OnClick", "LeftButton")
+  local over = incoming.figs[3]
+  assert(over.fade and over.fade:IsPlaying(), "trop de soins : la case parait en fondu")
+  assert(not (incoming.figs[1].fade and incoming.figs[1].fade:IsPlaying()), "case dont la legende ne change pas : pas de fondu")
+  assert(over.cell.incoming._smoothing == SMOOTH and over.cell.hp._smoothing == SMOOTH, "barres qui glissent (animation du jeu)")
+  -- mes soins sur la durée sur la barre : le segment glisse, la légende ne change pas
+  settings.hotPrediction:Run("OnClick", "LeftButton")
+  assert(incoming.figs[1].cell.hot._smoothing == SMOOTH, "soins sur la duree qui glissent")
+  -- Animations réduites : fondu court seulement, aucune barre qui glisse
+  Z.db.reduceMotion = true
+  over.fade:Stop()
+  settings.overhealWarn:Run("OnClick", "LeftButton")
+  assert(over.fade:IsPlaying() and over.cell.incoming._smoothing == nil, "animations reduites : fondu, sans glissement")
+  -- Sans « Barres animées », les barres des bandes sautent, comme celles des cases
+  Z.db.reduceMotion, Z.db.smooth = false, false
+  settings.overhealWarn:Run("OnClick", "LeftButton")
+  assert(over.cell.incoming._smoothing == nil, "barres animees coupees : la barre saute")
+  -- Les vraies règles des fausses cases du mode test ne changent pas : jamais d'animation sans bande
+  local cell = Z.FakeCell(UIParent)
+  Z.DrawFakeCell(cell, 3)
+  assert(cell.hp._smoothing == nil, "fausse case du mode test sans glissement")
+  -- Ordre et noms de la maquette : chaque seuil sous son réglage, « Absorption de soins » à côté des boucliers
+  local order = {}
+  for i, part in ipairs(page.parts) do if part.item and part.item[2] then order[part.item[2]] = i end end
+  assert(order.lowHealthAt == order.lowHealth + 1 and order.healthyFadeAt == order.healthyFade + 1, "seuils sous leur reglage")
+  assert(order.showHealAbsorb == order.showAbsorb + 1 and order.absorbStyle > order.showHealAbsorb, "absorption de soins a cote des boucliers")
+  assert(order.healLanding < order.hotPrediction and order.castFill < order.hotPrediction and order.hotPending == order.hotPrediction + 1, "ordre des soins en route")
+  assert(settings.losHint.label:GetText() == Z.L["Œil quand le joueur est hors de vue"], "nom court de l'oeil")
+  assert(settings.incomingSplit.label:GetText() == Z.L["De qui"], "nom court du choix des soins en route")
+  -- Éclat et remplissage pâlissent en « Tous ensemble » (maquette), et reviennent sur « Séparés »
+  Z.SetOptions({ incomingSplit = "ALL" })
+  assert(settings.healLanding.part.dimmed and settings.castFill.part.dimmed and not settings.incomingText.part.dimmed, "eclat et remplissage pales en Tous ensemble")
+  Z.SetOptions({ incomingSplit = "SPLIT" })
+  assert(not settings.healLanding.part.dimmed and not settings.castFill.part.dimmed, "eclat et remplissage nets")
+  -- soins en route coupés : pâles aussi (les deux conditions à la fois)
+  Z.SetOptions({ showIncoming = false })
+  assert(settings.healLanding.part.dimmed and settings.castFill.part.dimmed and settings.incomingText.part.dimmed, "eclat et remplissage pales sans soins en route")
+  Z.SetOptions({ showIncoming = true })
+  Z.class = oldClass
+  for _, k in ipairs(keys) do Z.db[k] = saved[k] end
+  Z:Refresh()
+  w:Hide()
 end)
 
 step("aucune variable globale imprevue", function()

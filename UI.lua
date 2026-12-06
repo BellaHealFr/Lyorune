@@ -2093,13 +2093,18 @@ end
 --     { { pose = Z.FakePose({...}), index = n, w = 140, h = 40, caption = "Légende" }, ... }
 --     w et h : la place de la case ; la case garde les proportions de vos cases et s'y loge.
 --   keys : les réglages que la bande montre. band.Changed() la redessine seulement si l'un d'eux (ou la taille des
---   cases) a changé ; band:Update() la redessine toujours (RefreshPage :
+--   cases) a changé, en l'animant ; band:Update() la redessine toujours, sans animation (RefreshPage :
 --   ouverture du chapitre, profil chargé).
+-- Animations (après un réglage changé, page à l'écran) : les barres glissent vers leur nouvelle part, comme les
+-- vraies cases avec « Barres animées » (c'est le jeu qui anime la barre, jamais sous « Animations réduites ») ; une
+-- case dont la légende change (liseré, estompée, hors de portée...) paraît en fondu de 0,2 s (fondu court : permis
+-- sous « Animations réduites »). Rien en boucle, rien qui joue fenêtre fermée.
 -- Partie coupée (band.SetOff) : un voile gris sombre par-dessus, jamais une bande transparente sur la page du thème.
 ----------------------------------------------------------------------------------------------------
 UI.BAND = { PAD_TOP = 13, PAD_BOTTOM = 9, PAD_X = 12, GAP = 16, CAPTION_W = 150, CAPTION_GAP = 6, MIN_SCALE = 0.6,
 	CAPTION_SIZE = 10.5, BG = { 0.031, 0.035, 0.043 }, LINE = { 0.227, 0.235, 0.259 }, MUTE = { 0.663, 0.675, 0.694 },
-	VEIL = { 0.09, 0.09, 0.10, 0.62 } }
+	VEIL = { 0.09, 0.09, 0.10, 0.62 }, FADE_FROM = 0.35, FADE = 0.2 }
+local BAND_GLIDE = Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut
 
 function UI.Band(parent, width, draw, keys)
 	local B = UI.BAND
@@ -2127,10 +2132,13 @@ function UI.Band(parent, width, draw, keys)
 		return table.concat(parts, "|")
 	end
 
-	function band:Update()
+	function band:Update(animate)
 		signature = Signature()
 		local figs, gap = draw()
 		gap = gap or B.GAP
+		local glide = animate and Z.db.smooth and not UI.Calm() and BAND_GLIDE or nil
+		local same = #figs == band.count -- (figures comparées place par place : seulement si leur nombre ne change pas)
+		band.count = #figs
 		local cellW, cellH = Z.CellSize()
 		local x, tallest = 0, 0
 		for i, fig in ipairs(figs) do
@@ -2147,7 +2155,18 @@ function UI.Band(parent, width, draw, keys)
 			end
 			local scale = math.min((fig.w or 140) / cellW, (fig.h or 40) / cellH)
 			f.cell:SetScale(scale)
+			if fig.pose then fig.pose.glide = glide end
 			Z.DrawFakeCell(f.cell, fig.index or 3, false, cellW, cellH, nil, fig.pose)
+			-- l'aspect de la case a changé (sa légende le dit) : elle paraît en fondu
+			if animate and same and f.said and f.said ~= fig.caption then
+				if not f.fade then
+					f.fade = f:CreateAnimationGroup()
+					AlphaAnim(f.fade, B.FADE_FROM, 1, B.FADE)
+				end
+				f.fade:Stop()
+				f.fade:Play()
+			end
+			f.said = fig.caption
 			local w, h = cellW * scale, cellH * scale
 			f.caption:SetWidth(B.CAPTION_W)
 			f.caption:SetText(UI.Unbreak(fig.caption or ""))
@@ -2182,7 +2201,7 @@ function UI.Band(parent, width, draw, keys)
 
 	-- Après un changement : redessinée seulement si un réglage qu'elle montre a changé
 	function band.Changed()
-		if Signature() ~= signature then band:Update() end
+		if Signature() ~= signature then band:Update(true) end
 	end
 
 	-- Partie coupée : le voile paraît ou s'efface (fondu de 0,2 s quand la page est à l'écran)
