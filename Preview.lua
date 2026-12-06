@@ -489,6 +489,12 @@ local function Fill(cell, index, sample, pose)
 	-- état posé par une bande d'illustration (Z.FakePose), sinon l'état vivant du faux joueur (mode test ouvert),
 	-- sinon l'état fixe d'exemple
 	local state = pose or (not sample and not cell.isPet and live and live[index])
+	-- bande : ses barres glissent vers leur nouvelle part quand un réglage change (pose.glide : l'animation du jeu,
+	-- Enum.StatusBarInterpolation), comme les vraies cases avec « Barres animées » ; sinon elles sautent
+	local glide = pose and pose.glide
+	local function Put(bar, value)
+		if glide then bar:SetValue(value, glide) else bar:SetValue(value) end
+	end
 	tipOff = cell.zClick ~= nil
 	local health = state and state.health or cell.fakeHealth or HEALTH[(index - 1) % #HEALTH + 1] -- (faux familier : en pleine forme)
 	local offline = state and state.offline
@@ -497,7 +503,7 @@ local function Fill(cell, index, sample, pose)
 	local function Points(percent) return AbbreviateNumbers(math.floor(percent * per + 0.5)) end
 
 	cell.hp:SetMinMaxValues(0, 100)
-	cell.hp:SetValue(health)
+	Put(cell.hp, health)
 	cell.name:SetText(sample and UnitName("player") or NameOf(index))
 	if dead then
 		cell.hp:SetStatusBarColor(0.25, 0.25, 0.28)
@@ -551,10 +557,10 @@ local function Fill(cell, index, sample, pose)
 		others = math.min(others, missing - my)
 	end
 	if db.incomingSplit == "MINE" then others = 0 end
-	cell.incoming:SetValue(db.incomingSplit == "ALL" and my + others or my)
+	Put(cell.incoming, db.incomingSplit == "ALL" and my + others or my)
 	if cell.incomingOthers then
 		cell.incomingOthers:SetMinMaxValues(0, 100)
-		cell.incomingOthers:SetValue(db.incomingSplit == "SPLIT" and others or 0)
+		Put(cell.incomingOthers, db.incomingSplit == "SPLIT" and others or 0)
 	end
 	-- Chiffre des soins en route (incomingText) : ce que montrent les segments
 	if cell.incomingSwitch then
@@ -564,7 +570,7 @@ local function Fill(cell, index, sample, pose)
 	end
 	cell.absorb:SetMinMaxValues(0, 100)
 	local shield = state and (not dead and state.shield or 0) or (not dead and (sample or index % 5 == 2)) and (sample and 18 or 30) or 0
-	cell.absorb:SetValue(shield)
+	Put(cell.absorb, shield)
 	-- Chiffre du bouclier (absorbText) : même procédé que les vraies cases, la barre de 0 à 1 le montre ou le cache
 	if cell.absorbSwitch then
 		cell.absorbSwitch:SetValue(shield > 0 and 1 or 0)
@@ -572,7 +578,7 @@ local function Fill(cell, index, sample, pose)
 	end
 	-- Absorption de soins : bornes données, sinon le jeu dessine la barre pleine et teinte toute la case en rouge
 	cell.healAbsorb:SetMinMaxValues(0, 100)
-	cell.healAbsorb:SetValue(state and not dead and state.healAbsorb or 0)
+	Put(cell.healAbsorb, state and not dead and state.healAbsorb or 0)
 	-- Mes soins sur la durée sur la barre (hotPrediction), part perdue, gaspillage et voile de mon incantation :
 	-- en mode test, comme sur une vraie case ; ailleurs vides (rien ne reste de la mesure des performances)
 	local now = GetTime()
@@ -584,16 +590,16 @@ local function Fill(cell, index, sample, pose)
 	end
 	local alpha = ending and Z.HOT_ENDING_ALPHA or 1
 	cell.hot:SetAlpha(alpha) cell.hotNext:SetAlpha(alpha)
-	cell.hot:SetMinMaxValues(0, 100) cell.hot:SetValue(left)
-	cell.hotNext:SetMinMaxValues(0, 100) cell.hotNext:SetValue(soon)
-	cell.pending:SetMinMaxValues(0, 100) cell.pending:SetValue(waiting)
+	cell.hot:SetMinMaxValues(0, 100) Put(cell.hot, left)
+	cell.hotNext:SetMinMaxValues(0, 100) Put(cell.hotNext, soon)
+	cell.pending:SetMinMaxValues(0, 100) Put(cell.pending, waiting)
 	-- gaspillage : les soins en route dépassent la vie qui manque (cuivre : de plus d'un quart de la vie)
 	local over = state and all > 0 and all > missing or false
 	local overMore = over and all > missing + 25
 	-- part perdue, comme sur une vraie case : tous les soins en route bornés à la vie max, depuis le bord droit (rognés
 	-- à la vie), et mes soins sur la durée à leur gauche quand ils sont sur la barre
-	for _, bar in ipairs(cell.lostBars or NONE) do bar:SetMinMaxValues(0, 100) bar:SetValue(state and math.min(all, 100) or 0) end
-	for _, bar in ipairs(cell.lostHots or NONE) do bar:SetMinMaxValues(0, 100) bar:SetValue(cell.hot:IsShown() and left or 0) end
+	for _, bar in ipairs(cell.lostBars or NONE) do bar:SetMinMaxValues(0, 100) Put(bar, state and math.min(all, 100) or 0) end
+	for _, bar in ipairs(cell.lostHots or NONE) do bar:SetMinMaxValues(0, 100) Put(bar, cell.hot:IsShown() and left or 0) end
 	for _, more in ipairs(cell.lostMores or NONE) do more:SetAlpha(overMore and 1 or 0) end
 	cell.overheal:SetAlpha(over and 1 or 0) cell.overhealMore:SetAlpha(overMore and 1 or 0)
 	if pose then -- bande : le voile arrêté à sa part (pose.veil, de 0 à 1), jamais animé
@@ -922,7 +928,8 @@ end
 -- montrer, rien d'autre (ni soins sur la durée, ni affaiblissements, ni coins, ni répartition). En % de sa vie :
 -- health, mine (mon soin en route), others (celui d'un autre soigneur), shield, healAbsorb, hotLeft (mes soins sur
 -- la durée sur la barre), pending ; veil (voile de l'incantation, de 0 à 1), range (1 : hors de portée, 2 : très
--- loin), los (œil hors de vue), class. Aucune valeur lue sur un vrai joueur.
+-- loin), los (œil hors de vue), class ; glide (posé par UI.Band : les barres glissent). Aucune valeur lue sur un vrai
+-- joueur.
 function Z.FakePose(fields)
 	local pose = { health = 100, mine = 0, others = 0, shield = 0, healAbsorb = 0, hots = {}, corners = {}, buffs = {} }
 	for key, value in pairs(fields) do pose[key] = value end

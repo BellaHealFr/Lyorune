@@ -273,7 +273,7 @@ local steps = {
 	},
 	{
 		title = "Une page par chapitre",
-		text = "Tout le chapitre tient sur une page, chaque partie sous son titre ; ses |cff33dd88onglets|r, sous son nom, y font défiler et suivent votre lecture (l'onglet ouvert est souligné). La case au bout d'un titre allume ou coupe la fonction de sa partie ; les réglages qui en dépendent se grisent. En tête d'une partie, une |cff33dd88bande|r de fausses cases montre ce que ses réglages changent. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation. Les noms y sont courts, la recherche garde le nom complet ; survolez un réglage, son explication s'écrit dans « À quoi ça sert ».\n\n"
+		text = "Tout le chapitre tient sur une page, chaque partie sous son titre ; ses |cff33dd88onglets|r, sous son nom, y font défiler et suivent votre lecture (l'onglet ouvert est souligné). La case au bout d'un titre allume ou coupe la fonction de sa partie ; les réglages qui en dépendent se grisent. En tête d'une partie, une |cff33dd88bande|r de fausses cases montre ce que ses réglages changent ; ses barres glissent quand vous en changez un, avec « Barres animées ». Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation. Les noms y sont courts, la recherche garde le nom complet ; survolez un réglage, son explication s'écrit dans « À quoi ça sert ».\n\n"
 			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » à côté du nom du chapitre, "
 			.. "ou « Annuler mes changements », en bas à gauche. En bas à droite, « Enregistrer mes réglages » les garde sous un nom.",
 		window = "Disposition",

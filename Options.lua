@@ -213,7 +213,8 @@ end
 -- Champs nommés, tous facultatifs :
 --   desc = "Phrase"     ce que le nom ne dit pas : écrite dans « À quoi ça sert », avant l'aide (jamais sous la ligne)
 --   fine = true         réglage plus rare : placé à la fin de sa partie, après les réglages courants
---   dep = { cle, v }    réglage qui n'a d'effet que si le réglage cle vaut v ("!v" : tout sauf v) : grisé sinon
+--   dep = { cle, v }    réglage qui n'a d'effet que si le réglage cle vaut v ("!v" : tout sauf v) : grisé sinon ;
+--                       plusieurs conditions à la fois : dep = { { cle, v }, { cle2, v2 } }
 --   menu = true         « cycle » en liste déroulante (menu du jeu), pour une longue liste de choix
 --   pick = true         « seg » en vignettes (UI.Picks), pour un choix qui se voit ; pick = { height = n,
 --                       draw = function(vignette, valeur) } : le dessin que le chapitre pose dans chaque vignette
@@ -2503,6 +2504,10 @@ end
 
 -- Un réglage dépendant a-t-il un effet ? dep = { cle, v } : le réglage cle vaut v ("!v" : tout sauf v)
 local function DepOk(dep)
+	if type(dep[1]) == "table" then -- plusieurs conditions : toutes à la fois
+		for _, one in ipairs(dep) do if not DepOk(one) then return false end end
+		return true
+	end
 	local want, have = dep[2], Z.db[dep[1]]
 	if type(want) == "string" and want:sub(1, 1) == "!" then return have ~= want:sub(2) end
 	if type(want) == "table" then -- un des choix de la liste
@@ -3029,32 +3034,32 @@ local function Chapters()
 			{ "Soins en route", tab = "Soins en route et boucliers", master = "showIncoming", {
 				{ "check", "showIncoming", "Soins en route", desc = "La part de vie que les soins en cours vont rendre." },
 				{ "custom", ILL.Incoming, dep = { "showIncoming", true } },
-				{ "seg", "incomingSplit", "Soins en route de qui", nil, "Séparés : votre soin au bout de la vie, puis celui des autres soigneurs, plus pâle. Les miens : seulement les vôtres. Tous ensemble : une seule couleur.", dep = { "showIncoming", true } },
+				{ "seg", "incomingSplit", "Soins en route de qui", short = "De qui", nil, "Séparés : votre soin au bout de la vie, puis celui des autres soigneurs, plus pâle. Les miens : seulement les vôtres. Tous ensemble : une seule couleur.", dep = { "showIncoming", true } },
 				{ "check", "overhealWarn", "Alerte de gaspillage", "Votre soin en route devient ambre quand les soins en route dépassent la vie qui manque, cuivre quand ils la dépassent de plus d'un quart de la vie. La part qui sera perdue se voit aussi en rayures de la même teinte, sur un voile sombre, au bout de la vie et de la mana, même à pleine vie ; vos soins sur la durée y comptent aussi, s'ils sont affichés. Calculé par le jeu, marche en combat.", desc = "Votre soin en route change de teinte s'il va être perdu.", dep = { "showIncoming", true } },
-				{ "check", "incomingText", "Chiffre des soins en route", "Le montant des soins en route, en petit à leur couleur : « +2,1k ». Les miens seulement si « Soins en route de qui » est sur « Les miens », sinon tous. Écrit par le jeu, il marche en combat et s'efface quand plus rien n'arrive. Il suit le texte de vie dans l'éditeur de placement.", desc = "Le montant des soins en route, même en combat.", dep = { "showIncoming", true } },
-				{ "check", "healLanding", "Éclat quand mon soin arrive", "Quand votre incantation réussit, votre soin en route s'éclaire un court instant sur le joueur soigné : vous voyez où le soin est tombé. Pas en « Tous ensemble ».", fine = true, dep = { "showIncoming", true } },
-				{ "check", "castFill", "Mon soin se remplit pendant l'incantation", "Pendant que vous incantez, un voile clair remplit votre soin en route de gauche à droite : plein, le soin arrive. Il s'arrête si l'incantation est interrompue. Pas en « Tous ensemble ».", fine = true, dep = { "showIncoming", true } },
-				{ "check", "hotPrediction", "Mes soins sur la durée sur la barre", "Ce que vos soins sur la durée vont encore rendre (Rénovation, Récupération, Rétablissement, Remous, Pénitence, Croissance sauvage sur votre cible et sur les autres joueurs quand le jeu le laisse lire), à la suite des soins en route, dans une teinte à part. Sa partie plus franche, au début, c'est le prochain coup ; le segment descend à chaque coup, glisse quand vous relancez le sort et s'éclaircit pendant ses 3 dernières secondes. Le montant est lu sur le sort et réappris chaque fois que vous le lancez hors combat (équipement changé compris).", desc = "Ce que vos soins sur la durée vont encore rendre, même en combat." },
-				{ "check", "hotPending", "Ma Prière de guérison en attente", "Sur le joueur qui porte votre Prière de guérison, le soin qu'elle rendra quand il sera touché : un cadre clair à la teinte de vos soins sur la durée, à peine rempli, car rien ne dit quand il tombera. Quand elle saute, elle suit son nouveau porteur si le jeu laisse lire l'aura ; sinon, en combat, elle s'efface dès que son porteur a pu la perdre.", fine = true, dep = { "hotPrediction", true } },
+				{ "check", "incomingText", "Chiffre des soins en route", short = "Chiffre des soins", "Le montant des soins en route, en petit à leur couleur : « +2,1k ». Les miens seulement si « Soins en route de qui » est sur « Les miens », sinon tous. Écrit par le jeu, il marche en combat et s'efface quand plus rien n'arrive. Il suit le texte de vie dans l'éditeur de placement.", desc = "Le montant des soins en route, même en combat.", dep = { "showIncoming", true } },
+				{ "check", "healLanding", "Éclat quand mon soin arrive", short = "Éclat à l'arrivée du soin", "Quand votre incantation réussit, votre soin en route s'éclaire un court instant sur le joueur soigné : vous voyez où le soin est tombé. Pas en « Tous ensemble ».", dep = { { "showIncoming", true }, { "incomingSplit", "!ALL" } } },
+				{ "check", "castFill", "Mon soin se remplit pendant l'incantation", short = "Remplissage pendant l'incantation", "Pendant que vous incantez, un voile clair remplit votre soin en route de gauche à droite : plein, le soin arrive. Il s'arrête si l'incantation est interrompue. Pas en « Tous ensemble ».", dep = { { "showIncoming", true }, { "incomingSplit", "!ALL" } } },
+				{ "check", "hotPrediction", "Mes soins sur la durée sur la barre", short = "Mes soins sur la durée à venir", "Ce que vos soins sur la durée vont encore rendre (Rénovation, Récupération, Rétablissement, Remous, Pénitence, Croissance sauvage sur votre cible et sur les autres joueurs quand le jeu le laisse lire), à la suite des soins en route, dans une teinte à part. Sa partie plus franche, au début, c'est le prochain coup ; le segment descend à chaque coup, glisse quand vous relancez le sort et s'éclaircit pendant ses 3 dernières secondes. Le montant est lu sur le sort et réappris chaque fois que vous le lancez hors combat (équipement changé compris).", desc = "Ce que vos soins sur la durée vont encore rendre, même en combat." },
+				{ "check", "hotPending", "Ma Prière de guérison en attente", short = "Prière de guérison en attente", "Sur le joueur qui porte votre Prière de guérison, le soin qu'elle rendra quand il sera touché : un cadre clair à la teinte de vos soins sur la durée, à peine rempli, car rien ne dit quand il tombera. Quand elle saute, elle suit son nouveau porteur si le jeu laisse lire l'aura ; sinon, en combat, elle s'efface dès que son porteur a pu la perdre.", dep = { "hotPrediction", true } },
 			} },
 			{ "Boucliers", {
 				{ "custom", ILL.Shield },
-				{ "check", "showAbsorb", "Bouclier d'absorption" },
+				{ "check", "showAbsorb", "Bouclier d'absorption", short = "Boucliers d'absorption" },
+				{ "check", "showHealAbsorb", "Absorption de soins", "Bande rouge sombre au bout de la vie : la part qu'un affaiblissement « mange » avant que vos soins comptent. Calculée par le jeu, visible en combat.", desc = "Bande rouge sombre : la part qu'un affaiblissement mange avant vos soins." },
 				{ "seg", "absorbStyle", "Place du bouclier", nil, "Bande en bas : un trait fin sous la vie. À la suite de la vie : comme les cadres du jeu, le bouclier prolonge la vie, et un trait lumineux s'allume au bout quand il dépasse la vie manquante.", dep = { "showAbsorb", true } },
 				{ "check", "absorbText", "Chiffre du bouclier", "Ce qui reste à absorber, tous boucliers comptés (le vôtre, celui d'un autre prêtre ou d'un paladin, Barrière de glace...), en petit à la couleur du bouclier : « +1,2k ». Écrit par le jeu, il marche en combat. Il s'efface quand le dernier bouclier est cassé ou fini. Il suit le texte de vie dans l'éditeur de placement.", desc = "Ce qui reste à absorber, même en combat.", dep = { "showAbsorb", true } },
-				{ "check", "showHealAbsorb", "Absorption de soins", "Bande rouge sombre au bout de la vie : la part qu'un affaiblissement « mange » avant que vos soins comptent. Calculée par le jeu, visible en combat.", desc = "Bande rouge sombre : la part qu'un affaiblissement mange avant vos soins.", fine = true },
 			} },
 			{ "Vie basse et bonne santé", tab = "Vie basse et portée", {
 				{ "custom", ILL.Life },
 				{ "check", "lowHealth", "Liseré rouge quand la vie est basse", "En combat, sous le seuil, un liseré rouge fixe entoure la case, sans clignoter. Hors combat, rien : la vie remonte toute seule. Le jeu le calcule lui-même, et Lyorune le revoit deux fois par seconde : il ne reste jamais affiché à tort. Le mode test le montre même hors combat, pour le voir." },
-				{ "step", "lowHealthAt", "Seuil de vie basse (%)", fine = true, dep = { "lowHealth", true } },
+				{ "step", "lowHealthAt", "Seuil de vie basse (%)", short = "Seuil de vie basse", dep = { "lowHealth", true } },
 				{ "check", "healthyFade", "Estomper les joueurs en bonne santé", "Au-dessus du seuil, la vie, la mana et le nom d'un joueur s'estompent : ceux qui ont besoin de soins ressortent. Ses icônes, la dissipation et la menace restent nettes. La case survolée reste nette. Le jeu le calcule lui-même : ça marche en combat.", desc = "Ceux qui ont besoin de soins ressortent." },
-				{ "step", "healthyFadeAt", "Seuil de bonne santé (%)", fine = true, dep = { "healthyFade", true } },
+				{ "step", "healthyFadeAt", "Seuil de bonne santé (%)", short = "Seuil de bonne santé", dep = { "healthyFade", true } },
 			} },
 			{ "Portée", {
 				{ "custom", ILL.Range },
-				{ "check", "farHint", "Joueur très loin : empreintes", "Trois paliers, même en donjon et en raid : à portée de soin, proche (case estompée), très loin (plus de 100 mètres environ : case encore plus estompée, empreintes au centre).", desc = "Au-delà de 100 mètres environ, la case s'estompe encore et montre des empreintes." },
-				{ "check", "losHint", "Soin refusé, hors de vue : un œil", "Quand le jeu refuse votre soin parce que le joueur est derrière un pilier ou un mur, un œil apparaît 3 secondes au centre de sa case.", dep = { "showCenter", true } },
+				{ "check", "farHint", "Joueur très loin : empreintes", short = "Empreintes au-delà de 100 m", "Trois paliers, même en donjon et en raid : à portée de soin, proche (case estompée), très loin (plus de 100 mètres environ : case encore plus estompée, empreintes au centre).", desc = "Au-delà de 100 mètres environ, la case s'estompe encore et montre des empreintes." },
+				{ "check", "losHint", "Soin refusé, hors de vue : un œil", short = "Œil quand le joueur est hors de vue", "Quand le jeu refuse votre soin parce que le joueur est derrière un pilier ou un mur, un œil apparaît 3 secondes au centre de sa case.", dep = { "showCenter", true } },
 			} },
 		} },
 		{ name = "Affaiblissements", family = "Soigner", rune = 3, old = { "Listes" }, intro = "Les affaiblissements à voir, à dissiper ou à surveiller.", sections = {
