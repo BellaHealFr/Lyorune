@@ -1484,6 +1484,18 @@ end
 -- Bouton. Moderne : plat, bordure fine. Classique : bouton rouge du jeu, son reflet et son état enfoncé.
 -- MMORPG : plaque de bronze au biseau doré (image), qui s'enfonce au clic.
 -- Un onglet (b.isTab) prend l'image d'onglet du thème, plus claire quand il est actif (UI.SetTab).
+-- Nom d'un onglet de partie (maquette, « .tabs a ») : sur l'image d'onglet d'un thème, l'or quand il est actif ; en
+-- texte seul, gris fondu au repos (le « mute » de la maquette : le gris secondaire à 80 %), clair au survol et actif
+local function TabInk(b)
+	if b.textured then
+		UI.Paint(b.label, b.active and "gold" or "dim")
+	elseif b.active or b.hover then
+		UI.Paint(b.label, "text")
+	else
+		UI.Paint(b.label, "dim", 0.8)
+	end
+end
+
 function UI.styles.button(b, kit)
 	local tex, key = Images(kit)
 	local gameTabs = tex.gameTabs and GameAtlas(GAME_TABS.gameTab[1]) and GameAtlas(GAME_TABS.gameTabOn[1])
@@ -1559,8 +1571,9 @@ function UI.styles.button(b, kit)
 		end
 		b.bg:Hide()
 		b.border:Hide()
+		b.textured = textured
 		b.under:SetShown(not textured and b.active)
-		UI.Paint(b.label, not b.active and "dim" or textured and "gold" or "text")
+		TabInk(b)
 	end
 end
 
@@ -1575,12 +1588,15 @@ end
 function UI.Tab(parent, text, onClick)
 	local b = UI.Button(parent, text, 48, 24, onClick)
 	b.label:SetJustifyH("CENTER")
-	b:SetWidth(math.max(48, math.ceil(b.label:GetStringWidth()) + 20))
+	local name = math.ceil(b.label:GetStringWidth())
+	b:SetWidth(math.max(48, name + 20))
 	b.under = UI.Paint(UI.Tex(b, "ARTWORK"), "accent")
 	b.under:SetHeight(2)
-	b.under:SetPoint("BOTTOMLEFT", 8, 0)
-	b.under:SetPoint("BOTTOMRIGHT", -8, 0)
+	b.under:SetPoint("BOTTOM") -- souligné sur toute la largeur du nom, pas plus
+	b.under:SetWidth(name)
 	b.textTab = true
+	b:HookScript("OnEnter", function(self) self.hover = true TabInk(self) end)
+	b:HookScript("OnLeave", function(self) self.hover = false TabInk(self) end)
 	UI.SetTab(b, false)
 	return b
 end
@@ -1937,6 +1953,13 @@ function UI.Button(parent, text, width, height, onClick)
 	return UI.Style(b, "button")
 end
 
+-- Un bouton tient son nom sur une ligne sans le couper (maquette des options) : élargi au besoin, jamais rétréci
+function UI.FitButton(b)
+	local need = math.ceil(b.label:GetStringWidth()) + 16
+	if b:GetWidth() < need then b:SetWidth(need) end
+	return b
+end
+
 -- Lien de texte (maquette des options : « Rétablir cette page », « Rejouer », « Annuler mes changements ») : des
 -- mots à la couleur du rôle, soulignés au survol, sans plaque ni bordure, jamais sur deux lignes. Sa largeur suit
 -- son texte : b:Write(texte) le change et la refait. Bulle : b.tip.
@@ -2042,6 +2065,20 @@ end
 -- espace insécable : le nombre et son unité ne se séparent jamais.
 local RAIL_W, RAIL_H, BAR_H, ARROW_W, VALUE_W = 128, 16, 3, 16, 40
 local NBSP = "\194\160"
+UI.NBSP = NBSP
+
+-- Légende (maquette, s30) : un nombre ou un mot court n'est jamais seul au bout ou au début d'une ligne. Deviennent
+-- insécables : l'espace autour d'un nombre (« espacement 4 », « 3 joueurs »), après un mot d'une ou deux lettres
+-- (« à dissiper », « en bas »), avant le dernier mot s'il est court, et avant les deux-points. Le jeu ne coupe pas
+-- une ligne sur l'espace insécable (à tester en jeu, comme l'unité du curseur).
+function UI.Unbreak(text)
+	if type(text) ~= "string" or text == "" then return text end
+	-- Jamais %s ni %S : selon la langue du système, ils prennent un octet de l'espace insécable
+	text = " " .. text -- tête : un mot court en début de légende se lie aussi ; dernier mot : son point ne compte pas
+	text = text:gsub("%f[^ ]([^ ][^ ]?) ", "%1" .. NBSP) -- « à », « en » (en octets : « à » en compte deux)
+	text = text:gsub("([^ ]) ([^ ][^ ]?[^ ]?[%.,;!?]?)$", "%1" .. NBSP .. "%2"):gsub("([^ ]) :", "%1" .. NBSP .. ":")
+	return (text:sub(2):gsub("(%d) ", "%1" .. NBSP):gsub(" (%d)", NBSP .. "%1"))
+end
 
 -- Petite flèche du jeu (vers la droite, ou la gauche) sur un bouton de curseur
 local function Arrow(b, left)
@@ -2345,6 +2382,98 @@ function UI.Segmented(parent, label, choices, get, set)
 	return s
 end
 
+-- Vignette d'un choix (maquette des options, « .pick ») : un petit dessin en haut (t.art, que chaque chapitre
+-- remplit), le nom du choix dessous, sur un fond de champ au trait fin. Survolée : trait plus clair et nom en clair ;
+-- choisie (t:SetChosen(true)) : trait de l'accent et nom en clair. Largeur : 92 au moins, sinon celle du nom.
+local PICK = { MIN_W = 92, TOP = 7, GAP = 5, BOTTOM = 5, TEXT_H = 12, SPACE = 8 }
+UI.PICK = PICK
+
+-- Sur une page de parchemin, l'encre « edge » vaut « line » : le survol y prend l'accent pour rester visible.
+-- Commun aux vignettes de forme (Options.lua) : t.border, t.label, t.chosen, t.hover.
+local function PickColors(t)
+	local hover = Inked(t) and "accent" or "edge"
+	UI.Paint(t.border, t.chosen and "accent" or t.hover and hover or "line")
+	UI.Paint(t.label, (t.chosen or t.hover) and "text" or "dim")
+end
+UI.PickColors = PickColors
+
+function UI.PickTile(parent, label, artHeight, onClick)
+	local t = CreateFrame("Button", nil, parent)
+	t.bg = UI.Paint(UI.Tex(t, "BACKGROUND"), "panel")
+	t.bg:SetAllPoints()
+	t.border = UI.Border(t, 1)
+	t.art = CreateFrame("Frame", nil, t)
+	t.art:SetSize(72, artHeight)
+	t.art:SetPoint("TOP", 0, -PICK.TOP)
+	t.label = UI.Label(t, 11, nil, "dim")
+	t.label:SetPoint("BOTTOM", 0, PICK.BOTTOM)
+	t.label:SetWordWrap(false)
+	t.label:SetText(label)
+	t:SetSize(math.max(PICK.MIN_W, math.ceil(t.label:GetStringWidth()) + 18),
+		PICK.TOP + artHeight + PICK.GAP + PICK.TEXT_H + PICK.BOTTOM)
+	t.SetChosen = function(self, chosen)
+		self.chosen = chosen and true or false
+		PickColors(self)
+	end
+	t:SetScript("OnEnter", function(self)
+		self.hover = true
+		PickColors(self)
+		ShowTip(self)
+	end)
+	t:SetScript("OnLeave", function(self)
+		self.hover = false
+		PickColors(self)
+		GameTooltip:Hide()
+	end)
+	t.onClick = onClick
+	t:SetScript("OnClick", Clicked)
+	t:SetChosen(false)
+	return t
+end
+
+-- Choix en vignettes, pour un choix qui se voit : le nom sur sa ligne (à x du bord gauche), les vignettes dessous,
+-- à la suite, sur plusieurs rangées si la largeur (width) manque. art = { height = n, draw = function(tile, value) }
+-- facultatif : chaque chapitre y met ses dessins (sans art, une vignette garde une bande vide de 14 pixels).
+function UI.Picks(parent, label, choices, get, set, art, x, width)
+	local p = CreateFrame("Frame", nil, parent)
+	x, width = x or 0, width or 250
+	p.label = UI.Label(p, 12)
+	p.label:SetPoint("TOPLEFT", x, -4)
+	p.label:SetJustifyH("LEFT")
+	p.label:SetWordWrap(false)
+	p.label:SetText(label)
+	p.runeY = 0 -- rune d'or d'un réglage changé : à la hauteur du nom (UI.ChangedRune)
+	p.tiles = {}
+	local height = art and art.height or 14
+	local left, top, tileH = x, -22, 0
+	for i, choice in ipairs(choices) do
+		local t = UI.PickTile(p, choice[2], height, function()
+			if get() == choice[1] then return end
+			set(choice[1])
+			p:Update()
+			UI.Confirm(p)
+		end)
+		t.value = choice[1]
+		tileH = t:GetHeight()
+		if left > x and left + t:GetWidth() > width then left, top = x, top - tileH - PICK.SPACE end
+		t:SetPoint("TOPLEFT", left, top)
+		left = left + t:GetWidth() + PICK.SPACE
+		p.tiles[i] = t
+	end
+	p:SetSize(width, -top + tileH + 6)
+	p.Update = function(self)
+		local current = get()
+		for _, t in ipairs(self.tiles) do
+			t:SetChosen(t.value == current)
+			if art and art.draw then art.draw(t, t.value) end
+		end
+		Changed(self)
+	end
+	p:SetScript("OnShow", p.Update)
+	p:Update()
+	return p
+end
+
 -- Deux valeurs de réglage égales ? Les tables (positions, listes) sont comparées champ par champ.
 function UI.Same(a, b)
 	if type(a) ~= "table" or type(b) ~= "table" then return a == b end
@@ -2377,7 +2506,9 @@ function UI.ChangedRune(widget, key, get, set, anchor, describe)
 	local r = CreateFrame("Button", nil, widget)
 	local margin = anchor == "MARGIN"
 	r:SetSize(margin and 14 or 20, 20)
-	if margin then r:SetPoint("LEFT", widget, "LEFT", 0, 0) else r:SetPoint("RIGHT", anchor or widget, "LEFT", -4, 0) end
+	if margin and widget.runeY then -- ligne haute (vignettes) : la rune à la hauteur du nom, en haut
+		r:SetPoint("TOPLEFT", widget, "TOPLEFT", 0, widget.runeY)
+	elseif margin then r:SetPoint("LEFT", widget, "LEFT", 0, 0) else r:SetPoint("RIGHT", anchor or widget, "LEFT", -4, 0) end
 	r.halo = UI.Paint(UI.CutRune(r:CreateTexture(nil, "BACKGROUND"), 22, margin and 15 or 20, UI.HALOS), "gold", 0.5)
 	r.halo:SetPoint("CENTER")
 	r.rune = UI.Paint(UI.Rune(r, "ARTWORK", 22, margin and 10 or 14), "gold")
