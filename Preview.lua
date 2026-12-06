@@ -482,12 +482,13 @@ Z.SampleTip = Tip -- (pour les tests)
 
 -- Remplit une fausse case avec un état d'exemple. sample : la case témoin des options, à mon nom, où chaque
 -- indicateur allumé dans les options se voit. Renvoie le nombre de soins sur la durée montrés.
-local function Fill(cell, index, sample)
+local function Fill(cell, index, sample, pose)
 	local db, L = Z.db, Z.L
-	local class = (sample and Z.class) or ClassOf(index)
+	local class = (sample and Z.class) or (pose and pose.class) or ClassOf(index)
 	local r, g, b = Z.ClassColor(class)
-	-- état vivant du faux joueur (mode test ouvert), sinon l'état fixe d'exemple
-	local state = not sample and not cell.isPet and live and live[index]
+	-- état posé par une bande d'illustration (Z.FakePose), sinon l'état vivant du faux joueur (mode test ouvert),
+	-- sinon l'état fixe d'exemple
+	local state = pose or (not sample and not cell.isPet and live and live[index])
 	tipOff = cell.zClick ~= nil
 	local health = state and state.health or cell.fakeHealth or HEALTH[(index - 1) % #HEALTH + 1] -- (faux familier : en pleine forme)
 	local offline = state and state.offline
@@ -576,7 +577,11 @@ local function Fill(cell, index, sample)
 	-- en mode test, comme sur une vraie case ; ailleurs vides (rien ne reste de la mesure des performances)
 	local now = GetTime()
 	local left, soon, ending, waiting = 0, 0, false, 0
-	if state and not dead then left, soon, ending, waiting = HotSums(state, now) end
+	if pose then
+		left, soon, waiting = not dead and pose.hotLeft or 0, 0, not dead and pose.pending or 0
+	elseif state and not dead then
+		left, soon, ending, waiting = HotSums(state, now)
+	end
 	local alpha = ending and Z.HOT_ENDING_ALPHA or 1
 	cell.hot:SetAlpha(alpha) cell.hotNext:SetAlpha(alpha)
 	cell.hot:SetMinMaxValues(0, 100) cell.hot:SetValue(left)
@@ -591,6 +596,10 @@ local function Fill(cell, index, sample)
 	for _, bar in ipairs(cell.lostHots or NONE) do bar:SetMinMaxValues(0, 100) bar:SetValue(cell.hot:IsShown() and left or 0) end
 	for _, more in ipairs(cell.lostMores or NONE) do more:SetAlpha(overMore and 1 or 0) end
 	cell.overheal:SetAlpha(over and 1 or 0) cell.overhealMore:SetAlpha(overMore and 1 or 0)
+	if pose then -- bande : le voile arrêté à sa part (pose.veil, de 0 à 1), jamais animé
+		cell.castFill:SetMinMaxValues(0, 1)
+		cell.castFill:SetValue(pose.veil or 0)
+	end
 	cell.castFill:SetAlpha(state and state.veil and 1 or 0)
 
 	-- Rôles : un tank et un soigneur par groupe de cinq
@@ -663,7 +672,7 @@ local function Fill(cell, index, sample)
 	-- premier tank ; la case témoin le porte dès qu'un choix existe. Les autres s'estompent (réglage assignFade).
 	local groups, players = Z.AssignChoice()
 	local useGroups = size > 5 and next(groups) ~= nil
-	local active = useGroups or next(players) ~= nil
+	local active = not pose and (useGroups or next(players) ~= nil) -- (une bande montre son sujet, sans répartition)
 	local mine = sample or (useGroups and groups[math.floor((index - 1) / 5) + 1]) or (next(players) ~= nil and index == 1)
 	cell.assign:SetShown((db.assignMark and active and mine) and true or false)
 	local dim = (db.assignFade and active and not mine) and Z.ASSIGN_DIM or 1
@@ -869,6 +878,7 @@ local function Fill(cell, index, sample)
 		if not state then Z.FakeCenter(cell, nil)
 		elseif state.arrived then Z.FakeCenter(cell, "check")
 		elseif state.rezCast then Z.FakeCenter(cell, "rez")
+		elseif state.los then Z.FakeCenter(cell, "los") -- soin refusé, hors de vue : l'œil (réglage losHint)
 		elseif state.offer then Z.FakeCenter(cell, "rez", state.offer + RES_WAIT, RES_WAIT)
 		elseif summon and summon.accepted then Z.FakeCenter(cell, "summoned")
 		elseif summon then Z.FakeCenter(cell, "summon", summon.at + SUMMON_WAIT, SUMMON_WAIT)
@@ -900,11 +910,23 @@ end
 
 -- Dessine une fausse case à la taille des vraies, avec l'état du faux joueur index. Renvoie sa largeur, sa hauteur
 -- et le nombre de soins sur la durée montrés. rows : Z.AuraRows() déjà calculé (mode test), sinon nil.
-function Z.DrawFakeCell(cell, index, sample, width, height, rows)
+-- pose : l'état d'une bande d'illustration des options (Z.FakePose), à la place de l'état du faux joueur.
+function Z.DrawFakeCell(cell, index, sample, width, height, rows, pose)
 	if not width then width, height = Z.CellSize() end
 	cell:SetSize(width, height)
 	Z.StyleButton(cell, rows)
-	return width, height, Fill(cell, index, sample)
+	return width, height, Fill(cell, index, sample, pose)
+end
+
+-- État d'une fausse case de bande d'illustration (Options.lua) : le faux joueur dans l'état que la bande veut
+-- montrer, rien d'autre (ni soins sur la durée, ni affaiblissements, ni coins, ni répartition). En % de sa vie :
+-- health, mine (mon soin en route), others (celui d'un autre soigneur), shield, healAbsorb, hotLeft (mes soins sur
+-- la durée sur la barre), pending ; veil (voile de l'incantation, de 0 à 1), range (1 : hors de portée, 2 : très
+-- loin), los (œil hors de vue), class. Aucune valeur lue sur un vrai joueur.
+function Z.FakePose(fields)
+	local pose = { health = 100, mine = 0, others = 0, shield = 0, healAbsorb = 0, hots = {}, corners = {}, buffs = {} }
+	for key, value in pairs(fields) do pose[key] = value end
+	return pose
 end
 
 -- Ordre des faux joueurs, comme le jeu le ferait : trié dans chaque groupe de cinq, ou dans toute la grille.

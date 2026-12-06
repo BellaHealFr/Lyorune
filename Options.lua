@@ -2845,6 +2845,88 @@ local function ThanksWall(page, width)
 end
 
 ----------------------------------------------------------------------------------------------------
+-- Bandes d'illustration (maquette : illIncoming, illShield, illLife, illRange) : de fausses cases dans l'état que
+-- chaque réglage change, dessinées avec les vraies règles des cases (Preview.lua, Fill) : la bande montre ce que
+-- vos cases feront. Légendes de la maquette, selon les réglages. Une ligne { "custom", ILL.Incoming } par bande.
+----------------------------------------------------------------------------------------------------
+local ILL = {}
+-- Réglages qui changent toutes les cases d'une bande (vie basse, estompage, portée), suivis par chacune
+ILL.COMMON = { "lowHealth", "lowHealthAt", "healthyFade", "healthyFadeAt", "rangeAlpha" }
+function ILL.Make(draw, keys)
+	for _, key in ipairs(ILL.COMMON) do keys[#keys + 1] = key end
+	return function(page, width)
+		local band = UI.Band(page, width, draw, keys)
+		band:Update()
+		return band
+	end
+end
+
+-- Soins en route : mon soin (qui se remplit pendant l'incantation), celui d'un autre soigneur, trop de soins
+ILL.Incoming = ILL.Make(function()
+	local db, P = Z.db, Z.FakePose
+	local on, split = db.showIncoming, db.incomingSplit
+	local veil = on and db.castFill and split ~= "ALL"
+	-- (mes soins sur la durée sur la barre : seulement pour une classe qui en a, Z.hotSpells ; jamais le paladin)
+	local other = split == "SPLIT" and "Le vôtre, puis celui d'un autre soigneur, plus pâle"
+		or split == "MINE" and "Seulement le vôtre" or "Tous les soins, une seule couleur"
+	return {
+		{ index = 3, pose = P({ class = "WARRIOR", health = 52, mine = on and 18 or 0, veil = veil and 0.6 or nil,
+			hotLeft = Z.hotSpells[Z.class] and 8 or 0 }), caption = L[veil and "Votre soin en route, qui se remplit pendant l'incantation" or "Votre soin en route"] },
+		{ index = 4, pose = P({ class = "MAGE", health = 48, mine = on and 14 or 0, others = on and 12 or 0 }), caption = L[other] },
+		{ index = 5, pose = P({ class = "PALADIN", health = 82, mine = on and 26 or 0 }),
+			caption = L[db.overhealWarn and "Trop de soins : la part perdue en rayures" or "Trop de soins (alerte coupée)"] },
+	}
+end, { "showIncoming", "incomingSplit", "incomingText", "overhealWarn", "castFill", "hotPrediction" })
+
+-- Boucliers : le bouclier à sa place, l'absorption de soins
+ILL.Shield = ILL.Make(function()
+	local db, P = Z.db, Z.FakePose
+	local shield = not db.showAbsorb and "Bouclier caché"
+		or db.absorbStyle == "FOLLOW" and "Bouclier à la suite de la vie" or "Bouclier en bande sous la vie"
+	return {
+		{ index = 3, pose = P({ class = "WARRIOR", health = 70, shield = 18 }), caption = L[shield] },
+		{ index = 8, pose = P({ class = "WARLOCK", health = 64, healAbsorb = 14 }),
+			caption = L[db.showHealAbsorb and "Absorption de soins : la part « mangée » avant vos soins" or "Absorption de soins cachée"] },
+	}
+end, { "showAbsorb", "absorbStyle", "absorbText", "showHealAbsorb" })
+
+-- Les faux joueurs des bandes : jamais la place 1 ou 2 d'un groupe de cinq (tank, soigneur : icône de rôle, chef,
+-- vie plus grande), toujours des places de dégâts
+ILL.PLACES = { 3, 4, 5, 8, 9 }
+-- Vie basse et bonne santé : cinq joueurs de la pleine vie à presque mort, liseré rouge et estompage selon les seuils
+-- (mêmes comparaisons que les cases : vie au plus le seuil bas, au moins le seuil de bonne santé)
+ILL.LIFE = { { 100, "HUNTER" }, { 94, "ROGUE" }, { 63, "WARRIOR" }, { 31, "SHAMAN" }, { 17, "PRIEST" } }
+ILL.Life = ILL.Make(function()
+	local db, figs = Z.db, {}
+	for i, life in ipairs(ILL.LIFE) do
+		local health = life[1]
+		local red = db.lowHealth and health <= db.lowHealthAt
+		local fade = db.healthyFade and health >= db.healthyFadeAt
+		local note = red and "|cffe0604f" .. L["liseré rouge"] .. "|r" or fade and L["estompé"] or UI.NBSP
+		figs[i] = { index = ILL.PLACES[i], w = 84, h = 34, pose = Z.FakePose({ class = life[2], health = health }),
+			caption = health .. " %\n" .. note }
+	end
+	return figs, 10
+end, {})
+
+-- Portée : à portée, hors de portée, très loin (empreintes), soin refusé hors de vue (l'œil). Sans « Empreintes »,
+-- un joueur très loin est seulement hors de portée, comme sur les cases ; sans l'icône au centre, ni l'un ni l'autre.
+ILL.Range = ILL.Make(function()
+	local db, P = Z.db, Z.FakePose
+	local far = db.farHint and db.showCenter
+	local eye = db.losHint and db.showCenter
+	local function Fig(range, los, caption) -- le même mage, à quatre distances
+		return { index = 4, w = 96, h = 34, pose = P({ class = "MAGE", health = 72, range = range, los = los }), caption = L[caption] }
+	end
+	return {
+		Fig(nil, nil, "À portée"),
+		Fig(1, nil, "Hors de portée"),
+		Fig(db.farHint and 2 or 1, nil, far and "Très loin : empreintes" or "Très loin"),
+		Fig(nil, true, eye and "Soin refusé, hors de vue" or "Hors de vue (rien)"),
+	}
+end, { "farHint", "losHint", "showCenter" })
+
+----------------------------------------------------------------------------------------------------
 -- Les chapitres, dans l'ordre de la barre latérale : nom, famille, rune de l'atlas (1 à 24, ordre de outils/runes.py), phrase sous le titre, anciens noms
 -- d'onglet encore acceptés (Z:ToggleOptions("Clics") du tutoriel), parties { titre, lignes }.
 -- Tout est en une colonne ; les outils (listes, clics, profils, légende) sont des lignes « custom ».
@@ -2946,6 +3028,7 @@ local function Chapters()
 		{ name = "Vie et portée", family = "Soigner", rune = 16, old = { "Indicateurs" }, intro = "Ce que la barre de vie vous dit, et qui est à portée.", sections = {
 			{ "Soins en route", tab = "Soins en route et boucliers", master = "showIncoming", {
 				{ "check", "showIncoming", "Soins en route", desc = "La part de vie que les soins en cours vont rendre." },
+				{ "custom", ILL.Incoming, dep = { "showIncoming", true } },
 				{ "seg", "incomingSplit", "Soins en route de qui", nil, "Séparés : votre soin au bout de la vie, puis celui des autres soigneurs, plus pâle. Les miens : seulement les vôtres. Tous ensemble : une seule couleur.", dep = { "showIncoming", true } },
 				{ "check", "overhealWarn", "Alerte de gaspillage", "Votre soin en route devient ambre quand les soins en route dépassent la vie qui manque, cuivre quand ils la dépassent de plus d'un quart de la vie. La part qui sera perdue se voit aussi en rayures de la même teinte, sur un voile sombre, au bout de la vie et de la mana, même à pleine vie ; vos soins sur la durée y comptent aussi, s'ils sont affichés. Calculé par le jeu, marche en combat.", desc = "Votre soin en route change de teinte s'il va être perdu.", dep = { "showIncoming", true } },
 				{ "check", "incomingText", "Chiffre des soins en route", "Le montant des soins en route, en petit à leur couleur : « +2,1k ». Les miens seulement si « Soins en route de qui » est sur « Les miens », sinon tous. Écrit par le jeu, il marche en combat et s'efface quand plus rien n'arrive. Il suit le texte de vie dans l'éditeur de placement.", desc = "Le montant des soins en route, même en combat.", dep = { "showIncoming", true } },
@@ -2955,18 +3038,21 @@ local function Chapters()
 				{ "check", "hotPending", "Ma Prière de guérison en attente", "Sur le joueur qui porte votre Prière de guérison, le soin qu'elle rendra quand il sera touché : un cadre clair à la teinte de vos soins sur la durée, à peine rempli, car rien ne dit quand il tombera. Quand elle saute, elle suit son nouveau porteur si le jeu laisse lire l'aura ; sinon, en combat, elle s'efface dès que son porteur a pu la perdre.", fine = true, dep = { "hotPrediction", true } },
 			} },
 			{ "Boucliers", {
+				{ "custom", ILL.Shield },
 				{ "check", "showAbsorb", "Bouclier d'absorption" },
 				{ "seg", "absorbStyle", "Place du bouclier", nil, "Bande en bas : un trait fin sous la vie. À la suite de la vie : comme les cadres du jeu, le bouclier prolonge la vie, et un trait lumineux s'allume au bout quand il dépasse la vie manquante.", dep = { "showAbsorb", true } },
 				{ "check", "absorbText", "Chiffre du bouclier", "Ce qui reste à absorber, tous boucliers comptés (le vôtre, celui d'un autre prêtre ou d'un paladin, Barrière de glace...), en petit à la couleur du bouclier : « +1,2k ». Écrit par le jeu, il marche en combat. Il s'efface quand le dernier bouclier est cassé ou fini. Il suit le texte de vie dans l'éditeur de placement.", desc = "Ce qui reste à absorber, même en combat.", dep = { "showAbsorb", true } },
 				{ "check", "showHealAbsorb", "Absorption de soins", "Bande rouge sombre au bout de la vie : la part qu'un affaiblissement « mange » avant que vos soins comptent. Calculée par le jeu, visible en combat.", desc = "Bande rouge sombre : la part qu'un affaiblissement mange avant vos soins.", fine = true },
 			} },
 			{ "Vie basse et bonne santé", tab = "Vie basse et portée", {
+				{ "custom", ILL.Life },
 				{ "check", "lowHealth", "Liseré rouge quand la vie est basse", "En combat, sous le seuil, un liseré rouge fixe entoure la case, sans clignoter. Hors combat, rien : la vie remonte toute seule. Le jeu le calcule lui-même, et Lyorune le revoit deux fois par seconde : il ne reste jamais affiché à tort. Le mode test le montre même hors combat, pour le voir." },
 				{ "step", "lowHealthAt", "Seuil de vie basse (%)", fine = true, dep = { "lowHealth", true } },
 				{ "check", "healthyFade", "Estomper les joueurs en bonne santé", "Au-dessus du seuil, la vie, la mana et le nom d'un joueur s'estompent : ceux qui ont besoin de soins ressortent. Ses icônes, la dissipation et la menace restent nettes. La case survolée reste nette. Le jeu le calcule lui-même : ça marche en combat.", desc = "Ceux qui ont besoin de soins ressortent." },
 				{ "step", "healthyFadeAt", "Seuil de bonne santé (%)", fine = true, dep = { "healthyFade", true } },
 			} },
 			{ "Portée", {
+				{ "custom", ILL.Range },
 				{ "check", "farHint", "Joueur très loin : empreintes", "Trois paliers, même en donjon et en raid : à portée de soin, proche (case estompée), très loin (plus de 100 mètres environ : case encore plus estompée, empreintes au centre).", desc = "Au-delà de 100 mètres environ, la case s'estompe encore et montre des empreintes." },
 				{ "check", "losHint", "Soin refusé, hors de vue : un œil", "Quand le jeu refuse votre soin parce que le joueur est derrière un pilier ou un mur, un œil apparaît 3 secondes au centre de sa case.", dep = { "showCenter", true } },
 			} },
@@ -3313,6 +3399,8 @@ end
 local function Dim(part, dimmed, live)
 	local widget, was = part.widget, part.dimmed
 	part.dimmed = dimmed
+	-- bande d'illustration : grisée sous un voile, jamais transparente sur la page du thème
+	if widget.isBand then return widget.SetOff(dimmed, live and was ~= nil and was ~= dimmed) end
 	widget:SetAlpha(dimmed and DIMMED or 1)
 	if was == nil or was == dimmed or not live then return end
 	if not widget.dimFade then
@@ -3382,6 +3470,10 @@ AfterChange = function()
 		if page then
 			ApplyDeps(page)
 			if page.reset then page.reset:SetShown(chapter.changes > 0) end
+			-- bandes de la page à l'écran seulement (fenêtre fermée ou autre chapitre : rien n'est redessiné)
+			if page.bands and window and window:IsShown() and page.scroll:IsShown() then
+				for _, band in ipairs(page.bands) do band.Changed() end
+			end
 		end
 	end
 	UpdateFoot()
@@ -3501,6 +3593,10 @@ local function BuildChapter(index)
 					widget:SetWidth(LINE.HALF)
 				end
 				page.parts[#page.parts + 1] = part
+				if widget.isBand then -- bande d'illustration : suit les réglages qu'elle montre (AfterChange)
+					page.bands = page.bands or {}
+					page.bands[#page.bands + 1] = widget
+				end
 			end)
 		end
 	end

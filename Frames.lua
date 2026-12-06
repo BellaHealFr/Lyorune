@@ -1021,12 +1021,12 @@ end
 
 -- Icône centrale d'une fausse case du mode test (Preview.lua), mêmes images et même cadran que les vraies cases :
 -- kind "rez" (résurrection en cours, ou reçue avec ends et length : le temps pour l'accepter), "check" (relevé),
--- "summon" (invocation proposée, avec son attente) ou "summoned" (acceptée) ; nil : rien. Mêmes réglages
--- (showCenter, centerTimers, showSummonPhase).
+-- "summon" (invocation proposée, avec son attente), "summoned" (acceptée), "far" (très loin) ou "los" (hors de
+-- vue, bandes des options) ; nil : rien. Mêmes réglages (showCenter, centerTimers, showSummonPhase, farHint, losHint).
 function Z.FakeCenter(cell, kind, ends, length)
 	local icon = kind == "rez" and REZ_ICON or kind == "check" and (READY_CHECK_READY_TEXTURE or "Interface\\RaidFrame\\ReadyCheck-Ready")
 		or kind == "summon" and SUMMON_ICONS[1] or kind == "summoned" and SUMMON_ICONS[2]
-		or kind == "far" and db.farHint and FAR_ICON or nil
+		or kind == "far" and db.farHint and FAR_ICON or kind == "los" and db.losHint and LOS_ICON or nil
 	if (kind == "summon" or kind == "summoned") and not db.showSummonPhase then icon = nil end
 	if kind == "check" and not db.centerTimers then icon = nil end -- (la coche vient avec les temps, comme en vrai)
 	if not db.showCenter then icon = nil end
