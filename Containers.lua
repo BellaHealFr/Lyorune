@@ -35,6 +35,35 @@ function Z.UniqueLive()
 	return (db.uniqueLive and db.missingBuffs and db.buffPanel and #(Z.uniqueChecks or {}) > 0 and Z.HasAuraBoxes()) and true or false
 end
 
+-- Sorts qui quittent la rangée de mes soins, par nom (comme Wanted, plus bas) : un sort mis dans un coin, mes buffs
+-- uniques en temps réel, les gros défensifs. Pour le mode test, la case témoin et le placement : jamais deux fois (C65).
+function Z.RowAway()
+	local away = {}
+	for _, name in pairs(Z.MyCorners()) do
+		if name ~= "" then away[name] = true end
+	end
+	if Z.UniqueLive() then
+		for _, check in ipairs(Z.uniqueChecks) do away[check.name] = true end
+	end
+	if Z.db.showDefensives then
+		for id in pairs(Z.defensiveIds or {}) do
+			local name = Z.SpellName(id)
+			if name then away[name] = true end
+		end
+	end
+	return away
+end
+
+-- Mes sorts suivis qui restent dans la rangée de mes soins, dans leur ordre
+function Z.RowSpells()
+	local away, list = Z.RowAway(), {}
+	for _, id in ipairs(Z.trackedSpells[Z.class] or {}) do
+		local name = Z.SpellName(id)
+		if not (name and away[name]) then list[#list + 1] = id end
+	end
+	return list
+end
+
 -- Cette case a-t-elle la place du jeu de mon buff unique numéro « index », montrée ? (case refaite à la fin du
 -- combat, conteneurs refusés, joueur pas encore suivi : non, et son repère gris ne serait couvert par rien)
 function Z.HasUniquePlace(b, index)

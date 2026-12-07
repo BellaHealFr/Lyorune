@@ -16127,7 +16127,7 @@ end)
 step("C65 : chaman, aucun sort montre deux fois, enchantement d'arme en mode test", function()
   local class, count, style = Z.class, Z.db.hotCount, Z.db.hotStyle
   local oldName, oldKnown = C_Spell.GetSpellName, C_SpellBook.IsSpellKnown
-  local extra = { [408510] = "Bouclier d'eau", [8024] = "Arme Langue de feu" }
+  local extra = { [408510] = "Bouclier d'eau", [8024] = "Arme Langue de feu", [408514] = "Bouclier de terre", [408521] = "Remous" }
   C_Spell.GetSpellName = function(id) return extra[id] or oldName(id) end
   C_SpellBook.IsSpellKnown = function(id) return extra[id] ~= nil or oldKnown(id) end
   Z.class = "SHAMAN" Z:BuildData()
@@ -16144,6 +16144,24 @@ step("C65 : chaman, aucun sort montre deux fois, enchantement d'arme en mode tes
     end
   end
   assert(shown == 2, "chaman : deux soins attendus, " .. shown)
+  -- comme les vraies cases (Containers.lua, Wanted) : un sort en coin, un buff unique en temps reel ou un gros
+  -- defensif quitte la rangee de mes soins, jamais deux fois
+  local live, corners = Z.UniqueLive, Z.db.cornerSpells.SHAMAN
+  Z.UniqueLive = function() return true end
+  local row = Z.RowSpells()
+  assert(#row == 1 and row[1] == 408521, "Bouclier de terre encore dans la rangee : " .. #row)
+  Z.UniqueLive = live
+  Z.db.cornerSpells.SHAMAN = { TOPLEFT = Z.SpellName(408521) }
+  for _, id in ipairs(Z.RowSpells()) do assert(id ~= 408521, "Remous en coin et dans la rangee") end
+  Z.db.cornerSpells.SHAMAN = corners
+  local defensives = Z.db.showDefensives
+  Z.db.showDefensives = true
+  Z.class = "PALADIN" Z:BuildData()
+  for _, id in ipairs(Z.RowSpells()) do
+    assert(not Z.defensiveIds[id], "gros defensif aussi dans la rangee du paladin : " .. id)
+  end
+  Z.db.showDefensives = defensives
+  Z.class = "SHAMAN" Z:BuildData()
   -- buffs d'exemple : les miens, l'enchantement d'arme compris
   local samples = Z.SampleBuffTextures()
   local weapon
