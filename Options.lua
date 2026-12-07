@@ -1284,7 +1284,7 @@ local function SpellText(value)
 end
 
 local RefreshClicks -- définie plus bas
-local clickBands = {} -- bandes qui montrent mes raccourcis (Lancement, Rangs) : RefreshClicks les redessine
+local clickBands = {} -- bandes qui montrent mes raccourcis (Lancement, Rangs, Recharges) : RefreshClicks les redessine
 
 -- Icône d'un bouton de bijou : le bijou porté quand il est choisi, sinon l'emplacement Bijou vide du jeu
 local TRINKET_SLOT_NAMES = { [13] = "Trinket0Slot", [14] = "Trinket1Slot" }
@@ -4182,6 +4182,14 @@ function ILL.Make(draw, keys)
 		return band
 	end
 end
+-- Une bande de mes raccourcis : RefreshClicks la redessine quand un raccourci change (Recharges, Lancement, Rangs)
+function ILL.FollowClicks(make)
+	return function(page, width)
+		local band = make(page, width)
+		clickBands[#clickBands + 1] = band
+		return band
+	end
+end
 
 -- Soins en route : mon soin (qui se remplit pendant l'incantation), celui d'un autre soigneur, trop de soins
 ILL.Incoming = ILL.Make(function()
@@ -4350,6 +4358,317 @@ function ILL.Corners(page, width)
 	return band
 end
 
+-- Incantation et Recharges (maquette : illCast, illCooldowns ; 10f2) : de petits cadres de groupe, et dessous ce
+-- que Lyorune y ajoute, dessiné comme le vrai (Cast.lua, Cooldowns.lua, Totems.lua, GroupCooldowns.lua) : mêmes
+-- briques (Z.UnderRowIcon), mêmes couleurs, cercles du jeu arrêtés à leur part (Cooldown:Pause). Mes vrais sorts
+-- (Z.CooldownList, sinon Z.cooldownSpells de ma classe), les totems et les recharges du groupe lus de Data.lua.
+ILL.FRAMES = { "WARRIOR", "MAGE", "PALADIN", "DEATHKNIGHT", "HUNTER", "WARLOCK", "PRIEST", "ROGUE", "DRUID", "SHAMAN" }
+ILL.RECF = { W = 40, H = 15, GAP = 2 } -- un petit cadre (maquette : .recf)
+ILL.RING = "Interface\\AddOns\\Lyorune\\Media\\Anneau" -- l'anneau de Cast.lua
+ILL.CURSOR = "Interface\\CURSOR\\Point" -- la flèche du jeu (dossier vérifié : Interface\CURSOR\Attack chez d'autres addons)
+-- Un cercle du jeu arrêté : rest (de 0 à 1) d'une durée de length secondes ; repris avant d'être reposé ou effacé
+-- (Resume, comme Preview.lua), sans quoi il peut rester figé à son ancienne part
+function ILL.Thaw(cd)
+	if cd.Resume then cd:Resume() end
+end
+function ILL.Frozen(cd, rest, length)
+	ILL.Thaw(cd)
+	cd:SetCooldown(GetTime() - (1 - rest) * length, length)
+	if cd.Pause then cd:Pause() end
+end
+function ILL.Unfreeze(cd)
+	ILL.Thaw(cd)
+	cd:Clear()
+end
+-- Les petits cadres de groupe (count : 5 ou 10, en rangées de 5), à la couleur de chaque classe, à x du bord
+function ILL.Recf(parent, count, x)
+	local R, cells = ILL.RECF, {}
+	for i = 1, count do
+		local c = CreateFrame("Frame", nil, parent)
+		c:SetSize(R.W, R.H)
+		c:SetPoint("TOPLEFT", (x or 0) + ((i - 1) % 5) * (R.W + R.GAP), -math.floor((i - 1) / 5) * (R.H + R.GAP))
+		c.tex = UI.Tex(c, "ARTWORK", Z.ClassColor(ILL.FRAMES[i]))
+		c.tex:SetAllPoints()
+		UI.Border(c, 1) -- (noir)
+		cells[i] = c
+	end
+	return cells, 5 * R.W + 4 * R.GAP, math.ceil(count / 5) * (R.H + R.GAP) - R.GAP
+end
+
+ILL.CAST_REST = 0.65 -- l'incantation en cours, aux deux tiers
+ILL.Cast = ILL.Make(function()
+	local db = Z.db
+	local mode = db.castIndicator
+	local caption = mode == "BAR" and "Barre sous les cadres : votre incantation, en blanc pour la seule recharge globale"
+		or mode == "RING" and "Anneau autour du curseur" or "Rien sous les cadres"
+	return {
+		{ kind = "incantation", go = "castIndicator", caption = L[caption], captionW = 250,
+			build = function(parent)
+				local a = CreateFrame("Frame", nil, parent)
+				a.frames, a.fw, a.fh = ILL.Recf(a, 10)
+				a.bar = CreateFrame("StatusBar", nil, a) -- (Cast.lua : 4 pixels, fond noir)
+				a.bar:SetStatusBarTexture(UI.WHITE)
+				a.bar:SetMinMaxValues(0, 1)
+				a.bar:SetSize(a.fw, 4)
+				a.bar:SetPoint("TOPLEFT", 0, -(a.fh + 4))
+				a.bar.bg = UI.Tex(a.bar, "BACKGROUND", 0, 0, 0, 0.55)
+				a.bar.bg:SetPoint("TOPLEFT", -1, 1)
+				a.bar.bg:SetPoint("BOTTOMRIGHT", 1, -1)
+				a.ring = CreateFrame("Frame", nil, a) -- (Cast.lua : l'anneau, fond noir, balayage à l'accent)
+				a.ring:SetSize(34, 34)
+				a.ring:SetPoint("LEFT", a, "TOPLEFT", a.fw + 8, -a.fh / 2) -- (à mi-hauteur des cadres : tout dans le dessin)
+				a.ring.bg = a.ring:CreateTexture(nil, "BACKGROUND")
+				a.ring.bg:SetAllPoints()
+				a.ring.bg:SetTexture(ILL.RING)
+				a.ring.bg:SetVertexColor(0, 0, 0, 0.45)
+				a.ring.swipe = CreateFrame("Cooldown", nil, a.ring)
+				a.ring.swipe:SetAllPoints()
+				a.ring.swipe:SetSwipeTexture(ILL.RING)
+				a.ring.swipe:SetDrawEdge(false)
+				a.ring.swipe:SetDrawBling(false)
+				a.ring.swipe:SetHideCountdownNumbers(true)
+				a.ring.swipe:SetReverse(true)
+				a.cursor = a.ring:CreateTexture(nil, "OVERLAY")
+				a.cursor:SetTexture(ILL.CURSOR)
+				a.cursor:SetSize(18, 18)
+				a.cursor:SetPoint("TOPLEFT", a.ring, "CENTER", -3, 3)
+				-- (la place de l'anneau est gardée : le dessin ne bouge pas d'un choix à l'autre)
+				a:SetSize(a.fw + 8 + 34, math.max(a.fh + 8, a.fh / 2 + 3 + 18))
+				return a
+			end,
+			paint = function(a)
+				local accent = UI.accent
+				a.bar:SetShown(mode == "BAR")
+				a.bar:SetStatusBarColor(accent[1], accent[2], accent[3], 1)
+				a.bar:SetValue(ILL.CAST_REST)
+				a.ring:SetShown(mode == "RING")
+				if mode == "RING" then
+					a.ring.swipe:SetSwipeColor(accent[1], accent[2], accent[3], 0.95)
+					ILL.Frozen(a.ring.swipe, 1 - ILL.CAST_REST, 2)
+				end
+			end },
+		{ index = 4, w = 130, h = 44, pose = Z.FakePose({ class = "MAGE", health = 70, channel = db.channelMark and 0.55 or nil }),
+			go = "channelMark", caption = L[db.channelMark and "Soin canalisé : le trait se vide sur la case" or "Trait de canalisation coupé"] },
+	}
+end, { "castIndicator", "channelMark" })
+
+-- Recharges et totems : une rangée par case, en pâle quand elle est décochée (fondu de 0,2 s) ; chaque rangée mène
+-- à sa case
+ILL.CD = { LABEL_W = 86, GAP = 6, ROW_GAP = 7, ICONS = 5, GHOST = 0.18, ICON_MAX = 24 }
+-- Mes recharges d'exemple, place par place : secondes restantes et durée (rien : prêt), comme la maquette
+ILL.CD_STATES = { { 134, 180 }, false, { 242, 300 }, false, { 38, 60 } }
+ILL.TOTEM_RESTS = { 0.6, 0.3, false, 0.8 } -- (l'eau : emplacement vide, pâle comme dans Totems.lua)
+ILL.GROUP = { { "Liss", false }, { "Oryn", 134 }, { "Pelin", 38 } } -- trois alliés : prêt, puis en recharge
+-- Mes icônes : mes vraies recharges (raccourcis et gros sorts connus), sinon les gros sorts de ma classe
+function ILL.CooldownIcons()
+	local icons, ignored = {}, Z.db.cooldownIgnored or {}
+	for _, entry in ipairs(Z.CooldownList and Z.CooldownList() or {}) do icons[#icons + 1] = { id = entry.id, icon = entry.icon } end
+	if #icons == 0 then
+		for _, id in ipairs(Z.cooldownSpells[Z.class] or {}) do
+			local name = Z.SpellName(id)
+			if name and not ignored[name] then icons[#icons + 1] = { id = id, icon = Z.SpellIcon(id) } end
+		end
+	end
+	return icons
+end
+-- Trois gros sorts du groupe, de trois classes (Data.lua, Z.groupCooldowns), dans l'ordre des noms de classe
+function ILL.GroupSpells()
+	local classes, list, ignored = {}, {}, Z.db.cooldownIgnored or {}
+	for class in pairs(Z.groupCooldowns or {}) do classes[#classes + 1] = class end
+	table.sort(classes)
+	for _, class in ipairs(classes) do
+		for _, id in ipairs(Z.groupCooldowns[class]) do
+			local name = Z.SpellName(id)
+			if name and not ignored[name] then
+				list[#list + 1] = { id = id, class = class }
+				break
+			end
+		end
+		if #list == #ILL.GROUP then break end
+	end
+	return list
+end
+function ILL.IgnoredKey()
+	local names = {}
+	for name in pairs(Z.db.cooldownIgnored or {}) do names[#names + 1] = name end
+	table.sort(names)
+	return table.concat(names, ",")
+end
+-- Une rangée : son nom à gauche (maquette : .rl), mène à son réglage au survol et au clic, comme une figure
+-- (UI.FigureEnter : bulle à son nom, éclairée ; parent : la figure de la bande)
+function ILL.CdRow(parent, label, go)
+	local row = CreateFrame("Frame", nil, parent)
+	row.go, row.band = go, parent:GetParent().band
+	row.label = UI.Text(row, 10)
+	row.label:SetTextColor(UI.BAND.MUTE[1], UI.BAND.MUTE[2], UI.BAND.MUTE[3])
+	row.label:SetJustifyH("RIGHT")
+	row.label:SetWidth(ILL.CD.LABEL_W)
+	row.label:SetPoint("LEFT")
+	row.label:SetText(L[label])
+	row.hover = UI.Tex(row, "BACKGROUND", 1, 1, 1, 0.05)
+	row.hover:SetPoint("TOPLEFT", -4, 2)
+	row.hover:SetPoint("BOTTOMRIGHT", 4, -2)
+	row.hover:Hide()
+	row:EnableMouse(true)
+	row:SetScript("OnEnter", UI.FigureEnter)
+	row:SetScript("OnLeave", UI.FigureLeave)
+	row:SetScript("OnMouseUp", UI.FigureClick)
+	row.fade = row:CreateAnimationGroup()
+	row.fadeAnim = UI.AlphaAnim(row.fade, 1, 1, 0.2)
+	row.fade:SetToFinalAlpha(true)
+	return row
+end
+-- Pâle quand sa case est décochée ; fondu court quand ça change (permis sous « Animations réduites »)
+function ILL.CdGhost(row, on)
+	local to = on and 1 or ILL.CD.GHOST
+	if row.was and row.was ~= to and row:IsVisible() then
+		row.fade:Stop()
+		row.fadeAnim:SetFromAlpha(row.was)
+		row.fadeAnim:SetToAlpha(to)
+		row.fade:Play()
+	end
+	row.was = to
+	row:SetAlpha(to)
+end
+function ILL.CdIcons(row, pool, count, size)
+	for i = 1, count do
+		local f = pool[i]
+		if not f then
+			f = Z.UnderRowIcon(row, nil, nil)
+			f:EnableMouse(false) -- (la rangée entière mène à sa case)
+			pool[i] = f
+		end
+		f:SetSize(size, size)
+		f:ClearAllPoints()
+		f:SetPoint("LEFT", row, "LEFT", ILL.CD.LABEL_W + ILL.CD.GAP + (i - 1) * (size + 2), 0)
+		f:Show()
+	end
+	for i = count + 1, #pool do pool[i]:Hide() end
+end
+
+ILL.Cooldowns = ILL.FollowClicks(ILL.Make(function()
+	local db, D = Z.db, ILL.CD
+	local onlyCooling = db.cooldownShow == "COOLING"
+	local group = db.groupCooldowns and db.syncEnabled
+	local slots = Z.totemSlots[Z.class]
+	local totemClass = slots and Z.class or next(Z.totemSlots or {})
+	local parts = {}
+	parts[1] = (db.cooldownPanel or db.totemPanel or group) and "Sous les cadres, ce qui est coché"
+		or "Rien de coché : en pâle, ce que chaque case ajoute sous les cadres"
+	if db.totemPanel and not slots and totemClass then -- (la case ne fait rien pour ma classe : la légende le dit)
+		parts[#parts + 1] = L["les totems : %s seulement"]:format(LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[totemClass] or totemClass)
+	end
+	if db.cooldownShare and db.syncEnabled then parts[#parts + 1] = L["vos gros sorts annoncés au groupe"] end
+	parts[1] = L[parts[1]]
+	return {
+		{ kind = "recharges", captionW = 250, caption = table.concat(parts, L[" ; "]),
+			build = function(parent)
+				local a = CreateFrame("Frame", nil, parent)
+				a.frames, a.fw, a.fh = ILL.Recf(a, 5, D.LABEL_W + D.GAP)
+				a.mine = ILL.CdRow(a, "Mes recharges", "cooldownPanel")
+				a.mine.icons = {}
+				a.mine.none = UI.Text(a.mine, 10)
+				a.mine.none:SetTextColor(UI.BAND.MUTE[1], UI.BAND.MUTE[2], UI.BAND.MUTE[3])
+				a.mine.none:SetPoint("LEFT", D.LABEL_W + D.GAP, 0)
+				a.mine.none:SetText(L["Aucun sort à recharge pour l'instant"])
+				a.totems = ILL.CdRow(a, "Mes totems", "totemPanel")
+				a.totems.icons = {}
+				a.group = ILL.CdRow(a, "Du groupe", "groupCooldowns")
+				a.group.title = UI.Text(a.group, 10.5)
+				a.group.title:SetText(L["Recharges du groupe"])
+				a.group.title:SetPoint("TOPLEFT", D.LABEL_W + D.GAP, 0)
+				a.group.label:ClearAllPoints()
+				a.group.label:SetPoint("TOPLEFT", 0, -1) -- (en face du titre)
+				a.group.lines = {}
+				return a
+			end,
+			paint = function(a)
+				local size = math.min(D.ICON_MAX, Z.UnderRowIconSize and Z.UnderRowIconSize() or 20)
+				local y = a.fh + D.ROW_GAP
+				local width = D.LABEL_W + D.GAP + a.fw
+				-- 1. mes recharges, les prêtes nettes, celles qui rechargent grisées avec leur cercle et leurs secondes
+				local icons, shown = ILL.CooldownIcons(), {}
+				for i, icon in ipairs(icons) do
+					local state = ILL.CD_STATES[i]
+					if i > D.ICONS then break end
+					if state or not onlyCooling then shown[#shown + 1] = { icon = icon, state = state } end
+				end
+				local row = a.mine
+				ILL.CdIcons(row, row.icons, #shown, size)
+				for i, item in ipairs(shown) do
+					local f = row.icons[i]
+					f.icon:SetTexture(item.icon.icon)
+					f.icon:SetDesaturated(item.state and true or false) -- (Cooldowns.lua : grisée et un peu pâle)
+					f.icon:SetAlpha(item.state and 0.75 or 1)
+					if item.state then ILL.Frozen(f.cd, item.state[1] / item.state[2], item.state[2]) else ILL.Unfreeze(f.cd) end
+				end
+				row.none:SetShown(#shown == 0)
+				row:SetSize(D.LABEL_W + D.GAP + math.max(#shown * (size + 2), row.none:GetStringWidth()), size)
+				row:SetPoint("TOPLEFT", 0, -y)
+				ILL.CdGhost(row, db.cooldownPanel)
+				width, y = math.max(width, row:GetWidth()), y + size + D.ROW_GAP
+				-- 2. mes totems (ceux de la classe qui en pose), un emplacement vide pâle
+				local totems = Z.totemIcons and Z.totemIcons[totemClass] or {}
+				row = a.totems
+				local count = totemClass and #Z.totemSlots[totemClass] or 0
+				ILL.CdIcons(row, row.icons, count, size)
+				for i = 1, count do
+					local f, rest = row.icons[i], ILL.TOTEM_RESTS[i]
+					f.icon:SetTexture(totems[i] or "Interface\\Icons\\INV_Misc_QuestionMark")
+					f:SetAlpha(rest and 1 or 0.3)
+					if rest then ILL.Frozen(f.cd, rest, 120) else ILL.Unfreeze(f.cd) end
+				end
+				row:SetSize(D.LABEL_W + D.GAP + count * (size + 2), size)
+				row:SetPoint("TOPLEFT", 0, -y)
+				row:SetShown(count > 0)
+				ILL.CdGhost(row, db.totemPanel and slots ~= nil)
+				if count > 0 then width, y = math.max(width, row:GetWidth()), y + size + D.ROW_GAP end
+				-- 3. les recharges du groupe : le titre, puis une ligne par sort (son icône, l'allié à la couleur de
+				-- sa classe, net s'il est prêt, pâle avec ses secondes sinon), comme GroupCooldowns.lua
+				row = a.group
+				local spells, line = ILL.GroupSpells(), 13
+				local x0 = D.LABEL_W + D.GAP
+				row.title:SetTextColor(UI.accent[1], UI.accent[2], UI.accent[3])
+				local w = row.title:GetStringWidth()
+				for i, spell in ipairs(spells) do
+					local l = row.lines[i]
+					if not l then
+						l = CreateFrame("Frame", nil, row)
+						l.icon = l:CreateTexture(nil, "ARTWORK")
+						l.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+						l.icon:SetSize(line, line)
+						l.icon:SetPoint("LEFT")
+						l.name = UI.Text(l, 10.5)
+						l.name:SetPoint("LEFT", l.icon, "RIGHT", 6, 0)
+						l.clock = UI.Text(l, 10.5)
+						l.clock:SetTextColor(0.9, 0.9, 0.9)
+						l.clock:SetPoint("LEFT", l.name, "RIGHT", 2, 0)
+						row.lines[i] = l
+					end
+					local who, left = ILL.GROUP[i][1], ILL.GROUP[i][2]
+					l.icon:SetTexture(Z.SpellIcon(spell.id))
+					l.icon:SetDesaturated(left and true or false)
+					local r, g, b = Z.ClassColor(spell.class)
+					l.name:SetText(who)
+					l.name:SetTextColor(r, g, b, left and 0.55 or 1)
+					l.clock:SetText(left and (left >= 60 and ("%d:%02d"):format(math.floor(left / 60), left % 60) or L["%d s"]:format(left)) or "")
+					l:SetSize(line + 6 + l.name:GetStringWidth() + 2 + l.clock:GetStringWidth(), line)
+					l:ClearAllPoints()
+					l:SetPoint("TOPLEFT", x0, -(14 + (i - 1) * (line + 2)))
+					l:Show()
+					w = math.max(w, l:GetWidth())
+				end
+				for i = #spells + 1, #row.lines do row.lines[i]:Hide() end
+				local h = 14 + #spells * (line + 2) - 2
+				row:SetSize(x0 + w, h)
+				row:SetPoint("TOPLEFT", 0, -y)
+				ILL.CdGhost(row, group)
+				width, y = math.max(width, row:GetWidth()), y + h
+				a:SetSize(width, y)
+			end },
+	}
+end, { "cooldownPanel", "cooldownShow", "totemPanel", "groupCooldowns", "cooldownShare", "syncEnabled", ILL.IgnoredKey }))
+
 -- Bandes de « Sorts et raccourcis » (maquette : illBehave, illRanks ; 10e2a). Des dessins à côté des fausses
 -- cases (UI.Band : kind, build, paint), avec les sorts du joueur : ses raccourcis, son grimoire, sa résurrection
 -- (Z.classRes). Rien d'écrit pour une classe : une classe sans rang ni résurrection a des légendes justes.
@@ -4360,14 +4679,6 @@ ILL.GOLD = { 0.886, 0.718, 0.380 } -- bijou choisi
 ILL.ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask" -- masque rond du jeu (Logo.lua)
 
 -- Mon premier raccourci qui lance un sort (pas Cibler ni Menu du joueur), ou nil
--- Une bande de mes raccourcis : RefreshClicks la redessine quand un raccourci change
-function ILL.FollowClicks(make)
-	return function(page, width)
-		local band = make(page, width)
-		clickBands[#clickBands + 1] = band
-		return band
-	end
-end
 
 function ILL.HealBinding()
 	for _, binding in ipairs(Z:Bindings()) do
@@ -4724,8 +5035,27 @@ MINI.PARTS.ICONS = { { 0, 1 }, { 2 / 72, 6 / 72, MINI.BAR[1], 6, 4 }, { 10 / 72,
 	{ 18 / 72, 6 / 72, MINI.BAR[3], 6, 4 } }
 MINI.PARTS.BARS = { { 0, 1 }, { 2 / 72, 32 / 72, MINI.BAR[1], 2, 9 }, { 2 / 72, 22 / 72, MINI.BAR[2], 2, 6 },
 	{ 2 / 72, 28 / 72, MINI.BAR[3], 2, 3 } }
-function MINI.Draw(tile, value)
-	local art, parts = tile.art, MINI.PARTS[value] or {}
+-- Mes soins, fin (10f2, maquette MB["castIndicator:*"] et MB["cooldownShow:*"]) : leurs valeurs (ALL) croisent
+-- celles des soins en route, d'où leurs propres tables. Couleur "ACCENT" : l'accent de la fenêtre au dessin (celui
+-- de la barre et de l'anneau, Cast.lua) ; 6e champ : une image (l'anneau de Cast.lua) à la place d'un aplat.
+MINI.DARK = { 0.227, 0.165, 0.110, 1 } -- (maquette : #3a2a1c)
+MINI.READY = { 0.353, 0.659, 0.310, 1 } -- icône prête (#5aa84f)
+MINI.COOLING = { 0.416, 0.416, 0.416, 1 } -- icône grisée (#6a6a6a)
+MINI.CAST = {
+	OFF = { { 0, 1, MINI.DARK } },
+	-- (la vraie barre a une couleur à la fois : blanche pour la seule recharge globale, à l'accent pendant
+	-- l'incantation, Cast.lua ; la maquette les mettait bout à bout)
+	BAR = { { 0, 1, MINI.DARK, 8, 4 }, { 0, 0.7, "ACCENT", 2 } },
+	RING = { { 30 / 72, 12 / 72, "ACCENT", 12, 0, "Interface\\AddOns\\Lyorune\\Media\\Anneau" } },
+}
+MINI.SHOW = { ALL = {}, COOLING = {} }
+for i = 0, 3 do
+	MINI.SHOW.ALL[i + 1] = { (i * 12 + 2) / 72, 8 / 72, i % 2 == 1 and MINI.COOLING or MINI.READY, 8, 2 }
+	if i < 2 then MINI.SHOW.COOLING[i + 1] = { (i * 12 + 2) / 72, 8 / 72, MINI.COOLING, 8, 2 } end
+end
+function MINI.Paint(tile, parts)
+	local art = tile.art
+	parts = parts or {}
 	if not art.bars then
 		art.bg = UI.Tex(art, "BACKGROUND", 0.102, 0.059, 0.031, 1)
 		art.bg:SetAllPoints()
@@ -4740,8 +5070,9 @@ function MINI.Draw(tile, value)
 			bar:SetDrawLayer("ARTWORK", i) -- chaque segment au-dessus du précédent (la bande sur la vie)
 			art.bars[i] = bar
 		end
-		local color = part[3]
-		if color then bar:SetVertexColor(color[1], color[2], color[3], color[4]) else bar:SetVertexColor(r, g, b, 1) end
+		local color = part[3] == "ACCENT" and UI.accent or part[3]
+		bar:SetTexture(part[6] or UI.WHITE)
+		if color then bar:SetVertexColor(color[1], color[2], color[3], color[4] or 1) else bar:SetVertexColor(r, g, b, 1) end
 		bar:ClearAllPoints()
 		bar:SetPoint("BOTTOMLEFT", art, "BOTTOMLEFT", part[1] * MINI.W, part[5] or 0)
 		bar:SetSize(part[2] * MINI.W, part[4] or MINI.H)
@@ -4749,7 +5080,10 @@ function MINI.Draw(tile, value)
 	end
 	for i = #parts + 1, #art.bars do art.bars[i]:Hide() end
 end
+function MINI.Draw(tile, value) MINI.Paint(tile, MINI.PARTS[value]) end
 MINI.Pick = { height = MINI.H, draw = MINI.Draw }
+MINI.CastPick = { height = MINI.H, draw = function(tile, value) MINI.Paint(tile, MINI.CAST[value]) end }
+MINI.ShowPick = { height = MINI.H, draw = function(tile, value) MINI.Paint(tile, MINI.SHOW[value]) end }
 
 ----------------------------------------------------------------------------------------------------
 -- Les chapitres, dans l'ordre de la barre latérale : nom, famille, rune de l'atlas (1 à 24, ordre de outils/runes.py), phrase sous le titre, anciens noms
@@ -4852,15 +5186,19 @@ local function Chapters()
 				ListBox("extraTracked", "Mes sorts à suivre", "Vos sorts affichés avec vos soins sur la durée, et proposés pour les coins. Tous leurs rangs sont suivis."),
 			} },
 			{ "Incantation", {
-				{ "cycle", "castIndicator", "Recharge globale et incantation", nil, "Une fine barre sous les cadres, ou un anneau autour du curseur, qui suit le temps de recharge global (blanc) et votre incantation en cours (couleur d'accent) : vous savez quand le prochain soin peut partir, même en combat." },
+				-- (maquette : la bande, les trois vignettes, puis le trait)
+				{ "custom", ILL.Cast },
+				{ "seg", "castIndicator", "Recharge globale et incantation", pick = MINI.CastPick, nil, "Une fine barre sous les cadres, ou un anneau autour du curseur, qui suit le temps de recharge global (blanc) et votre incantation en cours (couleur d'accent) : vous savez quand le prochain soin peut partir, même en combat." },
 				{ "check", "channelMark", "Trait de canalisation", "Quand vous canalisez un soin sur un joueur (Pénitence), un trait à la couleur d'accent se vide en haut de sa case au rythme de la canalisation : vous voyez qui reçoit le soin et quand il finit, même en combat. Jamais pour un soin sans cible (Tranquillité).", desc = "Pénitence : un trait se vide sur la case soignée." },
 			} },
 			{ "Recharges et totems", tab = "Recharges et totems", {
+				-- (maquette : la bande, les quatre cases sur deux colonnes, puis les vignettes et la liste)
+				{ "custom", ILL.Cooldowns },
 				{ "check", "cooldownPanel", "Mes recharges", "Une rangée d'icônes sous les cadres (sous les buffs manquants s'ils sont là) : vos sorts de raccourcis dont la recharge dépasse la recharge globale, et vos gros sorts (Pénitence, Innervation, Imposition des mains, Rapidité de la nature...). Le jeu y dessine le balayage et les secondes, même en combat ; l'icône est grisée tant que le sort recharge, nette quand il est prêt. Survolez une icône : son raccourci.", desc = "Vos sorts à recharge sous les cadres, même en combat." },
-				{ "seg", "cooldownShow", "Icônes montrées", nil, "Tous mes sorts : vous voyez aussi ce qui est prêt. En recharge seulement : la rangée n'apparaît que quand un sort recharge.", dep = { "cooldownPanel", true } },
 				{ "check", "totemPanel", "Mes totems (chaman)", "Une rangée sous vos recharges : un emplacement par élément (Feu, Terre, Eau, Air), avec l'image du totem posé et le temps qui tourne, même en combat. Un emplacement vide reste pâle ; rien de posé, la rangée disparaît. Sans effet pour une autre classe.", desc = "Vos totems posés et leur temps, sous les cadres." },
 				{ "check", "groupCooldowns", "Recharges du groupe", "Sous vos recharges, une ligne par gros sort de vos alliés (Renaissance, Innervation, Imposition des mains, Totem de vague de mana...) : le nom de chacun, net quand le sort est prêt, avec ses secondes sinon. Seuls les joueurs qui ont Lyorune y figurent (le jeu cache les sorts des autres) ; pendant un combat de boss ou un match JcJ, le jeu bloque les messages : la ligne garde le dernier état connu, marqué « avant le boss », et se met à jour à la fin.", desc = "Les gros sorts de vos alliés qui ont Lyorune.", dep = { "syncEnabled", true } },
 				{ "check", "cooldownShare", "Partager mes recharges", "Vos gros sorts (résurrection en combat, mana, protections, gros soins de groupe) sont annoncés au groupe quand vous les lancez et quand ils sont prêts : vos alliés qui suivent les recharges du groupe les voient sans que vous ayez rien à faire. Aucun message régulier.", dep = { "syncEnabled", true } },
+				{ "seg", "cooldownShow", "Icônes montrées", pick = MINI.ShowPick, nil, "Tous mes sorts : vous voyez aussi ce qui est prêt. En recharge seulement : la rangée n'apparaît que quand un sort recharge.", dep = { "cooldownPanel", true } },
 				ListBox("cooldownIgnored", "Recharges à ne pas montrer", "Un sort de « Mes recharges » ou des recharges du groupe que vous ne voulez pas voir : son nom exact."),
 			} },
 		} },

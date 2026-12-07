@@ -2164,6 +2164,8 @@ local function FigureClick(f, button)
 	PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856)
 	f.band.Go(f.go)
 end
+-- (aussi pour une partie d'un dessin qui mène à son réglage : f.hover, f.band, f.go ; Options.lua, rangées des recharges)
+UI.FigureEnter, UI.FigureLeave, UI.FigureClick = FigureEnter, FigureLeave, FigureClick
 
 function UI.Band(parent, width, draw, keys)
 	local B = UI.BAND
