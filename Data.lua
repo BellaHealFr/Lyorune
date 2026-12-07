@@ -381,7 +381,11 @@ Z.defensives = {
 	HUNTER  = { { 19263 } },                -- Dissuasion
 	RACIAL  = { { 20594, 7020 } },          -- Forme de pierre (nain)
 }
-Z.DEFENSIVE_COUNT = 2 -- gros défensifs montrés au plus sur une case
+Z.DEFENSIVE_COUNT = 2 -- gros défensifs montrés au plus sur une case (Barre, Bandeau)
+-- Tuile et Carré : un seul, au coin bas droit (refonte des icônes, point C), les affaiblissements gardent leur place
+function Z.DefensiveCount()
+	return Z:Shape().inline and Z.DEFENSIVE_COUNT or 1
+end
 
 -- Affaiblissements qui m'empêchent de relancer un de mes sorts sur ce joueur, posés par n'importe qui : leur
 -- icône, assombrie, suit la rangée de mes soins (réglage « showLockouts »), même en combat (Containers.lua).
@@ -578,6 +582,7 @@ function Z:BuildData()
 		if name then Z.resNames[name] = true end
 	end
 
+	Z.rowCountCache = nil -- sorts de la rangée de mes soins recomptés : ma classe a pu changer (Containers.lua)
 	Z.shownCache = nil -- les rangs des affaiblissements « Toujours montrés » suivent les sorts (Themes.lua)
 	Z.buffChecks = {}
 	Z.weaponIds = {} -- enchantements d'arme : ma case se relit quand l'arme change (Auras.lua)

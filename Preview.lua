@@ -516,11 +516,12 @@ local function Fill(cell, index, sample)
 			Z.SetIncomingColor(cell, Z.IncomingColor(br, bg, bb))
 		end
 		cell.text:SetTextColor(1, 1, 1)
-		if db.text == "DEFICIT" then
+		local mode = Z.TextMode(cell) -- « Vie et total » sans sa place : le pourcentage (point H)
+		if mode == "DEFICIT" then
 			cell.text:SetText(health < 100 and ("-" .. Points(100 - health)) or "")
-		elseif db.text == "PERCENT" then
+		elseif mode == "PERCENT" then
 			cell.text:SetText(math.floor(health + 0.5) .. "%")
-		elseif db.text == "CURRENT" then
+		elseif mode == "CURRENT" then
 			cell.text:SetText(Points(health) .. Z.TotalSep(cell) .. Points(100))
 		else
 			cell.text:SetText("")
@@ -685,10 +686,6 @@ local function Fill(cell, index, sample)
 
 	-- Soins sur la durée d'exemple, avec les icônes de mes vrais sorts
 	Z.HideAuras(cell)
-	if db.dispelIcon and toDispel then
-		Z.ShowDispelType(cell, DISPEL_KINDS[kind])
-		if cell.dispelTypeIcon then Tip(cell.dispelTypeIcon, L["Type à dissiper"], true) end
-	end
 	local mine = not dead and (sample or (state and next(state.hots) ~= nil) or (not state and index % 3 ~= 0)) -- joueurs qui portent mes soins
 	local shown = 0
 	if db.showHots and mine then
@@ -810,9 +807,11 @@ local function Fill(cell, index, sample)
 			local icon = Z.DebuffIcon(cell, i)
 			Tip(icon, L["Affaiblissement"], true)
 			icon.texture:SetTexture(DEBUFF_TEXTURES[(i - 1) % #DEBUFF_TEXTURES + 1])
-			-- liseré à la couleur du type quand ils sont à dissiper, noir sinon
-			local edge = (dispel and ((not sample and not state) or i <= Z.DispelCount())) and dispel or BLACK
+			-- liseré à la couleur du type quand ils sont à dissiper, noir sinon ; badge du type (point B)
+			local mine = toDispel and ((not sample and not state) or i <= Z.DispelCount())
+			local edge = (dispel and mine) and dispel or BLACK
 			icon.border:SetColor(edge[1], edge[2], edge[3], 1)
+			Z.DispelBadge(icon, (mine and db.dispelIcon) and DISPEL_KINDS[kind] or nil)
 			icon.cooldown:Clear()
 			icon.count:SetText("")
 			icon:Show()
@@ -829,7 +828,7 @@ local function Fill(cell, index, sample)
 		icon:Show()
 	end
 	if db.showDefensives and not dead and (sample or (state and state.defensive) or (not state and index % 8 == 4)) then
-		for i = 1, sample and Z.DEFENSIVE_COUNT or 1 do
+		for i = 1, sample and Z.DefensiveCount() or 1 do
 			Sample(Z.DefensiveIcon(cell, i), DEFENSIVE_TEXTURES[(i - 1) % #DEFENSIVE_TEXTURES + 1], L["Gros défensif"])
 		end
 	end

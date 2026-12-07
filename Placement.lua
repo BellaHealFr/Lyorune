@@ -25,8 +25,7 @@ Z.placeElements = {
 	{ "center", "Icône centrale" },
 	{ "lowMana", "Mana basse d'un soigneur" },
 	{ "hots", "Mes soins sur la durée" },
-	{ "debuffs", "Affaiblissements" },
-	{ "dispelType", "Type à dissiper" },
+	{ "debuffs", "Affaiblissements" }, -- le type à dissiper est un badge sur l'icône : il la suit (point B)
 	{ "big", "Affaiblissement important" },
 	{ "controls", "Joueur sous contrôle" },
 	{ "defensives", "Gros défensifs" },
@@ -37,7 +36,7 @@ local KNOWN = {}
 for _, element in ipairs(Z.placeElements) do KNOWN[element[1]] = true end
 -- Ceux dont la taille se règle ici : les icônes (le nom, le texte de vie et les auras privées ont leur réglage)
 local SIZED = { role = true, class = true, marker = true, leader = true, center = true, lowMana = true, hots = true,
-	debuffs = true, big = true, buff = true, controls = true, defensives = true, dispelType = true }
+	debuffs = true, big = true, buff = true, controls = true, defensives = true }
 
 function Z.IsPlaceElement(key)
 	return KNOWN[key] == true
@@ -51,7 +50,7 @@ end
 ----------------------------------------------------------------------------------------------------
 local SHOWN_BY = {
 	name = "showName", text = { "text", "NONE" }, role = "showRole", class = "showClassIcon", marker = "showMarker", leader = "showLeader",
-	center = "showCenter", lowMana = { "lowManaHealers", 0 }, hots = "showHots", debuffs = "showDebuffs", dispelType = "dispelIcon",
+	center = "showCenter", lowMana = { "lowManaHealers", 0 }, hots = "showHots", debuffs = "showDebuffs",
 	big = "bossDebuffs", controls = "showControls", defensives = "showDefensives", buff = "missingBuffs",
 	private = "privateAuras",
 }
@@ -219,14 +218,14 @@ local function Spot(rect, point, x, y)
 end
 
 -- Chef de groupe accroché à l'icône de rôle posée en roleRect : petit badge sur son coin (Barre, Bandeau), sinon à sa
--- gauche. badge : sa taille (Z.AuraRows, leaderW).
+-- droite. badge : sa taille (Z.AuraRows, leaderW).
 local function LeaderSpec(roleRect, badge)
 	if Z:Shape().inline then
 		local x, y = Spot(roleRect, "TOPRIGHT", 0, 0)
 		return { "CENTER", x, y, badge, badge }
 	end
-	local x, y = Spot(roleRect, "TOPLEFT", -1, 0)
-	return { "TOPRIGHT", x, y, badge, badge }
+	local x, y = Spot(roleRect, "TOPRIGHT", 1, 0)
+	return { "TOPLEFT", x, y, badge, badge }
 end
 
 -- Place d'origine de chaque élément, avec ou sans barre de mana sous la barre de vie. roleRect : rectangle de
@@ -268,14 +267,14 @@ local function Origins(power, roleRect, rows)
 		Put(key, row.point, row.relative == "HP" and hp or cell, row.point, row.x, row.y, row.width, row.height)
 	end
 	if db.hotStyle == "BARS" then
-		Put("hots", "TOPLEFT", cell, "TOPLEFT", 3 + Shift("TOPLEFT"), -3, math.floor(W * 0.45), Z.HotSlots() * 4)
+		local point, x = Z.BarsPlace(sizes)
+		Put("hots", point, cell, point, x, -3, math.floor(W * 0.45), Z.HotSlots() * 4)
 	else
 		Row("hots", rows.hots)
 	end
 	Row("debuffs", rows.debuffs)
 	Row("defensives", rows.defensives)
 	Row("controls", rows.controls)
-	Put("buff", "BOTTOMLEFT", cell, "BOTTOMLEFT", 2 + Shift("BOTTOMLEFT"), 2, rows.buffW, rows.buffW)
 	local size, point = db.privateAuraSize, db.privateAuraPoint
 	local spot = Z.PRIVATE_OFFSETS[point] or Z.PRIVATE_OFFSETS.CENTER
 	if not Z.PRIVATE_OFFSETS[point] then point = "CENTER" end
@@ -489,7 +488,7 @@ end
 -- les autres (choisir une forme les reprend), sans le rétrécissement des grands groupes, avec la barre de mana si
 -- elle est affichée. Un élément jamais touché prend sa nouvelle place d'origine.
 ----------------------------------------------------------------------------------------------------
-local MIGRATED_SIZES = { "role", "leader", "buff", "class", "dispelType", "lowMana", "big", "center",
+local MIGRATED_SIZES = { "role", "leader", "buff", "class", "lowMana", "big", "center",
 	"hots", "debuffs", "defensives", "controls" }
 
 -- Mesure d'un élément sur la case (éditeur, passage à la 1.49.0) : taille d'une icône des rangées, sinon sa
@@ -590,7 +589,7 @@ end
 -- flèches dessous, puis « Aussi sur la case »
 ----------------------------------------------------------------------------------------------------
 -- Liste des éléments : une ligne tous les 24 pixels (la hauteur d'une case à cocher). « Aussi sur la case » et la
--- note se rangent sous la liste, la fenêtre grandit d'autant (16 éléments : 597 pixels, sous les 600 permis).
+-- note se rangent sous la liste, la fenêtre grandit d'autant (15 éléments : 573 pixels, sous les 600 permis).
 local ROW = 24
 local LIST_END = 48 + #Z.placeElements * ROW
 local WIDTH, HEIGHT = 580, LIST_END + 165
@@ -634,10 +633,8 @@ local function Regions(key)
 		return Row(cell.debuffs, Z.DebuffSlots())
 	elseif key == "big" then
 		return { cell.bigIcon }
-	elseif key == "dispelType" then
-		return { cell.dispelTypeIcon }
 	elseif key == "defensives" then
-		return Row(cell.defensives, Z.DEFENSIVE_COUNT)
+		return Row(cell.defensives, Z.DefensiveCount())
 	elseif key == "controls" then
 		return { cell.controlIcon }
 	elseif key == "buff" then
@@ -719,7 +716,8 @@ local function Draw()
 	cell.power:SetValue(60)
 	cell.name:SetText(UnitName("player") or L["Joueur"])
 	cell.name:SetTextColor(1, 1, 1)
-	cell.text:SetText(db.text == "PERCENT" and "68%" or db.text == "CURRENT" and "2635" .. Z.TotalSep(cell) .. "3875" or "-1240")
+	local mode = Z.TextMode(cell) -- « Vie et total » sans sa place : le pourcentage (point H)
+	cell.text:SetText(mode == "PERCENT" and "68%" or mode == "CURRENT" and "2635" .. Z.TotalSep(cell) .. "3875" or "-1240")
 	cell.text:SetTextColor(1, 1, 1)
 	cell.role:SetAtlas("roleicon-tiny-healer")
 	cell.role:Show()
@@ -770,15 +768,16 @@ local function Draw()
 			end
 		end
 	end
+	-- le premier à dissiper porte le badge de son type (point B)
 	for index = 1, Z.DebuffSlots() do
-		SampleIcon(Z.DebuffIcon(cell, index), SAMPLE_ICONS.debuffs[(index - 1) % #SAMPLE_ICONS.debuffs + 1])
+		local icon = Z.DebuffIcon(cell, index)
+		SampleIcon(icon, SAMPLE_ICONS.debuffs[(index - 1) % #SAMPLE_ICONS.debuffs + 1])
+		Z.DispelBadge(icon, (index == 1 and Z.db.dispelIcon) and "Magic" or nil)
 	end
 	SampleIcon(Z.BigIcon(cell), SAMPLE_ICONS.big)
-	Z.ShowDispelType(cell, "Magic")
-	cell.dispelTypeIcon:SetAlpha(1)
 	-- Gros défensifs et contrôle : leur liseré de couleur, comme sur les vraies cases
 	local function Edge(icon, color) icon.border:SetColor(color[1], color[2], color[3], 1) end
-	for index = 1, Z.DEFENSIVE_COUNT do
+	for index = 1, Z.DefensiveCount() do
 		local icon = Z.DefensiveIcon(cell, index)
 		SampleIcon(icon, SAMPLE_ICONS.defensives[(index - 1) % #SAMPLE_ICONS.defensives + 1])
 		Edge(icon, Z.DEFENSIVE_EDGE)
@@ -873,6 +872,7 @@ local BLOCKED = {
 	BUFF = "Au plus grand : %d %%. Mes buffs bloquent : décochez-les pour leur laisser la place.",
 	HOTS = "Au plus grand : %d %%. Mes soins prennent l'autre moitié : décochez-les pour lui laisser la place.",
 	DEBUFFS = "Au plus grand : %d %%. Les affaiblissements prennent l'autre moitié : décochez-les.",
+	DEFENSIVES = "Au plus grand : %d %%. Le gros défensif bloque : décochez-le pour lui laisser la place.",
 }
 local function FullText(key, size)
 	local row = Z.AuraRows()[key]

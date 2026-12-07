@@ -2871,7 +2871,7 @@ local function Chapters()
 			} },
 			{ "Texte", {
 				{ "check", "showName", "Nom du joueur" },
-				{ "seg", "text", "Texte de vie" },
+				{ "seg", "text", "Texte de vie", nil, "Sous le nom en Tuile et Carré, au bout de la ligne en Barre et Bandeau. « Vie et total » demande sa propre ligne : quand la case est trop étroite (Carré) ou trop basse pour deux lignes (Barre, Bandeau), le pourcentage s'écrit à la place, le nom garde toute sa place.", desc = "Vie manquante, pourcentage, ou vie et total." },
 				{ "step", "fontSize", "Taille du texte" },
 			} },
 			{ "Barre de mana", {
@@ -2950,14 +2950,14 @@ local function Chapters()
 		{ name = "Affaiblissements", rune = 3, old = { "Listes" }, intro = "Les affaiblissements à voir, à dissiper ou à surveiller.", sections = {
 			{ "Dissipation", {
 				{ "check", "showDispel", "Cadre coloré quand je peux dissiper", "Bleu magie, violet malédiction, vert poison, brun maladie, autour de la case. Le liseré de chaque icône d'affaiblissement prend aussi la couleur de son type : deux types différents se voient ensemble.", desc = "Bleu magie, violet malédiction, vert poison, brun maladie." },
-				{ "check", "dispelIcon", "Icône du type à dissiper", "Goutte de magie, crâne de malédiction, fiole de poison... : l'image du type de l'affaiblissement que vous pouvez dissiper, posée par le jeu sur la case, même en combat. Utile si les couleurs se distinguent mal. Sa place et sa taille se règlent dans le placement des éléments.", desc = "L'image du type, en plus de la couleur." },
+				{ "check", "dispelIcon", "Icône du type à dissiper", "Goutte de magie, crâne de malédiction, fiole de poison... : un petit badge posé par le jeu sur le coin de chaque affaiblissement que vous pouvez dissiper, même en combat. Il suit son icône, rien à placer. Utile si les couleurs se distinguent mal.", desc = "Le badge du type, en plus de la couleur." },
 				{ "check", "soundDispel", "Son quand je peux dissiper un affaiblissement" },
 			} },
 			{ "Icônes", {
 				{ "check", "showDebuffs", "Icônes des affaiblissements" },
 				{ "check", "debuffCountdown", "Secondes restantes", "Sur les icônes d'affaiblissements, celle du contrôle subi et la grande icône des affaiblissements importants : les secondes restantes, écrites par le jeu, même en combat. Vous voyez s'il faut dissiper ou attendre la fin.", desc = "Dissiper tout de suite, ou attendre la fin ?" },
 				{ "seg", "auraTooltips", "Infos des icônes", nil, "Passez la souris sur une icône d'une case : la petite infobulle du jeu dit ce que fait l'aura et son temps restant, même en combat. Le clic et vos touches au survol partent toujours sur la case : le clic-soin reste intact. Toujours : en combat aussi. Hors combat : jamais pendant un combat. Non : les icônes restent muettes. La grande icône des affaiblissements importants (boss, votre liste) l'a sur sa seule image. Essayez sur la case témoin.", desc = "Survolez une icône : ce que fait l'aura." },
-				{ "seg", "auraTooltipsWhich", "Icônes avec une infobulle", nil, "Affaiblissements seulement : les affaiblissements, le contrôle subi, le sort que vous ne pouvez pas relancer et l'image du type à dissiper ; vos soins sur la durée, les défensifs, la boisson, vos buffs et les coins restent muets. Toutes : chaque icône d'aura de la case a son infobulle (les repères gris des buffs à reposer restent muets).", desc = "Les affaiblissements seulement, ou toutes.", dep = { "auraTooltips", "!NO" } },
+				{ "seg", "auraTooltipsWhich", "Icônes avec une infobulle", nil, "Affaiblissements seulement : les affaiblissements, le contrôle subi et le sort que vous ne pouvez pas relancer ; vos soins sur la durée, les défensifs, la boisson, vos buffs et les coins restent muets. Toutes : chaque icône d'aura de la case a son infobulle (les repères gris des buffs à reposer restent muets).", desc = "Les affaiblissements seulement, ou toutes.", dep = { "auraTooltips", "!NO" } },
 				{ "seg", "debuffMode", "Affaiblissements affichés", nil, "Tous : tout ce que porte le joueur. Utiles : ceux que le jeu montre sur ses propres cadres de raid, rien de plus de 5 minutes (Déserteur, Épuisement) ; un affaiblissement de boss plus long reste dans la grande icône. Ceux que je dissipe : seulement ce que vous pouvez retirer. Dans les trois cas, ceux de vos listes « À mettre en avant » et « Toujours montrés » passent en tête (en « Tous », ceux de « Toujours montrés » quand « Nombre d'affaiblissements » vaut 3 ou plus, sinon parmi les autres).", desc = "Tous, Utiles, ou seulement ceux que je dissipe.", dep = { "showDebuffs", true } },
 				{ "step", "dispelCount", "Affaiblissements à dissiper", desc = "Montrés avant les autres, le plus important d'abord.", dep = { "showDebuffs", true } },
 				{ "step", "debuffCount", "Nombre d'affaiblissements", fine = true, dep = { "showDebuffs", true } },
