@@ -228,8 +228,15 @@ local BUILDERS = { AURORA = Aurora, SEAL = Seal, BREATH = Breath }
 
 -- Animation du logo d'une fenêtre. Update(on) montre celle du réglage et la lance (toutes ses boucles ensemble,
 -- pour garder les fondus enchaînés), cache et arrête les autres ; Stop() arrête tout.
+-- Le logo et ses lumières vivent sur un cadre à eux (w.logoHost), que l'en-tête pose au-dessus du cadre de métal
+-- quand le logo est dans sa barre (Noël, UI.lua HeaderPlaces) : sur la fenêtre, le métal les recouvrait.
 function UI.LogoMagic(w, logo)
 	local m = { styles = {} }
+	local host = CreateFrame("Frame", nil, w)
+	host:SetAllPoints(w)
+	logo:SetParent(host)
+	w.logoHost = host
+	w = host
 
 	function m.Stop()
 		for _, s in pairs(m.styles) do
