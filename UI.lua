@@ -2110,6 +2110,9 @@ end
 --   draw() renvoie la liste des figures, puis l'écart entre elles (16 sinon) :
 --     { { pose = Z.FakePose({...}), index = n, w = 140, h = 40, caption = "Légende" }, ... }
 --     w et h : la place de la case ; la case garde les proportions de vos cases et s'y loge.
+--     Dessin à la place d'une case (10e2a) : { kind = "rangs", build = function(parent) return frame end,
+--     paint = function(frame) end, caption = ... } ; build une seule fois par place et par sorte, paint à chaque
+--     redessin, qui donne aussi sa taille au dessin. br = true : la figure ouvre une nouvelle rangée (centrée).
 --   keys : les réglages que la bande montre. band.Changed() la redessine seulement si l'un d'eux (ou la taille des
 --   cases) a changé, en l'animant ; band:Update() la redessine toujours, sans animation (RefreshPage :
 --   ouverture du chapitre, profil chargé).
@@ -2119,7 +2122,7 @@ end
 -- sous « Animations réduites »). Rien en boucle, rien qui joue fenêtre fermée.
 -- Partie coupée (band.SetOff) : un voile gris sombre par-dessus, jamais une bande transparente sur la page du thème.
 ----------------------------------------------------------------------------------------------------
-UI.BAND = { PAD_TOP = 13, PAD_BOTTOM = 9, PAD_X = 12, GAP = 16, CAPTION_W = 150, CAPTION_GAP = 6, MIN_SCALE = 0.6,
+UI.BAND = { PAD_TOP = 13, PAD_BOTTOM = 9, PAD_X = 12, GAP = 16, ROW_GAP = 12, CAPTION_W = 150, CAPTION_GAP = 6, MIN_SCALE = 0.6,
 	CAPTION_SIZE = 10.5, BG = { 0.031, 0.035, 0.043 }, LINE = { 0.227, 0.235, 0.259 }, MUTE = { 0.663, 0.675, 0.694 },
 	VEIL = { 0.09, 0.09, 0.10, 0.62 }, FADE_FROM = 0.35, FADE = 0.2 }
 local BAND_GLIDE = Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut
@@ -2158,12 +2161,14 @@ function UI.Band(parent, width, draw, keys)
 		local same = #figs == band.count -- (figures comparées place par place : seulement si leur nombre ne change pas)
 		band.count = #figs
 		local cellW, cellH = Z.CellSize()
-		local x, tallest = 0, 0
+		local x = 0
+		local rows = { { figs = {} } } -- rangées de figures (br), centrées l'une sous l'autre
 		for i, fig in ipairs(figs) do
 			local f = band.figs[i]
 			if not f then
 				f = CreateFrame("Frame", nil, band.holder)
 				f.cell = Z.FakeCell(f)
+				f.arts = {}
 				f.caption = UI.Text(f, B.CAPTION_SIZE)
 				f.caption:SetTextColor(B.MUTE[1], B.MUTE[2], B.MUTE[3])
 				f.caption:SetJustifyH("CENTER")
@@ -2171,10 +2176,31 @@ function UI.Band(parent, width, draw, keys)
 				f.caption:SetSpacing(1)
 				band.figs[i] = f
 			end
-			local scale = math.min((fig.w or 140) / cellW, (fig.h or 40) / cellH)
-			f.cell:SetScale(scale)
-			if fig.pose then fig.pose.glide = glide end
-			Z.DrawFakeCell(f.cell, fig.index or 3, false, cellW, cellH, nil, fig.pose)
+			if fig.br and #rows[#rows].figs > 0 then
+				rows[#rows].width = x - gap
+				rows[#rows + 1] = { figs = {} }
+				x = 0
+			end
+			local row = rows[#rows]
+			row.figs[#row.figs + 1] = f
+			local shown, w, h -- la case, ou le dessin de la figure
+			for kind, art in pairs(f.arts) do art:SetShown(kind == fig.kind) end
+			if fig.kind then
+				f.cell:Hide()
+				shown = f.arts[fig.kind] or fig.build(f)
+				f.arts[fig.kind] = shown
+				shown:Show()
+				fig.paint(shown)
+				w, h = shown:GetWidth(), shown:GetHeight()
+			else
+				shown = f.cell
+				f.cell:Show()
+				local scale = math.min((fig.w or 140) / cellW, (fig.h or 40) / cellH)
+				f.cell:SetScale(scale)
+				if fig.pose then fig.pose.glide = glide end
+				Z.DrawFakeCell(f.cell, fig.index or 3, false, cellW, cellH, nil, fig.pose)
+				w, h = cellW * scale, cellH * scale
+			end
 			-- l'aspect de la case a changé (sa légende le dit) : elle paraît en fondu
 			if animate and same and f.said and f.said ~= fig.caption then
 				if not f.fade then
@@ -2185,26 +2211,35 @@ function UI.Band(parent, width, draw, keys)
 				f.fade:Play()
 			end
 			f.said = fig.caption
-			local w, h = cellW * scale, cellH * scale
 			f.caption:SetWidth(B.CAPTION_W)
 			f.caption:SetText(UI.Unbreak(fig.caption or ""))
 			-- (2 pixels de marge : une largeur au pixel près peut renvoyer le dernier mot à la ligne)
 			local fw = math.max(w, math.min(B.CAPTION_W, math.ceil(f.caption:GetStringWidth()) + 2))
 			f.caption:SetWidth(fw)
 			f:SetSize(fw, h + B.CAPTION_GAP + f.caption:GetStringHeight())
-			f.cell:ClearAllPoints()
-			f.cell:SetPoint("TOP", f, "TOP", 0, 0)
+			shown:ClearAllPoints()
+			shown:SetPoint("TOP", f, "TOP", 0, 0)
 			f.caption:ClearAllPoints()
 			f.caption:SetPoint("TOP", f, "TOP", 0, -(h + B.CAPTION_GAP))
-			f:ClearAllPoints()
-			f:SetPoint("TOPLEFT", band.holder, "TOPLEFT", x, 0)
+			f.x = x
 			f:Show()
 			x = x + fw + gap
-			tallest = math.max(tallest, f:GetHeight())
+			row.height = math.max(row.height or 0, f:GetHeight())
 		end
+		rows[#rows].width = x - gap
 		for i = #figs + 1, #band.figs do band.figs[i]:Hide() end
+		-- les rangées, centrées dans la plus large, l'une sous l'autre
+		local total, y = 1, 0
+		for _, row in ipairs(rows) do total = math.max(total, row.width) end
+		for _, row in ipairs(rows) do
+			for _, f in ipairs(row.figs) do
+				f:ClearAllPoints()
+				f:SetPoint("TOPLEFT", band.holder, "TOPLEFT", f.x + math.floor((total - row.width) / 2), -y)
+			end
+			y = y + (row.height or 0) + B.ROW_GAP
+		end
+		local tallest = math.max(1, y - B.ROW_GAP)
 		-- trop large pour sa place : réduit à la même échelle (jamais en dessous de MIN_SCALE)
-		local total = math.max(1, x - gap)
 		local k = math.max(B.MIN_SCALE, math.min(1, (band:GetWidth() - 2 * B.PAD_X) / total))
 		band.scale = k
 		band.holder:SetScale(k)
