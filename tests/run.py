@@ -16124,6 +16124,50 @@ step("etape 48, lot C4b : themes du pretre, d'Ombre et du paladin, images teinte
   assert(ok, err)
 end)
 
+step("C65 : chaman, aucun sort montre deux fois, enchantement d'arme en mode test", function()
+  local class, count, style = Z.class, Z.db.hotCount, Z.db.hotStyle
+  local oldName, oldKnown = C_Spell.GetSpellName, C_SpellBook.IsSpellKnown
+  local extra = { [408510] = "Bouclier d'eau", [8024] = "Arme Langue de feu" }
+  C_Spell.GetSpellName = function(id) return extra[id] or oldName(id) end
+  C_SpellBook.IsSpellKnown = function(id) return extra[id] ~= nil or oldKnown(id) end
+  Z.class = "SHAMAN" Z:BuildData()
+  Z.db.hotCount, Z.db.hotStyle = 4, "ICONS"
+  -- case temoin : Remous et Bouclier de terre une seule fois chacun, meme avec quatre places
+  local cell = Z.FakeCell(UIParent)
+  Z.DrawFakeCell(cell, 1, true)
+  local seen, shown = {}, 0
+  for _, icon in ipairs(cell.hots or {}) do
+    if icon:IsShown() then
+      local t = icon.zTip
+      assert(t and not seen[t], "sort montre deux fois sur la case temoin : " .. tostring(t))
+      seen[t], shown = true, shown + 1
+    end
+  end
+  assert(shown == 2, "chaman : deux soins attendus, " .. shown)
+  -- buffs d'exemple : les miens, l'enchantement d'arme compris
+  local samples = Z.SampleBuffTextures()
+  local weapon
+  for _, check in ipairs(Z.buffChecks) do if check.weapon then weapon = check end end
+  assert(weapon, "enchantement d'arme du chaman absent des buffs suivis")
+  assert(#samples == 2, "deux buffs d'exemple attendus")
+  -- mode test : arme sans enchantement, a reposer sur ma case (place 2) seulement
+  rawset(_G, "GetWeaponEnchantInfo", function() return false, 0 end)
+  Z:TogglePreview(10)
+  local live = Z:PreviewLive()
+  assert(live[2].buffs[weapon], "arme sans enchantement non montree sur ma case")
+  for i = 1, 10 do if i ~= 2 then assert(not live[i].buffs[weapon], "arme proposee a un autre joueur") end end
+  Z:TogglePreview()
+  -- arme enchantee : rien a reposer
+  rawset(_G, "GetWeaponEnchantInfo", function() return true, 1800000 end)
+  Z:TogglePreview(10)
+  assert(not Z:PreviewLive()[2].buffs[weapon], "arme enchantee proposee quand meme")
+  Z:TogglePreview()
+  rawset(_G, "GetWeaponEnchantInfo", nil)
+  C_Spell.GetSpellName, C_SpellBook.IsSpellKnown = oldName, oldKnown
+  Z.class, Z.db.hotCount, Z.db.hotStyle = class, count, style
+  Z:BuildData() Z:Refresh()
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,

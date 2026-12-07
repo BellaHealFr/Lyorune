@@ -304,7 +304,7 @@ Tapez `/lyorune test`, ou cliquez sur « 5 », « 10 », « 25 » ou « 40 » so
 - votre soin canalisé (Pénitence) vide son trait sur la case, et le trait des 5 secondes passe sur votre case ;
 - sur Leeroy, votre résurrection est en cours au centre de la case, puis reçue avec le temps pour l'accepter ; il se relève quelques secondes plus tard, avec la coche verte, et il a perdu ses buffs.
 
-**Vos buffs.** Certains faux joueurs n'ont pas tous vos buffs : ils sont en gris sur leur case, et le bandeau des buffs les propose comme en vrai (« Tout le raid » quand plusieurs en manquent). Un clic lance le vrai buff sur vous, et le faux joueur (ou tout le faux raid pour la version de groupe) ne le manque plus. Un buff finit parfois : de nouveau à reposer.
+**Vos buffs.** Certains faux joueurs n'ont pas tous vos buffs : ils sont en gris sur leur case, et le bandeau des buffs les propose comme en vrai (« Tout le raid » quand plusieurs en manquent). Un clic lance le vrai buff sur vous, et le faux joueur (ou tout le faux raid pour la version de groupe) ne le manque plus. Un buff finit parfois : de nouveau à reposer. Sur votre propre case, ce sont vos vrais buffs personnels qui comptent : Feu intérieur, Bouclier d'eau, et pour le chaman l'enchantement de son arme, montré s'il manque sur votre arme. Chaque soin sur la durée n'y paraît qu'une fois, comme sur une vraie case.
 
 Faites glisser le bandeau « Mode test » pour déplacer le faux groupe : vos vrais cadres prendront la même place (même verrou que les étiquettes « Groupe »). Pour le quitter, cliquez une seconde fois sur le même nombre, ou sur « Fermer » au bout du bandeau « Mode test », au-dessus des cases (ou retapez `/lyorune test`). Il se ferme aussi tout seul si un combat commence.
 

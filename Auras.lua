@@ -912,6 +912,7 @@ local function WeaponLeft()
 	if not weaponTip.left then return 0 end
 	return math.max(0, weaponTip.left - (GetTime() - weaponTip.at))
 end
+Z.WeaponLeft = WeaponLeft -- (mode test : ma case du faux groupe, Preview.lua)
 
 -- Relire la case quand un buff passe sous le seuil « buffRenew » (aucun événement du jeu ne le dit) ; un seul
 -- rendez-vous par case, le plus proche

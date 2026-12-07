@@ -606,8 +606,6 @@ local SAMPLE_ICONS = {
 	big = "Interface\\Icons\\Spell_Shadow_ShadowWordPain",
 	defensives = { "Interface\\Icons\\Ability_Warrior_ShieldWall", "Interface\\Icons\\Spell_Holy_DivineIntervention" },
 	controls = "Interface\\Icons\\Spell_Nature_Polymorph",
-	buff = "Interface\\Icons\\Spell_Holy_WordFortitude",
-	buffAgain = "Interface\\Icons\\Spell_Holy_MagicalSentry",
 	private = "Interface\\Icons\\INV_Misc_QuestionMark",
 }
 
@@ -762,8 +760,14 @@ local function Draw()
 			icon.border:SetColor(Z.OTHER_HOT_EDGE[1], Z.OTHER_HOT_EDGE[2], Z.OTHER_HOT_EDGE[3], 1)
 		else
 			local icon = Z.HotIcon(cell, index)
-			SampleIcon(icon, locked and lockout or C_Spell.GetSpellTexture(spells[(index - 1) % #spells + 1]))
-			if locked then Z.DarkenIcon(icon) end
+			local id = spells[index]
+			if locked or id then
+				SampleIcon(icon, locked and lockout or C_Spell.GetSpellTexture(id))
+				if locked then Z.DarkenIcon(icon) end
+			else -- place que mes sorts suivis ne remplissent pas : vide, jamais un sort montré deux fois (C65)
+				SampleIcon(icon, nil)
+				icon.texture:SetColorTexture(0, 0, 0, 0.45)
+			end
 		end
 	end
 	for index = 1, Z.DebuffSlots() do
@@ -782,7 +786,7 @@ local function Draw()
 	SampleIcon(Z.ControlIcon(cell), SAMPLE_ICONS.controls)
 	Edge(cell.controlIcon, Z.CONTROL_EDGE)
 	-- Mes buffs : seulement ceux à reposer, gris à bord rouge, comme sur les vraies cases (un buff posé ne se montre pas)
-	for index, texture in ipairs({ SAMPLE_ICONS.buff, SAMPLE_ICONS.buffAgain }) do
+	for index, texture in ipairs(Z.SampleBuffTextures()) do
 		local again = Z.BuffIcon(cell, index)
 		SampleIcon(again, texture)
 		again.texture:SetDesaturated(true)
