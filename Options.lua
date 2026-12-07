@@ -530,33 +530,45 @@ function Z.CornerChoices(point)
 	return choices
 end
 
-local function CornerPicker(point, label)
-	return { "custom", function(page)
-		local choices = Z.CornerChoices(point)
-		local widget = UI.Cycle(page, L[label], choices,
-			function() return Z.MyCorners()[point] or "" end,
-			function(value)
-				local all = Z.db.cornerSpells
-				all[Z.class] = all[Z.class] or {}
-				all[Z.class][point] = value ~= "" and value or nil
-				Z:Refresh()
-				if witness then witness.Spark() end -- éclat sur la case témoin, comme pour les autres réglages
-			end)
-		local show = widget.Update
-		local color = Z.CORNER_COLORS[point]
-		widget.Update = function(self)
-			wipe(choices)
-			for _, choice in ipairs(Z.CornerChoices(point)) do choices[#choices + 1] = choice end
-			show(self)
-			-- le nom est peint en couleur de texte (UI.Label) : chaque changement de thème le repeint, la couleur
-			-- du coin est donc remise ici (appelé aussi au changement de thème, Recolor)
-			self.label:SetTextColor(color[1], color[2], color[3])
-		end
-		widget:SetScript("OnShow", widget.Update)
-		widget:Update()
-		Register(page, L[label], widget)
-		return widget
-	end }
+-- Menu d'un coin (maquette : le nom du coin à sa couleur, au-dessus de sa liste), posé dans la grille des coins
+-- (ILL.Corners) : « Aucun », puis mes sorts suivis. La liste est refaite à chaque mise à jour (CornerChoices).
+local CORNER_HELP = { "Un de vos sorts par coin : un carré de couleur qui se vide avec le temps. Le sort quitte alors la rangée d'icônes. Chaque classe garde ses propres coins ; la liste propose les sorts de votre classe et ceux de « Mes sorts à suivre », plus bas.",
+	"En combat, le jeu cache le nom des auras : Lyorune reconnaît vos soins à leur numéro, ou au sort que vous venez de lancer. Un soin qu'il ne peut pas reconnaître reste dans la rangée d'icônes, jamais dans un mauvais coin." }
+local function CornerMenu(page, parent, point, label)
+	local choices = Z.CornerChoices(point)
+	local menu = UI.Dropdown(parent, L[label], choices,
+		function() return Z.MyCorners()[point] or "" end,
+		function(value)
+			local all = Z.db.cornerSpells
+			all[Z.class] = all[Z.class] or {}
+			all[Z.class][point] = value ~= "" and value or nil
+			Applied({}) -- cadres, bandes de la page (le sort quitte la rangée), éclat sur la case témoin
+		end)
+	local show = menu.Update
+	local color = Z.CORNER_COLORS[point]
+	menu.Update = function(self)
+		wipe(choices)
+		for _, choice in ipairs(Z.CornerChoices(point)) do choices[#choices + 1] = choice end
+		show(self)
+		-- le nom est peint en couleur de texte (UI.Label) : chaque changement de thème le repeint, la couleur
+		-- du coin est donc remise ici (appelé aussi au changement de thème, Recolor)
+		self.label:SetTextColor(color[1], color[2], color[3])
+	end
+	menu:SetScript("OnShow", menu.Update)
+	-- le nom au-dessus, la liste dessous ; à gauche de la case, le nom se range contre elle
+	local left = point:find("LEFT") ~= nil
+	menu.label:ClearAllPoints()
+	menu.label:SetPoint(left and "TOPRIGHT" or "TOPLEFT")
+	menu.label:SetJustifyH(left and "RIGHT" or "LEFT")
+	menu.button:ClearAllPoints()
+	menu.button:SetPoint("BOTTOMLEFT")
+	menu.button:SetPoint("BOTTOMRIGHT")
+	local help = L[CORNER_HELP[1]] .. "\n\n" .. L[CORNER_HELP[2]]
+	Register(page, L[label], menu, help)
+	Explain(menu, L[label])
+	menu.help = help
+	menu:Update()
+	return menu
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -4239,6 +4251,105 @@ ILL.Range = ILL.Make(function()
 	}
 end, { "farHint", "losHint", "showCenter" })
 
+-- Mes soins (maquette : illHots, illCorners ; 10f) : mes vrais sorts suivis, ceux d'un coin hors de la rangée
+-- (Z.RowAway), le sort que ma classe ne peut pas relancer (Z.lockouts) et les soins des autres, avec les vraies
+-- règles des cases (Preview.lua) ; chaque cercle figé à sa part. Rien d'écrit pour une classe : sans sort bloqué
+-- (druide, chaman), la légende le dit.
+ILL.HOT_RESTS = { 0.62, 0.48, 0.8, 0.7, 0.55, 0.4 } -- part restante de mes soins, place par place (6 au plus)
+ILL.HOT_LAST = 2 -- le dernier montré, à 2 secondes de sa fin : il pâlit avec « Icône qui pâlit à la fin »
+ILL.HOT_CHARGES = { nil, 3 } -- le 2e porte ses charges (maquette)
+ILL.CORNER_RESTS = { TOPLEFT = 0.7, TOPRIGHT = 0.45, BOTTOMLEFT = 0.85, BOTTOMRIGHT = 0.3 }
+-- Mes coins et ma rangée en un texte : une bande qui les montre se redessine quand un coin change
+function ILL.CornerKey()
+	local corners, parts = Z.MyCorners(), {}
+	for _, point in ipairs(Z.CORNERS) do parts[#parts + 1] = corners[point] or "" end
+	for _, id in ipairs(Z.RowSpells()) do parts[#parts + 1] = id end
+	return table.concat(parts, ",")
+end
+-- Mes coins posés sur une fausse case, chacun à sa part ; et leur nombre
+function ILL.PoseCorners()
+	local corners, count = {}, 0
+	for point, name in pairs(Z.MyCorners()) do
+		if name ~= "" then
+			corners[name] = Z.PoseHot(nil, ILL.CORNER_RESTS[point] or 0.5)
+			count = count + 1
+		end
+	end
+	return corners, count
+end
+ILL.HOT_KEYS = { "showHots", "hotStyle", "hotCount", "hotSwipe", "hotCountdown", "hotFade", "hotCharges", "showLockouts",
+	"lockoutCountdown", "otherHots", "otherHotCount", "showDefensives", ILL.CornerKey }
+ILL.CORNER_KEYS = { unpack(ILL.HOT_KEYS) } -- (copie : ILL.Make ajoute ILL.COMMON à chaque liste)
+
+ILL.Hots = ILL.Make(function()
+	local db, P = Z.db, Z.FakePose
+	-- 1. mes soins : autant que la rangée en montre, ceux d'un coin dans leur coin, le dernier presque fini
+	local hots, shown, row = Z.PoseHots(Z.HotCount(), ILL.HOT_RESTS, ILL.HOT_LAST, ILL.HOT_CHARGES)
+	local corners, cornered = ILL.PoseCorners()
+	local mine
+	if not db.showHots then
+		mine = L["Vos soins cachés"]
+	elseif shown == 0 then -- (tous dans leurs coins, ou hors de la rangée : buff unique, gros défensif)
+		mine = L["Aucun de vos soins dans la rangée"]
+	else
+		mine = shown == 1 and L["Un de vos soins"] or L["%d de vos soins"]:format(shown)
+		if row > shown then mine = mine .. L[" sur %d"]:format(row) end
+		if cornered == 1 then mine = mine .. L[", un autre dans son coin"]
+		elseif cornered > 1 then mine = mine .. L[", d'autres dans leurs coins"] end
+		if db.hotFade and db.hotStyle == "ICONS" and shown > 1 then mine = mine .. L[", le dernier pâlit"] end
+	end
+	-- 2. le sort que je ne peux pas relancer, assombri au bout de mes soins (seulement pour une classe qui en a)
+	local lockId = next(Z.lockoutIds or {})
+	local lockName = lockId and Z.SpellName(lockId)
+	local lock = not lockName and L["Votre classe n'a pas de sort bloqué"]
+		or Z.ShowsLockouts() and L["%s : assombri au bout de vos soins"]:format(lockName) or L["Sort bloqué caché"]
+	-- 3. les soins des autres soigneurs, bordés de gris, au bout de la rangée
+	local others = Z.OtherHotCount()
+	local other = others == 0 and L["Les soins des autres cachés"]
+		or shown == 0 and L["Les soins des autres soigneurs, bordés de gris"] -- (aucun des miens avant eux)
+		or others == 1 and L["Puis celui d'un autre soigneur, bordé de gris"] or L["Puis ceux des autres soigneurs, bordés de gris"]
+	return {
+		{ index = 3, w = 150, h = 62, pose = P({ class = "WARRIOR", health = 58, hots = hots, corners = corners }),
+			go = "hotCount", caption = mine },
+		{ index = 4, w = 150, h = 62, pose = P({ class = "PRIEST", health = 66, hots = (Z.PoseHots(1, { 0.7 })),
+			lockoutRest = lockName and 0.55 or nil }), go = "showLockouts", caption = lock },
+		{ index = 5, w = 150, h = 62, pose = P({ class = "WARLOCK", health = 44, hots = (Z.PoseHots(1, { 0.4 })),
+			otherRest = 0.5 }), go = "otherHots", caption = other },
+	}
+end, ILL.HOT_KEYS)
+
+-- Coins de la case : la case au milieu (mes soins et mes coins), un menu à chaque coin, à la couleur du coin
+ILL.CORNER = { CELL_W = 190, CELL_H = 70, MENU_W = 130, MENU_H = 36, EDGE = 10, MIN_H = 98 }
+ILL.CORNER_NAMES = { TOPLEFT = "En haut à gauche", TOPRIGHT = "En haut à droite", BOTTOMLEFT = "En bas à gauche",
+	BOTTOMRIGHT = "En bas à droite" }
+function ILL.Corners(page, width)
+	local C = ILL.CORNER
+	local band = ILL.Make(function()
+		local hots = Z.PoseHots(Z.HotCount(), ILL.HOT_RESTS, ILL.HOT_LAST, ILL.HOT_CHARGES)
+		return { { index = 3, w = C.CELL_W, h = C.CELL_H, pose = Z.FakePose({ class = "WARRIOR", health = 62, hots = hots,
+			corners = (ILL.PoseCorners()) }), caption = "" } }
+	end, ILL.CORNER_KEYS)(page, width)
+	band.minHeight = C.MIN_H
+	-- les menus de part et d'autre de la case, jamais sur elle
+	local menuW = math.min(C.MENU_W, math.floor((width - C.CELL_W) / 2) - UI.BAND.PAD_X - 8)
+	band.menus = {}
+	for _, point in ipairs(Z.CORNERS) do
+		local menu = CornerMenu(page, band, point, ILL.CORNER_NAMES[point])
+		menu:SetSize(menuW, C.MENU_H)
+		menu:SetFrameLevel(band:GetFrameLevel() + 10)
+		local top, left = point:find("TOP") ~= nil, point:find("LEFT") ~= nil
+		menu:SetPoint(point, band, point, left and UI.BAND.PAD_X or -UI.BAND.PAD_X, top and -C.EDGE or C.EDGE)
+		band.menus[#band.menus + 1] = menu
+	end
+	local paint = band.Update
+	function band:Update(animate)
+		paint(self, animate)
+		for _, menu in ipairs(self.menus) do menu:Update() end
+	end
+	band:Update()
+	return band
+end
+
 -- Bandes de « Sorts et raccourcis » (maquette : illBehave, illRanks ; 10e2a). Des dessins à côté des fausses
 -- cases (UI.Band : kind, build, paint), avec les sorts du joueur : ses raccourcis, son grimoire, sa résurrection
 -- (Z.classRes). Rien d'écrit pour une classe : une classe sans rang ni résurrection a des légendes justes.
@@ -4605,6 +4716,14 @@ MINI.PARTS = {
 	BAND = { { 0, 0.62 }, { 0, 0.50, MINI.SHIELD, 3 } },
 	FOLLOW = { { 0, 0.62 }, { 0.62, 0.20, MINI.SHIELD } },
 }
+-- Mes soins (10f) : trois icônes en haut à gauche, ou trois barres fines (couleurs des barres, Z.BAR_COLORS).
+-- 5e champ : hauteur du bas de la pièce, en pixels (le haut de la vignette pour une icône ou une barre).
+MINI.BAR = {}
+for i, color in ipairs(Z.BAR_COLORS) do MINI.BAR[i] = { color[1], color[2], color[3], 1 } end
+MINI.PARTS.ICONS = { { 0, 1 }, { 2 / 72, 6 / 72, MINI.BAR[1], 6, 4 }, { 10 / 72, 6 / 72, MINI.BAR[2], 6, 4 },
+	{ 18 / 72, 6 / 72, MINI.BAR[3], 6, 4 } }
+MINI.PARTS.BARS = { { 0, 1 }, { 2 / 72, 32 / 72, MINI.BAR[1], 2, 9 }, { 2 / 72, 22 / 72, MINI.BAR[2], 2, 6 },
+	{ 2 / 72, 28 / 72, MINI.BAR[3], 2, 3 } }
 function MINI.Draw(tile, value)
 	local art, parts = tile.art, MINI.PARTS[value] or {}
 	if not art.bars then
@@ -4624,7 +4743,7 @@ function MINI.Draw(tile, value)
 		local color = part[3]
 		if color then bar:SetVertexColor(color[1], color[2], color[3], color[4]) else bar:SetVertexColor(r, g, b, 1) end
 		bar:ClearAllPoints()
-		bar:SetPoint("BOTTOMLEFT", art, "BOTTOMLEFT", part[1] * MINI.W, 0)
+		bar:SetPoint("BOTTOMLEFT", art, "BOTTOMLEFT", part[1] * MINI.W, part[5] or 0)
 		bar:SetSize(part[2] * MINI.W, part[4] or MINI.H)
 		bar:Show()
 	end
@@ -4712,25 +4831,25 @@ local function Chapters()
 		{ name = "Mes soins", family = "Soigner", rune = 23, old = { "Soins" }, intro = "Ce que vous voyez de vos soins posés sur les joueurs.", sections = {
 			{ "Soins sur la durée", tab = "Soins sur la durée", master = "showHots", {
 				{ "check", "showHots", "Mes soins sur la durée" },
-				{ "seg", "hotStyle", "Affichage des soins sur la durée", dep = { "showHots", true } },
-				{ "step", "hotCount", "Nombre de soins affichés", dep = { "showHots", true } },
-				{ "check", "hotSwipe", "Cercle qui se vide", "Sur les icônes de vos soins : un voile tourne et découvre l'icône à mesure que le temps passe.", fine = true, dep = { "showHots", true } },
-				{ "check", "hotCountdown", "Décompte en secondes", "Sur les icônes de vos soins : les secondes restantes, écrites par le jeu (visibles en combat).", fine = true, dep = { "showHots", true } },
-				{ "check", "hotFade", "Icône qui s'efface à la fin", "Vers la fin du soin, l'icône s'assombrit : c'est le moment de relancer.", fine = true, dep = { "showHots", true } },
-				{ "check", "hotCharges", "Nombre de charges", "Petit chiffre en bas de l'icône quand votre soin a plusieurs charges.", fine = true, dep = { "showHots", true } },
+				-- (maquette : la bande, l'affichage en vignettes, le nombre, les quatre cases des icônes sur deux
+				-- colonnes, grisées en barres fines, puis le sort bloqué et les soins des autres)
+				{ "custom", ILL.Hots, dep = { "showHots", true } },
+				{ "seg", "hotStyle", "Affichage des soins sur la durée", short = "Affichage", pick = MINI.Pick, dep = { "showHots", true } },
+				{ "step", "hotCount", "Nombre de soins affichés", short = "Nombre de mes soins affichés", dep = { "showHots", true } },
+				{ "check", "hotSwipe", "Cercle qui se vide", "Sur les icônes de vos soins : un voile tourne et découvre l'icône à mesure que le temps passe.", dep = { { "showHots", true }, { "hotStyle", "ICONS" } } },
+				{ "check", "hotCountdown", "Décompte en secondes", "Sur les icônes de vos soins : les secondes restantes, écrites par le jeu (visibles en combat).", dep = { { "showHots", true }, { "hotStyle", "ICONS" } } },
+				{ "check", "hotFade", "Icône qui s'efface à la fin", short = "Icône qui pâlit à la fin", "Vers la fin du soin, l'icône s'assombrit : c'est le moment de relancer.", dep = { { "showHots", true }, { "hotStyle", "ICONS" } } },
+				{ "check", "hotCharges", "Nombre de charges", "Petit chiffre en bas de l'icône quand votre soin a plusieurs charges.", dep = { { "showHots", true }, { "hotStyle", "ICONS" } } },
 				{ "check", "showLockouts", "Sort que je ne peux pas relancer", "Prêtre : Âme affaiblie, après un Mot de pouvoir : Bouclier (le vôtre ou celui d'un autre prêtre), pas de nouveau bouclier tant qu'elle est là. Paladin : Longanimité, après Bouclier divin, Protection divine ou Bénédiction de protection, aucun des trois tant qu'elle est là. Son icône assombrie prend la dernière place de la rangée de vos soins.", desc = "Âme affaiblie (prêtre), Longanimité (paladin), assombries après vos soins.", dep = { "showHots", true } },
-				{ "check", "lockoutCountdown", "Ses secondes restantes", "Sur l'icône assombrie : les secondes avant de pouvoir relancer votre sort sur ce joueur, écrites par le jeu, même en combat.", fine = true, dep = { "showLockouts", true } },
-				{ "check", "otherHots", "Soins des autres soigneurs", "Rénovation, Récupération, Rétablissement, Croissance sauvage, Remous et Prière de guérison posés par un autre soigneur, même en combat : leur icône bordée de gris prend les dernières places de la rangée de vos soins, après les vôtres.", desc = "Leurs soins sur la durée, bordés de gris, après les vôtres.", dep = { "showHots", true } },
-				{ "step", "otherHotCount", "Places pour leurs soins", fine = true, dep = { "otherHots", true } },
+				{ "check", "lockoutCountdown", "Ses secondes restantes", "Sur l'icône assombrie : les secondes avant de pouvoir relancer votre sort sur ce joueur, écrites par le jeu, même en combat.", dep = { { "showLockouts", true }, { "hotStyle", "ICONS" } } },
+				{ "check", "otherHots", "Soins des autres soigneurs", full = true, "Rénovation, Récupération, Rétablissement, Croissance sauvage, Remous et Prière de guérison posés par un autre soigneur, même en combat : leur icône bordée de gris prend les dernières places de la rangée de vos soins, après les vôtres.", desc = "Leurs soins sur la durée, bordés de gris, après les vôtres.", dep = { "showHots", true } },
+				{ "step", "otherHotCount", "Places pour leurs soins", dep = { "otherHots", true } },
 			} },
 			{ "Coins de la case", tab = "Coins et incantation", {
-				{ "note", "Un de vos sorts par coin : un carré de couleur qui se vide avec le temps. Le sort quitte alors la rangée d'icônes. Chaque classe garde ses propres coins ; la liste propose les sorts de votre classe et ceux de « Mes sorts à suivre », plus bas.", 46 },
-				CornerPicker("TOPLEFT", "En haut à gauche"),
-				CornerPicker("TOPRIGHT", "En haut à droite"),
-				CornerPicker("BOTTOMLEFT", "En bas à gauche"),
-				CornerPicker("BOTTOMRIGHT", "En bas à droite"),
+				-- (maquette : la case au milieu, un menu à chaque coin ; les deux notes d'avant sont dans « À quoi ça
+				-- sert » de chaque menu, CORNER_HELP)
+				{ "custom", ILL.Corners },
 				ListBox("extraTracked", "Mes sorts à suivre", "Vos sorts affichés avec vos soins sur la durée, et proposés pour les coins. Tous leurs rangs sont suivis."),
-				{ "note", "En combat, le jeu cache le nom des auras : Lyorune reconnaît vos soins à leur numéro, ou au sort que vous venez de lancer. Un soin qu'il ne peut pas reconnaître reste dans la rangée d'icônes, jamais dans un mauvais coin.", 46, fine = true },
 			} },
 			{ "Incantation", {
 				{ "cycle", "castIndicator", "Recharge globale et incantation", nil, "Une fine barre sous les cadres, ou un anneau autour du curseur, qui suit le temps de recharge global (blanc) et votre incantation en cours (couleur d'accent) : vous savez quand le prochain soin peut partir, même en combat." },
