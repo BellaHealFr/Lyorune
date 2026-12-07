@@ -190,7 +190,7 @@ local steps = {
 				or "Cliquez n'importe où sur une case, icônes comprises : le sort part sur ce joueur, sans le cibler."
 			return Z.L[where] .. "\n\n" .. ClickSummary()
 				.. "\n\n" .. Z.L["Un bijou avec un sort ? Chapitre Sorts et raccourcis, partie Rangs et bijoux : « Bijoux avec les sorts »."]
-				.. "\n" .. Z.L["Combien de fois chaque clic a servi ? « Compter mes clics et mes touches », même chapitre. En tête de chaque partie, une image montre ce que font ses réglages, avec vos sorts."]
+				.. "\n" .. Z.L["Combien de fois chaque clic a servi ? « Compter mes clics et mes touches », même chapitre. En tête de chaque partie, une image montre ce que font ses réglages, avec vos sorts. Sous le dessin de vos raccourcis, en gris : les touches de vos barres du jeu qui lancent un de vos sorts."]
 				.. "\n" .. Z.L["Tous vos soins et buffs y sont, même sans cible (Feu intérieur, totems). Un sort manque ? /lyorune sorts dit pourquoi."]
 				.. "\n" .. Z.L["Un rang plus bas pour garder de la mana ? « Choisir le rang des sorts », même chapitre."]
 				.. "\n" .. Z.L["Un autre sort sur un ennemi, en JcJ, sur un tank ou hors combat ? Le « + » au bout d'une ligne."]

@@ -18310,7 +18310,7 @@ step("refonte des options, sous-lot 10e2a : bandes du lancement et des rangs (so
     Z:ToggleOptions("Sorts et raccourcis")
     local w = Z:OptionsWindow()
     local page = w.Select("Sorts et raccourcis")
-    assert(page.bands and #page.bands == 2, "deux bandes : " .. tostring(page.bands and #page.bands))
+    assert(page.bands and #page.bands == 3, "trois bandes : " .. tostring(page.bands and #page.bands))
     local behave, rank = page.bands[1], page.bands[2]
     behave:Update() rank:Update()
     -- Lancement : la frise (un dessin, pas une case), un mort, un ennemi
@@ -18366,6 +18366,90 @@ step("refonte des options, sous-lot 10e2a : bandes du lancement et des rangs (so
     w:Hide()
   end)
   Z.Bindings, Z.KnownSpells, Z.RankFacts, Z.class = unpack(saved)
+  Z.SetOptions(db)
+  assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10e2b : bande des macros (vraies icones Lyo:, barre de six cases, voile), touches des barres du jeu dans le dessin", function()
+  local UI, L = Z.UI, Z.L
+  local db = { actionBarMacros = Z.db.actionBarMacros, externalClicks = Z.db.externalClicks }
+  local saved = { Z.KnownSpells, Z:GetClicks()["1"], Z:GetClicks()["2"] }
+  local ok, err = pcall(function()
+    Z.KnownSpells = function() return { { name = "Soins rapides", icon = 1, id = 2061, ranks = {} }, { name = "Rénovation", icon = 2, id = 139, ranks = {} } } end
+    Z.SetOptions({ actionBarMacros = true, externalClicks = false })
+    Z:SetClick("1", "Soins rapides") Z:SetClick("2", "Rénovation")
+    -- touches des barres : « 1 » lance Soins rapides, Maj + F une macro « Lyo: » de Rénovation (case survolée),
+    -- « 3 » un sort qui n'est pas pour un allié (absent), « 1 » d'une autre barre (déjà vue : absente)
+    BAR_KEYS.ACTIONBUTTON1, BAR_SLOTS[1] = "1", { "spell", 2061 }
+    BAR_KEYS.MULTIACTIONBAR1BUTTON2, BAR_SLOTS[62] = "SHIFT-F", { "macro", 139, "spell", "Lyo:Rénovation" }
+    BAR_KEYS.ACTIONBUTTON3, BAR_SLOTS[3] = "3", { "spell", 527 }
+    BAR_KEYS.MULTIACTIONBAR2BUTTON1, BAR_SLOTS[49] = "1", { "spell", 139 }
+    Z:ToggleOptions("Sorts et raccourcis")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Sorts et raccourcis")
+    -- Macros pour les barres : une bande, ses vraies icônes, la flèche, la barre de six cases
+    local band = page.bands[3]
+    band:Update()
+    local fig = band.figs[1]
+    local art = fig.arts.macros
+    local picked
+    -- la barre : les six premières cases de ma barre principale, avec leur vraie icône et leur touche
+    assert(art and #art.slots == 6 and art.slots[1].icon:IsShown() and not art.slots[2].icon:IsShown(), "barre de six cases reelles")
+    assert(art.slots[1].key:GetText() == "1", "touche de la case 1")
+    -- une icône « Lyo: » prise en main, puis déposée sur la case 2 : elle s'y pose
+    picked = nil
+    for _, icon in ipairs(Z:BarIcons()) do if icon:IsShown() then picked = icon break end end
+    picked:Run("OnClick")
+    art.slots[2]:Run("OnClick")
+    assert(BAR_SLOTS[2] and BAR_SLOTS[2][1] == "macro" and art.slots[2].icon:IsShown(), "macro posee dans la case 2")
+    -- rien d'autre qu'une macro : une case cliquée sans rien en main ne change pas
+    CURSOR_INFO = false art.slots[5]:Run("OnClick")
+    assert(not BAR_SLOTS[5], "case 5 inchangee")
+    assert(fig.caption:GetText() == UI.Unbreak(L["Une icône « Lyo: » par sort de vos raccourcis, à glisser dans une barre ; elle vise le joueur sous la souris, sinon votre cible, sinon vous"]), "legende des macros")
+    assert(fig:GetWidth() > UI.BAND.CAPTION_W, "legende large (250) : " .. fig:GetWidth())
+    local shown = 0
+    for _, icon in ipairs(Z:BarIcons()) do
+      if icon:IsShown() then shown = shown + 1 picked = picked or icon end
+    end
+    assert(shown == #Z:BarMacros() and shown >= 2, "une icone par macro : " .. shown)
+    assert(not band.off, "partie allumee : pas de voile")
+    -- partie coupée : la bande sous son voile, les mêmes icônes jamais prises en main
+    Z.SetOptions({ actionBarMacros = false })
+    assert(band.off, "partie coupee : voile")
+    PICKED = false picked:Run("OnClick")
+    assert(PICKED == false, "icone prise en main sans l'option")
+    CURSOR_INFO = { "macro", 121 } art.slots[6]:Run("OnClick")
+    assert(not BAR_SLOTS[6], "case remplie sans l'option")
+    CURSOR_INFO = false
+    Z.SetOptions({ actionBarMacros = true })
+    -- Touches de vos barres : dans le dessin de « Mes raccourcis », en gris, sur votre cible
+    local box
+    for _, part in ipairs(page.parts) do if part.widget.bars then box = part.widget end end
+    assert(box, "dessin des raccourcis")
+    box:Update()
+    assert(box.bars:IsShown() and box.barsTitle:GetText() == L["Touches de vos barres"] .. " : " .. L["sur votre cible"], "titre des touches des barres")
+    local rows = 0
+    for _, row in ipairs(box.barRows) do if row:IsShown() then rows = rows + 1 end end
+    assert(rows == 2, "deux touches de soin : " .. rows)
+    assert(box.barRows[1].spell:GetText() == Z:ActionText("Soins rapides"), "touche 1 : " .. tostring(box.barRows[1].spell:GetText()))
+    assert(box.barRows[2].spell:GetText():find(L["sur la case survolée"], 1, true), "macro Lyo: sur la case survolee")
+    -- « Lancer sur survol » du jeu : tout part sur la case survolée, sans mention par ligne
+    CVARS.enableMouseoverCast = true
+    box:Update()
+    assert(box.barsTitle:GetText() == L["Touches de vos barres"] .. " : " .. L["sur la case survolée"], "titre avec Lancer sur survol")
+    assert(not box.barRows[2].spell:GetText():find("(", 1, true), "pas de mention par ligne")
+    -- aucune touche de barre : rien de plus dans le dessin
+    BAR_KEYS = {}
+    box:Update()
+    assert(not box.bars:IsShown(), "sans touche de barre")
+    for _, text in ipairs({ "Touches de vos barres", "sur votre cible", "sur la case survolée", "Cochez « Macros pour les barres » : Lyorune crée cette macro." }) do
+      assert(Z.translations.enUS[text], "sans traduction : " .. text)
+    end
+    w:Hide()
+  end)
+  BAR_KEYS, BAR_SLOTS, CVARS = {}, {}, {}
+  Z.KnownSpells = saved[1]
+  Z:SetClick("1", saved[2]) Z:SetClick("2", saved[3])
   Z.SetOptions(db)
   assert(ok, err)
 end)

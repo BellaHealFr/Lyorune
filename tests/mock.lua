@@ -339,6 +339,16 @@ end
 function EditMacro(index, name, icon, body) local m = MACROS[index - 120] m.name, m.body = name, body end
 function DeleteMacro(index) assert(not COMBAT) table.remove(MACROS, index - 120) end
 function PickupMacro(index) PICKED = MACROS[index - 120].name CURSOR_INFO = { "macro", index } end
+-- Barres d'action du jeu : touche de chaque bouton (BAR_KEYS["ACTIONBUTTON1"] = "1"), contenu de chaque case
+-- (BAR_SLOTS[1] = { "spell", 2061 } ou { "macro", 2061, "spell", "Lyo:Soins" }), réglages du jeu (CVARS)
+BAR_KEYS, BAR_SLOTS, CVARS = {}, {}, {}
+function GetBindingKey(action) return BAR_KEYS[action] end
+function GetActionInfo(slot) local a = BAR_SLOTS[slot] if a then return a[1], a[2], a[3] end end
+function GetActionText(slot) local a = BAR_SLOTS[slot] return a and a[4] end
+function GetCVarBool(name) return CVARS[name] == true end
+function GetActionTexture(slot) local a = BAR_SLOTS[slot] return a and 5678 end
+function GetBindingText(key) return key end
+function PlaceAction(slot) local kind, index = GetCursorInfo() local old = BAR_SLOTS[slot] BAR_SLOTS[slot] = { kind, index } CURSOR_INFO = old and { old[1], old[2] } or false end
 -- Règles de visibilité : le faux client les réévalue à chaque changement de combat (voir FireEvent dans run.py)
 STATE_DRIVERS = {}
 -- Règle « [cond,cond] action; [cond] action; action » : conditions combat et group:raid
