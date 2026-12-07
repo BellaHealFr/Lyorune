@@ -1922,10 +1922,16 @@ end
 -- Éléments des fenêtres
 ----------------------------------------------------------------------------------------------------
 -- Bulle d'un bouton ou d'un lien (champ tip) et clic (son, puis onClick) : communs à UI.Button et UI.Link
+-- (champ spellID : la bulle du sort du jeu d'abord, la phrase du champ tip dessous)
 local function ShowTip(self)
-	if not self.tip then return end
+	if not (self.tip or self.spellID) then return end
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
-	GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
+	if self.spellID then
+		GameTooltip:SetSpellByID(self.spellID)
+		if self.tip then GameTooltip:AddLine(self.tip, 0.8, 0.8, 0.8, true) end
+	else
+		GameTooltip:SetText(self.tip, 1, 1, 1, 1, true)
+	end
 	GameTooltip:Show()
 end
 local function Clicked(self, button)
@@ -2129,17 +2135,24 @@ UI.BAND = { PAD_TOP = 13, PAD_BOTTOM = 9, PAD_X = 12, GAP = 16, ROW_GAP = 12, CA
 local BAND_GLIDE = Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut
 
 -- Figure d'une bande qui mène à un réglage : son nom en bulle, un clic y mène (band.Go, posé par Options.lua)
--- Bulle d'un dessin qui mène à un réglage : son nom, et ce que fait un clic
-function UI.GoTip(owner, name)
+-- Bulle d'un dessin qui mène à un réglage : son nom, et ce que fait un clic ; spell : un dessin qui montre un de
+-- mes sorts donne d'abord la bulle du sort du jeu (fig.spell)
+function UI.GoTip(owner, name, spell)
 	if not name then return end
 	GameTooltip:SetOwner(owner, "ANCHOR_TOP")
-	GameTooltip:SetText(name, 1, 1, 1)
+	if spell then
+		GameTooltip:SetSpellByID(spell)
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine(name, 1, 1, 1)
+	else
+		GameTooltip:SetText(name, 1, 1, 1)
+	end
 	GameTooltip:AddLine(L["Un clic mène au réglage."], 0.8, 0.8, 0.8, true)
 	GameTooltip:Show()
 end
 local function FigureEnter(f)
 	f.hover:Show()
-	UI.GoTip(f, f.band.Name and f.band.Name(f.go))
+	UI.GoTip(f, f.band.Name and f.band.Name(f.go), f.spell)
 end
 local function FigureLeave(f)
 	f.hover:Hide()
@@ -2211,7 +2224,7 @@ function UI.Band(parent, width, draw, keys)
 			end
 			-- une figure mène à son réglage (fig.go, sa clé) : rien ne se règle sur un dessin, chaque réglage n'a
 			-- qu'un endroit ; une figure faite de vrais boutons (icônes « Lyo: », cases de la barre) n'en a pas
-			f.go = fig.go
+			f.go, f.spell = fig.go, fig.spell
 			f:EnableMouse(fig.go ~= nil)
 			if fig.br and #rows[#rows].figs > 0 then
 				rows[#rows].width = x - gap

@@ -18546,6 +18546,98 @@ step("refonte des options, sous-lot Verif. a : figures des bandes, reperes et ca
 end)
 
 
+step("refonte des options, sous-lot Verif. b : dessin de Vos raccourcis (bulle, clic vers la ligne), bulles de sort du jeu", function()
+  local L = Z.L
+  local db = { externalClicks = Z.db.externalClicks, newSpellAlert = Z.db.newSpellAlert }
+  local saved = { Z.KnownSpells, Z:GetClicks()["1"], Z:GetClicks()["2"], Z.GoToBinding, Z.NewSpells }
+  local tip = {}
+  local function Reset() tip.spell, tip.slot, tip.text, tip.lines = nil, nil, nil, {} end
+  GameTooltip.SetSpellByID = function(_, id) tip.spell = id end
+  GameTooltip.SetAction = function(_, slot) tip.slot = slot end
+  GameTooltip.SetText = function(_, text) tip.text = text end
+  GameTooltip.AddLine = function(_, text) tip.lines[#tip.lines + 1] = text end
+  local function Said(text)
+    for _, line in ipairs(tip.lines) do if line == text then return true end end
+  end
+  local ok, err = pcall(function()
+    Z.KnownSpells = function() return { { name = "Soins rapides", icon = 1, id = 2061, ranks = {} }, { name = "Rénovation", icon = 2, id = 139, ranks = {} } } end
+    Z.SetOptions({ externalClicks = false, newSpellAlert = true })
+    Z:SetClick("1", "Soins rapides") Z:SetClick("2", "Rénovation")
+    BAR_KEYS.ACTIONBUTTON1, BAR_SLOTS[1] = "1", { "spell", 2061 }
+    Z:ToggleOptions("Sorts et raccourcis")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Sorts et raccourcis")
+    local box
+    for _, part in ipairs(page.parts) do if part.widget.bars then box = part.widget end end
+    box:Update()
+    -- une étiquette de la souris : « Clic gauche : Soins rapides » en bulle, un clic mène à sa ligne
+    local label = box.labels.left[1]
+    assert(label:IsMouseEnabled() and label.binds[1].value == "Soins rapides", "etiquette du clic gauche")
+    Reset() label:Run("OnEnter")
+    assert(label.hover:IsShown() and tip.text == Z:TriggerLabel(label.binds[1]) .. " : " .. label.spell:GetText(), "bulle : " .. tostring(tip.text))
+    assert(Said(L["Un clic mène à sa ligne, dans Mes raccourcis."]), "bulle : ce que fait un clic")
+    label:Run("OnLeave")
+    assert(not label.hover:IsShown(), "etiquette eteinte")
+    local went
+    Z.GoToBinding = function(_, binding) went = binding return true end
+    label:Run("OnMouseUp", "RightButton")
+    label._mouseAway = true label:Run("OnMouseUp", "LeftButton") label._mouseAway = nil
+    assert(went == nil, "clic droit ou relache ailleurs : rien")
+    label:Run("OnMouseUp", "LeftButton")
+    assert(went == label.binds[1], "clic : vers la ligne")
+    -- les deux boutons de la souris dessinée : leurs raccourcis, le même chemin
+    local hits = box.mouse.hits
+    assert(hits[1]:IsMouseEnabled() and hits[1].binds[1].value == "Soins rapides", "bouton gauche")
+    assert(hits[2]:IsMouseEnabled() and hits[2].binds[1].value == "Rénovation", "bouton droit")
+    went = nil hits[2]:Run("OnMouseUp", "LeftButton")
+    assert(went == hits[2].binds[1], "bouton droit : vers sa ligne")
+    -- une touche des barres du jeu : la bulle de la case du jeu, aucun clic (ce n'est pas un raccourci de Lyorune)
+    local bar = box.barRows[1]
+    Reset() bar:Run("OnEnter")
+    assert(tip.slot == 1, "bulle de la case de la barre : " .. tostring(tip.slot))
+    went = nil bar:Run("OnMouseUp", "LeftButton")
+    assert(went == nil, "touche des barres : pas de clic")
+    Z.GoToBinding = saved[4]
+    -- le vrai chemin : la ligne du clic gauche trouvée, mise en lumière comme un résultat de la recherche
+    assert(Z:GoToBinding(label.binds[1]), "ligne trouvee")
+    local spellButton, row = Z:ClickCell("1", "click")
+    assert(w.found and w.found.widget == row, "ligne mise en lumiere")
+    -- l'icône d'une ligne : la bulle du sort du jeu, puis l'aide
+    Reset() spellButton:Run("OnEnter")
+    assert(tip.spell == 2061 and #tip.lines == 1, "bulle du sort de la ligne : " .. tostring(tip.spell))
+    -- le bandeau d'or du nouveau sort : la bulle de ce sort
+    Z.NewSpells = function() return { { name = "Rénovation", icon = 2, id = 139 } } end
+    Z.RefreshClicks()
+    local banner
+    for _, part in ipairs(page.parts) do if part.widget.banner then banner = part.widget.banner end end
+    assert(banner and banner:IsShown(), "bandeau d'or")
+    Reset() banner:Run("OnEnter")
+    assert(tip.spell == 139, "bulle du nouveau sort : " .. tostring(tip.spell))
+    Z.NewSpells = saved[5]
+    -- figures des bandes qui montrent un de mes sorts : la frise et la ligne avec ses bijoux
+    local figs = {}
+    for _, band in ipairs(page.bands) do
+      band:Update()
+      for i = 1, band.count or 0 do local f = band.figs[i] if f.go then figs[f.go] = f end end
+    end
+    for _, key in ipairs({ "castOnDown", "trinketButtons" }) do
+      local f = figs[key]
+      assert(f and f.spell == 2061, key .. " : sort " .. tostring(f and f.spell))
+      Reset() f:Run("OnEnter")
+      assert(tip.spell == 2061 and Said(Z.SettingName(key)) and Said(L["Un clic mène au réglage."]), key .. " : bulle")
+      f:Run("OnLeave")
+    end
+    assert(Z.translations.enUS["Un clic mène à sa ligne, dans Mes raccourcis."], "sans traduction")
+    w:Hide()
+  end)
+  GameTooltip.SetSpellByID, GameTooltip.SetAction, GameTooltip.SetText, GameTooltip.AddLine = nil, nil, nil, nil
+  BAR_KEYS, BAR_SLOTS = {}, {}
+  Z.KnownSpells, Z.GoToBinding, Z.NewSpells = saved[1], saved[4], saved[5]
+  Z:SetClick("1", saved[2]) Z:SetClick("2", saved[3])
+  Z.SetOptions(db)
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
