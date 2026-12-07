@@ -389,6 +389,7 @@ rawset(_G, "ClickCastFrames", {})
 function UnitPower() return MANA end
 function UnitPowerMax() return 1000 end
 function UnitLevel() return 60 end
+function UnitRace() return "Humain", "Human" end
 function GetLocale() return "frFR" end
 function GetTime() return NOW end
 function IsInGroup() return GROUPED end

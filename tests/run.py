@@ -19011,6 +19011,66 @@ step("refonte des options, sous-lot 10h1 : Disposition, l'ecran et le rangement 
   assert(ok, err)
 end)
 
+step("refonte des options, sous-lot 10h2 : Joueurs, cinq bandes dessinees par les regles des vraies cases (role, chef, marqueur, defensif ; resurrection, invocation, coche ; menace ; mana basse et boisson ; infobulle et signal), vignettes de la menace et de la mana basse", function()
+  local L = Z.L
+  local keys = { "showRole", "showDpsRole", "talentRole", "showMarker", "showLeader", "showDefensives", "showCenter",
+    "showSummonPhase", "centerTimers", "resSync", "syncEnabled", "threatShow", "threatGlow", "lowManaHealers", "drinkHealers",
+    "showTooltip", "clickTooltip", "pingCells" }
+  local saved = {}
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  local ok, err = pcall(function()
+    Z:ToggleOptions("Joueurs")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Joueurs")
+    local role, center, threat, mana, hover = unpack(page.bands)
+    assert(role and center and threat and mana and hover, "cinq bandes")
+    -- Sur la case : le tank chef, marque, sous un defensif ; le DPS sans icone sauf « Icone des DPS aussi »
+    Z.SetOptions({ showRole = true, showDpsRole = false, showMarker = true, showLeader = true, showDefensives = true, talentRole = true })
+    local tank = role.figs[1].cell
+    assert(tank.role:IsShown() and tank.leader:IsShown() and tank.marker:IsShown(), "tank : role, chef, marqueur")
+    assert(tank.defensives and tank.defensives[1]:IsShown(), "tank : gros defensif")
+    local dps = role.figs[3].cell
+    assert(not dps.role:IsShown() and role.figs[3].said == L["DPS : pas d'icône, case plus lisible"], "DPS sans icone")
+    Z.SetOptions({ showDpsRole = true, showMarker = false })
+    assert(dps.role:IsShown() and role.figs[3].said == L["DPS : l'épée"] and not tank.marker:IsShown(), "l'epee ; marqueur coupe")
+    assert(role.figs[2].said == L["Druide Restauration en félin : reste soigneur"] and role.figs[2].go == "talentRole", "druide")
+    -- Icone au centre : resurrection recue (48 s, le soigneur qui releve en vert), invocation, coche
+    Z.SetOptions({ showCenter = true, centerTimers = true, showSummonPhase = true, syncEnabled = true, resSync = true })
+    local dead = center.figs[1].cell
+    assert(dead.center:IsShown() and dead.centerClock and dead.centerClock:IsShown() and tostring(dead.centerClock.text:GetText()) == "48", "rez, 48 s")
+    assert(dead.text:GetText() == select(3, Z.PreviewMember(7)), "qui releve remplace Mort")
+    assert(center.figs[3].cell.center:IsShown() and center.figs[2].cell.center:IsShown(), "coche et invocation")
+    Z.SetOptions({ centerTimers = false, resSync = false })
+    assert(not dead.centerClock:IsShown() and dead.text:GetText() == L["Mort"] and not center.figs[3].cell.center:IsShown(), "sans temps : ni cadran ni coche")
+    Z.SetOptions({ showCenter = false })
+    assert(not dead.center:IsShown() and center.figs[1].said == L["Rien au centre"], "rien au centre")
+    -- Menace : trois niveaux, la bordure des qu'il a le monstre (Frames.lua) ; Non : une case
+    Z.SetOptions({ threatShow = "BOTH" })
+    assert(threat.figs[1].cell.threatBar:IsShown() and not threat.figs[1].cell.threat:IsShown() and threat.figs[3].cell.threat:IsShown(), "trait et bordure")
+    Z.SetOptions({ threatShow = "OFF" })
+    assert(threat.count == 1 and threat.figs[1].said == L["Menace non montrée"], "menace coupee")
+    -- Mana : la boisson sous le seuil, le soigneur qui boit
+    Z.SetOptions({ lowManaHealers = 20, drinkHealers = true })
+    assert(mana.figs[1].cell.lowMana:IsShown() and mana.figs[2].cell.drinkIcon:IsShown(), "boisson sous 20 %, il boit")
+    Z.SetOptions({ lowManaHealers = 10, drinkHealers = false })
+    assert(not mana.figs[1].cell.lowMana:IsShown() and mana.figs[1].said == L["%d %% : au-dessus du seuil de %d %%, rien"]:format(18, 10), "18 % au-dessus de 10 %")
+    assert(not mana.figs[2].cell.drinkIcon:IsShown(), "boisson coupee")
+    -- Survol : l'infobulle du jeu ; aucune sans infobulle ni raccourci ; le signal
+    Z.SetOptions({ showTooltip = true, clickTooltip = false, pingCells = true })
+    local tip = hover.figs[1].arts.tip
+    assert(tip and tip:IsShown() and tip.lines[2].left:GetText() == L["Niveau %d %s %s"]:format(60, "Humain", "Prêtre"), "infobulle du jeu")
+    assert(hover.figs[2].arts.ping.pointer:IsShown(), "signal")
+    Z.SetOptions({ showTooltip = false, pingCells = false })
+    assert(hover.figs[1].said == L["Aucune infobulle au survol"] and not hover.figs[2].arts.ping.pointer:IsShown(), "sans infobulle, sans signal")
+    -- vignettes : les deux choix en images
+    local line = page.content.settings.threatShow.part.widget
+    assert(line and line.tiles and #line.tiles == 4, "quatre vignettes de menace")
+    w:Hide()
+  end)
+  Z.SetOptions(saved)
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
