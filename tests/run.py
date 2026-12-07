@@ -17056,7 +17056,7 @@ step("refonte des options, lot 8 : Noel, foret enneigee, metal du jeu, guirlande
     w:SetSize(1080, 708)
     Z.db.highContrast, Z.db.windowTheme = false, "WINTER" Z:Refresh()
     -- Cadre de métal du Classique : logo dans l'anneau, titre et croix du jeu dans la barre ; ni fond ni runes d'angle
-    assert(w.metalShown and w.metal.layout == "ButtonFrameTemplateNoPortrait" and not w.disc and w.logo._w == 26 and w.close.cross and w.close.gameLook, "Noel : metal du jeu")
+    assert(w.metalShown and w.metal.layout == "ButtonFrameTemplateNoPortrait" and not w.disc and w.logo._w == 26 and w.logoHost:GetFrameLevel() > w.metal:GetFrameLevel() and w.close.cross and w.close.gameLook, "Noel : metal du jeu")
     assert(not w._backdrop and not w.ornate:IsShown() and not (w.layers and w.layers.frame and w.layers.frame:IsShown()), "Noel : ni fond dessine ni runes")
     -- Forêt sous le voile uni et sous la barre, recadrée sans déformation dans la partie gardée de l'atlas
     local scene = w.scene

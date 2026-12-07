@@ -3023,6 +3023,13 @@ local function HeaderPlaces(w, metal, restyled, crossed)
 		else
 			w.logo:SetPoint("TOPLEFT", w, "TOPLEFT", 16, -11)
 		end
+		-- dans la barre, au-dessus du métal et sous le titre (retour en jeu du 07/12 : le métal cachait le logo)
+		local host = w.logoHost
+		if host then
+			host:SetFrameLevel(metal and w.metal:GetFrameLevel() + 1 or w:GetFrameLevel() + 1)
+		else
+			w.logo:SetParent(metal and w.crown or w)
+		end
 	end
 	local close = w.close
 	close.cross = (metal or crossed) and GameAtlas("RedButton-Exit") and true -- crossed : métal sans barre (Classique)
