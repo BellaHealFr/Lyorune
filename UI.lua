@@ -1997,6 +1997,23 @@ function UI.Link(parent, text, role, onClick, size)
 	return b
 end
 
+-- Bouton plat (maquette des options, lignes de « Mes raccourcis ») : un texte à gauche, sans plaque ni bordure ;
+-- le survol est montré par la ligne qui le porte. Bulle : b.tip. b.label sert aussi à l'attente d'un raccourci.
+function UI.Flat(parent, width, height, onClick, size)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(width, height)
+	b.label = UI.Label(b, size or 12)
+	b.label:SetPoint("LEFT")
+	b.label:SetPoint("RIGHT")
+	b.label:SetJustifyH("LEFT")
+	b.label:SetWordWrap(false)
+	b:SetScript("OnEnter", ShowTip)
+	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	b.onClick = onClick
+	b:SetScript("OnClick", Clicked)
+	return b
+end
+
 -- Après chaque mise à jour d'un réglage affiché : sa rune des réglages changés suit (UI.ChangedRune)
 local function Changed(widget)
 	if widget.changed then widget.changed:Update() end

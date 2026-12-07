@@ -126,7 +126,7 @@ Cliquez n'importe où sur une case, nom, vie, mana et icônes compris : le sort 
 
 **Cibler un joueur** : Alt + clic gauche sur sa case ; Alt + clic droit ouvre son menu. Ces deux clics sont posés au départ (et ajoutés à la mise à jour s'ils étaient libres, chez Lyorune comme dans le clic pour lancer du jeu) et se changent comme les autres : « Cibler » et « Menu du joueur » sont en haut de la fenêtre de choix du sort, pour n'importe quel clic ou touche au survol. Pour vous cibler vous-même ou cibler un membre du groupe sans la souris, le jeu a déjà ses raccourcis : Échap, Options, Raccourcis, rubrique Ciblage (« Cibler soi-même », puis chaque membre du groupe).
 
-Pour choisir vos sorts : `/lyorune`, chapitre **Sorts et raccourcis**. Tous vos raccourcis sont sur une seule liste, un par ligne : à gauche le clic ou la touche, au milieu le sort, à droite « x » pour le retirer.
+Pour choisir vos sorts : `/lyorune`, chapitre **Sorts et raccourcis**. En haut, le nom de votre spécialisation, puis vos raccourcis dessinés, comme sur l'Accueil : la souris et ses boutons utilisés, les touches du clavier, chacun avec l'icône de son sort. Dessous, tous vos raccourcis sont sur une seule liste, un par ligne : une petite souris ou un petit clavier, le clic ou la touche, l'icône et le nom du sort, puis à droite « + » pour une variante et « × » pour le retirer. Au survol d'une ligne, « À quoi ça sert » rappelle tout ce qu'elle sait faire.
 
 **Ajouter un raccourci :**
 
@@ -146,7 +146,7 @@ Pour choisir vos sorts : `/lyorune`, chapitre **Sorts et raccourcis**. Tous vos 
 - **Sur un tank** : par exemple Soins supérieurs au rang le plus haut sur le tank, et un rang économe sur les autres, avec le même clic. Toujours juste dans le cadre « Tanks » et dans les cadres par rôle (disposition « Par rôle » en raid), même si le groupe change en plein combat. Ailleurs, Lyorune la pose hors combat selon le rôle de chaque joueur ; si un rôle change en combat, la case suit à la fin du combat. Pour un rang sûr à tout moment, affichez le cadre « Tanks ». Sur un tank, cette variante passe aussi avant celle « Hors combat » ; en JcJ, celle « En JcJ » passe avant elle.
 - **Hors combat** : un sort seulement, par exemple un buff hors combat et votre soin en combat. Le jeu choisit au moment du clic.
 
-Une variante a son « x » pour la retirer seule ; retirer le raccourci retire aussi ses variantes, et changer sa combinaison les emmène avec lui. Elles passent dans les codes de partage et dans l'infobulle « Mes clics » des cases.
+Une variante a son « × » pour la retirer seule ; retirer le raccourci retire aussi ses variantes, et changer sa combinaison les emmène avec lui. Elles passent dans les codes de partage et dans l'infobulle « Mes clics » des cases.
 
 **Aucun soin sur un ennemi** (partie Lancement du sort, coché au départ) : sur une case qui montre un ennemi, un raccourci sans variante « Sur un ennemi » ne fait rien, au lieu d'envoyer votre soin vers lui (le jeu peut sinon le lancer sur vous). Cibler, Menu du joueur et Arrêter l'incantation marchent partout.
 
@@ -156,8 +156,8 @@ Il n'y a pas de limite : ajoutez autant de lignes que vous voulez. Toutes les li
 
 - **Changer le sort** : cliquez sur le sort de la ligne, ou glissez-y un sort de votre grimoire.
 - **Changer le raccourci** : cliquez sur le clic ou la touche de la ligne, puis faites la nouvelle combinaison. Si elle était déjà prise, les deux sorts sont échangés : rien n'est perdu.
-- **Utiliser un bijou avec le sort** : allumez d'abord « Bijoux avec les sorts » (partie Rangs et bijoux). Chaque ligne a alors deux petits carrés au bout, vos bijoux du haut (1) et du bas (2) ; l'infobulle dit lequel. Cliquez sur l'un pour l'allumer (bordure d'or, icône de votre bijou) : le bijou est utilisé juste avant le sort, seulement si le joueur est vivant. Cliquez de nouveau pour l'éteindre. Si le bijou n'est pas prêt, le sort part quand même.
-- **Savoir quels clics servent** : allumez « Compter mes clics » (partie Suivi de mes raccourcis). Un nombre apparaît à côté de chaque ligne : combien de fois vous l'avez utilisée, pour ce personnage et cette spécialisation (l'infobulle dit depuis quand). Une ligne jamais utilisée est grisée : un clic que vous pouvez peut-être libérer. Chaque clic compte, même si le sort échoue (hors de portée, en recharge). Changer le sort d'une ligne remet son compte à zéro ; échanger deux raccourcis garde le compte de chaque sort. « Remettre mes comptes à zéro » repart de zéro pour la spécialisation affichée.
+- **Utiliser un bijou avec le sort** : allumez d'abord « Bijoux avec les sorts » (partie Rangs et bijoux). Chaque ligne a alors deux petits carrés vers la droite, vos bijoux du haut (1) et du bas (2) ; l'infobulle dit lequel. Cliquez sur l'un pour l'allumer (bordure d'or, icône de votre bijou) : le bijou est utilisé juste avant le sort, seulement si le joueur est vivant. Cliquez de nouveau pour l'éteindre. Si le bijou n'est pas prêt, le sort part quand même.
+- **Savoir quels clics servent** : allumez « Compter mes clics » (partie Suivi de mes raccourcis). Un nombre apparaît à droite de chaque ligne (« 412 fois ») : combien de fois vous l'avez utilisée, pour ce personnage et cette spécialisation (l'infobulle dit depuis quand). Une ligne jamais utilisée est pâle : un clic que vous pouvez peut-être libérer. Chaque clic compte, même si le sort échoue (hors de portée, en recharge). Changer le sort d'une ligne remet son compte à zéro ; échanger deux raccourcis garde le compte de chaque sort. « Remettre mes comptes à zéro » repart de zéro pour la spécialisation affichée.
 - **Arrêter l'incantation** : dans la fenêtre de choix du sort, ce bouton fait d'un clic un « stop » qui interrompt le sort en cours (un long soin devenu inutile, par exemple).
 - Un clic gauche ou droit sans sort, seul ou avec Maj, Ctrl, Alt, garde son rôle habituel : cibler le joueur, ouvrir son menu.
 
@@ -171,10 +171,10 @@ Exemple pour un prêtre : clic gauche pour Soins rapides, clic droit pour Rénov
 
 ### Un nouveau sort sans clic
 
-Vous venez d'apprendre un sort utilisable sur un allié, et aucun de vos clics ni de vos touches ne le lance ? Lyorune vous le dit une fois dans la discussion, et le sort apparaît en haut du chapitre **Sorts et raccourcis** :
+Vous venez d'apprendre un sort utilisable sur un allié, et aucun de vos clics ni de vos touches ne le lance ? Lyorune vous le dit une fois dans la discussion, et le sort apparaît dans un bandeau cadré d'or, sous « Ajouter », dans le chapitre **Sorts et raccourcis** :
 
 - « Attribuer » : faites ensuite sur le bouton « Ajouter » le clic ou la touche voulu, le sort y est posé directement ;
-- « x » : Lyorune ne vous le propose plus.
+- « × » : Lyorune ne vous le propose plus.
 
 Votre résurrection et vos buffs de groupe ne sont jamais signalés. Pour ne plus rien voir, coupez « Signaler un sort sans raccourci » (partie Suivi de mes raccourcis).
 
@@ -184,7 +184,7 @@ Vos clics sont enregistrés par classe : chaque personnage garde les siens.
 
 Votre personnage a deux spécialisations (deux groupes de talents) ? Chacune a ses propres clics et ses propres touches. Quand vous changez de talents, Lyorune passe tout seul aux bons clics, même pour une macro.
 
-- Juste au-dessus de la liste du chapitre **Sorts et raccourcis**, Lyorune indique la spécialisation dont vous voyez les clics.
+- En haut du chapitre **Sorts et raccourcis**, Lyorune indique la spécialisation dont vous voyez les clics (« Restauration : raccourcis de cette spécialisation ») ; sans « Raccourcis par spécialisation », il écrit « Raccourcis de toutes mes spécialisations ».
 - La première fois, votre seconde spécialisation reprend les clics de la première. Changez ensuite ce que vous voulez.
 - « Copier l'autre spécialisation », sur la même ligne, reprend tous les clics et les touches de l'autre.
 - Vous voulez les mêmes raccourcis partout ? Coupez « Raccourcis par spécialisation » (partie Lancement du sort).
