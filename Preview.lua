@@ -856,9 +856,9 @@ local function Fill(cell, index, sample)
 	if sample then
 		if db.bossDebuffs and not dead then Sample(Z.BigIcon(cell), "Interface\\Icons\\Spell_Shadow_ShadowWordPain", L["Affaiblissement"], true) end
 		if db.missingBuffs and not dead then -- mes buffs à reposer : gris à bord rouge, comme sur les vraies cases
-			local one = Z.Retreated(cell.rows, "buff") -- petite case : un seul (point E)
+			local room = Z.BuffRoom(cell, uniques) -- la place de leur zone (points E et F)
 			for i, texture in ipairs(Z.SampleBuffTextures()) do
-				if one and i > 1 then break end
+				if i > room then break end
 				local icon = Z.BuffIcon(cell, uniques + i)
 				Sample(icon, texture) -- (cadre de Lyorune sur les vraies cases : muet, pas d'infobulle du jeu)
 				icon.texture:SetDesaturated(true)
@@ -880,7 +880,7 @@ local function Fill(cell, index, sample)
 		else Z.FakeCenter(cell, nil) end
 	end
 	if state and db.missingBuffs and not dead then -- mes buffs à reposer sur ce faux joueur, comme en vrai
-		local n, most = uniques, Z.Retreated(cell.rows, "buff") and 1 or 3 -- petite case : un seul (point E)
+		local n, most = uniques, math.min(3, Z.BuffRoom(cell, uniques)) -- la place de leur zone (points E et F)
 		for _, check in ipairs(Z.buffChecks or NONE) do
 			if state.buffs[check] and n < uniques + most then
 				n = n + 1

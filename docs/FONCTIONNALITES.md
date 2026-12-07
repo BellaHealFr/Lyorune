@@ -165,7 +165,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 
 - Cinq thèmes, contraste élevé, transparence, taille.
 - Quatre formes de case aux icônes rangées à leur mesure.
-- Icônes placées par défaut sans jamais se couvrir : une zone par famille, une seule alerte au centre, aucune icône sur la ligne du nom ; sur une petite case, le moins utile part d'abord, dans un ordre fixe (jamais vos soins ni ce que vous dissipez).
+- Icônes placées par défaut sans jamais se couvrir, vérifié pour chaque forme, chaque classe et chaque réglage : une zone par famille, une seule alerte au centre (le marqueur de raid dessous), aucune icône sur la ligne du nom ; sur une petite case, le moins utile part d'abord, dans un ordre fixe (jamais vos soins ni ce que vous dissipez). L'éditeur de placement signale un élément qui en couvre un autre.
 - Chaque élément de la case placé, agrandi, affiché ou masqué à votre idée (sa place profite alors aux autres).
 - Placements propres à chaque personnage et copiables de l'un à l'autre.
 - Rangement par groupe ou par rôle.

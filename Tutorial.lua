@@ -206,14 +206,14 @@ local steps = {
 			.. "une magie, une malédiction, une maladie ou un poison que VOUS pouvez dissiper (un petit badge du type sur le coin de chaque affaiblissement à dissiper, le liseré de chaque icône à sa couleur).\n\n"
 			.. "|cffff2626Bordure rouge|r : le joueur est attaqué. Case estompée : il est hors de portée (des empreintes : très loin ; un œil : hors de vue). Vie et nom pâles : il est en bonne santé (à allumer, chapitre Vie et portée). |cffffcc4dTrait doré|r à gauche : un de vos joueurs (chapitre Buffs et répartition, partie Mes joueurs).\n\n"
 			.. "Vos soins sur la durée et ses affaiblissements se rangent selon la forme des cases, tous à la même taille, sans place vide pour rien : en Tuile et Carré, rôle et classe en haut à gauche, vos soins en haut à droite, ses affaiblissements en bas à gauche, vos buffs et le gros défensif en bas à droite, et rien sur la ligne du nom (sur une petite case, le moins utile part d'abord, jamais vos soins) ; "
-			.. "« Placer les éléments de la case... » (chapitre Apparence) les déplace, règle leur taille, et les affiche ou les masque d'une case à cocher (un élément masqué laisse sa place aux autres) ; chaque personnage garde ses placements, et peut copier ceux d'un autre. "
+			.. "« Placer les éléments de la case... » (chapitre Apparence) les déplace, règle leur taille, et les affiche ou les masque d'une case à cocher (un élément masqué laisse sa place aux autres) ; il dit en or quand un élément en couvre un autre ; chaque personnage garde ses placements, et peut copier ceux d'un autre. "
 			.. "Les petits carrés de couleur dans les coins : les sorts que vous y avez placés (chapitre Mes soins). "
 			.. "Une icône grise au bout de vos soins : un sort que vous ne pouvez pas encore relancer sur lui (Âme affaiblie, Longanimité), avec ses secondes. "
 			.. "Âme affaiblie et Longanimité se voient aussi en « Utiles » et « Ceux que je dissipe », quelle que soit votre classe (liste « Toujours montrés », chapitre Affaiblissements). "
 			.. "Bordée de gris, après les vôtres : le soin sur la durée d'un autre soigneur (à allumer, chapitre Mes soins). "
 			.. "Ces icônes sont dessinées par le jeu : elles restent visibles en plein combat.\n\n"
 			.. "|cffffd140Contour doré|r : un affaiblissement important (boss, ou votre liste, toujours en tête de la rangée). "
-			.. "Liseré |cff73ccffbleu|r : un gros défensif posé sur lui ; liseré |cffff4d33rouge|r au centre : il est étourdi, apeuré ou métamorphosé (une seule alerte au centre à la fois : le contrôle, puis l'affaiblissement important). "
+			.. "Liseré |cff73ccffbleu|r : un gros défensif posé sur lui ; liseré |cffff4d33rouge|r au centre : il est étourdi, apeuré ou métamorphosé (une seule alerte au centre à la fois : le contrôle, puis l'affaiblissement important ; le marqueur de raid est dessous). "
 			.. "Au centre, une résurrection ou une invocation qu'il attend, avec le temps qu'il lui reste pour l'accepter ; une coche verte : il vient de se relever. "
 			.. "Survolez une case hors combat : l'infobulle rappelle vos clics ; survolez un de ses affaiblissements, même en combat : ce qu'il fait (toutes ses icônes : chapitre Affaiblissements).",
 		target = Cell,

@@ -187,10 +187,10 @@ end
 -- Jamais hors de la case : chaque décalage est borné par la place qui reste entre l'élément, à sa place
 -- d'origine, et le bord de la case. Calcul fait à partir des tailles, sans mesure à l'écran (les vraies cases
 -- sont protégées, et la largeur d'un nom change d'un joueur à l'autre). Un élément déjà en partie dehors à sa
--- place d'origine (le marqueur de raid, à cheval sur le haut) ne va pas plus loin de ce côté.
+-- place d'origine (agrandi au-delà de la case dans l'éditeur) ne va pas plus loin de ce côté.
 -- Le nom et le texte de vie rétrécissent près du bord au lieu d'en sortir (un nom long finit par « ... »).
 -- Les places d'origine ci-dessous viennent de Z.AuraRows (Themes.lua), comme celles posées par Frames.lua, Auras.lua
--- et Containers.lua (sauf le marqueur, le chef et les auras privées, posés ici et là de la même façon).
+-- et Containers.lua (sauf le chef et les auras privées, posés ici et là de la même façon).
 -- La sauvegarde n'est jamais réécrite : un ancien décalage trop grand est ramené au bord
 -- à la lecture, et retrouve sa valeur si la case grandit.
 ----------------------------------------------------------------------------------------------------
@@ -217,11 +217,11 @@ local function Spot(rect, point, x, y)
 	return px + (x or 0), py + (y or 0)
 end
 
--- Chef de groupe accroché à l'icône de rôle posée en roleRect : petit badge sur son coin (Barre, Bandeau), sinon à sa
--- droite. badge : sa taille (Z.AuraRows, leaderW).
-local function LeaderSpec(roleRect, badge)
+-- Chef de groupe accroché à l'icône de rôle posée en roleRect : petit badge sur son coin (Barre, Bandeau), descendu
+-- de dy pour rester dans la case, sinon à sa droite. badge : sa taille (Z.AuraRows, leaderW), dy : rows.leaderDY.
+local function LeaderSpec(roleRect, badge, dy)
 	if Z:Shape().inline then
-		local x, y = Spot(roleRect, "TOPRIGHT", 0, 0)
+		local x, y = Spot(roleRect, "TOPRIGHT", 0, dy or 0)
 		return { "CENTER", x, y, badge, badge }
 	end
 	local x, y = Spot(roleRect, "TOPRIGHT", 1, 0)
@@ -237,9 +237,6 @@ local function Origins(power, roleRect, rows)
 	local db, theme = Z.db, Z:Theme()
 	local W, H = Z.CellSize()
 	local inset = UI.Inset(theme.borderSize, db.corners == "ROUND")
-	local icon = Z.IconSize()
-	local sizes = { iconSize = icon }
-	local function Shift(point) return Z.CornerShift(sizes, point) end
 	local hp = { inset, W - inset, inset + (power and Z.PowerHeight() + 1 or 0), H - inset }
 	local cell = { 0, W, 0, H }
 	rows = rows or Z.AuraRows() -- rangées d'icônes et textes sur une ligne, selon la forme (Themes.lua)
@@ -258,24 +255,17 @@ local function Origins(power, roleRect, rows)
 	-- Barre, Bandeau : le texte de vie recule devant les chiffres du bouclier et des soins (Frames.lua), qui
 	-- gardent leur place à sa droite : la place d'origine reste celle du bloc, le texte commence pad pixels avant
 	o.text.pad = select(3, Z.SmallTexts(rows))
-	if roleRect then o.leader = LeaderSpec(roleRect, rows.leaderW) end
-	local marker = Z.ElementSize("marker", icon)
-	Put("marker", "CENTER", cell, "TOP", 0, -1, marker, marker)
+	if roleRect then o.leader = LeaderSpec(roleRect, rows.leaderW, rows.leaderDY) end
 
 	-- Rangées : toutes les icônes réglées (la rangée la plus longue que la case montrera), sur une ou deux lignes
 	local function Row(key, row)
 		Put(key, row.point, row.relative == "HP" and hp or cell, row.point, row.x, row.y, row.width, row.height)
 	end
-	if db.hotStyle == "BARS" then
-		local point, x = Z.BarsPlace(sizes)
-		Put("hots", point, cell, point, x, -3, math.floor(W * 0.45), Z.HotSlots(rows) * 4)
-	else
-		Row("hots", rows.hots)
-	end
+	Row("hots", db.hotStyle == "BARS" and rows.bars or rows.hots) -- barres fines : côte à côte, dans la même zone
 	Row("debuffs", rows.debuffs)
 	Row("defensives", rows.defensives)
 	Row("controls", rows.controls)
-	local size, point = db.privateAuraSize, db.privateAuraPoint
+	local size, point = rows.privateSize, db.privateAuraPoint
 	local spot = Z.PRIVATE_OFFSETS[point] or Z.PRIVATE_OFFSETS.CENTER
 	if not Z.PRIVATE_OFFSETS[point] then point = "CENTER" end
 	Put("private", point, cell, point, spot[1], spot[2], Z.PRIVATE_SLOTS * (size + ICON_GAP) - ICON_GAP, size)
@@ -335,8 +325,8 @@ local function Ranges()
 	-- Une case a sa barre de mana ou non selon le joueur : les bornes valent pour les deux
 	local powers = db.manaBars ~= "OFF" and { false, true } or { false }
 	local ranges, specs = {}, nil
-	-- Tour de tous les éléments : la case, agrandie de ce qui dépasse à sa place d'origine (le marqueur de raid,
-	-- à cheval sur le haut). Aucun décalage ne mène plus loin (Range) : la case d'exemple le montre en entier.
+	-- Tour de tous les éléments : la case, agrandie de ce qui dépasse à sa place d'origine (un élément agrandi dans
+	-- l'éditeur). Aucun décalage ne mène plus loin (Range) : la case d'exemple le montre en entier.
 	local outer = { 0, W, 0, H }
 	local function Reach(spec)
 		local rect = Box(spec[1], spec[2], spec[3], spec[4], spec[5])
@@ -345,7 +335,7 @@ local function Ranges()
 	end
 	-- Une seule disposition (Z.AuraRows) : elle ne dépend pas de la barre de mana
 	local rows, byPower = Z.AuraRows(), {}
-	local badge = rows.leaderW
+	local badge, dy = rows.leaderW, rows.leaderDY
 	for _, power in ipairs(powers) do
 		specs = Origins(power, nil, rows)
 		byPower[power] = specs
@@ -360,8 +350,8 @@ local function Ranges()
 		local role = byPower[power].role
 		local home = Box(role[1], role[2], role[3], role[4], role[5])
 		local moved = Box(role[1], role[2] + roleX, role[3] + roleY, role[4], role[5])
-		local leader = LeaderSpec(home, badge)
-		ranges.leader = Common(ranges.leader, Range(LeaderSpec(moved, badge), W, H, leader))
+		local leader = LeaderSpec(home, badge, dy)
+		ranges.leader = Common(ranges.leader, Range(LeaderSpec(moved, badge, dy), W, H, leader))
 		Reach(leader)
 	end
 	cache = { db = db, shape = db.shape, W = W, H = H, ranges = ranges, specs = specs, outer = outer }
@@ -408,6 +398,103 @@ function Z.TextWidth(key)
 	if point:find("LEFT") then return math.min(w, all.W - x) end
 	if point:find("RIGHT") then return math.max(1, math.min(w, x - (spec.pad or 0))) end
 	return math.min(w, 2 * x, 2 * (all.W - x))
+end
+
+----------------------------------------------------------------------------------------------------
+-- Point F (refonte des icônes, lot 5) : aucun élément montré n'en couvre un autre ni ne sort de la case. Un seul
+-- calcul, sur les places réelles (place d'origine de Origins, plus le décalage et la taille de l'éditeur), lu par le
+-- test de recouvrement et par l'avertissement de l'éditeur. Sans mesure à l'écran : le nom et la vie prennent la
+-- hauteur de leurs lettres, le nom toute la largeur qui lui est laissée, la vie la largeur de son format le plus
+-- large (Z.Digits) plus les petits chiffres à sa droite.
+-- Recouvrements voulus : le centre (contrôle, affaiblissement important, icône centrale, marqueur de raid et auras
+-- privées l'un sur l'autre, le nom et la vie écrits par-dessus : points C et G), la mana basse sur l'icône de rôle
+-- (elle la remplace), le chef en badge sur le coin de l'icône de rôle ou de la mana basse (Barre, Bandeau). En Barre
+-- et Bandeau, ce qui est au centre peut passer sur les gros défensifs (décision de l'auteur, 07/12/2026).
+----------------------------------------------------------------------------------------------------
+local WORDS = { name = true, text = true }
+local STACK = { big = true, center = true, controls = true, marker = true, private = true }
+local function Allowed(a, b)
+	if (STACK[a] or WORDS[a]) and (STACK[b] or WORDS[b]) and not (WORDS[a] and WORDS[b]) then return true end
+	local pair = a < b and a .. "+" .. b or b .. "+" .. a
+	if pair == "lowMana+role" then return true end
+	if not Z:Shape().inline then return false end
+	if pair == "leader+role" or pair == "leader+lowMana" then return true end
+	return (STACK[a] and b == "defensives") or (STACK[b] and a == "defensives") or false
+end
+
+-- Rectangles { gauche, droite, bas, haut } des éléments montrés, en pixels de la case (0, 0 en bas à gauche),
+-- avec ou sans barre de mana. Une entrée par élément (les carrés de coin : une par coin, « corner »).
+-- rows : Z.AuraRows() déjà lu (la disposition ne dépend pas de la barre de mana)
+function Z.PlacementRects(power, rows)
+	local db, theme = Z.db, Z:Theme()
+	rows = rows or Z.AuraRows()
+	local specs = Origins(power, nil, rows)
+	-- le chef suit l'icône de rôle là où son décalage l'a posée
+	local role, rx, ry = specs.role, Z.Offset("role")
+	specs.leader = LeaderSpec(Box(role[1], role[2] + rx, role[3] + ry, role[4], role[5]), rows.leaderW, rows.leaderDY)
+	local font = db.fontSize + (theme.fontBonus or 0)
+	local rects = {}
+	for key, spec in pairs(specs) do
+		local shown = Z.ElementShown(key) and not (key == "class" and Z.Retreated(rows, "class"))
+		if shown then
+			local point, w, h = spec[1], spec[4], spec[5]
+			local x, y = Z.Offset(key)
+			x, y = spec[2] + x, spec[3] + y
+			if key == "name" then
+				w, h = Z.TextWidth(key), math.ceil(font * Z.LETTERS)
+			elseif key == "text" then
+				local digits = math.ceil(font * Z.Digits(rows)) + (spec.pad or 0)
+				w, h = math.min(Z.TextWidth(key), digits), math.ceil((font - 1) * Z.LETTERS)
+			elseif key == "buff" then
+				-- mes buffs, de leur place vers la gauche (Tuile, Carré) ou vers la droite, autant que la place en laisse
+				local count = rows.buffFit or 1
+				w = count * (w + ICON_GAP) - ICON_GAP
+				if rows.buffDir < 0 then x = x - w + spec[4] end
+			end
+			rects[key] = Box(point, x, y, w, h)
+		end
+	end
+	local W, H = Z.CellSize()
+	local size = Z.CornerSize({ iconSize = Z.IconSize() })
+	for point, name in pairs(Z.MyCorners()) do
+		if name ~= "" and Z.CORNER_SIGN[point] then
+			local x = point:find("LEFT") and 2 or W - 2
+			local y = point:find("BOTTOM") and 2 or H - 2
+			rects["corner" .. point] = Box(point, x, y, size, size)
+		end
+	end
+	return rects
+end
+
+local EDGE = 0.01 -- deux bords qui se touchent ne se recouvrent pas
+local function Covers(a, b)
+	return a[1] < b[2] - EDGE and b[1] < a[2] - EDGE and a[3] < b[4] - EDGE and b[3] < a[4] - EDGE
+end
+
+-- Recouvrements de la case telle que réglée : { { clé, clé }, ... } (chaque paire une fois, dans l'ordre des clés),
+-- et les éléments qui sortent de la case { clé, ... }. Avec la barre de mana et sans, si elle peut se montrer.
+function Z.PlacementOverlaps()
+	local W, H = Z.CellSize()
+	local pairs_, outside, seen, rows = {}, {}, {}, Z.AuraRows()
+	for _, power in ipairs(Z.db.manaBars ~= "OFF" and { false, true } or { false }) do
+		local rects = Z.PlacementRects(power, rows)
+		local keys = {}
+		for key in pairs(rects) do keys[#keys + 1] = key end
+		table.sort(keys)
+		for i, a in ipairs(keys) do
+			local r = rects[a]
+			local out = r[1] < -EDGE or r[2] > W + EDGE or r[3] < -EDGE or r[4] > H + EDGE
+			if out and not seen[a] then seen[a] = true outside[#outside + 1] = a end
+			for j = i + 1, #keys do
+				local b = keys[j]
+				if not seen[a .. "+" .. b] and not Allowed(a, b) and Covers(r, rects[b]) then
+					seen[a .. "+" .. b] = true
+					pairs_[#pairs_ + 1] = { a, b }
+				end
+			end
+		end
+	end
+	return pairs_, outside
 end
 
 -- Écrit l'entrée d'un élément : { x, y } ou { x, y, taille }. Place et taille d'origine effacent l'entrée : le
@@ -498,7 +585,6 @@ local function Measure(key)
 	if rows[key] then return rows[key].size end
 	if key == "leader" then return rows.leaderW end
 	if key == "buff" then return rows.buffW end
-	if key == "marker" then return Z.ElementSize("marker", Z.IconSize()) end
 	return rows.homes[key] and rows.homes[key].w
 end
 
@@ -638,7 +724,7 @@ local function Regions(key)
 	elseif key == "controls" then
 		return { cell.controlIcon }
 	elseif key == "buff" then
-		return Row(cell.buffList or {}, #(cell.buffList or {}))
+		return Row(cell.buffList or {}, cell.buffShown or 0)
 	elseif key == "private" then
 		-- les deux « ? » eux-mêmes (C16) : l'opacité posée sur leur cadre revenait à 1 en jeu peu après l'ouverture
 		local holder = cell.privateHolder
@@ -671,6 +757,67 @@ local function ShowHighlight()
 	highlight:SetSize(right - left + 2 * pixel, top - bottom + 2 * pixel)
 	highlight.border:SetColor(UI.accent[1], UI.accent[2], UI.accent[3], 1)
 	highlight:Show()
+end
+
+-- Point F (refonte des icônes, lot 5) : ce que l'élément choisi couvre sur la case, sinon le premier recouvrement
+-- de la case ou un élément qui en sort (Z.PlacementOverlaps), écrit sous la case à la place de sa forme et entouré
+-- de rouge sur la case d'exemple. Seuls les éléments affichés comptent : un élément décoché laisse sa place.
+local OVERLAP_EDGE = { 1, 0.25, 0.25 }
+local function ElementName(key)
+	for _, element in ipairs(Z.placeElements) do
+		if element[1] == key then return L[element[2]] end
+	end
+	return L["Carré de coin"] -- (« cornerTOPLEFT »... : les carrés de mes sorts en coin, Auras.lua)
+end
+
+-- Rend le texte de l'avertissement (nil : rien à dire) et les éléments à entourer
+function Z.PlacementWarning(key)
+	local found, outside = Z.PlacementOverlaps()
+	local covered, first = {}, found[1]
+	for _, pair in ipairs(found) do
+		if pair[1] == key then covered[#covered + 1] = pair[2]
+		elseif pair[2] == key then covered[#covered + 1] = pair[1] end
+	end
+	if #covered > 0 then
+		local names = {}
+		for index, other in ipairs(covered) do names[index] = ElementName(other) end
+		return L["Couvre : %s"]:format(table.concat(names, ", ")), covered
+	elseif first then
+		return L["Se recouvrent : %s et %s"]:format(ElementName(first[1]), ElementName(first[2])), first
+	elseif outside[1] then
+		return L["Sort de la case : %s"]:format(ElementName(outside[1])), { outside[1] }
+	end
+	return nil, {}
+end
+
+local function ShowOverlaps()
+	local text, marked = Z.PlacementWarning(selected)
+	win.shape:SetShown(text == nil)
+	win.warn:SetText(text or "")
+	win.warn:SetShown(text ~= nil)
+	local cellLeft, cellTop = cell:GetLeft(), cell:GetTop()
+	local pixel = highlight.border.size
+	local used = 0
+	for _, key in ipairs(marked) do
+		local left, right, top, bottom = Bounds(key)
+		if left and cellLeft and cellTop then
+			used = used + 1
+			local mark = win.marks[used]
+			if not mark then
+				mark = CreateFrame("Frame", nil, cell)
+				mark:SetFrameLevel(highlight:GetFrameLevel())
+				mark.border = UI.Border(mark, 1)
+				win.marks[used] = mark
+			end
+			mark.border:SetThickness(pixel)
+			mark.border:SetColor(OVERLAP_EDGE[1], OVERLAP_EDGE[2], OVERLAP_EDGE[3], 1)
+			mark:ClearAllPoints()
+			mark:SetPoint("TOPLEFT", cell, "TOPLEFT", left - cellLeft - pixel, top - cellTop + pixel)
+			mark:SetSize(right - left + 2 * pixel, top - bottom + 2 * pixel)
+			mark:Show()
+		end
+	end
+	for index = used + 1, #win.marks do win.marks[index]:Hide() end
 end
 
 local function ShapeName(id)
@@ -796,14 +943,17 @@ local function Draw()
 			end
 		end
 	end
-	local one = Z.Retreated(cell.rows, "buff") -- petite case : un seul (point E)
+	local room, shown = Z.BuffRoom(cell, uniques), uniques -- la place de leur zone (points E et F)
 	for index, texture in ipairs(Z.SampleBuffTextures()) do
-		if one and index > 1 then break end
-		local again = Z.BuffIcon(cell, uniques + index)
+		if index > room then break end
+		shown = uniques + index
+		local again = Z.BuffIcon(cell, shown)
 		SampleIcon(again, texture)
 		again.texture:SetDesaturated(true)
 		again.border:SetColor(1, 0.2, 0.2, 1)
 	end
+	Z.HideBuffIcons(cell, shown + 1)
+	cell.buffShown = shown
 
 	-- Auras privées : le jeu les dessine lui-même, la case d'exemple montre deux points d'interrogation
 	local holder, size = Z.PrivateHolder(cell)
@@ -830,7 +980,7 @@ local function Draw()
 	if sized then
 		win.size:SetText(L["Taille : %d %%"]:format(Z.GetElementSize(selected)))
 	elseif selected == "hots" then
-		win.size:SetText(L["Les barres fines gardent leur épaisseur."])
+		win.size:SetText(L["Les barres fines prennent la place des icônes de mes soins."])
 	else
 		local setting = selected == "private" and "Taille des auras privées" or "Taille du texte"
 		win.size:SetText(L["Taille : réglage « %s »"]:format(L[setting]))
@@ -848,6 +998,7 @@ local function Draw()
 	end
 	for _, check in ipairs(win.also) do check:Update() end
 	ShowHighlight()
+	ShowOverlaps()
 end
 
 -- Un changement fait dans l'éditeur : vraies cases, mode test et case d'exemple (Z:RefreshPlacement)
@@ -1057,6 +1208,14 @@ local function BuildWindow()
 	win.shape:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 0, -8)
 	win.coords = UI.Label(win, 12, nil, "accent")
 	win.coords:SetPoint("TOPRIGHT", stage, "BOTTOMRIGHT", 0, -8)
+	-- un élément en couvre un autre : dit à la place de la forme (point F)
+	win.warn = UI.Label(win, 11, nil, "gold")
+	win.warn:SetPoint("TOPLEFT", stage, "BOTTOMLEFT", 0, -8)
+	win.warn:SetPoint("RIGHT", win.coords, "LEFT", -8, 0)
+	win.warn:SetJustifyH("LEFT")
+	win.warn:SetWordWrap(false)
+	win.warn:Hide()
+	win.marks = {}
 
 	-- Flèches : un pixel, cinq avec Maj
 	win.left = Arrow("Gauche", -1, 0)

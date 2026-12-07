@@ -1288,7 +1288,7 @@ end
 -- le rôle change.
 local function PlaceLeader(b)
 	if Z:Shape().inline then
-		return Place(b.leader, "leader", "CENTER", b.role, "TOPRIGHT", 0, 0)
+		return Place(b.leader, "leader", "CENTER", b.role, "TOPRIGHT", 0, b.rows and b.rows.leaderDY or 0) -- (dans la case : point F)
 	end
 	local dx, dy = Z.Offset("leader")
 	if b.role:IsShown() then
@@ -1329,7 +1329,7 @@ local function PlaceTexts(b)
 	b.textW = Z.TextWidth("text") - (b.rows.textLeft and recul or 0)
 	b.name:SetWidth(b.nameW)
 	b.text:SetWidth(b.textW)
-	Place(b.marker, "marker", "CENTER", b.over, "TOP", 0, -1)
+	PlaceHome(b, b.marker, "marker", homes.marker)
 	PlaceHome(b, b.center, "center", homes.center)
 	PlaceHome(b, b.lowMana, "lowMana", homes.lowMana)
 	b.absorbSwitch:SetShown(shield)
@@ -1343,7 +1343,7 @@ local function StyleSmallText(text, theme, c)
 	text:SetTextColor(c[1] + (1 - c[1]) * 0.4, c[2] + (1 - c[2]) * 0.4, c[3] + (1 - c[3]) * 0.4)
 end
 
-local SQUARE_HOMES = { "role", "class", "center", "lowMana" } -- icônes carrées à leur taille d'origine
+local SQUARE_HOMES = { "role", "class", "center", "lowMana", "marker" } -- icônes carrées à leur taille d'origine
 -- rows : Z.AuraRows() déjà calculé pour toutes les cases de la taille des joueurs (Z:Refresh, mode test), sinon nil
 local function Style(b, rows)
 	local theme = Z:Theme()
@@ -1500,8 +1500,6 @@ local function Style(b, rows)
 	for _, key in ipairs(SQUARE_HOMES) do b[key]:SetSize(homes[key].w, homes[key].w) end
 	b.leader:SetSize(b.rows.leaderW, b.rows.leaderW)
 	PlaceLeader(b) -- après les tailles : il mesure les deux icônes
-	local marker = Z.ElementSize("marker", icon)
-	b.marker:SetSize(marker, marker)
 
 	Z.HideAuras(b)
 	Z.AnchorPrivateAuras(b)
@@ -1799,10 +1797,6 @@ function Z.BuildVisuals(b)
 	b.leader:SetPoint("TOPLEFT", 2, -2)
 	b.leader:Hide()
 
-	b.marker = top:CreateTexture(nil, "ARTWORK")
-	b.marker:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
-	b.marker:SetPoint("CENTER", over, "TOP", 0, -1)
-	b.marker:Hide()
 
 	-- Icône centrale : sous l'affaiblissement important (niveau +4) et le contrôle (+5), à la même place (point C) :
 	-- une seule alerte se voit, la plus importante
@@ -1812,6 +1806,11 @@ function Z.BuildVisuals(b)
 	b.center = alerts:CreateTexture(nil, "OVERLAY")
 	b.center:SetPoint("CENTER")
 	b.center:Hide()
+	-- Marqueur de raid : au centre lui aussi, sous les alertes (point F, décision de l'auteur du 07/12/2026)
+	b.marker = alerts:CreateTexture(nil, "ARTWORK")
+	b.marker:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+	b.marker:SetPoint("CENTER")
+	b.marker:Hide()
 
 	-- Mana basse d'un soigneur : une boisson, montrée par la courbe du jeu (UpdatePower)
 	b.lowMana = top:CreateTexture(nil, "OVERLAY")

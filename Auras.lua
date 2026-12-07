@@ -249,7 +249,9 @@ function Z.FadeHots(b)
 end
 
 -- Barre fine numéro « index » : elle se vide avec la durée restante du soin
-local function GetBar(b, index, point, x, y)
+-- Barre fine numéro « index » de mes soins (style « Barres ») : dans la zone des icônes de mes soins, côte à côte
+-- (Z.AuraRows, rows.bars : point F), plus le décalage de l'éditeur
+local function GetBar(b, index, row, dx, dy)
 	local bar = b.hotBars[index]
 	if not bar then
 		bar = CreateFrame("StatusBar", nil, b.over)
@@ -260,9 +262,8 @@ local function GetBar(b, index, point, x, y)
 		bar:SetStatusBarColor(color[1], color[2], color[3])
 		b.hotBars[index] = bar
 	end
-	bar:SetSize(math.floor(Z.CellSize() * 0.45), 3)
-	bar:ClearAllPoints()
-	bar:SetPoint(point, b.over, point, x, y - 3 - (index - 1) * 4)
+	bar:SetSize(row.w, row.h)
+	Z.RowSpot(b, bar, row, index, dx, dy)
 	return bar
 end
 
@@ -305,14 +306,6 @@ function Z.CornerShift(b, point)
 	return (name and name ~= "") and CornerSize(b) + 2 or 0
 end
 
--- Barres fines de mes soins (style « Barres ») : Barre, Bandeau en haut à gauche ; Tuile, Carré en haut à droite,
--- dans le coin de mes soins (le rôle et la classe sont en haut à gauche). Rend le point et le x, décalage compris.
-function Z.BarsPlace(b, dx)
-	local point = Z:Shape().inline and "TOPLEFT" or "TOPRIGHT"
-	local x = 3 + Z.CornerShift(b, point)
-	return point, (point == "TOPRIGHT" and -x or x) + (dx or 0)
-end
-
 local function GetCorner(b, point)
 	b.corners = b.corners or {}
 	local square = b.corners[point]
@@ -345,18 +338,24 @@ Z.CornerSquare = GetCorner -- aussi pour les fausses cases (mode test, case tém
 -- Les vraies cases, le mode test et la case d'exemple de l'éditeur passent tous par ici.
 ----------------------------------------------------------------------------------------------------
 -- Icône numéro « index » d'une rangée de Z.AuraRows (Themes.lua) : elle passe à la ligne après row.perLine icônes
+-- Place de l'élément numéro « index » d'une rangée de Z.AuraRows (icônes, ou barres fines : row.w × row.h), plus
+-- le décalage de l'éditeur : un seul calcul pour les deux
+function Z.RowSpot(b, region, row, index, dx, dy)
+	local w, h = row.w or row.size, row.h or row.size
+	local column, line = (index - 1) % row.perLine, math.floor((index - 1) / row.perLine)
+	region:ClearAllPoints()
+	region:SetPoint(row.point, row.relative == "HP" and b.hp or b.over, row.point,
+		row.x + dx + row.dirX * column * (w + 2), row.y + dy + row.dirY * line * (h + 2))
+end
+
 local function RowIcon(b, list, index, row, dx, dy)
 	local icon = list[index]
 	if not icon then
 		icon = NewIcon(b)
 		list[index] = icon
 	end
-	local size = row.size
-	local column, line = (index - 1) % row.perLine, math.floor((index - 1) / row.perLine)
-	icon:SetSize(size, size)
-	icon:ClearAllPoints()
-	icon:SetPoint(row.point, row.relative == "HP" and b.hp or b.over, row.point,
-		row.x + dx + row.dirX * column * (size + 2), row.y + dy + row.dirY * line * (size + 2))
+	icon:SetSize(row.size, row.size)
+	Z.RowSpot(b, icon, row, index, dx, dy)
 	return icon
 end
 
@@ -370,8 +369,7 @@ end
 
 function Z.HotBar(b, index)
 	local dx, dy = Z.Offset("hots")
-	local point, x = Z.BarsPlace(b, dx)
-	return GetBar(b, index, point, x, dy)
+	return GetBar(b, index, (b.rows or Z.AuraRows()).bars, dx, dy)
 end
 
 function Z.DebuffIcon(b, index)
@@ -467,6 +465,16 @@ function Z.BuffIcon(b, index)
 	local icon = GetIcon(b, b.buffList, index or 1, "BOTTOMLEFT", x, y, dir, size)
 	b.buffIcon = b.buffList[1]
 	return icon
+end
+
+-- Buffs à reposer qui ont encore leur place après « uniques » buffs uniques : la zone de mes buffs, jamais sur les
+-- affaiblissements ni sous le nom (point F, rows.buffFit) ; petite case qui manque de place : un seul (point E).
+-- Vraies cases, mode test, case témoin et case d'exemple de l'éditeur.
+function Z.BuffRoom(b, uniques)
+	local rows = b.rows or Z.AuraRows()
+	local room = math.max(0, (rows.buffFit or 1) - uniques)
+	if Z.Retreated(rows, "buff") then room = math.min(room, 1) end
+	return room
 end
 
 function Z.HideBuffIcons(b, from)
@@ -636,7 +644,8 @@ local PRIVATE_OFFSETS = { CENTER = { 0, 0 }, TOP = { 0, -2 }, BOTTOM = { 0, 2 },
 -- Le cadre qui reçoit les auras privées : place choisie dans les options, plus le décalage de l'éditeur
 function Z.PrivateHolder(b)
 	local db = Z.db
-	local size, point = db.privateAuraSize, db.privateAuraPoint
+	-- (taille au plus : bornée à la place libre au centre, point F)
+	local size, point = (b.rows or Z.AuraRows()).privateSize, db.privateAuraPoint
 	local offset = PRIVATE_OFFSETS[point] or PRIVATE_OFFSETS.CENTER
 	local dx, dy = Z.Offset("private")
 	local holder = b.privateHolder
@@ -1569,8 +1578,8 @@ UpdateBuffs = function(b, unit, enemy)
 		local width = b.GetWidth and b:GetWidth() or 0
 		local fit = dir < 0 and math.max(1, math.floor(x / (size + 2)) + 1)
 			or (issecret(width) or width <= 0) and math.huge or math.max(1, math.floor((width - x) / (size + 2)))
-		-- petite case qui manque de place en bas (point E, Themes.lua) : un seul, le premier de ma liste
-		if Z.Retreated(b.rows, "buff") then fit = math.min(fit, shown + 1) end
+		-- la place de leur zone (point F), un seul sur une petite case qui manque de place (point E)
+		fit = math.min(fit, shown + Z.BuffRoom(b, shown))
 		for _, entry in ipairs(due) do
 			if shown >= fit then break end
 			shown = shown + 1

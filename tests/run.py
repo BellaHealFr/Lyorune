@@ -1795,7 +1795,9 @@ step("etape 3 : auras privees, absorption de soins, invocation, phase, infobulle
   local before = anchors()
   Z.db.privateAuraSize = 30 Z.db.privateAuraPoint = "TOP" Z:Refresh()
   assert(anchors() == before, "les anciennes ancres sont retirees")
-  assert(PRIVATE[b.privateAnchors[1]].iconInfo.iconWidth == 30)
+  -- (refonte des icônes, point F : taille au plus, bornée à la place libre au centre)
+  local width = PRIVATE[b.privateAnchors[1]].iconInfo.iconWidth
+  assert(width == b.rows.privateSize and width <= 30 and width >= 5, "taille des auras privees : " .. width)
   b:SetAttribute("unit", "party3")
   assert(PRIVATE[b.privateAnchors[1]].unitToken == "party3", "les ancres suivent le joueur de la case")
   b:SetAttribute("unit", "player")
@@ -2301,8 +2303,8 @@ step("etape 6 : echelle, editeur de placement", function()
   local p = b.name._point
   local home = Z.AuraRows().homes.name -- place d'origine (C34 : nom au-dessus de la vie, au milieu de la case)
   assert(p[1] == "CENTER" and p[4] == 4 and p[5] == home.y + select(2, Z.Offset("name")) and select(2, Z.Offset("name")) < 0, "nom decale")
-  Z.SetOffset("marker", 0, -2) Z:Refresh() -- à cheval sur le haut de la case : il peut seulement descendre
-  assert(b.marker._point[5] == -3, "marqueur decale")
+  Z.SetOffset("marker", 0, -2) Z:Refresh() -- (refonte des icônes, point F : au centre, sous les alertes)
+  assert(b.marker._point[1] == "CENTER" and b.marker._point[5] == -2, "marqueur decale")
   AURAS["HELPFUL|PLAYER"] = { { name = "Rénovation", icon = 1, auraInstanceID = 41, spellId = 139 } }
   Z.db.showHots, Z.db.hotStyle = true, "ICONS"
   -- (refonte des icônes, lot 3 : mes soins partent du coin haut droit en Tuile)
@@ -9985,8 +9987,8 @@ step("1.41.0 (C14) : case du placement des elements agrandie a toute la scene, c
       Z.db.shape = shape Z:Refresh() Z:RefreshPlacement()
       local W, H = Z.CellSize()
       local outer = Z.PlacementOuter()
-      -- le tour couvre la case, et le marqueur de raid à cheval sur le haut
-      assert(outer[1] <= 0 and outer[2] >= W and outer[3] <= 0 and outer[4] > H, shape .. " : marqueur hors du tour")
+      -- le tour couvre la case (point F : plus rien ne dépasse à sa place d'origine, le marqueur est au centre)
+      assert(outer[1] == 0 and outer[2] == W and outer[3] == 0 and outer[4] == H, shape .. " : tour de la case")
       local scale, ow, oh = cell:GetScale(), outer[2] - outer[1], outer[4] - outer[3]
       assert(scale * ow <= stage:GetWidth() - 2 * margin + 0.001 and scale * oh <= stage:GetHeight() - 2 * margin + 0.001,
         shape .. " : depasse de la scene")
@@ -11381,7 +11383,9 @@ step("C20 a C22 : seuil en secondes, fin cachee en donjon, une seule rangee de b
     local expected = 0
     for _, entry in ipairs(me.buffWatch or {}) do if entry.at <= NOW then expected = expected + 1 end end
     assert(expected >= #me.missingBuffs and #me.missingBuffs >= 3, "absences non suivies sur la case")
-    assert(shown == expected, "une seule icone de buff : " .. shown .. "/" .. expected)
+    -- (refonte des icônes, point F : autant que la zone de mes buffs en laisse, jamais sur les affaiblissements)
+    expected = math.min(expected, me.rows.buffFit)
+    assert(shown == expected and (expected > 1 or Z:Shape().inline), "une seule icone de buff : " .. shown .. "/" .. expected)
     local x, _, size, dir = Z.BuffMarkPlace(me)
     if dir > 0 then
       local width = me:GetWidth()
@@ -16400,13 +16404,10 @@ step("refonte des icones, lot 3 : badge du type (B), un seul centre (C), nom san
         -- la vie sous le nom
         assert(homes.text.y < homes.name.y, id .. " : vie pas sous le nom")
       end
-      -- barres fines de mes soins : dans le coin de mes soins en Tuile et Carré, jamais sur le rôle
-      local barPoint, barX = Z.BarsPlace(b, 0)
-      if Z:Shape().inline then
-        assert(barPoint == "TOPLEFT" and barX >= 3, id .. " : barres fines")
-      else
-        assert(barPoint == "TOPRIGHT" and barX <= -3, id .. " : barres fines sur le role")
-      end
+      -- barres fines de mes soins : dans la zone des icônes de mes soins (point F), jamais sur le rôle
+      local bars = rows.bars
+      assert(bars.point == rows.hots.point and bars.x == rows.hots.x and bars.width <= rows.hots.width
+        and bars.height <= rows.hots.height, id .. " : barres fines hors de la zone de mes soins")
     end
     -- B : badge d'une taille qui reste dans l'icône
     for _, size in ipairs({ 5, 8, 12, 20 }) do
@@ -16505,6 +16506,149 @@ step("refonte des icones, lot 4 : petite case, ordre de retrait fixe (E)", funct
   end)
   for _, key in ipairs(KEYS) do db[key] = old[key] end
   for _, key in ipairs(Z.shapeKeys) do db[key] = old["shape." .. key] end
+  db.shape, Z.shapeUndo, Z.class = shape, nil, class
+  Z:BuildData() Z:Refresh()
+  assert(ok, err)
+end)
+
+step("refonte des icones, lot 5 : aucun element n'en couvre un autre ni ne sort de la case (F), avertissement de l'editeur", function()
+  local db, b = Z.db, Z.buttons[1]
+  local saved = CopyTable(db)
+  local shape, class = db.shape, Z.class
+  local ok, err = pcall(function()
+    local function Reset()
+      for key, value in pairs(saved) do db[key] = type(value) == "table" and CopyTable(value) or value end
+      db.placement, db.autoShrink = {}, false
+    end
+    local function Max()
+      db.showClassIcon, db.showRole, db.showLeader, db.missingBuffs, db.showDefensives = true, true, true, true, true
+      db.showDebuffs, db.showHots, db.showMarker, db.showCenter, db.lowManaHealers = true, true, true, true, 30
+      db.otherHots, db.otherHotCount, db.hotCount, db.debuffCount, db.dispelCount, db.debuffMode = true, 3, 6, 5, 3, "ALL"
+      db.showLockouts, db.bossDebuffs, db.showControls, db.privateAuras, db.manaBars = true, true, true, true, "ALL"
+      db.showName, db.smallRetreat = true, true
+    end
+    local CORNERS = { {}, { TOPLEFT = "Rénovation", BOTTOMRIGHT = "Rénovation" } }
+    -- Chaque forme, à sa taille et réduite comme en grand raid (85 %), chaque classe de soin, icônes et barres
+    -- fines, chaque format de vie : réglages de départ (sans coin et avec deux coins) et réglages au plus haut
+    local checked = 0
+    for _, raid in ipairs({ false, true }) do
+      for _, level in ipairs({ "depart", "depart2", "max" }) do
+        for _, who in ipairs({ "PRIEST", "DRUID", "SHAMAN", "PALADIN" }) do
+          for _, style in ipairs({ "ICONS", "BARS" }) do
+            for _, text in ipairs({ "DEFICIT", "CURRENT", "PERCENT" }) do
+              for _, id in ipairs({ "BAR", "TILE", "SQUARE", "BANNER" }) do
+                Reset()
+                if level == "max" then Max() end
+                Z.class = who Z:BuildData()
+                db.cornerSpells = { [who] = CopyTable(CORNERS[level == "depart2" and 2 or 1]) }
+                db.hotStyle, db.text = style, text
+                Z:ApplyShape(id)
+                if raid then
+                  db.width = math.floor(db.width * 0.85 + 0.5)
+                  if Z:Shape().shrink == "BOTH" then db.height = math.floor(db.height * 0.85 + 0.5) end
+                end
+                local found, outside = Z.PlacementOverlaps()
+                local label = table.concat({ who, id, style, text, level, raid and "raid" or "" }, " ")
+                assert(#found == 0, label .. " : " .. (found[1] and (found[1][1] .. " sur " .. found[1][2]) or ""))
+                assert(#outside == 0, label .. " : hors de la case : " .. tostring(outside[1]))
+                checked = checked + 1
+              end
+            end
+          end
+        end
+      end
+    end
+    assert(checked == 576, "combinaisons : " .. checked)
+
+    -- Le calcul voit bien un recouvrement : mes soins poussés sur le nom (Tuile)
+    Reset() Z.class = "PRIEST" Z:BuildData() Z:ApplyShape("TILE")
+    local rects = Z.PlacementRects(false)
+    assert(rects.name and rects.text and rects.hots and rects.role, "elements de depart absents")
+    assert(rects.name[4] - rects.name[3] == math.ceil((db.fontSize) * Z.LETTERS), "nom mesure a la hauteur de ses lettres")
+    db.placement = { TILE = { hots = { 0, -14 } } } Z:Refresh()
+    local found = Z.PlacementOverlaps()
+    local seen
+    for _, pair in ipairs(found) do if pair[1] == "hots" or pair[2] == "hots" then seen = true end end
+    assert(seen, "soins pousses sur le nom sans recouvrement")
+    -- un élément masqué laisse sa place : plus de recouvrement avec lui
+    db.showHots = false
+    for _, pair in ipairs(Z.PlacementOverlaps()) do assert(pair[1] ~= "hots" and pair[2] ~= "hots", "element masque compte") end
+    db.showHots = true
+
+    -- Décisions de l'auteur (07/12/2026)
+    -- marqueur au centre, sous les alertes (même cadre que l'icône centrale, couche en dessous)
+    Reset() Z:ApplyShape("TILE") Z:Refresh()
+    local home = b.rows.homes.marker
+    assert(home.point == "CENTER" and home.x == 0 and home.y == 0 and home.w <= b.rows.homes.big.w, "marqueur pas au centre")
+    assert(b.marker:GetParent() == b.center:GetParent() and b.marker._layer == "ARTWORK" and b.center._layer == "OVERLAY",
+      "marqueur pas sous les alertes")
+    -- Barre et Bandeau : le nom s'arrête avant les gros défensifs, sur une ou deux lignes ; la vie garde sa largeur
+    for _, id in ipairs({ "BAR", "BANNER" }) do
+      for _, text in ipairs({ "DEFICIT", "CURRENT" }) do
+        Reset() db.text = text Z:ApplyShape(id)
+        local rows, W = Z.AuraRows(), Z.CellSize()
+        local inset = Z.UI.Inset(Z:Theme().borderSize, db.corners == "ROUND")
+        local name, def = rows.homes.name, rows.defensives
+        local defLeft = W - inset + def.x - def.width
+        assert(inset + name.x + name.w + 2 <= defLeft, id .. " " .. text .. " : nom sous les gros defensifs")
+        if text == "CURRENT" then
+          assert(def.y == name.y and rows.homes.text.w >= math.ceil((rows.homes.text.h - 1) * Z.Digits(rows)),
+            id .. " : defensifs sur la ligne de la vie, ou vie trop etroite")
+        end
+        -- décoché : le nom reprend sa place
+        db.showDefensives = false
+        assert(Z.AuraRows().homes.name.w > name.w, id .. " " .. text .. " : nom raccourci sans gros defensif")
+      end
+    end
+    -- auras privées : taille au plus, bornée à la place libre au centre ; les ancres du jeu la prennent
+    Reset() db.privateAuras, db.privateAuraSize = true, 40 Z:ApplyShape("BAR") Z:Refresh()
+    local size = b.rows.privateSize
+    assert(size < 40 and size <= b.rows.homes.big.w + 8, "auras privees pas bornees : " .. size)
+    assert(PRIVATE[b.privateAnchors[1]].iconInfo.iconWidth == size, "ancre du jeu a l'ancienne taille")
+    db.privateAuraSize = 12 Z:Refresh()
+    assert(b.rows.privateSize == 12, "auras privees agrandies au-dela du reglage")
+    -- barres fines côte à côte dans la zone des icônes de mes soins, sur la vraie case aussi
+    Reset() db.hotStyle, db.hotCount = "BARS", 4 Z.class = "PRIEST" Z:BuildData() Z:ApplyShape("TILE") Z:Refresh()
+    local bars, hots = b.rows.bars, b.rows.hots
+    assert(bars.perLine == 2 and bars.width <= hots.width and bars.height <= hots.height and bars.h >= 1, "barres fines")
+    local bar1, bar2 = Z.HotBar(b, 1), Z.HotBar(b, 2)
+    assert(bar1._w == bars.w and bar1._h == bars.h and bar2._point[4] == bar1._point[4] - (bars.w + 2), "barres pas cote a cote")
+    -- Bandeau : le badge du chef reste dans la case
+    Reset() Z:ApplyShape("BANNER")
+    rects = Z.PlacementRects(true)
+    assert(rects.leader[4] <= select(2, Z.CellSize()), "chef hors du bandeau")
+    -- Barre : le rôle passe après le carré du coin haut gauche
+    Reset() db.cornerSpells = { [Z.class] = { TOPLEFT = "Rénovation" } } Z:ApplyShape("BAR")
+    rects = Z.PlacementRects(false)
+    assert(rects.role[1] >= rects.cornerTOPLEFT[2], "role sous le carre de coin")
+    -- Tuile : mes buffs à reposer jamais sur les affaiblissements
+    Reset() Z:ApplyShape("TILE")
+    local rows = Z.AuraRows()
+    local left = rows.homes.buff.x + rows.buffW - rows.buffFit * (rows.buffW + 2) + 2
+    assert(left >= 2 + rows.debuffs.width + 2, "buffs sur les affaiblissements")
+
+    -- Éditeur : un élément poussé sur un autre est signalé, avec son contour rouge ; remis, plus rien
+    Reset() Z:ApplyShape("TILE") Z:Refresh()
+    Z:OpenPlacement()
+    local w = Z:PlacementWindow()
+    assert(not w.warn:IsShown() and w.shape:IsShown(), "avertissement sans recouvrement")
+    Z.SetOffset("hots", 0, -14) Z:Refresh() Z:RefreshPlacement()
+    local text = Z.PlacementWarning("hots")
+    assert(text and text:find("Nom", 1, true), "editeur : recouvrement non dit : " .. tostring(text))
+    assert(w.warn:IsShown() and not w.shape:IsShown(), "editeur : avertissement cache")
+    Z.SetOffset("hots", 0, 0) Z:Refresh() Z:RefreshPlacement()
+    assert(not w.warn:IsShown(), "editeur : avertissement reste")
+    -- Limite connue : Carré chargé avec quatre coins pris, des icônes à la plus petite taille débordent ; l'éditeur le dit
+    Reset() Max() db.cornerSpells = { [Z.class] = { TOPLEFT = "x", TOPRIGHT = "y", BOTTOMLEFT = "z", BOTTOMRIGHT = "w" } }
+    Z:ApplyShape("SQUARE")
+    assert(Z.PlacementWarning("hots") or Z.PlacementWarning("debuffs"), "carre charge : rien de signale")
+    w:Hide()
+    for _, phrase in ipairs({ "Couvre : %s", "Se recouvrent : %s et %s", "Sort de la case : %s", "Carré de coin",
+      "Les barres fines prennent la place des icônes de mes soins." }) do
+      assert(Z.translations.enUS[phrase], "sans traduction : " .. phrase)
+    end
+  end)
+  for key, value in pairs(saved) do db[key] = type(value) == "table" and CopyTable(value) or value end
   db.shape, Z.shapeUndo, Z.class = shape, nil, class
   Z:BuildData() Z:Refresh()
   assert(ok, err)

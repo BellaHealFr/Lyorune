@@ -159,7 +159,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 
 - Five themes, high contrast, transparency, size.
 - Four cell shapes with icons laid out to fit each one.
-- Default icon places that never overlap: one area per family, a single alert in the centre, no icon on the name line; on a small cell, the least useful goes first, in a fixed order (never your heals or what you dispel).
+- Default icon places that never overlap, checked for every shape, class and setting: one area per family, a single alert in the centre (the raid marker under it), no icon on the name line; on a small cell, the least useful goes first, in a fixed order (never your heals or what you dispel). The placement editor flags an element that covers another.
 - Every cell element placed, resized, shown or hidden as you like (its room then goes to the others).
 - Placements for each character, copied from one to another.
 - Sorting by group or by role.

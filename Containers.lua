@@ -456,11 +456,12 @@ local function DressIcon(button, mine, size, edge, dark, numbers, typed, harmful
 end
 
 -- Barre fine : couleur selon son rang (grise pour un sort que je ne peux pas relancer), largeur selon la case
-local function DressBar(button, index, color)
+-- entry : son groupe (Plan), qui porte la taille des barres fines (rows.bars : côte à côte, point F)
+local function DressBar(button, index, color, entry)
 	Silent(button)
 	color = color or Z.BAR_COLORS[index] or Z.BAR_COLORS[1]
 	Call(button.Bar, "SetStatusBarColor", color[1], color[2], color[3])
-	Call(button.Bar, "SetWidth", math.floor(Z.CellSize() * 0.45))
+	Call(button.Bar, "SetSize", entry.w, entry.h)
 	Call(button, "SetDurationBar", button.Bar, { direction = Enum.StatusBarTimerDirection and Enum.StatusBarTimerDirection.RemainingTime })
 end
 
@@ -650,7 +651,7 @@ local function Plan(b)
 	local bigX, bigY = Z.Offset("big")
 	local drinkSize = select(3, Z.DrinkPlace(b))
 	local look = table.concat({ tostring(db.debuffCountdown), tostring(db.lockoutCountdown), bigX, bigY, Z.BigIconSize(b),
-		rows.homes.big.x, rows.homes.big.y, Z.CornerSize(b), math.floor(Z.CellSize() * 0.45), drinkSize,
+		rows.homes.big.x, rows.homes.big.y, Z.CornerSize(b), rows.bars.w, rows.bars.h, drinkSize,
 		rows.hots.size, rows.hots.point, rows.debuffs.size, rows.debuffs.point, rows.defensives.size, rows.controls.size,
 		tostring(db.hotSwipe), tostring(db.hotCountdown), tostring(db.hotFade), tostring(db.hotCharges),
 		tostring(db.bossDebuffs), tostring(db.importantGlow), tostring(db.auraTooltips),
@@ -659,7 +660,7 @@ local function Plan(b)
 	local function Group(box, key, filter, candidates, max, index, template, dress, size)
 		size = size or rows[box] and rows[box].size or 12 -- barres fines : leur taille est donnée à part (Build)
 		table.insert(plan.groups, { box = box, key = key, filter = filter, candidates = candidates, max = max,
-			index = index, template = template, dress = dress, size = size })
+			index = index, template = template, dress = dress, size = size, w = rows.bars.w, h = rows.bars.h })
 	end
 	local function Slot(key, filter, candidates, template, dress)
 		table.insert(plan.slots, { key = key, filter = filter, candidates = candidates, template = template, dress = dress })
@@ -821,10 +822,10 @@ local function Dresser(b, entry)
 	if how == "lockout" then
 		return function(button) DressIcon(button, false, entry.size, nil, true, Numbers("lockouts"), nil, true) end
 	end
-	if how == "bar" then return DressBar end
-	if how == "lockbar" then return function(button, index) DressBar(button, index, Z.LOCKOUT_BAR) end end
+	if how == "bar" then return function(button, index) DressBar(button, index, nil, entry) end end
+	if how == "lockbar" then return function(button, index) DressBar(button, index, Z.LOCKOUT_BAR, entry) end end
 	if how == "otherHot" then return function(button) DressIcon(button, false, entry.size, Z.OTHER_HOT_EDGE) end end
-	if how == "otherBar" then return function(button, index) DressBar(button, index, Z.OTHER_HOT_BAR) end end
+	if how == "otherBar" then return function(button, index) DressBar(button, index, Z.OTHER_HOT_BAR, entry) end end
 	if how == "corner" then return DressCorner(b, entry.key) end
 	if how == "dispel" then return DressDispel(b) end
 	if how == "tip" then return DressTip(b) end
@@ -857,13 +858,17 @@ end
 -- cet écart ou non.
 -- row.flow : coin de départ des icônes quand la rangée s'accroche par un bord ou par son centre (défensifs,
 -- contrôle) ; une rangée accrochée au centre a juste sa largeur, pour rester centrée.
+-- row.w : largeur d'un élément plus large que haut (barres fines de mes soins, rows.bars), sinon row.size.
 local function PlaceRow(b, box, row, dx, dy)
 	local DIR = AnchorUtil.FlowDirection
+	local line = row.perLine * ((row.w or row.size) + SPACING)
 	Call(box, "ClearAllPoints")
 	Call(box, "SetPoint", row.point, row.relative == "HP" and b.hp or b.over, row.point, row.x + dx, row.y + dy)
-	Call(box, "SetSize", row.point == "CENTER" and row.width or row.perLine * (row.size + SPACING), row.height)
-	Flow(box, row.flow or row.point, row.dirX < 0 and DIR.Left or DIR.Right, row.dirY < 0 and DIR.Down or DIR.Up)
-	if Z.boxWrap then Call(box, "SetFlowLayoutMaximumLineSize", row.perLine * (row.size + SPACING)) end
+	Call(box, "SetSize", row.point == "CENTER" and row.width or line, row.height)
+	-- une seule colonne sur plusieurs lignes (barres fines quand le jeu ne passe pas à la ligne) : rangée à la verticale
+	local axis = (row.perLine == 1 and row.lines > 1) and AnchorUtil.FlowLayoutAxis.Vertical or nil
+	Flow(box, row.flow or row.point, row.dirX < 0 and DIR.Left or DIR.Right, row.dirY < 0 and DIR.Down or DIR.Up, axis)
+	if Z.boxWrap then Call(box, "SetFlowLayoutMaximumLineSize", line) end
 end
 
 local waiting = {} -- cases à construire à la fin du combat (Rebuild)
@@ -878,10 +883,7 @@ local function Place(b)
 	local dx, dy = Z.Offset("hots")
 	PlaceRow(b, boxes.hots, rows.hots, dx, dy)
 
-	Call(boxes.bars, "ClearAllPoints")
-	local barPoint, barX = Z.BarsPlace(b, dx)
-	Call(boxes.bars, "SetPoint", barPoint, b.over, barPoint, barX, dy - 3)
-	Call(boxes.bars, "SetSize", math.floor(Z.CellSize() * 0.45), Z.HotSlots(rows) * 4)
+	PlaceRow(b, boxes.bars, rows.bars, dx, dy) -- barres fines : dans la zone des icônes, côte à côte (point F)
 
 	local x, y, size, point, relative, relPoint = Z.DrinkPlace(b)
 	Call(boxes.drink, "ClearAllPoints")
@@ -915,7 +917,7 @@ local function Place(b)
 	end
 	for _, key in ipairs({ "bars", "lockbars", "otherBars" }) do
 		for _, button in ipairs(b.boxButtons[key] or {}) do
-			if Open(button) then Call(button.Bar, "SetWidth", math.floor(Z.CellSize() * 0.45)) end
+			if Open(button) then Call(button.Bar, "SetSize", rows.bars.w, rows.bars.h) end
 		end
 	end
 end
@@ -969,7 +971,6 @@ local function Build(b, plan)
 
 	-- 1. ancrer (les rangées de soins et d'affaiblissements prennent leur sens dans Place)
 	local DIR = AnchorUtil.FlowDirection
-	Flow(boxes.bars, "TOPLEFT", DIR.Right, DIR.Down, AnchorUtil.FlowLayoutAxis.Vertical)
 	Flow(boxes.drink, "BOTTOMLEFT", DIR.Right, DIR.Up)
 	Place(b)
 
@@ -984,7 +985,7 @@ local function Build(b, plan)
 		local list, made, dress = {}, 0, Dresser(b, entry)
 		b.boxButtons[entry.key] = list
 		local width, height = entry.size, entry.size
-		if entry.template == "LyoruneAuraBar" then width, height = math.floor(Z.CellSize() * 0.45), 3 end
+		if entry.template == "LyoruneAuraBar" then width, height = entry.w, entry.h end
 		local box = boxes[entry.box]
 		local ok, err = pcall(box.AddAuraGroup, box, entry.key, entry.filter, {
 			maxFrameCount = entry.max,

@@ -318,7 +318,8 @@ local function Build(W, H)
 	local roleOn, buffOn = db.showRole and true or false, db.missingBuffs and true or false
 	local leaderOn = db.showLeader and true or false
 	local classOn = db.showClassIcon and true or false
-	local hotsOn = (db.showHots and db.hotStyle ~= "BARS") and true or false
+	-- (les barres fines prennent la zone des icônes de mes soins : point F, rows.bars plus bas)
+	local hotsOn = db.showHots and true or false
 	local debuffsOn = db.showDebuffs and true or false
 	local defOn = db.showDefensives and true or false
 	local powerH = db.manaBars ~= "OFF" and Z.PowerHeight() + 1 or 0
@@ -366,8 +367,16 @@ local function Build(W, H)
 		roleY = math.max(0, math.ceil(3 + buffW + roleW / 2 - H / 2))
 		roleY = math.min(roleY, math.max(0, math.floor((H - powerH) / 2 - inset - roleW / 2))) -- dans la barre de vie
 	end
+	-- Barre, Bandeau : le badge du chef, centré sur le coin haut droit de l'icône de rôle, descend juste ce qu'il
+	-- faut pour rester dans la case (point F), barre de mana comprise (elle remonte la barre de vie)
+	if inline then
+		local roleTop = (H + powerH) / 2 + roleY + roleW / 2
+		rows.leaderDY = math.min(0, math.floor(H - roleTop - leaderW / 2))
+	end
 	local roleLeft = 2 + Shift("TOPLEFT")
-	local role = inline and { inset + 3, inset + 3 + roleW } or { roleLeft, roleLeft + roleW }
+	-- Barre, Bandeau : le rôle (et la mana basse, le chef) après le carré du coin haut gauche (point F)
+	local lead = inline and Shift("TOPLEFT") or 0
+	local role = inline and { inset + 3 + lead, inset + 3 + lead + roleW } or { roleLeft, roleLeft + roleW }
 	-- Tuile, Carré : bord droit de ce qui est posé en haut à gauche (rôle, chef à sa droite, classe), où
 	-- s'arrêtent mes soins
 	local topRight, classX = roleLeft - 2, nil
@@ -382,6 +391,8 @@ local function Build(W, H)
 	local function Start(point)
 		return point:find("LEFT") and 2 + Shift(point) or W - 2 - Shift(point)
 	end
+	-- bord gauche d'une rangée partie de la droite (Barre, Bandeau : centre, gros défensifs, auras privées)
+	local function RowLeft(row) return W - 2 - Shift(row.point) - row.width end
 
 	-- Tuile, Carré : le coin bas droit, gros défensifs au bord puis mes buffs à leur gauche. Leur place est
 	-- réservée à la plus grande taille que les icônes peuvent prendre ici (elles ne font que rapetisser ensuite).
@@ -512,7 +523,7 @@ local function Build(W, H)
 		-- Nom et chiffre de vie sur une ligne (Barre, Bandeau). Le nom part après l'icône de rôle, à sa taille
 		-- choisie, et après le badge du chef posé sur son coin ; l'icône masquée, il prend sa place (1.41.1).
 		local overhang = leaderOn and math.max(0, math.ceil(leaderW / 2) - 2) or 0
-		local nameAfter = (roleOn or leaderOn) and roleW + 5 + overhang or 3
+		local nameAfter = lead + ((roleOn or leaderOn) and roleW + 5 + overhang or 3)
 		-- jamais sur le buff, poussé vers la droite par un carré de coin
 		if buffOn then nameAfter = math.max(nameAfter, buff[2] + 2 - inset) end
 		classX = nameAfter -- l'icône de classe (allumée) juste après l'icône de rôle
@@ -554,8 +565,8 @@ local function Build(W, H)
 		end
 		rows.textX, rows.textW = textX, textW -- chiffre du bouclier, gros défensifs
 		rows.textEdge = W - inset + textX -- bord droit du texte de vie, en pixels de la case (petits chiffres, Frames.lua)
-		homes.role = Home("LEFT", "HP", "LEFT", 3, roleY, roleW)
-		homes.lowMana = Home("LEFT", "HP", "LEFT", 3, roleY, lowW)
+		homes.role = Home("LEFT", "HP", "LEFT", 3 + lead, roleY, roleW)
+		homes.lowMana = Home("LEFT", "HP", "LEFT", 3 + lead, roleY, lowW)
 		homes.class = Home("LEFT", "HP", "LEFT", classX, nameY, classW)
 		homes.name = Home("LEFT", "HP", "LEFT", nameAfter, nameY, nameW, font + 2)
 		homes.text = Home("RIGHT", "HP", "RIGHT", textX, textY, textW, font + 1)
@@ -575,7 +586,7 @@ local function Build(W, H)
 	local alertCap = mid
 	if inline then
 		local topH, bottomH = 0, 0
-		local function Reach(row, on, s) return on and W - 2 - Shift(row.point) - row.width < (W + s) / 2 end
+		local function Reach(row, on, s) return on and RowLeft(row) < (W + s) / 2 end
 		if Reach(rows.hots, hotsOn, icon + 8) then topH = rows.hots.height + 1 end
 		if Reach(rows.debuffs, debuffsOn, icon + 8) then bottomH = rows.debuffs.height + 1 end
 		local centerCap = math.floor(2 * math.min(H / 2 - inset - powerH - bottomH, H / 2 - inset - topH))
@@ -591,18 +602,83 @@ local function Build(W, H)
 
 	if inline then
 		local x, defLine = rows.textX - (inline == "BLOCK" and rows.textW or digits) - GAP, math.floor(W * 0.5)
-		-- sur deux lignes : au milieu, juste avant les rangées (ils peuvent couvrir la fin du nom et de la vie)
+		-- sur deux lignes : juste avant les rangées, sur la ligne du nom (plus bas)
 		if rows.twoLines then x = math.min(-2, rows.twoLines - GAP - (W - inset)) end
 		local right = W - inset + x -- bord droit des défensifs, dans la case
 		if buffOn then defLine = math.min(defLine, right - buff[2] - GAP) end
+		-- (le nom garde au moins sa largeur la plus petite avant eux : point F)
+		if defOn then defLine = math.min(defLine, right - (inset + homes.name.x + font) - GAP) end
 		local reach = 0
 		for key, on in pairs({ hots = hotsOn, debuffs = debuffsOn }) do
 			local row = rows[key]
-			if on and W - 2 - Shift(row.point) - row.width < right then reach = math.max(reach, row.height + 1) end
+			if on and RowLeft(row) < right then reach = math.max(reach, row.height + 1) end
 		end
-		s = Fit(n, defWanted, math.max(MIN_ICON, defLine), math.max(MIN_ICON, hpH - 2 * reach - 2), false)
-		rows.defensives = { point = "RIGHT", relative = "HP", x = x, y = 0, size = s, perLine = n,
+		-- Sur deux lignes (point F) : sur la ligne du nom seulement, sans descendre sur celle de la vie
+		local y, high = 0, hpH - 2 * reach - 2
+		if rows.twoLines then
+			y = homes.name.y
+			high = math.min(2 * (hpH / 2 - reach - 1 - y), 2 * (y - homes.text.y - textL / 2 - 1))
+		end
+		s = Fit(n, defWanted, math.max(MIN_ICON, defLine), math.max(MIN_ICON, math.floor(high)), false)
+		rows.defensives = { point = "RIGHT", relative = "HP", x = x, y = y, size = s, perLine = n,
 			lines = 1, dirX = -1, dirY = -1, flow = "TOPRIGHT", width = n * (s + GAP) - GAP, height = s }
+		-- Point F (décision de l'auteur, 07/12/2026) : le nom s'arrête avant les gros défensifs (place gardée tant que
+		-- le réglage est coché) ; une alerte du centre peut passer sur eux
+		if defOn then
+			local name = homes.name
+			name.w = math.max(font, math.min(name.w, right - rows.defensives.width - GAP - (inset + name.x)))
+		end
+	end
+
+	-- Point F, décision de l'auteur (07/12/2026) : le marqueur de raid rejoint le centre, sous les alertes, jamais
+	-- plus grand qu'elles
+	homes.marker = Home("CENTER", "CELL", "CENTER", 0, 0, Z.ElementSize("marker", math.min(icon, alert)))
+
+	-- Point F : mes buffs, autant que la place en laisse. Tuile et Carré : vers la gauche jusqu'aux affaiblissements.
+	-- Barre et Bandeau : un seul, le nom commence juste après lui.
+	rows.buffFit = 1
+	if not inline then
+		local left = 2 + Shift("BOTTOMLEFT")
+		if debuffsOn then left = left + rows.debuffs.width + GAP end
+		rows.buffFit = math.max(1, math.floor((buff[2] - left + GAP) / (buffW + GAP)))
+	end
+
+	-- Point F, décision de l'auteur (07/12/2026) : les auras privées (dessinées par le jeu) bornées à la place libre
+	-- au centre. Le réglage est une taille au plus : jamais plus hautes que le centre, et leurs places côte à côte
+	-- entre ce qui le borde (Barre, Bandeau : le début du nom à gauche, mes soins ou les affaiblissements à droite
+	-- quand ils sont à leur hauteur). Le nom, la vie, les alertes et les gros défensifs peuvent être dessous.
+	local slots = Z.PRIVATE_SLOTS or 2
+	local private = math.max(MIN_ICON, math.min(tonumber(db.privateAuraSize) or 20, alertCap))
+	local function PrivateFits(p)
+		local half = (slots * (p + GAP) - GAP) / 2
+		if not inline then return W / 2 - half >= 2 end
+		if W / 2 - half < inset + homes.name.x then return false end
+		local low, high = H / 2 - p / 2, H / 2 + p / 2
+		for key, on in pairs({ hots = hotsOn, debuffs = debuffsOn }) do
+			local row = rows[key]
+			local bottom = key == "hots" and H - inset - row.height or inset + powerH
+			local top = key == "hots" and H - inset or inset + powerH + row.height
+			if on and high > bottom and low < top and W / 2 + half > RowLeft(row) - GAP then return false end
+		end
+		return true
+	end
+	while private > MIN_ICON and not PrivateFits(private) do private = private - 1 end
+	rows.privateSize = private
+
+	-- Point F, décision de l'auteur (07/12/2026) : les barres fines de mes soins dans la zone des icônes, côte à côte
+	-- sur 2 colonnes (une seule si le jeu ne passe pas à la ligne), à l'épaisseur qui tient (3 pixels au plus).
+	-- Toujours calculées : la case d'exemple de l'éditeur les montre même masquées.
+	do
+		local row = rows.hots
+		local cols = (hotSlots > 1 and Z.CanWrapAuras()) and 2 or 1
+		-- (une colonne de plus tant que les lignes d'un pixel ne tiennent pas dans la hauteur de la zone)
+		local most = math.max(1, math.floor((row.height + GAP) / (1 + GAP)))
+		if cols > 1 then cols = math.max(cols, math.ceil(hotSlots / most)) end
+		local lines = math.ceil(hotSlots / cols)
+		local w = math.max(1, math.floor((row.width - (cols - 1) * GAP) / cols))
+		local h = math.max(1, math.min(3, math.floor((row.height + GAP) / lines) - GAP))
+		rows.bars = { point = row.point, relative = row.relative, x = row.x, y = row.y, dirX = row.dirX, dirY = row.dirY,
+			perLine = cols, lines = lines, w = w, h = h, size = h, width = cols * (w + GAP) - GAP, height = lines * (h + GAP) - GAP }
 	end
 	return rows
 end

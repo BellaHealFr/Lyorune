@@ -2973,7 +2973,7 @@ local function Chapters()
 			} },
 			{ "Auras privées des boss", {
 				{ "check", "privateAuras", "Afficher les auras privées", "Certains affaiblissements de boss sont cachés aux addons : le jeu les dessine lui-même sur la case, à la place choisie ici (deux au plus).", desc = "Le jeu les dessine lui-même sur la case." },
-				{ "step", "privateAuraSize", "Taille des auras privées", fine = true, dep = { "privateAuras", true } },
+				{ "step", "privateAuraSize", "Taille des auras privées", "Taille au plus des icônes des auras privées des boss. Sur une petite case, elles rapetissent pour rester dans la place libre au centre.", fine = true, dep = { "privateAuras", true } },
 				{ "cycle", "privateAuraPoint", "Place des auras privées", fine = true, dep = { "privateAuras", true } },
 			} },
 		} },
@@ -2983,7 +2983,7 @@ local function Chapters()
 				{ "check", "showDpsRole", "Icône des DPS aussi", "L'épée des DPS sur leur case, à la place de l'icône de rôle. Éteinte : seuls les tanks et les soigneurs ont une icône, les cases restent plus lisibles.", desc = "L'épée des DPS, à côté des tanks et des soigneurs.", dep = { "showRole", true } },
 				{ "check", "talentRole", "Rôle du druide d'après ses talents", "Sur WoW Forever, le jeu change le rôle d'un druide selon sa forme (ours : tank, félin : DPS) et ne le remet pas en forme normale. Cochée : un druide Restauration reste soigneur, un druide Équilibre reste DPS, quelle que soit sa forme (un druide Farouche garde le rôle du jeu). Le vôtre est lu dans vos talents ; celui des autres druides arrive par la synchronisation, s'ils ont Lyorune. Sert à l'icône, à la mana des soigneurs, aux buffs et à la répartition. Le rangement « par rôle » reste celui du jeu. /lyorune role dit ce que Lyorune sait.", desc = "Un druide Restauration reste soigneur, même en félin ou en ours.", fine = true },
 				{ "check", "showClassIcon", "Icône de classe", "Une petite icône de la classe du joueur sur sa case : après l'icône de rôle en Barre et en Bandeau, au bord gauche de la ligne du nom en Tuile et en Carré. Sa place et sa taille se règlent dans l'éditeur de placement.", desc = "La classe de chaque joueur, en image." },
-				{ "check", "showMarker", "Marqueur de raid" },
+				{ "check", "showMarker", "Marqueur de raid", "Le marqueur de raid (crâne, étoile...) au centre de la case, sous les alertes : une alerte le cache le temps qu'elle dure." },
 				{ "check", "showLeader", "Chef de groupe et assistants", desc = "Une couronne sur la case du chef, un petit drapeau sur celles des assistants en raid." },
 				{ "check", "smallRetreat", "Petite case : retirer le moins utile", "En Tuile et en Carré, quand une rangée d'icônes n'a plus sa place (petite case, grand raid), Lyorune retire d'abord, dans cet ordre : les soins des autres soigneurs, l'icône de classe, le 2e affaiblissement que vous ne dissipez pas, puis vos buffs à reposer sauf le premier. Vos soins et ce que vous dissipez restent toujours. Éteinte : rien n'est retiré, les icônes rapetissent.", desc = "Les icônes gardent leur taille : le moins utile part d'abord." },
 				{ "check", "showDefensives", "Gros défensifs des joueurs", "Mur protecteur, Bouclier divin, Bénédiction de protection, Écorce, Évasion, Bloc de glace... : posés par n'importe qui, avec un liseré bleu, même en combat. Deux au plus, au bord droit de la case (juste avant le chiffre de vie en Barre et en Bandeau). Un de vos sorts de la liste quitte alors la rangée de vos soins.", desc = "Mur protecteur, Bouclier divin, Écorce... : posés par n'importe qui." },
