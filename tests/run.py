@@ -15569,7 +15569,8 @@ step("etape 46 : soins sur la duree des autres soigneurs, au bout de la rangee d
   local oldCreate, oldName = CreateFrame, C_Spell.GetSpellName
   local names = { [139] = "Rénovation", [774] = "Récupération", [8936] = "Rétablissement", [408120] = "Croissance sauvage",
     [408521] = "Remous", [401859] = "Prière de guérison", [401863] = "Prière de guérison", [401877] = "Prière de guérison",
-    [1240848] = "Prière de guérison", [1240849] = "Prière de guérison", [425268] = "Rénovation", [409954] = "Remous" }
+    [1240848] = "Prière de guérison", [1240849] = "Prière de guérison", [425268] = "Rénovation", [409954] = "Remous",
+    [408124] = "Fleur de vie", [408514] = "Bouclier de terre" }
   C_Spell.GetSpellName = function(id) return names[id] or oldName(id) end
   local form = {}
   for _, key in ipairs({ "otherHots", "otherHotCount", "showHots", "showLockouts", "hotCount", "hotStyle" }) do form[key] = Z.db[key] end
@@ -16184,6 +16185,46 @@ step("C65 : chaman, aucun sort montre deux fois, enchantement d'arme en mode tes
   C_Spell.GetSpellName, C_SpellBook.IsSpellKnown = oldName, oldKnown
   Z.class, Z.db.hotCount, Z.db.hotStyle = class, count, style
   Z:BuildData() Z:Refresh()
+end)
+
+step("refonte des icones, lot 1 : sorts manquants (Fleur de vie, Suppression de la douleur, Cape d'ombre, Rage du chaman, Bouclier de terre des autres)", function()
+  local class, defensives = Z.class, Z.db.showDefensives
+  local oldName, oldKnown = C_Spell.GetSpellName, C_SpellBook.IsSpellKnown
+  local extra = { [408124] = "Fleur de vie", [408245] = "Fleur de vie", [408246] = "Fleur de vie", [409824] = "Fleur de vie",
+    [402004] = "Suppression de la douleur", [402839] = "Suppression de la douleur", [462873] = "Cape d'ombre",
+    [433255] = "Rage du chaman", [408514] = "Bouclier de terre", [974] = "Bouclier de terre", [408519] = "Bouclier de terre",
+    [409947] = "Bouclier de terre", [379] = "Bouclier de terre" }
+  C_Spell.GetSpellName = function(id) return extra[id] or oldName(id) end
+  C_SpellBook.IsSpellKnown = function(id) return extra[id] ~= nil or oldKnown(id) end
+  local ok, err = pcall(function()
+    -- gros defensifs vus par tous : Suppression de la douleur (ses deux numeros), Cape d'ombre, Rage du chaman
+    Z:BuildData()
+    for _, id in ipairs({ 402004, 402839, 462873, 433255 }) do
+      assert(Z.defensiveIds[id], "gros defensif absent : " .. id)
+    end
+    -- soins des autres : Fleur de vie et Bouclier de terre, tous leurs numeros par le nom
+    assert(Z.otherHotIds[408124] and Z.otherHotIds[408514], "soins des autres : Fleur de vie ou Bouclier de terre absent")
+    for _, id in ipairs({ 408245, 408246, 409824 }) do
+      assert(Z.rankIds["Fleur de vie"] and Z.rankIds["Fleur de vie"][id], "autre numero de Fleur de vie absent : " .. id)
+    end
+    for _, id in ipairs({ 974, 408519, 409947, 379 }) do
+      assert(Z.rankIds["Bouclier de terre"][id], "autre numero du Bouclier de terre absent : " .. id)
+    end
+    -- druide : Fleur de vie dans mes soins
+    Z.class = "DRUID" Z:BuildData()
+    assert(Z.trackedNames["Fleur de vie"], "Fleur de vie absente de mes soins")
+    -- pretre : Suppression de la douleur dans mes sorts, hors de la rangee quand les gros defensifs sont montres
+    Z.class = "PRIEST" Z:BuildData()
+    assert(Z.trackedNames["Suppression de la douleur"], "Suppression de la douleur absente de mes sorts")
+    Z.db.showDefensives = true
+    for _, id in ipairs(Z.RowSpells()) do
+      assert(Z.SpellName(id) ~= "Suppression de la douleur", "Suppression de la douleur deux fois (rangee et defensifs)")
+    end
+  end)
+  C_Spell.GetSpellName, C_SpellBook.IsSpellKnown = oldName, oldKnown
+  Z.class, Z.db.showDefensives = class, defensives
+  Z:BuildData() Z:Refresh()
+  assert(ok, err)
 end)
 
 step("aucune variable globale imprevue", function()
