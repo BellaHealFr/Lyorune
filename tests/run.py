@@ -7748,11 +7748,11 @@ step("etape 24, lot 2 : statistiques de mes clics (souris, touches au survol, so
     Z.RefreshClicks()
     local _, used = Z:ClickCell("1")
     local _, other = Z:ClickCell("shift-1")
-    assert(used.count:IsShown() and used.count.n == 1 and used.spell:GetAlpha() == 1, "ligne utilisee")
+    assert(used.count:IsShown() and used.count.n == 1 and used:GetAlpha() == 1, "ligne utilisee")
     assert(other.count.n == 1, "compte apres echange")
     Z:SetBinding(renov, "Rénovation") Z.RefreshClicks()
     local _, never = Z:ClickCell("shift-1")
-    assert(never.count.n == 0 and never.spell:GetAlpha() == 0.5 and never.key:GetAlpha() == 0.5, "ligne jamais utilisee pas grisee")
+    assert(never.count.n == 0 and math.abs(never:GetAlpha() - 0.45) < 1e-6, "ligne jamais utilisee pas pale")
     never.count:Run("OnEnter") never.count:Run("OnLeave")
     assert(page.content.settings.clickStats, "reglage dans le chapitre Sorts et raccourcis")
     -- remise à zéro : la spécialisation affichée seulement
@@ -7761,7 +7761,7 @@ step("etape 24, lot 2 : statistiques de mes clics (souris, touches au survol, so
     assert(Z:ClickCount(plain, "Soins") == 0 and Z.char.clickStats.OTHER.lines["1"].n == 3, "remise a zero")
     -- réglage coupé : plus de nombre, plus de ligne grisée
     page.content.settings.clickStats:Run("OnClick")
-    assert(not Z.db.clickStats and not used.count:IsShown() and used.spell:GetAlpha() == 1, "coupe : nombre visible")
+    assert(not Z.db.clickStats and not used.count:IsShown() and used:GetAlpha() == 1, "coupe : nombre visible")
     w:Hide()
     for _, text in ipairs({ "Compter mes clics", "Remettre mes comptes à zéro", "Utilisé %d fois", "Depuis le %s" }) do
       assert(Z.translations.enUS[text], "sans traduction : " .. text)
@@ -17336,6 +17336,7 @@ step("refonte des options, sous-lot 10a : structure v4 de la maquette, fonctions
     if type(f._text) == "string" then out[#out + 1] = Plain(f._text) end
     for _, fs in ipairs(f._texts or {}) do out[#out + 1] = Plain(fs._text or "") end -- textes du cadre (faux client)
     if f.tip and type(f.tip) == "string" then out[#out + 1] = Plain(f.tip) end
+    if type(f.help) == "string" then out[#out + 1] = Plain(f.help) end -- « À quoi ça sert », dans la colonne de la page
     for _, child in ipairs({ f:GetChildren() }) do Texts(child, out) end
     return out
   end
@@ -18199,6 +18200,93 @@ step("refonte des options, sous-lot 10d2 : Accueil, vos raccourcis dessines (sou
   box.change:Run("OnClick", "LeftButton")
   assert(Z:OptionChapter() == "Sorts et raccourcis", "Changer mes raccourcis")
   Z.Bindings, Z.SpecName, Z.db.externalClicks = oldBindings, oldSpec, oldExternal
+end)
+
+step("refonte des options, sous-lot 10e1 : Mes raccourcis (dessin, lignes de la maquette, bandeau, suivi)", function()
+  local L = Z.L
+  local saved = { Z.Bindings, Z.SpecName, Z.NewSpells, Z.GameClickConflicts, Z.ClickCount }
+  local db = { externalClicks = Z.db.externalClicks, clicksPerSpec = Z.db.clicksPerSpec, clickStats = Z.db.clickStats,
+    trinketButtons = Z.db.trinketButtons, clickConflictAlert = Z.db.clickConflictAlert }
+  local list = {}
+  local function C(key, value, more) local b = { kind = "click", key = key, value = value } for k, v in pairs(more or {}) do b[k] = v end return b end
+  local function K(key, value) return { kind = "key", key = key, value = value } end
+  Z.Bindings = function() return list end
+  Z.SpecName = function() return "Restauration" end
+  Z.NewSpells = function() return { { name = "Tranquillité", icon = 136107 } } end
+  Z.GameClickConflicts = function() return { ["shift-1"] = "Soins" } end
+  Z.ClickCount = function(_, binding) return binding.key == "1" and 412 or 0 end
+  Z.db.externalClicks, Z.db.clicksPerSpec, Z.db.clickStats, Z.db.trinketButtons, Z.db.clickConflictAlert = false, true, true, true, true
+  local ok, err = pcall(function()
+    list = { C("1", "Récupération", { variants = { enemy = "Colère" } }), C("2", "Rétablissement"), C("shift-1", "Toucher guérisseur"),
+      C("alt-1", "@target"), C("alt-2", "@menu"), K("F", "Croissance sauvage") }
+    Z:ToggleOptions("Sorts et raccourcis")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Sorts et raccourcis")
+    Z.RefreshClicks()
+    -- ordre de la maquette : la spécialisation, le dessin, « Ajouter », le bandeau, les lignes
+    local order, spec, draw, listBox = {}, nil, nil, nil
+    for i, part in ipairs(page.parts) do
+      local wdg = part.widget
+      if wdg.copy and wdg.label then spec = i elseif wdg.mouse and wdg.keyboard then draw = i elseif wdg.banner and wdg.add then listBox = i end
+    end
+    assert(spec and draw and listBox and spec < draw and draw < listBox, "ordre : specialisation, dessin, liste")
+    local box, clicks = page.parts[draw].widget, page.parts[listBox].widget
+    assert(page.parts[spec].widget.label:GetText() == L["%s : raccourcis de cette spécialisation"]:format("Restauration"), "nom de la specialisation")
+    assert(box.mouse:IsShown() and box.keyboard:IsShown() and not box.change, "dessin : souris et clavier, sans « Changer mes raccourcis »")
+    -- bandeau du nouveau sort, cadré d'or, « Attribuer » de 24 au moins, sous « Ajouter »
+    assert(clicks.banner:IsShown() and clicks.banner.assign:GetHeight() >= 24, "bandeau et Attribuer")
+    assert(clicks.banner.text:GetText():find("Tranquillité", 1, true), "nom du nouveau sort")
+    local function Row(key, variant)
+      local _, row = Z:ClickCell(key, nil, variant)
+      return row
+    end
+    local left, enemy, shift, target = Row("1"), Row("1", "enemy"), Row("shift-1"), Row("alt-1")
+    local _, rowF = Z:ClickCell("F", "key")
+    -- petite souris ou petit clavier devant chaque ligne, rien devant une variante
+    assert(left.sign:IsShown() and left.sign._tex:find("SignSouris") and rowF.sign._tex:find("SignClavier"), "signe souris ou clavier")
+    assert(not enemy.sign:IsShown() and enemy.key.label:GetText():find(L["Sur un ennemi"], 1, true) and not enemy.add:IsShown(), "variante : en retrait, sans +")
+    -- suivi : « 412 fois », ligne jamais utilisée pâle, clic pris par le jeu en orange
+    assert(left.count:IsShown() and left.count.label:GetText() == L["%d fois"]:format(412) and left:GetAlpha() == 1, "compte")
+    assert(math.abs(shift:GetAlpha() - 0.45) < 1e-6, "ligne jamais utilisee pale")
+    assert(shift.key.label:GetText():find("|cfff0a040", 1, true), "clic pris par le jeu en orange")
+    -- bijoux : deux carrés de 16 devant le compte, jamais sur Cibler
+    assert(left.trinkets[1]:IsShown() and left.trinkets[1]:GetWidth() == 16 and not target.trinkets[1]:IsShown(), "bijoux")
+    -- Clique ou le jeu : la liste pâlit sous une phrase, le dessin le dit
+    Z.db.externalClicks = true
+    Z.RefreshClicks()
+    assert(clicks.ext:IsShown() and clicks.ext:GetAlpha() == 1 and clicks.list:GetAlpha() < 0.5 and clicks.add:GetAlpha() < 0.5, "Clique : liste pale sous sa phrase")
+    assert(box:GetAlpha() < 0.5 and box.holder:IsShown() and not box.note:IsShown(), "Clique : dessin pale, une seule phrase")
+    Z.db.externalClicks = false
+    -- sans raccourcis par spécialisation : les mêmes partout, pas de copie
+    Z.db.clicksPerSpec = false
+    Z.RefreshClicks()
+    assert(page.parts[spec].widget.label:GetText() == L["Raccourcis de toutes mes spécialisations"] and not page.parts[spec].widget.copy:IsShown(), "toutes les specialisations")
+    -- spécialisation inconnue : son numéro
+    Z.db.clicksPerSpec = true
+    Z.SpecName = function() return "?" end
+    Z.RefreshClicks()
+    assert(page.parts[spec].widget.label:GetText() == L["Raccourcis de la spécialisation %d"]:format(Z:SpecGroup()), "specialisation inconnue")
+    -- le jeu rend le nom de la classe (vu en jeu sur un chaman) : le numéro du groupe de talents
+    Z.SpecName = function() return (UnitClass("player")) end
+    Z.RefreshClicks()
+    assert(page.parts[spec].widget.label:GetText() == L["Raccourcis de la spécialisation %d"]:format(Z:SpecGroup()), "nom de la classe au lieu de la specialisation")
+    -- une ligne sans sort : « Sort » à gauche, sans icône
+    list[#list + 1] = C("3", "")
+    Z.RefreshClicks()
+    local empty = Row("3")
+    local leftOn = empty.spell.label._points and empty.spell.label._points.LEFT
+    assert(not empty.spell.icon:IsShown() and leftOn and leftOn[1] ~= empty.spell.icon, "ligne sans sort : texte colle a l'icone cachee")
+    -- aide : les notes d'avant sont dans « À quoi ça sert » des lignes
+    assert(left.help:find("Cibler", 1, true) and left.help:find("Alt + clic gauche", 1, true), "aide des lignes")
+    for _, text in ipairs({ "Nouveau sort sans raccourci :", "%d fois", "Raccourcis de toutes mes spécialisations", "%s : raccourcis de cette spécialisation" }) do
+      assert(Z.translations.enUS[text], "sans traduction : " .. text)
+    end
+    w:Hide()
+  end)
+  Z.Bindings, Z.SpecName, Z.NewSpells, Z.GameClickConflicts, Z.ClickCount = unpack(saved)
+  for k, v in pairs(db) do Z.db[k] = v end
+  Z.RefreshClicks()
+  assert(ok, err)
 end)
 
 step("aucune variable globale imprevue", function()

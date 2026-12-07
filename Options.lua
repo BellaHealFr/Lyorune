@@ -1257,8 +1257,13 @@ end
 -- Page des clics (chapitre Sorts et raccourcis)
 ----------------------------------------------------------------------------------------------------
 local rows, barIcons = {}, {}
-local ROW_H = 27            -- hauteur d'une ligne de raccourci ; toutes sont visibles, la page défile
-local COUNT_W = 44          -- largeur du nombre d'utilisations d'une ligne (statistiques de mes clics)
+-- Une ligne de raccourci (maquette : .cl) : signe 22, combinaison 150, sort, bijoux, compte, « + » 26, « × » 26,
+-- écarts de 6 ; 26 de haut, toutes visibles, la page défile. Survol : le texte à 6 %. Ligne jamais utilisée : 45 %.
+local CLICK_ROW = { H = 26, SIGN_W = 22, KEY_W = 150, X_W = 26, COUNT_W = 40, TRINKET = 16, TRINKET_GAP = 3, GAP = 6,
+	PAD = 6, HOVER = 0.06, UNUSED = 0.45, WARN = "f0a040", BANNER_H = 32, BANNER_GAP = 6, ADD_H = 26,
+	-- « À quoi ça sert » d'une ligne : l'aide de la maquette, puis les deux notes de la page d'avant (rien de perdu)
+	HELP = "Un clic sur le sort le change ; glissez un sort du grimoire sur la ligne pour le poser. « + » : une variante (sur un ennemi, en JcJ, sur un tank, hors combat) ; « × » : retirer. Un clic ou une touche par ligne, autant que vous voulez, avec Alt, Ctrl, Maj ou leurs combinaisons. Le sort part sur la case survolée. Au départ, Alt + clic gauche cible le joueur et Alt + clic droit ouvre son menu. « Cibler » et « Menu du joueur » se posent sur toute ligne : en haut de la fenêtre des sorts." }
+local HOME = {} -- Accueil (plus bas) ; son dessin des raccourcis sert aussi à « Mes raccourcis » (HOME.listBinds)
 local clickList, specLine, barBox -- lignes du chapitre Sorts et raccourcis, créées à sa première ouverture
 local homeBinds -- « Vos raccourcis » de l'Accueil (HOME.Binds), redessinés avec la liste
 
@@ -1287,18 +1292,42 @@ local VARIANT_TIPS = {
 	ooc = "Hors combat, ce raccourci lance ce sort ; en combat, le sort de la ligne du dessus. Le jeu choisit au moment du clic.",
 }
 
+-- Le nom de la ligne de spécialisation : le nom de la spécialisation s'il est connu, sinon son numéro
+function CLICK_ROW.SpecText()
+	if not Z.db.clicksPerSpec then return L["Raccourcis de toutes mes spécialisations"] end
+	-- (le jeu peut rendre le nom de la classe à la place : vu en jeu sur un chaman, « Vos raccourcis : Chaman » ;
+	-- les raccourcis suivent le groupe de talents, Z:SpecGroup : sans vrai nom, son numéro)
+	local name = Z:SpecName()
+	if name == "?" or name:find("^n° ") or name == UnitClass("player") then
+		return L["Raccourcis de la spécialisation %d"]:format(Z:SpecGroup())
+	end
+	return L["%s : raccourcis de cette spécialisation"]:format(name)
+end
+
 function RefreshClicks()
+	if HOME.listBinds and HOME.listBinds:IsVisible() then HOME.listBinds:Update() end
 	if clickList then
-		-- Nouveau sort sans clic : le plus ancien, sous le bouton « Ajouter »
+		local C = CLICK_ROW
+		-- Clique ou le jeu gère les clics : la liste pâlit sous une phrase (elle reste utilisable)
+		local external = Z.db.externalClicks
+		clickList.ext:SetShown(external)
+		for _, part in ipairs({ clickList.add, clickList.banner, clickList.list }) do part:SetAlpha(external and 0.4 or 1) end
+		local top = external and 20 or 0
+		clickList.add:ClearAllPoints()
+		clickList.add:SetPoint("TOPLEFT", 0, -top)
+		top = top + C.ADD_H + C.BANNER_GAP
+		-- Nouveau sort sans raccourci : le plus ancien, sous le bouton « Ajouter », cadré d'or
 		local banner = clickList.banner
 		local spell = Z:NewSpells()[1]
 		banner.spell = spell
 		banner:SetShown(spell ~= nil)
 		if spell then
 			banner.icon:SetTexture(spell.icon)
-			banner.text:SetText(L["Nouveau sort sans clic :"] .. " |cff" .. UI.Hex("text", banner.text) .. spell.name .. "|r")
+			banner.text:SetText(L["Nouveau sort sans raccourci :"] .. " |cff" .. UI.Hex("text", banner.text) .. spell.name .. "|r")
+			banner:ClearAllPoints()
+			banner:SetPoint("TOPLEFT", 0, -top)
+			top = top + C.BANNER_H + C.BANNER_GAP
 		end
-		local top = spell and 66 or 36
 		clickList.list:ClearAllPoints()
 		clickList.list:SetPoint("TOPLEFT", 0, -top)
 		-- Une ligne par clic ou par touche, suivie d'une sous-ligne par variante (sur un ennemi, en JcJ, sur un tank, hors combat)
@@ -1319,49 +1348,69 @@ function RefreshClicks()
 			row.binding, row.variant = binding, line and line.variant
 			row:SetShown(binding ~= nil)
 			row.add:SetShown(line ~= nil and not line.variant)
+			local value = line and (line.variant and line.value or binding.value)
+			if value and value ~= "" then
+				row.spell.label:SetText(SpellText(value))
+				HOME.SetBindIcon(row.spell.icon, value)
+			elseif binding then
+				row.spell.label:SetText("|cff" .. UI.Hex("dim", row.spell.label) .. L["Sort"] .. "|r")
+			end
+			local icon = value ~= nil and value ~= ""
+			row.spell.icon:SetShown(icon)
+			row.spell.edge:SetShown(icon)
+			if icon then row.spell.label:SetPoint("LEFT", row.spell.icon, "RIGHT", 6, 0) else row.spell.label:SetPoint("LEFT", 0, 0) end
+			local right = row.add -- le sort s'arrête avant ce qui le suit sur la ligne
 			if line and line.variant then
-				-- sous-ligne : la situation, en retrait, puis ce que lance la variante
+				-- sous-ligne : la situation, en retrait et en gris, puis ce que lance la variante, et « × »
+				row.sign:Hide()
+				row.key.label:SetPoint("LEFT", 14, 0)
 				row.key.label:SetText("|cff" .. UI.Hex("dim", row.key.label) .. L[line.variant[2]] .. "|r")
 				row.key.tip = L[VARIANT_TIPS[line.variant[1]]]
-				row.spell.label:SetText(SpellText(line.value))
 				for _, toggle in ipairs(row.trinkets) do toggle:Hide() end
 				row.count:Hide()
-				row.spell:SetPoint("LEFT", row.key, "RIGHT", 4, 0)
-				row.spell:SetPoint("RIGHT", row.clear, "LEFT", -4, 0)
-				row.key:SetAlpha(1)
-				row.spell:SetAlpha(1)
+				row:SetAlpha(1)
+				right = row.clear
 				row.clear.tip = L["Retirer cette variante"]
 			elseif binding then
 				row.clear.tip = L["Retirer ce raccourci"]
+				row.sign:Show()
+				row.sign:SetTexture(HOME.BINDS.ART .. (HOME.IsMouse(binding) and "SignSouris" or "SignClavier"))
+				row.key.label:SetPoint("LEFT", 0, 0)
 				-- en orange : le clic pour lancer du jeu prend aussi cette combinaison
 				local game = binding.kind == "click" and conflicts[binding.key]
-				row.key.label:SetText((game and "|cffff9933" or "") .. Z:TriggerLabel(binding))
+				row.key.label:SetText((game and "|cff" .. C.WARN or "") .. Z:TriggerLabel(binding) .. (game and "|r" or ""))
 				row.key.tip = game and L["Le clic pour lancer du jeu lance aussi %s avec cette combinaison, et peut passer avant Lyorune. Changez l'un des deux : cliquez ici pour une autre combinaison, ou retirez-la dans le clic pour lancer du jeu."]:format(game)
 					or L["Changer ce raccourci : cliquez, puis faites la nouvelle combinaison. S'il était déjà pris, les deux sorts sont échangés."]
-				row.spell.label:SetText(binding.value ~= "" and SpellText(binding.value) or "|cff" .. UI.Hex("dim", row.spell.label) .. L["Sort"] .. "|r")
+				-- Statistiques de mes clics (réglage clickStats) : « 412 fois », ligne pâle si jamais utilisée
+				local stats = Z.db.clickStats and not external and binding.value ~= ""
+				local count = stats and Z:ClickCount(binding, binding.value) or 0
+				row.count:SetShown(stats)
+				row.count.label:SetText(L["%d fois"]:format(count))
+				row.count.n = count
+				if stats then right = row.count end
+				row:SetAlpha((stats and count == 0) and C.UNUSED or 1)
 				-- Bijoux : montrés si « Bijoux avec les sorts » est allumé, ou si la ligne a déjà un bijou
 				local trinkets = Z.TakesTrinket(binding.value) and (Z.db.trinketButtons or (binding.trinkets or 0) > 0)
-				for index, toggle in ipairs(row.trinkets) do
+				for index = #row.trinkets, 1, -1 do
+					local toggle = row.trinkets[index]
 					local on = Z.MaskHas(binding.trinkets, index)
 					toggle:SetShown(trinkets)
 					toggle.icon:SetTexture(TrinketIcon(Z.TRINKET_SLOTS[index], on))
-					toggle.icon:SetAlpha(on and 1 or 0.6)
+					toggle.icon:SetAlpha(on and 1 or 0.5)
 					toggle.chosen:SetShown(on)
+					if trinkets then
+						toggle:ClearAllPoints()
+						toggle:SetPoint("RIGHT", right, "LEFT", index == #row.trinkets and -C.GAP or -C.TRINKET_GAP, 0)
+						right = toggle
+					end
 				end
-				row.spell:SetPoint("RIGHT", trinkets and row.trinkets[1] or row.add, "LEFT", -4, 0)
-				-- Statistiques de mes clics (réglage clickStats) : nombre d'utilisations, ligne grisée si jamais utilisée
-				local stats = Z.db.clickStats and not Z.db.externalClicks and binding.value ~= ""
-				local count = stats and Z:ClickCount(binding, binding.value) or 0
-				row.count:SetShown(stats)
-				row.count.label:SetText(count)
-				row.count.n = count
-				row.spell:SetPoint("LEFT", stats and row.count or row.key, "RIGHT", 4, 0)
-				row.key:SetAlpha((stats and count == 0) and 0.5 or 1)
-				row.spell:SetAlpha((stats and count == 0) and 0.5 or 1)
+			end
+			if binding then
+				row.spell:SetPoint("RIGHT", right, "LEFT", -C.GAP, 0)
 			end
 		end
 		clickList.empty:SetShown(#bindings == 0)
-		local height = math.max(1, #lines) * ROW_H
+		local height = math.max(1, #lines) * C.H
 		clickList.list:SetHeight(height)
 		Fit(clickList, top + height)
 	end
@@ -1379,9 +1428,9 @@ function RefreshClicks()
 	end
 	-- Spécialisation dont on voit les clics
 	if specLine then
-		local perSpec = Z.db.clicksPerSpec
-		specLine.label:SetText(perSpec and L["Raccourcis de la spécialisation %d"]:format(Z:SpecGroup()) or L["Mêmes raccourcis dans toutes les spécialisations"])
-		specLine.copy:SetShown(perSpec)
+		specLine.label:SetText(CLICK_ROW.SpecText())
+		specLine.help = L[Z.db.clicksPerSpec and "Chaque spécialisation a ses raccourcis ; ils changent tout seuls avec vos talents." or "Les mêmes raccourcis pour toutes vos spécialisations."]
+		specLine.copy:SetShown(Z.db.clicksPerSpec)
 	end
 	if UpdateFoot then UpdateFoot() end -- un clic changé, même en combat
 end
@@ -1740,11 +1789,27 @@ end
 
 -- Une ligne de raccourci : déclencheur, sort, bijoux, retirer
 function NewRow(i)
+	local C = CLICK_ROW
 	local width = clickList.width
 	local row = CreateFrame("Frame", nil, clickList.list)
-	row:SetSize(width, 24)
-	row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
-	row.key = UI.Button(row, "", 150, 24, function(self)
+	row:SetSize(width, C.H)
+	row:SetPoint("TOPLEFT", 0, -(i - 1) * C.H)
+	-- survol de la ligne entière (maquette : .cl:hover), suivi par la ligne et chacun de ses boutons
+	row.hl = UI.Paint(UI.Tex(row, "BACKGROUND"), "text", C.HOVER)
+	row.hl:SetPoint("TOPLEFT", -C.PAD, 0)
+	row.hl:SetPoint("BOTTOMRIGHT", C.PAD, 0)
+	row.hl:Hide()
+	local function Hover() row.hl:SetShown(row:IsMouseOver()) end
+	row:EnableMouse(true)
+	row:SetScript("OnEnter", Hover)
+	row:SetScript("OnLeave", Hover)
+	-- petite souris ou petit clavier : ce qui fait le raccourci
+	row.sign = row:CreateTexture(nil, "ARTWORK")
+	row.sign:SetSize(18, 14)
+	row.sign:SetPoint("LEFT", 2, 0)
+	row.sign:SetTexCoord(0, 36 / 64, 0, 28 / 32)
+	UI.Paint(row.sign, "dim", 0.8)
+	row.key = UI.Flat(row, C.KEY_W, C.H, function(self)
 		if self.capturing or GetTime() < (self.ignoreUntil or 0) or not row.binding or row.variant then return end
 		local from = Trigger(row)
 		CaptureTrigger(self, function(to)
@@ -1752,17 +1817,40 @@ function NewRow(i)
 			RefreshClicks()
 		end)
 	end)
-	row.key:SetPoint("LEFT")
-	row.key.label:SetJustifyH("CENTER")
+	row.key:SetPoint("LEFT", C.SIGN_W + C.GAP, 0)
 	row.key.tip = L["Changer ce raccourci : cliquez, puis faites la nouvelle combinaison. S'il était déjà pris, les deux sorts sont échangés."]
-	-- Nombre d'utilisations (statistiques de mes clics), caché sans le réglage
+	-- « × » retirer, « + » ajouter une variante (sur un ennemi, en JcJ, sur un tank, hors combat) : gris, or au survol
+	local function Mark(text, onClick)
+		local b = UI.Flat(row, C.X_W, C.H, onClick)
+		b.label:SetJustifyH("CENTER")
+		b.label:SetText(text)
+		UI.Paint(b.label, "dim", 0.8)
+		b:HookScript("OnEnter", function(self) UI.Paint(self.label, "accent") end)
+		b:HookScript("OnLeave", function(self) UI.Paint(self.label, "dim", 0.8) end)
+		return b
+	end
+	row.clear = Mark("×", function()
+		if not row.binding then return end
+		if row.variant then Z:SetVariant(Trigger(row), row.variant[1], nil) else Z:SetBinding(Trigger(row), nil) end
+		RefreshClicks()
+	end)
+	row.clear:SetPoint("RIGHT")
+	row.clear.tip = L["Retirer ce raccourci"]
+	row.add = Mark("+", function()
+		if row.binding and not row.variant then AddVariant(row) end
+	end)
+	row.add:SetPoint("RIGHT", row.clear, "LEFT", -C.GAP, 0)
+	row.add.tip = L["Ajouter une variante : un autre sort sur un ennemi, en champ de bataille ou hors combat."]
+	-- Nombre d'utilisations (statistiques de mes clics) : « 412 fois », caché sans le réglage
 	row.count = CreateFrame("Frame", nil, row)
-	row.count:SetSize(COUNT_W, 24)
-	row.count:SetPoint("LEFT", row.key, "RIGHT", 4, 0)
-	row.count.label = UI.Label(row.count, 11, nil, "dim")
+	row.count:SetSize(C.COUNT_W, C.H)
+	row.count:SetPoint("RIGHT", row.add, "LEFT", -C.GAP, 0)
+	row.count.label = UI.Label(row.count, 10.5)
+	UI.Paint(row.count.label, "dim", 0.8)
 	row.count.label:SetAllPoints()
-	row.count.label:SetJustifyH("CENTER")
+	row.count.label:SetJustifyH("RIGHT")
 	row.count:SetScript("OnEnter", function(self)
+		Hover()
 		local since = Z:ClickStatsSince()
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:AddLine(L["Utilisé %d fois"]:format(self.n or 0), 1, 1, 1)
@@ -1770,16 +1858,45 @@ function NewRow(i)
 		GameTooltip:AddLine(L["Chaque clic compte, même si le sort échoue (hors de portée, en recharge)."], 0.6, 0.64, 0.7, true)
 		GameTooltip:Show()
 	end)
-	row.count:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	row.count:SetScript("OnLeave", function() Hover() GameTooltip:Hide() end)
 	row.count:Hide()
-	row.spell = UI.Button(row, "", width - 150 - 4 - 4 - 22, 24, function() -- bord droit : RefreshClicks
+	-- Bijou 1 (emplacement 13) et bijou 2 (emplacement 14), utilisés juste avant le sort : deux carrés de 16 points,
+	-- pâles, pleins et cerclés d'or quand le bijou est choisi
+	row.trinkets = {}
+	for index, slot in ipairs(Z.TRINKET_SLOTS) do
+		local toggle = UI.Flat(row, C.TRINKET, C.TRINKET, function()
+			if row.binding then Z:ToggleTrinket(Trigger(row), index) RefreshClicks() end
+		end)
+		toggle.icon = toggle:CreateTexture(nil, "ARTWORK")
+		toggle.icon:SetAllPoints()
+		toggle.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		UI.Border(toggle, 1) -- (noir)
+		toggle.chosen = UI.Paint(UI.Border(toggle, 1, 1), "gold")
+		toggle.chosen:Hide()
+		toggle.tip = L["Bijou %d (emplacement %d) : utilisé juste avant le sort, sur un joueur vivant. Cliquez pour l'ajouter ou le retirer."]:format(index, slot)
+		row.trinkets[index] = toggle
+	end
+	-- Le sort : son icône (12 points, bord noir) et son nom ; un clic le change, un sort glissé dessus est posé
+	row.spell = UI.Flat(row, 100, C.H, function() -- largeur : RefreshClicks
 		if not row.binding then return end
 		-- un sort ou une macro tenu sous la souris est posé directement
 		if row.variant then return ChooseVariant(Trigger(row), row.variant, Z:TakeCursor()) end
 		ChooseAction(Trigger(row), Z:TakeCursor())
 	end)
-	row.spell:SetPoint("LEFT", row.key, "RIGHT", 4, 0)
-	row.spell.label:SetJustifyH("CENTER")
+	row.spell:SetPoint("LEFT", row.key, "RIGHT", C.GAP, 0)
+	row.spell.icon = row.spell:CreateTexture(nil, "ARTWORK")
+	row.spell.icon:SetSize(12, 12)
+	row.spell.icon:SetPoint("LEFT", 1, 0)
+	row.spell.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	local edge = UI.Border(row.spell, 1)
+	edge:ClearAllPoints()
+	edge:SetPoint("TOPLEFT", row.spell.icon, "TOPLEFT", -1, 1)
+	edge:SetPoint("BOTTOMRIGHT", row.spell.icon, "BOTTOMRIGHT", 1, -1)
+	row.spell.edge = edge
+	row.spell.label:ClearAllPoints()
+	row.spell.label:SetPoint("LEFT", row.spell.icon, "RIGHT", 6, 0)
+	row.spell.label:SetPoint("RIGHT")
+	row.spell.tip = L["Changer le sort de ce raccourci ; un sort glissé du grimoire sur la ligne est posé."]
 	Droppable(row.spell, function(value)
 		if row.variant then
 			if row.binding and Z.ValidVariant(row.variant[1], value) then Z:SetVariant(Trigger(row), row.variant[1], value) end
@@ -1787,70 +1904,57 @@ function NewRow(i)
 			Z:SetBinding(Trigger(row), value)
 		end
 	end)
-	row.clear = UI.Button(row, "x", 22, 24, function()
-		if not row.binding then return end
-		if row.variant then Z:SetVariant(Trigger(row), row.variant[1], nil) else Z:SetBinding(Trigger(row), nil) end
-		RefreshClicks()
-	end)
-	row.clear:SetPoint("RIGHT")
-	-- « + » : ajouter une variante (sur un ennemi, en JcJ, sur un tank, hors combat)
-	row.add = UI.Button(row, "+", 22, 24, function()
-		if row.binding and not row.variant then AddVariant(row) end
-	end)
-	row.add:SetPoint("RIGHT", row.clear, "LEFT", -2, 0)
-	row.add.label:SetJustifyH("CENTER")
-	row.add.tip = L["Ajouter une variante : un autre sort sur un ennemi, en champ de bataille ou hors combat."]
-	-- Bijou 1 (emplacement 13) et bijou 2 (emplacement 14), utilisés juste avant le sort : deux carrés à la hauteur
-	-- de la ligne, posés de droite à gauche devant « x » ; bordure d'or quand le bijou est choisi
-	row.trinkets = {}
-	local anchor = row.add
-	for index = #Z.TRINKET_SLOTS, 1, -1 do
-		local slot = Z.TRINKET_SLOTS[index]
-		local toggle = UI.Button(row, "", 24, 24, function()
-			if row.binding then Z:ToggleTrinket(Trigger(row), index) RefreshClicks() end
-		end)
-		toggle:SetPoint("RIGHT", anchor, "LEFT", index == #Z.TRINKET_SLOTS and -4 or -2, 0)
-		toggle.icon = toggle:CreateTexture(nil, "ARTWORK")
-		toggle.icon:SetPoint("TOPLEFT", 2, -2)
-		toggle.icon:SetPoint("BOTTOMRIGHT", -2, 2)
-		toggle.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		toggle.chosen = UI.Paint(UI.Border(toggle, 2), "gold")
-		toggle.chosen:Hide()
-		toggle.tip = L["Bijou %d (emplacement %d) : utilisé juste avant le sort, sur un joueur vivant. Cliquez pour l'ajouter ou le retirer."]:format(index, slot)
-		row.trinkets[index] = toggle
-		anchor = toggle
+	local function Hook(child)
+		child:HookScript("OnEnter", Hover)
+		child:HookScript("OnLeave", Hover)
 	end
-	row.clear.label:SetJustifyH("CENTER")
-	row.clear.tip = L["Retirer ce raccourci"]
+	for _, child in ipairs({ row.key, row.spell, row.add, row.clear }) do Hook(child) end
+	for _, toggle in ipairs(row.trinkets) do Hook(toggle) end
+	Explain(row, L["Mes raccourcis"], C.HELP)
 	return row
 end
 
--- Spécialisation dont on voit les clics, et copie depuis l'autre
+-- Spécialisation dont on voit les raccourcis (« Restauration : raccourcis de cette spécialisation »), et copie
+-- depuis l'autre ; sans « Raccourcis par spécialisation », les mêmes partout
 local function SpecLine(page, width)
 	specLine = CreateFrame("Frame", nil, page)
-	specLine:SetSize(width, 22)
+	specLine:SetSize(width, 24)
 	specLine.label = UI.Label(specLine, 12, nil, "accent")
 	specLine.label:SetPoint("LEFT")
-	specLine.copy = UI.Button(specLine, L["Copier l'autre spécialisation"], 220, 22, function()
+	specLine.label:SetJustifyH("LEFT")
+	specLine.label:SetWordWrap(false)
+	specLine.copy = UI.FitButton(UI.Button(specLine, L["Copier l'autre spécialisation"], 140, 22, function()
 		Z:CopyOtherSpec()
 		RefreshClicks()
-	end)
+	end))
 	specLine.copy:SetPoint("RIGHT")
 	specLine.copy.label:SetJustifyH("CENTER")
+	specLine.label:SetPoint("RIGHT", specLine.copy, "LEFT", -8, 0)
 	specLine.copy.tip = L["Remplace les raccourcis de cette spécialisation par ceux de l'autre."]
 	specLine.Update = function() RefreshClicks() end
 	specLine:SetScript("OnShow", specLine.Update)
+	Explain(specLine, L["Spécialisation"], nil) -- (son aide suit le réglage, RefreshClicks)
 	return specLine
 end
 
--- Mes clics : « Ajouter », le nouveau sort sans clic, puis une ligne par raccourci
+-- Mes raccourcis : « Ajouter », le nouveau sort sans raccourci, puis une ligne par raccourci
 local function ClickList(page, width)
+	local C = CLICK_ROW
 	clickList = CreateFrame("Frame", nil, page)
 	clickList:SetSize(width, 64)
 	clickList.width = width
 
+	-- Clique ou le jeu gère les clics : une phrase au-dessus de la liste pâlie
+	clickList.ext = UI.Label(clickList, 11, nil, "dim")
+	clickList.ext:SetPoint("TOPLEFT", 0, -2)
+	clickList.ext:SetWidth(width)
+	clickList.ext:SetJustifyH("LEFT")
+	clickList.ext:SetWordWrap(false)
+	clickList.ext:SetText(L["Coupés : Clique ou le jeu gère les clics (« Lancement du sort », plus bas)."])
+	clickList.ext:Hide()
+
 	-- Ajouter : on clique sur le bouton, puis on fait la combinaison voulue (clic, touche ou molette)
-	local add = UI.Button(clickList, "", width, 28, function(self)
+	local add = UI.Button(clickList, "", width, C.ADD_H, function(self)
 		if self.capturing or GetTime() < (self.ignoreUntil or 0) then return end
 		local preset = self.preset
 		self.preset = nil
@@ -1861,44 +1965,51 @@ local function ClickList(page, width)
 	add.label:SetJustifyH("CENTER")
 	add.tip = L["Cliquez, puis faites la combinaison voulue sur ce bouton : un clic (avec Alt, Ctrl, Maj...), une touche du clavier, un bouton de souris supplémentaire ou la molette. Échap : annuler."]
 	add:SetPoint("TOPLEFT")
-	Register(page, L["Ajouter un clic ou une touche"], add)
+	Register(page, L["Ajouter un clic ou une touche"], add, L[C.HELP])
 	Register(page, L["Touches au survol"], add)
 	clickList.add = add
 
-	-- Nouveau sort appris, sans aucun raccourci (option « newSpellAlert »)
+	-- Nouveau sort appris, sans aucun raccourci (option « newSpellAlert ») : bandeau cadré d'or, l'icône, le nom,
+	-- « Attribuer » (24 de haut) et « × » pour ne plus le proposer
 	local banner = CreateFrame("Frame", nil, clickList)
-	banner:SetSize(width, 26)
-	banner:SetPoint("TOPLEFT", 0, -34)
+	banner:SetSize(width, C.BANNER_H)
+	UI.Paint(UI.Border(banner, 1), "gold")
 	banner.icon = banner:CreateTexture(nil, "ARTWORK")
-	banner.icon:SetSize(22, 22)
-	banner.icon:SetPoint("LEFT", 2, 0)
+	banner.icon:SetSize(12, 12)
+	banner.icon:SetPoint("LEFT", 9, 0)
 	banner.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-	banner.text = UI.Text(banner, 11)
-	banner.text:SetPoint("LEFT", banner.icon, "RIGHT", 6, 0)
-	banner.text:SetPoint("RIGHT", -104, 0)
+	local edge = UI.Border(banner, 1)
+	edge:ClearAllPoints()
+	edge:SetPoint("TOPLEFT", banner.icon, "TOPLEFT", -1, 1)
+	edge:SetPoint("BOTTOMRIGHT", banner.icon, "BOTTOMRIGHT", 1, -1)
+	banner.text = UI.Label(banner, 11.5, nil, "dim")
+	banner.text:SetPoint("LEFT", banner.icon, "RIGHT", 8, 0)
+	banner.text:SetPoint("RIGHT", -120, 0)
 	banner.text:SetJustifyH("LEFT")
 	banner.text:SetWordWrap(false)
-	UI.Paint(banner.text, "accent")
-	banner.dismiss = UI.Button(banner, "x", 22, 22, function()
+	banner.dismiss = UI.Flat(banner, C.X_W, 24, function()
 		if banner.spell then Z:DismissNewSpell(banner.spell.name) end
 	end)
-	banner.dismiss:SetPoint("RIGHT")
+	banner.dismiss:SetPoint("RIGHT", -4, 0)
 	banner.dismiss.label:SetJustifyH("CENTER")
+	banner.dismiss.label:SetText("×")
+	UI.Paint(banner.dismiss.label, "dim", 0.8)
 	banner.dismiss.tip = L["Ne plus proposer ce sort."]
-	banner.assign = UI.Button(banner, L["Attribuer"], 74, 22, function()
+	banner.assign = UI.FitButton(UI.Button(banner, L["Attribuer"], 74, 24, function()
 		if not banner.spell then return end
 		add.preset = banner.spell.name
 		add:GetScript("OnClick")(add, "LeftButton")
-	end)
-	banner.assign:SetPoint("RIGHT", banner.dismiss, "LEFT", -4, 0)
+	end))
+	banner.assign:SetPoint("RIGHT", banner.dismiss, "LEFT", -2, 0)
 	banner.assign.label:SetJustifyH("CENTER")
 	banner.assign.tip = L["Puis, sur le bouton « Ajouter », faites le clic ou la touche qui lancera ce sort."]
 	banner:Hide()
 	clickList.banner = banner
+	Explain(banner, L["Nouveau sort sans raccourci"], "Quand vous apprenez un sort utilisable sur un allié qui n'a ni clic ni touche : un message, et ce bandeau avec « Attribuer ».")
 
 	-- La liste : toutes les lignes, la page défile
 	clickList.list = CreateFrame("Frame", nil, clickList)
-	clickList.list:SetSize(width, ROW_H)
+	clickList.list:SetSize(width, C.H)
 	clickList.list:SetPoint("TOPLEFT", 0, -36)
 	local empty = UI.Label(clickList.list, 11, nil, "dim")
 	empty:SetPoint("TOPLEFT", 4, -6)
@@ -2510,7 +2621,6 @@ local function IsChanged(key)
 end
 
 -- Accueil : ses parties dans une table (le fichier est à la limite des 200 variables locales de Lua)
-local HOME = {}
 
 -- Au moins un réglage changé, dans tous les chapitres (la partie « Vos réglages changés » de l'Accueil existe)
 function HOME.AnyChanged()
@@ -3110,6 +3220,26 @@ function HOME.BindIcon(value)
 	return C_Spell.GetSpellTexture(Z.SpellOf(value))
 end
 
+-- Ce que fait un raccourci : son bouton de souris (1 à 9...), s'il est fait sans modificateur, s'il est la molette
+function HOME.ReadBind(binding)
+	if binding.kind == "click" then
+		local modifier, n = Z.ParseClickKey(binding.key)
+		return tonumber(n), modifier == "", false
+	end
+	local bare, before = binding.key, nil
+	repeat -- (modificateurs dans n'importe quel ordre : « SHIFT-CTRL-F »)
+		before = bare
+		for _, prefix in ipairs(HOME.MODIFIER_PREFIX) do bare = bare:gsub("^" .. prefix, "") end
+	until bare == before
+	return tonumber(bare:match("^BUTTON(%d+)$")), bare == binding.key, bare:find("^MOUSEWHEEL") ~= nil
+end
+
+-- Vrai pour un raccourci de la souris (un clic, un bouton de côté, la molette), faux pour une touche du clavier
+function HOME.IsMouse(binding)
+	local button, _, wheel = HOME.ReadBind(binding)
+	return button ~= nil or wheel
+end
+
 -- Range les raccourcis : ceux de la souris (côté gauche : clic gauche et boutons de côté ; côté droit : clic droit,
 -- milieu, molette) et ceux du clavier. Renvoie aussi, pour la souris, la valeur de chaque bouton utilisé sans
 -- modificateur (teinte), les boutons de côté qui servent et si la molette sert.
@@ -3117,20 +3247,7 @@ function HOME.SplitBinds(bindings)
 	local split = { left = {}, right = {}, keys = {}, plain = {}, sides = {}, wheel = false }
 	local sideSeen = {}
 	for _, binding in ipairs(bindings) do
-		local button, plain, wheel
-		if binding.kind == "click" then
-			local modifier, n = Z.ParseClickKey(binding.key)
-			button, plain = tonumber(n), modifier == ""
-		else
-			local bare, before = binding.key, nil
-			repeat -- (modificateurs dans n'importe quel ordre : « SHIFT-CTRL-F »)
-				before = bare
-				for _, prefix in ipairs(HOME.MODIFIER_PREFIX) do bare = bare:gsub("^" .. prefix, "") end
-			until bare == before
-			button = tonumber(bare:match("^BUTTON(%d+)$"))
-			wheel = bare:find("^MOUSEWHEEL") ~= nil
-			plain = bare == binding.key
-		end
+		local button, plain, wheel = HOME.ReadBind(binding)
 		if wheel or button == 3 then split.wheel = true end
 		if button and button >= 4 and not sideSeen[button] then
 			sideSeen[button] = true
@@ -3371,7 +3488,9 @@ function HOME.DrawMouse(m, split)
 	return width
 end
 
-function HOME.Binds(page, width)
+-- Le dessin des raccourcis : « Vos raccourcis » de l'Accueil, ou « Mes raccourcis » (list : sans le lien
+-- « Changer mes raccourcis », titre de la partie fixe)
+function HOME.Binds(page, width, list)
 	local B = HOME.BINDS
 	local box = CreateFrame("Frame", nil, page)
 	box:SetSize(width, 120)
@@ -3390,8 +3509,10 @@ function HOME.Binds(page, width)
 	box.note:SetPoint("TOPRIGHT", -B.PAD_X, -B.PAD_TOP)
 	box.note:SetJustifyH("CENTER")
 	box.note:SetSpacing(2)
-	box.change = UI.Link(box, L["Changer mes raccourcis"] .. " ›", "accent", function() Z:ToggleOptions("Sorts et raccourcis") end, 11)
-	box.change.tip = L["Changer vos clics et vos touches, dans Sorts et raccourcis."]
+	if not list then
+		box.change = UI.Link(box, L["Changer mes raccourcis"] .. " ›", "accent", function() Z:ToggleOptions("Sorts et raccourcis") end, 11)
+		box.change.tip = L["Changer vos clics et vos touches, dans Sorts et raccourcis."]
+	end
 
 	-- Une colonne d'étiquettes de la souris ; renvoie sa largeur et sa hauteur
 	local function Column(col, pool, list, right)
@@ -3414,7 +3535,9 @@ function HOME.Binds(page, width)
 	end
 
 	function box:Update()
-		local external = Z.db.externalClicks
+		-- (dans la liste, Clique ou le jeu : le dessin reste tracé, pâli avec la liste, sous sa phrase ; maquette)
+		local external = Z.db.externalClicks and not list
+		if list then box:SetAlpha(Z.db.externalClicks and 0.4 or 1) end
 		local bindings = external and {} or Z:Bindings()
 		local split = HOME.SplitBinds(bindings)
 		local hasMouse = #split.left + #split.right > 0
@@ -3497,6 +3620,7 @@ function HOME.Binds(page, width)
 			panelH = math.floor(B.PAD_TOP + totalH * k + B.PAD_BOTTOM + 0.5)
 		end
 		box.frame:SetHeight(panelH)
+		if list then return Fit(box, panelH + 6) end
 		box.change:ClearAllPoints()
 		box.change:SetPoint("TOPRIGHT", box.frame, "BOTTOMRIGHT", 0, -2)
 		-- le titre suit la spécialisation (changement de talents)
@@ -3504,11 +3628,12 @@ function HOME.Binds(page, width)
 		if title then title.label:SetText(L["Vos raccourcis"] .. HOME.BindsTitle()) end
 		Fit(box, panelH + 2 + 20)
 	end
-	box:SetScript("OnShow", box.Update)
+	if not list then box:SetScript("OnShow", box.Update) end -- (la liste : redessiné par RefreshClicks)
 	box:Update()
-	homeBinds = box
-	Explain(box.frame, L["Vos raccourcis"], HOME.BINDS_HELP)
-	Register(page, L["Vos raccourcis"], box, L[HOME.BINDS_HELP])
+	local name = list and "Mes raccourcis" or "Vos raccourcis"
+	if list then HOME.listBinds = box else homeBinds = box end
+	Explain(box.frame, L[name], HOME.BINDS_HELP)
+	Register(page, L[name], box, L[HOME.BINDS_HELP])
 	return box
 end
 
@@ -4008,10 +4133,11 @@ local function Chapters()
 		} },
 		{ name = "Sorts et raccourcis", family = "Soigner", rune = 1, old = { "Clics" }, intro = "Un clic sur une case, un sort lancé.", sections = {
 			{ "Mes raccourcis", tab = "Mes raccourcis", {
-				{ "note", "Un clic ou une touche par ligne, autant que vous voulez, avec Alt, Ctrl, Maj ou leurs combinaisons. Le sort part sur la case survolée.", 30 },
+				-- (maquette : la spécialisation, le dessin, « Ajouter », le bandeau du nouveau sort, les lignes ; les deux
+				-- notes d'avant passent dans « À quoi ça sert » de la liste, CLICK_HELP)
 				{ "custom", SpecLine },
+				{ "custom", function(page, width) return HOME.Binds(page, width, true) end },
 				{ "custom", ClickList },
-				{ "note", "Au départ, Alt + clic gauche cible le joueur et Alt + clic droit ouvre son menu. « Cibler » et « Menu du joueur » se posent sur toute ligne : en haut de la fenêtre des sorts. Glissez un sort du grimoire sur une ligne pour le poser. Le « + » d'une ligne ajoute une variante : sur un ennemi, en JcJ, sur un tank, hors combat.", 58 },
 				{ "button", "Mes macros...", function() Z:OpenMacros() end, "Votre bibliothèque de macros : écrire, vérifier, importer de /macro, puis glisser sur un clic ou dans une barre de sorts." },
 			} },
 			{ "Lancement du sort", tab = "Lancement et rangs", {

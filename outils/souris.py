@@ -86,7 +86,34 @@ def cote(epaisseur):
     return grand
 
 
+def glyphe(clavier):
+    # Petit signe devant chaque ligne de « Mes raccourcis » : 18 x 14 points, dessiné au double dans une image de
+    # 64 x 32 pixels (le signe en haut à gauche, 36 x 28 pixels ; en jeu, coordonnées 0 à 36/64 et 0 à 28/32)
+    k = 2 * LOUPE
+    image = Image.new('L', (64 * LOUPE, 32 * LOUPE), 0)
+    dessin = ImageDraw.Draw(image)
+
+    def b(x0, y0, x1, y1):
+        return (round(x0 * k), round(y0 * k), round(x1 * k) - 1, round(y1 * k) - 1)
+
+    def cadre(x0, y0, x1, y1, rayon):
+        dessin.rounded_rectangle(b(x0 - 0.5, y0 - 0.5, x1 + 0.5, y1 + 0.5), radius=round((rayon + 0.5) * k), fill=255)
+        dessin.rounded_rectangle(b(x0 + 0.5, y0 + 0.5, x1 - 0.5, y1 - 0.5), radius=round(max(0, rayon - 0.5) * k), fill=0)
+
+    if clavier:
+        cadre(1.5, 1.5, 16.5, 12.5, 2)
+        for x in (4, 8, 12):
+            dessin.rectangle(b(x, 4.5, x + 2, 5.5), fill=255)
+        dessin.rectangle(b(5, 8.5, 13, 9.5), fill=255)
+    else:
+        cadre(5, 0.5, 13, 13.5, 4)
+        dessin.rectangle(b(8.5, 1, 9.5, 5), fill=255)
+    return image
+
+
 def main():
+    enregistrer(glyphe(False), 'SignSouris', (64, 32))
+    enregistrer(glyphe(True), 'SignClavier', (64, 32))
     corps = toile()
     arrondi(corps, 3, 3, 51, 81, 22)
     enregistrer(corps, 'SourisCorps')

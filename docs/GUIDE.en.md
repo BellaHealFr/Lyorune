@@ -127,7 +127,7 @@ Click anywhere on a frame, name, health, mana and icons included: the spell is c
 
 **Targeting a player**: Alt + left click on their cell; Alt + right click opens their menu. Both clicks are set at first (and added on update if they were free, in Lyorune and in the game's click casting) and change like any other: "Target" and "Player menu" are at the top of the spell window, for any click or hover key. To target yourself or a group member without the mouse, the game already has its own key bindings: Esc, Options, Keybindings, Targeting section ("Target Self", then each party member).
 
-To choose your spells: `/lyorune`, **Spells and bindings** chapter. All your shortcuts are on a single list, one per line: the click or key on the left, the spell in the middle, "x" on the right to remove it.
+To choose your spells: `/lyorune`, **Spells and bindings** chapter. At the top, your specialization's name, then your bindings drawn, as on the Home page: the mouse and its buttons in use, the keyboard keys, each with its spell's icon. Below, all your shortcuts are on a single list, one per line: a small mouse or a small keyboard, the click or key, the spell's icon and name, then on the right "+" for a variant and "×" to remove it. When you hover a line, "What it does" recalls everything it can do.
 
 **Adding a shortcut:**
 
@@ -147,7 +147,7 @@ To choose your spells: `/lyorune`, **Spells and bindings** chapter. All your sho
 - **On a tank**: for example Greater Heal at the highest rank on the tank, and a cheaper rank on the others, with the same click. Always right in the "Tanks" frame and in the per-role frames ("By role" layout in a raid), even if the group changes mid-fight. Elsewhere, Lyorune sets it out of combat from each player's role; if a role changes in combat, the frame follows at the end of the fight. For a rank that is always right, show the "Tanks" frame. On a tank, this variant also comes before "Out of combat"; in PvP, "In PvP" comes before it.
 - **Out of combat**: a spell only, for example a buff out of combat and your heal in combat. The game chooses at the moment of the click.
 
-A variant has its own "x" to remove it alone; removing the binding also removes its variants, and changing its combination takes them along. They go into sharing codes and into the frames' "My clicks" tooltip.
+A variant has its own "×" to remove it alone; removing the binding also removes its variants, and changing its combination takes them along. They go into sharing codes and into the frames' "My clicks" tooltip.
 
 **No healing on an enemy** (Casting the spell part, ticked at first): on a frame showing an enemy, a binding without an "On an enemy" variant does nothing, instead of sending your heal to them (otherwise the game may cast it on you). Target, Player menu and Stop casting work everywhere.
 
@@ -157,8 +157,8 @@ There is no limit: add as many lines as you like. All lines stay visible; when t
 
 - **Changing the spell**: click the spell of the line, or drag a spell from your spellbook onto it.
 - **Changing the shortcut**: click the click or key of the line, then do the new combination. If it was already taken, the two spells are swapped: nothing is lost.
-- **Using a trinket with the spell**: first turn on "Trinkets with spells" (Ranks and trinkets part). Each line then has two small squares at its end, your top (1) and bottom (2) trinkets; the tooltip says which one. Click one to light it up (golden border, your trinket's icon): the trinket is used right before the spell, only if the player is alive. Click again to turn it off. If the trinket is not ready, the spell is still cast.
-- **See which clicks you use**: turn on "Count my clicks" (Tracking my shortcuts part). A number appears next to each line: how many times you used it, for this character and this specialization (the tooltip says since when). A line never used is greyed out: a click you may want to free. Every click counts, even if the spell fails (out of range, on cooldown). Changing the spell of a line resets its count; swapping two bindings keeps each spell's count. "Reset my counts" starts again from zero for the specialization shown.
+- **Using a trinket with the spell**: first turn on "Trinkets with spells" (Ranks and trinkets part). Each line then has two small squares towards the right, your top (1) and bottom (2) trinkets; the tooltip says which one. Click one to light it up (golden border, your trinket's icon): the trinket is used right before the spell, only if the player is alive. Click again to turn it off. If the trinket is not ready, the spell is still cast.
+- **See which clicks you use**: turn on "Count my clicks" (Tracking my shortcuts part). A number appears on the right of each line ("412 times"): how many times you used it, for this character and this specialization (the tooltip says since when). A line never used is pale: a click you may want to free. Every click counts, even if the spell fails (out of range, on cooldown). Changing the spell of a line resets its count; swapping two bindings keeps each spell's count. "Reset my counts" starts again from zero for the specialization shown.
 - **Stop casting**: in the spell choice window, this button turns a click into a "stop" that interrupts the spell being cast (a long heal that is no longer needed, for example).
 - A left or right click without a spell, alone or with Shift, Ctrl, Alt, keeps its usual role: target the player, open their menu.
 
@@ -172,10 +172,10 @@ Example for a priest: left click for Flash Heal, right click for Renew, Shift + 
 
 ### A new spell without a click
 
-You just learned a spell usable on an ally, and none of your clicks or keys casts it? Lyorune tells you once in the chat, and the spell shows up at the top of the **Spells and bindings** chapter:
+You just learned a spell usable on an ally, and none of your clicks or keys casts it? Lyorune tells you once in the chat, and the spell shows up in a gold-framed banner, under "Add", in the **Spells and bindings** chapter:
 
 - "Assign": then do, on the "Add" button, the click or key you want, and the spell is put on it straight away;
-- "x": Lyorune stops suggesting it.
+- "×": Lyorune stops suggesting it.
 
 Your resurrection and your group buffs are never reported. To see nothing at all, turn off "Report a spell without a shortcut" (Tracking my shortcuts part).
 
@@ -185,7 +185,7 @@ Your clicks are saved per class: each character keeps its own.
 
 Your character has two specializations (two talent groups)? Each one has its own clicks and its own keys. When you switch talents, Lyorune moves to the right clicks by itself, macros included.
 
-- Just above the list of the **Spells and bindings** chapter, Lyorune shows which specialization's clicks you are looking at.
+- At the top of the **Spells and bindings** chapter, Lyorune shows which specialization's clicks you are looking at ("Restoration: bindings of this specialization"); without "Shortcuts per specialization", it writes "Bindings of all my specializations".
 - The first time, your second specialization takes over the clicks of the first. Then change whatever you like.
 - "Copy the other specialization", on the same line, takes over all the clicks and keys of the other one.
 - Want the same shortcuts everywhere? Turn off "Shortcuts per specialization" (Casting the spell part).
