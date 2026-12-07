@@ -60,7 +60,7 @@ Z.alsoOnCell = {
 	{ { "manaBars", "OFF" }, "Barre de mana" },
 	{ "showAbsorb", "Bouclier" },
 	{ "showIncoming", "Soins en route" },
-	{ "lowHealth", "Liseré de vie basse" },
+	{ "lowHealth", "Barre rouge de vie basse" },
 	{ { "threatShow", "OFF" }, "Menace" },
 	{ "showDispel", "Cadre de dissipation" },
 }

@@ -119,8 +119,8 @@ Z.translations.enUS = {
 
 	-- Indicateurs
 	["Soins en route"] = "Incoming heals", ["Bouclier d'absorption"] = "Absorb shield",
-	["Liseré rouge quand la vie est basse"] = "Red edge at low health",
-	["En combat, sous le seuil, un liseré rouge fixe entoure la case, sans clignoter. Hors combat, rien : la vie remonte toute seule. Le jeu le calcule lui-même, et Lyorune le revoit deux fois par seconde : il ne reste jamais affiché à tort. Le mode test le montre même hors combat, pour le voir."] = "In combat, below the threshold, a steady red edge surrounds the cell, without flashing. Out of combat, nothing: health comes back on its own. The game computes it itself, and Lyorune checks it twice a second: it never stays shown by mistake. Test mode shows it even out of combat, so you can see it.",
+	["Barre rouge quand la vie est basse"] = "Red bar at low health",
+	["En combat, sous le seuil, la vie restante passe au rouge, sans clignoter. La bordure rouge reste celle de la menace : on ne les confond pas. Hors combat, rien : la vie remonte toute seule. Le jeu le calcule lui-même, et Lyorune le revoit deux fois par seconde : il ne reste jamais affiché à tort. Le mode test le montre même hors combat, pour le voir."] = "In combat, below the threshold, the remaining health turns red, without flashing. The red border stays the threat's: you never mix them up. Out of combat, nothing: health comes back on its own. The game computes it itself, and Lyorune checks it twice a second: it never stays shown by mistake. Test mode shows it even out of combat, so you can see it.",
 	["Estomper les joueurs en bonne santé"] = "Fade healthy players",
 	["Au-dessus du seuil, la vie, la mana et le nom d'un joueur s'estompent : ceux qui ont besoin de soins ressortent. Ses icônes, la dissipation et la menace restent nettes. La case survolée reste nette. Le jeu le calcule lui-même : ça marche en combat."] = "Above the threshold, a player's health, mana and name fade: those who need healing stand out. Their icons, dispels and threat stay sharp. The cell under the mouse stays sharp. The game computes it itself: it works in combat.",
 	["Ceux qui ont besoin de soins ressortent."] = "Those who need healing stand out.",
@@ -620,7 +620,7 @@ Z.translations.enUS = {
 	["Au plus grand : %d %%. Les affaiblissements prennent l'autre moitié : décochez-les."] = "As large as it gets: %d %%. Debuffs take the other half: uncheck them.",
 	["Chaque élément masqué de la liste revient sur vos cases, à sa place et à sa taille d'avant."] = "Every hidden element of the list comes back on your cells, at its former place and size.",
 	["Aussi sur la case"] = "Also on the cell", ["Même réglage que dans les options."] = "Same setting as in the options.",
-	["Bouclier"] = "Shield", ["Liseré de vie basse"] = "Low health edge",
+	["Bouclier"] = "Shield", ["Barre rouge de vie basse"] = "Low health red bar",
 	["Cadre de dissipation"] = "Dispel frame",
 	["Icône au centre de la case"] = "Icon in the middle of the cell",
 	["Appel, résurrection, hors de vue, invocation, joueur très loin."] = "Ready check, resurrection, out of sight, summon, player very far away.",
@@ -1595,7 +1595,7 @@ Z.translations.enUS = {
 	["Bouclier en bande sous la vie"] = "Shield as a strip under the health",
 	["Absorption de soins : la part « mangée » avant vos soins"] = "Heal absorb: the part \"eaten\" before your heals",
 	["Absorption de soins cachée"] = "Heal absorb hidden",
-	["liseré rouge"] = "red edge", ["estompé"] = "faded",
+	["barre rouge"] = "red bar", ["estompé"] = "faded",
 	["À portée"] = "In range", ["Hors de portée"] = "Out of range",
 	["Très loin : empreintes"] = "Very far: footprints", ["Très loin"] = "Very far",
 	["Soin refusé, hors de vue"] = "Heal refused, out of sight", ["Hors de vue (rien)"] = "Out of sight (nothing)",

@@ -48,8 +48,9 @@ local smoothing      -- SMOOTH ou nil selon l'option
 -- Au-dessus de mon soin : la teinte du gaspillage (ambre puis cuivre), et tout en haut le voile de l'incantation.
 -- Le prochain coup de mes soins sur la durée, plus franc, se pose sur le début de leur segment.
 -- La part perdue se pose sur la fin de la vie (jamais sur un segment), sous le bouclier en bande et l'absorption.
-local LAYER = { health = 0, incoming = 1, others = 1, hot = 1, hotNext = 2, pending = 1, overheal = 2, overhealMore = 3, absorb = 4,
-	stripes = 5, healAbsorb = 6, castFill = 7, landing = 7, lost = 1, lostStripes = 2, lostMore = 3 }
+-- La vie basse (vie restante en rouge) se pose sur la vie, juste dessous la part perdue : celle-ci reste lisible.
+local LAYER = { health = -1, incoming = 1, others = 1, hot = 1, hotNext = 2, pending = 1, overheal = 2, overhealMore = 3, absorb = 4,
+	stripes = 5, healAbsorb = 6, castFill = 7, landing = 7, lost = 1, lostStripes = 2, lostMore = 3, low = 0 }
 -- Alerte de gaspillage : ambre, puis cuivre au-delà de 25 % de la vie. Jamais de rouge (il veut dire « en danger »).
 local OVERHEAL_COLOR, OVERHEAL_MORE_COLOR = { 1.00, 0.76, 0.22, 0.70 }, { 0.86, 0.45, 0.20, 0.75 }
 local OTHERS_ALPHA = 0.5 -- soins en route des autres : la teinte du mien, plus pâle
@@ -509,18 +510,19 @@ local function UpdateState(b)
 	end
 end
 
--- Vie basse (C32) : liseré rouge fixe sous le seuil, en combat seulement, jamais de battement. Son opacité vient
--- d'une courbe du jeu (rien n'est comparé). Recalculé à chaque changement de vie, au passage de la portée (2 fois
--- par seconde) et en entrant ou en sortant de combat : il ne reste jamais bloqué.
+-- Vie basse (C32, puis retour en jeu du 07/12) : la vie restante passe au rouge sous le seuil, en combat seulement,
+-- jamais de battement. Plus de liseré : la bordure rouge est celle de la menace, et on ne les confond plus. Son
+-- opacité vient d'une courbe du jeu (rien n'est comparé). Recalculée à chaque changement de vie, au passage de la
+-- portée (2 fois par seconde) et en entrant ou en sortant de combat : elle ne reste jamais bloquée.
 local fighting = InCombatLockdown() and true or false
 -- Jamais sur un familier : sa vie basse n'aide pas le soigneur, et mort en combat (état parfois secret), il
--- restait cerclé de rouge.
+-- restait en rouge.
 -- known : max est la vie max déjà lue par UpdateHealth ; sinon elle est lue ici
 local function UpdateLow(b, max, known)
 	if not db.lowHealth then return end
 	if b.status or b.isPet or not fighting then return b.low.fill:SetAlpha(0) end
 	if not known then max = UnitHealthMax(b.unit) end
-	-- vie maximale lisible à 0 (joueur que le jeu ne connaît pas encore, en chargement) : jamais de liseré
+	-- vie maximale lisible à 0 (joueur que le jeu ne connaît pas encore, en chargement) : jamais de rouge
 	if not issecret(max) and (tonumber(max) or 0) <= 0 then
 		b.low.fill:SetAlpha(0)
 	else
@@ -1223,7 +1225,7 @@ end
 ----------------------------------------------------------------------------------------------------
 local HEAL_ABSORB_COLOR = { 0.45, 0.02, 0.10, 0.75 } -- rouge sombre, si le thème n'en donne pas
 local ASSIGN_COLOR = { 1.00, 0.80, 0.30 } -- repère « pour moi » : or, lisible sur toutes les couleurs de classe
-local LOW_EDGE = 3 -- liseré de vie basse (C32), plus épais que le cadre de dissipation (2) : on ne les confond pas
+local LOW_COLOR = { 0.92, 0.10, 0.10 } -- vie basse : la vie restante en rouge vif (le rouge sombre est l'absorption de soins)
 Z.ASSIGN_COLOR = ASSIGN_COLOR
 
 -- Voiles posés sur toute la case : à l'intérieur des angles quand ils sont arrondis
@@ -1461,13 +1463,12 @@ local function Style(b, rows)
 	b.border:SetColor(theme.border[1], theme.border[2], theme.border[3], 1)
 	for _, border in ipairs({ b.border, b.threat, b.dispel, b.selected, b.glow and b.glow.border }) do border:SetRounded(rounded) end
 	for _, veil in ipairs({ b.hover, b.dispel.fill }) do Cover(veil, rounded and inset or 0) end
-	b.low.fill:SetRounded(rounded)
 	-- Couleurs vives : un relief plus léger, pour ne pas ternir la couleur de la classe
 	local shade = db.classIntensity == "VIVID" and 0.5 or 1
 	b.shade:SetGradient("VERTICAL", CreateColor(0, 0, 0, theme.shade[1] * shade), CreateColor(1, 1, 1, theme.shade[2]))
 	b.dim:SetAlpha(1 - db.brightness / 100)
 	local lowShown = db.lowHealth and not b.isPet
-	b.low:SetShown(lowShown)
+	b.low.fill:SetShown(lowShown)
 	if not lowShown then b.low.fill:SetAlpha(0) end
 	b.assign:SetColorTexture(ASSIGN_COLOR[1], ASSIGN_COLOR[2], ASSIGN_COLOR[3], 0.95)
 	b.assign:SetWidth(math.max(2, math.floor(height / 14)))
@@ -1755,15 +1756,14 @@ function Z.BuildVisuals(b)
 	b.hover:SetAllPoints()
 	b.hover:Hide()
 
-	-- Vie basse : liseré rouge fixe à l'intérieur de la case (opacité calculée par le jeu à partir de la vie),
-	-- en combat seulement (UpdateLow)
-	local low = CreateFrame("Frame", nil, over)
-	low:SetAllPoints()
-	low:SetFrameLevel(over:GetFrameLevel()) -- sous le cadre de dissipation et les repères des buffs : il ne les cache pas
-	low.fill = UI.Border(low, LOW_EDGE)
-	low.fill:SetColor(1, 0.08, 0.08, 1)
+	-- Vie basse : la vie restante en rouge, posée sur le remplissage de la barre de vie (le jeu la tient à la taille
+	-- de la vie : aucun calcul sur une valeur secrète), opacité calculée par le jeu, en combat seulement (UpdateLow)
+	local low = { fill = b.hp:CreateTexture(nil, "ARTWORK", nil, LAYER.low) }
+	low.fill:SetColorTexture(LOW_COLOR[1], LOW_COLOR[2], LOW_COLOR[3], 1)
+	low.fill:SetAllPoints(b.hp:GetStatusBarTexture())
+	Unsnap(low.fill)
 	low.fill:SetAlpha(0)
-	low:Hide()
+	low.fill:Hide()
 	b.low = low
 
 	-- Premier plan : nom, vie et signes restent lisibles au-dessus des icônes d'auras
@@ -2796,12 +2796,12 @@ function Z:FrameState()
 			lines[#lines + 1] = ("  case %d : %s | unit=%s habillee=%s"):format(index, Describe(b),
 				tostring(b:GetAttribute("unit")), tostring(b.hp ~= nil))
 			if b.hp then lines[#lines + 1] = "    barre de vie : " .. Describe(b.hp) end
-			-- liseré de vie basse (C12, C32) : dit si la vie était inconnue (maximum 0) ou vraiment basse
+			-- vie basse (C12, C32) : dit si la vie était inconnue (maximum 0) ou vraiment basse
 			if b.low then
 				local unit = b:GetAttribute("unit")
 				local max = unit and UnitHealthMax(unit)
 				local veil = b.low.fill:GetAlpha()
-				lines[#lines + 1] = ("    vie basse : vie max=%s liseré=%s combat=%s"):format(
+				lines[#lines + 1] = ("    vie basse : vie max=%s barre rouge=%s combat=%s"):format(
 					issecret(max) and "secret" or tostring(max), issecret(veil) and "secret" or tostring(veil),
 					tostring(fighting))
 			end
@@ -2979,7 +2979,7 @@ function Z:CreateFrames()
 	-- qui relève qui : une résurrection annoncée ou finie (Comm.lua), nom sur la case et icône au centre
 	Z.RefreshResBy = ForVisible(function(b) UpdateState(b) UpdateCenter(b) end)
 	-- Entrée et sortie de combat, un seul passage sur les cases : les buffs manquants (lus hors combat seulement), le
-	-- liseré de vie basse (en combat seulement, C32) et, à la sortie, la ressource de chacun relue (une forme a pu
+	-- vie basse en rouge (en combat seulement, C32) et, à la sortie, la ressource de chacun relue (une forme a pu
 	-- changer pendant une réponse secrète)
 	local enterCombat = ForVisible(function(b) Z.QueueAuras(b) UpdateLow(b) end)
 	local leaveCombat = ForVisible(function(b) Z.QueueAuras(b) UpdateLow(b) UpdateRole(b) end)

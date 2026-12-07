@@ -70,7 +70,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Vos soins sur la durée sur la barre : ce qu'ils vont encore rendre, le prochain coup plus franc, même en combat ; votre Prière de guérison en attente.
 - Boucliers (en bande ou à la suite de la vie, avec au choix ce qui reste à absorber, même en combat).
 - Absorption de soins.
-- Vie basse (liseré rouge fixe, en combat).
+- Vie basse (la vie restante passe au rouge, en combat ; la bordure rouge reste celle de la menace).
 - Joueurs en bonne santé estompés pour que les blessés ressortent.
 
 ### Mana

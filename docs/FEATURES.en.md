@@ -69,7 +69,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - Your heals over time on the bar: what they will still restore, the next tick brighter, even in combat; your pending Prayer of Mending.
 - Shields (as a band or after the health, with what is left to absorb if you wish, even in combat).
 - Heal absorbs.
-- Low health (steady red edge, in combat).
+- Low health (the remaining health turns red, in combat; the red border stays the threat's).
 - Healthy players faded so the injured stand out.
 
 ### Mana
