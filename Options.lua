@@ -215,6 +215,9 @@ end
 --   fine = true         réglage plus rare : placé à la fin de sa partie, après les réglages courants
 --   dep = { cle, v }    réglage qui n'a d'effet que si le réglage cle vaut v ("!v" : tout sauf v) : grisé sinon ;
 --                       plusieurs conditions à la fois : dep = { { cle, v }, { cle2, v2 } }
+--   only = { cle, v }   réglage propre à un choix (Ordre des rôles, rangement « Par rôle ») : montré seulement pour
+--                       lui, caché sinon (la page se range de nouveau) ; la recherche le trouve quand même et mène
+--                       alors au réglage cle, où l'on fait ce choix
 --   menu = true         « cycle » en liste déroulante (menu du jeu), pour une longue liste de choix
 --   pick = true         « seg » en vignettes (UI.Picks), pour un choix qui se voit ; pick = { height = n,
 --                       draw = function(vignette, valeur) } : le dessin que le chapitre pose dans chaque vignette
@@ -5249,6 +5252,312 @@ ILL.Private = ILL.Make(function()
 	}
 end, { "privateAuras", "privateAuraPoint", "privateAuraSize" })
 
+-- Disposition (10h1, maquette : illScreen, illLayout) : de petites étiquettes de joueurs aux couleurs de leur
+-- classe, rangées comme les vrais cadres (Frames.lua) : le faux groupe du mode test (Z.PreviewMember), jamais une
+-- vraie unité, sauf le nom et la classe d'un joueur épinglé quand le jeu les laisse lire. Chaque cadre de l'écran
+-- dessiné mène à son réglage (bulle, clic) ; le dessin du rangement mène au rangement.
+ILL.TILE = { W = 52, H = 16, GAP = 2, TEXT = 8.5, PAD = 3, LABEL_H = 12 }
+ILL.SCREEN = { W = 440, H = 150, BG = { 0.051, 0.055, 0.067 }, LABEL = { 0.784, 0.784, 0.784 }, PET_GAP = 4 }
+ILL.LAYOUT = { GOLD = { 0.784, 0.627, 0.251 }, GAP = 6 } -- (maquette : #c8a040)
+ILL.ENEMY = { 0.753, 0.224, 0.169 } -- un ennemi, en rouge comme sur la vraie case (#c0392b)
+ILL.STRANGER = { 0.45, 0.48, 0.55 } -- un joueur épinglé hors du groupe : sa classe ne se lit pas
+ILL.ROLE_NAMES = { TANK = "Tanks", HEALER = "Soigneurs", DAMAGER = "Dégâts" } -- noms des vrais cadres (Frames.lua)
+-- (les mots de la maquette pour le déplacement, selon « Déplacement des cadres »)
+ILL.LOCK_WORDS = { FREE = "libre : glisser une étiquette", LOCKED = "verrouillé : rien ne bouge",
+	ALT = "Alt + glisser une étiquette", CTRL = "Ctrl + glisser une étiquette", SHIFT = "Maj + glisser une étiquette" }
+
+-- Un dessin ou une partie de dessin qui mène à son réglage (go) : éclairé au survol, comme une figure
+function ILL.Leads(f, band, go)
+	f.band, f.go = band, go
+	if not f.hover then
+		f.hover = UI.Tex(f, "BACKGROUND", 1, 1, 1, 0.06)
+		f.hover:SetPoint("TOPLEFT", -2, 2)
+		f.hover:SetPoint("BOTTOMRIGHT", 2, -2)
+		f.hover:Hide()
+		f:SetScript("OnEnter", UI.FigureEnter)
+		f:SetScript("OnLeave", UI.FigureLeave)
+		f:SetScript("OnMouseUp", UI.FigureClick)
+	end
+	f:EnableMouse(go ~= nil)
+end
+
+-- Une étiquette de joueur (maquette : .t2) : sa couleur, son nom en blanc, un trait noir
+function ILL.Tile(parent)
+	local t = CreateFrame("Frame", nil, parent)
+	t.tex = UI.Tex(t, "ARTWORK")
+	t.tex:SetAllPoints()
+	UI.Border(t, 1) -- (noir)
+	t.name = UI.Text(t, ILL.TILE.TEXT)
+	t.name:SetPoint("LEFT", 3, 0)
+	t.name:SetPoint("RIGHT", -2, 0)
+	t.name:SetJustifyH("LEFT")
+	t.name:SetWordWrap(false)
+	return t
+end
+-- p : { nom, r, g, b, opacité, échelle (familier) }
+function ILL.PaintTile(t, p)
+	local T, k = ILL.TILE, p[6] or 1
+	t:SetSize(math.floor(T.W * k + 0.5), math.floor(T.H * k + 0.5))
+	t.tex:SetVertexColor(p[2], p[3], p[4], 1)
+	t:SetAlpha(p[5] or 1)
+	t.name:SetText(p[1] or "")
+	t:Show()
+end
+
+-- Un cadre de joueurs : son étiquette (nil : cachée), ses étiquettes de joueurs en colonnes de « per » (en lignes
+-- de « per » si across), sur un fond et une bordure (panel), comme Frames.lua. Renvoie sa largeur et sa hauteur.
+function ILL.Block(parent)
+	local b = CreateFrame("Frame", nil, parent)
+	b.panel = UI.Tex(b, "BACKGROUND", 1, 1, 1, 0.05)
+	b.panel:SetAllPoints()
+	b.edge = UI.Border(b, 1)
+	b.edge:SetColor(UI.BAND.LINE[1], UI.BAND.LINE[2], UI.BAND.LINE[3], 1)
+	b.label = UI.Text(b, ILL.TILE.TEXT)
+	b.label:SetWordWrap(false)
+	b.tiles = {}
+	return b
+end
+function ILL.FillBlock(b, label, color, list, per, across, panel)
+	local T = ILL.TILE
+	local pad = panel and T.PAD or 0
+	local top = label and T.LABEL_H or 0
+	b.panel:SetShown(panel and true or false)
+	b.edge:SetShown(panel and true or false)
+	b.label:SetShown(label ~= nil)
+	b.label:ClearAllPoints()
+	b.label:SetPoint("TOPLEFT", pad, -pad)
+	b.label:SetText(label or "")
+	b.label:SetTextColor(color[1], color[2], color[3])
+	per = math.max(1, per or #list)
+	local cols, rows = 0, 0
+	for i, p in ipairs(list) do
+		local t = b.tiles[i] or ILL.Tile(b)
+		b.tiles[i] = t
+		ILL.PaintTile(t, p)
+		local line, column = (i - 1) % per, math.floor((i - 1) / per)
+		if across then line, column = column, line end
+		t:ClearAllPoints()
+		t:SetPoint("TOPLEFT", pad + column * (T.W + T.GAP), -(pad + top + line * (T.H + T.GAP)))
+		cols, rows = math.max(cols, column + 1), math.max(rows, line + 1)
+	end
+	for i = #list + 1, #b.tiles do b.tiles[i]:Hide() end
+	local w = math.max(cols * (T.W + T.GAP) - T.GAP, label and math.ceil(b.label:GetStringWidth()) or 0)
+	local h = top + math.max(0, rows * (T.H + T.GAP) - T.GAP)
+	b:SetSize(math.max(1, w + 2 * pad), math.max(1, h + 2 * pad))
+	b:Show()
+	return b:GetWidth(), b:GetHeight()
+end
+
+-- Les étiquettes des vrais cadres paraissent si « Numéro de groupe au-dessus » est coché, ou pour les déplacer :
+-- toujours en déplacement libre, le temps de tenir la touche sinon (Frames.lua, UpdateHandle et CanMove)
+function ILL.LabelsShown()
+	return Z.db.showGroupLabels or Z.db.lockMode == "FREE"
+end
+-- Un faux joueur : { nom, r, g, b } aux couleurs de sa classe, son rôle, sa classe
+function ILL.Member(index)
+	local class, role, name = Z.PreviewMember(index)
+	local r, g, b = Z.ClassColor(class)
+	return { name, r, g, b, index = index, class = class, role = role or "DAMAGER" }
+end
+-- Un joueur épinglé : son nom sans royaume, sa classe si le jeu la laisse lire (dans le groupe), gris sinon
+function ILL.Pinned(full)
+	local class = HOME.Readable(UnitExists(full)) and HOME.Readable(select(2, UnitClass(full)))
+	local r, g, b = unpack(ILL.STRANGER)
+	if class then r, g, b = Z.ClassColor(class) end
+	return { full:match("^[^%-]+") or full, r, g, b }
+end
+
+-- Cadres affichés : votre écran en groupe de cinq. Le cadre « Groupe » et les familiers en face de leur maître
+-- (Preview.lua : « Familier », couleur pâlie du maître, à la taille réglée) ; « Tanks » ; « Épinglés » (votre vraie
+-- liste) ; « Cible » : un seul cadre de trois cases, comme Frames.lua (ma cible, la cible de ma cible, ma
+-- focalisation). « En combat » dans le coin quand les cadres ne paraissent qu'en combat.
+function ILL.BuildScreen(f)
+	local S = ILL.SCREEN
+	local a = CreateFrame("Frame", nil, f)
+	a:SetSize(S.W, S.H)
+	a.bg = UI.Tex(a, "BACKGROUND", S.BG[1], S.BG[2], S.BG[3], 1)
+	a.bg:SetAllPoints()
+	a.border = UI.Border(a, 1)
+	a.border:SetColor(UI.BAND.LINE[1], UI.BAND.LINE[2], UI.BAND.LINE[3], 1)
+	a.combat = UI.Text(a, 9)
+	a.combat:SetPoint("BOTTOMRIGHT", -8, 6)
+	a.combat:SetTextColor(0.604, 0.604, 0.604)
+	a.combat:SetText(L["En combat"])
+	a.blocks = {}
+	for _, key in ipairs({ "group", "tanks", "pinned", "target" }) do
+		a.blocks[key] = ILL.Block(a)
+		ILL.Leads(a.blocks[key], f.band)
+	end
+	a.pets = {}
+	return a
+end
+function ILL.PaintScreen(a)
+	local db, S, T = Z.db, ILL.SCREEN, ILL.TILE
+	local label = ILL.LabelsShown()
+	local function Label(text) return label and L[text] or nil end
+	local group = {}
+	for i = 1, 5 do group[i] = ILL.Member(i) end
+	local blocks = a.blocks
+	-- le groupe, en haut à gauche ; ses familiers en face de leur maître
+	ILL.FillBlock(blocks.group, Label("Groupe"), S.LABEL, group, 5, false, db.groupPanel)
+	blocks.group:ClearAllPoints()
+	blocks.group:SetPoint("TOPLEFT", 16, -16)
+	ILL.Leads(blocks.group, blocks.group.band, "visibility")
+	local n = 0
+	if db.pets ~= "OFF" then
+		local k = db.petSize / 100
+		for i, m in ipairs(group) do
+			if HOME.PET_CLASSES[m.class] then
+				n = n + 1
+				local pet = a.pets[n] or ILL.Tile(a)
+				a.pets[n] = pet
+				ILL.Leads(pet, blocks.group.band, "petSize")
+				local r, g, b = Z.PetColor(m.class)
+				ILL.PaintTile(pet, { L["Familier"], r, g, b, 1, k })
+				pet:ClearAllPoints()
+				pet:SetPoint("LEFT", blocks.group.tiles[i], "RIGHT", S.PET_GAP, 0)
+			end
+		end
+	end
+	for i = n + 1, #a.pets do a.pets[i]:Hide() end
+	-- les autres cadres, à droite ; un cadre décoché n'est pas dessiné
+	local y = -16
+	local tanks = {}
+	for _, m in ipairs(group) do if m.role == "TANK" then tanks[#tanks + 1] = m end end
+	blocks.tanks:SetShown(db.showTanks)
+	if db.showTanks then
+		local _, h = ILL.FillBlock(blocks.tanks, Label("Tanks"), S.LABEL, tanks, 5, false, db.groupPanel)
+		blocks.tanks:ClearAllPoints()
+		blocks.tanks:SetPoint("TOPLEFT", 160, y)
+		ILL.Leads(blocks.tanks, blocks.tanks.band, "showTanks")
+		y = y - h - 10
+	end
+	blocks.pinned:SetShown(db.showPinned)
+	if db.showPinned then
+		local list = {}
+		for i, full in ipairs(Z:PinnedList()) do if i <= 4 then list[i] = ILL.Pinned(full) end end
+		ILL.FillBlock(blocks.pinned, Label("Épinglés"), S.LABEL, list, 4, false, db.groupPanel)
+		blocks.pinned:ClearAllPoints()
+		blocks.pinned:SetPoint("TOPLEFT", 160, y)
+		ILL.Leads(blocks.pinned, blocks.pinned.band, "showPinned")
+	end
+	local target, go = {}, nil
+	if db.showTarget then
+		target[#target + 1] = { L["Ennemi"], ILL.ENEMY[1], ILL.ENEMY[2], ILL.ENEMY[3] }
+		go = "showTarget"
+	end
+	if db.showTargetTarget then target[#target + 1] = group[1]; go = go or "showTargetTarget" end
+	if db.showFocus then target[#target + 1] = group[3]; go = go or "showFocus" end
+	blocks.target:SetShown(#target > 0)
+	if #target > 0 then
+		ILL.FillBlock(blocks.target, Label("Cible"), S.LABEL, target, 3, false, false)
+		blocks.target:ClearAllPoints()
+		blocks.target:SetPoint("TOPLEFT", 300, -16)
+		ILL.Leads(blocks.target, blocks.target.band, go)
+	end
+	a.combat:SetShown(db.visibility == "COMBAT")
+	a:SetSize(S.W, S.H)
+end
+ILL.Screen = ILL.Make(function()
+	local db = Z.db
+	local caption = L["Votre écran en groupe"]
+	if db.visibility == "COMBAT" then caption = caption .. L[", pendant un combat (hors combat : rien)"] end
+	if db.showSolo then caption = caption .. L[" ; seul, votre case reste affichée"] end
+	if db.showPinned and #Z:PinnedList() == 0 then caption = caption .. L[" ; aucun joueur épinglé"] end
+	return { { kind = "ecran", go = "visibility", caption = caption, captionW = 250,
+		build = ILL.BuildScreen, paint = ILL.PaintScreen } }
+end, { "visibility", "showSolo", "showTanks", "showTarget", "showTargetTarget", "showFocus", "showPinned", "pets",
+	"petSize", "showGroupLabels", "lockMode", "groupPanel", "classIntensity",
+	function() return table.concat(Z:PinnedList(), ",") end })
+
+-- Rangement : le groupe 1, le groupe 2 vide et le groupe 3 du faux raid, rangés comme les vrais cadres (Frames.lua,
+-- HeaderAttributes) : par groupe (le groupe vide garde sa place ou se resserre), par rôle dans l'ordre choisi, ou en
+-- une grille de « Cases par colonne » ; en colonnes ou en lignes ; triés dans chaque bloc comme la miniature de
+-- l'Accueil (HOME.RaidBlocks : par rôle, « par classe » range par nom).
+ILL.RAID = { 1, 2, 3, 4, 5, 11, 12, 13, 14, 15 } -- faux joueurs des groupes 1 et 3
+function ILL.SortMembers(list)
+	local db, rank, n = Z.db, {}, 0
+	for class in Z.ClassOrder():gmatch("[^,]+") do n = n + 1; rank[class] = n end
+	local sort = db.sortOrder
+	if db.layout == "ROLE" and sort == "CLASS" then sort = "NAME" end
+	table.sort(list, function(a, b)
+		if sort == "CLASS" and a.class ~= b.class then return (rank[a.class] or 99) < (rank[b.class] or 99) end
+		if sort == "INDEX" or a[1] == b[1] then return a.index < b.index end
+		return a[1] < b[1]
+	end)
+	return list
+end
+function ILL.LayoutBlocks()
+	local db, blocks = Z.db, {}
+	local all = {}
+	for i, index in ipairs(ILL.RAID) do all[i] = ILL.Member(index) end
+	if db.layout == "GRID" then
+		blocks[1] = { label = "Raid", list = ILL.SortMembers(all), per = math.max(1, math.min(db.gridSize, #all)) }
+	elseif db.layout == "ROLE" then
+		for role in db.roleOrder:gmatch("[^,]+") do
+			local list = {}
+			for _, m in ipairs(all) do if m.role == role then list[#list + 1] = m end end
+			if #list > 0 then blocks[#blocks + 1] = { label = ILL.ROLE_NAMES[role] or role, list = ILL.SortMembers(list) } end
+		end
+	else
+		for g = 1, 3 do
+			local list = {}
+			for _, m in ipairs(all) do if math.ceil(m.index / 5) == g then list[#list + 1] = m end end
+			if #list > 0 then
+				blocks[#blocks + 1] = { group = g, list = ILL.SortMembers(list) }
+			elseif db.keepGroupPlace then -- sa place, gardée vide
+				blocks[#blocks + 1] = { group = g, list = { { "", 0, 0, 0 } }, gap = true }
+			end
+		end
+	end
+	return blocks
+end
+function ILL.BuildLayout(f)
+	local a = CreateFrame("Frame", nil, f)
+	a.blocks = {}
+	return a
+end
+function ILL.PaintLayout(a)
+	local db, gap = Z.db, ILL.LAYOUT.GAP
+	local grid, across = db.layout == "GRID", db.horizontal and true or false
+	local label = ILL.LabelsShown()
+	local x, y, w, h = 0, 0, 0, 0
+	local list = ILL.LayoutBlocks()
+	for i, data in ipairs(list) do
+		local b = a.blocks[i] or ILL.Block(a)
+		a.blocks[i] = b
+		local text = label and (data.group and L["Groupe %d"]:format(data.group) or L[data.label]) or nil
+		local bw, bh = ILL.FillBlock(b, text, ILL.LAYOUT.GOLD, data.list, data.per or 5, across, db.groupPanel)
+		b:SetAlpha(data.gap and 0 or 1)
+		b:ClearAllPoints()
+		b:SetPoint("TOPLEFT", x, -y)
+		if across and not grid then -- en lignes : les blocs l'un sous l'autre
+			y = y + bh + gap
+			w, h = math.max(w, bw), y - gap
+		else
+			x = x + bw + gap
+			w, h = x - gap, math.max(h, bh)
+		end
+	end
+	for i = #list + 1, #a.blocks do a.blocks[i]:Hide() end
+	a:SetSize(math.max(1, w), math.max(1, h))
+end
+ILL.Layout = ILL.Make(function()
+	local db = Z.db
+	local caption = db.layout == "GRID" and L["Tout le raid d'un seul tenant, %d par colonne"]:format(db.gridSize)
+		or L[db.layout == "ROLE" and "Un bloc par rôle" or "Un bloc par groupe"]
+	if db.layout == "GROUP" then
+		caption = caption .. L[db.keepGroupPlace and ", le groupe 2 vide garde sa place" or ", le groupe 2 vide est resserré"]
+	end
+	caption = caption .. L[" ; déplacer : "] .. L[ILL.LOCK_WORDS[db.lockMode] or ILL.LOCK_WORDS.FREE]
+	if not db.showGroupLabels and db.lockMode ~= "LOCKED" then
+		caption = caption .. L[db.lockMode == "FREE" and " (l'étiquette reste pour déplacer)" or " (l'étiquette revient pour déplacer)"]
+	end
+	return { { kind = "rangement", go = "layout", caption = caption, captionW = 250,
+		build = ILL.BuildLayout, paint = ILL.PaintLayout } }
+end, { "layout", "keepGroupPlace", "roleOrder", "gridSize", "sortOrder", "horizontal", "groupPanel", "showGroupLabels",
+	"lockMode", "classIntensity" })
+
 -- Petites barres des vignettes de choix (maquette : .pick .mb et MB) : fond sombre, trait noir, la vie à la couleur
 -- de sa classe puis les segments du choix, en part de la barre : { début, largeur, couleur, hauteur (bande) }.
 -- Couleurs de la maquette : mon soin, celui d'un autre soigneur (plus pâle), tous ensemble, bouclier.
@@ -5324,6 +5633,34 @@ end
 function MINI.DebuffPick(key)
 	return { height = MINI.H, draw = function(tile, value) MINI.Paint(tile, MINI.DEBUFF[key .. value]) end }
 end
+-- Disposition (10h1, maquette MB["visibility:*"], MB["pets:*"], MB["layout:*"], MB["horizontal:*"]) : un cadre
+-- (couleur du guerrier, nil), l'ennemi du combat, le familier pâle, trois groupes, trois rôles, la grille, les sens.
+-- Pièces en pixels de la vignette de 72 : { début, largeur, couleur, hauteur, bas }.
+MINI.PANEL = { 0.110, 0.114, 0.129, 1 } -- (#1c1d21)
+MINI.RED = { 0.753, 0.224, 0.169, 1 } -- (#c0392b)
+MINI.WARLOCK = { 0.529, 0.533, 0.933, 1 } -- (#8788EE)
+MINI.MAGE = { 0.247, 0.780, 0.922, 1 } -- (#3FC7EB)
+MINI.TANK = { 0.247, 0.498, 0.847, 1 } -- (#3f7fd8)
+MINI.HEAL = { 0.247, 0.749, 0.310, 1 } -- (#3fbf4f)
+MINI.DPS = { 0.847, 0.290, 0.227, 1 } -- (#d84a3a)
+function MINI.Px(x, w, color, h, bottom) return { x / MINI.W, w / MINI.W, color, h, bottom } end
+MINI.DISPO = {
+	visibilityALWAYS = { MINI.Px(0, 72, MINI.PANEL), MINI.Px(4, 20, nil, 8, 2) },
+	visibilityCOMBAT = { MINI.Px(0, 72, MINI.PANEL), MINI.Px(4, 20, nil, 8, 2), MINI.Px(48, 20, MINI.RED, 10, 1) },
+	petsOFF = { MINI.Px(0, 72, MINI.PANEL), MINI.Px(4, 22, nil, 10, 1) },
+	layoutGROUP = { MINI.Px(0, 72, MINI.PANEL), MINI.Px(3, 14), MINI.Px(22, 14, MINI.WARLOCK), MINI.Px(41, 14, MINI.MAGE) },
+	layoutROLE = { MINI.Px(0, 72, MINI.PANEL), MINI.Px(3, 14, MINI.TANK), MINI.Px(22, 14, MINI.HEAL), MINI.Px(41, 14, MINI.DPS) },
+	layoutGRID = { MINI.Px(0, 72, MINI.PANEL), MINI.Px(3, 12, MINI.WARLOCK), MINI.Px(17, 12, MINI.WARLOCK),
+		MINI.Px(31, 12, MINI.WARLOCK), MINI.Px(45, 10, MINI.WARLOCK) },
+	horizontalfalse = { MINI.Px(0, 72, MINI.PANEL), MINI.Px(20, 8), MINI.Px(32, 8, MINI.WARLOCK) },
+	horizontaltrue = { MINI.Px(0, 72, MINI.PANEL), MINI.Px(10, 52, nil, 5, 7), MINI.Px(10, 52, MINI.WARLOCK, 5, 0) },
+}
+MINI.DISPO.petsPARTY = { MINI.DISPO.petsOFF[1], MINI.DISPO.petsOFF[2], MINI.Px(28, 14, "PET", 6, 3) }
+MINI.DISPO.petsRAID = { MINI.DISPO.petsPARTY[1], MINI.DISPO.petsPARTY[2], MINI.DISPO.petsPARTY[3], MINI.Px(46, 22, MINI.WARLOCK, 10, 1) }
+-- (valeur vraie ou fausse de « Sens des groupes » : écrite en mots pour la clé)
+function MINI.DispoPick(key)
+	return { height = MINI.H, draw = function(tile, value) MINI.Paint(tile, MINI.DISPO[key .. tostring(value)]) end }
+end
 
 function MINI.Paint(tile, parts)
 	local art = tile.art
@@ -5344,7 +5681,10 @@ function MINI.Paint(tile, parts)
 		end
 		local color = part[3] == "ACCENT" and UI.accent or part[3]
 		bar:SetTexture(part[6] or UI.WHITE)
-		if color then bar:SetVertexColor(color[1], color[2], color[3], color[4] or 1) else bar:SetVertexColor(r, g, b, 1) end
+		if color == "PET" then -- le familier : la couleur pâlie de son maître (Z.PetColor)
+			local pr, pg, pb = Z.PetColor("WARRIOR")
+			bar:SetVertexColor(pr, pg, pb, 1)
+		elseif color then bar:SetVertexColor(color[1], color[2], color[3], color[4] or 1) else bar:SetVertexColor(r, g, b, 1) end
 		bar:ClearAllPoints()
 		bar:SetPoint("BOTTOMLEFT", art, "BOTTOMLEFT", part[1] * MINI.W, part[5] or 0)
 		bar:SetSize(part[2] * MINI.W, part[4] or MINI.H)
@@ -5542,31 +5882,33 @@ local function Chapters()
 		} },
 		{ name = "Disposition", family = "Voir", rune = 5, old = { "Cadres" }, intro = "Où et comment les cases sont rangées à l'écran.", sections = {
 			{ "Cadres affichés", tab = "Cadres affichés", {
-				{ "seg", "visibility", "Afficher les cadres", nil, "En permanence (pratique pour se soigner en quête, en combat comme hors combat), ou seulement pendant les combats : les cadres apparaissent alors tout seuls au début du combat." },
+				{ "custom", ILL.Screen },
+				{ "seg", "visibility", "Afficher les cadres", pick = MINI.DispoPick("visibility"), nil, "En permanence (pratique pour se soigner en quête, en combat comme hors combat), ou seulement pendant les combats : les cadres apparaissent alors tout seuls au début du combat." },
 				{ "check", "showSolo", "Mon cadre quand je suis seul" },
-				{ "check", "showTanks", "Cadre séparé pour les tanks", desc = "Un second cadre, déplaçable, qui ne montre que les tanks." },
+				{ "check", "showTanks", "Cadre séparé pour les tanks", short = "Cadre des tanks", desc = "Un second cadre, déplaçable, qui ne montre que les tanks." },
 				{ "check", "showTarget", "Case de ma cible", "Dans un petit cadre « Cible », déplaçable : mêmes raccourcis et même apparence que les autres cases. Un ennemi est en rouge, sans icônes." },
-				{ "seg", "pets", "Familiers", nil, "En groupe : les familiers forment une colonne à part, à droite du groupe, chacun en face de son maître, aux couleurs de son maître en plus pâle. En raid aussi : une colonne « Familiers » à droite des groupes, rangée dans l'ordre des groupes, chaque case portant le nom du maître. Un familier apparaît dès qu'il est appelé, même en combat.", desc = "En groupe : en face de leur maître. En raid : une colonne à droite des groupes." },
-				{ "step", "petSize", "Taille des familiers (%)", "Taille de leurs cases, par rapport à celle d'un joueur.", fine = true, dep = { "pets", "!OFF" } },
-				{ "check", "showTargetTarget", "Case de la cible de ma cible", "Par exemple le joueur que le boss frappe. Revue deux fois par seconde : le jeu ne prévient pas quand elle change.", fine = true },
-				{ "check", "showFocus", "Case de ma focalisation", fine = true },
-				{ "check", "showPinned", "Cadre des joueurs épinglés", "Un petit cadre « Épinglés » avec les joueurs de la liste ci-dessous, par exemple un 2e tank. Pour épingler : survolez sa case et tapez /lyorune epingler.", desc = "Pour épingler : survolez une case et tapez /lyorune epingler.", fine = true },
-				ListBox("pinned", "Joueurs épinglés", "Montrés dans le cadre « Épinglés ». Tapez un nom puis Entrée.", Z.CleanPinName, { fine = true, dep = { "showPinned", true } }),
-				{ "button", "Épingler ma cible", PinTarget, "Aussi : survolez une case et tapez /lyorune epingler (une macro sur une touche, par exemple).", fine = true },
+				{ "check", "showTargetTarget", "Case de la cible de ma cible", "Par exemple le joueur que le boss frappe. Dans le cadre « Cible », sous votre cible. Revue deux fois par seconde : le jeu ne prévient pas quand elle change." },
+				{ "check", "showFocus", "Case de ma focalisation", "Dans le cadre « Cible », sous les deux autres." },
+				{ "check", "showPinned", "Cadre des joueurs épinglés", "Un petit cadre « Épinglés » avec les joueurs de la liste ci-dessous, par exemple un 2e tank. Pour épingler : survolez sa case et tapez /lyorune epingler.", desc = "Pour épingler : survolez une case et tapez /lyorune epingler." },
+				ListBox("pinned", "Joueurs épinglés", "Montrés dans le cadre « Épinglés ». Tapez un nom puis Entrée.", Z.CleanPinName, { dep = { "showPinned", true } }),
+				{ "button", "Épingler ma cible", PinTarget, "Aussi : survolez une case et tapez /lyorune epingler (une macro sur une touche, par exemple).", dep = { "showPinned", true } },
+				{ "seg", "pets", "Familiers", pick = MINI.DispoPick("pets"), nil, "En groupe : les familiers forment une colonne à part, à droite du groupe, chacun en face de son maître, aux couleurs de son maître en plus pâle. En raid aussi : une colonne « Familiers » à droite des groupes, rangée dans l'ordre des groupes, chaque case portant le nom du maître. Un familier apparaît dès qu'il est appelé, même en combat.", desc = "En groupe : en face de leur maître. En raid : une colonne à droite des groupes." },
+				{ "step", "petSize", "Taille des familiers (%)", "Taille de leurs cases, par rapport à celle d'un joueur.", short = "Taille de leurs cases", dep = { "pets", "!OFF" } },
 			} },
 			{ "Rangement", tab = "Rangement et position", {
-				{ "seg", "layout", "Rangement des joueurs", nil, "Par groupe : un bloc par groupe de raid. Par rôle : un bloc par rôle. Grille : tout le raid d'un seul tenant, sans trou entre les groupes." },
+				{ "custom", ILL.Layout },
+				{ "seg", "layout", "Rangement des joueurs", pick = MINI.DispoPick("layout"), nil, "Par groupe : un bloc par groupe de raid. Par rôle : un bloc par rôle. Grille : tout le raid d'un seul tenant, sans trou entre les groupes." },
+				{ "check", "keepGroupPlace", "Chaque groupe garde sa place", "Rangement par groupe : le groupe 3 reste en 3e colonne même si le groupe 2 est vide. Décoché, les groupes se resserrent.", full = true, only = { "layout", "GROUP" } },
+				{ "cycle", "roleOrder", "Ordre des rôles", desc = "Utilisé quand le rangement est « Par rôle ».", only = { "layout", "ROLE" } },
+				{ "step", "gridSize", "Cases par colonne en grille", short = "Cases par colonne", desc = "En grille : la hauteur du bloc (par ligne quand les groupes sont en lignes).", only = { "layout", "GRID" } },
 				{ "cycle", "sortOrder", "Ordre dans chaque bloc", nil, "Le jeu tient l'ordre à jour tout seul, même en combat. En rangement par rôle, « par classe » range par nom." },
-				{ "cycle", "roleOrder", "Ordre des rôles", desc = "Utilisé quand le rangement est « Par rôle ».", fine = true, dep = { "layout", "ROLE" } },
-				{ "check", "keepGroupPlace", "Chaque groupe garde sa place", "Rangement par groupe : le groupe 3 reste en 3e colonne même si le groupe 2 est vide. Décoché, les groupes se resserrent.", fine = true, dep = { "layout", "GROUP" } },
-				{ "step", "gridSize", "Cases par colonne en grille", fine = true, dep = { "layout", "GRID" } },
-				{ "seg", "horizontal", "Sens des groupes", fine = true },
-				{ "check", "groupPanel", "Fond et bordure par groupe", "Chaque groupe (ou chaque rôle) est posé sur un fond aux couleurs du thème.", fine = true },
-				{ "check", "showGroupLabels", "Numéro de groupe au-dessus des cases", "« Groupe 1 » à « Groupe 8 » en raid, ou le rôle en rangement par rôle. Décoché, l'étiquette ne revient que pour déplacer les cadres." },
+				{ "seg", "horizontal", "Sens des groupes", pick = MINI.DispoPick("horizontal"), nil, "En colonnes : chaque groupe de haut en bas, les groupes côte à côte. En lignes : chaque groupe de gauche à droite, les groupes l'un sous l'autre." },
+				{ "check", "groupPanel", "Fond et bordure par groupe", "Chaque groupe (ou chaque rôle) est posé sur un fond aux couleurs du thème." },
+				{ "check", "showGroupLabels", "Numéro de groupe au-dessus des cases", short = "Numéro de groupe au-dessus", "« Groupe 1 » à « Groupe 8 » en raid, ou le rôle en rangement par rôle. Décoché, l'étiquette ne revient que pour déplacer les cadres : en déplacement libre, elle reste donc affichée." },
 			} },
 			{ "Position", {
 				{ "cycle", "lockMode", "Déplacement des cadres", nil, "Libre : glisser une étiquette « Groupe ». Verrouillé : rien ne bouge. Avec Alt, Ctrl ou Maj : maintenir la touche puis glisser. Jamais en combat.", desc = "Jamais en combat." },
-				{ "button", "Remettre les cadres au centre", function() SlashCmdList.LYORUNE("reset") end },
+				{ "button", "Remettre les cadres au centre", function() SlashCmdList.LYORUNE("reset") end, "Tous les cadres de Lyorune reviennent au centre de l'écran." },
 			} },
 		} },
 		{ name = "Apparence", family = "Voir", rune = 14, intro = "Taille, forme, couleurs et texte des cases.", sections = {
@@ -5839,8 +6181,11 @@ local function Layout(page)
 		for s, section in ipairs(page.sections) do gone[s] = section.hide and section.hide() or nil end
 	end
 	for _, part in ipairs(page.parts) do
-		if gone[part.section] then
+		local only = part.item and part.item.only
+		part.hidden = only and not DepOk(only) or nil -- réglage propre à un autre choix
+		if gone[part.section] or part.hidden then
 			part.widget:Hide()
+			if part.hidden and not part.half then left = nil end -- (deux cases simples ne se rejoignent pas par-dessus elle)
 		else
 			part.widget:Show()
 			part.widget:ClearAllPoints()
@@ -5887,10 +6232,14 @@ end
 -- préparer une valeur avant d'allumer le réglage parent).
 local function ApplyDeps(page)
 	local live = page.scroll:IsVisible() -- page à l'écran : fondu
+	local relayout
 	for _, part in ipairs(page.parts) do
 		local dep = part.item and part.item.dep
 		if dep then Dim(part, not DepOk(dep), live) end
+		local only = part.item and part.item.only
+		if only and (not DepOk(only) or nil) ~= part.hidden then relayout = true end
 	end
+	if relayout and page.Relayout then page.Relayout() end -- un réglage propre à un choix paraît ou disparaît
 end
 
 -- « Rétablir cette page » : chaque réglage du chapitre reprend sa valeur d'installation. Les listes, les clics,
@@ -6080,8 +6429,8 @@ local function BuildChapter(index)
 	end
 	if content.settings then ResetLine(chapter, page) end -- chapitre qui porte des réglages
 	chapter.changes = ChapterChanges(chapter)
+	Layout(page) -- (avant ApplyDeps : les lignes propres à un choix sont déjà rangées, la page ne l'est qu'une fois)
 	ApplyDeps(page)
-	Layout(page)
 	return page
 end
 
@@ -6254,6 +6603,13 @@ local function BuildSearch()
 			flash.count = (flash.count or 0) + 1
 			flash:Hide()
 			return entry.Show()
+		end
+		-- réglage propre à un autre choix, caché (Ordre des rôles hors « Par rôle ») : on mène au réglage du choix
+		local own = entry.widget.part
+		if own and own.hidden and own.item.only then
+			for _, other in ipairs(searchIndex) do
+				if other.key == own.item.only[1] then return Go(other) end
+			end
 		end
 		local page, part, holder = Reveal(entry.widget)
 		page = page or Select(entry.chapter)
