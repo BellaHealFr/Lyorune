@@ -73,7 +73,7 @@ end
 Z.PreviewMember = function(index) return ClassOf(index), RoleOf(index), NameOf(index) end
 local HEALTH = { 100, 62, 100, 18, 85, 100, 0, 45, 100, 73 } -- vie des faux joueurs, en %
 local CLASS_POWER = Z.classPower -- ressource de chaque classe quand ce n'est pas la mana (Data.lua)
-local DISPEL_COLORS = { { 0.20, 0.60, 1.00 }, { 0.65, 0.20, 1.00 }, { 0.10, 0.85, 0.20 } }
+local DISPEL_COLORS = { Z.DISPEL_RGB.Magic, Z.DISPEL_RGB.Curse, Z.DISPEL_RGB.Poison } -- (couleurs des vraies cases, Auras.lua)
 local DISPEL_KINDS = { "Magic", "Curse", "Poison" } -- les mêmes types, pour l'icône du type à dissiper
 -- Icônes d'exemple : affaiblissements, gros défensifs, buffs à reposer (créées une fois, lues à chaque dessin)
 local DEBUFF_TEXTURES = { "Interface\\Icons\\Spell_Shadow_CurseOfTounges", "Interface\\Icons\\Spell_Nature_Slow",
@@ -727,9 +727,11 @@ local function Fill(cell, index, sample, pose)
 	cell:SetAlpha(range * dim)
 
 	-- Dissipation possible sur un joueur sur six
+	-- (bande : pose.dispelKind, un type que je dissipe, Magic, Curse, Disease ou Poison, à sa couleur des vraies cases)
 	local kind = state and state.kind or math.floor(index / 6) % #DISPEL_COLORS + 1
-	local toDispel = not dead and (sample or (state and state.dispel) or (not state and index % 6 == 3)) and true or false
-	local dispel = db.showDispel and toDispel and DISPEL_COLORS[kind]
+	local posedKind = pose and pose.dispelKind
+	local toDispel = not dead and (sample or (state and state.dispel) or posedKind or (not state and index % 6 == 3)) and true or false
+	local dispel = db.showDispel and toDispel and (posedKind and Z.DISPEL_RGB[posedKind] or DISPEL_COLORS[kind])
 	if dispel then
 		Z.ShowDispel(cell, true, dispel[1], dispel[2], dispel[3], 1)
 	else
@@ -740,7 +742,7 @@ local function Fill(cell, index, sample, pose)
 	Z.HideAuras(cell)
 	-- (bande des options : chaque cercle figé à sa part, Freeze, plus haut)
 	if db.dispelIcon and toDispel then
-		Z.ShowDispelType(cell, DISPEL_KINDS[kind])
+		Z.ShowDispelType(cell, posedKind or DISPEL_KINDS[kind])
 		if cell.dispelTypeIcon then Tip(cell.dispelTypeIcon, L["Type à dissiper"], true) end
 	end
 	local mine = not dead and (sample or (state and next(state.hots) ~= nil) or (not state and index % 3 ~= 0)) -- joueurs qui portent mes soins
@@ -869,7 +871,20 @@ local function Fill(cell, index, sample, pose)
 	end
 	-- Affaiblissements : sur la case témoin, autant à dissiper que le réglage le permet (deux au plus)
 	local debuffed = sample or dispel or (state and state.debuff ~= nil) or (not state and index % 7 == 5)
-	if db.showDebuffs and debuffed and not dead then
+	if pose and pose.debuffs then -- bande : la rangée posée, déjà triée (Z.DebuffOrder), chacune figée à sa part
+		for i, debuff in ipairs(db.showDebuffs and not dead and pose.debuffs or NONE) do
+			local icon = Z.DebuffIcon(cell, i)
+			Tip(icon, debuff.name or L["Affaiblissement"], true)
+			PlainIcon(icon, debuff.texture)
+			-- liseré à la couleur de son type, que je le dissipe ou non (Auras.lua, ShowDebuff), noir sans type
+			local edge = db.showDispel and debuff.dispelName and Z.DISPEL_RGB[debuff.dispelName] or BLACK
+			icon.border:SetColor(edge[1], edge[2], edge[3], 1)
+			icon.cooldown:SetCooldown(now - (debuff.duration - debuff.left), debuff.duration)
+			icon.cooldown:SetDrawSwipe(true) -- (comme les vraies : le cercle des affaiblissements se voit toujours)
+			Z.SetCountdown(icon, db.debuffCountdown)
+			Freeze(pose, icon.cooldown)
+		end
+	elseif db.showDebuffs and debuffed and not dead then
 		-- case témoin : toute la rangée réglée, ceux à dissiper d'abord (comme la case d'exemple du placement)
 		for i = 1, sample and Z.DebuffSlots() or math.min(Z.DebuffSlots(), state and state.debuffs or 1) do
 			local icon = Z.DebuffIcon(cell, i)
@@ -978,7 +993,8 @@ end
 -- montrer, rien d'autre (ni soins sur la durée, ni affaiblissements, ni coins, ni répartition). En % de sa vie :
 -- health, mine (mon soin en route), others (celui d'un autre soigneur), shield, healAbsorb, hotLeft (mes soins sur
 -- la durée sur la barre), pending ; veil (voile de l'incantation, de 0 à 1), range (1 : hors de portée, 2 : très
--- loin), los (œil hors de vue), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi) ; glide (posé par UI.Band : les barres glissent). Aucune valeur lue sur un vrai
+-- loin), los (œil hors de vue), dispelKind (un type que je dissipe : cadre et image du type), debuffs (la rangée des
+-- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi) ; glide (posé par UI.Band : les barres glissent). Aucune valeur lue sur un vrai
 -- joueur.
 function Z.FakePose(fields)
 	local pose = { health = 100, mine = 0, others = 0, shield = 0, healAbsorb = 0, hots = {}, corners = {}, buffs = {} }

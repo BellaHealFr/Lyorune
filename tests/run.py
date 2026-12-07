@@ -18818,6 +18818,79 @@ step("refonte des options, sous-lot 10f2 : Mes soins, bandes de l'incantation (b
   assert(ok, err)
 end)
 
+step("refonte des options, sous-lot 10g1 : Affaiblissements, quatre types (ce que ma classe dissipe) et la rangee de la bande triee comme une vraie case", function()
+  local L = Z.L
+  local keys = { "showDispel", "dispelIcon", "soundDispel", "showDebuffs", "debuffMode", "dispelCount", "debuffCount",
+    "debuffCountdown", "auraTooltips", "showHots", "showLockouts" }
+  local saved, oldClass = {}, Z.class
+  local oldHarmful, oldRaid = AURAS["HARMFUL"], AURAS["HARMFUL|RAID"]
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  local ok, err = pcall(function()
+    Z:ToggleOptions("Affaiblissements")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Affaiblissements")
+    local dispel, icons = page.bands[1], page.bands[2]
+    assert(dispel and icons and dispel.count == 4 and icons.count == 2, "deux bandes")
+    local b = Z.buttons[1]
+    local function Row(list)
+      local out = {}
+      for i, icon in ipairs(list or {}) do if icon:IsShown() then out[#out + 1] = tostring(icon.texture._tex) end end
+      return table.concat(out, ",")
+    end
+    -- la vraie case porte les memes affaiblissements que la bande : meme rangee, dans le meme ordre
+    local function Same(what)
+      local worn, dispellable = Z.BandWorn()
+      AURAS["HARMFUL"], AURAS["HARMFUL|RAID"] = {}, {}
+      for i, aura in ipairs(worn) do
+        AURAS["HARMFUL"][i] = { name = aura.name, icon = aura.texture, auraInstanceID = 500 + i, spellId = aura.spellId,
+          dispelName = aura.dispelName, duration = aura.duration }
+      end
+      for i, aura in ipairs(dispellable) do AURAS["HARMFUL|RAID"][i] = AURAS["HARMFUL"][aura.auraInstanceID] end
+      FireEvent("UNIT_AURA", "player") RunUpdates()
+      icons:Update()
+      local cell = icons.figs[1].arts.debuffCell.cell
+      local real, band = Row(b.debuffs), Row(cell.debuffs)
+      assert(real ~= "" or not Z.db.showDebuffs, what .. " : rangee vide")
+      assert(real == band, what .. " : vraie case " .. real .. " / bande " .. band)
+      return #worn
+    end
+    for _, class in ipairs({ "PRIEST", "DRUID" }) do
+      Z.class = class Z:BuildData()
+      Z.canDispel = class == "PRIEST" and { Magic = true, Disease = true } or { Curse = true, Poison = true }
+      for _, mode in ipairs({ "ALL", "USEFUL", "DISPEL" }) do
+        for _, counts in ipairs({ { 1, 2 }, { 2, 3 }, { 2, 6 } }) do
+          Z.SetOptions({ showDispel = true, showDebuffs = true, debuffMode = mode, dispelCount = counts[1], debuffCount = counts[2],
+            showHots = true, showLockouts = true })
+          Z.canDispel = class == "PRIEST" and { Magic = true, Disease = true } or { Curse = true, Poison = true }
+          Same(class .. " " .. mode .. " " .. counts[1] .. "/" .. counts[2])
+        end
+      end
+      -- quatre cases : le cadre et la legende suivent ce que la classe dissipe
+      dispel:Update()
+      for i, kind in ipairs({ "Magic", "Curse", "Poison", "Disease" }) do
+        local cell, mine = dispel.figs[i].cell, Z.canDispel[kind]
+        assert(cell.dispel:IsShown() == (mine and true or false), class .. " : cadre " .. kind)
+        assert((dispel.figs[i].said:find(L["vous ne la dissipez pas"], 1, true) ~= nil) == not mine, class .. " : legende " .. kind)
+      end
+    end
+    -- legende : nombre d'icones ; sans icones, la bande le dit ; l'infobulle suit son reglage
+    Z.SetOptions({ debuffMode = "ALL", dispelCount = 2, debuffCount = 3, auraTooltips = "OOC" })
+    local art = icons.figs[1].arts.debuffCell
+    assert(art.tip:IsShown() and art.tip.when:GetText():find(L["Hors combat seulement"], 1, true), "infobulle hors combat")
+    Z.SetOptions({ auraTooltips = "NO" })
+    assert(not art.tip:IsShown(), "pas d'infobulle")
+    assert(icons.figs[1].said:find("sur 8", 1, true) or icons.figs[1].said:find("out of 8", 1, true), "legende : " .. icons.figs[1].said)
+    Z.SetOptions({ showDebuffs = false })
+    assert(icons.figs[1].said == L["Aucune icône d'affaiblissement"], "aucune icone")
+    w:Hide()
+  end)
+  AURAS["HARMFUL"], AURAS["HARMFUL|RAID"] = oldHarmful, oldRaid
+  Z.class = oldClass Z:BuildData()
+  Z.SetOptions(saved)
+  FireEvent("UNIT_AURA", "player") RunUpdates()
+  assert(ok, err)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
