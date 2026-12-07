@@ -1272,6 +1272,7 @@ local function SpellText(value)
 end
 
 local RefreshClicks -- définie plus bas
+local clickBands = {} -- bandes qui montrent mes raccourcis (Lancement, Rangs) : RefreshClicks les redessine
 
 -- Icône d'un bouton de bijou : le bijou porté quand il est choisi, sinon l'emplacement Bijou vide du jeu
 local TRINKET_SLOT_NAMES = { [13] = "Trinket0Slot", [14] = "Trinket1Slot" }
@@ -1431,6 +1432,10 @@ function RefreshClicks()
 		specLine.label:SetText(CLICK_ROW.SpecText())
 		specLine.help = L[Z.db.clicksPerSpec and "Chaque spécialisation a ses raccourcis ; ils changent tout seuls avec vos talents." or "Les mêmes raccourcis pour toutes vos spécialisations."]
 		specLine.copy:SetShown(Z.db.clicksPerSpec)
+	end
+	-- les bandes plus bas sur la page montrent mes sorts : elles suivent un raccourci changé (seulement à l'écran)
+	for _, band in ipairs(clickBands) do
+		if band:IsVisible() then band:Update() end
 	end
 	if UpdateFoot then UpdateFoot() end -- un clic changé, même en combat
 end
@@ -4059,6 +4064,229 @@ ILL.Range = ILL.Make(function()
 	}
 end, { "farHint", "losHint", "showCenter" })
 
+-- Bandes de « Sorts et raccourcis » (maquette : illBehave, illRanks ; 10e2a). Des dessins à côté des fausses
+-- cases (UI.Band : kind, build, paint), avec les sorts du joueur : ses raccourcis, son grimoire, sa résurrection
+-- (Z.classRes). Rien d'écrit pour une classe : une classe sans rang ni résurrection a des légendes justes.
+ILL.GRAY = { 0.784, 0.784, 0.784 } -- traits de la frise (maquette : #c8c8c8)
+ILL.WORD = { 0.604, 0.604, 0.604 } -- mots sous la frise (#9a9a9a)
+ILL.PANEL = { 0.071, 0.075, 0.09 } -- fond de la liste des rangs (#121317)
+ILL.GOLD = { 0.886, 0.718, 0.380 } -- bijou choisi
+ILL.ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask" -- masque rond du jeu (Logo.lua)
+
+-- Mon premier raccourci qui lance un sort (pas Cibler ni Menu du joueur), ou nil
+-- Une bande de mes raccourcis : RefreshClicks la redessine quand un raccourci change
+function ILL.FollowClicks(make)
+	return function(page, width)
+		local band = make(page, width)
+		clickBands[#clickBands + 1] = band
+		return band
+	end
+end
+
+function ILL.HealBinding()
+	for _, binding in ipairs(Z:Bindings()) do
+		if Z.TakesTrinket(binding.value) and HOME.BindIcon(binding.value) then return binding end
+	end
+end
+
+-- Lancement : la frise appui / relâché, un mort, un ennemi
+ILL.Behave = ILL.FollowClicks(ILL.Make(function()
+	local db, P = Z.db, Z.FakePose
+	local heal = ILL.HealBinding()
+	local icon = heal and HOME.BindIcon(heal.value) or "Interface\\Icons\\INV_Misc_QuestionMark"
+	-- la résurrection de ma classe (le druide : une autre en combat)
+	local res = Z.classRes[Z.class]
+	local raise = res and C_Spell.GetSpellName(res[1])
+	local fight = res and res.combat and C_Spell.GetSpellName(res.combat)
+	local dead
+	if db.autoRes and raise then
+		dead = fight and L["Votre raccourci de soin lance %s (%s en combat)"]:format(raise, fight)
+			or L["Votre raccourci de soin lance %s"]:format(raise)
+	else
+		dead = L["Votre raccourci de soin ne fait rien sur un mort"]
+	end
+	return {
+		{ kind = "frise", caption = L[db.castOnDown and "Le sort part dès l'appui" or "Le sort part quand le bouton est relâché"],
+			build = function(parent)
+				local a = CreateFrame("Frame", nil, parent)
+				a:SetSize(150, 44)
+				local line = UI.Tex(a, "ARTWORK", 0.42, 0.435, 0.47, 1)
+				line:SetSize(134, 1)
+				line:SetPoint("TOPLEFT", 8, -30)
+				for i, x in ipairs({ 30, 110 }) do -- flèche vers le bas (appui), vers le haut (relâché)
+					local stem = UI.Tex(a, "ARTWORK", ILL.GRAY[1], ILL.GRAY[2], ILL.GRAY[3], 1)
+					stem:SetSize(1.5, 17)
+					stem:SetPoint("TOP", a, "TOPLEFT", x, -13)
+					local head = a:CreateTexture(nil, "ARTWORK")
+					head:SetTexture(UI.GAME.arrow)
+					head:SetVertexColor(ILL.GRAY[1], ILL.GRAY[2], ILL.GRAY[3])
+					head:SetSize(9, 9)
+					head:SetRotation(i == 1 and -math.pi / 2 or math.pi / 2)
+					head:SetPoint("CENTER", a, "TOPLEFT", x, i == 1 and -26 or -16)
+					local word = UI.Text(a, 9)
+					word:SetTextColor(ILL.WORD[1], ILL.WORD[2], ILL.WORD[3])
+					word:SetPoint("TOP", a, "TOPLEFT", x, -34)
+					word:SetText(L[i == 1 and "appui" or "relâché"])
+				end
+				a.dot = a:CreateTexture(nil, "OVERLAY") -- le sort, rond, au-dessus du moment où il part
+				a.dot:SetSize(10, 10)
+				local mask = a:CreateMaskTexture()
+				mask:SetTexture(ILL.ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+				mask:SetAllPoints(a.dot)
+				a.dot:AddMaskTexture(mask)
+				return a
+			end,
+			paint = function(a)
+				a.dot:SetTexture(icon)
+				a.dot:ClearAllPoints()
+				a.dot:SetPoint("CENTER", a, "TOPLEFT", db.castOnDown and 30 or 110, -6)
+			end },
+		{ index = 6, w = 110, h = 38, pose = P({ class = "PALADIN", health = 0, name = "Kesh" }), caption = dead },
+		{ index = 7, w = 110, h = 38, pose = P({ health = 76, enemy = true, name = L["Brute du Fléau"], text = L["Cible"] }),
+			caption = L[db.enemyGuard and "Ennemi : un raccourci sans variante « Sur un ennemi » ne lance rien" or "Ennemi : votre soin part quand même"] },
+	}
+end, { "castOnDown", "autoRes", "enemyGuard" }))
+
+-- Un de mes sorts à plusieurs rangs, celui d'un de mes raccourcis d'abord (Z:KnownSpells), et ce raccourci
+function ILL.RankSpell()
+	local known, first = {}, nil
+	for _, spell in ipairs(Z:KnownSpells()) do
+		if (spell.top or 0) > 1 then
+			known[spell.name] = spell
+			first = first or spell
+		end
+	end
+	for _, binding in ipairs(Z:Bindings()) do
+		local _, name = Z.CastOf(binding.value)
+		if name and known[name] then return known[name], binding end
+	end
+	return first, ILL.HealBinding()
+end
+
+-- Le rang qu'un joueur de ce niveau reçoit (Z.CanReceive, la règle du jeu de Z.FitRank)
+function ILL.Received(spell, level)
+	local best
+	for _, rank in ipairs(spell.ranks) do
+		if Z.CanReceive(rank.id, level) then best = rank end
+	end
+	return best
+end
+
+-- Rangs et bijoux : la liste des rangs d'un sort, un joueur de bas niveau, une ligne avec ses bijoux
+ILL.Ranks = ILL.FollowClicks(ILL.Make(function()
+	local db, P = Z.db, Z.FakePose
+	local spell, binding = ILL.RankSpell()
+	local ranks = spell and spell.ranks or {}
+	local top = ranks[#ranks]
+	local topLevel = top and Z.RankFacts(top.id)
+	local level = topLevel and math.max(1, topLevel - 16) or 44 -- un joueur trop bas pour mon rang le plus haut
+	local rows = {} -- textes de la liste : mes quatre rangs les plus hauts, ou « Rang le plus haut »
+	if db.rankChoice and top then
+		for i = #ranks, math.max(1, #ranks - 3), -1 do
+			local rank = ranks[i]
+			local text = (rank.sub and rank.sub ~= "") and rank.sub or L["Rang %d"]:format(rank.n)
+			local learned = Z.RankFacts(rank.id)
+			rows[#rows + 1] = learned and text .. " · " .. L["niveau %d"]:format(learned) or text
+		end
+	else
+		rows[1] = L["Rang le plus haut"]
+	end
+	local title = spell and spell.name or (binding and SpellText(binding.value)) or L["Sort"]
+	local got = spell and ILL.Received(spell, level)
+	local cell
+	if not db.rankChoice then
+		cell = L["Joueur de niveau %d : le jeu baisse le rang tout seul"]:format(level)
+	elseif db.rankAdapt and got then
+		cell = L["Joueur de niveau %d : il reçoit le rang %d"]:format(level, got.n)
+	else
+		cell = L["Il reçoit le rang choisi"]
+	end
+	return {
+		{ kind = "rangs", caption = L[db.rankChoice and "Clic droit sur un sort de la fenêtre de choix : ses rangs" or "Toujours le rang le plus haut"],
+			build = function(parent)
+				local a = CreateFrame("Frame", nil, parent)
+				a.bg = UI.Tex(a, "BACKGROUND", ILL.PANEL[1], ILL.PANEL[2], ILL.PANEL[3], 1)
+				a.bg:SetAllPoints()
+				UI.Border(a, 1):SetColor(UI.BAND.LINE[1], UI.BAND.LINE[2], UI.BAND.LINE[3], 1)
+				a.title = UI.Label(a, 11, nil, "accent")
+				a.title:SetPoint("TOPLEFT", 10, -7)
+				a.on = UI.Tex(a, "BORDER", 1, 1, 1, 0.06) -- le rang choisi, éclairé
+				a.lines = {}
+				return a
+			end,
+			paint = function(a)
+				a.title:SetText(title)
+				local width = a.title:GetStringWidth()
+				for i, text in ipairs(rows) do
+					local line = a.lines[i]
+					if not line then
+						line = UI.Label(a, 11, nil, i == 1 and "text" or "dim")
+						line:SetPoint("TOPLEFT", 10, -7 - i * 15)
+						a.lines[i] = line
+					end
+					line:SetText(text)
+					line:Show()
+					width = math.max(width, line:GetStringWidth())
+				end
+				for i = #rows + 1, #a.lines do a.lines[i]:Hide() end
+				a:SetSize(math.max(150, math.ceil(width) + 20), 12 + (#rows + 1) * 15)
+				a.on:ClearAllPoints()
+				a.on:SetPoint("TOPLEFT", 1, -5 - 15)
+				a.on:SetPoint("RIGHT", -1, 0)
+				a.on:SetHeight(15)
+			end },
+		{ index = 8, w = 120, h = 38, pose = P({ class = "HUNTER", health = 55, name = "Pipou", text = L["niveau %d"]:format(level) }), caption = cell },
+		{ kind = "ligne", br = true, caption = L[db.trinketButtons and "Bijou du haut utilisé juste avant le sort" or "Pas de bouton de bijou"],
+			build = function(parent)
+				local a = CreateFrame("Frame", nil, parent)
+				a.key = UI.Label(a, 11.5)
+				a.key:SetPoint("LEFT")
+				a.box = CreateFrame("Frame", nil, a) -- l'icône du sort, à bord noir
+				a.box:SetSize(12, 12)
+				UI.Border(a.box, 1)
+				a.icon = a.box:CreateTexture(nil, "ARTWORK")
+				a.icon:SetAllPoints()
+				a.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+				a.name = UI.Label(a, 11.5)
+				a.trinkets = {}
+				for index = 1, 2 do
+					local t = CreateFrame("Frame", nil, a)
+					t:SetSize(16, 16)
+					t.icon = t:CreateTexture(nil, "ARTWORK")
+					t.icon:SetAllPoints()
+					t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+					UI.Border(t, 1) -- (noir)
+					t.chosen = UI.Border(t, 1, 1)
+					t.chosen:SetColor(ILL.GOLD[1], ILL.GOLD[2], ILL.GOLD[3], 1)
+					a.trinkets[index] = t
+				end
+				return a
+			end,
+			paint = function(a)
+				local value = binding and binding.value
+				a.key:SetText(binding and Z:TriggerLabel(binding) or L["Clic gauche"])
+				if value then HOME.SetBindIcon(a.icon, value) else a.icon:SetTexture(spell and spell.icon) end
+				a.box:ClearAllPoints()
+				a.box:SetPoint("LEFT", a.key, "RIGHT", 10, 0)
+				a.name:SetText(value and SpellText(value) or title)
+				a.name:ClearAllPoints()
+				a.name:SetPoint("LEFT", a.box, "RIGHT", 6, 0)
+				local width = a.key:GetStringWidth() + 10 + 12 + 6 + a.name:GetStringWidth()
+				for index, t in ipairs(a.trinkets) do
+					local on = index == 1 -- le bijou du haut, choisi
+					t:SetShown(db.trinketButtons)
+					t.icon:SetTexture(TrinketIcon(Z.TRINKET_SLOTS[index], on))
+					t.icon:SetAlpha(on and 1 or 0.5)
+					t.chosen:SetShown(on)
+					t:ClearAllPoints()
+					t:SetPoint("LEFT", a.name, "RIGHT", 6 + (index - 1) * 19, 0)
+				end
+				if db.trinketButtons then width = width + 6 + 16 + 3 + 16 end
+				a:SetSize(math.ceil(width), 20)
+			end },
+	}
+end, { "rankChoice", "rankAdapt", "trinketButtons" }))
+
 -- Petites barres des vignettes de choix (maquette : .pick .mb et MB) : fond sombre, trait noir, la vie à la couleur
 -- de sa classe puis les segments du choix, en part de la barre : { début, largeur, couleur, hauteur (bande) }.
 -- Couleurs de la maquette : mon soin, celui d'un autre soigneur (plus pâle), tous ensemble, bouclier.
@@ -4141,25 +4369,28 @@ local function Chapters()
 				{ "button", "Mes macros...", function() Z:OpenMacros() end, "Votre bibliothèque de macros : écrire, vérifier, importer de /macro, puis glisser sur un clic ou dans une barre de sorts." },
 			} },
 			{ "Lancement du sort", tab = "Lancement et rangs", {
-				{ "check", "castOnDown", "Lancer le sort dès l'appui (plus rapide)" },
+				{ "custom", ILL.Behave },
+				{ "check", "castOnDown", "Lancer le sort dès l'appui (plus rapide)", short = "Lancer dès l'appui" },
 				{ "check", "autoRes", "Le même clic relève un joueur mort", short = "Le même raccourci relève un mort", "Si la cible est morte, votre sort de soin est remplacé par votre résurrection." },
 				{ "check", "enemyGuard", "Aucun soin sur un ennemi", "Sur une case qui montre un ennemi (Cible, Focalisation, allié sous Contrôle mental), un raccourci sans variante « Sur un ennemi » ne fait rien : votre soin ne part jamais vers lui. Cibler, Menu du joueur et Arrêter l'incantation marchent partout.", desc = "Un raccourci sans variante ennemie n'y fait rien." },
 				{ "check", "clicksPerSpec", "Clics propres à chaque spécialisation", short = "Raccourcis par spécialisation", "Chaque groupe de talents a ses clics et ses touches ; ils changent tout seuls avec vos talents. Décoché : les mêmes partout.", fine = true },
-				{ "check", "externalClicks", "Laisser Clique ou le jeu gérer les clics", "À cocher seulement si vous préférez Clique ou le clic-soin du jeu : les clics de Lyorune sont alors coupés.", fine = true },
+				{ "check", "externalClicks", "Laisser Clique ou le jeu gérer les clics", "À cocher seulement si vous préférez Clique ou le clic-soin du jeu : les clics de Lyorune sont alors coupés.", fine = true, full = true },
 			} },
 			{ "Rangs et bijoux", {
+				{ "custom", ILL.Ranks },
 				{ "check", "rankChoice", "Choisir le rang des sorts", "Pour garder de la mana : dans la fenêtre de choix d'un sort, un clic droit sur un sort à plusieurs rangs ouvre la liste de ses rangs (niveau, coût en mana). Décoché : tous vos raccourcis lancent le rang le plus haut ; les rangs déjà choisis sont gardés et reviennent si vous recochez.", desc = "Sinon, toujours le rang le plus haut." },
-				{ "check", "rankAdapt", "Rang adapté au niveau du joueur soigné", "Un rang choisi trop fort pour un joueur de bas niveau est remplacé, sur sa case, par le meilleur de vos rangs qu'il peut recevoir (jamais plus fort que celui choisi). Calculé hors combat ; en combat, la case garde son rang. Le rang le plus haut est déjà adapté par le jeu.", fine = true, dep = { "rankChoice", true } },
+				{ "check", "rankAdapt", "Rang adapté au niveau du joueur soigné", short = "Rang adapté au niveau du joueur", "Un rang choisi trop fort pour un joueur de bas niveau est remplacé, sur sa case, par le meilleur de vos rangs qu'il peut recevoir (jamais plus fort que celui choisi). Calculé hors combat ; en combat, la case garde son rang. Le rang le plus haut est déjà adapté par le jeu.", fine = true, dep = { "rankChoice", true } },
 				{ "check", "trinketButtons", "Bijoux avec les sorts", "Deux boutons au bout de chaque ligne : votre bijou du haut ou du bas, utilisé juste avant le sort, sur un joueur vivant. Une ligne qui a déjà un bijou garde ses boutons.", fine = true },
 			} },
 			{ "Suivi de mes raccourcis", tab = "Suivi et macros", {
-				{ "check", "clickStats", "Compter mes clics", "À côté de chaque ligne de ce chapitre : combien de fois vous l'avez utilisée, par personnage et par spécialisation. Une ligne jamais utilisée est grisée. Chaque clic compte, même si le sort échoue. Changer le sort d'une ligne remet son compte à zéro.", desc = "Combien de fois chaque ligne a servi." },
+				{ "check", "clickStats", "Compter mes clics", short = "Compter mes clics et mes touches", "À côté de chaque ligne de ce chapitre : combien de fois vous l'avez utilisée, par personnage et par spécialisation. Une ligne jamais utilisée est grisée. Chaque clic compte, même si le sort échoue. Changer le sort d'une ligne remet son compte à zéro.", desc = "Combien de fois chaque ligne a servi." },
+				{ "check", "newSpellAlert", "Signaler un nouveau sort sans clic", short = "Signaler un sort sans raccourci", "Quand vous apprenez un sort utilisable sur un allié qui n'a encore ni clic ni touche : un message, et le sort en haut de ce chapitre avec le bouton « Attribuer »." },
+				{ "check", "clickConflictAlert", "Signaler un clic pris aussi par le jeu", short = "Signaler un clic pris par le jeu", "Si le « clic pour lancer » du jeu utilise la même combinaison qu'un clic de Lyorune : un message, et la ligne en orange dans ce chapitre. Lyorune ne modifie jamais les raccourcis du jeu." },
 				{ "button", "Remettre mes comptes à zéro", function()
 					Z:ResetClickStats()
 					RefreshClicks()
 				end, "Remet à zéro les comptes de la spécialisation affichée.", dep = { "clickStats", true } },
-				{ "check", "newSpellAlert", "Signaler un nouveau sort sans clic", short = "Signaler un sort sans raccourci", "Quand vous apprenez un sort utilisable sur un allié qui n'a encore ni clic ni touche : un message, et le sort en haut de ce chapitre avec le bouton « Attribuer ».", fine = true },
-				{ "check", "clickConflictAlert", "Signaler un clic pris aussi par le jeu", "Si le « clic pour lancer » du jeu utilise la même combinaison qu'un clic de Lyorune : un message, et la ligne en orange dans ce chapitre. Lyorune ne modifie jamais les raccourcis du jeu.", fine = true },
+				{ "note", "Le résultat se voit dans « Mes raccourcis », plus haut : nombre de fois à droite, ligne jamais utilisée en pâle, bandeau du sort sans raccourci, clic pris par le jeu en orange.", 30 },
 			} },
 			{ "Macros pour les barres", master = "actionBarMacros", {
 				{ "check", "actionBarMacros", "Créer une macro par sort de mes clics", "Lyorune crée et tient à jour de vraies macros du jeu (leur nom commence par « Lyo: »), rangées dans /macro, onglet de votre personnage. Il ne touche à aucune autre macro." },
@@ -4788,8 +5019,8 @@ local function BuildChapter(index)
 				local part = { widget = widget, item = item, tab = tab, section = s }
 				widget.part = part
 				widget.Relayout = function() Layout(page) end -- Fit : la ligne a changé de hauteur
-				if item[1] == "check" and widget.label:GetStringWidth() <= LINE.HALF - LINE.NAME_X - 4 then
-					part.half = true -- case simple : sur deux colonnes avec sa voisine
+				if item[1] == "check" and not item.full and widget.label:GetStringWidth() <= LINE.HALF - LINE.NAME_X - 4 then
+					part.half = true -- case simple : sur deux colonnes avec sa voisine (full : seule sur sa ligne)
 					widget:SetWidth(LINE.HALF)
 				end
 				page.parts[#page.parts + 1] = part

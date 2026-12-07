@@ -1417,6 +1417,12 @@ end
 ----------------------------------------------------------------------------------------------------
 local ranksByName -- mes rangs par nom de sort, relus après chaque ApplyClicks (le grimoire a pu changer)
 
+-- Un joueur de ce niveau peut-il recevoir ce rang ? (règle du jeu : niveau d'apprentissage du rang moins 10)
+function Z.CanReceive(id, level)
+	local need = Z.RankFacts(id)
+	return need ~= nil and level >= need - 10
+end
+
 -- Le rang à lancer sur un joueur de ce niveau, à partir du rang choisi « id »
 function Z.FitRank(id, level)
 	if type(level) ~= "number" or (Z.IsSecret and Z.IsSecret(level)) or level <= 0 then return id end -- niveau inconnu : le rang choisi
@@ -1428,8 +1434,7 @@ function Z.FitRank(id, level)
 	end
 	local chosen, best = RankNumber(Z.RankText(id), nil), nil
 	for _, rank in ipairs(ranksByName[C_Spell.GetSpellName(id)] or {}) do -- du plus bas au plus haut
-		local need = Z.RankFacts(rank.id)
-		if chosen and rank.n < chosen and need and level >= need - 10 then best = rank.id end
+		if chosen and rank.n < chosen and Z.CanReceive(rank.id, level) then best = rank.id end
 	end
 	return best or id -- aucun rang assez bas : le rang choisi (le jeu dira « niveau trop bas »)
 end

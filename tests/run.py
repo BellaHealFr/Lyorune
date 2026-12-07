@@ -17494,7 +17494,7 @@ end)
 step("refonte des options, sous-lot 10a3 : noms courts dans la page, nom long dans la recherche, deplacements de s21", function()
   -- Un nom court pas encore posé est permis jusqu'au sous-lot de son chapitre ; un sous-lot fini retire son
   -- chapitre de cette table, vide en 10n. Les noms « raccourcis » (10a3) et les titres à interrupteur (10a2) sont posés.
-  local LATER = { ["Sorts et raccourcis"] = "10e", ["Mes soins"] = "10f", ["Affaiblissements"] = "10g",
+  local LATER = { ["Mes soins"] = "10f", ["Affaiblissements"] = "10g",
     ["Disposition"] = "10h", ["Joueurs"] = "10h", ["Apparence"] = "10i", ["Buffs et répartition"] = "10j", ["Alertes"] = "10j",
     ["Profils et partage"] = "10k", ["Général et aide"] = "10k", ["Les amis de Lyorune"] = "10l" }
   local MUST = { autoRes = true, clicksPerSpec = true, newSpellAlert = true, clickTooltip = true }
@@ -18286,6 +18286,87 @@ step("refonte des options, sous-lot 10e1 : Mes raccourcis (dessin, lignes de la 
   Z.Bindings, Z.SpecName, Z.NewSpells, Z.GameClickConflicts, Z.ClickCount = unpack(saved)
   for k, v in pairs(db) do Z.db[k] = v end
   Z.RefreshClicks()
+  assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10e2a : bandes du lancement et des rangs (sorts du joueur, legendes, rangees), cases sur deux colonnes, phrase du suivi", function()
+  local UI, L = Z.UI, Z.L
+  local db = {}
+  for _, k in ipairs({ "castOnDown", "autoRes", "enemyGuard", "rankChoice", "rankAdapt", "trinketButtons", "externalClicks" }) do db[k] = Z.db[k] end
+  local saved = { Z.Bindings, Z.KnownSpells, Z.RankFacts, Z.class }
+  local ok, err = pcall(function()
+    Z.class = "PRIEST"
+    Z.Bindings = function() return {
+      { kind = "click", key = "2", value = "@target" },
+      { kind = "click", key = "1", value = "Soins" },
+    } end
+    -- Soins : rangs 1 à 5, appris aux niveaux 1, 12, 24, 36, 48
+    local ranks = {}
+    for n = 1, 5 do ranks[n] = { id = 9000 + n, n = n, sub = "Rang " .. n } end
+    Z.KnownSpells = function() return { { name = "Prière de soins", icon = 1, id = 596, top = 1, ranks = {} },
+      { name = "Soins", icon = 2, id = 9005, top = 5, ranks = ranks } } end
+    Z.RankFacts = function(id) local n = id - 9000 return n >= 1 and n <= 5 and (n == 1 and 1 or (n - 1) * 12) or nil, 100 end
+    Z.SetOptions({ castOnDown = true, autoRes = true, enemyGuard = true, rankChoice = true, rankAdapt = true, trinketButtons = true })
+    Z:ToggleOptions("Sorts et raccourcis")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Sorts et raccourcis")
+    assert(page.bands and #page.bands == 2, "deux bandes : " .. tostring(page.bands and #page.bands))
+    local behave, rank = page.bands[1], page.bands[2]
+    behave:Update() rank:Update()
+    -- Lancement : la frise (un dessin, pas une case), un mort, un ennemi
+    assert(#behave.figs == 3 and behave.figs[1].arts.frise and not behave.figs[1].cell:IsShown(), "frise dessinee")
+    assert(behave.figs[1].caption:GetText() == UI.Unbreak(L["Le sort part dès l'appui"]), "legende de l'appui")
+    assert(behave.figs[2].caption:GetText() == UI.Unbreak(L["Votre raccourci de soin lance %s"]:format("Résurrection")), "resurrection du pretre : " .. behave.figs[2].caption:GetText())
+    assert(behave.figs[2].cell.text:GetText() == L["Mort"], "case morte")
+    local enemy = behave.figs[3].cell
+    assert(enemy.text:GetText() == L["Cible"] and enemy.hp._barColor[1] > 0.8 and enemy.hp._barColor[2] < 0.3, "case ennemie rouge")
+    -- (relecture) l'ennemi n'a ni rôle, ni icône de classe, ni barre de ressource
+    local roleWas, manaWas, classWas = Z.db.showRole, Z.db.manaBars, Z.db.showClassIcon
+    Z.db.showRole, Z.db.manaBars, Z.db.showClassIcon = true, "ALL", true
+    behave:Update()
+    assert(not enemy.role:IsShown() and not enemy.power:IsShown() and not enemy.class:IsShown(), "ennemi sans role ni mana")
+    Z.db.showRole, Z.db.manaBars, Z.db.showClassIcon = roleWas, manaWas, classWas
+    -- (relecture) un raccourci changé plus haut : la bande suit
+    Z.Bindings = function() return { { kind = "click", key = "1", value = "Rénovation" } } end
+    Z.RefreshClicks()
+    assert(behave:IsVisible() and rank.figs[3].arts.ligne.name:GetText() == Z:ActionText("Rénovation"), "bande qui suit les raccourcis")
+    Z.Bindings = function() return { { kind = "click", key = "2", value = "@target" }, { kind = "click", key = "1", value = "Soins" } } end
+    Z.RefreshClicks() behave:Update() rank:Update()
+    Z.SetOptions({ castOnDown = false, autoRes = false, enemyGuard = false })
+    assert(behave.figs[1].caption:GetText() == UI.Unbreak(L["Le sort part quand le bouton est relâché"]), "legende du relache")
+    assert(behave.figs[2].caption:GetText() == UI.Unbreak(L["Votre raccourci de soin ne fait rien sur un mort"]), "mort sans resurrection")
+    assert(behave.figs[3].caption:GetText() == UI.Unbreak(L["Ennemi : votre soin part quand même"]), "ennemi soigne")
+    -- Une classe sans résurrection : jamais de sort inventé
+    Z.class = "MAGE"
+    Z.SetOptions({ autoRes = true })
+    behave:Update()
+    assert(behave.figs[2].caption:GetText() == UI.Unbreak(L["Votre raccourci de soin ne fait rien sur un mort"]), "mage sans resurrection")
+    Z.class = "PRIEST"
+    -- Rangs : le sort à rangs de mes raccourcis, ses quatre rangs les plus hauts, le rang reçu selon la règle du jeu
+    local list = rank.figs[1].arts.rangs
+    assert(list and list.title:GetText() == "Soins" and list.lines[1]:GetText():find("Rang 5", 1, true) and list.lines[4]:GetText():find("Rang 2", 1, true), "liste des rangs")
+    -- rang 5 appris au niveau 48 : un joueur de niveau 32 ; il reçoit le rang 4 (36 - 10 <= 32 < 48 - 10)
+    assert(rank.figs[2].caption:GetText() == UI.Unbreak(L["Joueur de niveau %d : il reçoit le rang %d"]:format(32, 4)), "rang recu : " .. rank.figs[2].caption:GetText())
+    assert(rank.figs[2].cell.text:GetText() == L["niveau %d"]:format(32), "niveau sur la case")
+    -- la ligne et ses bijoux, sur une rangée à part
+    local line = rank.figs[3].arts.ligne
+    assert(rank.figs[3].x == 0 and line.name:GetText() == Z:ActionText("Soins") and line.trinkets[1]:IsShown() and line.trinkets[1].chosen:IsShown(), "ligne avec bijoux")
+    Z.SetOptions({ rankChoice = false, trinketButtons = false })
+    assert(#list.lines >= 1 and list.lines[1]:GetText() == L["Rang le plus haut"] and not list.lines[2]:IsShown(), "rang le plus haut seul")
+    assert(rank.figs[2].caption:GetText() == UI.Unbreak(L["Joueur de niveau %d : le jeu baisse le rang tout seul"]:format(32)), "le jeu baisse le rang")
+    assert(not line.trinkets[1]:IsShown() and rank.figs[3].caption:GetText() == UI.Unbreak(L["Pas de bouton de bijou"]), "sans bijou")
+    -- Cases sur deux colonnes ; « Laisser Clique... » seule sur sa ligne ; noms courts de la maquette
+    local s = page.content.settings
+    assert(s.castOnDown.part.half and s.autoRes.part.half and not s.externalClicks.part.half, "colonnes de la maquette")
+    assert(s.castOnDown.label:GetText() == L["Lancer dès l'appui"] and s.clickStats.label:GetText() == L["Compter mes clics et mes touches"], "noms courts")
+    for _, text in ipairs({ "Le sort part dès l'appui", "Rang le plus haut", "Votre raccourci de soin lance %s (%s en combat)", "Brute du Fléau",
+      "Le résultat se voit dans « Mes raccourcis », plus haut : nombre de fois à droite, ligne jamais utilisée en pâle, bandeau du sort sans raccourci, clic pris par le jeu en orange." }) do
+      assert(Z.translations.enUS[text], "sans traduction : " .. text)
+    end
+    w:Hide()
+  end)
+  Z.Bindings, Z.KnownSpells, Z.RankFacts, Z.class = unpack(saved)
+  Z.SetOptions(db)
   assert(ok, err)
 end)
 

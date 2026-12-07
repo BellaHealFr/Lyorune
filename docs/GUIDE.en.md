@@ -162,7 +162,9 @@ There is no limit: add as many lines as you like. All lines stay visible; when t
 - **Stop casting**: in the spell choice window, this button turns a click into a "stop" that interrupts the spell being cast (a long heal that is no longer needed, for example).
 - A left or right click without a spell, alone or with Shift, Ctrl, Alt, keeps its usual role: target the player, open their menu.
 
-The settings of the click itself are in the **Casting the spell** part, below the list: "Cast on key press (faster)", "The same shortcut raises the dead", "No healing on an enemy", then further down the clicks per specialization and "Let Clique or the game handle clicks". Choosing ranks and trinkets have their own part, **Ranks and trinkets**; counting your clicks and the two warnings explained below have theirs, **Tracking my shortcuts**.
+The settings of the click itself are in the **Casting the spell** part, below the list: "Cast on press", "The same shortcut raises the dead", "No healing on an enemy", "Shortcuts per specialization", then alone on its line "Let Clique or the game handle clicks". Choosing ranks and trinkets have their own part, **Ranks and trinkets**; counting your clicks and the two warnings explained below have theirs, **Tracking my shortcuts**, whose result shows in the list of your bindings.
+
+At the top of these parts, a picture shows what your settings do, with your own spells: when your spell goes (on press or on release), what your healing binding does on a dead player (your resurrection, if you have one) and on an enemy; then the rank list of one of your spells, the rank a lower level player gets, and a binding line with its trinkets. Change a setting: the picture follows.
 
 ### A click the game also uses
 

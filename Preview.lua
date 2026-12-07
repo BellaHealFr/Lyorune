@@ -513,7 +513,10 @@ local function Fill(cell, index, sample, pose)
 		cell.text:SetTextColor(0.95, 0.35, 0.35)
 	else
 		local br, bg, bb = r, g, b -- couleur de la barre : classe, ou vie restante
-		if db.color == "CLASS" then
+		if pose and pose.enemy then -- ennemi posé (bande « Lancement du sort ») : la couleur de camp des vraies cases
+			br, bg, bb = Z.ENEMY_COLOR[1], Z.ENEMY_COLOR[2], Z.ENEMY_COLOR[3]
+			cell.name:SetTextColor(1, 1, 1)
+		elseif db.color == "CLASS" then
 			cell.name:SetTextColor(1, 1, 1)
 		else
 			br, bg, bb = 1 - health / 100, health / 100 * 0.8, 0.2
@@ -533,6 +536,7 @@ local function Fill(cell, index, sample, pose)
 		else
 			cell.text:SetText("")
 		end
+		if pose and pose.text then cell.text:SetText(pose.text) end -- texte posé : « Cible », « niveau 44 »
 	end
 	-- Joueur en bonne santé estompé (réglage healthyFade), comme sur les vraies cases
 	local faded = db.healthyFade and not dead and health >= db.healthyFadeAt
@@ -615,12 +619,14 @@ local function Fill(cell, index, sample, pose)
 	if pose and pose.role then -- rôle posé (cadre de raid de l'Accueil : le rôle lisible d'un vrai joueur)
 		role = (pose.role == "TANK" or pose.role == "HEALER") and pose.role or nil
 	end
-	local icon = role == "TANK" and "roleicon-tiny-tank" or role == "HEALER" and "roleicon-tiny-healer"
-		or db.showDpsRole and "roleicon-tiny-dps" -- (C25, comme les vraies cases)
+	local enemy = pose and pose.enemy -- ennemi posé : ni rôle, ni classe, ni ressource, comme une vraie case de cible ennemie
+	if enemy then role = nil end
+	local icon = not enemy and (role == "TANK" and "roleicon-tiny-tank" or role == "HEALER" and "roleicon-tiny-healer"
+		or db.showDpsRole and "roleicon-tiny-dps") -- (C25, comme les vraies cases)
 	cell.role:SetShown(db.showRole and icon and true or false)
 	if icon then cell.role:SetAtlas(icon) end
 	Z.PlaceLeader(cell) -- l'icône de rôle vient d'apparaître ou de disparaître (C24)
-	if db.showClassIcon then Z.SetClassIcon(cell.class, class) else cell.class:Hide() end
+	if db.showClassIcon and not enemy then Z.SetClassIcon(cell.class, class) else cell.class:Hide() end
 	-- Chef de groupe sur la première case, un assistant par groupe de cinq en raid
 	local leader = db.showLeader and ((sample or index == 1) and "LeaderIcon" or size > 5 and slot == 0 and "AssistantIcon")
 	if leader then cell.leader:SetTexture("Interface\\GroupFrame\\UI-Group-" .. leader) end
@@ -636,7 +642,7 @@ local function Fill(cell, index, sample, pose)
 		end
 	end
 	cell.powerType, cell.powerToken = power and power[1] or 0, power and power[2] or "MANA"
-	local mana = db.manaBars == "ALL" or (db.manaBars == "HEALERS" and role == "HEALER" and not power)
+	local mana = not enemy and (db.manaBars == "ALL" or (db.manaBars == "HEALERS" and role == "HEALER" and not power))
 	if mana ~= cell.powerShown then
 		cell.powerShown = mana
 		cell.power:SetShown(mana)
@@ -932,7 +938,7 @@ end
 -- montrer, rien d'autre (ni soins sur la durée, ni affaiblissements, ni coins, ni répartition). En % de sa vie :
 -- health, mine (mon soin en route), others (celui d'un autre soigneur), shield, healAbsorb, hotLeft (mes soins sur
 -- la durée sur la barre), pending ; veil (voile de l'incantation, de 0 à 1), range (1 : hors de portée, 2 : très
--- loin), los (œil hors de vue), class ; glide (posé par UI.Band : les barres glissent). Aucune valeur lue sur un vrai
+-- loin), los (œil hors de vue), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi) ; glide (posé par UI.Band : les barres glissent). Aucune valeur lue sur un vrai
 -- joueur.
 function Z.FakePose(fields)
 	local pose = { health = 100, mine = 0, others = 0, shield = 0, healAbsorb = 0, hots = {}, corners = {}, buffs = {} }

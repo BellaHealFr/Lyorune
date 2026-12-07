@@ -272,6 +272,7 @@ end
 -- Couleur de classe, naturelle ou vive selon le réglage (Z.ClassColor, Themes.lua)
 -- Sur les cases cible et focalisation (extra), un personnage non joueur prend la couleur de son camp.
 local ENEMY_COLOR, FRIEND_COLOR = { 0.85, 0.20, 0.18 }, { 0.30, 0.75, 0.35 }
+Z.ENEMY_COLOR = ENEMY_COLOR -- (bande « Lancement du sort » des options : la même couleur sur une fausse case ennemie)
 
 -- Maître d'un familier (C26) : pet -> player, partypet2 -> party2, raidpet7 -> raid7
 local function OwnerUnit(unit)

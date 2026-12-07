@@ -161,7 +161,9 @@ Il n'y a pas de limite : ajoutez autant de lignes que vous voulez. Toutes les li
 - **Arrêter l'incantation** : dans la fenêtre de choix du sort, ce bouton fait d'un clic un « stop » qui interrompt le sort en cours (un long soin devenu inutile, par exemple).
 - Un clic gauche ou droit sans sort, seul ou avec Maj, Ctrl, Alt, garde son rôle habituel : cibler le joueur, ouvrir son menu.
 
-Les réglages du clic lui-même sont dans la partie **Lancement du sort**, sous la liste : « Lancer le sort dès l'appui (plus rapide) », « Le même raccourci relève un mort », « Aucun soin sur un ennemi », puis plus bas les clics par spécialisation et « Laisser Clique ou le jeu gérer les clics ». Le choix des rangs et les bijoux ont leur partie, **Rangs et bijoux** ; le compte de vos clics et les deux signalements expliqués plus bas, la leur, **Suivi de mes raccourcis**.
+Les réglages du clic lui-même sont dans la partie **Lancement du sort**, sous la liste : « Lancer dès l'appui », « Le même raccourci relève un mort », « Aucun soin sur un ennemi », « Raccourcis par spécialisation », puis seule sur sa ligne « Laisser Clique ou le jeu gérer les clics ». Le choix des rangs et les bijoux ont leur partie, **Rangs et bijoux** ; le compte de vos clics et les deux signalements expliqués plus bas, la leur, **Suivi de mes raccourcis**, dont le résultat se voit dans la liste de vos raccourcis.
+
+En tête de ces parties, une image montre ce que font vos réglages, avec vos propres sorts : quand votre sort part (à l'appui ou au relâché), ce que fait votre raccourci de soin sur un mort (votre résurrection, s'il en a une) et sur un ennemi ; puis la liste des rangs d'un de vos sorts, le rang qu'un joueur de plus bas niveau reçoit, et une ligne de raccourci avec ses bijoux. Changez un réglage : l'image suit.
 
 ### Un clic que le jeu prend aussi
 
