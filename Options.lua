@@ -1260,6 +1260,7 @@ local rows, barIcons = {}, {}
 local ROW_H = 27            -- hauteur d'une ligne de raccourci ; toutes sont visibles, la page défile
 local COUNT_W = 44          -- largeur du nombre d'utilisations d'une ligne (statistiques de mes clics)
 local clickList, specLine, barBox -- lignes du chapitre Sorts et raccourcis, créées à sa première ouverture
+local homeBinds -- « Vos raccourcis » de l'Accueil (HOME.Binds), redessinés avec la liste
 
 local function SpellText(value)
 	return Z:ActionText(value)
@@ -1386,6 +1387,7 @@ function RefreshClicks()
 end
 -- Appelé aussi par ApplyClicks : la liste suit les changements faits ailleurs (macros, partage), si elle est visible
 Z.RefreshClicks = function()
+	if homeBinds and homeBinds:IsVisible() then homeBinds:Update() end -- (fermé : redessiné à l'ouverture)
 	if clickList and clickList:IsVisible() then RefreshClicks() -- « Annuler mes changements » suit aussi
 	elseif UpdateFoot then UpdateFoot() end
 end
@@ -2602,7 +2604,7 @@ HOME.PET_CLASSES = { HUNTER = true, WARLOCK = true } -- classes à familier du f
 HOME.RAID_HEALTH = { 96, 100, 83, 71, 100, 88, 64, 100, 91, 77 } -- vie des faux joueurs de la miniature, en %
 HOME.RAID_ROLES = { TANK = "Tanks", HEALER = "Soigneurs", DAMAGER = "Dégâts" } -- noms des blocs, comme les vrais cadres
 HOME.RAID_HELP = "Un clic mène au réglage, dans « %s ». Rien ne se règle ici : chaque réglage n'existe qu'à un seul endroit."
-HOME.SIZE_HELP = "En jeu, Lyorune dessine votre vrai groupe. Seul, il montre un faux groupe de cette taille, comme le mode test."
+HOME.SIZE_HELP = "En jeu, Lyorune dessine votre vrai groupe. Seul, il montre un faux groupe de cette taille, rangé comme le mode test. Ces boutons ne changent que ce dessin : le mode test garde les siens, sous la case témoin."
 
 -- Repère d'or : un disque (masque rond du jeu, déjà celui du logo du Classique) et son chiffre
 function HOME.RaidMark(parent, n)
@@ -2622,10 +2624,12 @@ function HOME.RaidMark(parent, n)
 	return m
 end
 
--- Combien de joueurs montrer : le faux groupe du mode test s'il est ouvert, votre groupe, sinon « Seul, montrer »
+-- Combien de joueurs montrer : votre groupe, sinon « Seul, montrer » (le faux groupe aussi quand le mode test est
+-- ouvert). « Seul, montrer » ne règle que la miniature, jamais le mode test (retour en jeu du 07/12 : le mode test a
+-- ses propres boutons) ; au départ, la taille du mode test. Non enregistré : ce n'est pas un réglage.
 function HOME.RaidCount()
 	if not Z.previewActive and IsInGroup() then return math.max(1, math.min(40, GetNumGroupMembers())), true end
-	return Z:PreviewSize(), false
+	return HOME.size or Z:PreviewSize(), false
 end
 
 -- Une valeur lisible (jamais secrète), sinon nil : rien n'est comparé sur une valeur secrète
@@ -2665,7 +2669,11 @@ function HOME.RaidMembers(count, grouped)
 end
 
 -- Les blocs de la miniature, comme les vrais cadres (Frames.lua, HeaderAttributes) : par groupe (« Groupe » seul en
--- groupe de cinq), par rôle dans l'ordre choisi, ou une seule grille ; trié dans chaque bloc
+-- groupe de cinq), par rôle dans l'ordre choisi, ou une seule grille ; trié dans chaque bloc. Par rôle, un groupe de
+-- cinq reste un seul bloc « Groupe », rangé par rôle (le cadre « Groupe » du jeu, trié par ASSIGNEDROLE : retour en
+-- jeu du 07/12, la miniature le coupait en blocs par rôle). Seul, le faux groupe est rangé comme le mode test
+-- (Preview.lua, Layout) : par paquets de cinq, quel que soit le rangement, ou en une grille (retour en jeu du 07/12 :
+-- par rôle, le faux groupe de 40 laissait des trous, loin des huit groupes pleins du mode test)
 function HOME.RaidBlocks(count, grouped)
 	local db = Z.db
 	local member = HOME.RaidMembers(count, grouped)
@@ -2674,7 +2682,16 @@ function HOME.RaidBlocks(count, grouped)
 	for class in Z.ClassOrder():gmatch("[^,]+") do n = n + 1; rank[class] = n end
 	local sort = db.sortOrder
 	if db.layout == "ROLE" and sort == "CLASS" then sort = "NAME" end -- comme les vrais cadres : par nom dans chaque rôle
+	local party = count <= 5
+	if not grouped then sort = db.sortOrder end -- (faux groupe : trié comme le mode test, Preview.lua Order)
+	local roleRank -- vrai groupe de cinq rangé par rôle : le rôle d'abord, dans l'ordre choisi
+	if grouped and party and db.layout == "ROLE" then
+		roleRank = {}
+		local r = 0
+		for role in (db.roleOrder .. ",NONE"):gmatch("[^,]+") do r = r + 1; roleRank[role] = r end
+	end
 	local function before(a, b)
+		if roleRank and a.role ~= b.role then return (roleRank[a.role] or 99) < (roleRank[b.role] or 99) end
 		if sort == "CLASS" and a.class ~= b.class then return (rank[a.class] or 99) < (rank[b.class] or 99) end
 		if sort == "INDEX" or a.name == b.name then return a.index < b.index end
 		return a.name < b.name
@@ -2687,13 +2704,13 @@ function HOME.RaidBlocks(count, grouped)
 	end
 	if db.layout == "GRID" then
 		Add(L["Raid"], member)
-	elseif db.layout == "ROLE" then
+	elseif db.layout == "ROLE" and grouped and not party then
 		for role in db.roleOrder:gmatch("[^,]+") do
 			local list = {}
 			for _, m in ipairs(member) do if m.role == role then list[#list + 1] = m end end
 			Add(L[HOME.RAID_ROLES[role] or role], list)
 		end
-	elseif count <= 5 then
+	elseif party then
 		Add(L["Groupe"], member)
 	else
 		for g = 1, 8 do
@@ -2785,36 +2802,44 @@ end
 function HOME.RaidFrame(page, width)
 	local box = CreateFrame("Frame", nil, page)
 	box:SetSize(width, 200)
-	-- « Seul, montrer : 5 10 25 40 » : petits boutons au trait fin, le choisi au trait d'or (maquette), même valeur que
-	-- « Mode test » sous la case témoin
+	-- « Seul, montrer : 5 10 25 40 » : une petite rangée de choix, le choisi marqué comme dans « Mode test » sous la
+	-- case témoin (fond d'accent, bouton du jeu ou plaque dorée selon le thème : retour en jeu du 07/12, le trait
+	-- d'or seul disparaissait sous la plaque des boutons du thème Druide), même valeur que « Mode test »
 	box.size = CreateFrame("Frame", nil, box)
 	box.size:SetSize(width, 22)
 	box.size:SetPoint("TOPLEFT")
 	box.size.label = UI.Label(box.size, 11, nil, "dim")
 	box.size.label:SetPoint("LEFT", LINE.INDENT, 0)
 	box.size.label:SetText(L["Seul, montrer :"])
-	local seg = { segments = {} }
-	local x = LINE.INDENT + math.ceil(box.size.label:GetStringWidth()) + 8
+	local strip = CreateFrame("Frame", nil, box.size)
+	strip:SetPoint("LEFT", LINE.INDENT + math.ceil(box.size.label:GetStringWidth()) + 8, 0)
+	strip.bg = UI.Paint(UI.Tex(strip, "BACKGROUND"), "panel")
+	strip.bg:SetAllPoints()
+	strip.border = UI.Paint(UI.Border(strip, 1), "line")
+	local seg = { segments = {}, strip = strip }
+	local x = 2
 	for i, count in ipairs(HOME.RAID.SIZES) do
-		local b = UI.Button(box.size, tostring(count), 28, 18, function()
-			if Z:PreviewSize() == count and not Z.previewActive then return end
-			Z:SetPreviewSize(count)
+		local b = UI.Button(strip, tostring(count), 30, 18, function()
+			if HOME.size == count then return end
+			HOME.size = count
 			box:Update()
-			if witness then witness.Update() end -- « Mode test » sous la case témoin suit
 		end)
 		b.value = count
 		b.label:SetJustifyH("CENTER")
 		b.label:SetFont(UI.Font(), 11, "")
 		b.tip = L["Faux groupe de %d joueurs."]:format(count)
+		UI.Paint(b.bg, "accent", 0.85) -- fond du choix sélectionné, comme UI.Segmented
 		b:SetPoint("LEFT", x, 0)
-		x = x + 28 + 4
+		x = x + 30 + 2
+		UI.Style(b, "segment")
 		seg.segments[i] = b
 	end
+	strip:SetSize(x, 22)
 	function seg.Update()
+		local current, kit = HOME.RaidCount(), UI.Kit()
 		for _, b in ipairs(seg.segments) do
-			local on = b.value == Z:PreviewSize()
-			UI.Paint(b.border, on and "accent" or "line")
-			UI.Paint(b.label, on and "accent" or "dim")
+			b.selected = b.value == current
+			UI.styles.segment(b, kit)
 		end
 	end
 	box.seg = seg
@@ -3043,6 +3068,447 @@ function HOME.RaidFrame(page, width)
 		if box:IsVisible() then box:Update() end
 	end
 	Z:OnRosterSettled(box.OnRoster)
+	return box
+end
+
+----------------------------------------------------------------------------------------------------
+-- Vos raccourcis (maquette, illBinds) : les raccourcis de la spécialisation active (Z:Bindings), dessinés. La souris
+-- si vous cliquez (boutons 1 à 5, et les touches Bouton 6 et plus ou la molette, qui sont des boutons de la souris),
+-- ses boutons de côté seulement s'ils servent ; les touches du clavier en capuchons, avec leurs modificateurs. Un
+-- bouton utilisé sans modificateur prend l'icône de son sort (sous un masque de la forme du bouton) ; la molette est
+-- en or si elle sert (molette ou clic milieu). Souris et clavier côte à côte, le clavier dessous s'il manque de la
+-- place. Images de la souris : outils/souris.py. Redessiné à l'ouverture et à chaque changement de raccourci
+-- (Z.RefreshClicks, appelé par ApplyClicks, donc aussi au changement de talents) ; rien quand l'Accueil est fermé.
+----------------------------------------------------------------------------------------------------
+HOME.BINDS = { PAD_TOP = 13, PAD_BOTTOM = 9, PAD_X = 12, GAP = 26, SIDE_GAP = 12, LABEL_GAP = 7, KEY_ROW = 8, KEY_COL = 18,
+	ICON = 12, CAP_H = 24, MOUSE_W = 54, MOUSE_H = 84, ART_W = 64, ART_H = 128, SIDE_H = 11, TINT = 0.6,
+	BODY = { 0.110, 0.114, 0.129 }, EDGE = { 0.420, 0.435, 0.471 }, IDLE = { 0.165, 0.173, 0.192 },
+	WHEEL = { 0.784, 0.627, 0.251 }, GRAY = { 0.553, 0.553, 0.553 }, TEXT = { 0.925, 0.925, 0.925 },
+	KEY = { 0.910, 0.910, 0.910 }, MOD = { 0.722, 0.722, 0.722 }, ART = "Interface\\AddOns\\Lyorune\\Media\\" }
+HOME.BINDS_HELP = "Le dessin suit vos raccourcis : la souris si vous cliquez, ses boutons de côté s'ils servent, les touches si vous jouez au clavier. Le sort part toujours sur la case survolée."
+HOME.BINDS_EXTERNAL = "Clique ou le clic-soin du jeu gère vos clics (« Laisser Clique ou le jeu gérer les clics », dans Sorts et raccourcis) : Lyorune ne lance aucun sort sur ses cases."
+HOME.BINDS_EMPTY = "Aucun raccourci dans cette spécialisation."
+HOME.MODIFIER_PREFIX = { "ALT%-", "CTRL%-", "SHIFT%-", "META%-" }
+
+-- « Vos raccourcis : Restauration » : le nom de la spécialisation active, s'il est connu
+function HOME.BindsTitle()
+	local name = Z:SpecName()
+	if name == "?" or name:find("^n° ") then return "" end
+	return " : " .. name
+end
+
+-- Icône de ce que lance un raccourci : le sort, l'icône d'une macro ; nil pour Cibler, Menu, Arrêter (carré gris)
+function HOME.BindIcon(value)
+	if type(value) ~= "string" or value == "" then return nil end
+	local ref = Z.MacroRef(value)
+	if ref then
+		local macro = Z:FindMacro(ref)
+		return macro and Z:MacroIcon(macro.body) or nil
+	end
+	if value:sub(1, 1) == "@" then return nil end
+	if Z.IsMacro(value) then return Z:MacroIcon(value) end
+	return C_Spell.GetSpellTexture(Z.SpellOf(value))
+end
+
+-- Range les raccourcis : ceux de la souris (côté gauche : clic gauche et boutons de côté ; côté droit : clic droit,
+-- milieu, molette) et ceux du clavier. Renvoie aussi, pour la souris, la valeur de chaque bouton utilisé sans
+-- modificateur (teinte), les boutons de côté qui servent et si la molette sert.
+function HOME.SplitBinds(bindings)
+	local split = { left = {}, right = {}, keys = {}, plain = {}, sides = {}, wheel = false }
+	local sideSeen = {}
+	for _, binding in ipairs(bindings) do
+		local button, plain, wheel
+		if binding.kind == "click" then
+			local modifier, n = Z.ParseClickKey(binding.key)
+			button, plain = tonumber(n), modifier == ""
+		else
+			local bare, before = binding.key, nil
+			repeat -- (modificateurs dans n'importe quel ordre : « SHIFT-CTRL-F »)
+				before = bare
+				for _, prefix in ipairs(HOME.MODIFIER_PREFIX) do bare = bare:gsub("^" .. prefix, "") end
+			until bare == before
+			button = tonumber(bare:match("^BUTTON(%d+)$"))
+			wheel = bare:find("^MOUSEWHEEL") ~= nil
+			plain = bare == binding.key
+		end
+		if wheel or button == 3 then split.wheel = true end
+		if button and button >= 4 and not sideSeen[button] then
+			sideSeen[button] = true
+			split.sides[#split.sides + 1] = button
+		end
+		if button and plain and not split.plain[button] then split.plain[button] = binding.value end
+		if button == 1 or (button and button >= 4) then split.left[#split.left + 1] = binding
+		elseif button or wheel then split.right[#split.right + 1] = binding
+		else split.keys[#split.keys + 1] = binding end
+	end
+	table.sort(split.sides)
+	return split
+end
+
+-- L'icône d'un sort (12 pixels, bord noir) et son nom, sur une étiquette de la souris ou une ligne du clavier
+function HOME.IconSpell(f)
+	local B = HOME.BINDS
+	f.icon = f:CreateTexture(nil, "ARTWORK")
+	f.icon:SetSize(B.ICON, B.ICON)
+	f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	f.edge = UI.Border(f, 1)
+	f.edge:ClearAllPoints()
+	f.edge:SetPoint("TOPLEFT", f.icon, "TOPLEFT", -1, 1)
+	f.edge:SetPoint("BOTTOMRIGHT", f.icon, "BOTTOMRIGHT", 1, -1)
+	f.edge:SetColor(0, 0, 0, 1)
+	f.spell = UI.Text(f, 12)
+	f.spell:SetTextColor(B.TEXT[1], B.TEXT[2], B.TEXT[3])
+	f.spell:SetWordWrap(false)
+	return f
+end
+
+-- Une étiquette de la souris : le nom de la combinaison (petit, gris) au-dessus, puis l'icône et le sort
+function HOME.BindLabel(parent)
+	local f = HOME.IconSpell(CreateFrame("Frame", nil, parent))
+	f.combo = UI.Text(f, 10)
+	f.combo:SetTextColor(UI.BAND.MUTE[1], UI.BAND.MUTE[2], UI.BAND.MUTE[3])
+	f.combo:SetWordWrap(false)
+	return f
+end
+
+-- Pose l'icône d'un raccourci (carré gris sans icône : Cibler, Menu du joueur)
+function HOME.SetBindIcon(texture, value)
+	local icon = HOME.BindIcon(value)
+	if icon then
+		texture:SetTexture(icon)
+		texture:SetVertexColor(1, 1, 1, 1)
+	else
+		texture:SetColorTexture(HOME.BINDS.GRAY[1], HOME.BINDS.GRAY[2], HOME.BINDS.GRAY[3], 1)
+	end
+end
+
+-- Remplit une étiquette ; right : alignée à droite (côté gauche de la souris). Renvoie sa largeur.
+function HOME.FillBindLabel(f, binding, right)
+	local B = HOME.BINDS
+	f.combo:SetText(Z:TriggerLabel(binding))
+	f.spell:SetText(SpellText(binding.value))
+	HOME.SetBindIcon(f.icon, binding.value)
+	local comboW, spellW = math.ceil(f.combo:GetStringWidth()), math.ceil(f.spell:GetStringWidth())
+	local width = math.max(comboW, 1 + B.ICON + 6 + spellW) -- (1 : le bord noir de l'icône)
+	local anchor = right and "RIGHT" or "LEFT"
+	f.combo:ClearAllPoints()
+	f.combo:SetPoint("TOP" .. anchor, 0, 0)
+	-- l'icône à la même hauteur des deux côtés de la souris, le nom centré sur elle
+	f.icon:ClearAllPoints()
+	if right then f.icon:SetPoint("BOTTOMRIGHT", -(spellW + 6), 2) else f.icon:SetPoint("BOTTOMLEFT", 1, 2) end
+	f.spell:ClearAllPoints()
+	f.spell:SetPoint("LEFT", f.icon, "RIGHT", 6, 0)
+	f:SetSize(width, 28)
+	f:Show()
+	return width
+end
+
+-- Un capuchon de touche : bord gris, bas plus épais, fond sombre (petit et gris pour un modificateur)
+function HOME.KeyCap(parent)
+	local B = HOME.BINDS
+	local cap = CreateFrame("Frame", nil, parent)
+	cap:SetHeight(B.CAP_H)
+	cap.edge = UI.RoundTex(cap, "BORDER")
+	cap.edge:SetAllPoints()
+	cap.edge:SetVertexColor(B.EDGE[1], B.EDGE[2], B.EDGE[3], 1)
+	cap.fill = UI.RoundTex(cap, "ARTWORK")
+	cap.fill:SetPoint("TOPLEFT", 1, -1)
+	cap.fill:SetPoint("BOTTOMRIGHT", -1, 3)
+	cap.fill:SetVertexColor(B.BODY[1], B.BODY[2], B.BODY[3], 1)
+	cap.text = UI.Text(cap, 11)
+	cap.text:SetPoint("CENTER", 0, 1)
+	cap.text:SetWordWrap(false)
+	return cap
+end
+
+-- Écrit un capuchon ; renvoie sa largeur (24 au moins, 5 de marge de chaque côté)
+function HOME.FillKeyCap(cap, text, modifier)
+	local B = HOME.BINDS
+	local color = modifier and B.MOD or B.KEY
+	cap.text:SetFont(UI.Font(), modifier and 9.5 or 11, "")
+	cap.text:SetTextColor(color[1], color[2], color[3])
+	cap.text:SetText(text)
+	local width = math.max(B.CAP_H, math.ceil(cap.text:GetStringWidth()) + 12)
+	cap:SetWidth(width)
+	cap:Show()
+	return width
+end
+
+-- Une ligne du clavier : ses modificateurs, sa touche, puis l'icône et le sort
+function HOME.KeyRow(parent)
+	local row = HOME.IconSpell(CreateFrame("Frame", nil, parent))
+	row:SetHeight(HOME.BINDS.CAP_H)
+	row.caps = {}
+	return row
+end
+
+-- Remplit une ligne du clavier ; renvoie sa largeur
+function HOME.FillKeyRow(row, binding)
+	local B = HOME.BINDS
+	-- « Ctrl + Maj + F » : un capuchon par mot (coupé sur « + » entouré d'espaces : la touche « + » reste entière)
+	local parts, rest = {}, Z:TriggerLabel(binding)
+	while true do
+		local a, b = rest:find(" + ", 1, true)
+		if not a then break end
+		parts[#parts + 1] = rest:sub(1, a - 1)
+		rest = rest:sub(b + 1)
+	end
+	parts[#parts + 1] = rest
+	local x = 0
+	for i, part in ipairs(parts) do
+		local cap = row.caps[i] or HOME.KeyCap(row)
+		row.caps[i] = cap
+		cap:ClearAllPoints()
+		cap:SetPoint("LEFT", x, 0)
+		x = x + HOME.FillKeyCap(cap, part, i < #parts) + 4
+	end
+	for i = #parts + 1, #row.caps do row.caps[i]:Hide() end
+	x = x + 4
+	row.icon:ClearAllPoints()
+	row.icon:SetPoint("LEFT", x + 1, 0)
+	HOME.SetBindIcon(row.icon, binding.value)
+	row.spell:SetText(SpellText(binding.value))
+	row.spell:ClearAllPoints()
+	row.spell:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+	local width = x + B.ICON + 6 + math.ceil(row.spell:GetStringWidth())
+	row:SetWidth(width)
+	row:Show()
+	return width
+end
+
+-- Une image de la souris (outils/souris.py), posée sur toute la place du dessin, à sa couleur
+function HOME.MouseLayer(art, name, layer, color, sub)
+	local t = art:CreateTexture(nil, layer, nil, sub)
+	t:SetTexture(HOME.BINDS.ART .. name)
+	t:SetAllPoints()
+	if color then t:SetVertexColor(color[1], color[2], color[3], 1) end
+	return t
+end
+
+-- La souris : corps, deux boutons (icône du sort sous un masque de leur forme, ou rien), molette, contours ;
+-- boutons de côté à part (4 et 5 sur une colonne, 6 et plus sur une 2e colonne à gauche)
+function HOME.Mouse(parent)
+	local B = HOME.BINDS
+	local m = CreateFrame("Frame", nil, parent)
+	m.art = CreateFrame("Frame", nil, m)
+	m.art:SetSize(B.ART_W, B.ART_H)
+	HOME.MouseLayer(m.art, "SourisCorps", "BACKGROUND", B.BODY)
+	m.buttons = {}
+	for n, name in ipairs({ "SourisGauche", "SourisDroite" }) do
+		local icon = m.art:CreateTexture(nil, "BORDER")
+		-- l'icône couvre le bouton (de 4,5 à 25,5 sur 4,5 à 34,5 points), le masque garde sa forme arrondie
+		icon:SetPoint("TOPLEFT", n == 1 and 4.5 or 28.5, -4.5)
+		icon:SetSize(21, 30)
+		icon:SetTexCoord(0.15, 0.85, 0, 1)
+		local mask = m.art:CreateMaskTexture()
+		mask:SetTexture(B.ART .. name, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		mask:SetAllPoints(m.art)
+		icon:AddMaskTexture(mask)
+		icon:SetAlpha(B.TINT)
+		m.buttons[n] = icon
+	end
+	m.wheel = HOME.MouseLayer(m.art, "SourisMolette", "ARTWORK", B.IDLE)
+	HOME.MouseLayer(m.art, "SourisTrait", "ARTWORK", B.EDGE, 1)
+	m.sides = {}
+	return m
+end
+
+-- Teinte d'un bouton : l'icône de son sort (carré gris sans icône), ou rien s'il ne sert pas sans modificateur
+function HOME.TintButton(texture, value)
+	texture:SetShown(value ~= nil)
+	if value then HOME.SetBindIcon(texture, value) end
+end
+
+-- Dessine la souris de « split » ; renvoie sa largeur (avec ses boutons de côté)
+function HOME.DrawMouse(m, split)
+	local B = HOME.BINDS
+	local side, column = #split.sides > 0, false
+	for _, n in ipairs(split.sides) do column = column or n > 5 end
+	local shift = side and (column and 16 or 4) or 0 -- place des boutons de côté, à gauche du corps
+	local width = B.MOUSE_W + shift
+	m:SetSize(width, B.MOUSE_H)
+	m.art:ClearAllPoints()
+	m.art:SetPoint("TOPLEFT", shift, 0)
+	HOME.TintButton(m.buttons[1], split.plain[1])
+	HOME.TintButton(m.buttons[2], split.plain[2])
+	local wheel = split.wheel and B.WHEEL or B.IDLE
+	m.wheel:SetVertexColor(wheel[1], wheel[2], wheel[3], 1)
+	local shown = 0
+	for _, n in ipairs(split.sides) do
+		-- 6 à 9 sur la 2e colonne, au pas de 11 (le bas de la souris) ; au-delà, plus de place : l'étiquette le dit
+		local y = n < 6 and (n == 5 and 40 or 54) or 40 + (n - 6) * 11
+		if y + B.SIDE_H <= B.MOUSE_H then
+			shown = shown + 1
+			local s = m.sides[shown]
+			if not s then
+				s = CreateFrame("Frame", nil, m)
+				s.fill = s:CreateTexture(nil, "ARTWORK")
+				s.fill:SetTexture(B.ART .. "SourisCote")
+				s.fill:SetAllPoints()
+				s.icon = s:CreateTexture(nil, "ARTWORK", nil, 1)
+				s.icon:SetAllPoints()
+				s.icon:SetTexCoord(0.25, 0.75, 0.1, 0.9)
+				s.icon:SetAlpha(B.TINT)
+				s.mask = s:CreateMaskTexture()
+				s.mask:SetTexture(B.ART .. "SourisCote", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+				s.mask:SetAllPoints()
+				s.icon:AddMaskTexture(s.mask)
+				s.edge = s:CreateTexture(nil, "OVERLAY")
+				s.edge:SetTexture(B.ART .. "SourisCoteTrait")
+				s.edge:SetAllPoints()
+				s.edge:SetVertexColor(B.EDGE[1], B.EDGE[2], B.EDGE[3], 1)
+				m.sides[shown] = s
+			end
+			s.fill:SetVertexColor(B.IDLE[1], B.IDLE[2], B.IDLE[3], 1)
+			HOME.TintButton(s.icon, split.plain[n])
+			s:SetSize(n < 6 and 6 or 9, B.SIDE_H)
+			s:ClearAllPoints()
+			s:SetPoint("TOPLEFT", shift + (n < 6 and -1 or -13), -y)
+			s:Show()
+		end
+	end
+	for i = shown + 1, #m.sides do m.sides[i]:Hide() end
+	return width
+end
+
+function HOME.Binds(page, width)
+	local B = HOME.BINDS
+	local box = CreateFrame("Frame", nil, page)
+	box:SetSize(width, 120)
+	box.frame = HOME.RaidPanel(box) -- cadre sombre des bandes
+	box.frame:SetPoint("TOPLEFT")
+	box.frame:SetWidth(width)
+	box.holder = CreateFrame("Frame", nil, box.frame) -- le dessin, réduit d'un bloc s'il est trop large
+	box.mouse = HOME.Mouse(box.holder)
+	box.leftCol = CreateFrame("Frame", nil, box.holder)
+	box.rightCol = CreateFrame("Frame", nil, box.holder)
+	box.keyboard = CreateFrame("Frame", nil, box.holder)
+	box.labels, box.keyRows = { left = {}, right = {} }, {}
+	box.note = UI.Text(box.frame, 11)
+	box.note:SetTextColor(UI.BAND.MUTE[1], UI.BAND.MUTE[2], UI.BAND.MUTE[3])
+	box.note:SetPoint("TOPLEFT", B.PAD_X, -B.PAD_TOP)
+	box.note:SetPoint("TOPRIGHT", -B.PAD_X, -B.PAD_TOP)
+	box.note:SetJustifyH("CENTER")
+	box.note:SetSpacing(2)
+	box.change = UI.Link(box, L["Changer mes raccourcis"] .. " ›", "accent", function() Z:ToggleOptions("Sorts et raccourcis") end, 11)
+	box.change.tip = L["Changer vos clics et vos touches, dans Sorts et raccourcis."]
+
+	-- Une colonne d'étiquettes de la souris ; renvoie sa largeur et sa hauteur
+	local function Column(col, pool, list, right)
+		local widest, y = 0, 0
+		for i, binding in ipairs(list) do
+			local f = pool[i] or HOME.BindLabel(col)
+			pool[i] = f
+			widest = math.max(widest, HOME.FillBindLabel(f, binding, right))
+		end
+		for i = #list + 1, #pool do pool[i]:Hide() end
+		for i = 1, #list do
+			local f = pool[i]
+			f:ClearAllPoints()
+			f:SetPoint(right and "TOPRIGHT" or "TOPLEFT", 0, -y)
+			y = y + f:GetHeight() + B.LABEL_GAP
+		end
+		local height = math.max(0, y - B.LABEL_GAP)
+		col:SetSize(math.max(1, widest), math.max(1, height))
+		return widest, height
+	end
+
+	function box:Update()
+		local external = Z.db.externalClicks
+		local bindings = external and {} or Z:Bindings()
+		local split = HOME.SplitBinds(bindings)
+		local hasMouse = #split.left + #split.right > 0
+		local hasKeys = #split.keys > 0
+		box.note:SetShown(external or not (hasMouse or hasKeys))
+		box.holder:SetShown(hasMouse or hasKeys)
+		local panelH
+		if external or not (hasMouse or hasKeys) then
+			box.note:SetText(L[external and HOME.BINDS_EXTERNAL or HOME.BINDS_EMPTY])
+			panelH = B.PAD_TOP + math.ceil(box.note:GetStringHeight()) + B.PAD_BOTTOM
+		else
+			-- la souris et ses deux colonnes d'étiquettes
+			local mouseW, mouseH = 0, 0
+			box.mouse:SetShown(hasMouse)
+			box.leftCol:SetShown(hasMouse)
+			box.rightCol:SetShown(hasMouse)
+			if hasMouse then
+				local lw, lh = Column(box.leftCol, box.labels.left, split.left, true)
+				local rw, rh = Column(box.rightCol, box.labels.right, split.right, false)
+				local mw = HOME.DrawMouse(box.mouse, split)
+				mouseH = math.max(B.MOUSE_H, lh, rh)
+				local x = lw > 0 and lw + B.SIDE_GAP or 0
+				box.mouse.x, box.rightCol.x = x, x + mw + B.SIDE_GAP -- (posées plus bas, une fois la place connue)
+				mouseW = x + mw + (rw > 0 and B.SIDE_GAP + rw or 0)
+			end
+			-- le clavier : deux colonnes de lignes
+			local keyW, keyH, colW = 0, 0, { 0, 0 }
+			box.keyboard:SetShown(hasKeys)
+			for i, binding in ipairs(split.keys) do
+				local row = box.keyRows[i] or HOME.KeyRow(box.keyboard)
+				box.keyRows[i] = row
+				local c = (i - 1) % 2 + 1
+				colW[c] = math.max(colW[c], HOME.FillKeyRow(row, binding))
+			end
+			for i = #split.keys + 1, #box.keyRows do box.keyRows[i]:Hide() end
+			if hasKeys then
+				local rows = math.ceil(#split.keys / 2)
+				for i = 1, #split.keys do
+					local c, r = (i - 1) % 2, math.floor((i - 1) / 2)
+					local row = box.keyRows[i]
+					row:ClearAllPoints()
+					row:SetPoint("TOPLEFT", c == 0 and 0 or colW[1] + B.KEY_COL, -r * (B.CAP_H + B.KEY_ROW))
+				end
+				keyW = colW[1] + (#split.keys > 1 and B.KEY_COL + colW[2] or 0)
+				keyH = rows * B.CAP_H + (rows - 1) * B.KEY_ROW
+				box.keyboard:SetSize(keyW, keyH)
+			end
+			-- côte à côte s'il y a la place, sinon le clavier dessous ; trop large : réduit d'un bloc
+			local room = width - 2 * B.PAD_X
+			local beside = hasMouse and hasKeys and mouseW + B.GAP + keyW <= room
+			local totalW, totalH, mouseX, mouseY, keyX, keyY
+			if beside or not (hasMouse and hasKeys) then
+				totalW = mouseW + keyW + (beside and B.GAP or 0)
+				totalH = math.max(mouseH, keyH)
+				mouseX, mouseY = 0, (totalH - mouseH) / 2
+				keyX, keyY = mouseW + (beside and B.GAP or 0), (totalH - keyH) / 2
+			else
+				totalW = math.max(mouseW, keyW)
+				totalH = mouseH + B.GAP + keyH
+				mouseX, mouseY = (totalW - mouseW) / 2, 0
+				keyX, keyY = (totalW - keyW) / 2, mouseH + B.GAP
+			end
+			if hasMouse then
+				box.leftCol:ClearAllPoints()
+				box.leftCol:SetPoint("TOPLEFT", mouseX, -(mouseY + (mouseH - box.leftCol:GetHeight()) / 2))
+				box.mouse:ClearAllPoints()
+				box.mouse:SetPoint("TOPLEFT", mouseX + box.mouse.x, -(mouseY + (mouseH - B.MOUSE_H) / 2))
+				box.rightCol:ClearAllPoints()
+				box.rightCol:SetPoint("TOPLEFT", mouseX + box.rightCol.x, -(mouseY + (mouseH - box.rightCol:GetHeight()) / 2))
+			end
+			box.keyboard:ClearAllPoints()
+			box.keyboard:SetPoint("TOPLEFT", keyX, -keyY)
+			local k = math.min(1, room / math.max(1, totalW))
+			box.scale = k
+			box.holder:SetScale(k)
+			box.holder:SetSize(math.max(1, totalW), math.max(1, totalH))
+			box.holder:ClearAllPoints()
+			box.holder:SetPoint("TOP", box.frame, "TOP", 0, -B.PAD_TOP / k)
+			box.beside = beside
+			panelH = math.floor(B.PAD_TOP + totalH * k + B.PAD_BOTTOM + 0.5)
+		end
+		box.frame:SetHeight(panelH)
+		box.change:ClearAllPoints()
+		box.change:SetPoint("TOPRIGHT", box.frame, "BOTTOMRIGHT", 0, -2)
+		-- le titre suit la spécialisation (changement de talents)
+		local title = box.part and page.page and page.page.titles[box.part.section]
+		if title then title.label:SetText(L["Vos raccourcis"] .. HOME.BindsTitle()) end
+		Fit(box, panelH + 2 + 20)
+	end
+	box:SetScript("OnShow", box.Update)
+	box:Update()
+	homeBinds = box
+	Explain(box.frame, L["Vos raccourcis"], HOME.BINDS_HELP)
+	Register(page, L["Vos raccourcis"], box, L[HOME.BINDS_HELP])
 	return box
 end
 
@@ -3515,13 +3981,16 @@ MINI.Pick = { height = MINI.H, draw = MINI.Draw }
 local function Chapters()
 	return {
 		{ name = "Accueil", family = "Commencer", rune = 19, intro = "Votre profil, vos réglages changés et de quoi bien commencer.", sections = {
-			-- ordre de la maquette : le profil (sans titre), le cadre de raid, les réglages changés (seulement s'il y
-			-- en a), la dernière version, Découvrir. « Vos raccourcis » arrive au sous-lot 10d2.
+			-- ordre de la maquette : le profil (sans titre), le cadre de raid, vos raccourcis, les réglages changés
+			-- (seulement s'il y en a), la dernière version, Découvrir
 			{ "Profil actif", bare = true, {
 				{ "custom", ActiveProfile },
 			} },
 			{ "Votre cadre de raid", {
 				{ "custom", HOME.RaidFrame },
+			} },
+			{ "Vos raccourcis", more = HOME.BindsTitle, {
+				{ "custom", HOME.Binds },
 			} },
 			{ "Vos réglages changés", hide = function() return not HOME.AnyChanged() end, {
 				{ "custom", ChangedList },
@@ -4150,6 +4619,7 @@ local function BuildChapter(index)
 	content.tabIndex = index
 	local page = { scroll = scroll, head = head, area = area, content = content, parts = {}, top = -6, tab = 1 }
 	chapter.page = page
+	content.page = page -- (une partie dessinée à part retrouve son titre : « Vos raccourcis » suit la spécialisation)
 
 	page.rune = UI.Paint(UI.Rune(head, "ARTWORK", chapter.rune, 30), "gold")
 	page.rune:SetPoint("TOPLEFT", 2, -4)

@@ -16300,7 +16300,7 @@ step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de l
       page.scroll:ScrollTo(0)
     end
   end
-  assert(parts == 61 and tabs == 25, "parties : " .. parts .. ", onglets : " .. tabs)
+  assert(parts == 62 and tabs == 25, "parties : " .. parts .. ", onglets : " .. tabs)
   -- Un seul en-tête visible, celui du chapitre ouvert ; il suit sa page
   w.Select("Apparence")
   local heads = 0
@@ -16722,7 +16722,7 @@ step("refonte des options, lot 6a : Classique, metal fin du jeu, en-tete de touj
     Z.db.windowTheme = "MODERN" Z:Refresh()
     assert(not w.metal:IsShown() and not small.metal:IsShown() and w.title:GetParent() == w, "Moderne : sans cadre de metal")
     assert(w.title._points.TOPLEFT[2] == w and w.title._points.TOPLEFT[4] == 48 and small.title._points.TOPLEFT[4] == 18, "Moderne : titre a gauche")
-    assert(w.logo._w == 26 and not w.disc:IsShown() and LyoruneNews.sub:GetParent() == LyoruneNews, "Moderne : logo a sa place")
+    assert(w.logo._w == 26 and not (w.disc and w.disc:IsShown()) and LyoruneNews.sub:GetParent() == LyoruneNews, "Moderne : logo a sa place")
     assert(not close.cross and close.label:IsShown() and not close.layers.cross:IsShown() and close._w == 22 and close._points.TOPRIGHT[2] == -12, "Moderne : croix de Lyorune")
     assert(w.search._points.TOPRIGHT[3] == -13 and w.magic.track._points.TOPLEFT[3] == -37, "Moderne : ligne d'en-tete en haut")
     -- Contraste élevé par-dessus le Classique : cadre plat
@@ -16810,7 +16810,7 @@ step("refonte des options, lot 6b : MMORPG, cadre a diamants du jeu, pages du li
     -- Noël (même famille, sans pages) : ni encre ni pages ; cadre de métal du Classique (lot 8), sans runes d'angle ;
     -- trait fin autour de la case témoin, fond d'origine de la scène
     Z.db.windowTheme = "WINTER" Z:Refresh()
-    assert(not UI.inkOn and not w.pageArt:IsShown() and not col.ribbon:IsShown() and w.metal:IsShown() and w.metal.layout == "PortraitFrameTemplate", "Noel : metal sans pages")
+    assert(not UI.inkOn and not w.pageArt:IsShown() and not col.ribbon:IsShown() and w.metal:IsShown() and w.metal.layout == "ButtonFrameTemplateNoPortrait", "Noel : metal sans pages")
     assert(not w.ornate:IsShown() and Same(look.title._color, UI.accent) and look.title._shadowColor[1] == 0, "Noel : couleurs et ombre du theme")
     assert(not (stage.layers.witness and stage.layers.witness:IsShown()) and not stage.layers.witnessAtlas:IsShown() and stage.border:IsShown() and stage.bg._color[4] == 0.35, "Noel : trait de la case temoin")
     assert(col.title._points.TOPLEFT[3] == -12 and look.scroll._points.BOTTOMRIGHT[3] == 34, "Noel : places de toujours")
@@ -17056,7 +17056,7 @@ step("refonte des options, lot 8 : Noel, foret enneigee, metal du jeu, guirlande
     w:SetSize(1080, 708)
     Z.db.highContrast, Z.db.windowTheme = false, "WINTER" Z:Refresh()
     -- Cadre de métal du Classique : logo dans l'anneau, titre et croix du jeu dans la barre ; ni fond ni runes d'angle
-    assert(w.metalShown and w.metal.layout == "PortraitFrameTemplate" and w.close.cross and w.close.gameLook, "Noel : metal du jeu")
+    assert(w.metalShown and w.metal.layout == "ButtonFrameTemplateNoPortrait" and not w.disc and w.logo._w == 26 and w.close.cross and w.close.gameLook, "Noel : metal du jeu")
     assert(not w._backdrop and not w.ornate:IsShown() and not (w.layers and w.layers.frame and w.layers.frame:IsShown()), "Noel : ni fond dessine ni runes")
     -- Forêt sous le voile uni et sous la barre, recadrée sans déformation dans la partie gardée de l'atlas
     local scene = w.scene
@@ -17323,7 +17323,7 @@ end)
 
 step("refonte des options, sous-lot 10a : structure v4 de la maquette, fonctions a garder, toutes les classes", function()
   -- Parties de la maquette qui ne sont pas encore dans le code : le sous-lot qui les pose (liste vidée en 10n)
-  local LATER = { ["Vos raccourcis"] = "10d2" }
+  local LATER = {}
   -- Parties du code que la maquette dessine sans titre : pourquoi
   local CODE_ONLY = { ["Profil actif"] = "partie sans titre (bare) : la ligne du profil, en haut de l'Accueil" }
   -- Fonctions à garder que la page ne montre pas en texte : pourquoi, ou le sous-lot qui pose le nom de la maquette
@@ -17954,12 +17954,12 @@ step("refonte des options, sous-lot 10d1 : Accueil (profil sur une ligne, cadre 
   -- Ordre de la maquette : profil (sans titre), cadre de raid, réglages changés, dernière version, Découvrir
   local names = {}
   for _, section in ipairs(Z:OptionsTabs()[1].sections) do names[#names + 1] = section[1] end
-  assert(table.concat(names, "|") == "Profil actif|Votre cadre de raid|Vos réglages changés|Dernière version|Découvrir", table.concat(names, "|"))
+  assert(table.concat(names, "|") == "Profil actif|Votre cadre de raid|Vos raccourcis|Vos réglages changés|Dernière version|Découvrir", table.concat(names, "|"))
   assert(page.titles[1] == nil and page.parts[1].widget == profile, "profil sans titre, en tete")
   -- Profil sur une ligne : le nom, comment il a été choisi, le bouton à droite
   assert(profile:GetHeight() <= 30 and profile.title:GetText() == L["Profil actif"], "profil sur une ligne")
   -- « Dernière version : X » et ses lignes, « Me montrer » seulement quand la ligne a un réglage ou un chapitre
-  local title = page.titles[4].label:GetText()
+  local title = page.titles[5].label:GetText()
   assert(title == L["Dernière version"] .. " : " .. Z.changes[1].version, "titre de la derniere version : " .. tostring(title))
   local count = 0
   for _, sec in ipairs(Z.changeSections) do count = count + #(Z.changes[1][sec[1]] or {}) end
@@ -17972,9 +17972,12 @@ step("refonte des options, sous-lot 10d1 : Accueil (profil sur une ligne, cadre 
   rawset(_G, "UnitHealth", function() error("vraie unite lue par la miniature") end)
   Z.db.layout, Z.db.horizontal, Z.db.showGroupLabels, Z.db.manaBars, Z.db.missingBuffs = "GROUP", false, true, "HEALERS", true
   Z.buffChecks = { { icon = "Interface\\Icons\\Spell_Nature_Regeneration", names = {} } }
+  local testSize = Z:PreviewSize()
   for _, n in ipairs({ 5, 10, 25, 40 }) do
-    raid.seg.segments[({ [5] = 1, [10] = 2, [25] = 3, [40] = 4 })[n]]:Run("OnClick", "LeftButton")
-    assert(Z:PreviewSize() == n, "Seul, montrer : meme valeur que le mode test (" .. n .. ")")
+    local b = raid.seg.segments[({ [5] = 1, [10] = 2, [25] = 3, [40] = 4 })[n]]
+    b:Run("OnClick", "LeftButton")
+    -- retour en jeu (07/12) : le choix se voit (comme « Mode test »), et le mode test ne bouge pas
+    assert(b.selected and not Z.previewActive and Z:PreviewSize() == testSize, "Seul, montrer : choix marque, mode test intact (" .. n .. ")")
     local shown = 0
     for _, cell in ipairs(raid.cells) do if cell:IsShown() then shown = shown + 1 end end
     assert(shown == n, n .. " joueurs : " .. shown .. " cases")
@@ -17996,12 +17999,14 @@ step("refonte des options, sous-lot 10d1 : Accueil (profil sur une ligne, cadre 
   raid:Update()
   local cw, ch = Z.CellSize(40)
   assert(raid.lines[1].value:GetText():find(cw .. " × " .. ch, 1, true), "taille reduite dans la legende")
-  -- Le mode test ouvert : il passe à la taille choisie ici
-  raid.seg.segments[2]:Run("OnClick", "LeftButton")
-  Z:TogglePreview()
+  -- Le mode test ouvert (retour en jeu du 07/12) : « Seul, montrer » ne le change pas, il a ses propres boutons
+  Z:TogglePreview(10)
   assert(Z.previewActive and Z:PreviewSize() == 10, "mode test ouvert a 10")
   raid.seg.segments[3]:Run("OnClick", "LeftButton")
-  assert(Z.previewActive and Z:PreviewSize() == 25, "mode test passe a 25 depuis l'Accueil")
+  assert(Z.previewActive and Z:PreviewSize() == 10, "mode test intact depuis l'Accueil")
+  local shown25 = 0
+  for _, cell in ipairs(raid.cells) do if cell:IsShown() then shown25 = shown25 + 1 end end
+  assert(shown25 == 25, "la miniature seule passe a 25")
   Z:TogglePreview()
   assert(not Z.previewActive, "mode test ferme")
   -- Rangement par rôle, en lignes, sans étiquettes : trois blocs dans l'ordre des rôles, repère 2 sur la case
@@ -18011,9 +18016,15 @@ step("refonte des options, sous-lot 10d1 : Accueil (profil sur une ligne, cadre 
   assert(raid.legend:IsShown(), "en lignes : legende dessous")
   Z.db.showGroupLabels = true
   raid:Update()
+  -- Seul, par rôle (retour en jeu du 07/12) : le faux groupe rangé comme le mode test, par paquets de cinq pleins
   local roleLabels = {}
   for _, label in ipairs(raid.labels) do if label:IsShown() then roleLabels[#roleLabels + 1] = label:GetText() end end
-  assert(table.concat(roleLabels, ",") == L["Tanks"] .. "," .. L["Soigneurs"] .. "," .. L["Dégâts"], table.concat(roleLabels, ","))
+  assert(table.concat(roleLabels, ",") == L["Groupe %d"]:format(1) .. "," .. L["Groupe %d"]:format(2), table.concat(roleLabels, ","))
+  raid.seg.segments[4]:Run("OnClick", "LeftButton")
+  local labels40 = 0
+  for _, label in ipairs(raid.labels) do if label:IsShown() then labels40 = labels40 + 1 end end
+  assert(labels40 == 8, "40 joueurs par role, seul : huit groupes pleins comme le mode test (" .. labels40 .. ")")
+  raid.seg.segments[2]:Run("OnClick", "LeftButton")
   -- Une classe sans buff de groupe : pas de repère 4, sa ligne sans chiffre ; personne sans barre de mana : pas de 3
   Z.buffChecks, Z.db.manaBars = {}, "OFF"
   raid:Update()
@@ -18054,6 +18065,18 @@ step("refonte des options, sous-lot 10d1 : Accueil (profil sur une ligne, cadre 
   local texts = {}
   for i = 1, 5 do texts[i] = raid.cells[i].name:GetText() end
   assert(texts[2] == "Ami1" and texts[4] ~= "SECRET" and texts[4] == select(3, Z.PreviewMember(4)), "vrais noms lisibles : " .. table.concat(texts, ","))
+  -- Retour en jeu (07/12) : un vrai groupe de cinq rangé par rôle reste un seul bloc « Groupe », tank en tête
+  -- (le cadre « Groupe » du jeu, trié par rôle : Frames.lua), jamais coupé en blocs par rôle
+  local oldRoleFn = Z.UnitRole
+  Z.UnitRole = function(unit) return unit == "party4" and "TANK" or (unit == "player" and "HEALER" or "DAMAGER") end
+  Z.db.layout = "ROLE"
+  raid:Update()
+  local partyLabels = {}
+  for _, label in ipairs(raid.labels) do if label:IsShown() then partyLabels[#partyLabels + 1] = label:GetText() end end
+  assert(table.concat(partyLabels, ",") == L["Groupe"], "groupe de 5 par role : un seul bloc (" .. table.concat(partyLabels, ",") .. ")")
+  assert(raid.cells[1].name:GetText() == "Ami4", "groupe de 5 par role : le tank en tete (" .. tostring(raid.cells[1].name:GetText()) .. ")")
+  Z.UnitRole = oldRoleFn
+  Z.db.layout = "GROUP"
   -- Retour en jeu (07/12) : familiers permis mais aucun dans le groupe, aucune place réservée (blocs écartés,
   -- miniature illisible) ; le repère 2 ne recouvre jamais le repère 1
   local savedPets2 = Z.db.pets
@@ -18093,15 +18116,89 @@ step("refonte des options, sous-lot 10d1 : Accueil (profil sur une ligne, cadre 
   local before = {}
   for key, value in pairs(Z.defaults) do before[key] = Z.db[key] Z.db[key] = type(value) == "table" and CopyTable(value) or value end
   Z.RefreshOptionPages()
-  assert(not page.titles[3]:IsShown(), "aucun reglage change : partie cachee")
+  assert(not page.titles[4]:IsShown(), "aucun reglage change : partie cachee")
   Z.db.width = Z.defaults.width + 2
   Z.RefreshOptionPages()
-  assert(page.titles[3]:IsShown(), "un reglage change : la partie revient")
+  assert(page.titles[4]:IsShown(), "un reglage change : la partie revient")
   for key, value in pairs(before) do Z.db[key] = value end
   Z.buffChecks = oldChecks
   Z:SetPreviewSize(oldSize)
   Z:Refresh()
   w:Hide()
+end)
+
+step("refonte des options, sous-lot 10d2 : Accueil, vos raccourcis dessines (souris seule, clavier, souris MMO)", function()
+  local L = Z.L
+  local oldBindings, oldSpec, oldExternal = Z.Bindings, Z.SpecName, Z.db.externalClicks
+  local list = {}
+  Z.Bindings = function() return list end
+  Z.SpecName = function() return "Restauration" end
+  Z.db.externalClicks = false
+  Z:ToggleOptions("Accueil")
+  local w = Z:OptionsWindow()
+  local page = w.Select("Accueil")
+  local box, s
+  for _, part in ipairs(page.parts) do
+    if part.widget.mouse and part.widget.keyboard then box, s = part.widget, part.section end
+  end
+  assert(box, "partie Vos raccourcis")
+  local function C(key, value) return { kind = "click", key = key, value = value } end
+  local function K(key, value) return { kind = "key", key = key, value = value } end
+  local function Shown(pool) local n = 0 for _, f in ipairs(pool) do if f:IsShown() then n = n + 1 end end return n end
+  -- Souris seule (exemple de la maquette) : clic gauche et ses combinaisons à gauche, clic droit à droite
+  list = { C("1", "Récupération"), C("shift-1", "Toucher guérisseur"), C("alt-1", "@target"), C("2", "Rétablissement"), C("alt-2", "@menu") }
+  box:Update()
+  assert(page.titles[s].label:GetText() == L["Vos raccourcis"] .. " : Restauration", "titre avec la specialisation")
+  assert(box.mouse:IsShown() and not box.keyboard:IsShown() and not box.note:IsShown(), "souris seule : la souris")
+  assert(Shown(box.labels.left) == 3 and Shown(box.labels.right) == 2, "souris seule : etiquettes de chaque cote")
+  assert(box.mouse.buttons[1]:IsShown() and box.mouse.buttons[2]:IsShown(), "boutons utilises sans modificateur : teintes")
+  assert(Shown(box.mouse.sides) == 0, "souris seule : pas de bouton de cote")
+  assert(box.labels.left[1].combo:GetText() == Z:TriggerLabel(list[1]) and box.labels.left[1].spell:GetText() == "Récupération", "etiquette : combinaison et sort")
+  assert(box.holder:GetWidth() * box.scale <= box:GetWidth(), "tient dans la page")
+  -- Surtout le clavier : les touches en capuchons, avec leurs modificateurs ; la souris pour les deux clics d'Alt
+  list = { C("alt-1", "@target"), C("alt-2", "@menu"), K("F", "Récupération"), K("R", "Rétablissement"), K("SHIFT-F", "Toucher guérisseur"), K("CTRL-E", "Croissance sauvage") }
+  box:Update()
+  assert(box.mouse:IsShown() and box.keyboard:IsShown(), "clavier : souris et touches")
+  assert(not box.mouse.buttons[1]:IsShown() and not box.mouse.buttons[2]:IsShown(), "clics avec Alt seulement : boutons sans teinte")
+  assert(Shown(box.keyRows) == 4, "une ligne par touche")
+  local caps = 0
+  for _, cap in ipairs(box.keyRows[3].caps) do if cap:IsShown() then caps = caps + 1 end end
+  assert(caps == 2 and box.keyRows[3].caps[2].text:GetText() == "F", "Maj + F : deux capuchons")
+  assert(box.holder:GetWidth() * box.scale <= box:GetWidth() + 0.5, "clavier : tient dans la page (dessous s'il le faut)")
+  -- Clavier seul : pas de souris
+  list = { K("F", "Récupération"), K("1", "Rénovation") }
+  box:Update()
+  assert(not box.mouse:IsShown() and box.keyboard:IsShown(), "clavier seul : pas de souris")
+  -- Souris MMO : boutons de côté (4 et 5, puis 6 et plus en touches), molette en or, touche Q au clavier
+  list = { C("1", "Récupération"), C("2", "Rétablissement"), C("4", "Fleur de vie"), C("5", "Croissance sauvage"),
+    K("BUTTON6", "Toucher guérisseur"), K("BUTTON7", "Nourrir"), K("SHIFT-CTRL-BUTTON8", "Écorce"), K("MOUSEWHEELUP", "Rapidité de la nature"), K("Q", "Écorce") }
+  box:Update()
+  assert(Shown(box.mouse.sides) == 5, "boutons de cote 4 a 8 : " .. Shown(box.mouse.sides))
+  assert(box.mouse.sides[1]:GetWidth() == 6 and box.mouse.sides[3]:GetWidth() == 9, "4 et 5 etroits, 6 et plus sur une 2e colonne")
+  assert(box.mouse.sides[1].icon:IsShown() and not box.mouse.sides[5].icon:IsShown(), "bouton 8 avec modificateurs : sans teinte")
+  assert(box.mouse.wheel._color[1] > 0.7, "molette en or quand elle sert")
+  assert(Shown(box.labels.left) == 6 and Shown(box.labels.right) == 2 and Shown(box.keyRows) == 1, "MMO : 6 a gauche, clic droit et molette a droite, Q au clavier")
+  -- Rien : une phrase ; Clique ou le jeu gère les clics : une phrase, pas de dessin
+  list = {}
+  box:Update()
+  assert(box.note:IsShown() and not box.holder:IsShown() and box.note:GetText() == L["Aucun raccourci dans cette spécialisation."], "aucun raccourci")
+  list = { C("1", "Récupération") }
+  Z.db.externalClicks = true
+  box:Update()
+  assert(box.note:IsShown() and not box.holder:IsShown() and box.note:GetText():find("Clique", 1, true), "Clique : une phrase")
+  Z.db.externalClicks = false
+  -- Un raccourci change ailleurs (ApplyClicks -> Z.RefreshClicks) : le dessin suit, Accueil ouvert
+  list = { C("1", "Récupération"), C("2", "Rétablissement") }
+  Z.RefreshClicks()
+  assert(Shown(box.labels.right) == 1 and box.holder:IsShown(), "le dessin suit les raccourcis")
+  -- Spécialisation inconnue : le titre seul
+  Z.SpecName = function() return "?" end
+  box:Update()
+  assert(page.titles[s].label:GetText() == L["Vos raccourcis"], "titre sans specialisation")
+  -- « Changer mes raccourcis › » mène à Sorts et raccourcis
+  box.change:Run("OnClick", "LeftButton")
+  assert(Z:OptionChapter() == "Sorts et raccourcis", "Changer mes raccourcis")
+  Z.Bindings, Z.SpecName, Z.db.externalClicks = oldBindings, oldSpec, oldExternal
 end)
 
 step("aucune variable globale imprevue", function()
@@ -18418,7 +18515,7 @@ for f in files:
 images = set(os.path.splitext(n)[0] for n in os.listdir(os.path.join(addon, 'Media')))
 for f in files:
     texte = sans_commentaires(read(os.path.join(addon, f)))
-    for nom in re.findall(r'MEDIA \.\. "(\w+)"', texte) + re.findall(r'Lyorune\\\\Media\\\\(\w+)', texte) + re.findall(r'"(Magie[A-Z]\w*)"', texte):
+    for nom in re.findall(r'MEDIA \.\. "(\w+)"', texte) + re.findall(r'Lyorune\\\\Media\\\\(\w+)', texte) + re.findall(r'"(Magie[A-Z]\w*)"', texte) + re.findall(r'"(Souris[A-Z]\w*)"', texte):
         if nom not in images:
             revue.append('image absente de Media : %s (%s)' % (nom, f))
     # Étape 48 : les huit images d'un thème habillé, nommées par Dressed("Druide", ...) dans UI.lua ; un dernier nom

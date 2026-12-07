@@ -233,8 +233,9 @@ UI.skins = {
 			plate = MEDIA .. "ThemeNoelPlaque", plateDown = MEDIA .. "ThemeNoelPlaqueClic",
 			tab = MEDIA .. "ThemeNoelOnglet", tabActive = MEDIA .. "ThemeNoelOngletActif",
 			field = MEDIA .. "ThemeNoelChamp", box = MEDIA .. "ThemeNoelCase",
-			-- Cadre de métal du jeu, celui du Classique (anneau du logo, titre et croix dans la barre)
-			metal = { portrait = "PortraitFrameTemplate", plain = "ButtonFrameTemplateNoPortrait" },
+			-- Cadre de métal du jeu, sans l'anneau du portrait (retour en jeu du 07/12, même défaut que le Classique :
+			-- le logo y paraissait minuscule et l'anneau débordait du coin) ; logo, titre et croix dans la barre
+			metal = { portrait = "ButtonFrameTemplateNoPortrait", plain = "ButtonFrameTemplateNoPortrait" },
 			-- Sans les mises en page du jeu : bordure de boîte de dialogue autour de la forêt
 			plainBackdrop = { edgeFile = GAME.dialogEdge, edgeSize = 24, insets = { left = 6, right = 6, top = 6, bottom = 6 } },
 			-- Forêt enneigée de nuit (boutique du jeu, 1612 × 914), recadrée sans déformation, le haut des sapins en vue
@@ -3001,9 +3002,10 @@ end
 
 -- Titre, logo et croix. Sur le cadre de métal, à la place que le jeu leur donne (Blizzard_SharedXML,
 -- SharedUIPanelTemplates.xml et .lua) : titre centré dans la barre entre 58 et 24 pixels des bords, à 5 du haut ;
--- portrait sous un masque rond de 58 pixels centré à (26, -22) ; croix de 28 pixels à (0, 3), valeurs de Camelot.
+-- croix de 28 pixels à (0, 3), valeurs de Camelot. Plus d'anneau de portrait (Classique s29, Noël 07/12 : le logo y
+-- paraissait minuscule) : le logo, à sa taille de toujours, au bout gauche de la barre, centré sur elle.
 -- Ailleurs, la place de toujours (w.titleX : titre décalé par un logo).
-local LOGO_CENTER_X, LOGO_CENTER_Y = 26, -22
+local LOGO_CENTER_X, LOGO_CENTER_Y = 22, -11
 local function HeaderPlaces(w, metal, restyled, crossed)
 	local title = w.title
 	title:SetParent(metal and w.crown or w)
@@ -3017,21 +3019,10 @@ local function HeaderPlaces(w, metal, restyled, crossed)
 		w.logo:SetSize(26, 26) -- toujours 26 pixels : l'animation du logo (Logo.lua) est réglée sur cette taille
 		w.logo:ClearAllPoints()
 		if metal then
-			if not w.disc then -- fond sombre dans l'anneau : l'intérieur de l'anneau du jeu est vide
-				w.disc = w:CreateTexture(nil, "BACKGROUND", nil, 7) -- sous les lueurs du logo (BORDER, Logo.lua)
-				w.disc:SetColorTexture(0.05, 0.045, 0.04, 1)
-				w.disc:SetSize(58, 58)
-				w.disc:SetPoint("CENTER", w, "TOPLEFT", LOGO_CENTER_X, LOGO_CENTER_Y)
-				local mask = w:CreateMaskTexture()
-				mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-				mask:SetAllPoints(w.disc)
-				w.disc:AddMaskTexture(mask)
-			end
 			w.logo:SetPoint("CENTER", w, "TOPLEFT", LOGO_CENTER_X, LOGO_CENTER_Y)
 		else
 			w.logo:SetPoint("TOPLEFT", w, "TOPLEFT", 16, -11)
 		end
-		if w.disc then w.disc:SetShown(metal) end
 	end
 	local close = w.close
 	close.cross = (metal or crossed) and GameAtlas("RedButton-Exit") and true -- crossed : métal sans barre (Classique)
