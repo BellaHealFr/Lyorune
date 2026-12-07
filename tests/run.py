@@ -4344,7 +4344,8 @@ step("refonte 1.26.0, lot 3a : listes dans leurs chapitres, clics et alertes en 
     end
   end
   for key, chapter in pairs(where) do assert(boxes[key] and boxes[key].chapter == chapter, "liste " .. key .. " hors de " .. chapter) end
-  assert(boxes.pinned.part.item.fine and not boxes.extraTracked.part.item.fine, "joueurs epingles parmi les reglages rares")
+  -- (10h1 : les joueurs epingles a leur place de la maquette, grises tant que leur cadre est decoche)
+  assert(not boxes.pinned.part.item.fine and boxes.pinned.part.item.dep and not boxes.extraTracked.part.item.fine, "joueurs epingles a leur place, grises sans leur cadre")
 
   -- Un nom tapé puis Entrée entre dans la liste, qui s'allonge avec la page ; un clic sur un nom le retire
   local tracked = boxes.extraTracked.box
@@ -16281,7 +16282,8 @@ step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de l
       if not section.bare and not hidden[s] then wantTitles = wantTitles + 1 end
     end
     for _, part in ipairs(page.parts) do
-      assert(part.widget:IsShown() == not hidden[part.section], "ligne cachee dans la page entiere de " .. chapter.name)
+      -- (10h1 : un reglage propre a un autre choix, « only », est cache expres)
+      assert(part.widget:IsShown() == not (hidden[part.section] or part.hidden), "ligne cachee dans la page entiere de " .. chapter.name)
       if part.title and not hidden[part.section] then titles = titles + 1 end
     end
     assert(titles == wantTitles, "titres des parties de " .. chapter.name)
@@ -17386,7 +17388,7 @@ step("refonte des options, sous-lot 10a : structure v4 de la maquette, fonctions
               key .. " : attendu dans " .. mc.name .. " > " .. title .. ", trouve dans " .. (at and (at[1] .. " > " .. at[2]) or "aucune page"))
             local widget = page.content.settings[key]
             local part = widget and (widget.part or widget:GetParent().part) -- l'interrupteur d'une partie est dans son titre
-            assert(widget and widget:IsShown() and part.tab == math.max(t, 1), key .. " : pas montre dans sa page")
+            assert(widget and (widget:IsShown() or part.hidden) and part.tab == math.max(t, 1), key .. " : pas montre dans sa page")
             if key == ms.master then
               assert(widget:GetParent() == page.titles[part.section] and part.title, key .. " : interrupteur hors du titre de " .. title)
             end
@@ -18932,6 +18934,79 @@ step("refonte des options, sous-lot 10g2 : Affaiblissements, l'important en gran
     assert(not holder:IsShown(), "auras privees coupees")
     w:Hide()
   end)
+  Z.SetOptions(saved)
+  assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10h1 : Disposition, l'ecran et le rangement dessines suivent leurs reglages ; un reglage propre a un rangement n'est montre que pour lui et la recherche mene alors au rangement", function()
+  local L = Z.L
+  local keys = { "visibility", "showSolo", "showTanks", "showTarget", "showTargetTarget", "showFocus", "showPinned", "pets", "petSize",
+    "layout", "keepGroupPlace", "roleOrder", "gridSize", "sortOrder", "horizontal", "groupPanel", "showGroupLabels", "lockMode" }
+  local saved, pinned = {}, Z.db.pinned
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  local ok, err = pcall(function()
+    Z:ToggleOptions("Disposition")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Disposition")
+    local screen, layout = page.bands[1], page.bands[2]
+    assert(screen and layout and screen.count == 1 and layout.count == 1, "deux dessins")
+    -- l'ecran : seulement les cadres coches ; l'epingle sans son royaume ; le familier du chasseur a sa taille
+    Z.db.pinned = { ["Garok-Royaume"] = true }
+    Z.SetOptions({ showTanks = false, showTarget = false, showTargetTarget = false, showFocus = false, showPinned = true,
+      pets = "PARTY", petSize = 60, visibility = "ALWAYS", showGroupLabels = true, groupPanel = false, lockMode = "FREE" })
+    screen:Update()
+    local a = screen.figs[1].arts.ecran
+    assert(a and a.blocks.group:IsShown() and not a.blocks.tanks:IsShown() and not a.blocks.target:IsShown(), "cadres decoches absents")
+    assert(a.blocks.pinned:IsShown() and a.blocks.pinned.tiles[1].name:GetText() == "Garok", "epingle sans royaume")
+    local pet = a.pets[1]
+    assert(pet and pet:IsShown() and pet.name:GetText() == L["Familier"] and math.abs(pet:GetWidth() - 31) <= 1, "familier a 60 %")
+    assert(pet.go == "petSize" and a.blocks.group.go == "visibility" and a.blocks.pinned.go == "showPinned", "chaque cadre mene a son reglage")
+    Z.SetOptions({ pets = "OFF" })
+    assert(not pet:IsShown(), "familiers coupes")
+    -- « Cible » : un seul cadre, une case par interrupteur coche (Frames.lua) ; en combat seulement : le coin le dit
+    Z.SetOptions({ showTanks = true, showTarget = true, showFocus = true, visibility = "COMBAT" })
+    local target = a.blocks.target
+    assert(a.blocks.tanks:IsShown() and target:IsShown() and a.combat:IsShown(), "tanks, cible, en combat")
+    assert(target.tiles[1]:IsShown() and target.tiles[2]:IsShown() and not (target.tiles[3] and target.tiles[3]:IsShown()), "deux cases dans Cible")
+    assert(target.tiles[1].name:GetText() == L["Ennemi"] and target.go == "showTarget" and a.blocks.tanks.go == "showTanks")
+    assert(screen.figs[1].said:find(L[", pendant un combat (hors combat : rien)"], 1, true), "legende du combat")
+    -- etiquettes : cachees sans numero, sauf en deplacement libre (Frames.lua, UpdateHandle)
+    Z.SetOptions({ showGroupLabels = false, lockMode = "LOCKED" })
+    assert(not a.blocks.group.label:IsShown(), "sans etiquette")
+    Z.SetOptions({ lockMode = "FREE" })
+    assert(a.blocks.group.label:IsShown(), "deplacement libre : l'etiquette reste")
+    -- le rangement : groupes 1 et 3, le 2 vide resserre ou garde sa place ; par role dans l'ordre choisi ; grille
+    local r = layout.figs[1].arts.rangement
+    local function Shown()
+      local n = 0
+      for _, b in ipairs(r.blocks) do if b:IsShown() then n = n + 1 end end
+      return n
+    end
+    Z.SetOptions({ layout = "GROUP", keepGroupPlace = false, horizontal = false, showGroupLabels = true, groupPanel = false })
+    assert(Shown() == 2 and r.blocks[2].label:GetText() == L["Groupe %d"]:format(3), "groupe 2 resserre")
+    Z.SetOptions({ keepGroupPlace = true })
+    assert(Shown() == 3 and r.blocks[2]:GetAlpha() == 0, "groupe 2 garde sa place")
+    Z.SetOptions({ layout = "ROLE", roleOrder = "HEALER,TANK,DAMAGER" })
+    assert(r.blocks[1].label:GetText() == L["Soigneurs"] and r.blocks[2].label:GetText() == L["Tanks"], "ordre des roles")
+    Z.SetOptions({ layout = "GRID", gridSize = 4 })
+    assert(Shown() == 1 and r.blocks[1].tiles[5]._point[2] == 54 and r.blocks[1].tiles[5]._point[3] == -12, "4 par colonne")
+    Z.SetOptions({ horizontal = true })
+    assert(r.blocks[1].tiles[2]._point[2] == 54 and r.blocks[1].tiles[2]._point[3] == -12, "en lignes : 4 par ligne")
+    Z.SetOptions({ groupPanel = true })
+    assert(r.blocks[1].panel:IsShown(), "fond du groupe")
+    -- un reglage propre a un rangement : montre seulement pour lui ; la recherche mene alors au rangement
+    local function Line(key) return page.content.settings[key].part end
+    Z.SetOptions({ layout = "GROUP" })
+    assert(Line("keepGroupPlace").widget:IsShown() and not Line("roleOrder").widget:IsShown() and not Line("gridSize").widget:IsShown(), "par groupe")
+    Z.SetOptions({ layout = "ROLE" })
+    assert(Line("roleOrder").widget:IsShown() and not Line("keepGroupPlace").widget:IsShown(), "par role")
+    Z.SetOptions({ layout = "GROUP" })
+    assert(Z:GoToOption("roleOrder") and w.found and w.found.key == "layout", "la recherche mene au rangement")
+    Z.SetOptions({ layout = "ROLE" })
+    assert(Z:GoToOption("roleOrder") and w.found.key == "roleOrder", "montre : la recherche y mene")
+    w:Hide()
+  end)
+  Z.db.pinned = pinned
   Z.SetOptions(saved)
   assert(ok, err)
 end)
