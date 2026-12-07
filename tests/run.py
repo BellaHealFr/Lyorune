@@ -18655,7 +18655,7 @@ step("refonte des options, sous-lot 10f1 : Mes soins, bande des soins sur la dur
     Z:ToggleOptions("Mes soins")
     local w = Z:OptionsWindow()
     local page = w.Select("Mes soins")
-    assert(page.bands and #page.bands == 2, "deux bandes : " .. tostring(page.bands and #page.bands))
+    assert(page.bands and #page.bands == 4, "quatre bandes : " .. tostring(page.bands and #page.bands)) -- (10f2 : incantation, recharges)
     local hots, grid = page.bands[1], page.bands[2]
     assert(#hots.figs == 3 and grid.menus and #grid.menus == 4, "trois figures, quatre menus")
     local function Shown(list)
@@ -18718,6 +18718,102 @@ step("refonte des options, sous-lot 10f1 : Mes soins, bande des soins sur la dur
   end)
   Z.class = oldClass Z:BuildData()
   Z.db.cornerSpells = oldCorners
+  Z.SetOptions(saved)
+  assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10f2 : Mes soins, bandes de l'incantation (barre, anneau, trait) et des recharges (rangees palies, totems, groupe), vignettes", function()
+  local UI, L = Z.UI, Z.L
+  local keys = { "castIndicator", "channelMark", "cooldownPanel", "cooldownShow", "totemPanel", "groupCooldowns", "cooldownShare",
+    "syncEnabled", "reduceMotion" }
+  local saved, oldClass, oldIgnored = {}, Z.class, Z.db.cooldownIgnored
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  local ok, err = pcall(function()
+    Z.class = "PRIEST" Z:BuildData()
+    Z.db.cooldownIgnored = {}
+    Z.SetOptions({ castIndicator = "OFF", channelMark = true, cooldownPanel = false, cooldownShow = "ALL", totemPanel = false,
+      groupCooldowns = false, cooldownShare = false, syncEnabled = true, reduceMotion = false })
+    Z:ToggleOptions("Mes soins")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Mes soins")
+    local cast, cds = page.bands[3], page.bands[4]
+    assert(cast and cds and #cast.figs == 2 and cds.count == 1, "deux bandes de plus")
+    -- 1. incantation : rien, puis la barre a l'accent, puis l'anneau fige ; la place de l'anneau est gardee
+    local art = cast.figs[1].arts.incantation
+    assert(cast.figs[1].go == "castIndicator" and cast.figs[1].said == L["Rien sous les cadres"], "rien sous les cadres")
+    assert(not art.bar:IsShown() and not art.ring:IsShown() and #art.frames == 10, "dix petits cadres, ni barre ni anneau")
+    local width = art:GetWidth()
+    Z.SetOptions({ castIndicator = "BAR" })
+    assert(art.bar:IsShown() and not art.ring:IsShown() and art.bar:GetValue() == 0.65, "barre a l'incantation")
+    assert(cast.figs[1].said == L["Barre sous les cadres : votre incantation, en blanc pour la seule recharge globale"], "legende de la barre")
+    art.ring.swipe.Pause = function(self) self.paused = true end
+    art.ring.swipe.Resume = function(self) self.paused = false self.resumed = true end
+    Z.SetOptions({ castIndicator = "RING" })
+    assert(art.ring:IsShown() and not art.bar:IsShown() and art.ring.swipe.paused and art.ring.swipe.resumed, "anneau repris, puis fige")
+    assert(art:GetWidth() == width and cast.figs[1].said == L["Anneau autour du curseur"], "anneau : meme place, legende")
+    -- vignettes : Aucun, Barre, Anneau ; Tous mes sorts, En recharge seulement
+    -- 2. trait de canalisation : sur la case, a sa part, a l'accent des cadres ; coupe, il disparait
+    local cell = cast.figs[2].cell
+    assert(cell.bandChannel and cell.bandChannel:IsShown() and cell.bandChannel:GetValue() == 0.55, "trait sur la case")
+    Z.SetOptions({ channelMark = false })
+    assert(not cell.bandChannel:IsShown() and cast.figs[2].said == L["Trait de canalisation coupé"], "trait coupe")
+    -- 3. recharges : tout decoche, les rangees sont pales, la legende le dit
+    local a = cds.figs[1].arts.recharges
+    assert(cds.figs[1].said == L["Rien de coché : en pâle, ce que chaque case ajoute sous les cadres"], "rien de coche")
+    assert(a.mine:GetAlpha() < 0.3 and a.totems:GetAlpha() < 0.3 and a.group:GetAlpha() < 0.3, "rangees pales")
+    local function Shown(list)
+      local n = 0
+      for _, x in ipairs(list or {}) do if x:IsShown() then n = n + 1 end end
+      return n
+    end
+    local all = Shown(a.mine.icons)
+    assert(all > 0 and all <= 5, "mes recharges du pretre : " .. all)
+    Z.SetOptions({ cooldownPanel = true })
+    assert(a.mine:GetAlpha() == 1 and cds.figs[1].said == L["Sous les cadres, ce qui est coché"], "mes recharges nettes")
+    assert(a.mine.icons[1].icon:GetAlpha() == 0.75 and a.mine.icons[2].icon:GetAlpha() == 1, "la 1re recharge, la 2e prete")
+    Z.SetOptions({ cooldownShow = "COOLING" })
+    assert(Shown(a.mine.icons) == math.ceil(all / 2), "en recharge seulement : " .. Shown(a.mine.icons))
+    -- un sort a ne pas montrer quitte la rangee
+    local first
+    for _, id in ipairs(Z.cooldownSpells.PRIEST) do first = first or Z.SpellName(id) end
+    assert(first, "un gros sort du pretre a un nom")
+    Z.SetOptions({ cooldownShow = "ALL" })
+    Z.db.cooldownIgnored = { [first] = true }
+    cds.Changed()
+    assert(Shown(a.mine.icons) == math.min(5, all) - (all > 5 and 0 or 1), "recharge cachee : " .. Shown(a.mine.icons))
+    Z.db.cooldownIgnored = {}
+    -- totems : le pretre n'en pose pas, la legende le dit ; le chaman a ses quatre emplacements, l'eau vide
+    Z.SetOptions({ totemPanel = true })
+    assert(Shown(a.totems.icons) == 4 and a.totems:GetAlpha() < 0.3, "totems du chaman en pale pour le pretre")
+    assert(cds.figs[1].said:find(L["les totems : %s seulement"]:format(LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE.SHAMAN or "SHAMAN"), 1, true), "legende des totems : " .. cds.figs[1].said)
+    Z.class = "SHAMAN" Z:BuildData()
+    cds:Update()
+    assert(a.totems:GetAlpha() == 1 and a.totems.icons[3]:GetAlpha() == 0.3 and a.totems.icons[1]:GetAlpha() == 1, "totems du chaman")
+    assert(not cds.figs[1].said:find(L["les totems : %s seulement"]:sub(1, 10), 1, true), "chaman : pas de remarque")
+    -- recharges du groupe : trois allies de trois classes, le premier pret, les autres pales avec leurs secondes
+    Z.SetOptions({ groupCooldowns = true, cooldownShare = true })
+    local want = 0 -- (une ligne par classe qui a un gros sort au nom connu, trois au plus)
+    for _, list in pairs(Z.groupCooldowns) do
+      for _, id in ipairs(list) do if Z.SpellName(id) then want = want + 1 break end end
+    end
+    want = math.min(3, want)
+    assert(want >= 2 and a.group:GetAlpha() == 1 and Shown(a.group.lines) == want, "lignes du groupe : " .. Shown(a.group.lines) .. " sur " .. want)
+    assert(a.group.lines[1].clock:GetText() == "" and a.group.lines[2].clock:GetText() == "2:14", "pret, puis 2:14")
+    assert(a.group.lines[2].name._color == nil or a.group.lines[2].name._color[4] == 0.55, "allie en recharge pale")
+    assert(cds.figs[1].said:find(L["vos gros sorts annoncés au groupe"], 1, true), "partage dans la legende")
+    Z.SetOptions({ syncEnabled = false })
+    assert(a.group:GetAlpha() < 0.3, "sans synchronisation, le groupe est pale")
+    -- une rangee mene a sa case
+    a.totems:Run("OnEnter")
+    assert(a.totems.hover:IsShown() and a.totems.band == cds, "rangee eclairee au survol")
+    a.totems:Run("OnLeave")
+    for _, text in ipairs({ "Sous les cadres, ce qui est coché", "Du groupe", "Anneau autour du curseur", " ; " }) do
+      assert(Z.translations.enUS[text], "sans traduction : " .. text)
+    end
+    w:Hide()
+  end)
+  Z.class = oldClass Z:BuildData()
+  Z.db.cooldownIgnored = oldIgnored
   Z.SetOptions(saved)
   assert(ok, err)
 end)

@@ -621,6 +621,25 @@ local function Fill(cell, index, sample, pose)
 		cell.castFill:SetValue(pose.veil or 0)
 	end
 	cell.castFill:SetAlpha(state and state.veil and 1 or 0)
+	-- bande : le trait de canalisation arrêté à sa part (pose.channel, de 0 à 1), comme celui des vraies cases
+	-- (Frames.lua, ChannelMark : 3 pixels en haut de la vie, à l'accent des cadres, sur un fond noir)
+	if pose and pose.channel and not cell.bandChannel then
+		local mark = CreateFrame("StatusBar", nil, cell.top)
+		mark:SetStatusBarTexture(UI.WHITE)
+		mark:SetPoint("TOPLEFT", cell.hp, "TOPLEFT", 0, 0)
+		mark:SetPoint("TOPRIGHT", cell.hp, "TOPRIGHT", 0, 0)
+		mark:SetHeight(3)
+		mark:SetMinMaxValues(0, 1)
+		mark.bg = UI.Tex(mark, "BACKGROUND", 0, 0, 0, 0.6)
+		mark.bg:SetAllPoints()
+		cell.bandChannel = mark
+	end
+	if cell.bandChannel then
+		local mark, color = cell.bandChannel, UI.frameAccent
+		mark:SetStatusBarColor(color[1], color[2], color[3], 1)
+		mark:SetValue(pose and pose.channel or 0)
+		mark:SetShown(pose and pose.channel ~= nil or false)
+	end
 
 	-- Rôles : un tank et un soigneur par groupe de cinq
 	local slot = (index - 1) % 5
@@ -959,7 +978,7 @@ end
 -- montrer, rien d'autre (ni soins sur la durée, ni affaiblissements, ni coins, ni répartition). En % de sa vie :
 -- health, mine (mon soin en route), others (celui d'un autre soigneur), shield, healAbsorb, hotLeft (mes soins sur
 -- la durée sur la barre), pending ; veil (voile de l'incantation, de 0 à 1), range (1 : hors de portée, 2 : très
--- loin), los (œil hors de vue), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi) ; glide (posé par UI.Band : les barres glissent). Aucune valeur lue sur un vrai
+-- loin), los (œil hors de vue), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi) ; glide (posé par UI.Band : les barres glissent). Aucune valeur lue sur un vrai
 -- joueur.
 function Z.FakePose(fields)
 	local pose = { health = 100, mine = 0, others = 0, shield = 0, healAbsorb = 0, hots = {}, corners = {}, buffs = {} }

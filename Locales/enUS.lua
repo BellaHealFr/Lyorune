@@ -1308,7 +1308,7 @@ Z.translations.enUS = {
 	["Trait de canalisation : quand vous canalisez un soin sur un joueur (Pénitence), un trait se vide en haut de sa case au rythme de la canalisation, même en combat (jamais pour un soin sans cible comme Tranquillité)."] = "Channel line: when you channel a heal on a player (Penance), a line empties at the top of their cell as the channel goes, even in combat (never for a heal without a target such as Tranquility).",
 	["Infobulle « Mes clics » : hors combat, un sort en recharge s'écrit en rouge avec ses secondes."] = "\"My clicks\" tooltip: out of combat, a spell that is cooling down is written in red with its seconds.",
 	-- Recharges du groupe (1.42.1)
-	["Vos sorts à recharge sous les cadres, même en combat, ceux de vos alliés et vos totems ? « Mes recharges », « Recharges du groupe » et « Mes totems », chapitre Mes soins."] = "Your cooldown spells under the frames, even in combat, your allies' and your totems? \"My cooldowns\", \"Group cooldowns\" and \"My totems\", My heals chapter.",
+	["Vos sorts à recharge sous les cadres, même en combat, ceux de vos alliés et vos totems ? « Mes recharges », « Recharges du groupe » et « Mes totems », chapitre Mes soins : une image les montre sous de petits cadres."] = "Your cooldown spells under the frames, even in combat, your allies' and your totems? \"My cooldowns\", \"Group cooldowns\" and \"My totems\", My heals chapter: a picture shows them under small frames.",
 	["Recharges du groupe"] = "Group cooldowns",
 	["Sous vos recharges, une ligne par gros sort de vos alliés (Renaissance, Innervation, Imposition des mains, Totem de vague de mana...) : le nom de chacun, net quand le sort est prêt, avec ses secondes sinon. Seuls les joueurs qui ont Lyorune y figurent (le jeu cache les sorts des autres) ; pendant un combat de boss ou un match JcJ, le jeu bloque les messages : la ligne garde le dernier état connu, marqué « avant le boss », et se met à jour à la fin."] = "Under your cooldowns, one line per big spell of your allies (Rebirth, Innervate, Lay on Hands, Mana Tide Totem...): everyone's name, sharp when the spell is ready, with its seconds otherwise. Only players who have Lyorune show up (the game hides the others' spells); during a boss fight or a PvP match, the game blocks messages: the line keeps the last known state, marked \"before the boss\", and updates at the end.",
 	["Les gros sorts de vos alliés qui ont Lyorune."] = "The big spells of your allies who have Lyorune.",
@@ -1658,4 +1658,12 @@ Z.translations.enUS = {
 	["Les soins des autres cachés"] = "Other healers' heals hidden", ["Puis celui d'un autre soigneur, bordé de gris"] = "Then another healer's, edged in grey",
 	["Puis ceux des autres soigneurs, bordés de gris"] = "Then the other healers', edged in grey",
 	["Aucun de vos soins dans la rangée"] = "None of your heals in the row", ["Les soins des autres soigneurs, bordés de gris"] = "Other healers' heals, edged in grey",
+	-- Mes soins, fin (refonte des options, 10f2)
+	["Barre sous les cadres : votre incantation, en blanc pour la seule recharge globale"] = "Bar under the frames: your cast, white for the global cooldown alone",
+	["Anneau autour du curseur"] = "Ring around the cursor", ["Rien sous les cadres"] = "Nothing under the frames",
+	["Soin canalisé : le trait se vide sur la case"] = "Channeled heal: the line drains on the frame", ["Trait de canalisation coupé"] = "Channel line turned off",
+	["Sous les cadres, ce qui est coché"] = "Under the frames, what is ticked",
+	["Rien de coché : en pâle, ce que chaque case ajoute sous les cadres"] = "Nothing ticked: pale, what each box adds under the frames",
+	["les totems : %s seulement"] = "totems: %s only", ["vos gros sorts annoncés au groupe"] = "your big spells announced to the group", [" ; "] = "; ",
+	["Du groupe"] = "Group", ["Aucun sort à recharge pour l'instant"] = "No spell with a cooldown yet",
 }

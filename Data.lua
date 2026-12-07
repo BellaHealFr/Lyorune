@@ -18,7 +18,8 @@
 --  10. Z.groupHeals.MACLASSE : ses soins sans cible (de zone, sur soi, totems), pour « Sorts et raccourcis »
 --  11. Z.cooldownSpells.MACLASSE : ses gros sorts à recharge, montrés dans « Mes recharges » même sans raccourci
 --  12. Z.groupCooldowns.MACLASSE : ceux que ses alliés voient dans « Recharges du groupe » (s'il a Lyorune)
---  13. Z.totemSlots.MACLASSE : les noms de ses emplacements de totems, si elle en pose (« Mes totems »)
+--  13. Z.totemSlots.MACLASSE : les noms de ses emplacements de totems, si elle en pose (« Mes totems »), et
+--      Z.totemIcons.MACLASSE : une image d'exemple par emplacement, pour le dessin des options (facultatif)
 --  14. Z.hotSpells.MACLASSE : ses soins sur la durée, montrés sur la barre de vie de leur cible
 --  15. Z.otherHots : ajouter ses soins sur la durée (premier rang), pour que les autres soigneurs les voient
 --  16. Z.classSkin.MACLASSE : son thème des fenêtres de Lyorune (« Ma classe »), s'il en a un dans UI.lua
@@ -243,6 +244,13 @@ Z.groupCooldowns = {
 -- l'ordre de la rangée. Vérifié hors jeu (addon porté sur Forever) : 1 Feu, 2 Terre, 3 Eau, 4 Air.
 Z.totemSlots = {
 	SHAMAN = { "Feu", "Terre", "Eau", "Air" },
+}
+-- Image d'exemple de chaque emplacement, dans le même ordre (dessin « Recharges et totems » des options) : Totem
+-- incendiaire, Totem de peau de pierre, Totem guérisseur, Totem de glèbe. Noms d'icônes vérifiés hors jeu
+-- (TidyPlates_ThreatPlates, Constants.lua, porté sur Forever).
+Z.totemIcons = {
+	SHAMAN = { "Interface\\Icons\\Spell_Fire_SearingTotem", "Interface\\Icons\\Spell_Nature_StoneSkinTotem",
+		"Interface\\Icons\\INV_Spear_04", "Interface\\Icons\\Spell_Nature_InvisibilityTotem" },
 }
 
 -- Sorts de résurrection (toutes classes), pour l'annonce « je ressuscite untel »
