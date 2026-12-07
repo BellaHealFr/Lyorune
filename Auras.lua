@@ -49,6 +49,11 @@ end
 -- Couleur selon le type : 1 magie, 2 malédiction, 3 maladie, 4 poison. Le jeu fait la correspondance,
 -- ce qui fonctionne même quand le type est une valeur secrète.
 local dispelCurve, veilCurve, edgeCurve
+-- Couleur de chaque type (aussi pour les fausses cases et les bandes des options, Preview.lua) : magie bleu,
+-- malédiction violet, maladie brun, poison vert ; dans l'ordre des numéros du jeu
+Z.DISPEL_ORDER = { "Magic", "Curse", "Disease", "Poison" }
+Z.DISPEL_RGB = { Magic = { 0.20, 0.60, 1.00 }, Curse = { 0.65, 0.20, 1.00 }, Disease = { 0.75, 0.50, 0.10 },
+	Poison = { 0.10, 0.85, 0.20 } }
 Z.DISPEL_VEIL = 0.18 -- opacité du voile de dissipation posé sur la vie (la vie reste visible dessous)
 
 local fadeCurve -- opacité d'une icône selon les secondes restantes : 1 jusqu'à 6 s, puis s'efface jusqu'à 0,3
@@ -70,10 +75,10 @@ local function BuildCurve()
 		local curve = C_CurveUtil.CreateColorCurve()
 		curve:SetType(Enum.LuaCurveType.Step)
 		curve:AddPoint(0, CreateColor(none[1], none[2], none[3], none[4]))
-		curve:AddPoint(1, CreateColor(0.20, 0.60, 1.00, alpha)) -- magie : bleu
-		curve:AddPoint(2, CreateColor(0.65, 0.20, 1.00, alpha)) -- malédiction : violet
-		curve:AddPoint(3, CreateColor(0.75, 0.50, 0.10, alpha)) -- maladie : brun
-		curve:AddPoint(4, CreateColor(0.10, 0.85, 0.20, alpha)) -- poison : vert
+		for i, kind in ipairs(Z.DISPEL_ORDER) do
+			local c = Z.DISPEL_RGB[kind]
+			curve:AddPoint(i, CreateColor(c[1], c[2], c[3], alpha))
+		end
 		curve:AddPoint(5, CreateColor(none[1], none[2], none[3], none[4]))
 		return curve
 	end
@@ -789,6 +794,51 @@ local function Useful(aura)
 	return duration > 0 and duration <= 300
 end
 
+-- Ordre de la rangée des affaiblissements (places de Z.DebuffPlaces) : ceux de ma liste « À mettre en avant » et
+-- les « Toujours montrés » (s'ils ont leur place), puis ceux à dissiper (dispellable, déjà bornés), puis les autres
+-- (« Tous » et « Utiles »), sans « À ignorer » ni un sort bloqué (lockouts : montré au bout de mes soins). Une aura
+-- n'est jamais montrée deux fois (par son numéro d'aura, s'il se lit). Remplit et rend out. Sert aussi à la bande
+-- des options (Options.lua, 10g), avec de fausses auras : le même tri que les vraies cases.
+local taken, order = {}, nil -- (order : la liste remplie par l'appel en cours)
+local function Put(aura)
+	order[#order + 1] = aura
+	local id = aura.auraInstanceID
+	if id and not issecret(id) then taken[id] = true end
+end
+local function Taken(aura)
+	local id = aura.auraInstanceID
+	return id and not issecret(id) and taken[id]
+end
+function Z.DebuffOrder(harmful, dispellable, lockouts, out)
+	wipe(out)
+	wipe(taken)
+	order = out
+	local listedMax, _, othersMax = Z.DebuffPlaces()
+	local listedShown, shownRow = 0, Z.ShownPlace() > 0
+	for i = 1, #harmful do
+		if listedShown >= listedMax then break end
+		local aura = harmful[i]
+		if (InList(Z.db.importantNames, aura) or (shownRow and IsShown(aura))) and not (lockouts and IsLockout(aura)) then
+			listedShown = listedShown + 1
+			Put(aura)
+		end
+	end
+	for _, aura in ipairs(dispellable) do
+		if not Taken(aura) then Put(aura) end
+	end
+	local others, useful = 0, Z.db.debuffMode == "USEFUL"
+	for i = 1, #harmful do
+		if others >= othersMax then break end
+		local aura = harmful[i]
+		if not Taken(aura) and not IsIgnored(aura) and not (lockouts and IsLockout(aura)) and (not useful or Useful(aura)) then
+			others = others + 1
+			Put(aura)
+		end
+	end
+	return out
+end
+local debuffOrder = {} -- (la rangée d'une case, refaite à chaque mise à jour)
+
 -- Affaiblissement important : d'abord ceux de ma liste (nom lisible), puis ceux marqués « boss » par le jeu.
 -- Renvoie l'aura, « le jeu décide » (marque secrète en combat), et « de ma liste ».
 local function FindImportant(harmful)
@@ -1271,39 +1321,9 @@ local function UpdateWithReading(b)
 	-- Ceux de ma liste « À mettre en avant » d'abord (deux au plus), quel que soit le mode
 	shown = 0
 	if db.showDebuffs and harmful then
-		local listedMax, _, othersMax = Z.DebuffPlaces()
-		local first = {}
-		local function Put(aura)
-			shown = shown + 1
-			ShowDebuff(Z.DebuffIcon(b, shown), unit, aura)
-			local id = aura.auraInstanceID
-			if id and not issecret(id) then first[id] = true end
-		end
-		local function Taken(aura)
-			local id = aura.auraInstanceID
-			return id and not issecret(id) and first[id]
-		end
-		local listedShown, shownRow = 0, Z.ShownPlace() > 0
-		for i = 1, #harmful do
-			if listedShown >= listedMax then break end
-			local aura = harmful[i]
-			if (InList(Z.db.importantNames, aura) or (shownRow and IsShown(aura))) and not (lockouts and IsLockout(aura)) then
-				listedShown = listedShown + 1
-				Put(aura)
-			end
-		end
-		for _, aura in ipairs(dispellable) do
-			if not Taken(aura) then Put(aura) end
-		end
-		local others, useful = 0, db.debuffMode == "USEFUL"
-		for i = 1, #harmful do
-			if others >= othersMax then break end
-			local aura = harmful[i]
-			if not Taken(aura) and not IsIgnored(aura) and not (lockouts and IsLockout(aura)) and (not useful or Useful(aura)) then
-				others = others + 1
-				Put(aura)
-			end
-		end
+		local order = Z.DebuffOrder(harmful, dispellable, lockouts, debuffOrder)
+		for i = 1, #order do ShowDebuff(Z.DebuffIcon(b, i), unit, order[i]) end
+		shown = #order
 	end
 	for i = shown + 1, #b.debuffs do b.debuffs[i]:Hide() end
 

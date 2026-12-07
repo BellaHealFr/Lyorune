@@ -5015,6 +5015,197 @@ ILL.Macros = ILL.FollowClicks(ILL.Make(function()
 	}
 end, { "actionBarMacros", "rankChoice" }))
 
+-- Affaiblissements (maquette : illDispel, illIcons ; 10g1). Ce que voit votre classe : les types qu'elle dissipe
+-- (Z.canDispel, de Z.dispelSpells), le vrai tri des places (Z.DebuffOrder, Auras.lua) sur une liste d'affaiblissements
+-- portés, de fausses auras : aucune valeur lue sur un vrai joueur. Images du jeu vérifiées sur wago.tools.
+ILL.ICONS = "Interface\\Icons\\"
+-- Ce que porte le joueur de la bande, dans l'ordre du jeu ; shown : le premier « Toujours montrés » coché (son vrai
+-- sort) ; left, duration : ses secondes restantes et sa durée (plus de 5 min : écarté en « Utiles »)
+ILL.WORN = {
+	{ name = "Malédiction de faiblesse", dispelName = "Curse", texture = "Spell_Shadow_CurseOfTounges", left = 12, duration = 120 },
+	{ name = "Mot de l'ombre : Douleur", dispelName = "Magic", texture = "Spell_Shadow_ShadowWordPain", left = 10, duration = 18 },
+	{ name = "Venin de mantide", dispelName = "Poison", texture = "Ability_Poisons", left = 6, duration = 12 },
+	{ name = "Fièvre putride", dispelName = "Disease", texture = "Spell_Shadow_CreepingPlague", left = 15, duration = 30 },
+	{ name = "Coupure profonde", texture = "Ability_Gouge", left = 9, duration = 12 },
+	{ shown = true, left = 14, duration = 15 },
+	{ name = "Épuisement", texture = "Spell_Nature_Sleep", left = 580, duration = 600 },
+	{ name = "Hémorragie", texture = "Ability_Rogue_Rupture", left = 4, duration = 15 },
+}
+ILL.WORN_OF = {} -- l'affaiblissement porté de chaque type
+for _, entry in ipairs(ILL.WORN) do if entry.dispelName then ILL.WORN_OF[entry.dispelName] = entry end end
+ILL.TYPE_NAMES = { Magic = "Magie", Curse = "Malédiction", Poison = "Poison", Disease = "Maladie" }
+ILL.SOUND = " |TInterface\\Common\\VoiceChat-Speaker:12:12|t" -- (le haut-parleur du jeu, à la place du ♪ de la maquette)
+
+-- Les fausses auras portées (numéro d'aura : leur place), et celles que je dissipe, bornées comme sur les cases
+function ILL.Worn()
+	local worn, dispellable = {}, {}
+	for i, entry in ipairs(ILL.WORN) do
+		local aura = { auraInstanceID = i, dispelName = entry.dispelName, left = entry.left, duration = entry.duration }
+		if entry.shown then -- le premier sort de départ encore coché, sinon un autre coché, sinon rien (mon sort
+			-- bloqué n'y est pas quand il va au bout de mes soins, Z.ShownIds : un prêtre voit alors Longanimité)
+			local shown = Z.ShownIds()
+			for _, id in ipairs(Z.shownDebuffs) do
+				if not aura.spellId and shown[id] then aura.spellId = id end
+			end
+			if not aura.spellId then aura.spellId = next(shown) end
+			aura.name = aura.spellId and Z.SpellName(aura.spellId)
+			aura.texture = aura.spellId and C_Spell.GetSpellTexture(aura.spellId)
+			aura.shown = true
+		else
+			aura.name, aura.texture = L[entry.name], ILL.ICONS .. entry.texture
+		end
+		if aura.name then
+			worn[#worn + 1] = aura
+			if aura.dispelName and Z.canDispel and Z.canDispel[aura.dispelName] and #dispellable < Z.DispelCount() then
+				dispellable[#dispellable + 1] = aura
+			end
+		end
+	end
+	return worn, dispellable
+end
+
+Z.BandWorn = ILL.Worn -- (pour les tests : la bande trie comme une vraie case)
+
+-- Les listes qui changent le tri, en un texte : la bande se redessine quand l'une change
+function ILL.DebuffLists()
+	local parts = {}
+	for _, key in ipairs({ "importantNames", "ignoredNames" }) do
+		for name in pairs(Z.db[key]) do parts[#parts + 1] = key .. name end
+	end
+	for id in pairs(Z.ShownIds()) do parts[#parts + 1] = id end
+	for kind in pairs(Z.canDispel or {}) do parts[#parts + 1] = kind end -- (spécialisation changée, page ouverte)
+	table.sort(parts, function(a, b) return tostring(a) < tostring(b) end)
+	return table.concat(parts, ",")
+end
+
+-- Quatre cases, une par type : le cadre, l'image du type et le son seulement pour un type que vous dissipez
+ILL.DISPEL_CELLS = { { "Magic", "MAGE" }, { "Curse", "SHAMAN" }, { "Poison", "HUNTER" }, { "Disease", "ROGUE" } }
+ILL.Dispel = ILL.Make(function()
+	local db, figs = Z.db, {}
+	for i, cell in ipairs(ILL.DISPEL_CELLS) do
+		local kind = cell[1]
+		local mine = Z.canDispel and Z.canDispel[kind]
+		local caption = L[ILL.TYPE_NAMES[kind]]
+		if not mine then caption = caption .. "\n" .. L["vous ne la dissipez pas"]
+		elseif db.soundDispel and db.showDispel then caption = caption .. ILL.SOUND end
+		local entry = ILL.WORN_OF[kind]
+		local debuff = { name = L[entry.name], dispelName = kind, texture = ILL.ICONS .. entry.texture, left = 8, duration = 12 }
+		figs[i] = { index = ILL.PLACES[i], w = 96, h = 42, caption = caption, go = "showDispel",
+			pose = Z.FakePose({ class = cell[2], health = 64, dispelKind = mine and kind or nil, debuffs = { debuff } }) }
+	end
+	return figs, 12
+end, { "showDispel", "dispelIcon", "soundDispel", "showDebuffs", "debuffCountdown", ILL.DebuffLists })
+
+-- Secondes en mots (« 12 s », « 9:40 »), comme l'infobulle
+function ILL.Seconds(left)
+	if left >= 60 then return ("%d:%02d"):format(math.floor(left / 60), left % 60) end
+	return L["%d s"]:format(left)
+end
+
+-- La case du joueur, sa rangée triée, et au-dessus l'infobulle du jeu dessinée sur la première icône, avec la flèche
+ILL.TIP = { BG = { 0.063, 0.067, 0.078 }, EDGE = { 0.420, 0.435, 0.471 }, ROOM = 38, W = 200, H = 62 }
+function ILL.DebuffCell(f)
+	local art = CreateFrame("Frame", nil, f)
+	art.cell = Z.FakeCell(art)
+	art.tip = CreateFrame("Frame", nil, art)
+	art.tip.bg = UI.Tex(art.tip, "BACKGROUND", ILL.TIP.BG[1], ILL.TIP.BG[2], ILL.TIP.BG[3], 1)
+	art.tip.bg:SetAllPoints()
+	UI.Border(art.tip, 1):SetColor(ILL.TIP.EDGE[1], ILL.TIP.EDGE[2], ILL.TIP.EDGE[3], 1)
+	art.tip.name = UI.Text(art.tip, 11)
+	art.tip.name:SetPoint("TOPLEFT", 7, -5)
+	art.tip.name:SetTextColor(1, 1, 1)
+	art.tip.when = UI.Text(art.tip, 10.5)
+	art.tip.when:SetPoint("TOPLEFT", art.tip.name, "BOTTOMLEFT", 0, -2)
+	art.tip.when:SetTextColor(0.91, 0.91, 0.91)
+	art.pointer = art:CreateTexture(nil, "OVERLAY", nil, 7)
+	art.pointer:SetTexture(ILL.CURSOR)
+	art.pointer:SetSize(16, 16)
+	return art
+end
+
+ILL.Debuffs = ILL.Make(function()
+	local db, T = Z.db, ILL.TIP
+	local worn, dispellable = ILL.Worn()
+	local row = db.showDebuffs and Z.DebuffOrder(worn, dispellable, Z.ShowsLockouts(), {}) or {}
+	local inRow = {}
+	for _, aura in ipairs(row) do inRow[aura] = true end
+	local caption
+	if not db.showDebuffs then caption = L["Aucune icône d'affaiblissement"]
+	elseif #row == 1 then caption = L["1 icône sur %d affaiblissements portés"]:format(#worn)
+	else caption = L["%d icônes sur %d affaiblissements portés"]:format(#row, #worn) end
+	local _, _, name = Z.PreviewMember(3)
+	local cell = {
+		kind = "debuffCell", build = ILL.DebuffCell, go = "debuffMode", caption = caption, captionW = 220,
+		paint = function(art)
+			local cellW, cellH = Z.CellSize()
+			local scale = math.min(T.W / cellW, T.H / cellH)
+			art.cell:SetScale(scale)
+			-- (le cadre et l'image du type : le premier à dissiper, comme une vraie case, icônes cachées ou non)
+			Z.DrawFakeCell(art.cell, 3, false, cellW, cellH, nil, Z.FakePose({ class = "WARRIOR", health = 58, debuffs = row,
+				dispelKind = dispellable[1] and dispellable[1].dispelName }))
+			art.cell:ClearAllPoints()
+			art.cell:SetPoint("BOTTOMLEFT", art, "BOTTOMLEFT", 0, 0)
+			art:SetSize(cellW * scale, cellH * scale + T.ROOM)
+			-- l'infobulle du jeu au survol de la première icône (réglage « Infos des icônes »)
+			local first = row[1] and art.cell.debuffs and art.cell.debuffs[1]
+			local tip = first and db.auraTooltips ~= "NO"
+			art.tip:SetShown(tip and true or false)
+			art.pointer:SetShown(tip and true or false)
+			if not tip then return end
+			art.tip.name:SetText(row[1].name)
+			art.tip.when:SetText(L[db.auraTooltips == "OOC" and "Hors combat seulement" or "Même en combat"] .. " · |cffffd100"
+				.. ILL.Seconds(row[1].left) .. "|r")
+			art.tip:SetSize(math.max(art.tip.name:GetStringWidth(), art.tip.when:GetStringWidth()) + 16, 36)
+			art.tip:ClearAllPoints()
+			art.tip:SetPoint("BOTTOMRIGHT", first, "TOPRIGHT", 6, 4) -- (au-dessus de l'icône, comme celle du jeu)
+			art.pointer:ClearAllPoints()
+			art.pointer:SetPoint("TOPLEFT", first, "CENTER", 0, 0)
+		end,
+	}
+	-- la liste de ce qu'il porte : en clair ce qui est montré, pâle le reste, avec ce qui le distingue
+	local list = {
+		kind = "debuffWorn", go = "debuffCount", caption = "",
+		build = function(f)
+			local art = CreateFrame("Frame", nil, f)
+			art.head = UI.Text(art, 10.5)
+			art.head:SetPoint("TOPLEFT")
+			art.head:SetTextColor(UI.BAND.MUTE[1], UI.BAND.MUTE[2], UI.BAND.MUTE[3])
+			art.lines = {}
+			return art
+		end,
+		paint = function(art)
+			art.head:SetText(L["Ce que porte %s :"]:format(name))
+			local widest = art.head:GetStringWidth()
+			for i, aura in ipairs(worn) do
+				local line = art.lines[i]
+				if not line then
+					line = UI.Text(art, 10.5)
+					line:SetPoint("TOPLEFT", art.head, "BOTTOMLEFT", 0, -2 - (i - 1) * 15)
+					line:SetTextColor(0.80, 0.81, 0.83)
+					art.lines[i] = line
+				end
+				local what
+				local c = aura.dispelName and Z.DISPEL_RGB[aura.dispelName]
+				if c then
+					what = ("|cff%02x%02x%02x%s|r"):format(c[1] * 255, c[2] * 255, c[3] * 255, L[ILL.TYPE_NAMES[aura.dispelName]])
+				elseif aura.shown then
+					what = L["toujours montré"]
+				elseif aura.duration > 300 then
+					what = L["plus de 5 min"]
+				end
+				line:SetText((inRow[aura] and "● " or "○ ") .. aura.name .. (what and "  " .. what or ""))
+				line:SetAlpha(inRow[aura] and 1 or 0.4)
+				line:Show()
+				widest = math.max(widest, line:GetStringWidth())
+			end
+			for i = #worn + 1, #art.lines do art.lines[i]:Hide() end
+			art:SetSize(math.max(200, math.ceil(widest)), 17 + #worn * 15)
+		end,
+	}
+	return { cell, list }, 22
+end, { "showDebuffs", "debuffMode", "dispelCount", "debuffCount", "debuffCountdown", "auraTooltips", "showDispel",
+	"showHots", "showLockouts", ILL.DebuffLists })
+
 -- Petites barres des vignettes de choix (maquette : .pick .mb et MB) : fond sombre, trait noir, la vie à la couleur
 -- de sa classe puis les segments du choix, en part de la barre : { début, largeur, couleur, hauteur (bande) }.
 -- Couleurs de la maquette : mon soin, celui d'un autre soigneur (plus pâle), tous ensemble, bouclier.
@@ -5053,6 +5244,39 @@ for i = 0, 3 do
 	MINI.SHOW.ALL[i + 1] = { (i * 12 + 2) / 72, 8 / 72, i % 2 == 1 and MINI.COOLING or MINI.READY, 8, 2 }
 	if i < 2 then MINI.SHOW.COOLING[i + 1] = { (i * 12 + 2) / 72, 8 / 72, MINI.COOLING, 8, 2 } end
 end
+-- Affaiblissements (10g1, maquette MB["debuffMode:*"], MB["auraTooltips:*"], MB["auraTooltipsWhich:*"]) : la rangée
+-- au bout de la barre (le type à dissiper à sa couleur des cases, Z.DISPEL_RGB), l'infobulle, l'icône qui en a une
+MINI.BROWN = { 0.353, 0.227, 0.165, 1 } -- un affaiblissement sans type (#5a3a2a)
+MINI.GREEN = { 0.247, 0.541, 0.227, 1 } -- une autre icône de la case (#3f8a3a)
+MINI.TIP = { 0.420, 0.435, 0.471, 1 } -- bord de l'infobulle (#6b6f78)
+MINI.TIP_BG = { 0.063, 0.067, 0.078, 1 } -- (#101114)
+MINI.GOLD = { 1, 0.82, 0, 1 }
+function MINI.Square(right, color, size, bottom) -- un carré à right pixels du bord droit
+	size = size or 8
+	return { (MINI.W - right - size) / MINI.W, size / MINI.W, color, size, bottom or 2 }
+end
+function MINI.Color(kind) local c = Z.DISPEL_RGB[kind] return { c[1], c[2], c[3], 1 } end
+MINI.DEBUFF = {}
+for mode, kinds in pairs({ ALL = { "Curse", false, false, false }, USEFUL = { "Curse", false, false }, DISPEL = { "Curse", "Poison" } }) do
+	local parts = { { 0, 1, MINI.DARK } }
+	for i, kind in ipairs(kinds) do parts[#parts + 1] = MINI.Square(2 + (i - 1) * 10, kind and MINI.Color(kind) or MINI.BROWN) end
+	MINI.DEBUFF["debuffMode" .. mode] = parts
+end
+MINI.DEBUFF.auraTooltipsNO = { { 0, 1, MINI.DARK } }
+MINI.DEBUFF.auraTooltipsALWAYS = { { 0, 1, MINI.DARK }, { 8 / 72, 40 / 72, MINI.TIP, 8, 2 }, { 9 / 72, 38 / 72, MINI.TIP_BG, 6, 3 } }
+MINI.DEBUFF.auraTooltipsOOC = { unpack(MINI.DEBUFF.auraTooltipsALWAYS) }
+for x = 11, 43, 6 do -- bord en pointillé : hors combat seulement
+	tinsert(MINI.DEBUFF.auraTooltipsOOC, { x / 72, 2 / 72, MINI.TIP_BG, 1, 9 })
+	tinsert(MINI.DEBUFF.auraTooltipsOOC, { x / 72, 2 / 72, MINI.TIP_BG, 1, 2 })
+end
+MINI.DEBUFF.auraTooltipsWhichDEBUFFS = { { 0, 1, MINI.DARK }, MINI.Square(1, MINI.GOLD, 10, 1), MINI.Square(2, MINI.BROWN),
+	{ 2 / 72, 8 / 72, MINI.GREEN, 8, 2 } }
+MINI.DEBUFF.auraTooltipsWhichALL = { { 0, 1, MINI.DARK }, MINI.Square(1, MINI.GOLD, 10, 1), MINI.Square(2, MINI.BROWN),
+	{ 1 / 72, 10 / 72, MINI.GOLD, 10, 1 }, { 2 / 72, 8 / 72, MINI.GREEN, 8, 2 } }
+function MINI.DebuffPick(key)
+	return { height = MINI.H, draw = function(tile, value) MINI.Paint(tile, MINI.DEBUFF[key .. value]) end }
+end
+
 function MINI.Paint(tile, parts)
 	local art = tile.art
 	parts = parts or {}
@@ -5236,20 +5460,22 @@ local function Chapters()
 		} },
 		{ name = "Affaiblissements", family = "Soigner", rune = 3, old = { "Listes" }, intro = "Les affaiblissements à voir, à dissiper ou à surveiller.", sections = {
 			{ "Dissipation", tab = "Dissipation et icônes", {
-				{ "check", "showDispel", "Cadre coloré quand je peux dissiper", "Bleu magie, violet malédiction, vert poison, brun maladie, autour de la case. Le liseré de chaque icône d'affaiblissement prend aussi la couleur de son type : deux types différents se voient ensemble.", desc = "Bleu magie, violet malédiction, vert poison, brun maladie." },
+				{ "custom", ILL.Dispel },
+				{ "check", "showDispel", "Cadre coloré quand je peux dissiper", short = "Cadre coloré si je peux dissiper", "Bleu magie, violet malédiction, vert poison, brun maladie, autour de la case. Le liseré de chaque icône d'affaiblissement prend aussi la couleur de son type : deux types différents se voient ensemble.", desc = "Bleu magie, violet malédiction, vert poison, brun maladie." },
 				{ "check", "dispelIcon", "Icône du type à dissiper", "Goutte de magie, crâne de malédiction, fiole de poison... : l'image du type de l'affaiblissement que vous pouvez dissiper, posée par le jeu sur la case, même en combat. Utile si les couleurs se distinguent mal. Sa place et sa taille se règlent dans le placement des éléments.", desc = "L'image du type, en plus de la couleur." },
-				{ "check", "soundDispel", "Son quand je peux dissiper un affaiblissement" },
+				{ "check", "soundDispel", "Son quand je peux dissiper un affaiblissement", short = "Son si je peux dissiper", "Un son court quand un joueur reçoit un affaiblissement que vous pouvez retirer (au plus un toutes les 2 secondes). Il part avec le cadre coloré : sans lui, pas de son.", dep = { "showDispel", true } },
 			} },
 			{ "Icônes des affaiblissements", master = "showDebuffs", {
 				{ "check", "showDebuffs", "Icônes des affaiblissements" },
+				{ "custom", ILL.Debuffs, dep = { "showDebuffs", true } },
+				{ "seg", "debuffMode", "Affaiblissements affichés", pick = MINI.DebuffPick("debuffMode"), nil, "Tous : tout ce que porte le joueur. Utiles : ceux que le jeu montre sur ses propres cadres de raid, rien de plus de 5 minutes (Déserteur, Épuisement) ; un affaiblissement de boss plus long reste dans la grande icône. Ceux que je dissipe : seulement ce que vous pouvez retirer. Dans les trois cas, ceux de vos listes « À mettre en avant » et « Toujours montrés » passent en tête (en « Tous », ceux de « Toujours montrés » quand « Nombre d'affaiblissements » vaut 3 ou plus, sinon parmi les autres).", desc = "Tous, Utiles, ou seulement ceux que je dissipe.", dep = { "showDebuffs", true } },
+				{ "step", "dispelCount", "Affaiblissements à dissiper", short = "À dissiper, montrés d'abord", desc = "Montrés avant les autres, le plus important d'abord.", dep = { "showDebuffs", true } },
+				{ "step", "debuffCount", "Nombre d'affaiblissements", "Les places de la rangée : celles à dissiper comptent pour une, les autres affaiblissements prennent le reste (3 : deux places pour eux). Sans effet en « Ceux que je dissipe ».", dep = { { "showDebuffs", true }, { "debuffMode", "!DISPEL" } } },
 				{ "check", "debuffCountdown", "Secondes restantes", "Sur les icônes d'affaiblissements, celle du contrôle subi et la grande icône des affaiblissements importants : les secondes restantes, écrites par le jeu, même en combat. Vous voyez s'il faut dissiper ou attendre la fin.", desc = "Dissiper tout de suite, ou attendre la fin ?" },
-				{ "seg", "auraTooltips", "Infos des icônes", nil, "Passez la souris sur une icône d'une case : la petite infobulle du jeu dit ce que fait l'aura et son temps restant, même en combat. Le clic et vos touches au survol partent toujours sur la case : le clic-soin reste intact. Toujours : en combat aussi. Hors combat : jamais pendant un combat. Non : les icônes restent muettes. La grande icône des affaiblissements importants (boss, votre liste) l'a sur sa seule image. Essayez sur la case témoin.", desc = "Survolez une icône : ce que fait l'aura." },
-				{ "seg", "auraTooltipsWhich", "Icônes avec une infobulle", nil, "Affaiblissements seulement : les affaiblissements, le contrôle subi, le sort que vous ne pouvez pas relancer et l'image du type à dissiper ; vos soins sur la durée, les défensifs, la boisson, vos buffs et les coins restent muets. Toutes : chaque icône d'aura de la case a son infobulle (les repères gris des buffs à reposer restent muets).", desc = "Les affaiblissements seulement, ou toutes.", dep = { "auraTooltips", "!NO" } },
-				{ "seg", "debuffMode", "Affaiblissements affichés", nil, "Tous : tout ce que porte le joueur. Utiles : ceux que le jeu montre sur ses propres cadres de raid, rien de plus de 5 minutes (Déserteur, Épuisement) ; un affaiblissement de boss plus long reste dans la grande icône. Ceux que je dissipe : seulement ce que vous pouvez retirer. Dans les trois cas, ceux de vos listes « À mettre en avant » et « Toujours montrés » passent en tête (en « Tous », ceux de « Toujours montrés » quand « Nombre d'affaiblissements » vaut 3 ou plus, sinon parmi les autres).", desc = "Tous, Utiles, ou seulement ceux que je dissipe.", dep = { "showDebuffs", true } },
-				{ "step", "dispelCount", "Affaiblissements à dissiper", desc = "Montrés avant les autres, le plus important d'abord.", dep = { "showDebuffs", true } },
-				{ "step", "debuffCount", "Nombre d'affaiblissements", fine = true, dep = { "showDebuffs", true } },
 				ShownList("Toujours montrés", "Montrés dans les trois modes (en « Tous », parmi les autres si « Nombre d'affaiblissements » vaut moins de 3), même s'ils ne se dissipent pas, en combat aussi, sans son ni contour. Au départ : Âme affaiblie et Longanimité, pour savoir qu'un bouclier ou une bulle ne peut pas être relancé. Le bouton ouvre la liste : cochez ceux à montrer, elle propose aussi ceux déjà vus sur votre groupe. Tapez un nom ou un numéro pour filtrer la liste ; Entrée, ou Maj-clic sur un sort, pour en ajouter un."),
 				ListBox("ignoredNames", "À ignorer", "Affaiblissements à ne jamais afficher, sauf s'ils sont dans « À mettre en avant » ou cochés dans « Toujours montrés ». Un nom, un numéro, ou Maj-clic sur un sort. Un nom en gris ne peut pas être écarté : survolez-le.", nil, nil, IgnoredStatus),
+				{ "seg", "auraTooltips", "Infos des icônes", pick = MINI.DebuffPick("auraTooltips"), nil, "Passez la souris sur une icône d'une case : la petite infobulle du jeu dit ce que fait l'aura et son temps restant, même en combat. Le clic et vos touches au survol partent toujours sur la case : le clic-soin reste intact. Toujours : en combat aussi. Hors combat : jamais pendant un combat. Non : les icônes restent muettes. La grande icône des affaiblissements importants (boss, votre liste) l'a sur sa seule image. Essayez sur la case témoin.", desc = "Survolez une icône : ce que fait l'aura." },
+				{ "seg", "auraTooltipsWhich", "Icônes avec une infobulle", pick = MINI.DebuffPick("auraTooltipsWhich"), nil, "Affaiblissements seulement : les affaiblissements, le contrôle subi, le sort que vous ne pouvez pas relancer et l'image du type à dissiper ; vos soins sur la durée, les défensifs, la boisson, vos buffs et les coins restent muets. Toutes : chaque icône d'aura de la case a son infobulle (les repères gris des buffs à reposer restent muets).", desc = "Les affaiblissements seulement, ou toutes.", dep = { "auraTooltips", "!NO" } },
 			} },
 			{ "Importants", tab = "Importants et auras des boss", {
 				{ "check", "bossDebuffs", "Affaiblissement important en grand", "Ceux des boss, et ceux de votre liste « À mettre en avant », plus bas." },
