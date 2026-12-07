@@ -351,6 +351,11 @@ end
 
 -- Chaque ligne affichée d'une page se remet à jour
 local function RefreshPage(page)
+	if page.hides then -- une partie qui paraît ou disparaît (réglages changés de l'Accueil) : seulement si l'état change
+		for s, section in ipairs(page.sections) do
+			if section.hide and (section.hide() or nil) ~= page.gone[s] then page.Relayout() break end
+		end
+	end
 	for _, part in ipairs(page.parts) do
 		local widget = part.widget
 		if widget.Update and widget:IsShown() then widget:Update() end
@@ -2502,6 +2507,21 @@ local function IsChanged(key)
 	return Z.defaults[key] ~= nil and not UI.Same(Z.db[key], Z.defaults[key])
 end
 
+-- Accueil : ses parties dans une table (le fichier est à la limite des 200 variables locales de Lua)
+local HOME = {}
+
+-- Au moins un réglage changé, dans tous les chapitres (la partie « Vos réglages changés » de l'Accueil existe)
+function HOME.AnyChanged()
+	for _, chapter in ipairs(chapters or {}) do
+		for _, section in ipairs(chapter.sections) do
+			for _, item in ipairs(section[2]) do
+				if SETTING_KINDS[item[1]] and IsChanged(item[2]) then return true end -- arrêt au premier
+			end
+		end
+	end
+	return false
+end
+
 -- Un réglage dépendant a-t-il un effet ? dep = { cle, v } : le réglage cle vaut v ("!v" : tout sauf v)
 local function DepOk(dep)
 	if type(dep[1]) == "table" then -- plusieurs conditions : toutes à la fois
@@ -2524,40 +2544,504 @@ local function ChapterChanges(chapter)
 	return count
 end
 
--- Profil actif : son nom, comment il a été choisi, et un bouton vers le chapitre Profils et partage
+-- Profil actif (maquette : une ligne) : « Profil actif », son nom, comment il a été choisi, et à droite le bouton
+-- vers le chapitre Profils et partage. La phrase entière est dans « À quoi ça sert ».
+HOME.PROFILE_HELP = "Le profil en cours. Choisi à la main, il ne change que si vous en chargez un autre ; avec le changement automatique, il suit la taille du groupe et votre spécialisation. « Changer de profil » ouvre le chapitre Profils et partage."
 local function ActiveProfile(page, width)
 	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, 44)
-	box.rune = UI.Paint(UI.Rune(box, "ARTWORK", 20, 30), "gold")
-	box.rune:SetPoint("LEFT", 2, 0)
-	box.name = UI.Label(box, 13)
-	box.name:SetPoint("TOPLEFT", 44, -4)
+	box:SetSize(width, 28)
+	box.title = UI.Label(box, 12, nil, "dim")
+	box.title:SetPoint("LEFT", LINE.INDENT, 0)
+	box.title:SetText(L["Profil actif"])
+	box.name = UI.Label(box, 12)
+	box.name:SetPoint("LEFT", box.title, "RIGHT", 12, 0)
+	box.name:SetWordWrap(false)
 	box.desc = UI.Label(box, 11, nil, "dim")
-	box.desc:SetPoint("TOPLEFT", 44, -24)
-	box.desc:SetWidth(width - 44 - 166)
-	box.desc:SetJustifyH("LEFT")
-	box.go = UI.Button(box, L["Changer de profil"], 160, 24, function() Z:ToggleOptions("Profils et partage") end)
+	box.desc:SetPoint("LEFT", box.name, "RIGHT", 10, 0)
+	box.desc:SetWordWrap(false)
+	box.go = UI.FitButton(UI.Button(box, L["Changer de profil"], 130, 24, function() Z:ToggleOptions("Profils et partage") end))
 	box.go:SetPoint("RIGHT")
 	box.go.label:SetJustifyH("CENTER")
+	box.desc:SetPoint("RIGHT", box.go, "LEFT", -8, 0) -- un nom long s'arrête avant le bouton (« ... »)
+	box.desc:SetJustifyH("LEFT")
 	box.Update = function(self)
 		local active = Z.db.activeProfile
+		-- le nom garde la place de « changé tout seul » avant le bouton ; trop long, il se coupe (« ... »)
+		self.name:SetWidth(width - LINE.INDENT - self.title:GetStringWidth() - 12 - self.go:GetWidth() - 8 - 110)
 		if active ~= "" and Z.db.profiles[active] then
 			self.name:SetText(active)
-			self.desc:SetText(L[Z.db.autoProfile and "Changé tout seul selon la taille du groupe et votre spécialisation."
-				or "Choisi à la main : il ne change que si vous en chargez un autre."])
+			self.desc:SetText(L[Z.db.autoProfile and "changé tout seul" or "choisi à la main"])
 		else
 			self.name:SetText(L["Aucun profil"])
-			self.desc:SetText(L["Vos réglages du moment ne portent aucun nom."])
+			self.desc:SetText("")
 		end
 	end
 	box:SetScript("OnShow", box.Update)
 	box:Update()
-	Register(page, L["Profil actif"], box)
+	Explain(box, L["Profil actif"], HOME.PROFILE_HELP)
+	Register(page, L["Profil actif"], box, L[HOME.PROFILE_HELP])
 	return box
 end
 
--- Vos réglages changés : un clic sur le nom mène au réglage, un clic sur la rune d'or le rétablit
+----------------------------------------------------------------------------------------------------
+-- Votre cadre de raid (maquette : illRaid) : votre groupe en miniature, rangé comme le mode test du jeu (faux
+-- joueurs de Preview.lua, mêmes classes, rôles et noms), avec la forme, la taille (réduite en grand raid comme les
+-- vraies cases), le rangement et la barre de mana de vos réglages. En groupe : la taille de votre vrai groupe ; seul :
+-- « Seul, montrer : 5, 10, 25, 40 », la même valeur que « Mode test » sous la case témoin (Z:SetPreviewSize).
+-- Jamais de vraie unité lue : des fausses cases (Z.FakeCell) dans un état posé (Z.FakePose). Repères d'or 1 à 4 sur
+-- la miniature, et leur légende : chaque ligne mène à son réglage (Z:GoToOption), rien ne se règle ici.
+-- Trop grand pour la page : réduit à la même échelle (jusqu'à 0,3) ; au-delà de 10 joueurs ou en lignes, la légende
+-- passe dessous, sur deux colonnes. Redessiné à l'ouverture de l'Accueil et quand la taille montrée change.
+----------------------------------------------------------------------------------------------------
+HOME.RAID = { PAD = 12, LABEL_H = 14, LEGEND_W = 200, LINE_H = 30, GAP = 18, MIN_SCALE = 0.3, MARK = 14,
+	TEXT = { 0.886, 0.890, 0.898 }, GOLD = { 0.910, 0.722, 0.310 }, SIZES = { 5, 10, 25, 40 } }
+-- valeur en or, puis « · chapitre » en gris (palette fixe des bandes), écrites une fois
+HOME.RAID.VALUE = ("|cff%02x%02x%02x%%s|r|cff%02x%02x%02x · %%s|r"):format(HOME.RAID.GOLD[1] * 255, HOME.RAID.GOLD[2] * 255,
+	HOME.RAID.GOLD[3] * 255, UI.BAND.MUTE[1] * 255, UI.BAND.MUTE[2] * 255, UI.BAND.MUTE[3] * 255)
+HOME.PET_CLASSES = { HUNTER = true, WARLOCK = true } -- classes à familier du faux groupe (comme Preview.lua)
+HOME.RAID_HEALTH = { 96, 100, 83, 71, 100, 88, 64, 100, 91, 77 } -- vie des faux joueurs de la miniature, en %
+HOME.RAID_ROLES = { TANK = "Tanks", HEALER = "Soigneurs", DAMAGER = "Dégâts" } -- noms des blocs, comme les vrais cadres
+HOME.RAID_HELP = "Un clic mène au réglage, dans « %s ». Rien ne se règle ici : chaque réglage n'existe qu'à un seul endroit."
+HOME.SIZE_HELP = "En jeu, Lyorune dessine votre vrai groupe. Seul, il montre un faux groupe de cette taille, comme le mode test."
+
+-- Repère d'or : un disque (masque rond du jeu, déjà celui du logo du Classique) et son chiffre
+function HOME.RaidMark(parent, n)
+	local m = CreateFrame("Frame", nil, parent)
+	m:SetSize(HOME.RAID.MARK, HOME.RAID.MARK)
+	m.disc = m:CreateTexture(nil, "ARTWORK")
+	m.disc:SetAllPoints()
+	m.disc:SetColorTexture(HOME.RAID.GOLD[1], HOME.RAID.GOLD[2], HOME.RAID.GOLD[3], 1)
+	local mask = m:CreateMaskTexture()
+	mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	mask:SetAllPoints(m.disc)
+	m.disc:AddMaskTexture(mask)
+	m.text = UI.Text(m, 9)
+	m.text:SetPoint("CENTER", 0, 0)
+	m.text:SetTextColor(0.08, 0.07, 0.05)
+	m.text:SetText(n or "")
+	return m
+end
+
+-- Combien de joueurs montrer : le faux groupe du mode test s'il est ouvert, votre groupe, sinon « Seul, montrer »
+function HOME.RaidCount()
+	if not Z.previewActive and IsInGroup() then return math.max(1, math.min(40, GetNumGroupMembers())), true end
+	return Z:PreviewSize(), false
+end
+
+-- Une valeur lisible (jamais secrète), sinon nil : rien n'est comparé sur une valeur secrète
+function HOME.Readable(value)
+	if value == nil or Z.IsSecret(value) then return nil end
+	return value
+end
+
+-- Les joueurs de la miniature. En groupe : vos vrais joueurs, leur nom, leur classe, leur rôle (Z.UnitRole) et leur
+-- groupe de raid (GetRaidRosterInfo, comme Assign.lua), chacun lu seulement s'il est lisible (jamais une valeur
+-- secrète : à sa place, celle du faux joueur de même place) ; jamais leur vie ni leurs auras. Seul : le faux groupe du
+-- mode test (mêmes classes, rôles et noms).
+function HOME.RaidMembers(count, grouped)
+	local list = {}
+	for i = 1, count do
+		local class, role, name = Z.PreviewMember(i)
+		local m = { index = i, class = class, role = role or "DAMAGER", name = name, group = math.ceil(i / 5),
+			me = i == 2, pet = HOME.PET_CLASSES[class] }
+		if grouped then
+			local raid = IsInRaid()
+			local unit = raid and "raid" .. i or (i == 1 and "player" or "party" .. (i - 1))
+			local petUnit = raid and "raidpet" .. i or (i == 1 and "pet" or "partypet" .. (i - 1))
+			if UnitExists(unit) then
+				m.unit, m.me = unit, HOME.Readable(UnitIsUnit(unit, "player")) or false
+				m.name = HOME.Readable(GetUnitName(unit, false)) or m.name
+				m.class = HOME.Readable(select(2, UnitClass(unit))) or m.class
+				m.role = Z.UnitRole(unit) or m.role
+				if m.role == "NONE" then m.role = "DAMAGER" end
+				if raid then m.group = HOME.Readable(select(3, GetRaidRosterInfo(i))) or m.group end
+				m.pet = HOME.Readable(UnitExists(petUnit)) or false
+				m.real = true
+			end
+		end
+		list[i] = m
+	end
+	return list
+end
+
+-- Les blocs de la miniature, comme les vrais cadres (Frames.lua, HeaderAttributes) : par groupe (« Groupe » seul en
+-- groupe de cinq), par rôle dans l'ordre choisi, ou une seule grille ; trié dans chaque bloc
+function HOME.RaidBlocks(count, grouped)
+	local db = Z.db
+	local member = HOME.RaidMembers(count, grouped)
+	local rank = {}
+	local n = 0
+	for class in Z.ClassOrder():gmatch("[^,]+") do n = n + 1; rank[class] = n end
+	local sort = db.sortOrder
+	if db.layout == "ROLE" and sort == "CLASS" then sort = "NAME" end -- comme les vrais cadres : par nom dans chaque rôle
+	local function before(a, b)
+		if sort == "CLASS" and a.class ~= b.class then return (rank[a.class] or 99) < (rank[b.class] or 99) end
+		if sort == "INDEX" or a.name == b.name then return a.index < b.index end
+		return a.name < b.name
+	end
+	local blocks = {}
+	local function Add(label, list)
+		if #list == 0 then return end
+		table.sort(list, before)
+		blocks[#blocks + 1] = { label = label, list = list }
+	end
+	if db.layout == "GRID" then
+		Add(L["Raid"], member)
+	elseif db.layout == "ROLE" then
+		for role in db.roleOrder:gmatch("[^,]+") do
+			local list = {}
+			for _, m in ipairs(member) do if m.role == role then list[#list + 1] = m end end
+			Add(L[HOME.RAID_ROLES[role] or role], list)
+		end
+	elseif count <= 5 then
+		Add(L["Groupe"], member)
+	else
+		for g = 1, 8 do
+			local list = {}
+			for _, m in ipairs(member) do if m.group == g then list[#list + 1] = m end end
+			Add(L["Groupe %d"]:format(g), list)
+		end
+	end
+	return blocks
+end
+
+-- Les six lignes de la légende : repère, nom, réglage (sa valeur, son chapitre)
+function HOME.RaidLegend(width, height, marks)
+	local db = Z.db
+	local function YesNo(v) return L[v and "Oui" or "Non"] end
+	local layout = UI.Describe("layout", db.layout) .. ", " .. (UI.Describe("horizontal", db.horizontal) or ""):gsub("^%u", string.lower)
+	return {
+		-- (la forme se choisit sur ses vignettes, hors de la liste des chapitres : son chapitre est donné ici)
+		{ marks[1] and 1, "Forme des cases", "shape", (UI.Describe("shape", db.shape) or "") .. ", " .. width .. " × " .. height, "Apparence" },
+		{ marks[2] and 2, "Rangement des joueurs", "layout", layout },
+		{ marks[3] and 3, "Barre de mana", "manaBars", UI.Describe("manaBars", db.manaBars) },
+		{ marks[4] and 4, "Mes buffs sur les cases", "missingBuffs", YesNo(db.missingBuffs) },
+		{ nil, "Synchronisation entre joueurs", "syncEnabled", YesNo(db.syncEnabled) },
+		{ nil, "Thème des fenêtres", "windowTheme", UI.Describe("windowTheme", db.windowTheme) },
+	}
+end
+
+-- Une ligne de la légende : bouton sur toute sa largeur, éclairé au survol
+function HOME.RaidLine(box)
+	local line = CreateFrame("Button", nil, box)
+	line:SetHeight(HOME.RAID.LINE_H)
+	line.hover = UI.Tex(line, "BACKGROUND", 1, 1, 1, 0.05)
+	line.hover:SetAllPoints()
+	line.hover:Hide()
+	line.mark = HOME.RaidMark(line)
+	line.mark:SetPoint("TOPLEFT", 0, -3)
+	line.dot = UI.Text(line, 11)
+	line.dot:SetPoint("CENTER", line.mark, "CENTER")
+	line.dot:SetTextColor(UI.BAND.MUTE[1], UI.BAND.MUTE[2], UI.BAND.MUTE[3])
+	line.dot:SetText("·")
+	line.name = UI.Text(line, 11.5)
+	line.name:SetPoint("TOPLEFT", HOME.RAID.MARK + 8, -2)
+	line.name:SetPoint("RIGHT", -14, 0)
+	line.name:SetJustifyH("LEFT")
+	line.name:SetWordWrap(false)
+	line.name:SetTextColor(HOME.RAID.TEXT[1], HOME.RAID.TEXT[2], HOME.RAID.TEXT[3])
+	line.value = UI.Text(line, 10.5)
+	line.value:SetPoint("TOPLEFT", HOME.RAID.MARK + 8, -16)
+	line.value:SetPoint("RIGHT", -14, 0)
+	line.value:SetJustifyH("LEFT")
+	line.value:SetWordWrap(false)
+	line.go = UI.Text(line, 12)
+	line.go:SetPoint("RIGHT", -2, 0)
+	line.go:SetTextColor(UI.BAND.MUTE[1], UI.BAND.MUTE[2], UI.BAND.MUTE[3])
+	line.go:SetText("›")
+	line:SetScript("OnEnter", function(self)
+		self.hover:Show()
+		if witness then witness.Explain(self, self.name:GetText(), self.help) end
+	end)
+	line:SetScript("OnLeave", function(self)
+		self.hover:Hide()
+		LeaveHelp(self)
+	end)
+	line:SetScript("OnClick", function(self)
+		PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856)
+		if Z:GoToOption(self.key) then return end
+		for index, chapter in ipairs(chapters) do -- réglage hors de la liste (la forme) : par son chapitre
+			if chapter.name == self.chapter then
+				UI.Reopen(window)
+				window.GoToSetting(self.key, index)
+			end
+		end
+	end)
+	return line
+end
+
+-- Cadre sombre des bandes (palette fixe, quel que soit le thème)
+function HOME.RaidPanel(parent)
+	local B = UI.BAND
+	local f = CreateFrame("Frame", nil, parent)
+	f.inkStop = true
+	f.bg = UI.Tex(f, "BACKGROUND", B.BG[1], B.BG[2], B.BG[3], 1)
+	f.bg:SetAllPoints()
+	f.border = UI.Border(f, 1)
+	f.border:SetColor(B.LINE[1], B.LINE[2], B.LINE[3], 1)
+	return f
+end
+
+function HOME.RaidFrame(page, width)
+	local box = CreateFrame("Frame", nil, page)
+	box:SetSize(width, 200)
+	-- « Seul, montrer : 5 10 25 40 » : petits boutons au trait fin, le choisi au trait d'or (maquette), même valeur que
+	-- « Mode test » sous la case témoin
+	box.size = CreateFrame("Frame", nil, box)
+	box.size:SetSize(width, 22)
+	box.size:SetPoint("TOPLEFT")
+	box.size.label = UI.Label(box.size, 11, nil, "dim")
+	box.size.label:SetPoint("LEFT", LINE.INDENT, 0)
+	box.size.label:SetText(L["Seul, montrer :"])
+	local seg = { segments = {} }
+	local x = LINE.INDENT + math.ceil(box.size.label:GetStringWidth()) + 8
+	for i, count in ipairs(HOME.RAID.SIZES) do
+		local b = UI.Button(box.size, tostring(count), 28, 18, function()
+			if Z:PreviewSize() == count and not Z.previewActive then return end
+			Z:SetPreviewSize(count)
+			box:Update()
+			if witness then witness.Update() end -- « Mode test » sous la case témoin suit
+		end)
+		b.value = count
+		b.label:SetJustifyH("CENTER")
+		b.label:SetFont(UI.Font(), 11, "")
+		b.tip = L["Faux groupe de %d joueurs."]:format(count)
+		b:SetPoint("LEFT", x, 0)
+		x = x + 28 + 4
+		seg.segments[i] = b
+	end
+	function seg.Update()
+		for _, b in ipairs(seg.segments) do
+			local on = b.value == Z:PreviewSize()
+			UI.Paint(b.border, on and "accent" or "line")
+			UI.Paint(b.label, on and "accent" or "dim")
+		end
+	end
+	box.seg = seg
+	Explain(box.size, L["Taille du groupe montré"], HOME.SIZE_HELP)
+	Register(page, L["Taille du groupe montré"], box.size, L[HOME.SIZE_HELP])
+
+	box.frame = HOME.RaidPanel(box)    -- la miniature (et la légende à côté, jusqu'à 10 joueurs en colonnes)
+	box.legend = HOME.RaidPanel(box)   -- la légende dessous, sur deux colonnes
+	box.holder = CreateFrame("Frame", nil, box.frame) -- les cases, réduites d'un bloc
+	box.cells, box.labels, box.lines, box.marks, box.pets, box.panels, box.boxes = {}, {}, {}, {}, {}, {}, {}
+	for n = 1, 4 do box.marks[n] = HOME.RaidMark(box.frame, n) end
+
+	function box:Update()
+		local db = Z.db
+		local count, grouped = HOME.RaidCount()
+		self.size:SetShown(not grouped)
+		self.seg:Update()
+		local w, h = Z.CellSize(count)
+		local sp = db.spacing
+		local grid = db.layout == "GRID"
+		local perColumn = grid and db.gridSize or 5
+		local rows = db.horizontal
+		local labelH = db.showGroupLabels and HOME.RAID.LABEL_H or 0
+		-- entre deux blocs : l'écart des cases, plus le débord de deux fonds de groupe (comme les vrais cadres)
+		local apart = sp + (db.groupPanel and 6 or 0)
+		local blocks = HOME.RaidBlocks(count, grouped)
+		-- familiers (comme le mode test, Preview.lua) : en groupe de cinq, chacun en face de son maître ; en raid, une
+		-- colonne après les groupes (« En raid aussi »)
+		local party = count <= 5
+		local petW, petH = Z.PetSize()
+		local petGap = Z.PetGap()
+		local petRoom = (party and db.pets ~= "OFF") and petGap + petW or 0
+		local raidPets = not party and db.pets == "RAID"
+		local owners, petUsed = {}, 0
+		-- cases à leur place, bloc par bloc (à l'échelle 1, dans le cadre réduit ensuite)
+		local used, labelUsed, x0, y0 = 0, 0, 0, 0
+		local fullW, fullH = 0, 0
+		-- un buff de groupe de votre classe, suivi (aucun : pas de repère 4), montré seulement sur qui il concerne
+		local buff
+		for _, check in ipairs(db.missingBuffs and Z.buffChecks or {}) do
+			if not buff and check.icon and not check.weapon and not check.self and Z.BuffFollowed(check) then buff = check end
+		end
+		local marks = {}
+		local first, firstLabel, manaCell, buffCell
+		for b, block in ipairs(blocks) do
+			local n = #block.list
+			local columns, slots = math.ceil(n / perColumn), math.min(n, perColumn)
+			local bw = rows and slots * (w + sp + petRoom) - sp or columns * (w + sp + petRoom) - sp
+			local bh = rows and columns * (h + sp) - sp or slots * (h + sp) - sp
+			if labelH > 0 then
+				labelUsed = labelUsed + 1
+				local label = self.labels[labelUsed] or UI.Text(self.holder, 10)
+				self.labels[labelUsed] = label
+				label:SetTextColor(UI.BAND.MUTE[1], UI.BAND.MUTE[2], UI.BAND.MUTE[3])
+				label:SetText(block.label)
+				label:ClearAllPoints()
+				label:SetPoint("BOTTOM", self.holder, "TOPLEFT", x0 + math.min(bw, w) / 2, -(y0 + labelH - 2))
+				label:Show()
+				firstLabel = firstLabel or label
+			end
+			for k, m in ipairs(block.list) do
+				used = used + 1
+				local cell = self.cells[used] or Z.FakeCell(self.holder)
+				self.cells[used] = cell
+				local col, slot = math.floor((k - 1) / perColumn), (k - 1) % perColumn
+				local cx = rows and slot * (w + sp + petRoom) or col * (w + sp + petRoom)
+				local cy = rows and col * (h + sp) or slot * (h + sp)
+				local health = HOME.RAID_HEALTH[(m.index - 1) % #HOME.RAID_HEALTH + 1]
+				-- buff de groupe manquant sur un joueur de dégâts blessé, s'il le concerne (buff de mana : classe à mana)
+				local missing = buff and not m.me and m.role == "DAMAGER" and health < 90
+					and (not buff.mana or not Z.classPower[m.class])
+				Z.DrawFakeCell(cell, m.index, false, w, h, nil, Z.FakePose({ health = health, class = m.class,
+					name = m.name, role = m.role, buffs = missing and { [buff] = true } or {} }))
+				cell:ClearAllPoints()
+				cell:SetPoint("TOPLEFT", self.holder, "TOPLEFT", x0 + cx, -(y0 + labelH + cy))
+				cell:Show()
+				first = first or cell
+				if cell.powerShown and not manaCell then manaCell = cell end
+				if missing and not buffCell then buffCell = cell end
+				if m.pet and (party and db.pets ~= "OFF" or raidPets) then owners[#owners + 1] = { cell, m } end
+			end
+			-- fond du groupe (réglage groupPanel), autour du bloc : celui des vraies cases
+			local panel = self.panels[b]
+			local area = self.boxes[b] or CreateFrame("Frame", nil, self.holder)
+			self.boxes[b] = area
+			area:ClearAllPoints()
+			area:SetPoint("TOPLEFT", self.holder, "TOPLEFT", x0, -(y0 + labelH))
+			area:SetSize(bw, bh)
+			if db.groupPanel then
+				panel = panel or Z.BuildPanel(self.holder)
+				self.panels[b] = panel
+				Z.StylePanel(panel, area, area)
+				panel:Show()
+			elseif panel then
+				panel:Hide()
+			end
+			fullW = math.max(fullW, x0 + bw)
+			fullH = math.max(fullH, y0 + labelH + bh)
+			if rows then y0 = y0 + labelH + bh + apart else x0 = x0 + bw + apart end
+		end
+		for b = #blocks + 1, #self.panels do if self.panels[b] then self.panels[b]:Hide() end end
+		-- familiers : la case pâle de la couleur de son maître, sans chiffre de vie
+		for k, owner in ipairs(owners) do
+			local cell, m = owner[1], owner[2]
+			petUsed = petUsed + 1
+			local pet = self.pets[petUsed]
+			if not pet then
+				pet = Z.FakeCell(self.holder)
+				pet.isPet = true
+				self.pets[petUsed] = pet
+			end
+			Z.DrawFakeCell(pet, m.index, false, petW, petH, nil, Z.FakePose({ health = 100, class = m.class, role = "DAMAGER" }))
+			if db.color == "CLASS" then pet.hp:SetStatusBarColor(Z.PetColor(m.class)) end
+			pet.role:Hide() pet.class:Hide() pet.leader:Hide()
+			pet.text:SetText("")
+			pet:ClearAllPoints()
+			if party then
+				pet.name:SetText(L["Familier"])
+				pet:SetPoint("LEFT", cell, "RIGHT", petGap, 0)
+			else
+				pet.name:SetText(m.name) -- en raid : le nom du maître, comme le mode test
+				local column, line = math.floor((k - 1) / perColumn), (k - 1) % perColumn
+				local px, py
+				if rows then
+					px = fullW + petGap + line * (petW + sp)
+					py = labelH + column * (h + sp) + math.floor((h - petH) / 2)
+				else
+					px = fullW + petGap + column * (petW + sp)
+					py = labelH + line * (h + sp) + math.floor((h - petH) / 2)
+				end
+				pet:SetPoint("TOPLEFT", self.holder, "TOPLEFT", px, -py)
+			end
+			pet:Show()
+		end
+		for i = petUsed + 1, #self.pets do self.pets[i]:Hide() end
+		if raidPets and #owners > 0 then -- la colonne des familiers élargit le dessin
+			local columns = math.ceil(#owners / perColumn)
+			fullW = fullW + petGap + (rows and math.min(#owners, perColumn) or columns) * (petW + sp) - sp
+		end
+		for i = used + 1, #self.cells do self.cells[i]:Hide() end
+		for i = labelUsed + 1, #self.labels do self.labels[i]:Hide() end
+		self.holder:SetSize(math.max(1, fullW), math.max(1, fullH))
+		self.holder:SetAlpha(db.frameAlpha / 100)
+
+		-- repères d'or, posés sur les cases (hors du cadre réduit : ils gardent leur taille)
+		local M = self.marks
+		marks[1], marks[3], marks[4] = first, manaCell, buffCell
+		marks[2] = firstLabel or first
+		M[1]:ClearAllPoints() M[1]:SetPoint("CENTER", first, "TOPLEFT", -1, 1)
+		M[2]:ClearAllPoints()
+		if firstLabel then M[2]:SetPoint("RIGHT", firstLabel, "LEFT", -3, 0) else M[2]:SetPoint("CENTER", first, "TOPRIGHT", 1, 1) end
+		M[3]:ClearAllPoints()
+		if manaCell then M[3]:SetPoint("CENTER", manaCell, "BOTTOMRIGHT", 1, -1) end
+		M[4]:ClearAllPoints()
+		if buffCell then M[4]:SetPoint("CENTER", buffCell, "BOTTOMLEFT", -1, -1) end
+		for n = 1, 4 do M[n]:SetShown(marks[n] ~= nil) M[n]:SetFrameLevel(self.holder:GetFrameLevel() + 60) end
+
+		-- échelle, et légende à côté ou dessous
+		local big = count > 10 or rows
+		local room = big and width - 2 * HOME.RAID.PAD or width - 2 * HOME.RAID.PAD - HOME.RAID.LEGEND_W - HOME.RAID.GAP
+		local k = math.max(HOME.RAID.MIN_SCALE, math.min(1, room / fullW))
+		self.holder:SetScale(k)
+		self.holder:ClearAllPoints()
+		local top = self.size:IsShown() and 28 or 0
+		self.frame:ClearAllPoints()
+		self.frame:SetPoint("TOPLEFT", 0, -top)
+		self.frame:SetPoint("TOPRIGHT", 0, -top)
+		local legend = HOME.RaidLegend(w, h, marks)
+		local inside = not big
+		local lineParent = inside and self.frame or self.legend
+		local columns = inside and 1 or 2
+		local lineW = inside and HOME.RAID.LEGEND_W or math.floor((width - 2 * HOME.RAID.PAD - HOME.RAID.GAP) / 2)
+		for i, entry in ipairs(legend) do
+			local line = self.lines[i] or HOME.RaidLine(lineParent) -- créées une fois, posées dans le cadre ou dessous
+			self.lines[i] = line
+			if line:GetParent() ~= lineParent then line:SetParent(lineParent) end
+			local chapter = entry[5] or Z.TabOfSetting(entry[3]) or ""
+			line.key, line.chapter = entry[3], chapter
+			line.mark:SetShown(entry[1] ~= nil)
+			line.mark.text:SetText(entry[1] or "")
+			line.dot:SetShown(entry[1] == nil)
+			line.name:SetText(L[entry[2]])
+			line.value:SetText(HOME.RAID.VALUE:format(entry[4] or "", L[chapter]))
+			line.help = L[HOME.RAID_HELP]:format(L[chapter])
+			line:SetWidth(lineW)
+			line:ClearAllPoints()
+			local c, r = (i - 1) % columns, math.floor((i - 1) / columns)
+			if inside then
+				line:SetPoint("TOPRIGHT", self.frame, "TOPRIGHT", -HOME.RAID.PAD, -HOME.RAID.PAD - (i - 1) * HOME.RAID.LINE_H)
+			else
+				line:SetPoint("TOPLEFT", self.legend, "TOPLEFT", HOME.RAID.PAD + c * (lineW + HOME.RAID.GAP), -8 - r * HOME.RAID.LINE_H)
+			end
+			line:Show()
+		end
+		local drawnH = fullH * k
+		local frameH
+		if inside then
+			frameH = math.max(drawnH, #legend * HOME.RAID.LINE_H) + 2 * HOME.RAID.PAD
+			self.holder:SetPoint("LEFT", self.frame, "LEFT", HOME.RAID.PAD / k, 0)
+			self.legend:Hide()
+		else
+			frameH = drawnH + 2 * HOME.RAID.PAD
+			self.holder:SetPoint("TOP", self.frame, "TOP", 0, -HOME.RAID.PAD / k)
+			self.legend:ClearAllPoints()
+			self.legend:SetPoint("TOPLEFT", self.frame, "BOTTOMLEFT", 0, -8)
+			self.legend:SetPoint("TOPRIGHT", self.frame, "BOTTOMRIGHT", 0, -8)
+			self.legend:SetHeight(math.ceil(#legend / 2) * HOME.RAID.LINE_H + 16)
+			self.legend:Show()
+		end
+		self.frame:SetHeight(math.floor(frameH + 0.5))
+		self.scale = k
+		Fit(self, top + self.frame:GetHeight() + (inside and 0 or 8 + self.legend:GetHeight()))
+	end
+	box:Update()
+	-- Le groupe change pendant que l'Accueil est ouvert : la miniature suit, une fois le groupe stable (Core.lua) ;
+	-- fenêtre fermée ou autre chapitre, rien (elle se redessine à l'ouverture)
+	function box.OnRoster()
+		if box:IsVisible() then box:Update() end
+	end
+	Z:OnRosterSettled(box.OnRoster)
+	return box
+end
+
+-- Vos réglages changés : un clic sur le nom mène au réglage, un clic sur la rune d'or le rétablit. La partie
+-- n'existe que s'il y a un réglage changé : à zéro, elle disparaît avec son titre.
 local CHANGED_H = 24
+HOME.CHANGED_HELP = "Un clic sur le nom mène au réglage ; un clic sur sa rune d'or le remet comme à l'installation. Cette partie n'existe que s'il y a un réglage changé."
 
 local function ChangedRow(box, width)
 	local row = UI.Button(box, "", width - 24, 22, function(self) window.GoToSetting(self.key, self.chapter) end)
@@ -2580,13 +3064,13 @@ local function ChangedRow(box, width)
 	local function Set(value) select(2, Option(row.key))(value) end
 	row.rune = UI.ChangedRune(row, row.key, Get, Set, nil, function(value) return ValueText(row.item, value) end)
 	row.Update = function() box:Update() end -- rétabli : la liste se range de nouveau
+	Explain(row, L["Vos réglages changés"], HOME.CHANGED_HELP)
 	return row
 end
 
 local function ChangedList(page, width)
 	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, 40)
-	box.empty = Note(box, "Aucun pour l'instant : Lyorune est réglé comme à l'installation. Changez un réglage dans un chapitre, il apparaîtra ici.", 0, -2, width)
+	box:SetSize(width, CHANGED_H)
 	box.rows = {}
 	box.Update = function(self)
 		local list = {}
@@ -2609,13 +3093,58 @@ local function ChangedList(page, width)
 			row:Show()
 		end
 		for i = #list + 1, #self.rows do self.rows[i]:Hide() end
-		self.empty:SetShown(#list == 0)
 		self.count = #list
-		Fit(self, #list == 0 and 40 or #list * CHANGED_H)
+		-- (à zéro, la partie disparaît avec son titre : « hide » de la partie, lu par Layout et RefreshPage)
+		Fit(self, math.max(1, #list) * CHANGED_H)
 	end
 	box:SetScript("OnShow", box.Update)
 	box:Update()
-	Register(page, L["Vos réglages changés"], box)
+	-- (la recherche ne la propose pas quand elle n'existe pas : rien de changé)
+	Register(page, L["Vos réglages changés"], box, L[HOME.CHANGED_HELP]).Hidden = function() return not HOME.AnyChanged() end
+	return box
+end
+
+-- Dernière version (maquette) : les lignes de la version la plus récente (Changes.lua), chacune avec « Me montrer »
+-- quand elle a un réglage ou un chapitre (Z.ChangeLink, comme la fenêtre des nouveautés). Reste utile quand la
+-- fenêtre des nouveautés a été fermée ou coupée.
+function HOME.LatestTitle()
+	local entry = Z.changes and Z.changes[1]
+	return entry and " : " .. entry.version or ""
+end
+
+function HOME.LatestVersion(page, width)
+	local box = CreateFrame("Frame", nil, page)
+	box:SetSize(width, 20)
+	box.notes = {}
+	local entry = Z.changes and Z.changes[1]
+	local y, n = 0, 0
+	for _, section in ipairs(entry and Z.changeSections or {}) do
+		for i, note in ipairs(entry[section[1]] or {}) do
+			n = n + 1
+			local target = Z.ChangeLink(entry.version, section[1], i, note)
+			local row = CreateFrame("Frame", nil, box)
+			row.text = UI.Label(row, 11)
+			row.text:SetPoint("TOPLEFT", LINE.INDENT, 0)
+			row.text:SetWidth(width - LINE.INDENT - (target and 90 or 0))
+			row.text:SetJustifyH("LEFT")
+			row.text:SetSpacing(2)
+			row.text:SetText((L[note]:gsub("%s*%(Options › [^%)]+%)", "")))
+			if target then
+				local kind, value = target:match("^(%a+):(.+)$")
+				row.show = UI.Link(row, L["Me montrer"], "accent", function()
+					if kind == "show" then Z:GoToOption(value) else Z:ToggleOptions(value) end
+				end, 11)
+				row.show:SetPoint("TOPRIGHT", 0, 2)
+			end
+			local h = math.max(16, math.ceil(row.text:GetStringHeight()))
+			row:SetSize(width, h)
+			row:SetPoint("TOPLEFT", 0, -y)
+			y = y + h + 6
+			box.notes[n] = row
+		end
+	end
+	Fit(box, math.max(16, y - 6))
+	Register(page, L["Dernière version"], box, L["Les nouveautés de la dernière version ; « Me montrer » mène au réglage."])
 	return box
 end
 
@@ -2978,18 +3507,25 @@ MINI.Pick = { height = MINI.H, draw = MINI.Draw }
 local function Chapters()
 	return {
 		{ name = "Accueil", family = "Commencer", rune = 19, intro = "Votre profil, vos réglages changés et de quoi bien commencer.", sections = {
-			{ "Profil actif", {
+			-- ordre de la maquette : le profil (sans titre), le cadre de raid, les réglages changés (seulement s'il y
+			-- en a), la dernière version, Découvrir. « Vos raccourcis » arrive au sous-lot 10d2.
+			{ "Profil actif", bare = true, {
 				{ "custom", ActiveProfile },
 			} },
-			{ "Vos réglages changés", {
-				{ "note", "Un clic sur un nom mène au réglage ; un clic sur sa rune d'or le remet comme à l'installation.", 30 },
+			{ "Votre cadre de raid", {
+				{ "custom", HOME.RaidFrame },
+			} },
+			{ "Vos réglages changés", hide = function() return not HOME.AnyChanged() end, {
 				{ "custom", ChangedList },
+			} },
+			{ "Dernière version", more = HOME.LatestTitle, {
+				{ "custom", HOME.LatestVersion },
 			} },
 			{ "Découvrir", {
 				{ "buttons", {
 					{ "button", "Lancer le tutoriel", function() Z:StartTutorial() end }, -- la fenêtre revient à la fin
 					{ "button", "Assistant de départ", function() Z:StartWizard() end, "Trois questions (rôle, taille de groupe, forme des cases) pour régler Lyorune d'un coup." }, -- la fenêtre revient sur l'Accueil à la fin
-					{ "button", "Nouveautés de Lyorune", function() Z:ShowNews() end },
+					{ "button", "Toutes les nouveautés", function() Z:ShowNews() end, "Toutes les versions de Lyorune et ce qu'elles ont changé, avec « Me montrer » vers chaque réglage." },
 				} },
 			} },
 		} },
@@ -3416,21 +3952,30 @@ local BOTTOM_MARGIN = 24 -- sous le dernier réglage d'un chapitre, dans chaque 
 -- seconde dans la colonne de droite.
 local function Layout(page)
 	local y, left = page.top, nil -- left : case simple posée seule à gauche, qui attend sa voisine
+	local gone = {} -- parties cachées par leur « hide » (lu une fois par partie ; gardé pour RefreshPage)
+	page.gone = gone
+	if page.hides then
+		for s, section in ipairs(page.sections) do gone[s] = section.hide and section.hide() or nil end
+	end
 	for _, part in ipairs(page.parts) do
-		part.widget:Show()
-		part.widget:ClearAllPoints()
-		if part.half and left and left.section == part.section then
-			part.widget:SetPoint("TOPLEFT", page.content, "TOPLEFT", ROW - LINE.HALF, -left.y)
-			part.y = left.y
-			y = math.min(y, -left.y - part.widget:GetHeight() - 8)
-			left = nil
+		if gone[part.section] then
+			part.widget:Hide()
 		else
-			y = y - (part.before or 0)
-			part.widget:SetPoint("TOPLEFT", page.content, "TOPLEFT", 0, y)
-			part.y = -y
-			if part.opens then page.tabY[part.tab] = -y end
-			y = y - part.widget:GetHeight() - 8 -- une ligne compacte : sa phrase est dans « À quoi ça sert »
-			left = part.half and part or nil
+			part.widget:Show()
+			part.widget:ClearAllPoints()
+			if part.half and left and left.section == part.section then
+				part.widget:SetPoint("TOPLEFT", page.content, "TOPLEFT", ROW - LINE.HALF, -left.y)
+				part.y = left.y
+				y = math.min(y, -left.y - part.widget:GetHeight() - 8)
+				left = nil
+			else
+				y = y - (part.before or 0)
+				part.widget:SetPoint("TOPLEFT", page.content, "TOPLEFT", 0, y)
+				part.y = -y
+				if part.opens then page.tabY[part.tab] = -y end
+				y = y - part.widget:GetHeight() - 8 -- une ligne compacte : sa phrase est dans « À quoi ça sert »
+				left = part.half and part or nil
+			end
 		end
 	end
 	page.used = -y -- hauteur occupée (contrôlée par les tests)
@@ -3614,14 +4159,21 @@ local function BuildChapter(index)
 	scroll.OnScrolled = function() FollowTab(page) end -- l'onglet s'allume en suivant la lecture
 
 	-- Page entière : chaque partie sous son titre, l'une sous l'autre (part.tab : l'onglet qui y mène)
+	-- section.bare : une partie sans titre (le profil en haut de l'Accueil) ; section.more() : la suite du titre
+	-- (« Dernière version : 1.65.4 ») ; section.hide() : la partie disparaît avec son titre (Layout)
+	page.sections, page.Relayout = chapter.sections, function() Layout(page) end
 	for s, section in ipairs(chapter.sections) do
 		local tab = page.tabOf[s]
-		local title = Heading(content, section[1])
-		local head = { widget = title, tab = tab, section = s, title = true, opens = section.tab and true, before = s > 1 and SECTION_GAP or 0 }
-		title.part = head
-		page.titles[s] = title
-		if section.tab then page.tabTitle[tab] = title end -- titre qui s'éclaire au clic sur l'onglet
-		page.parts[#page.parts + 1] = head
+		local title = not section.bare and Heading(content, section[1])
+		if title then
+			if section.more then title.label:SetText(L[section[1]] .. section.more()) end
+			local head = { widget = title, tab = tab, section = s, title = true, opens = section.tab and true, before = s > 1 and SECTION_GAP or 0 }
+			title.part = head
+			page.titles[s] = title
+			if section.tab then page.tabTitle[tab] = title end -- titre qui s'éclaire au clic sur l'onglet
+			page.parts[#page.parts + 1] = head
+		end
+		if section.hide then page.hides = true end
 		local order = LINE.Order(section)
 		for _, item in ipairs(order) do
 			-- Un réglage qui échoue est noté au journal et ne cache pas les suivants
@@ -3873,7 +4425,7 @@ local function BuildSearch()
 			for _, entry in ipairs(searchIndex) do
 				local byName = entry.text:find(text, 1, true)
 				local hit = (pass == 1 and byName) or (pass == 2 and not byName and entry.more:find(text, 1, true))
-				if count < 8 and hit then Add(entry) end
+				if count < 8 and hit and not (entry.Hidden and entry.Hidden()) then Add(entry) end
 			end
 		end
 		for i = count + 1, #results.rows do results.rows[i]:Hide() end
@@ -4005,6 +4557,7 @@ local function BuildWitness()
 			PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856)
 			Z:TogglePreview(self.value) -- même nombre : ferme le mode test
 			test:Update()
+			RefreshShownPages() -- le cadre de raid de l'Accueil, s'il est ouvert, suit la même taille
 		end)
 	end
 	test.strip:SetWidth(2 + #TEST_SIZES * (each + 2))

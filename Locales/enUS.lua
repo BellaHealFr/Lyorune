@@ -569,10 +569,10 @@ Z.translations.enUS = {
 			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test. Tout en bas, |cff33dd88À quoi ça sert|r explique le réglage que vous survolez."] =
 		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it; \"Replay\" plays its healing burst again.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"25\" and \"40\" buttons open test mode. At the very bottom, |cff33dd88What it does|r explains the setting under your mouse.",
 	["Un réglage introuvable ? Tapez un mot dans la |cff33dd88recherche|r (|cff33dd88Ctrl F|r) : un réglage, avec sa valeur, ou un chapitre ; un clic vous y mène. Votre |cff33dd88profil|r, en haut à droite, mène à Profils et partage.\n\n"
-			.. "L'|cff33dd88Accueil|r, en haut de la barre, liste vos réglages changés et relance ce tutoriel. "
+			.. "L'|cff33dd88Accueil|r, en haut de la barre, montre votre |cff33dd88cadre de raid|r en miniature (un clic sur sa légende mène au réglage), vos réglages changés et la dernière version, et relance ce tutoriel. "
 			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : |cff33dd88Me montrer dans|r mène au chapitre de chacune. "
 			.. "Tout en bas, |cff33dd88Les amis de Lyorune|r : Lyorune en chiffres, le canal des soigneurs (français, anglais) et votre carnet de soigneur."] =
-		"Cannot find a setting? Type a word in the |cff33dd88search|r box (|cff33dd88Ctrl F|r): a setting, with its value, or a chapter; a click takes you there. Your |cff33dd88profile|r, at the top right, leads to Profiles and sharing.\n\n|cff33dd88Home|r, at the top of the sidebar, lists your changed settings and restarts this tutorial. The |cff33dd88What's new|r button, next to the search box, opens the news again (its golden number: the versions not read yet): |cff33dd88Show me in|r leads to the chapter of each one. At the very bottom, |cff33dd88Friends of Lyorune|r: Lyorune in numbers, the healers' channel (French, English) and your healer's notebook.",
+		"Cannot find a setting? Type a word in the |cff33dd88search|r box (|cff33dd88Ctrl F|r): a setting, with its value, or a chapter; a click takes you there. Your |cff33dd88profile|r, at the top right, leads to Profiles and sharing.\n\n|cff33dd88Home|r, at the top of the sidebar, shows your |cff33dd88raid frame|r in miniature (a click on its legend leads to the setting), your changed settings and the latest version, and starts this tutorial again. The |cff33dd88What's new|r button, next to the search box, opens the news again (its golden number: the versions not read yet): |cff33dd88Show me in|r leads to the chapter of each one. At the very bottom, |cff33dd88Friends of Lyorune|r: Lyorune in numbers, the healers' channel (French, English) and your healer's notebook.",
 	["Vous savez l'essentiel. Bon soin !\n\nAstuce : avant un combat important, vérifiez le chapitre Sorts et raccourcis. "
 			.. "Les changements de clics et de taille demandés en combat s'appliquent dès qu'il se termine.\n\n"
 			.. "Le bouton Lyorune au bord de la mini-carte ouvre les options (clic gauche) ou le mode test (clic droit). "
@@ -1599,4 +1599,15 @@ Z.translations.enUS = {
 	["À portée"] = "In range", ["Hors de portée"] = "Out of range",
 	["Très loin : empreintes"] = "Very far: footprints", ["Très loin"] = "Very far",
 	["Soin refusé, hors de vue"] = "Heal refused, out of sight", ["Hors de vue (rien)"] = "Out of sight (nothing)",
+	-- Accueil (sous-lot 10d1)
+	["Votre cadre de raid"] = "Your raid frame", ["Dernière version"] = "Latest version",
+	["Toutes les nouveautés"] = "All the news", ["Oui"] = "Yes",
+	["Toutes les versions de Lyorune et ce qu'elles ont changé, avec « Me montrer » vers chaque réglage."] = "Every Lyorune version and what it changed, with \"Show me\" leading to each setting.",
+	["choisi à la main"] = "picked by hand", ["changé tout seul"] = "switched on its own",
+	["Le profil en cours. Choisi à la main, il ne change que si vous en chargez un autre ; avec le changement automatique, il suit la taille du groupe et votre spécialisation. « Changer de profil » ouvre le chapitre Profils et partage."] = "The current profile. Picked by hand, it only changes if you load another one; with automatic switching, it follows the group size and your specialization. \"Change profile\" opens the Profiles and sharing chapter.",
+	["Seul, montrer :"] = "Alone, show:", ["Taille du groupe montré"] = "Size of the group shown",
+	["En jeu, Lyorune dessine votre vrai groupe. Seul, il montre un faux groupe de cette taille, comme le mode test."] = "In game, Lyorune draws your real group. Alone, it shows a fake group of this size, like the test mode.",
+	["Un clic mène au réglage, dans « %s ». Rien ne se règle ici : chaque réglage n'existe qu'à un seul endroit."] = "A click leads to the setting, in \"%s\". Nothing is set here: each setting exists in one place only.",
+	["Un clic sur le nom mène au réglage ; un clic sur sa rune d'or le remet comme à l'installation. Cette partie n'existe que s'il y a un réglage changé."] = "A click on the name leads to the setting; a click on its golden rune puts it back as installed. This part only exists when a setting has been changed.",
+	["Les nouveautés de la dernière version ; « Me montrer » mène au réglage."] = "What the latest version brings; \"Show me\" leads to the setting.",
 }

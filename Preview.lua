@@ -59,10 +59,11 @@ local function RoleOf(index)
 	if slot == 0 then return "TANK" end
 	if slot == 1 and (index ~= 2 or HEALS[ClassOf(2)]) then return "HEALER" end
 end
-Z.PreviewMember = function(index) return ClassOf(index), RoleOf(index) end -- (pour les tests)
 local function NameOf(index)
 	return NAMES[index] or UnitName("player") or Z.L["Joueur"]
 end
+-- Classe, rôle et nom du faux joueur index (tests ; cadre de raid en miniature de l'Accueil des options)
+Z.PreviewMember = function(index) return ClassOf(index), RoleOf(index), NameOf(index) end
 local HEALTH = { 100, 62, 100, 18, 85, 100, 0, 45, 100, 73 } -- vie des faux joueurs, en %
 local CLASS_POWER = Z.classPower -- ressource de chaque classe quand ce n'est pas la mana (Data.lua)
 local DISPEL_COLORS = { { 0.20, 0.60, 1.00 }, { 0.65, 0.20, 1.00 }, { 0.10, 0.85, 0.20 } }
@@ -504,7 +505,7 @@ local function Fill(cell, index, sample, pose)
 
 	cell.hp:SetMinMaxValues(0, 100)
 	Put(cell.hp, health)
-	cell.name:SetText(sample and UnitName("player") or NameOf(index))
+	cell.name:SetText(sample and UnitName("player") or (pose and pose.name) or NameOf(index)) -- (pose.name : un vrai nom lisible, Accueil)
 	if dead then
 		cell.hp:SetStatusBarColor(0.25, 0.25, 0.28)
 		cell.name:SetTextColor(0.65, 0.65, 0.68)
@@ -611,6 +612,9 @@ local function Fill(cell, index, sample, pose)
 	-- Rôles : un tank et un soigneur par groupe de cinq
 	local slot = (index - 1) % 5
 	local role = RoleOf(index) -- nil : un DPS
+	if pose and pose.role then -- rôle posé (cadre de raid de l'Accueil : le rôle lisible d'un vrai joueur)
+		role = (pose.role == "TANK" or pose.role == "HEALER") and pose.role or nil
+	end
 	local icon = role == "TANK" and "roleicon-tiny-tank" or role == "HEALER" and "roleicon-tiny-healer"
 		or db.showDpsRole and "roleicon-tiny-dps" -- (C25, comme les vraies cases)
 	cell.role:SetShown(db.showRole and icon and true or false)
@@ -646,7 +650,7 @@ local function Fill(cell, index, sample, pose)
 		cell.powerText:SetText(math.floor(level + 0.5) .. "%")
 		cell.powerText:SetShown(db.manaPercent and mana and true or false)
 	end
-	if state and index == 2 then MyPower(cell) end -- ma vraie mana sur ma case
+	if state and not pose and index == 2 then MyPower(cell) end -- ma vraie mana sur ma case (jamais dans une bande)
 	-- Un soigneur sur deux est à court de mana ; un bouclier dépasse la vie manquante
 	cell.lowMana:SetAlpha(1)
 	-- (jamais ma case du faux groupe : ma vraie mana n'y est pas, je ne bois pas)
@@ -1438,6 +1442,16 @@ end
 
 function Z:PreviewSize()
 	return size
+end
+
+-- Taille du faux groupe, la même pour le mode test et le cadre de raid en miniature de l'Accueil (« Seul,
+-- montrer ») : aucun réglage en double. Mode test ouvert, il passe à cette taille ; fermé, il s'ouvrira à elle.
+function Z:SetPreviewSize(count)
+	if Z.previewActive then
+		if count ~= size then Z:TogglePreview(count) end
+	else
+		size = count
+	end
 end
 
 -- Le cadre du mode test et ses fausses cases, créés une seule fois, au premier besoin

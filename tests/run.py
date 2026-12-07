@@ -4444,12 +4444,15 @@ step("refonte 1.26.0, lot 3b : profils et aide en une colonne, Accueil", functio
 
   -- Réglages changés : un réglage changé a sa ligne ; un clic mène au réglage (réglages fins dépliés), la rune le rétablit
   Z.db.width, Z.db.showFocus = Z.defaults.width, Z.defaults.showFocus
-  w.Reveal(home.changed) -- Accueil, onglet « Vos réglages changés »
+  Z.RefreshOptionPages() -- Accueil : la partie « Vos réglages changés » paraît ou disparaît
+  home.changed:Update()
   local before = home.changed.count
-  assert(home.changed.empty:IsShown() == (before == 0), "liste vide annoncee")
+  -- 10d1 : à zéro, la partie disparaît avec son titre (maquette)
+  assert(home.changed:IsShown() == (before > 0), "partie des reglages changes cachee a zero")
   Z.db.width, Z.db.showFocus = Z.defaults.width + 4, not Z.defaults.showFocus
+  Z.RefreshOptionPages()
   w.Reveal(home.changed)
-  assert(home.changed.count == before + 2 and not home.changed.empty:IsShown(), "deux reglages changes")
+  assert(home.changed.count == before + 2 and home.changed:IsShown(), "deux reglages changes")
   local function Row(key)
     for _, row in ipairs(home.changed.rows) do if row:IsShown() and row.key == key then return row end end
   end
@@ -16265,12 +16268,19 @@ step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de l
     assert((want == 0) == (page.tabLine == nil), "trait sous les onglets de " .. chapter.name)
     if chapter.name == "Accueil" or chapter.name == "Alertes" then assert(want == 0, "onglets dans " .. chapter.name) end
     parts, tabs = parts + #chapter.sections, tabs + want
-    local titles = 0
-    for _, part in ipairs(page.parts) do
-      assert(part.widget:IsShown(), "ligne cachee dans la page entiere de " .. chapter.name)
-      if part.title then titles = titles + 1 end
+    -- 10d1 : une partie sans titre (« bare » : le profil de l'Accueil), une partie cachée par son « hide » (réglages
+    -- changés à zéro)
+    local titles, wantTitles = 0, 0
+    local hidden = {}
+    for s, section in ipairs(chapter.sections) do
+      hidden[s] = section.hide and section.hide() or nil
+      if not section.bare and not hidden[s] then wantTitles = wantTitles + 1 end
     end
-    assert(titles == #chapter.sections, "titres des parties de " .. chapter.name)
+    for _, part in ipairs(page.parts) do
+      assert(part.widget:IsShown() == not hidden[part.section], "ligne cachee dans la page entiere de " .. chapter.name)
+      if part.title and not hidden[part.section] then titles = titles + 1 end
+    end
+    assert(titles == wantTitles, "titres des parties de " .. chapter.name)
     for t, tab in ipairs(page.tabs) do
       local _, _, _, x = tab:GetPoint(1)
       assert(x + tab:GetWidth() <= 542, "onglet hors de la page dans " .. chapter.name)
@@ -16288,7 +16298,7 @@ step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de l
       page.scroll:ScrollTo(0)
     end
   end
-  assert(parts == 59 and tabs == 25, "parties : " .. parts .. ", onglets : " .. tabs)
+  assert(parts == 61 and tabs == 25, "parties : " .. parts .. ", onglets : " .. tabs)
   -- Un seul en-tête visible, celui du chapitre ouvert ; il suit sa page
   w.Select("Apparence")
   local heads = 0
@@ -17311,9 +17321,9 @@ end)
 
 step("refonte des options, sous-lot 10a : structure v4 de la maquette, fonctions a garder, toutes les classes", function()
   -- Parties de la maquette qui ne sont pas encore dans le code : le sous-lot qui les pose (liste vidée en 10n)
-  local LATER = { ["Votre cadre de raid"] = "10d", ["Vos raccourcis"] = "10d", ["Dernière version"] = "10d" }
-  -- Parties du code que la maquette dessine autrement : le sous-lot qui les reprend
-  local CODE_ONLY = { ["Profil actif"] = "10d" } -- la ligne du profil, en haut de l'Accueil
+  local LATER = { ["Vos raccourcis"] = "10d2" }
+  -- Parties du code que la maquette dessine sans titre : pourquoi
+  local CODE_ONLY = { ["Profil actif"] = "partie sans titre (bare) : la ligne du profil, en haut de l'Accueil" }
   -- Fonctions à garder que la page ne montre pas en texte : pourquoi, ou le sous-lot qui pose le nom de la maquette
   local HIDDEN = {
     ["Sur un ennemi"] = "menu du « + » d'une ligne de raccourci (Clicks.lua), pas dans la page",
@@ -17919,6 +17929,156 @@ step("refonte des options, sous-lot 10c2 : animations des bandes (barres qui gli
   Z.SetOptions({ showIncoming = true })
   Z.class = oldClass
   for _, k in ipairs(keys) do Z.db[k] = saved[k] end
+  Z:Refresh()
+  w:Hide()
+end)
+
+step("refonte des options, sous-lot 10d1 : Accueil (profil sur une ligne, cadre de raid en miniature, legende, reglages changes, derniere version)", function()
+  local L = Z.L
+  local keys = { "layout", "horizontal", "manaBars", "missingBuffs", "shape", "showGroupLabels", "sortOrder", "width", "height", "autoShrink" }
+  local saved, oldChecks, oldGrouped, oldSize = {}, Z.buffChecks, GROUPED, Z:PreviewSize()
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  GROUPED = false
+  Z:ToggleOptions("Accueil")
+  local w = Z:OptionsWindow()
+  local page = w.Select("Accueil")
+  local raid, profile, latest
+  for _, part in ipairs(page.parts) do
+    if part.widget.holder and part.widget.marks then raid = part.widget end
+    if part.widget.go and part.widget.desc then profile = part.widget end
+    if part.widget.notes then latest = part.widget end
+  end
+  assert(raid and profile and latest, "parties de l'Accueil")
+  -- Ordre de la maquette : profil (sans titre), cadre de raid, réglages changés, dernière version, Découvrir
+  local names = {}
+  for _, section in ipairs(Z:OptionsTabs()[1].sections) do names[#names + 1] = section[1] end
+  assert(table.concat(names, "|") == "Profil actif|Votre cadre de raid|Vos réglages changés|Dernière version|Découvrir", table.concat(names, "|"))
+  assert(page.titles[1] == nil and page.parts[1].widget == profile, "profil sans titre, en tete")
+  -- Profil sur une ligne : le nom, comment il a été choisi, le bouton à droite
+  assert(profile:GetHeight() <= 30 and profile.title:GetText() == L["Profil actif"], "profil sur une ligne")
+  -- « Dernière version : X » et ses lignes, « Me montrer » seulement quand la ligne a un réglage ou un chapitre
+  local title = page.titles[4].label:GetText()
+  assert(title == L["Dernière version"] .. " : " .. Z.changes[1].version, "titre de la derniere version : " .. tostring(title))
+  local count = 0
+  for _, sec in ipairs(Z.changeSections) do count = count + #(Z.changes[1][sec[1]] or {}) end
+  assert(#latest.notes == count and count > 0, "une ligne par nouveaute")
+  for _, row in ipairs(latest.notes) do assert(not row.text:GetText():find("(Options ›", 1, true), "chemin efface") end
+
+  -- Miniature : aux tailles 5 à 40, une fausse case par joueur, jamais une vraie unité
+  local seen = {}
+  local real = UnitHealth
+  rawset(_G, "UnitHealth", function() error("vraie unite lue par la miniature") end)
+  Z.db.layout, Z.db.horizontal, Z.db.showGroupLabels, Z.db.manaBars, Z.db.missingBuffs = "GROUP", false, true, "HEALERS", true
+  Z.buffChecks = { { icon = "Interface\\Icons\\Spell_Nature_Regeneration", names = {} } }
+  for _, n in ipairs({ 5, 10, 25, 40 }) do
+    raid.seg.segments[({ [5] = 1, [10] = 2, [25] = 3, [40] = 4 })[n]]:Run("OnClick", "LeftButton")
+    assert(Z:PreviewSize() == n, "Seul, montrer : meme valeur que le mode test (" .. n .. ")")
+    local shown = 0
+    for _, cell in ipairs(raid.cells) do if cell:IsShown() then shown = shown + 1 end end
+    assert(shown == n, n .. " joueurs : " .. shown .. " cases")
+    local labels = 0
+    for _, label in ipairs(raid.labels) do if label:IsShown() then labels = labels + 1 end end
+    assert(labels == (n <= 5 and 1 or n / 5), n .. " joueurs : etiquettes " .. labels)
+    -- au-delà de 10 joueurs, la légende passe dessous, sur deux colonnes, et le cadre se réduit
+    assert(raid.legend:IsShown() == (n > 10), n .. " joueurs : legende dessous")
+    assert(raid.scale <= 1 and raid.scale >= 0.3, n .. " joueurs : echelle")
+    assert(raid.holder:GetWidth() * raid.scale <= raid:GetWidth(), n .. " joueurs : tient dans la page")
+    seen[n] = raid.scale
+    -- repères d'or : 1 (forme), 2 (rangement), 3 (barre de mana d'un soigneur), 4 (un buff de votre classe)
+    for m = 1, 4 do assert(raid.marks[m]:IsShown(), n .. " joueurs : repere " .. m) end
+  end
+  assert(seen[40] < seen[10], "40 joueurs plus reduits que 10")
+  rawset(_G, "UnitHealth", real)
+  -- Réduction en grand raid comme les vraies cases : la légende dit la taille montrée
+  Z.db.autoShrink, Z.db.shape = true, "TILE"
+  raid:Update()
+  local cw, ch = Z.CellSize(40)
+  assert(raid.lines[1].value:GetText():find(cw .. " × " .. ch, 1, true), "taille reduite dans la legende")
+  -- Le mode test ouvert : il passe à la taille choisie ici
+  raid.seg.segments[2]:Run("OnClick", "LeftButton")
+  Z:TogglePreview()
+  assert(Z.previewActive and Z:PreviewSize() == 10, "mode test ouvert a 10")
+  raid.seg.segments[3]:Run("OnClick", "LeftButton")
+  assert(Z.previewActive and Z:PreviewSize() == 25, "mode test passe a 25 depuis l'Accueil")
+  Z:TogglePreview()
+  assert(not Z.previewActive, "mode test ferme")
+  -- Rangement par rôle, en lignes, sans étiquettes : trois blocs dans l'ordre des rôles, repère 2 sur la case
+  Z.db.layout, Z.db.horizontal, Z.db.showGroupLabels = "ROLE", true, false
+  raid.seg.segments[2]:Run("OnClick", "LeftButton")
+  for _, label in ipairs(raid.labels) do assert(not label:IsShown(), "sans etiquettes") end
+  assert(raid.legend:IsShown(), "en lignes : legende dessous")
+  Z.db.showGroupLabels = true
+  raid:Update()
+  local roleLabels = {}
+  for _, label in ipairs(raid.labels) do if label:IsShown() then roleLabels[#roleLabels + 1] = label:GetText() end end
+  assert(table.concat(roleLabels, ",") == L["Tanks"] .. "," .. L["Soigneurs"] .. "," .. L["Dégâts"], table.concat(roleLabels, ","))
+  -- Une classe sans buff de groupe : pas de repère 4, sa ligne sans chiffre ; personne sans barre de mana : pas de 3
+  Z.buffChecks, Z.db.manaBars = {}, "OFF"
+  raid:Update()
+  assert(not raid.marks[4]:IsShown() and not raid.lines[4].mark:IsShown() and raid.lines[4].dot:IsShown(), "pas de repere 4")
+  assert(not raid.marks[3]:IsShown() and not raid.lines[3].mark:IsShown(), "pas de repere 3")
+  -- Légende : chaque ligne mène à son réglage, dans son chapitre
+  local want = { "shape", "layout", "manaBars", "missingBuffs", "syncEnabled", "windowTheme" }
+  for i, key in ipairs(want) do
+    w.Select("Accueil")
+    local line = raid.lines[i]
+    local chapter = Z.TabOfSetting(key) or "Apparence" -- (la forme : ses vignettes, hors de la liste)
+    assert(line.key == key and line.value:GetText():find(L[chapter], 1, true), "legende : " .. key)
+    line:Run("OnClick", "LeftButton")
+    assert(Z:OptionChapter() == chapter and w.found and w.found.key == key, "legende : clic vers " .. key)
+  end
+  -- En groupe : la taille de votre groupe, sans « Seul, montrer »
+  GROUPED, MEMBERS = true, 5
+  w.Select("Accueil")
+  raid:Update()
+  local shown = 0
+  for _, cell in ipairs(raid.cells) do if cell:IsShown() then shown = shown + 1 end end
+  assert(shown == 5 and not raid.size:IsShown(), "en groupe : la taille du groupe")
+  MEMBERS = 3 -- le groupe change, Accueil ouvert : la miniature suit
+  raid.OnRoster()
+  shown = 0
+  for _, cell in ipairs(raid.cells) do if cell:IsShown() then shown = shown + 1 end end
+  assert(shown == 3, "groupe change : la miniature suit (" .. shown .. ")")
+  MEMBERS = 5
+  raid:Update()
+  -- Vos vrais joueurs : leur nom et leur classe lisibles ; une valeur secrète prend celle du faux joueur
+  local saved2 = { exists = UnitExists, name = GetUnitName, class = UnitClass, secret = Z.IsSecret, sort = Z.db.sortOrder }
+  rawset(_G, "UnitExists", function(unit) return unit == "player" or unit:match("^party%d$") ~= nil end)
+  rawset(_G, "GetUnitName", function(unit) return unit == "party3" and "SECRET" or ("Ami" .. (unit:match("%d") or "0")) end)
+  rawset(_G, "UnitClass", function(unit) return "Mage", "MAGE" end)
+  Z.IsSecret = function(v) return v == "SECRET" end
+  Z.db.sortOrder, Z.db.layout = "INDEX", "GROUP"
+  raid:Update()
+  local texts = {}
+  for i = 1, 5 do texts[i] = raid.cells[i].name:GetText() end
+  assert(texts[2] == "Ami1" and texts[4] ~= "SECRET" and texts[4] == select(3, Z.PreviewMember(4)), "vrais noms lisibles : " .. table.concat(texts, ","))
+  rawset(_G, "UnitExists", saved2.exists) rawset(_G, "GetUnitName", saved2.name) rawset(_G, "UnitClass", saved2.class)
+  Z.IsSecret, Z.db.sortOrder = saved2.secret, saved2.sort
+  GROUPED = false
+  -- Fonds de groupe et familiers, comme le mode test ; le choix de « Seul, montrer » au trait d'or
+  local savedPanel, savedPets = Z.db.groupPanel, Z.db.pets
+  Z.db.groupPanel, Z.db.pets, Z.db.layout = true, "PARTY", "GROUP"
+  raid.seg.segments[1]:Run("OnClick", "LeftButton")
+  assert(raid.panels[1] and raid.panels[1]:IsShown(), "fond de groupe")
+  local pets = 0
+  for _, pet in ipairs(raid.pets) do if pet:IsShown() then pets = pets + 1 end end
+  assert(pets >= 1, "familier en face de son maitre")
+  Z.db.groupPanel, Z.db.pets = false, "OFF"
+  raid:Update()
+  assert(not raid.panels[1]:IsShown() and not raid.pets[1]:IsShown(), "sans fond ni familier")
+  Z.db.groupPanel, Z.db.pets = savedPanel, savedPets
+  -- « Vos réglages changés » : à zéro, la partie disparaît avec son titre ; elle revient au premier réglage changé
+  for _, key in ipairs(keys) do Z.db[key] = saved[key] end
+  local before = {}
+  for key, value in pairs(Z.defaults) do before[key] = Z.db[key] Z.db[key] = type(value) == "table" and CopyTable(value) or value end
+  Z.RefreshOptionPages()
+  assert(not page.titles[3]:IsShown(), "aucun reglage change : partie cachee")
+  Z.db.width = Z.defaults.width + 2
+  Z.RefreshOptionPages()
+  assert(page.titles[3]:IsShown(), "un reglage change : la partie revient")
+  for key, value in pairs(before) do Z.db[key] = value end
+  Z.buffChecks = oldChecks
+  Z:SetPreviewSize(oldSize)
   Z:Refresh()
   w:Hide()
 end)
