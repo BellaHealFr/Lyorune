@@ -2846,7 +2846,7 @@ function HOME.RaidFrame(page, width)
 		local party = count <= 5
 		local petW, petH = Z.PetSize()
 		local petGap = Z.PetGap()
-		local petRoom = (party and db.pets ~= "OFF") and petGap + petW or 0
+		local partyPets = party and db.pets ~= "OFF"
 		local raidPets = not party and db.pets == "RAID"
 		local owners, petUsed = {}, 0
 		-- cases à leur place, bloc par bloc (à l'échelle 1, dans le cadre réduit ensuite)
@@ -2858,9 +2858,13 @@ function HOME.RaidFrame(page, width)
 			if not buff and check.icon and not check.weapon and not check.self and Z.BuffFollowed(check) then buff = check end
 		end
 		local marks = {}
-		local first, firstLabel, manaCell, buffCell
+		local first, firstLabel, manaCell, buffCell, firstLabelX
 		for b, block in ipairs(blocks) do
 			local n = #block.list
+			-- place d'un familier en face de son maître : seulement dans un bloc où quelqu'un en a un (retour en jeu,
+			-- 07/12 : réservée partout, elle écartait les blocs et réduisait la miniature jusqu'à la rendre illisible)
+			local petRoom = 0
+			if partyPets then for _, m in ipairs(block.list) do if m.pet then petRoom = petGap + petW break end end end
 			local columns, slots = math.ceil(n / perColumn), math.min(n, perColumn)
 			local bw = rows and slots * (w + sp + petRoom) - sp or columns * (w + sp + petRoom) - sp
 			local bh = rows and columns * (h + sp) - sp or slots * (h + sp) - sp
@@ -2873,7 +2877,7 @@ function HOME.RaidFrame(page, width)
 				label:ClearAllPoints()
 				label:SetPoint("BOTTOM", self.holder, "TOPLEFT", x0 + math.min(bw, w) / 2, -(y0 + labelH - 2))
 				label:Show()
-				firstLabel = firstLabel or label
+				if not firstLabel then firstLabel, firstLabelX = label, math.min(bw, w) / 2 - label:GetStringWidth() / 2 end
 			end
 			for k, m in ipairs(block.list) do
 				used = used + 1
@@ -2894,7 +2898,7 @@ function HOME.RaidFrame(page, width)
 				first = first or cell
 				if cell.powerShown and not manaCell then manaCell = cell end
 				if missing and not buffCell then buffCell = cell end
-				if m.pet and (party and db.pets ~= "OFF" or raidPets) then owners[#owners + 1] = { cell, m } end
+				if m.pet and (partyPets or raidPets) then owners[#owners + 1] = { cell, m } end
 			end
 			-- fond du groupe (réglage groupPanel), autour du bloc : celui des vraies cases
 			local panel = self.panels[b]
@@ -2964,8 +2968,6 @@ function HOME.RaidFrame(page, width)
 		marks[1], marks[3], marks[4] = first, manaCell, buffCell
 		marks[2] = firstLabel or first
 		M[1]:ClearAllPoints() M[1]:SetPoint("CENTER", first, "TOPLEFT", -1, 1)
-		M[2]:ClearAllPoints()
-		if firstLabel then M[2]:SetPoint("RIGHT", firstLabel, "LEFT", -3, 0) else M[2]:SetPoint("CENTER", first, "TOPRIGHT", 1, 1) end
 		M[3]:ClearAllPoints()
 		if manaCell then M[3]:SetPoint("CENTER", manaCell, "BOTTOMRIGHT", 1, -1) end
 		M[4]:ClearAllPoints()
@@ -2977,6 +2979,12 @@ function HOME.RaidFrame(page, width)
 		local room = big and width - 2 * HOME.RAID.PAD or width - 2 * HOME.RAID.PAD - HOME.RAID.LEGEND_W - HOME.RAID.GAP
 		local k = math.max(HOME.RAID.MIN_SCALE, math.min(1, room / fullW))
 		self.holder:SetScale(k)
+		-- repère 2 devant l'étiquette du premier bloc ; trop près du bord de la case (miniature très réduite), il
+		-- passerait sur le repère 1 : il se met alors après l'étiquette ; sans étiquette, sur la première case
+		M[2]:ClearAllPoints()
+		if not firstLabel then M[2]:SetPoint("CENTER", first, "TOPRIGHT", 1, 1)
+		elseif firstLabelX * k < 2 * HOME.RAID.MARK + 4 then M[2]:SetPoint("LEFT", firstLabel, "RIGHT", 3, 0)
+		else M[2]:SetPoint("RIGHT", firstLabel, "LEFT", -3, 0) end
 		self.holder:ClearAllPoints()
 		local top = self.size:IsShown() and 28 or 0
 		self.frame:ClearAllPoints()
@@ -3427,7 +3435,7 @@ end, { "showAbsorb", "absorbStyle", "absorbText", "showHealAbsorb" })
 -- Les faux joueurs des bandes : jamais la place 1 ou 2 d'un groupe de cinq (tank, soigneur : icône de rôle, chef,
 -- vie plus grande), toujours des places de dégâts
 ILL.PLACES = { 3, 4, 5, 8, 9 }
--- Vie basse et bonne santé : cinq joueurs de la pleine vie à presque mort, liseré rouge et estompage selon les seuils
+-- Vie basse et bonne santé : cinq joueurs de la pleine vie à presque mort, barre rouge et estompage selon les seuils
 -- (mêmes comparaisons que les cases : vie au plus le seuil bas, au moins le seuil de bonne santé)
 ILL.LIFE = { { 100, "HUNTER" }, { 94, "ROGUE" }, { 63, "WARRIOR" }, { 31, "SHAMAN" }, { 17, "PRIEST" } }
 ILL.Life = ILL.Make(function()
@@ -3436,7 +3444,7 @@ ILL.Life = ILL.Make(function()
 		local health = life[1]
 		local red = db.lowHealth and health <= db.lowHealthAt
 		local fade = db.healthyFade and health >= db.healthyFadeAt
-		local note = red and "|cffe0604f" .. L["liseré rouge"] .. "|r" or fade and L["estompé"] or UI.NBSP
+		local note = red and "|cffe0604f" .. L["barre rouge"] .. "|r" or fade and L["estompé"] or UI.NBSP
 		figs[i] = { index = ILL.PLACES[i], w = 84, h = 34, pose = Z.FakePose({ class = life[2], health = health }),
 			caption = health .. " %\n" .. note }
 	end
@@ -3626,7 +3634,7 @@ local function Chapters()
 			} },
 			{ "Vie basse et bonne santé", tab = "Vie basse et portée", {
 				{ "custom", ILL.Life },
-				{ "check", "lowHealth", "Liseré rouge quand la vie est basse", "En combat, sous le seuil, un liseré rouge fixe entoure la case, sans clignoter. Hors combat, rien : la vie remonte toute seule. Le jeu le calcule lui-même, et Lyorune le revoit deux fois par seconde : il ne reste jamais affiché à tort. Le mode test le montre même hors combat, pour le voir." },
+				{ "check", "lowHealth", "Barre rouge quand la vie est basse", "En combat, sous le seuil, la vie restante passe au rouge, sans clignoter. La bordure rouge reste celle de la menace : on ne les confond pas. Hors combat, rien : la vie remonte toute seule. Le jeu le calcule lui-même, et Lyorune le revoit deux fois par seconde : il ne reste jamais affiché à tort. Le mode test le montre même hors combat, pour le voir." },
 				{ "step", "lowHealthAt", "Seuil de vie basse (%)", short = "Seuil de vie basse", dep = { "lowHealth", true } },
 				{ "check", "healthyFade", "Estomper les joueurs en bonne santé", "Au-dessus du seuil, la vie, la mana et le nom d'un joueur s'estompent : ceux qui ont besoin de soins ressortent. Ses icônes, la dissipation et la menace restent nettes. La case survolée reste nette. Le jeu le calcule lui-même : ça marche en combat.", desc = "Ceux qui ont besoin de soins ressortent." },
 				{ "step", "healthyFadeAt", "Seuil de bonne santé (%)", short = "Seuil de bonne santé", dep = { "healthyFade", true } },

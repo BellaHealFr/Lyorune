@@ -676,7 +676,7 @@ local function Fill(cell, index, sample, pose)
 	if state then threat = state.threat elseif sample or slot == 0 then threat = 3 end
 	Z.PaintThreat(cell, not dead and threat or nil)
 	local low = db.lowHealth and not dead and not cell.isPet and health <= db.lowHealthAt
-	cell.low.fill:SetAlpha(low and 1 or 0) -- liseré fixe ; montré ici même hors combat, pour le voir (C32)
+	cell.low.fill:SetAlpha(low and 1 or 0) -- vie restante en rouge ; montrée ici même hors combat, pour la voir (C32)
 	cell.selected:SetAlpha((index == 2 and not sample) and 1 or 0)
 	-- Répartition entre soigneurs : mes groupes (en raid) portent le repère, un joueur choisi est montré par le
 	-- premier tank ; la case témoin le porte dès qu'un choix existe. Les autres s'estompent (réglage assignFade).

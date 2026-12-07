@@ -8012,7 +8012,9 @@ step("33 ter (C32) : vie basse en lisere rouge fixe, en combat seulement (sans b
   local ok, err = pcall(function()
     Z.db.lowHealth, Z.db.lowHealthAt = true, 25 Z:Refresh()
     local b = Z.buttons[1]
-    assert(b.low.fill.isBorder and not b.low.pulse, "le voile bat encore ou n'est pas un lisere")
+    -- retour en jeu (07/12) : plus de liseré (confondu avec la bordure de menace), la vie restante passe au rouge :
+    -- une texture de la barre de vie, posée sur son remplissage
+    assert(not b.low.fill.isBorder and b.low.fill:GetParent() == b.hp and not b.low.pulse, "vie basse : pas une barre rouge sur la vie")
     assert(Z.PulseLow == nil and Z.LOW_BEATS == nil, "restes du battement")
     -- hors combat : jamais de lisere, meme a 10 %
     HEALTH_PCT = 0.1
@@ -8083,10 +8085,10 @@ step("33 ter (C35) : aucun chiffre de vie sur un familier (vraie case et mode te
     UnitIsDeadOrGhost = function() return MakeSecret() end
     COMBAT = true FireEvent("PLAYER_REGEN_DISABLED")
     b.isPet = true Z:Refresh() Z.cellUpdates.health(b)
-    assert(b.low.fill:GetAlpha() == 0 and not b.low:IsShown(), "liseré rouge sur un familier")
+    assert(b.low.fill:GetAlpha() == 0 and not b.low.fill:IsShown(), "barre rouge sur un familier")
     b.isPet = nil Z:Refresh() Z.cellUpdates.health(b)
     local a = b.low.fill:GetAlpha()
-    assert(issecretvalue(a) or a > 0, "plus de liseré sur un joueur à 0")
+    assert(issecretvalue(a) or a > 0, "plus de barre rouge sur un joueur à 0")
   end)
   UnitHealth, UnitIsDeadOrGhost = old.health, old.dead
   if COMBAT then COMBAT = false FireEvent("PLAYER_REGEN_ENABLED") end
@@ -17793,9 +17795,9 @@ step("refonte des options, sous-lot 10c1 : bandes d'illustration de Vie et porte
   assert(over.incoming:GetValue() == 18 and over.overheal:GetAlpha() == 1, "gaspillage sur la bande")
   -- Vie basse : mêmes règles que les cases (vie au plus le seuil)
   Z.SetOptions({ lowHealth = true, lowHealthAt = 35 })
-  assert(life.figs[4].cell.low.fill:GetAlpha() == 1 and life.figs[3].cell.low.fill:GetAlpha() == 0, "lisere rouge sous le seuil")
-  assert(life.figs[4].caption:GetText():find(L["liseré rouge"], 1, true), "legende du lisere")
-  assert(not life.figs[3].caption:GetText():find(L["liseré rouge"], 1, true), "pas de lisere au-dessus du seuil")
+  assert(life.figs[4].cell.low.fill:GetAlpha() == 1 and life.figs[3].cell.low.fill:GetAlpha() == 0, "barre rouge sous le seuil")
+  assert(life.figs[4].caption:GetText():find(L["barre rouge"], 1, true), "legende de la barre rouge")
+  assert(not life.figs[3].caption:GetText():find(L["barre rouge"], 1, true), "pas de lisere au-dessus du seuil")
   -- aucun nombre seul à la ligne : « 31 % » insécable
   assert(life.figs[4].caption:GetText():find("31" .. UI.NBSP .. "%", 1, true), "nombre et unite lies")
   Z.SetOptions({ healthyFade = true, healthyFadeAt = 90 })
@@ -18052,6 +18054,25 @@ step("refonte des options, sous-lot 10d1 : Accueil (profil sur une ligne, cadre 
   local texts = {}
   for i = 1, 5 do texts[i] = raid.cells[i].name:GetText() end
   assert(texts[2] == "Ami1" and texts[4] ~= "SECRET" and texts[4] == select(3, Z.PreviewMember(4)), "vrais noms lisibles : " .. table.concat(texts, ","))
+  -- Retour en jeu (07/12) : familiers permis mais aucun dans le groupe, aucune place réservée (blocs écartés,
+  -- miniature illisible) ; le repère 2 ne recouvre jamais le repère 1
+  local savedPets2 = Z.db.pets
+  Z.db.layout, Z.db.pets = "ROLE", "OFF"
+  raid:Update()
+  local noPets = raid.scale
+  Z.db.pets = "PARTY"
+  raid:Update()
+  assert(raid.scale == noPets, "groupe sans familier : meme echelle (" .. raid.scale .. " / " .. noPets .. ")")
+  -- repère 2 : devant l'étiquette du premier bloc, ou après elle quand la miniature est très réduite
+  local mark2, placed = raid.marks[2], nil
+  local setPoint = mark2.SetPoint
+  mark2.SetPoint = function(self, point, to, toPoint, ...) placed = { point, to, toPoint } return setPoint(self, point, to, toPoint, ...) end
+  raid:Update()
+  mark2.SetPoint = setPoint
+  assert(placed and placed[2] == raid.labels[1], "repere 2 accroche a l'etiquette du premier bloc")
+  local side = placed[1] .. ">" .. placed[3]
+  assert(side == "RIGHT>LEFT" or side == "LEFT>RIGHT", "repere 2 devant ou apres l'etiquette : " .. side)
+  Z.db.pets, Z.db.layout = savedPets2, "GROUP"
   rawset(_G, "UnitExists", saved2.exists) rawset(_G, "GetUnitName", saved2.name) rawset(_G, "UnitClass", saved2.class)
   Z.IsSecret, Z.db.sortOrder = saved2.secret, saved2.sort
   GROUPED = false
