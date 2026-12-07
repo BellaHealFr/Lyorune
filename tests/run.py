@@ -4244,7 +4244,7 @@ step("refonte 1.26.0, lot 2 : fenetre a chapitres, defilement, recherche", funct
         if kind == "check" or kind == "seg" or kind == "step" or kind == "cycle" then
           assert(Z.defaults[item[2]] ~= nil, "reglage inconnu : " .. item[2])
           inChapters[item[2]] = chapter.name
-          assert(kind ~= "seg" or (#Z.choices[item[2]] >= 2 and #Z.choices[item[2]] <= 4), "trop de choix cote a cote : " .. item[2])
+          assert(kind ~= "seg" or (#Z.choices[item[2]] >= 2 and (item.pick or #Z.choices[item[2]] <= 4)), "trop de choix cote a cote : " .. item[2]) -- (vignettes : elles passent a la ligne)
           for _, dep in ipairs(item.dep and (type(item.dep[1]) == "table" and item.dep or { item.dep }) or {}) do assert(Z.defaults[dep[1]] ~= nil, "reglage parent inconnu : " .. tostring(dep[1])) end
         end
       end
@@ -18888,6 +18888,51 @@ step("refonte des options, sous-lot 10g1 : Affaiblissements, quatre types (ce qu
   Z.class = oldClass Z:BuildData()
   Z.SetOptions(saved)
   FireEvent("UNIT_AURA", "player") RunUpdates()
+  assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10g2 : Affaiblissements, l'important en grand, le contour dore, le controle et les auras privees de la bande suivent leurs reglages", function()
+  local L = Z.L
+  local keys = { "bossDebuffs", "importantGlow", "showControls", "showDebuffs", "debuffMode", "debuffCountdown", "privateAuras",
+    "privateAuraPoint", "privateAuraSize" }
+  local saved = {}
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  local ok, err = pcall(function()
+    Z:ToggleOptions("Affaiblissements")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Affaiblissements")
+    local important, private = page.bands[3], page.bands[4]
+    assert(important and private and important.count == 2 and private.count == 1, "deux bandes de plus")
+    Z.SetOptions({ bossDebuffs = true, importantGlow = true, showControls = true, showDebuffs = true, debuffMode = "ALL" })
+    local boss, ctl = important.figs[1].cell, important.figs[2].cell
+    assert(boss.bigIcon and boss.bigIcon:IsShown(), "grande icone")
+    assert(boss.glow and boss.glow:IsShown(), "contour dore")
+    assert(boss.debuffs and boss.debuffs[1] and boss.debuffs[1]:IsShown(), "aussi dans la rangee, comme une vraie case")
+    assert(ctl.debuffs and ctl.debuffs[1] and ctl.debuffs[1]:IsShown(), "le controle aussi")
+    assert(ctl.controlIcon and ctl.controlIcon:IsShown(), "icone du controle")
+    assert(important.figs[2].said == L["Étourdi : l'icône du contrôle au centre, liseré rouge"], "legende du controle")
+    assert(important.figs[1].said == L["Affaiblissement de boss en grand"] .. L[", contour doré qui pulse"], "legende du boss")
+    -- sans le grand : il reste dans la rangee, comme sur une vraie case ; sans contour ni controle : rien
+    Z.SetOptions({ bossDebuffs = false, importantGlow = false, showControls = false })
+    assert(not boss.bigIcon:IsShown() and not boss.glow:IsShown(), "ni grande icone ni contour")
+    assert(boss.debuffs and boss.debuffs[1] and boss.debuffs[1]:IsShown(), "dans la rangee")
+    assert(not ctl.controlIcon:IsShown(), "pas de controle")
+    assert(important.figs[1].said == L["Rangée normale seulement"] and important.figs[2].said == L["Contrôle non montré"], "legendes coupees")
+    Z.SetOptions({ debuffMode = "DISPEL" })
+    assert(not boss.debuffs[1]:IsShown() and important.figs[1].said == L["Affaiblissement de boss non montré"], "en Ceux que je dissipe : nulle part")
+    Z.SetOptions({ debuffMode = saved.debuffMode or "USEFUL" })
+    -- auras privees : deux, a la taille et a la place reglees, la legende les dit ; coupees, rien
+    Z.SetOptions({ privateAuras = true, privateAuraPoint = "LEFT", privateAuraSize = 24 })
+    local holder = private.figs[1].cell.privateHolder
+    assert(holder and holder:IsShown() and #holder.posed == 2 and holder.posed[1]:GetWidth() == 24, "deux auras de 24")
+    local point = holder._point and holder._point[1] -- (le faux client garde le dernier SetPoint)
+    assert(point == "LEFT", "a gauche : " .. tostring(point))
+    assert(private.figs[1].said:find("24", 1, true) and not private.figs[1].said:find("À", 1, true), "legende : " .. private.figs[1].said)
+    Z.SetOptions({ privateAuras = false })
+    assert(not holder:IsShown(), "auras privees coupees")
+    w:Hide()
+  end)
+  Z.SetOptions(saved)
   assert(ok, err)
 end)
 
