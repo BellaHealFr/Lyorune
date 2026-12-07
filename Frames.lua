@@ -226,17 +226,18 @@ end
 
 -- Taille d'une case, réduite en grand raid si l'option est cochée (C62 : moins fort qu'avant, 0,7 effaçait les
 -- icônes et le nom). En mode test, on compte les faux joueurs : l'aperçu à 40 montre la vraie taille d'un raid de 40.
-local function ShrinkFactor()
+-- members : un nombre de joueurs donné (cadre de raid en miniature de l'Accueil des options).
+local function ShrinkFactor(members)
 	if not db.autoShrink then return 1 end
-	local members = Z.previewActive and Z:PreviewSize() or GetNumGroupMembers()
+	members = members or (Z.previewActive and Z:PreviewSize() or GetNumGroupMembers())
 	return members > 25 and 0.85 or members > 10 and 0.92 or 1
 end
 
 -- La réduction suit la forme (Z.shapes, Themes.lua, « shrink ») : "WIDTH" (Barre, Bandeau) seulement en largeur,
 -- car la hauteur porte la ligne du texte et les rangées d'icônes ; "BOTH" (Tuile) les deux, proportions gardées ;
 -- sans « shrink » (Carré, déjà la plus petite), rien. Jamais sous les tailles minimales des réglages (Z.limits).
-function Z.CellSize()
-	local factor, width, height = ShrinkFactor(), db.width, db.height
+function Z.CellSize(members)
+	local factor, width, height = ShrinkFactor(members), db.width, db.height
 	local how = factor < 1 and Z:Shape().shrink
 	if not how then return width, height end
 	local lim = Z.limits
