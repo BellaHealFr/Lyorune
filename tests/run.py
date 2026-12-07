@@ -18438,6 +18438,17 @@ step("refonte des options, sous-lot 10e2b : bande des macros (vraies icones Lyo:
     box:Update()
     assert(box.barsTitle:GetText() == L["Touches de vos barres"] .. " : " .. L["sur la case survolée"], "titre avec Lancer sur survol")
     assert(not box.barRows[2].spell:GetText():find("(", 1, true), "pas de mention par ligne")
+    -- sans raccourci Lyorune, ou avec Clique : la phrase, puis les touches des barres quand même (décision de l'auteur)
+    CVARS.enableMouseoverCast = false
+    local bindingsWas = Z.Bindings
+    Z.Bindings = function() return {} end
+    box:Update()
+    assert(box.note:IsShown() and box.holder:IsShown() and box.bars:IsShown() and not box.mouse:IsShown(), "touches des barres sans raccourci")
+    Z.Bindings = bindingsWas
+    Z.SetOptions({ externalClicks = true })
+    box:Update()
+    assert(box.bars:IsShown(), "touches des barres avec Clique (liste pâlie, dessin gardé)")
+    Z.SetOptions({ externalClicks = false })
     -- aucune touche de barre : rien de plus dans le dessin
     BAR_KEYS = {}
     box:Update()
