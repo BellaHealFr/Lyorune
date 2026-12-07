@@ -52,13 +52,15 @@ local dispelCurve, veilCurve, edgeCurve
 Z.DISPEL_VEIL = 0.18 -- opacité du voile de dissipation posé sur la vie (la vie reste visible dessous)
 
 local fadeCurve -- opacité d'une icône selon les secondes restantes : 1 jusqu'à 6 s, puis s'efface jusqu'à 0,3
+Z.FADE_LOW = 0.3 -- (aussi pour les bandes des options, Preview.lua : le même effacement)
+Z.FADE_FROM = 6
 
 local function BuildCurve()
 	if C_CurveUtil.CreateCurve then
 		fadeCurve = C_CurveUtil.CreateCurve()
 		fadeCurve:SetType(Enum.LuaCurveType.Linear)
-		fadeCurve:AddPoint(0, 0.3)
-		fadeCurve:AddPoint(6, 1)
+		fadeCurve:AddPoint(0, Z.FADE_LOW)
+		fadeCurve:AddPoint(Z.FADE_FROM, 1)
 	end
 	-- Le jeu pose la couleur ET l'opacité de la courbe sur la texture (son opacité propre est remplacée) :
 	-- le voile a donc sa propre courbe, aux mêmes couleurs mais presque transparente

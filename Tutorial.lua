@@ -207,7 +207,7 @@ local steps = {
 			.. "|cffff2626Bordure rouge|r : le joueur est attaqué. Case estompée : il est hors de portée (des empreintes : très loin ; un œil : hors de vue). Vie et nom pâles : il est en bonne santé (à allumer, chapitre Vie et portée). |cffffcc4dTrait doré|r à gauche : un de vos joueurs (chapitre Buffs et répartition, partie Mes joueurs).\n\n"
 			.. "Vos soins sur la durée et ses affaiblissements se rangent selon la forme des cases ; "
 			.. "« Placer les éléments de la case... » (chapitre Apparence) les déplace, règle leur taille, et les affiche ou les masque d'une case à cocher (un élément masqué laisse sa place aux autres) ; chaque personnage garde ses placements, et peut copier ceux d'un autre. "
-			.. "Les petits carrés de couleur dans les coins : les sorts que vous y avez placés (chapitre Mes soins). "
+			.. "Les petits carrés de couleur dans les coins : les sorts que vous y avez placés (chapitre Mes soins, un menu à chaque coin de la case ; en tête, une image de vos soins suit chaque réglage). "
 			.. "Une icône grise au bout de vos soins : un sort que vous ne pouvez pas encore relancer sur lui (Âme affaiblie, Longanimité), avec ses secondes. "
 			.. "Âme affaiblie et Longanimité se voient aussi en « Utiles » et « Ceux que je dissipe », quelle que soit votre classe (liste « Toujours montrés », chapitre Affaiblissements). "
 			.. "Bordée de gris, après les vôtres : le soin sur la durée d'un autre soigneur (à allumer, chapitre Mes soins). "

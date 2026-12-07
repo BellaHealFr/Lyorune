@@ -30,10 +30,17 @@ local PET_CLASSES = { HUNTER = true, WARLOCK = true }
 
 -- Le faux joueur index tient-il le rôle de tank (le premier de chaque groupe de cinq) ?
 -- Icône claire de la rangée des soins, sans cercle ni nombre (la place a pu porter l'Âme affaiblie, assombrie)
+-- Cercle d'une bande des options : figé à sa part (Cooldown:Pause du jeu), repris avant d'être reposé (Resume),
+-- comme DBM-Nameplate et ArcAuras le font ; hors bande (pose nil), rien
+local function Freeze(pose, cooldown) if pose and cooldown.Pause then cooldown:Pause() end end
+local function Thaw(cooldown) if cooldown.Resume then cooldown:Resume() end end
+
 local function PlainIcon(icon, texture)
 	icon.texture:SetTexture(texture)
 	icon.texture:SetDesaturated(false)
 	icon.texture:SetVertexColor(1, 1, 1)
+	icon:SetAlpha(1) -- (une place qui a pâli dans une bande redevient nette)
+	Thaw(icon.cooldown)
 	icon.cooldown:Clear()
 	icon.count:SetText("")
 	icon:Show()
@@ -104,6 +111,8 @@ local CORNER_TIME = 30 -- durée d'un coin quand mon sort n'en dit rien (Z.hotSp
 -- Âme affaiblie (prêtre) après mon bouclier, Longanimité (paladin) : leur durée dans le jeu
 local LOCKOUT_TIME = { PRIEST = 15, PALADIN = 60 }
 local OTHER_HOT_TIME = 15 -- soin sur la durée d'un autre soigneur (Rénovation, Récupération)
+local SAMPLE_HOTS = { 139, 774 } -- soins d'exemple d'une classe sans sort suivi (Rénovation, Récupération)
+local OTHER_SAMPLE = { 1, 5, 6 } -- soins des autres d'une bande des options : Rénovation, Remous, Prière de guérison (Z.otherHots)
 -- Résurrection et invocation : le jeu laisse 60 secondes pour accepter une résurrection et 120 pour une invocation ;
 -- le faux joueur accepte au bout de quelques secondes. La coche verte du relevé reste 3 secondes, comme en vrai.
 local RES_WAIT, SUMMON_WAIT, ARRIVED = 60, 120, 3
@@ -710,6 +719,7 @@ local function Fill(cell, index, sample, pose)
 
 	-- Soins sur la durée d'exemple, avec les icônes de mes vrais sorts
 	Z.HideAuras(cell)
+	-- (bande des options : chaque cercle figé à sa part, Freeze, plus haut)
 	if db.dispelIcon and toDispel then
 		Z.ShowDispelType(cell, DISPEL_KINDS[kind])
 		if cell.dispelTypeIcon then Tip(cell.dispelTypeIcon, L["Type à dissiper"], true) end
@@ -719,7 +729,7 @@ local function Fill(cell, index, sample, pose)
 	if db.showHots and mine then
 		-- case témoin : autant que le réglage, chaque sort une seule fois, comme sur une vraie case (C65) : sans
 		-- ceux qui quittent la rangée (coin, buff unique, gros défensif), montrés à leur propre place
-		local spells = Z.trackedSpells[Z.class] or { 139, 774 }
+		local spells = Z.trackedSpells[Z.class] or SAMPLE_HOTS
 		local away = Z.RowAway()
 		local row = Z.trackedSpells[Z.class] and Z.RowSpells() or spells
 		local function ShowHot(id, hot)
@@ -738,6 +748,12 @@ local function Fill(cell, index, sample, pose)
 					icon.cooldown:SetCooldown(hot.start, hot.duration)
 					icon.cooldown:SetDrawSwipe(db.hotSwipe)
 					Z.SetCountdown(icon, db.hotCountdown) -- (police à la taille de l'icône, comme en vrai)
+					Freeze(pose, icon.cooldown)
+				end
+				if pose and hot then -- bande : l'icône presque finie pâlit comme une vraie (Auras.lua), ses charges en petit
+					local left = hot.start + hot.duration - now
+					icon:SetAlpha(db.hotFade and math.min(1, Z.FADE_LOW + (1 - Z.FADE_LOW) * left / Z.FADE_FROM) or 1)
+					icon.count:SetText(db.hotCharges and hot.charges or "")
 				end
 			end
 		end
@@ -753,10 +769,11 @@ local function Fill(cell, index, sample, pose)
 		end
 	end
 	-- Âme affaiblie (prêtre) : assombrie au bout de mes soins, sur la case témoin et un joueur sur quatre
+	local lasts = LOCKOUT_TIME[Z.class] or 15
 	local lockout = state and state.lockout
+	if pose and pose.lockoutRest then lockout = now - (1 - pose.lockoutRest) * lasts end -- (bande : à sa part)
 	local tail = shown -- dernière place prise dans la rangée
 	if Z.ShowsLockouts() and not dead and (sample or lockout or (not state and index % 4 == 1)) then
-		local lasts = LOCKOUT_TIME[Z.class] or 15
 		local id = next(Z.lockoutIds)
 		local texture = C_Spell.GetSpellTexture(id)
 		if db.hotStyle == "BARS" then
@@ -772,10 +789,11 @@ local function Fill(cell, index, sample, pose)
 			Tip(icon, id, true)
 			PlainIcon(icon, texture)
 			Z.DarkenIcon(icon)
-			if lockout then
+			if lockout then -- (ses secondes : réglage « lockoutCountdown », comme sur les vraies cases, Auras.lua)
 				icon.cooldown:SetCooldown(lockout, lasts)
 				icon.cooldown:SetDrawSwipe(db.hotSwipe)
-				Z.SetCountdown(icon, db.hotCountdown)
+				Z.SetCountdown(icon, db.lockoutCountdown)
+				Freeze(pose, icon.cooldown)
 			end
 		end
 	end
@@ -783,10 +801,11 @@ local function Fill(cell, index, sample, pose)
 	-- places) et un joueur sur cinq (une place) ; mode test vivant : posés par un autre soigneur, ils s'écoulent
 	local otherCount = Z.OtherHotCount()
 	local otherHot = state and state.otherHot
+	if pose and pose.otherRest then otherHot = now - (1 - pose.otherRest) * OTHER_HOT_TIME end -- (bande : toutes leurs places)
 	if otherCount > 0 and not dead and (sample or otherHot or (not state and index % 5 == 2)) then
-		for n = 1, sample and otherCount or 1 do
+		for n = 1, (sample or pose) and otherCount or 1 do
 			tail = tail + 1
-			local id = Z.otherHots[(n + index) % 2 + 1]
+			local id = pose and Z.otherHots[OTHER_SAMPLE[n] or 1] or Z.otherHots[(n + index) % 2 + 1]
 			if db.hotStyle == "BARS" then
 				local bar = Z.HotBar(cell, tail)
 				bar:SetStatusBarColor(Z.OTHER_HOT_BAR[1], Z.OTHER_HOT_BAR[2], Z.OTHER_HOT_BAR[3])
@@ -801,6 +820,7 @@ local function Fill(cell, index, sample, pose)
 					icon.cooldown:SetCooldown(otherHot, OTHER_HOT_TIME)
 					icon.cooldown:SetDrawSwipe(db.hotSwipe)
 					Z.SetCountdown(icon, db.hotCountdown)
+					Freeze(pose, icon.cooldown)
 				end
 			end
 		end
@@ -823,7 +843,8 @@ local function Fill(cell, index, sample, pose)
 		if name ~= "" and (corner or (not state and mine)) then
 			local square = Z.CornerSquare(cell, point)
 			Tip(square, name)
-			if corner then square.cooldown:SetCooldown(corner.start, corner.duration) else square.cooldown:Clear() end
+			Thaw(square.cooldown)
+			if corner then square.cooldown:SetCooldown(corner.start, corner.duration) Freeze(pose, square.cooldown) else square.cooldown:Clear() end
 			square:Show()
 		end
 	end
@@ -944,6 +965,38 @@ function Z.FakePose(fields)
 	local pose = { health = 100, mine = 0, others = 0, shield = 0, healAbsorb = 0, hots = {}, corners = {}, buffs = {} }
 	for key, value in pairs(fields) do pose[key] = value end
 	return pose
+end
+
+-- Soin posé dans une bande (pose.hots, pose.corners) : à sa part restante rest (de 0 à 1), à la durée de mon sort
+-- (Z.HotPlan) ; charges : son nombre de charges, écrit en petit si « Nombre de charges » est coché ; most : au plus
+-- tant de secondes restantes (le dernier soin pâlit alors vraiment, quelle que soit la durée du sort). Une bande de mes
+-- soins (Options.lua, 10f) pose aussi pose.lockoutRest (le sort que je ne peux pas relancer) et pose.otherRest (les
+-- soins des autres, toutes leurs places).
+function Z.PoseHot(id, rest, charges, most)
+	local plan = id and Z.HotPlan and Z.HotPlan(id)
+	local duration = plan and plan.duration or HOT_TIME
+	if most then rest = math.min(rest, most / duration) end
+	return { id = id, start = GetTime() - (1 - rest) * duration, duration = duration, charges = charges }
+end
+
+-- Mes soins d'une bande : les « count » premiers de la rangée (sans ceux d'un coin, d'un buff unique ou d'un gros
+-- défensif : Z.RowAway, comme le mode test), le i-e à sa part rests[i], le dernier à « last » secondes de sa fin
+-- s'il y en a plusieurs. Rangés comme le mode test (à la place du sort dans mes sorts suivis). Renvoie pose.hots, le nombre
+-- montré et la longueur de la rangée.
+function Z.PoseHots(count, rests, last, charges)
+	local spells, away, hots = Z.trackedSpells[Z.class] or SAMPLE_HOTS, Z.RowAway(), {}
+	local kept = {}
+	for n, id in ipairs(spells) do
+		local name = Z.SpellName(id)
+		if not (name and away[name]) then kept[#kept + 1] = n end
+	end
+	local shown = math.min(count, #kept)
+	for i = 1, shown do
+		local n = kept[i]
+		local ending = i == shown and shown > 1 and last
+		hots[n] = Z.PoseHot(spells[n], ending and 1 or rests[i] or 0.5, charges and charges[i], ending or nil)
+	end
+	return hots, shown, #kept
 end
 
 -- Ordre des faux joueurs, comme le jeu le ferait : trié dans chaque groupe de cinq, ou dans toute la grille.

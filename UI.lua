@@ -2120,8 +2120,8 @@ end
 --     paint = function(frame) end, caption = ... } ; build une seule fois par place et par sorte, paint à chaque
 --     redessin, qui donne aussi sa taille au dessin. br = true : la figure ouvre une nouvelle rangée (centrée).
 --     captionW : largeur de sa légende (CAPTION_W sinon ; maquette : 250 pour une figure large, 10e2b).
---   keys : les réglages que la bande montre. band.Changed() la redessine seulement si l'un d'eux (ou la taille des
---   cases) a changé, en l'animant ; band:Update() la redessine toujours, sans animation (RefreshPage :
+--   keys : les réglages que la bande montre (une fonction : un texte qui dit un réglage en table, les coins par
+--   classe). band.Changed() la redessine seulement si l'un d'eux (ou la taille des cases) a changé, en l'animant ; band:Update() la redessine toujours, sans animation (RefreshPage :
 --   ouverture du chapitre, profil chargé).
 -- Animations (après un réglage changé, page à l'écran) : les barres glissent vers leur nouvelle part, comme les
 -- vraies cases avec « Barres animées » (c'est le jeu qui anime la barre, jamais sous « Animations réduites ») ; une
@@ -2187,7 +2187,7 @@ function UI.Band(parent, width, draw, keys)
 	local function Signature()
 		local db, width, height = Z.db, Z.CellSize()
 		local parts = { width, height }
-		for _, key in ipairs(keys or {}) do parts[#parts + 1] = tostring(db[key]) end
+		for _, key in ipairs(keys or {}) do parts[#parts + 1] = type(key) == "function" and key() or tostring(db[key]) end
 		return table.concat(parts, "|")
 	end
 
@@ -2295,10 +2295,13 @@ function UI.Band(parent, width, draw, keys)
 		band.scale = k
 		band.holder:SetScale(k)
 		band.holder:SetSize(total, tallest)
-		band.holder:ClearAllPoints()
-		band.holder:SetPoint("TOP", band, "TOP", 0, -B.PAD_TOP / k) -- (décalage compté à l'échelle du dessin)
 		band.veil:SetFrameLevel(band:GetFrameLevel() + 50) -- au-dessus des cases et de leurs icônes
-		local height, was = math.floor(B.PAD_TOP + tallest * k + B.PAD_BOTTOM + 0.5), band:GetHeight()
+		-- (band.minHeight : place gardée pour ce qui est posé autour du dessin, les menus des coins ; le dessin y
+		-- est centré en hauteur)
+		local natural = math.floor(B.PAD_TOP + tallest * k + B.PAD_BOTTOM + 0.5)
+		local height, was = math.max(band.minHeight or 0, natural), band:GetHeight()
+		band.holder:ClearAllPoints()
+		band.holder:SetPoint("TOP", band, "TOP", 0, -(B.PAD_TOP + math.floor((height - natural) / 2)) / k) -- (décalage compté à l'échelle du dessin)
 		band:SetHeight(height)
 		if height ~= was and band.Relayout then band.Relayout() end -- la page se range de nouveau
 	end

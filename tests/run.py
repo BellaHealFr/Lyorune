@@ -5391,9 +5391,11 @@ step("refonte 1.26.0, lot 6c septies b : corrections d'Options.lua (relecture)",
 
   -- O2 et O6 : la couleur d'un coin revient après un changement de thème ; un coin choisi allume l'éclat
   page = w.Select("Mes soins")
-  local corner = Find(page, function(x) return x.label and x.button and x.label:GetText() == "En haut à gauche" end)
+  local grid = Find(page, function(x) return x.menus end) -- (10f1 : les menus des coins autour de la case)
+  local corner = grid.menus[1]
+  assert(corner.label:GetText() == "En haut à gauche", "premier menu : en haut a gauche")
   local color = Z.CORNER_COLORS.TOPLEFT
-  w.Reveal(corner) -- onglet « Coins de la case »
+  w.Reveal(grid) -- onglet « Coins et incantation »
   Z.db.windowTheme = Z.db.windowTheme == "CLASSIC" and "MODERN" or "CLASSIC" Z:Refresh()
   assert(corner.label._color[1] == color[1] and corner.label._color[3] == color[3], "couleur du coin perdue")
   -- O14 : le numéro de version du titre suit le thème
@@ -18635,6 +18637,88 @@ step("refonte des options, sous-lot Verif. b : dessin de Vos raccourcis (bulle, 
   Z.KnownSpells, Z.GoToBinding, Z.NewSpells = saved[1], saved[4], saved[5]
   Z:SetClick("1", saved[2]) Z:SetClick("2", saved[3])
   Z.SetOptions(db)
+  assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10f1 : Mes soins, bande des soins sur la duree (figee, legendes, classe) et menus des coins autour de la case", function()
+  local UI, L = Z.UI, Z.L
+  local keys = { "showHots", "hotStyle", "hotCount", "hotFade", "hotCharges", "showLockouts", "otherHots", "otherHotCount",
+    "showDefensives", "reduceMotion" }
+  local saved, oldClass, oldCorners = {}, Z.class, Z.db.cornerSpells
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  local ok, err = pcall(function()
+    Z.class = "PRIEST" Z:BuildData()
+    Z.db.cornerSpells = {}
+    -- (le sort bloque et les soins des autres prennent leurs places sur les miens : 6 - 1 - 2 = 3 des miens)
+    Z.SetOptions({ showHots = true, hotStyle = "ICONS", hotCount = 6, hotFade = true, hotCharges = true, showLockouts = true,
+      otherHots = true, otherHotCount = 2, showDefensives = false, reduceMotion = false })
+    Z:ToggleOptions("Mes soins")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Mes soins")
+    assert(page.bands and #page.bands == 2, "deux bandes : " .. tostring(page.bands and #page.bands))
+    local hots, grid = page.bands[1], page.bands[2]
+    assert(#hots.figs == 3 and grid.menus and #grid.menus == 4, "trois figures, quatre menus")
+    local function Shown(list)
+      local n = 0
+      for _, x in ipairs(list or {}) do if x:IsShown() then n = n + 1 end end
+      return n
+    end
+    -- 1. mes soins : autant que la rangee en montre, le dernier palit, le 2e porte ses charges, cercles figes
+    local cell, row = hots.figs[1].cell, #Z.RowSpells()
+    local want = math.min(Z.HotCount(), row)
+    assert(want > 1 and Shown(cell.hots) == want, "mes soins montres : " .. Shown(cell.hots) .. " sur " .. want)
+    -- (posé à 2 secondes de sa fin, quelle que soit la durée du sort : il pâlit vraiment, relecture)
+    assert(cell.hots[want]:GetAlpha() < 0.7 and cell.hots[1]:GetAlpha() == 1, "le dernier palit : " .. cell.hots[want]:GetAlpha())
+    assert(tostring(cell.hots[2].count:GetText()) == "3", "charges du 2e")
+    assert(hots.figs[1].said == L["%d de vos soins"]:format(want) .. (row > want and L[" sur %d"]:format(row) or "") .. L[", le dernier pâlit"],
+      "legende de mes soins : " .. tostring(hots.figs[1].said))
+    cell.hots[1].cooldown.Pause = function(self) self.paused = true end
+    hots:Update()
+    assert(cell.hots[1].cooldown.paused, "cercle fige (Cooldown:Pause)")
+    Z.SetOptions({ hotFade = false })
+    assert(cell.hots[want]:GetAlpha() == 1 and not hots.figs[1].said:find(L[", le dernier pâlit"], 1, true), "sans palir")
+    Z.SetOptions({ hotCharges = false })
+    assert(cell.hots[2].count:GetText() == "", "charges cachees")
+    -- 2. sort bloque du pretre (Ame affaiblie), assombri au bout ; une classe sans sort bloque le dit
+    local lock = hots.figs[2]
+    assert(lock.said == L["%s : assombri au bout de vos soins"]:format(Z.SpellName(next(Z.lockoutIds))), "legende du sort bloque")
+    assert(Shown(lock.cell.hots) == 2 and lock.cell.hots[2].texture._desaturated ~= false, "sort bloque au bout")
+    -- 3. les soins des autres : toutes leurs places, bordes de gris
+    local other = hots.figs[3]
+    assert(Shown(other.cell.hots) == 1 + Z.OtherHotCount(), "soins des autres : " .. Shown(other.cell.hots))
+    assert(other.said == L["Puis ceux des autres soigneurs, bordés de gris"], "legende des autres")
+    Z.SetOptions({ otherHots = false })
+    assert(other.said == L["Les soins des autres cachés"] and Shown(other.cell.hots) == 1, "autres caches")
+    -- barres fines : la bande suit
+    Z.SetOptions({ hotStyle = "BARS" })
+    -- (soins des autres coupes : leurs places reviennent aux miens)
+    local bars = math.min(Z.HotCount(), row)
+    assert(bars > want and Shown(cell.hotBars) == bars and Shown(cell.hots) == 0, "barres fines dans la bande : " .. Shown(cell.hotBars) .. ", " .. Shown(cell.hots))
+    Z.SetOptions({ hotStyle = "ICONS" })
+    -- 4. un coin choisi dans son menu : le sort quitte la rangee, son carre parait, les deux bandes suivent
+    local menu = grid.menus[1]
+    assert(menu.label:GetText() == L["En haut à gauche"] and menu.label._color[1] == Z.CORNER_COLORS.TOPLEFT[1], "nom du coin a sa couleur")
+    assert(menu.help and menu.help:find(L["En combat, le jeu cache le nom des auras"], 1, true), "aide du menu : les deux notes d'avant")
+    menu.button:Run("OnClick", "LeftButton")
+    local name = Z.MyCorners().TOPLEFT
+    assert(name and name ~= "", "coin choisi")
+    assert(menu.button.label:GetText() == name, "le menu montre le sort")
+    local gridCell = grid.figs[1].cell
+    assert(gridCell.corners and gridCell.corners.TOPLEFT and gridCell.corners.TOPLEFT:IsShown(), "carre du coin sur la case")
+    if Z.trackedNames[name] then
+      assert(#Z.RowSpells() == row - 1, "le sort du coin quitte la rangee")
+      assert(hots.figs[1].said:find(L[", un autre dans son coin"], 1, true), "legende : un autre dans son coin")
+    end
+    assert(grid:GetHeight() >= Z.UI.BAND.PAD_TOP + 70, "place des menus")
+    -- classe sans sort bloque : la legende le dit
+    Z.class = "DRUID" Z:BuildData() Z.db.cornerSpells = {}
+    hots:Update()
+    assert(hots.figs[2].said == L["Votre classe n'a pas de sort bloqué"], "druide sans sort bloque")
+    w:Hide()
+  end)
+  Z.class = oldClass Z:BuildData()
+  Z.db.cornerSpells = oldCorners
+  Z.SetOptions(saved)
   assert(ok, err)
 end)
 
