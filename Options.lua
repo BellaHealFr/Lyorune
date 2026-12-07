@@ -3581,6 +3581,18 @@ function HOME.Binds(page, width, list)
 		return w, h
 	end
 
+	-- Le bloc gris des touches des barres du jeu (titre, lignes) ; renvoie sa largeur et sa hauteur
+	local function FillBars(bars, hoverCast)
+		for _, binding in ipairs(bars) do -- (une macro « Lyo: » vise la case survolée, même sans le réglage)
+			binding.note = not hoverCast and binding.hover and L["sur la case survolée"] or nil
+		end
+		box.barsTitle:SetText(L["Touches de vos barres"] .. " : " .. L[hoverCast and "sur la case survolée" or "sur votre cible"])
+		local gridW, gridH = Grid(box.barGrid, box.barRows, bars)
+		local barsW, barsH = math.max(gridW, math.ceil(box.barsTitle:GetStringWidth())), HOME.BARS_HEAD + gridH
+		box.bars:SetSize(barsW, barsH)
+		return barsW, barsH
+	end
+
 	function box:Update()
 		-- (dans la liste, Clique ou le jeu : le dessin reste tracé, pâli avec la liste, sous sa phrase ; maquette)
 		local external = Z.db.externalClicks and not list
@@ -3589,12 +3601,29 @@ function HOME.Binds(page, width, list)
 		local split = HOME.SplitBinds(bindings)
 		local hasMouse = #split.left + #split.right > 0
 		local hasKeys = #split.keys > 0
+		-- les touches des barres du jeu lancent vos sorts même sans raccourci Lyorune, ou avec Clique : toujours montrées
+		local bars, hoverCast = HOME.BarKeys()
+		box.bars:SetShown(#bars > 0)
 		box.note:SetShown(external or not (hasMouse or hasKeys))
-		box.holder:SetShown(hasMouse or hasKeys)
+		box.holder:SetShown(hasMouse or hasKeys or #bars > 0)
 		local panelH
 		if external or not (hasMouse or hasKeys) then
 			box.note:SetText(L[external and HOME.BINDS_EXTERNAL or HOME.BINDS_EMPTY])
-			panelH = B.PAD_TOP + math.ceil(box.note:GetStringHeight()) + B.PAD_BOTTOM
+			local noteH = math.ceil(box.note:GetStringHeight())
+			panelH = B.PAD_TOP + noteH + B.PAD_BOTTOM
+			if #bars > 0 then -- sous la phrase, seulement les touches des barres
+				box.mouse:Hide() box.leftCol:Hide() box.rightCol:Hide() box.keyboard:Hide()
+				local barsW, barsH = FillBars(bars, hoverCast)
+				box.bars:ClearAllPoints()
+				box.bars:SetPoint("TOPLEFT")
+				local k = math.min(1, (width - 2 * B.PAD_X) / math.max(1, barsW))
+				box.scale = k
+				box.holder:SetScale(k)
+				box.holder:SetSize(barsW, barsH)
+				box.holder:ClearAllPoints()
+				box.holder:SetPoint("TOP", box.frame, "TOP", 0, -(B.PAD_TOP + noteH + HOME.BARS_GAP) / k)
+				panelH = math.floor(panelH + HOME.BARS_GAP + barsH * k + 0.5)
+			end
 		else
 			-- la souris et ses deux colonnes d'étiquettes
 			local mouseW, mouseH = 0, 0
@@ -3629,22 +3658,14 @@ function HOME.Binds(page, width, list)
 				keyX, keyY = (totalW - keyW) / 2, mouseH + B.GAP
 			end
 			-- les touches des barres du jeu, en gris dessous (sur votre cible, ou sur la case survolée)
-			local bars, hoverCast = HOME.BarKeys()
-			box.bars:SetShown(#bars > 0)
 			if #bars > 0 then
-				for _, binding in ipairs(bars) do -- (une macro « Lyo: » vise la case survolée, même sans le réglage)
-					binding.note = not hoverCast and binding.hover and L["sur la case survolée"] or nil
-				end
-				box.barsTitle:SetText(L["Touches de vos barres"] .. " : " .. L[hoverCast and "sur la case survolée" or "sur votre cible"])
-				local gridW, gridH = Grid(box.barGrid, box.barRows, bars)
-				local barsW = math.max(gridW, math.ceil(box.barsTitle:GetStringWidth()))
+				local barsW, barsH = FillBars(bars, hoverCast)
 				local shift = math.max(0, (barsW - totalW) / 2) -- le dessin centré au-dessus d'une liste plus large
 				mouseX, keyX = mouseX + shift, keyX + shift
 				totalW = math.max(totalW, barsW)
 				box.bars:ClearAllPoints()
 				box.bars:SetPoint("TOPLEFT", (totalW - barsW) / 2, -(totalH + HOME.BARS_GAP))
-				box.bars:SetSize(barsW, HOME.BARS_HEAD + gridH)
-				totalH = totalH + HOME.BARS_GAP + HOME.BARS_HEAD + gridH
+				totalH = totalH + HOME.BARS_GAP + barsH
 			end
 			if hasMouse then
 				box.leftCol:ClearAllPoints()
