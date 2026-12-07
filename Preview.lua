@@ -692,8 +692,11 @@ local function Fill(cell, index, sample)
 	local mine = not dead and (sample or (state and next(state.hots) ~= nil) or (not state and index % 3 ~= 0)) -- joueurs qui portent mes soins
 	local shown = 0
 	if db.showHots and mine then
-		-- case témoin : autant que le réglage, chaque sort une seule fois, comme sur une vraie case (C65)
+		-- case témoin : autant que le réglage, chaque sort une seule fois, comme sur une vraie case (C65) : sans
+		-- ceux qui quittent la rangée (coin, buff unique, gros défensif), montrés à leur propre place
 		local spells = Z.trackedSpells[Z.class] or { 139, 774 }
+		local away = Z.RowAway()
+		local row = Z.trackedSpells[Z.class] and Z.RowSpells() or spells
 		local function ShowHot(id, hot)
 			shown = shown + 1
 			if db.hotStyle == "BARS" then
@@ -716,11 +719,12 @@ local function Fill(cell, index, sample)
 		if state then -- mode test : chaque soin posé à sa place de la liste de mes sorts suivis, il s'écoule puis s'efface
 			local most = Z.HotCount()
 			for n = 1, #spells do
-				if state.hots[n] and shown < most then ShowHot(spells[n], state.hots[n]) end
+				local name = Z.SpellName(spells[n])
+				if state.hots[n] and shown < most and not (name and away[name]) then ShowHot(spells[n], state.hots[n]) end
 			end
 		else
-			local want = math.min(sample and Z.HotCount() or 2, Z.HotCount(), #spells)
-			for n = 1, want do ShowHot(spells[n]) end
+			local want = math.min(sample and Z.HotCount() or 2, Z.HotCount(), #row)
+			for n = 1, want do ShowHot(row[n]) end
 		end
 	end
 	-- Âme affaiblie (prêtre) : assombrie au bout de mes soins, sur la case témoin et un joueur sur quatre
@@ -832,13 +836,26 @@ local function Fill(cell, index, sample)
 	if db.showControls and not dead and (sample or (state and state.control) or (not state and index % 11 == 3)) then
 		Sample(Z.ControlIcon(cell), "Interface\\Icons\\Spell_Nature_Polymorph", L["Joueur sous contrôle"], true)
 	end
+	-- Mes buffs uniques en temps réel (Bouclier de terre...) : en couleur au début des repères des buffs, sur leur
+	-- porteur (le tank, Kungen) et la case témoin, comme sur une vraie case ; ils ont quitté la rangée de mes soins
+	local uniques = 0
+	if Z.UniqueLive() and not dead and (sample or index == 1) then
+		for _, check in ipairs(Z.uniqueChecks) do
+			if Z.BuffWatched(check) then
+				uniques = uniques + 1
+				local icon = Z.BuffIcon(cell, uniques)
+				Sample(icon, check.icon, check.id)
+				icon.border:SetColor(0, 0, 0, 1)
+			end
+		end
+	end
 	-- Case témoin : chaque élément allumé que l'on place dans « Placer les éléments de la case », à sa place et à
 	-- sa taille (retour d'essai du 28/11/2026 : ce qu'on y plaçait ne se voyait pas toujours ici)
 	if sample then
 		if db.bossDebuffs and not dead then Sample(Z.BigIcon(cell), "Interface\\Icons\\Spell_Shadow_ShadowWordPain", L["Affaiblissement"], true) end
 		if db.missingBuffs and not dead then -- mes buffs à reposer : gris à bord rouge, comme sur les vraies cases
 			for i, texture in ipairs(Z.SampleBuffTextures()) do
-				local icon = Z.BuffIcon(cell, i)
+				local icon = Z.BuffIcon(cell, uniques + i)
 				Sample(icon, texture) -- (cadre de Lyorune sur les vraies cases : muet, pas d'infobulle du jeu)
 				icon.texture:SetDesaturated(true)
 				icon.border:SetColor(1, 0.2, 0.2, 1)
@@ -859,9 +876,9 @@ local function Fill(cell, index, sample)
 		else Z.FakeCenter(cell, nil) end
 	end
 	if state and db.missingBuffs and not dead then -- mes buffs à reposer sur ce faux joueur, comme en vrai
-		local n = 0
+		local n = uniques
 		for _, check in ipairs(Z.buffChecks or NONE) do
-			if state.buffs[check] and n < 3 then
+			if state.buffs[check] and n < uniques + 3 then
 				n = n + 1
 				local icon = Z.BuffIcon(cell, n)
 				Sample(icon, check.icon)

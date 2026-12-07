@@ -641,7 +641,7 @@ local function Regions(key)
 	elseif key == "controls" then
 		return { cell.controlIcon }
 	elseif key == "buff" then
-		return Row(cell.buffList or {}, 2)
+		return Row(cell.buffList or {}, #(cell.buffList or {}))
 	elseif key == "private" then
 		-- les deux « ? » eux-mêmes (C16) : l'opacité posée sur leur cadre revenait à 1 en jeu peu après l'ouverture
 		local holder = cell.privateHolder
@@ -735,7 +735,7 @@ local function Draw()
 	cell.lowMana:Show()
 
 	-- Rangées entières, avec le nombre d'icônes réglé : c'est la rangée la plus longue qui reste dans la case
-	local spells = Z.trackedSpells[Z.class] or { 139, 774 }
+	local spells = Z.trackedSpells[Z.class] and Z.RowSpells() or { 139, 774 } -- (sans coin, buff unique ni défensif)
 	for _, list in ipairs({ cell.hots, cell.hotBars, cell.debuffs }) do
 		for _, region in ipairs(list) do region:Hide() end
 	end
@@ -786,8 +786,18 @@ local function Draw()
 	SampleIcon(Z.ControlIcon(cell), SAMPLE_ICONS.controls)
 	Edge(cell.controlIcon, Z.CONTROL_EDGE)
 	-- Mes buffs : seulement ceux à reposer, gris à bord rouge, comme sur les vraies cases (un buff posé ne se montre pas)
+	-- mes buffs uniques en temps réel d'abord, en couleur, à leur place fixe (C33) ; puis ceux à reposer
+	local uniques = 0
+	if Z.UniqueLive() then
+		for _, check in ipairs(Z.uniqueChecks) do
+			if Z.BuffWatched(check) then
+				uniques = uniques + 1
+				SampleIcon(Z.BuffIcon(cell, uniques), check.icon)
+			end
+		end
+	end
 	for index, texture in ipairs(Z.SampleBuffTextures()) do
-		local again = Z.BuffIcon(cell, index)
+		local again = Z.BuffIcon(cell, uniques + index)
 		SampleIcon(again, texture)
 		again.texture:SetDesaturated(true)
 		again.border:SetColor(1, 0.2, 0.2, 1)
