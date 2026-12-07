@@ -633,6 +633,7 @@ local function GetGlow(b)
 	b.glow = glow
 	return glow
 end
+Z.ImportantGlow = GetGlow -- (le même contour sur une fausse case de bande, Preview.lua)
 
 ----------------------------------------------------------------------------------------------------
 -- Auras privées : le jeu cache certains affaiblissements de boss aux addons, mais accepte de les dessiner

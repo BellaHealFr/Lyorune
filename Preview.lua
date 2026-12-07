@@ -916,6 +916,37 @@ local function Fill(cell, index, sample, pose)
 	if db.showControls and not dead and (sample or (state and state.control) or (not state and index % 11 == 3)) then
 		Sample(Z.ControlIcon(cell), "Interface\\Icons\\Spell_Nature_Polymorph", L["Joueur sous contrôle"], true)
 	end
+	-- Bande des affaiblissements importants (Options.lua, 10g2) : la grande icône (bigAura) et le contrôle subi
+	-- (controlAura), { name, texture, left, duration }, figés à leur part, aux places des vraies cases (Auras.lua) ;
+	-- le contour doré qui pulse (glow) ; les auras privées (private), deux à la place et à la taille réglées
+	if pose and not dead then
+		local function Posed(icon, aura)
+			Tip(icon, aura.name, true)
+			PlainIcon(icon, aura.texture)
+			icon.cooldown:SetCooldown(now - (aura.duration - aura.left), aura.duration)
+			icon.cooldown:SetDrawSwipe(true)
+			Z.SetCountdown(icon, db.debuffCountdown)
+			Freeze(pose, icon.cooldown)
+		end
+		if pose.bigAura and db.bossDebuffs then Posed(Z.BigIcon(cell), pose.bigAura) end
+		if pose.controlAura and db.showControls then Posed(Z.ControlIcon(cell), pose.controlAura) end
+		if pose.glow and db.importantGlow then Z.ImportantGlow(cell):Show() end
+	end
+	if pose and pose.private and db.privateAuras and not dead then -- (cadre gardé par l'éditeur de placement : sans pose, rien)
+		local holder, size = Z.PrivateHolder(cell)
+		holder.posed = holder.posed or {}
+		for i, texture in ipairs(pose.private) do
+			local icon = holder.posed[i] or holder:CreateTexture(nil, "ARTWORK")
+			holder.posed[i] = icon
+			icon:SetTexture(texture)
+			icon:SetSize(size, size)
+			icon:ClearAllPoints()
+			icon:SetPoint("LEFT", holder, "LEFT", (i - 1) * (size + 2), 0) -- (comme les ancres du jeu, Auras.lua)
+		end
+		holder:Show()
+	elseif pose and cell.privateHolder then -- (bande seulement : la case du placement garde ses « ? »)
+		cell.privateHolder:Hide()
+	end
 	-- Mes buffs uniques en temps réel (Bouclier de terre...) : en couleur au début des repères des buffs, sur leur
 	-- porteur (le tank, Kungen) et la case témoin, comme sur une vraie case ; ils ont quitté la rangée de mes soins
 	local uniques = 0
@@ -994,7 +1025,8 @@ end
 -- health, mine (mon soin en route), others (celui d'un autre soigneur), shield, healAbsorb, hotLeft (mes soins sur
 -- la durée sur la barre), pending ; veil (voile de l'incantation, de 0 à 1), range (1 : hors de portée, 2 : très
 -- loin), los (œil hors de vue), dispelKind (un type que je dissipe : cadre et image du type), debuffs (la rangée des
--- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi) ; glide (posé par UI.Band : les barres glissent). Aucune valeur lue sur un vrai
+-- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi), bigAura et controlAura (grande icône et contrôle subi), glow (contour doré),
+-- private (images des auras privées) ; glide (posé par UI.Band : les barres glissent). Aucune valeur lue sur un vrai
 -- joueur.
 function Z.FakePose(fields)
 	local pose = { health = 100, mine = 0, others = 0, shield = 0, healAbsorb = 0, hots = {}, corners = {}, buffs = {} }

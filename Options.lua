@@ -5206,6 +5206,49 @@ ILL.Debuffs = ILL.Make(function()
 end, { "showDebuffs", "debuffMode", "dispelCount", "debuffCount", "debuffCountdown", "auraTooltips", "showDispel",
 	"showHots", "showLockouts", ILL.DebuffLists })
 
+-- Importants (maquette : illImportant ; 10g2) : un affaiblissement de boss sur une case, le contrôle subi sur l'autre,
+-- dessinés par les règles des vraies cases (Preview.lua, pose bigAura, glow, controlAura). La grande icône se pose au
+-- bord gauche de la case, comme en vrai (Themes.lua, homes.big) : la maquette la mettait au centre. Comme sur une
+-- vraie case (Z.DebuffOrder ne les retire pas), l'affaiblissement et le contrôle sont aussi dans la rangée en « Tous »
+-- et « Utiles » (ils durent moins de 5 min), jamais en « Ceux que je dissipe » (ils ne se dissipent pas). Étourdi : Aiguillon perfide, image
+-- vérifiée dans un addon installé (Details, plugins_statusbar.lua).
+ILL.BOSS = { name = "Affaiblissement de boss", texture = "Spell_Shadow_ShadowWordPain", left = 21, duration = 30 }
+ILL.STUN = { name = "Étourdi", texture = "Ability_Rogue_KidneyShot", left = 3, duration = 6 }
+function ILL.Posed(entry) -- une fausse aura de la bande : nom traduit, image du jeu
+	return { name = L[entry.name], texture = ILL.ICONS .. entry.texture, left = entry.left, duration = entry.duration }
+end
+ILL.Important = ILL.Make(function()
+	local db = Z.db
+	local boss, stun = ILL.Posed(ILL.BOSS), ILL.Posed(ILL.STUN)
+	local inRow = db.showDebuffs and db.debuffMode ~= "DISPEL"
+	local bossCaption = L[db.bossDebuffs and "Affaiblissement de boss en grand" or inRow and "Rangée normale seulement"
+		or "Affaiblissement de boss non montré"]
+	if db.importantGlow then bossCaption = bossCaption .. L[", contour doré qui pulse"] end
+	return {
+		{ index = ILL.PLACES[1], w = 130, h = 50, go = "bossDebuffs", caption = bossCaption,
+			pose = Z.FakePose({ class = "PALADIN", health = 47, bigAura = boss, glow = true,
+				debuffs = inRow and { boss } or nil }) },
+		{ index = ILL.PLACES[2], w = 130, h = 50, go = "showControls",
+			caption = L[db.showControls and "Étourdi : l'icône du contrôle au centre, liseré rouge" or "Contrôle non montré"],
+			pose = Z.FakePose({ class = "WARRIOR", health = 81, controlAura = stun, debuffs = inRow and { stun } or nil }) },
+	}, 12
+end, { "bossDebuffs", "importantGlow", "showControls", "showDebuffs", "debuffMode", "debuffCountdown", "corners" })
+
+-- Auras privées des boss (maquette : illPrivate) : deux auras à la place et à la taille réglées, au cadre où le jeu
+-- dessine les vraies (Z.PrivateHolder, Auras.lua). Images déjà employées par le mode test (Preview.lua).
+ILL.PRIVATE = { ILL.ICONS .. "Spell_Shadow_AbominationExplosion", ILL.ICONS .. "Spell_Nature_Slow" }
+ILL.Private = ILL.Make(function()
+	local db, place = Z.db, ""
+	for _, choice in ipairs(Z.choices.privateAuraPoint) do
+		if choice[1] == db.privateAuraPoint then place = L[choice[2]]:gsub("^À", "à"):gsub("^%u", string.lower) end
+	end
+	return {
+		{ index = ILL.PLACES[3], w = 150, h = 54, go = "privateAuraPoint",
+			caption = L["Deux au plus, dessinées par le jeu : %s, %d px"]:format(place, db.privateAuraSize),
+			pose = Z.FakePose({ class = "WARLOCK", health = 66, private = ILL.PRIVATE }) },
+	}
+end, { "privateAuras", "privateAuraPoint", "privateAuraSize" })
+
 -- Petites barres des vignettes de choix (maquette : .pick .mb et MB) : fond sombre, trait noir, la vie à la couleur
 -- de sa classe puis les segments du choix, en part de la barre : { début, largeur, couleur, hauteur (bande) }.
 -- Couleurs de la maquette : mon soin, celui d'un autre soigneur (plus pâle), tous ensemble, bouclier.
@@ -5273,6 +5316,11 @@ MINI.DEBUFF.auraTooltipsWhichDEBUFFS = { { 0, 1, MINI.DARK }, MINI.Square(1, MIN
 	{ 2 / 72, 8 / 72, MINI.GREEN, 8, 2 } }
 MINI.DEBUFF.auraTooltipsWhichALL = { { 0, 1, MINI.DARK }, MINI.Square(1, MINI.GOLD, 10, 1), MINI.Square(2, MINI.BROWN),
 	{ 1 / 72, 10 / 72, MINI.GOLD, 10, 1 }, { 2 / 72, 8 / 72, MINI.GREEN, 8, 2 } }
+-- Place des auras privées (maquette : MB["privateAuraPoint:*"]) : un carré violet à sa place sur la barre
+MINI.PRIVATE = { 0.690, 0.290, 0.753, 1 } -- (#b04ac0)
+for point, at in pairs({ CENTER = { 32, 3 }, TOP = { 32, 4 }, BOTTOM = { 32, 2 }, LEFT = { 1, 3 }, RIGHT = { 62, 3 } }) do
+	MINI.DEBUFF["privateAuraPoint" .. point] = { { 0, 1, MINI.DARK }, { at[1] / 72, 8 / 72, MINI.PRIVATE, 8, at[2] } }
+end
 function MINI.DebuffPick(key)
 	return { height = MINI.H, draw = function(tile, value) MINI.Paint(tile, MINI.DEBUFF[key .. value]) end }
 end
@@ -5478,16 +5526,18 @@ local function Chapters()
 				{ "seg", "auraTooltipsWhich", "Icônes avec une infobulle", pick = MINI.DebuffPick("auraTooltipsWhich"), nil, "Affaiblissements seulement : les affaiblissements, le contrôle subi, le sort que vous ne pouvez pas relancer et l'image du type à dissiper ; vos soins sur la durée, les défensifs, la boisson, vos buffs et les coins restent muets. Toutes : chaque icône d'aura de la case a son infobulle (les repères gris des buffs à reposer restent muets).", desc = "Les affaiblissements seulement, ou toutes.", dep = { "auraTooltips", "!NO" } },
 			} },
 			{ "Importants", tab = "Importants et auras des boss", {
-				{ "check", "bossDebuffs", "Affaiblissement important en grand", "Ceux des boss, et ceux de votre liste « À mettre en avant », plus bas." },
-				{ "check", "importantGlow", "Contour lumineux si important", "La case s'entoure d'un contour doré qui pulse. Marche en combat pour les affaiblissements de boss : le jeu décide lui-même." },
+				{ "custom", ILL.Important },
+				{ "check", "bossDebuffs", "Affaiblissement important en grand", short = "Important en grand", "Ceux des boss, et ceux de votre liste « À mettre en avant », plus bas." },
+				{ "check", "importantGlow", "Contour lumineux si important", short = "Contour lumineux", "La case s'entoure d'un contour doré qui pulse. Marche en combat pour les affaiblissements de boss : le jeu décide lui-même." },
 				{ "check", "showControls", "Joueur sous contrôle", "Étourdi, apeuré, métamorphosé, endormi... : l'icône du contrôle au centre de la case, avec un liseré rouge. Le jeu le reconnaît lui-même, même en combat.", desc = "Étourdi, apeuré, métamorphosé : son icône au centre de la case." },
+				{ "check", "importantSound", "Son pour ceux de ma liste", short = "Son pour ma liste", "Un son d'alerte quand un affaiblissement de la liste « À mettre en avant » est posé. En combat, le jeu cache souvent le nom des affaiblissements de boss : le son ne peut alors pas partir." },
 				ListBox("importantNames", "À mettre en avant", "Toujours montrés en tête de la rangée, quel que soit le mode, même s'ils sont dans « À ignorer » ; en grand comme ceux des boss, avec contour lumineux et son. Un nom, un numéro, ou Maj-clic sur un sort. Un nom en gris n'est pas encore reconnu en combat : survolez-le.", nil, nil, ImportantStatus),
-				{ "check", "importantSound", "Son pour ceux de ma liste", "Un son d'alerte quand un affaiblissement de la liste « À mettre en avant » est posé. En combat, le jeu cache souvent le nom des affaiblissements de boss : le son ne peut alors pas partir.", fine = true },
 			} },
 			{ "Auras privées des boss", master = "privateAuras", {
 				{ "check", "privateAuras", "Afficher les auras privées", "Certains affaiblissements de boss sont cachés aux addons : le jeu les dessine lui-même sur la case, à la place choisie ici (deux au plus).", desc = "Le jeu les dessine lui-même sur la case." },
-				{ "step", "privateAuraSize", "Taille des auras privées", fine = true, dep = { "privateAuras", true } },
-				{ "cycle", "privateAuraPoint", "Place des auras privées", fine = true, dep = { "privateAuras", true } },
+				{ "custom", ILL.Private, dep = { "privateAuras", true } },
+				{ "seg", "privateAuraPoint", "Place des auras privées", short = "Place", pick = MINI.DebuffPick("privateAuraPoint"), dep = { "privateAuras", true } },
+				{ "step", "privateAuraSize", "Taille des auras privées", short = "Taille", dep = { "privateAuras", true } },
 			} },
 		} },
 		{ name = "Disposition", family = "Voir", rune = 5, old = { "Cadres" }, intro = "Où et comment les cases sont rangées à l'écran.", sections = {
