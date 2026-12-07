@@ -1357,6 +1357,7 @@ function RefreshClicks()
 				row.spell.label:SetText("|cff" .. UI.Hex("dim", row.spell.label) .. L["Sort"] .. "|r")
 			end
 			local icon = value ~= nil and value ~= ""
+			row.spell.spellID = icon and HOME.SpellID(value) or nil -- au survol : la bulle du sort du jeu, puis l'aide
 			row.spell.icon:SetShown(icon)
 			row.spell.edge:SetShown(icon)
 			if icon then row.spell.label:SetPoint("LEFT", row.spell.icon, "RIGHT", 6, 0) else row.spell.label:SetPoint("LEFT", 0, 0) end
@@ -1961,6 +1962,14 @@ local function ClickList(page, width)
 	banner.assign:SetPoint("RIGHT", banner.dismiss, "LEFT", -2, 0)
 	banner.assign.label:SetJustifyH("CENTER")
 	banner.assign.tip = L["Puis, sur le bouton « Ajouter », faites le clic ou la touche qui lancera ce sort."]
+	-- au survol du bandeau (pas de ses boutons) : la bulle du sort du jeu
+	banner:HookScript("OnEnter", function(self)
+		if not (self.spell and self.spell.id) then return end
+		GameTooltip:SetOwner(self, "ANCHOR_TOP")
+		GameTooltip:SetSpellByID(self.spell.id)
+		GameTooltip:Show()
+	end)
+	banner:HookScript("OnLeave", function(self) if GameTooltip:GetOwner() == self then GameTooltip:Hide() end end)
 	banner:Hide()
 	clickList.banner = banner
 	Explain(banner, L["Nouveau sort sans raccourci"], "Quand vous apprenez un sort utilisable sur un allié qui n'a ni clic ni touche : un message, et ce bandeau avec « Attribuer ».")
@@ -3213,7 +3222,7 @@ function HOME.SlotSpell(slot)
 end
 
 -- Les touches de mes barres qui lancent un de mes sorts pour un allié (Z:KnownSpells) : { kind = "key", key, value,
--- hover }. hover : le sort part sur la case survolée (réglage du jeu « Lancer sur survol », CVar enableMouseoverCast,
+-- hover, slot }. hover : le sort part sur la case survolée (réglage du jeu « Lancer sur survol », CVar enableMouseoverCast,
 -- vérifié : ElvUI, ActionBars.lua ; ou une macro « Lyo: », nommée par GetActionText).
 -- Rien n'est changé : ni ces touches, ni les raccourcis de Lyorune.
 function HOME.BarKeys()
@@ -3235,7 +3244,7 @@ function HOME.BarKeys()
 					seen[key] = true
 					local text = macro and GetActionText and GetActionText(slot)
 					local lyo = HOME.Plain(text) and type(text) == "string" and text:sub(1, 4) == "Lyo:"
-					list[#list + 1] = { kind = "key", key = key, value = name, hover = hoverCast or lyo }
+					list[#list + 1] = { kind = "key", key = key, value = name, hover = hoverCast or lyo, slot = slot }
 				end
 			end
 		end
@@ -3263,6 +3272,60 @@ function HOME.BindIcon(value)
 	return C_Spell.GetSpellTexture(Z.SpellOf(value))
 end
 
+-- Numéro du sort que lance vraiment un raccourci (Z.CastOf : un rang fixe appris, sinon le rang le plus haut), pour
+-- la bulle du sort du jeu ; nil pour une macro, Cibler, Menu du joueur (« @... »)
+function HOME.SpellID(value)
+	if type(value) ~= "string" or value == "" or value:sub(1, 1) == "@" or Z.IsMacro(value) then return nil end
+	local cast = Z.CastOf(value)
+	if type(cast) == "number" then return cast end
+	local info = C_Spell.GetSpellInfo(cast)
+	return type(info) == "table" and type(info.spellID) == "number" and info.spellID or nil
+end
+
+-- Un élément du dessin des raccourcis (étiquette, ligne du clavier, bouton de la souris) : sa bulle dit chaque
+-- raccourci qu'il montre (f.binds), un clic mène à la ligne du premier dans « Mes raccourcis ». Une touche de mes
+-- barres du jeu (binding.slot) : la bulle de la case du jeu (vérifié : ElvUI, LibActionButton-1.0.lua,
+-- GameTooltip:SetAction), sans clic (ce n'est pas un raccourci de Lyorune).
+function HOME.BindEnter(f)
+	local list = f.binds
+	if not (list and list[1]) then return end
+	if f.hover and not list[1].slot then f.hover:Show() end -- (une touche des barres n'a pas de clic : pas éclairée)
+	GameTooltip:SetOwner(f, "ANCHOR_TOP")
+	if list[1].slot then
+		GameTooltip:SetAction(list[1].slot)
+	else
+		for i, binding in ipairs(list) do
+			local line = Z:TriggerLabel(binding) .. " : " .. SpellText(binding.value)
+			if i == 1 then GameTooltip:SetText(line, 1, 1, 1) else GameTooltip:AddLine(line, 1, 1, 1) end
+		end
+		GameTooltip:AddLine(L["Un clic mène à sa ligne, dans Mes raccourcis."], 0.8, 0.8, 0.8, true)
+	end
+	GameTooltip:Show()
+end
+function HOME.BindLeave(f)
+	if f.hover then f.hover:Hide() end
+	if GameTooltip:GetOwner() == f then GameTooltip:Hide() end
+end
+function HOME.BindClick(f, button)
+	local binding = f.binds and f.binds[1]
+	-- (relâché hors de l'élément : rien, comme un vrai bouton)
+	if button ~= "LeftButton" or not binding or binding.slot or not f:IsMouseOver() then return end
+	if Z:GoToBinding(binding) then PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856) end
+end
+-- Donne la souris à un élément du dessin ; light : éclairé au survol (pas un bouton de la souris, arrondi)
+function HOME.Lead(f, light)
+	if light then
+		f.hover = UI.Tex(f, "BACKGROUND", 1, 1, 1, 0.05)
+		f.hover:SetPoint("TOPLEFT", -3, 2)
+		f.hover:SetPoint("BOTTOMRIGHT", 3, -2)
+		f.hover:Hide()
+	end
+	f:SetScript("OnEnter", HOME.BindEnter)
+	f:SetScript("OnLeave", HOME.BindLeave)
+	f:SetScript("OnMouseUp", HOME.BindClick)
+	return f
+end
+
 -- Ce que fait un raccourci : son bouton de souris (1 à 9...), s'il est fait sans modificateur, s'il est la molette
 function HOME.ReadBind(binding)
 	if binding.kind == "click" then
@@ -3287,10 +3350,15 @@ end
 -- milieu, molette) et ceux du clavier. Renvoie aussi, pour la souris, la valeur de chaque bouton utilisé sans
 -- modificateur (teinte), les boutons de côté qui servent et si la molette sert.
 function HOME.SplitBinds(bindings)
-	local split = { left = {}, right = {}, keys = {}, plain = {}, sides = {}, wheel = false }
+	local split = { left = {}, right = {}, keys = {}, plain = {}, sides = {}, wheel = false, byButton = {} }
 	local sideSeen = {}
 	for _, binding in ipairs(bindings) do
 		local button, plain, wheel = HOME.ReadBind(binding)
+		if button then -- tous les raccourcis d'un bouton (bulle du bouton dessiné), celui sans modificateur d'abord
+			local list = split.byButton[button] or {}
+			split.byButton[button] = list
+			table.insert(list, plain and 1 or #list + 1, binding)
+		end
 		if wheel or button == 3 then split.wheel = true end
 		if button and button >= 4 and not sideSeen[button] then
 			sideSeen[button] = true
@@ -3324,7 +3392,7 @@ end
 
 -- Une étiquette de la souris : le nom de la combinaison (petit, gris) au-dessus, puis l'icône et le sort
 function HOME.BindLabel(parent)
-	local f = HOME.IconSpell(CreateFrame("Frame", nil, parent))
+	local f = HOME.Lead(HOME.IconSpell(CreateFrame("Frame", nil, parent)), true)
 	f.combo = UI.Text(f, 10)
 	f.combo:SetTextColor(UI.BAND.MUTE[1], UI.BAND.MUTE[2], UI.BAND.MUTE[3])
 	f.combo:SetWordWrap(false)
@@ -3345,6 +3413,7 @@ end
 -- Remplit une étiquette ; right : alignée à droite (côté gauche de la souris). Renvoie sa largeur.
 function HOME.FillBindLabel(f, binding, right)
 	local B = HOME.BINDS
+	f.binds = { binding }
 	f.combo:SetText(Z:TriggerLabel(binding))
 	f.spell:SetText(SpellText(binding.value))
 	HOME.SetBindIcon(f.icon, binding.value)
@@ -3396,7 +3465,7 @@ end
 
 -- Une ligne du clavier : ses modificateurs, sa touche, puis l'icône et le sort
 function HOME.KeyRow(parent)
-	local row = HOME.IconSpell(CreateFrame("Frame", nil, parent))
+	local row = HOME.Lead(HOME.IconSpell(CreateFrame("Frame", nil, parent)), true)
 	row:SetHeight(HOME.BINDS.CAP_H)
 	row.caps = {}
 	return row
@@ -3405,6 +3474,7 @@ end
 -- Remplit une ligne du clavier ; renvoie sa largeur
 function HOME.FillKeyRow(row, binding)
 	local B = HOME.BINDS
+	row.binds = { binding }
 	-- « Ctrl + Maj + F » : un capuchon par mot (coupé sur « + » entouré d'espaces : la touche « + » reste entière)
 	local parts, rest = {}, Z:TriggerLabel(binding)
 	while true do
@@ -3466,6 +3536,11 @@ function HOME.Mouse(parent)
 		icon:AddMaskTexture(mask)
 		icon:SetAlpha(B.TINT)
 		m.buttons[n] = icon
+		-- le bouton prend la souris : ses raccourcis en bulle, un clic mène à sa ligne (HOME.Lead)
+		local hit = HOME.Lead(CreateFrame("Frame", nil, m.art))
+		hit:SetAllPoints(icon)
+		m.hits = m.hits or {}
+		m.hits[n] = hit
 	end
 	m.wheel = HOME.MouseLayer(m.art, "SourisMolette", "ARTWORK", B.IDLE)
 	HOME.MouseLayer(m.art, "SourisTrait", "ARTWORK", B.EDGE, 1)
@@ -3491,6 +3566,10 @@ function HOME.DrawMouse(m, split)
 	m.art:SetPoint("TOPLEFT", shift, 0)
 	HOME.TintButton(m.buttons[1], split.plain[1])
 	HOME.TintButton(m.buttons[2], split.plain[2])
+	for n, hit in ipairs(m.hits) do
+		hit.binds = split.byButton[n]
+		hit:EnableMouse(hit.binds ~= nil)
+	end
 	local wheel = split.wheel and B.WHEEL or B.IDLE
 	m.wheel:SetVertexColor(wheel[1], wheel[2], wheel[3], 1)
 	local shown = 0
@@ -3517,8 +3596,10 @@ function HOME.DrawMouse(m, split)
 				s.edge:SetTexture(B.ART .. "SourisCoteTrait")
 				s.edge:SetAllPoints()
 				s.edge:SetVertexColor(B.EDGE[1], B.EDGE[2], B.EDGE[3], 1)
+				HOME.Lead(s)
 				m.sides[shown] = s
 			end
+			s.binds = split.byButton[n]
 			s.fill:SetVertexColor(B.IDLE[1], B.IDLE[2], B.IDLE[3], 1)
 			HOME.TintButton(s.icon, split.plain[n])
 			s:SetSize(n < 6 and 6 or 9, B.SIDE_H)
@@ -4200,7 +4281,7 @@ ILL.Behave = ILL.FollowClicks(ILL.Make(function()
 		dead = L["Votre raccourci de soin ne fait rien sur un mort"]
 	end
 	return {
-		{ kind = "frise", go = "castOnDown", caption = L[db.castOnDown and "Le sort part dès l'appui" or "Le sort part quand le bouton est relâché"],
+		{ kind = "frise", go = "castOnDown", spell = heal and HOME.SpellID(heal.value), caption = L[db.castOnDown and "Le sort part dès l'appui" or "Le sort part quand le bouton est relâché"],
 			build = function(parent)
 				local a = CreateFrame("Frame", nil, parent)
 				a:SetSize(150, 44)
@@ -4235,7 +4316,8 @@ ILL.Behave = ILL.FollowClicks(ILL.Make(function()
 				a.dot:ClearAllPoints()
 				a.dot:SetPoint("CENTER", a, "TOPLEFT", db.castOnDown and 30 or 110, -6)
 			end },
-		{ index = 6, w = 110, h = 38, pose = P({ class = "PALADIN", health = 0, name = "Kesh" }), go = "autoRes", caption = dead },
+		{ index = 6, w = 110, h = 38, pose = P({ class = "PALADIN", health = 0, name = "Kesh" }), go = "autoRes", caption = dead,
+			spell = db.autoRes and raise and res[1] or nil },
 		{ index = 7, w = 110, h = 38, pose = P({ health = 76, enemy = true, name = L["Brute du Fléau"], text = L["Cible"] }), go = "enemyGuard",
 			caption = L[db.enemyGuard and "Ennemi : un raccourci sans variante « Sur un ennemi » ne lance rien" or "Ennemi : votre soin part quand même"] },
 	}
@@ -4296,7 +4378,7 @@ ILL.Ranks = ILL.FollowClicks(ILL.Make(function()
 		cell = L["Il reçoit le rang choisi"]
 	end
 	return {
-		{ kind = "rangs", go = "rankChoice", caption = L[db.rankChoice and "Clic droit sur un sort de la fenêtre de choix : ses rangs" or "Toujours le rang le plus haut"],
+		{ kind = "rangs", go = "rankChoice", spell = top and top.id, caption = L[db.rankChoice and "Clic droit sur un sort de la fenêtre de choix : ses rangs" or "Toujours le rang le plus haut"],
 			build = function(parent)
 				local a = CreateFrame("Frame", nil, parent)
 				a.bg = UI.Tex(a, "BACKGROUND", ILL.PANEL[1], ILL.PANEL[2], ILL.PANEL[3], 1)
@@ -4331,7 +4413,7 @@ ILL.Ranks = ILL.FollowClicks(ILL.Make(function()
 			end },
 		{ index = 8, w = 120, h = 38, pose = P({ class = "HUNTER", health = 55, name = "Pipou", text = L["niveau %d"]:format(level) }), go = "rankAdapt",
 			caption = cell },
-		{ kind = "ligne", br = true, go = "trinketButtons", caption = L[db.trinketButtons and "Bijou du haut utilisé juste avant le sort" or "Pas de bouton de bijou"],
+		{ kind = "ligne", br = true, go = "trinketButtons", spell = binding and HOME.SpellID(binding.value) or spell and spell.id, caption = L[db.trinketButtons and "Bijou du haut utilisé juste avant le sort" or "Pas de bouton de bijou"],
 			build = function(parent)
 				local a = CreateFrame("Frame", nil, parent)
 				a.key = UI.Label(a, 11.5)
@@ -6218,6 +6300,21 @@ function Z:GoToOption(key)
 	if not index then return false end
 	UI.Reopen(window)
 	GoToSetting(key, index)
+	return true
+end
+
+-- Mène à la ligne d'un raccourci dans « Mes raccourcis » (dessin de « Vos raccourcis ») : la page défile jusqu'à
+-- elle et la ligne clignote, comme un résultat de la recherche. Faux si le raccourci n'a pas de ligne.
+function Z:GoToBinding(binding)
+	if not window then Build() end
+	local index = ChapterIndex("Sorts et raccourcis")
+	if not index then return false end
+	BuildChapter(index)
+	if not clickList:IsVisible() then RefreshClicks() end -- (page cachée : les lignes suivent les raccourcis du moment)
+	local _, row = Z:ClickCell(binding.key, binding.kind)
+	if not row then return false end
+	UI.Reopen(window)
+	window.Go({ widget = row, chapter = index })
 	return true
 end
 
