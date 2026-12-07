@@ -832,9 +832,10 @@ end
 local LEADER_ICON = "Interface\\GroupFrame\\UI-Group-LeaderIcon"
 local ASSIST_ICON = "Interface\\GroupFrame\\UI-Group-AssistantIcon"
 
--- Icône de classe : seulement pour un joueur, classe lisible (jamais secrète d'ordinaire)
+-- Icône de classe : seulement pour un joueur, classe lisible (jamais secrète d'ordinaire) ; retirée d'une petite
+-- case qui manque de place pour mes soins (point E, Themes.lua)
 local function UpdateClass(b)
-	if not db.showClassIcon then return b.class:Hide() end
+	if not db.showClassIcon or Z.Retreated(b.rows, "class") then return b.class:Hide() end
 	local player = UnitIsPlayer(b.unit)
 	if issecret(player) or not player then return b.class:Hide() end
 	Z.SetClassIcon(b.class, (select(2, UnitClass(b.unit))))

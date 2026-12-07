@@ -602,7 +602,8 @@ local function Fill(cell, index, sample)
 	cell.role:SetShown(db.showRole and icon and true or false)
 	if icon then cell.role:SetAtlas(icon) end
 	Z.PlaceLeader(cell) -- l'icône de rôle vient d'apparaître ou de disparaître (C24)
-	if db.showClassIcon then Z.SetClassIcon(cell.class, class) else cell.class:Hide() end
+	-- (retirée d'une petite case qui manque de place, comme en vrai : point E)
+	if db.showClassIcon and not Z.Retreated(cell.rows, "class") then Z.SetClassIcon(cell.class, class) else cell.class:Hide() end
 	-- Chef de groupe sur la première case, un assistant par groupe de cinq en raid
 	local leader = db.showLeader and ((sample or index == 1) and "LeaderIcon" or size > 5 and slot == 0 and "AssistantIcon")
 	if leader then cell.leader:SetTexture("Interface\\GroupFrame\\UI-Group-" .. leader) end
@@ -720,7 +721,8 @@ local function Fill(cell, index, sample)
 				if state.hots[n] and shown < most and not (name and away[name]) then ShowHot(spells[n], state.hots[n]) end
 			end
 		else
-			local want = math.min(sample and Z.HotCount() or 2, Z.HotCount(), #row)
+			local most = Z.HotCount()
+			local want = math.min(sample and most or 2, most, #row)
 			for n = 1, want do ShowHot(row[n]) end
 		end
 	end
@@ -753,7 +755,7 @@ local function Fill(cell, index, sample)
 	end
 	-- Soins sur la durée des autres soigneurs : au bout de la rangée, bordés de gris, sur la case témoin (toutes leurs
 	-- places) et un joueur sur cinq (une place) ; mode test vivant : posés par un autre soigneur, ils s'écoulent
-	local otherCount = Z.OtherHotCount()
+	local otherCount = Z.OtherHotCount(cell.rows)
 	local otherHot = state and state.otherHot
 	if otherCount > 0 and not dead and (sample or otherHot or (not state and index % 5 == 2)) then
 		for n = 1, sample and otherCount or 1 do
@@ -803,7 +805,8 @@ local function Fill(cell, index, sample)
 	local debuffed = sample or dispel or (state and state.debuff ~= nil) or (not state and index % 7 == 5)
 	if db.showDebuffs and debuffed and not dead then
 		-- case témoin : toute la rangée réglée, ceux à dissiper d'abord (comme la case d'exemple du placement)
-		for i = 1, sample and Z.DebuffSlots() or math.min(Z.DebuffSlots(), state and state.debuffs or 1) do
+		local slots = Z.DebuffSlots(cell.rows)
+		for i = 1, sample and slots or math.min(slots, state and state.debuffs or 1) do
 			local icon = Z.DebuffIcon(cell, i)
 			Tip(icon, L["Affaiblissement"], true)
 			icon.texture:SetTexture(DEBUFF_TEXTURES[(i - 1) % #DEBUFF_TEXTURES + 1])
@@ -853,7 +856,9 @@ local function Fill(cell, index, sample)
 	if sample then
 		if db.bossDebuffs and not dead then Sample(Z.BigIcon(cell), "Interface\\Icons\\Spell_Shadow_ShadowWordPain", L["Affaiblissement"], true) end
 		if db.missingBuffs and not dead then -- mes buffs à reposer : gris à bord rouge, comme sur les vraies cases
+			local one = Z.Retreated(cell.rows, "buff") -- petite case : un seul (point E)
 			for i, texture in ipairs(Z.SampleBuffTextures()) do
+				if one and i > 1 then break end
 				local icon = Z.BuffIcon(cell, uniques + i)
 				Sample(icon, texture) -- (cadre de Lyorune sur les vraies cases : muet, pas d'infobulle du jeu)
 				icon.texture:SetDesaturated(true)
@@ -875,9 +880,9 @@ local function Fill(cell, index, sample)
 		else Z.FakeCenter(cell, nil) end
 	end
 	if state and db.missingBuffs and not dead then -- mes buffs à reposer sur ce faux joueur, comme en vrai
-		local n = uniques
+		local n, most = uniques, Z.Retreated(cell.rows, "buff") and 1 or 3 -- petite case : un seul (point E)
 		for _, check in ipairs(Z.buffChecks or NONE) do
-			if state.buffs[check] and n < uniques + 3 then
+			if state.buffs[check] and n < uniques + most then
 				n = n + 1
 				local icon = Z.BuffIcon(cell, n)
 				Sample(icon, check.icon)

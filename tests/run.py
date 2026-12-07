@@ -6195,7 +6195,8 @@ step("refonte 1.26.0, lot 6c nonies b : retour 23 (aucun element hors de la case
       return row
     elseif key == "debuffs" then
       local row = {}
-      for i = 1, Z.db.debuffCount do row[i] = Z.DebuffIcon(b, i) end
+      -- (une petite case peut retirer le 2e affaiblissement que je ne dissipe pas : point E)
+      for i = 1, Z.DebuffSlots(b.rows) do row[i] = Z.DebuffIcon(b, i) end
       return row
     elseif key == "big" then return { Z.BigIcon(b) }
     elseif key == "buff" then return { Z.BuffIcon(b) }
@@ -6467,7 +6468,8 @@ step("etape 21, lot 2 : icones a la mesure de chaque forme (Barre, Tuile, Carre,
           local inset = Z.UI.Inset(Z:Theme().borderSize, false)
           local hp = { inset, W - inset, inset + Z.PowerHeight() + 1, H - inset }
           local icon = Z.IconSize()
-          local h, d = Icons(rows.hots, Z.HotSlots(), W, H, hp), Icons(rows.debuffs, debuffs, W, H, hp)
+          local shown = Z.DebuffSlots(rows) -- (moins que le réglage sur une petite case qui manque de place : point E)
+          local h, d = Icons(rows.hots, Z.HotSlots(rows), W, H, hp), Icons(rows.debuffs, shown, W, H, hp)
           assert(rows.hots.lines <= 2 and rows.debuffs.lines <= 2, "plus de deux lignes : " .. where)
           assert(rows.hots.size <= math.floor(H * rules.size + 0.5) and rows.hots.size >= 5, "taille des soins : " .. where)
           for _, list in ipairs({ h, d }) do
@@ -6524,8 +6526,8 @@ step("etape 21, lot 2 : icones a la mesure de chaque forme (Barre, Tuile, Carre,
             assert(p[1] == rows.hots.point and p[2] == (rows.hots.relative == "HP" and b.hp or b.over) and Z.HotIcon(b, i)._w == rows.hots.size,
               "soin " .. i .. " mal pose : " .. where)
           end
-          local last = Z.DebuffIcon(b, debuffs)._point
-          local column, line = (debuffs - 1) % rows.debuffs.perLine, math.floor((debuffs - 1) / rows.debuffs.perLine)
+          local last = Z.DebuffIcon(b, shown)._point
+          local column, line = (shown - 1) % rows.debuffs.perLine, math.floor((shown - 1) / rows.debuffs.perLine)
           assert(last[4] == rows.debuffs.x + rows.debuffs.dirX * column * (rows.debuffs.size + 2)
             and last[5] == rows.debuffs.y + rows.debuffs.dirY * line * (rows.debuffs.size + 2), "dernier affaiblissement : " .. where)
           -- Les bornes de l'éditeur décrivent la même rangée
@@ -6535,7 +6537,9 @@ step("etape 21, lot 2 : icones a la mesure de chaque forme (Barre, Tuile, Carre,
       end
     end
   end
-  assert(checked == 1376, "nombre de verifications : " .. checked) -- avec la place d'Ame affaiblie apres un seul soin (pretre, etape 23)
+  -- avec la place d'Ame affaiblie apres un seul soin (pretre, etape 23) ; toute la rangee montree des affaiblissements
+  -- (places a dissiper comprises), moins ce qu'une petite case retire (point E)
+  assert(checked == 1478, "nombre de verifications : " .. checked)
   MEMBERS = 5
 
   -- Tailles d'origine des formes (C34 : trois bandes en Tuile et Carré, rien ne se couvre ; barre de mana)
@@ -6553,7 +6557,8 @@ step("etape 21, lot 2 : icones a la mesure de chaque forme (Barre, Tuile, Carre,
   -- (refonte des icônes, point D : les affaiblissements à la taille des soins, plus 10 pixels contre 6)
   assert(r.hots.size == 6 and r.hots.perLine == 2 and r.hots.lines == 2 and r.debuffs.size == 6, "Carre : soins sur deux lignes")
   r = At("SQUARE", 2, 5)
-  assert(r.debuffs.lines == 2 and r.debuffs.size == r.hots.size, "Carre : 5 affaiblissements, deux lignes, taille des soins")
+  -- (point E : la rangée trop petite retire le 2e affaiblissement que je ne dissipe pas, et tient sur une ligne)
+  assert(r.retreat.debuff and Z.DebuffSlots(r) < 5 and r.debuffs.size == r.hots.size, "Carre : 5 affaiblissements, retrait, taille des soins")
   r = At("BAR", 4, 2)
   assert(r.hots.size == 7 and r.hots.point == "TOPRIGHT" and r.hots.relative == "HP" and r.textX == -4, "Barre : 7 pixels")
   r = At("BANNER", 4, 2)
@@ -7246,7 +7251,8 @@ step("etape 23, lot 1 : jusqu'a 3 affaiblissements a dissiper par case (conteneu
       Z:ApplyShape(shape)
       local rows, W, H = Z.AuraRows(), Z.CellSize()
       local row = rows.debuffs
-      assert(row.perLine * row.lines >= 5, shape .. " : rangee trop courte")
+      -- (moins de places quand une petite case retire le 2e affaiblissement que je ne dissipe pas : point E)
+      assert(row.perLine * row.lines >= Z.DebuffSlots(rows), shape .. " : rangee trop courte")
       assert(row.width <= W and row.height <= H, shape .. " : rangee hors de la case")
     end
     Z:ApplyShape("TILE")
@@ -10636,9 +10642,10 @@ step("1.43.1 : mode Utiles des affaiblissements, liste a mettre en avant en tete
   local old = { create = CreateFrame, auraIds = Z.db.auraIds, important = Z.db.importantNames, ignored = Z.db.ignoredNames }
   local form = {}
   for _, key in ipairs({ "debuffMode", "dispelCount", "debuffCount", "showDebuffs", "showDispel", "bossDebuffs",
-    "importantGlow", "showControls" }) do form[key] = Z.db[key] end
+    "importantGlow", "showControls", "smallRetreat" }) do form[key] = Z.db[key] end
   local made = {}
   local ok, err = xpcall(function()
+    Z.db.smallRetreat = false -- (les modes seuls : une petite case retirerait des affaiblissements, point E)
     -- 1. Trois choix, places de la rangee
     local values = {}
     for _, c in ipairs(Z.choices.debuffMode) do values[#values + 1] = c[1] end
@@ -11899,8 +11906,8 @@ step("C34 lot 1 : places d'origine sans chevauchement (trois bandes en Tuile et 
     local SOFT = { name = true, text = true, role = true, class = true, leader = true }
     local function Parts(key)
       local list = {}
-      if key == "hots" then for i = 1, Z.HotSlots() do list[i] = Z.HotIcon(b, i) end
-      elseif key == "debuffs" then for i = 1, Z.DebuffSlots() do list[i] = Z.DebuffIcon(b, i) end
+      if key == "hots" then for i = 1, Z.HotSlots(b.rows) do list[i] = Z.HotIcon(b, i) end
+      elseif key == "debuffs" then for i = 1, Z.DebuffSlots(b.rows) do list[i] = Z.DebuffIcon(b, i) end
       elseif key == "defensives" then for i = 1, Z.DefensiveCount() do list[i] = Z.DefensiveIcon(b, i) end
       elseif key == "big" then list[1] = Z.BigIcon(b)
       elseif key == "buff" then list[1] = Z.BuffIcon(b)
@@ -16431,6 +16438,75 @@ step("refonte des icones, lot 3 : badge du type (B), un seul centre (C), nom san
   for _, key in ipairs(Z.shapeKeys) do db[key] = old["shape." .. key] end
   db.shape, Z.shapeUndo = shape, nil
   Z:Refresh()
+  assert(ok, err)
+end)
+
+step("refonte des icones, lot 4 : petite case, ordre de retrait fixe (E)", function()
+  local db, b = Z.db, Z.buttons[1]
+  local KEYS = { "smallRetreat", "showClassIcon", "showRole", "showLeader", "missingBuffs", "showDefensives", "showDebuffs",
+    "showHots", "hotStyle", "otherHots", "otherHotCount", "hotCount", "debuffCount", "dispelCount", "debuffMode",
+    "placement", "cornerSpells", "importantNames" }
+  local old = {}
+  for _, key in ipairs(KEYS) do old[key] = db[key] end
+  for _, key in ipairs(Z.shapeKeys) do old["shape." .. key] = db[key] end
+  local shape, class = db.shape, Z.class
+  local ok, err = pcall(function()
+    Z.class = "PRIEST" Z:BuildData()
+    db.placement, db.cornerSpells, db.importantNames = {}, {}, {}
+    db.showClassIcon, db.showRole, db.showLeader, db.missingBuffs, db.showDefensives = true, true, true, true, true
+    db.showDebuffs, db.showHots, db.hotStyle, db.debuffMode = true, true, "ICONS", "ALL"
+    db.otherHots, db.otherHotCount, db.hotCount, db.debuffCount, db.dispelCount = true, 2, 6, 5, 1
+    db.smallRetreat = true
+    -- Carré chargé : la rangée du haut retire les soins des autres puis l'icône de classe, celle du bas le 2e
+    -- affaiblissement que je ne dissipe pas puis mes buffs à reposer (un seul)
+    Z:ApplyShape("SQUARE")
+    local rows = Z.AuraRows()
+    local r = rows.retreat
+    assert(r.class and r.debuff and not r.buff, "carre : retraits attendus : " .. tostring(r.class) .. tostring(r.debuff) .. tostring(r.buff))
+    if Z.OtherHotCount() > 0 then assert(r.otherHots and Z.OtherHotCount(rows) == 0, "carre : soins des autres gardes") end
+    -- jamais mes soins ni ce qui est à dissiper
+    assert(Z.HotCount(rows) == Z.HotCount(), "carre : un de mes soins retire")
+    local _, dispel, others = Z.DebuffPlaces(rows)
+    assert(dispel == Z.DispelCount() and others == 1, "carre : a dissiper " .. dispel .. ", autres " .. others)
+    assert(Z.DebuffSlots(rows) < Z.DebuffSlots(), "carre : rangee des affaiblissements pas plus courte")
+    -- les icônes y gagnent : jamais plus petites que sans retrait
+    db.smallRetreat = false
+    local plain = Z.AuraRows()
+    assert(next(plain.retreat) == nil and Z.DebuffSlots(plain) == Z.DebuffSlots(), "interrupteur eteint : rien de retire")
+    assert(rows.hots.size >= plain.hots.size and rows.debuffs.size > plain.debuffs.size,
+      "carre : icones pas plus grandes (" .. rows.debuffs.size .. " contre " .. plain.debuffs.size .. ")")
+    db.smallRetreat = true
+    -- encore à l'étroit après le 2e affaiblissement (3 à dissiper) : mes buffs à reposer, un seul
+    db.dispelCount = 3
+    local tight = Z.AuraRows()
+    assert(tight.retreat.debuff and tight.retreat.buff, "carre : buffs a reposer gardes, " .. Z.DebuffSlots(tight) .. " places")
+    assert(select(2, Z.DebuffPlaces(tight)) == 3, "carre : une place a dissiper retiree")
+    db.dispelCount = 1
+    -- sur une vraie case : l'icône de classe cachée, autant d'icônes d'affaiblissements que de places
+    Z:Refresh()
+    assert(Z.Retreated(b.rows, "class") and not b.class:IsShown(), "vraie case : icone de classe montree")
+    -- un retrait n'a lieu que si sa rangée manque de place : peu d'affaiblissements, la rangée du bas garde tout
+    db.debuffCount = 2
+    r = Z.AuraRows().retreat
+    assert(not r.debuff and not r.buff, "carre : retrait en bas sans manque de place")
+    -- Tuile à sa taille d'origine, réglages de départ : rien de retiré ; Barre et Bandeau : jamais
+    db.otherHots, db.hotCount, db.showClassIcon = false, 4, false
+    Z:ApplyShape("TILE")
+    assert(next(Z.AuraRows().retreat) == nil, "tuile : retrait sans manque de place")
+    db.otherHots, db.hotCount, db.debuffCount, db.showClassIcon = true, 6, 5, true
+    for _, id in ipairs({ "BAR", "BANNER" }) do
+      Z:ApplyShape(id)
+      assert(next(Z.AuraRows().retreat) == nil, id .. " : retrait hors Tuile et Carre")
+    end
+    -- textes de l'option traduits
+    for _, text in ipairs({ "Petite case : retirer le moins utile", "Les icônes gardent leur taille : le moins utile part d'abord." }) do
+      assert(Z.translations.enUS[text], "sans traduction : " .. text)
+    end
+  end)
+  for _, key in ipairs(KEYS) do db[key] = old[key] end
+  for _, key in ipairs(Z.shapeKeys) do db[key] = old["shape." .. key] end
+  db.shape, Z.shapeUndo, Z.class = shape, nil, class
+  Z:BuildData() Z:Refresh()
   assert(ok, err)
 end)
 

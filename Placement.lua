@@ -268,7 +268,7 @@ local function Origins(power, roleRect, rows)
 	end
 	if db.hotStyle == "BARS" then
 		local point, x = Z.BarsPlace(sizes)
-		Put("hots", point, cell, point, x, -3, math.floor(W * 0.45), Z.HotSlots() * 4)
+		Put("hots", point, cell, point, x, -3, math.floor(W * 0.45), Z.HotSlots(rows) * 4)
 	else
 		Row("hots", rows.hots)
 	end
@@ -628,9 +628,9 @@ end
 
 local function Regions(key)
 	if key == "hots" then
-		return Row(Z.db.hotStyle == "BARS" and cell.hotBars or cell.hots, Z.HotSlots())
+		return Row(Z.db.hotStyle == "BARS" and cell.hotBars or cell.hots, Z.HotSlots(cell.rows))
 	elseif key == "debuffs" then
-		return Row(cell.debuffs, Z.DebuffSlots())
+		return Row(cell.debuffs, Z.DebuffSlots(cell.rows))
 	elseif key == "big" then
 		return { cell.bigIcon }
 	elseif key == "defensives" then
@@ -740,8 +740,9 @@ local function Draw()
 	-- Au bout de mes soins, la place de l'Âme affaiblie (prêtre), assombrie, puis celles des soins des autres
 	-- soigneurs, bordées de gris
 	local lockout = Z.ShowsLockouts() and C_Spell.GetSpellTexture(next(Z.lockoutIds))
-	local slots, mine = Z.HotSlots(), Z.HotCount()
-	local otherFrom = slots - Z.OtherHotCount()
+	-- (une petite case retire ce qui ne tient pas : point E, Themes.lua)
+	local slots, mine = Z.HotSlots(cell.rows), Z.HotCount()
+	local otherFrom = slots - Z.OtherHotCount(cell.rows)
 	for index = 1, slots do
 		local other = index > otherFrom
 		local locked = not other and index > mine
@@ -769,7 +770,7 @@ local function Draw()
 		end
 	end
 	-- le premier à dissiper porte le badge de son type (point B)
-	for index = 1, Z.DebuffSlots() do
+	for index = 1, Z.DebuffSlots(cell.rows) do
 		local icon = Z.DebuffIcon(cell, index)
 		SampleIcon(icon, SAMPLE_ICONS.debuffs[(index - 1) % #SAMPLE_ICONS.debuffs + 1])
 		Z.DispelBadge(icon, (index == 1 and Z.db.dispelIcon) and "Magic" or nil)
@@ -795,7 +796,9 @@ local function Draw()
 			end
 		end
 	end
+	local one = Z.Retreated(cell.rows, "buff") -- petite case : un seul (point E)
 	for index, texture in ipairs(Z.SampleBuffTextures()) do
+		if one and index > 1 then break end
 		local again = Z.BuffIcon(cell, uniques + index)
 		SampleIcon(again, texture)
 		again.texture:SetDesaturated(true)
@@ -836,7 +839,9 @@ local function Draw()
 	-- Élément masqué : en transparence sur la case, grisé dans la liste, toujours plaçable
 	for index, button in ipairs(win.list) do
 		local shown = Z.ElementShown(button.key)
-		for _, region in ipairs(Regions(button.key)) do region:SetAlpha(shown and 1 or HIDDEN_ALPHA) end
+		-- l'icône de classe retirée d'une petite case (point E) : en transparence aussi, la case ne la montre pas
+		local onCell = shown and not (button.key == "class" and Z.Retreated(cell.rows, "class"))
+		for _, region in ipairs(Regions(button.key)) do region:SetAlpha(onCell and 1 or HIDDEN_ALPHA) end
 		UI.SetTab(button, button.key == selected)
 		button.label:SetAlpha(shown and 1 or 0.45)
 		win.checks[index]:Update()

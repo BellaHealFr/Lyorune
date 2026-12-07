@@ -169,6 +169,14 @@ function Z.ShownPlace()
 	return 1
 end
 
+-- Point E, petite case (Tuile, Carré) : ce qu'elle a retiré faute de place (Build, rows.retreat), lu par les
+-- comptes de places ci-dessous, la case (icône de classe, Frames.lua) et mes buffs à reposer (Auras.lua).
+-- rows absent : rien de retiré.
+local function Retreated(rows, key)
+	return (rows and rows.retreat and rows.retreat[key]) and true or false
+end
+Z.Retreated = Retreated
+
 -- Places de la rangée des affaiblissements : ceux de ma liste « À mettre en avant » (deux au plus, quel que soit
 -- le mode) et la place des « Toujours montrés », ceux à dissiper, puis les autres (« Tous » et « Utiles ») ;
 -- « Ceux que je dissipe » : rien de plus. En « Tous » et « Utiles », la place des « Toujours montrés » est prise
@@ -176,7 +184,9 @@ end
 -- Avec les conteneurs du jeu, seul un nom reconnu par son numéro compte (sinon le jeu ne peut pas le montrer).
 -- Un sort bloqué (Âme affaiblie) ne compte jamais : il est montré au bout de mes soins.
 local LISTED_MAX = 2
-function Z.DebuffPlaces()
+-- rows : les rangées d'une case (Z.AuraRows) ; sur une petite case, le 2e affaiblissement que je ne dissipe pas
+-- peut être retiré (point E : une seule place pour les autres).
+function Z.DebuffPlaces(rows)
 	local listed, boxes = 0, Z.HasAuraBoxes and Z.HasAuraBoxes()
 	for name in pairs(Z.db.importantNames) do
 		if listed >= LISTED_MAX then break end
@@ -186,11 +196,12 @@ function Z.DebuffPlaces()
 	local shown = Z.ShownPlace()
 	local others = Z.db.debuffMode ~= "DISPEL" and Z.db.debuffCount - 1 or 0
 	if others > 1 then others = others - shown end -- (« Ceux que je dissipe » : aucune autre place)
+	if Retreated(rows, "debuff") then others = math.min(others, 1) end
 	return listed + shown, Z.DispelCount(), others
 end
 
-function Z.DebuffSlots()
-	local listed, dispel, others = Z.DebuffPlaces()
+function Z.DebuffSlots(rows)
+	local listed, dispel, others = Z.DebuffPlaces(rows)
 	return listed + dispel + others
 end
 
@@ -201,20 +212,23 @@ function Z.ShowsLockouts()
 	return (db.showHots and db.showLockouts and Z.lockoutIds ~= nil and next(Z.lockoutIds) ~= nil) or false
 end
 
--- Soins sur la durée des autres soigneurs (Z.otherHots, Data.lua) : places au bout de la rangée de mes soins
-function Z.OtherHotCount()
+-- Soins sur la durée des autres soigneurs (Z.otherHots, Data.lua) : places au bout de la rangée de mes soins ;
+-- aucune sur une petite case qui les a retirés (point E, rows : les rangées de la case)
+function Z.OtherHotCount(rows)
 	local db = Z.db
+	if Retreated(rows, "otherHots") then return 0 end
 	return (db.showHots and db.otherHots and Z.otherHotIds ~= nil and next(Z.otherHotIds) ~= nil) and db.otherHotCount or 0
 end
 
 -- Places prises au bout de la rangée : l'affaiblissement qui bloque un de mes sorts, puis les soins des autres
-local function TailCount()
-	return (Z.ShowsLockouts() and Z.LOCKOUT_COUNT or 0) + Z.OtherHotCount()
+local function TailCount(rows)
+	return (Z.ShowsLockouts() and Z.LOCKOUT_COUNT or 0) + Z.OtherHotCount(rows)
 end
 
 -- Mes soins montrés dans la rangée : « Nombre de soins » en tout, les places du bout prises sur les miens, mais il
 -- m'en reste toujours une (les places du bout s'ajoutent alors après elle). Jamais plus de places que de sorts de
 -- ma classe qui restent dans la rangée (point A : un chaman n'en a que 2, la rangée ne rapetisse pas pour rien).
+-- Une petite case qui retire les soins des autres (point E) ne donne pas leurs places aux miens : la rangée raccourcit.
 function Z.HotCount()
 	local mine = Z.db.hotCount - TailCount()
 	if Z.class and Z.RowSpellCount then mine = math.min(mine, Z.RowSpellCount()) end
@@ -222,8 +236,8 @@ function Z.HotCount()
 end
 
 -- Places de la rangée de mes soins : mes soins, l'affaiblissement qui bloque un de mes sorts, les soins des autres
-function Z.HotSlots()
-	return Z.HotCount() + TailCount()
+function Z.HotSlots(rows)
+	return Z.HotCount() + TailCount(rows)
 end
 
 -- Une rangée de n icônes de taille « size », qui doit tenir dans « line » pixels de large : elle passe à la
@@ -357,12 +371,14 @@ local function Build(W, H)
 	-- Tuile, Carré : bord droit de ce qui est posé en haut à gauche (rôle, chef à sa droite, classe), où
 	-- s'arrêtent mes soins
 	local topRight, classX = roleLeft - 2, nil
-	if not inline then
+	local function TopRight() -- (refait quand une petite case retire l'icône de classe : point E)
+		topRight = roleLeft - 2
 		if roleOn or leaderOn then topRight = role[2] end
 		if leaderOn then topRight = role[2] + 1 + leaderW end
 		classX = topRight + 2
 		if classOn then topRight = classX + classW end
 	end
+	if not inline then TopRight() end
 	local function Start(point)
 		return point:find("LEFT") and 2 + Shift(point) or W - 2 - Shift(point)
 	end
@@ -442,7 +458,32 @@ local function Build(W, H)
 	-- Point D : une seule taille pour les petites icônes de la case (mes soins, affaiblissements, buff, gros
 	-- défensifs), celle de la rangée montrée qui doit rapetisser le plus. La taille choisie dans l'éditeur
 	-- s'applique ensuite à chacune.
-	local hotSlots, debuffSlots = Z.HotSlots(), Z.DebuffSlots()
+	-- Point E, petite case (Tuile, Carré) : une rangée plus petite que sa taille d'origine retire, dans un ordre
+	-- fixe, ce qui la gêne : en haut les soins des autres puis l'icône de classe, en bas le 2e affaiblissement que
+	-- je ne dissipe pas puis mes buffs à reposer (un seul, le premier de ma liste). Jamais mes soins ni ce qui est à
+	-- dissiper. Chaque retrait n'a lieu que si sa rangée manque encore de place.
+	rows.retreat = {}
+	if not inline and db.smallRetreat then
+		local function Short(key) -- plus petite que sa taille d'origine (« size », encore celle de la forme ici)
+			if key == "hots" then
+				return hotsOn and Row("hots", rules.hots, rules.hotLine, Z.HotSlots(rows), false, true) < size
+			end
+			return debuffsOn and Row("debuffs", rules.debuffs, rules.debuffLine, Z.DebuffSlots(rows), false, true) < size
+		end
+		local steps = {
+			{ "otherHots", "hots", Z.OtherHotCount() > 0 },
+			{ "class", "hots", classOn },
+			{ "debuff", "debuffs", select(3, Z.DebuffPlaces()) > 1 },
+			{ "buff", "debuffs", buffOn },
+		}
+		for _, step in ipairs(steps) do
+			if step[3] and Short(step[2]) then
+				rows.retreat[step[1]] = true
+				if step[1] == "class" then classOn = false TopRight() end
+			end
+		end
+	end
+	local hotSlots, debuffSlots = Z.HotSlots(rows), Z.DebuffSlots(rows)
 	if hotsOn then size = math.min(size, Row("hots", rules.hots, rules.hotLine, hotSlots, inline and not debuffsOn, true)) end
 	if debuffsOn then size = math.min(size, Row("debuffs", rules.debuffs, rules.debuffLine, debuffSlots, inline and not hotsOn, true)) end
 	Row("hots", rules.hots, rules.hotLine, hotSlots, inline and not debuffsOn)

@@ -680,7 +680,7 @@ local function Plan(b)
 		Group("bars", "lockbars", "HARMFUL", lockCandidates, Z.LOCKOUT_COUNT, 2, "LyoruneAuraBar", "lockbar")
 	end
 	-- Soins sur la durée des autres soigneurs : au bout de la rangée, après mes soins, bordure grise
-	local otherCount = Z.OtherHotCount()
+	local otherCount = Z.OtherHotCount(rows) -- (aucun sur une petite case qui les a retirés : point E)
 	if otherCount > 0 and not Empty(others) then
 		local candidates = { includeSpellIDs = others }
 		Group("hots", "otherHots", Z.OTHER_HOTS, candidates, otherCount, 3, "LyoruneAuraIcon", "otherHot")
@@ -703,7 +703,7 @@ local function Plan(b)
 	-- et rien de plus de 5 minutes (Déserteur, Épuisement, fêtes).
 	local excluded = NilIfEmpty(ignored)
 	if db.showDebuffs then
-		local listed, dispel, others = Z.DebuffPlaces()
+		local listed, dispel, others = Z.DebuffPlaces(rows)
 		local rowExcluded = NilIfEmpty(rowIgnored)
 		-- ma liste par numéro ; Âme affaiblie ou Longanimité au numéro caché (C50) : reconnues à ce qu'elles sont,
 		-- et alors seules (un groupe ne prend qu'une façon de choisir ; les autres numéros de ma liste sont presque
@@ -881,7 +881,7 @@ local function Place(b)
 	Call(boxes.bars, "ClearAllPoints")
 	local barPoint, barX = Z.BarsPlace(b, dx)
 	Call(boxes.bars, "SetPoint", barPoint, b.over, barPoint, barX, dy - 3)
-	Call(boxes.bars, "SetSize", math.floor(Z.CellSize() * 0.45), Z.HotSlots() * 4)
+	Call(boxes.bars, "SetSize", math.floor(Z.CellSize() * 0.45), Z.HotSlots(rows) * 4)
 
 	local x, y, size, point, relative, relPoint = Z.DrinkPlace(b)
 	Call(boxes.drink, "ClearAllPoints")

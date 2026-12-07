@@ -1220,7 +1220,7 @@ local function UpdateWithReading(b)
 		shown = Tail(b, unit, bars, shown, harmful, Z.LOCKOUT_COUNT, IsLockout, Z.LOCKOUT_BAR, DressLockout)
 	end
 	-- Soins sur la durée des autres soigneurs : au bout de la rangée, bordure grise
-	local otherCount = not enemy and Z.OtherHotCount() or 0
+	local otherCount = not enemy and Z.OtherHotCount(b.rows) or 0
 	local others = otherCount > 0 and Auras(unit, Z.OTHER_HOTS, 40) -- en raid, bien des buffs avant le leur
 	if others then
 		shown = Tail(b, unit, bars, shown, others, otherCount, IsOtherHot, Z.OTHER_HOT_BAR, DressOtherHot)
@@ -1265,7 +1265,7 @@ local function UpdateWithReading(b)
 	-- Ceux de ma liste « À mettre en avant » d'abord (deux au plus), quel que soit le mode
 	shown = 0
 	if db.showDebuffs and harmful then
-		local listedMax, _, othersMax = Z.DebuffPlaces()
+		local listedMax, _, othersMax = Z.DebuffPlaces(b.rows)
 		local first = {}
 		-- badge du type sur ceux que je peux dissiper (ancien affichage : seulement quand le type se lit, hors combat)
 		local function Put(aura, dispellable)
@@ -1569,6 +1569,8 @@ UpdateBuffs = function(b, unit, enemy)
 		local width = b.GetWidth and b:GetWidth() or 0
 		local fit = dir < 0 and math.max(1, math.floor(x / (size + 2)) + 1)
 			or (issecret(width) or width <= 0) and math.huge or math.max(1, math.floor((width - x) / (size + 2)))
+		-- petite case qui manque de place en bas (point E, Themes.lua) : un seul, le premier de ma liste
+		if Z.Retreated(b.rows, "buff") then fit = math.min(fit, shown + 1) end
 		for _, entry in ipairs(due) do
 			if shown >= fit then break end
 			shown = shown + 1
