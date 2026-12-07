@@ -25,6 +25,7 @@ Z.requiredAPI = {
 	"RegisterStateDriver", "UnregisterStateDriver", "SecureCmdOptionParse",
 	"C_UnitAuras.AddPrivateAuraAnchor", "C_UnitAuras.RemovePrivateAuraAnchor",
 	"C_IncomingSummon.IncomingSummonStatus", "UnitPhaseReason",
+	"GetBindingKey", "GetActionInfo", "PlaceAction", -- barres du jeu (Options.lua : HOME.BarKeys, ILL.DropOnSlot)
 }
 
 function Z:MissingAPI()

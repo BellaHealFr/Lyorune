@@ -2113,6 +2113,7 @@ end
 --     Dessin à la place d'une case (10e2a) : { kind = "rangs", build = function(parent) return frame end,
 --     paint = function(frame) end, caption = ... } ; build une seule fois par place et par sorte, paint à chaque
 --     redessin, qui donne aussi sa taille au dessin. br = true : la figure ouvre une nouvelle rangée (centrée).
+--     captionW : largeur de sa légende (CAPTION_W sinon ; maquette : 250 pour une figure large, 10e2b).
 --   keys : les réglages que la bande montre. band.Changed() la redessine seulement si l'un d'eux (ou la taille des
 --   cases) a changé, en l'animant ; band:Update() la redessine toujours, sans animation (RefreshPage :
 --   ouverture du chapitre, profil chargé).
@@ -2211,10 +2212,11 @@ function UI.Band(parent, width, draw, keys)
 				f.fade:Play()
 			end
 			f.said = fig.caption
-			f.caption:SetWidth(B.CAPTION_W)
+			local captionW = fig.captionW or B.CAPTION_W
+			f.caption:SetWidth(captionW)
 			f.caption:SetText(UI.Unbreak(fig.caption or ""))
 			-- (2 pixels de marge : une largeur au pixel près peut renvoyer le dernier mot à la ligne)
-			local fw = math.max(w, math.min(B.CAPTION_W, math.ceil(f.caption:GetStringWidth()) + 2))
+			local fw = math.max(w, math.min(captionW, math.ceil(f.caption:GetStringWidth()) + 2))
 			f.caption:SetWidth(fw)
 			f:SetSize(fw, h + B.CAPTION_GAP + f.caption:GetStringHeight())
 			shown:ClearAllPoints()

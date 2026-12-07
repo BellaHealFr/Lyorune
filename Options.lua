@@ -1264,7 +1264,7 @@ local CLICK_ROW = { H = 26, SIGN_W = 22, KEY_W = 150, X_W = 26, COUNT_W = 40, TR
 	-- « À quoi ça sert » d'une ligne : l'aide de la maquette, puis les deux notes de la page d'avant (rien de perdu)
 	HELP = "Un clic sur le sort le change ; glissez un sort du grimoire sur la ligne pour le poser. « + » : une variante (sur un ennemi, en JcJ, sur un tank, hors combat) ; « × » : retirer. Un clic ou une touche par ligne, autant que vous voulez, avec Alt, Ctrl, Maj ou leurs combinaisons. Le sort part sur la case survolée. Au départ, Alt + clic gauche cible le joueur et Alt + clic droit ouvre son menu. « Cibler » et « Menu du joueur » se posent sur toute ligne : en haut de la fenêtre des sorts." }
 local HOME = {} -- Accueil (plus bas) ; son dessin des raccourcis sert aussi à « Mes raccourcis » (HOME.listBinds)
-local clickList, specLine, barBox -- lignes du chapitre Sorts et raccourcis, créées à sa première ouverture
+local clickList, specLine -- lignes du chapitre Sorts et raccourcis, créées à sa première ouverture
 local homeBinds -- « Vos raccourcis » de l'Accueil (HOME.Binds), redessinés avec la liste
 
 local function SpellText(value)
@@ -1415,18 +1415,6 @@ function RefreshClicks()
 		clickList.list:SetHeight(height)
 		Fit(clickList, top + height)
 	end
-	-- Macros pour les barres de sorts : une icône par macro tenue à jour par Lyorune
-	if barBox then
-		local macros = Z.db.actionBarMacros and Z:BarMacros() or {}
-		for i = #barIcons + 1, #macros do barIcons[i] = barBox:NewIcon(i) end
-		for i, icon in ipairs(barIcons) do
-			local macro = macros[i]
-			icon.macro = macro
-			icon:SetShown(macro ~= nil)
-			if macro then icon.texture:SetTexture(macro.icon or "Interface\\Icons\\INV_Misc_QuestionMark") end
-		end
-		Fit(barBox, #macros > 0 and math.ceil(#macros / barBox.perRow) * 32 - 4 or 1)
-	end
 	-- Spécialisation dont on voit les clics
 	if specLine then
 		specLine.label:SetText(CLICK_ROW.SpecText())
@@ -1448,7 +1436,7 @@ end
 
 -- Prend une macro de Lyorune « en main », pour la déposer dans une barre de sorts
 local function PickupBarMacro(icon)
-	if not icon.macro then return end
+	if not icon.macro or not Z.db.actionBarMacros then return end -- (partie coupée : la macro n'existe pas)
 	if InCombatLockdown() then return Z:Print(L["impossible de modifier les macros en combat."]) end
 	local index = GetMacroIndexByName(icon.macro.name)
 	if index and index > 0 then
@@ -1456,41 +1444,6 @@ local function PickupBarMacro(icon)
 	else
 		Z:Print(L["cette macro n'existe pas encore : elle sera créée dans quelques secondes."])
 	end
-end
-
--- Ligne des icônes de macros : une icône par macro de Lyorune, autant de rangées que nécessaire
-local function BarIcons(page, width)
-	barBox = CreateFrame("Frame", nil, page)
-	barBox:SetSize(width, 1)
-	barBox.perRow = math.max(1, math.floor((width + 4) / 32))
-	barBox.NewIcon = function(self, i)
-		local icon = CreateFrame("Button", nil, self)
-		icon:SetSize(28, 28)
-		icon:SetPoint("TOPLEFT", ((i - 1) % self.perRow) * 32, -math.floor((i - 1) / self.perRow) * 32)
-		icon.texture = icon:CreateTexture(nil, "ARTWORK")
-		icon.texture:SetAllPoints()
-		icon.texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-		icon.border = UI.Border(icon, 1)
-		icon:RegisterForDrag("LeftButton")
-		icon:SetScript("OnClick", PickupBarMacro)
-		icon:SetScript("OnDragStart", PickupBarMacro)
-		icon:SetScript("OnEnter", function(button)
-			button.border:SetColor(unpack(UI.Palette(button).accent))
-			GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-			GameTooltip:SetText(button.macro.name, UI.accent[1], UI.accent[2], UI.accent[3])
-			GameTooltip:AddLine(button.macro.body, 1, 1, 1)
-			GameTooltip:AddLine(L["Cliquez, puis déposez dans une barre de sorts."], 0.6, 0.6, 0.65)
-			GameTooltip:Show()
-		end)
-		icon:SetScript("OnLeave", function(button)
-			button.border:SetColor(0, 0, 0)
-			GameTooltip:Hide()
-		end)
-		return icon
-	end
-	barBox.Update = function() RefreshClicks() end
-	barBox:SetScript("OnShow", barBox.Update)
-	return barBox
 end
 
 -- Liste des rangs d'un sort (clic droit sur son icône dans la fenêtre de choix) : « le plus haut », puis chaque
@@ -3200,10 +3153,69 @@ HOME.BINDS = { PAD_TOP = 13, PAD_BOTTOM = 9, PAD_X = 12, GAP = 26, SIDE_GAP = 12
 	BODY = { 0.110, 0.114, 0.129 }, EDGE = { 0.420, 0.435, 0.471 }, IDLE = { 0.165, 0.173, 0.192 },
 	WHEEL = { 0.784, 0.627, 0.251 }, GRAY = { 0.553, 0.553, 0.553 }, TEXT = { 0.925, 0.925, 0.925 },
 	KEY = { 0.910, 0.910, 0.910 }, MOD = { 0.722, 0.722, 0.722 }, ART = "Interface\\AddOns\\Lyorune\\Media\\" }
-HOME.BINDS_HELP = "Le dessin suit vos raccourcis : la souris si vous cliquez, ses boutons de côté s'ils servent, les touches si vous jouez au clavier. Le sort part toujours sur la case survolée."
+HOME.BINDS_HELP = "Le dessin suit vos raccourcis : la souris si vous cliquez, ses boutons de côté s'ils servent, les touches si vous jouez au clavier. Le sort part toujours sur la case survolée. En gris dessous : les touches de vos barres du jeu qui lancent un de vos sorts sur un allié ; elles partent sur votre cible, ou sur la case survolée avec « Lancer sur survol » du jeu ou une macro « Lyo: ». Lyorune ne change jamais ces touches."
 HOME.BINDS_EXTERNAL = "Clique ou le clic-soin du jeu gère vos clics (« Laisser Clique ou le jeu gérer les clics », dans Sorts et raccourcis) : Lyorune ne lance aucun sort sur ses cases."
 HOME.BINDS_EMPTY = "Aucun raccourci dans cette spécialisation."
 HOME.MODIFIER_PREFIX = { "ALT%-", "CTRL%-", "SHIFT%-", "META%-" }
+HOME.BARS_GAP, HOME.BARS_HEAD = 14, 18 -- touches des barres : écart sous le dessin, place de leur titre
+HOME.BARS_ALPHA = 0.7 -- « liste grise » (plan accepté le 07/12)
+
+-- Touches des barres du jeu (10e2b, plan accepté par l'auteur le 07/12) : nom de la touche de chaque bouton de barre
+-- et première case de sa barre (vérifié : ArcAuras, Drivers/AD_DriverCooldown.lua, KB_BARS ; ElvUI, ActionBars.lua,
+-- bindButtons). Barre principale en tête : une touche déjà vue n'est pas reprise.
+HOME.BARS = { { "ACTIONBUTTON", 1 }, { "MULTIACTIONBAR1BUTTON", 61 }, { "MULTIACTIONBAR2BUTTON", 49 },
+	{ "MULTIACTIONBAR3BUTTON", 25 }, { "MULTIACTIONBAR4BUTTON", 37 }, { "MULTIACTIONBAR5BUTTON", 145 },
+	{ "MULTIACTIONBAR6BUTTON", 157 }, { "MULTIACTIONBAR7BUTTON", 169 } }
+
+-- Une valeur lisible (jamais une valeur secrète du jeu)
+function HOME.Plain(value)
+	return value ~= nil and not (issecretvalue and issecretvalue(value))
+end
+
+-- Le sort d'une case de barre : un sort, ou le sort d'une macro (le jeu donne le sort avec « spell » en 3e
+-- réponse, un client plus ancien le numéro de la macro : GetMacroSpell ; vérifié : ArcAuras, Core/AD_BarScan.lua)
+function HOME.SlotSpell(slot)
+	local kind, id, sub = GetActionInfo(slot)
+	if not (HOME.Plain(kind) and HOME.Plain(id)) or (kind ~= "spell" and kind ~= "macro") then return nil end
+	if kind == "macro" then
+		if sub == nil then id = GetMacroSpell and GetMacroSpell(id) -- (client plus ancien : le numéro de la macro)
+		elseif not (HOME.Plain(sub) and sub == "spell") then return nil end -- (un objet, ou une réponse secrète)
+		if not HOME.Plain(id) then return nil end
+	end
+	local name = type(id) == "number" and C_Spell.GetSpellName(id)
+	return HOME.Plain(name) and name or nil, kind == "macro"
+end
+
+-- Les touches de mes barres qui lancent un de mes sorts pour un allié (Z:KnownSpells) : { kind = "key", key, value,
+-- hover }. hover : le sort part sur la case survolée (réglage du jeu « Lancer sur survol », CVar enableMouseoverCast,
+-- vérifié : ElvUI, ActionBars.lua ; ou une macro « Lyo: », nommée par GetActionText).
+-- Rien n'est changé : ni ces touches, ni les raccourcis de Lyorune.
+function HOME.BarKeys()
+	if not (GetBindingKey and GetActionInfo) then return {} end
+	local mine -- mes sorts pour un allié, lus du grimoire à la première touche qui lance un sort
+	local hoverCast = GetCVarBool and GetCVarBool("enableMouseoverCast") == true
+	local list, seen = {}, {}
+	for _, bar in ipairs(HOME.BARS) do
+		for i = 1, 12 do
+			local key = GetBindingKey(bar[1] .. i)
+			if HOME.Plain(key) and key ~= "" and not seen[key] then
+				local slot = bar[2] + i - 1
+				local name, macro = HOME.SlotSpell(slot)
+				if name and not mine then
+					mine = {}
+					for _, spell in ipairs(Z:KnownSpells()) do mine[spell.name] = true end
+				end
+				if name and mine[name] then
+					seen[key] = true
+					local text = macro and GetActionText and GetActionText(slot)
+					local lyo = HOME.Plain(text) and type(text) == "string" and text:sub(1, 4) == "Lyo:"
+					list[#list + 1] = { kind = "key", key = key, value = name, hover = hoverCast or lyo }
+				end
+			end
+		end
+	end
+	return list, hoverCast
+end
 
 -- « Vos raccourcis : Restauration » : le nom de la spécialisation active, s'il est connu
 function HOME.BindsTitle()
@@ -3389,7 +3401,7 @@ function HOME.FillKeyRow(row, binding)
 	row.icon:ClearAllPoints()
 	row.icon:SetPoint("LEFT", x + 1, 0)
 	HOME.SetBindIcon(row.icon, binding.value)
-	row.spell:SetText(SpellText(binding.value))
+	row.spell:SetText(SpellText(binding.value) .. (binding.note and " (" .. binding.note .. ")" or ""))
 	row.spell:ClearAllPoints()
 	row.spell:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
 	local width = x + B.ICON + 6 + math.ceil(row.spell:GetStringWidth())
@@ -3507,7 +3519,14 @@ function HOME.Binds(page, width, list)
 	box.leftCol = CreateFrame("Frame", nil, box.holder)
 	box.rightCol = CreateFrame("Frame", nil, box.holder)
 	box.keyboard = CreateFrame("Frame", nil, box.holder)
-	box.labels, box.keyRows = { left = {}, right = {} }, {}
+	box.labels, box.keyRows, box.barRows = { left = {}, right = {} }, {}, {}
+	box.bars = CreateFrame("Frame", nil, box.holder) -- touches des barres du jeu : un titre, puis leurs lignes
+	box.bars:SetAlpha(HOME.BARS_ALPHA)
+	box.barsTitle = UI.Text(box.bars, 10)
+	box.barsTitle:SetTextColor(UI.BAND.MUTE[1], UI.BAND.MUTE[2], UI.BAND.MUTE[3])
+	box.barsTitle:SetPoint("TOPLEFT")
+	box.barGrid = CreateFrame("Frame", nil, box.bars)
+	box.barGrid:SetPoint("TOPLEFT", 0, -HOME.BARS_HEAD)
 	box.note = UI.Text(box.frame, 11)
 	box.note:SetTextColor(UI.BAND.MUTE[1], UI.BAND.MUTE[2], UI.BAND.MUTE[3])
 	box.note:SetPoint("TOPLEFT", B.PAD_X, -B.PAD_TOP)
@@ -3537,6 +3556,29 @@ function HOME.Binds(page, width, list)
 		local height = math.max(0, y - B.LABEL_GAP)
 		col:SetSize(math.max(1, widest), math.max(1, height))
 		return widest, height
+	end
+
+	-- Lignes du clavier sur deux colonnes ; renvoie la largeur et la hauteur (0 sans ligne)
+	local function Grid(frame, pool, list)
+		local colW = { 0, 0 }
+		for i, binding in ipairs(list) do
+			local row = pool[i] or HOME.KeyRow(frame)
+			pool[i] = row
+			local c = (i - 1) % 2 + 1
+			colW[c] = math.max(colW[c], HOME.FillKeyRow(row, binding))
+		end
+		for i = #list + 1, #pool do pool[i]:Hide() end
+		if #list == 0 then return 0, 0 end
+		local rows = math.ceil(#list / 2)
+		for i = 1, #list do
+			local c, r = (i - 1) % 2, math.floor((i - 1) / 2)
+			pool[i]:ClearAllPoints()
+			pool[i]:SetPoint("TOPLEFT", c == 0 and 0 or colW[1] + B.KEY_COL, -r * (B.CAP_H + B.KEY_ROW))
+		end
+		local w = colW[1] + (#list > 1 and B.KEY_COL + colW[2] or 0)
+		local h = rows * B.CAP_H + (rows - 1) * B.KEY_ROW
+		frame:SetSize(w, h)
+		return w, h
 	end
 
 	function box:Update()
@@ -3569,27 +3611,8 @@ function HOME.Binds(page, width, list)
 				mouseW = x + mw + (rw > 0 and B.SIDE_GAP + rw or 0)
 			end
 			-- le clavier : deux colonnes de lignes
-			local keyW, keyH, colW = 0, 0, { 0, 0 }
 			box.keyboard:SetShown(hasKeys)
-			for i, binding in ipairs(split.keys) do
-				local row = box.keyRows[i] or HOME.KeyRow(box.keyboard)
-				box.keyRows[i] = row
-				local c = (i - 1) % 2 + 1
-				colW[c] = math.max(colW[c], HOME.FillKeyRow(row, binding))
-			end
-			for i = #split.keys + 1, #box.keyRows do box.keyRows[i]:Hide() end
-			if hasKeys then
-				local rows = math.ceil(#split.keys / 2)
-				for i = 1, #split.keys do
-					local c, r = (i - 1) % 2, math.floor((i - 1) / 2)
-					local row = box.keyRows[i]
-					row:ClearAllPoints()
-					row:SetPoint("TOPLEFT", c == 0 and 0 or colW[1] + B.KEY_COL, -r * (B.CAP_H + B.KEY_ROW))
-				end
-				keyW = colW[1] + (#split.keys > 1 and B.KEY_COL + colW[2] or 0)
-				keyH = rows * B.CAP_H + (rows - 1) * B.KEY_ROW
-				box.keyboard:SetSize(keyW, keyH)
-			end
+			local keyW, keyH = Grid(box.keyboard, box.keyRows, split.keys)
 			-- côte à côte s'il y a la place, sinon le clavier dessous ; trop large : réduit d'un bloc
 			local room = width - 2 * B.PAD_X
 			local beside = hasMouse and hasKeys and mouseW + B.GAP + keyW <= room
@@ -3604,6 +3627,24 @@ function HOME.Binds(page, width, list)
 				totalH = mouseH + B.GAP + keyH
 				mouseX, mouseY = (totalW - mouseW) / 2, 0
 				keyX, keyY = (totalW - keyW) / 2, mouseH + B.GAP
+			end
+			-- les touches des barres du jeu, en gris dessous (sur votre cible, ou sur la case survolée)
+			local bars, hoverCast = HOME.BarKeys()
+			box.bars:SetShown(#bars > 0)
+			if #bars > 0 then
+				for _, binding in ipairs(bars) do -- (une macro « Lyo: » vise la case survolée, même sans le réglage)
+					binding.note = not hoverCast and binding.hover and L["sur la case survolée"] or nil
+				end
+				box.barsTitle:SetText(L["Touches de vos barres"] .. " : " .. L[hoverCast and "sur la case survolée" or "sur votre cible"])
+				local gridW, gridH = Grid(box.barGrid, box.barRows, bars)
+				local barsW = math.max(gridW, math.ceil(box.barsTitle:GetStringWidth()))
+				local shift = math.max(0, (barsW - totalW) / 2) -- le dessin centré au-dessus d'une liste plus large
+				mouseX, keyX = mouseX + shift, keyX + shift
+				totalW = math.max(totalW, barsW)
+				box.bars:ClearAllPoints()
+				box.bars:SetPoint("TOPLEFT", (totalW - barsW) / 2, -(totalH + HOME.BARS_GAP))
+				box.bars:SetSize(barsW, HOME.BARS_HEAD + gridH)
+				totalH = totalH + HOME.BARS_GAP + HOME.BARS_HEAD + gridH
 			end
 			if hasMouse then
 				box.leftCol:ClearAllPoints()
@@ -4287,6 +4328,135 @@ ILL.Ranks = ILL.FollowClicks(ILL.Make(function()
 	}
 end, { "rankChoice", "rankAdapt", "trinketButtons" }))
 
+-- Macros pour les barres (maquette : illMacros ; 10e2b) : les vraies icônes « Lyo: » de mes raccourcis (Z:BarMacros),
+-- qu'on clique ou qu'on glisse dans une barre de sorts, une flèche d'or, puis les six premières cases de ma barre
+-- principale, vraies elles aussi : leur icône et leur touche, et une icône « Lyo: » déposée (glissée, ou cliquée
+-- puis cliquée sur la case) s'y pose (PlaceAction, hors combat ; vérifié : ArcAuras, Modules/AD_BarRestore.lua).
+-- Comme dans le jeu, ce que la case portait revient sous la souris. Partie coupée : icônes et cases sous le voile,
+-- jamais prises en main ni remplies.
+-- Une case de ma barre principale reçoit ce que je tiens sous la souris (une macro seulement : jamais autre chose)
+function ILL.DropOnSlot(slot)
+	if not Z.db.actionBarMacros or GetCursorInfo() ~= "macro" then return end
+	if InCombatLockdown() then return Z:Print(L["impossible de modifier les macros en combat."]) end
+	PlaceAction(slot.n)
+	Z.RefreshClicks() -- la bande montre la case remplie
+end
+ILL.MACRO = { NONE = "Interface\\Icons\\INV_Misc_QuestionMark", ICON = 26, ICON_GAP = 4, PER_ROW = 5, GAP = 14, ARROW_W = 34, SLOT = 24, SLOT_GAP = 3, SLOTS = 6,
+	SLOT_BG = { 0.047, 0.051, 0.063 }, SLOT_LINE = { 0.227, 0.235, 0.259 }, CAPTION_W = 250 }
+function ILL.MacroIcon(parent)
+	local M = ILL.MACRO
+	local icon = CreateFrame("Button", nil, parent)
+	icon:SetSize(M.ICON, M.ICON)
+	icon.texture = icon:CreateTexture(nil, "ARTWORK")
+	icon.texture:SetAllPoints()
+	icon.texture:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	icon.border = UI.Border(icon, 1)
+	icon:RegisterForDrag("LeftButton")
+	icon:SetScript("OnClick", PickupBarMacro)
+	icon:SetScript("OnDragStart", PickupBarMacro)
+	icon:SetScript("OnEnter", function(button)
+		button.border:SetColor(ILL.GOLD[1], ILL.GOLD[2], ILL.GOLD[3])
+		GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+		GameTooltip:SetText(button.macro.name, UI.accent[1], UI.accent[2], UI.accent[3])
+		GameTooltip:AddLine(button.macro.body, 1, 1, 1)
+		GameTooltip:AddLine(L[Z.db.actionBarMacros and "Cliquez, puis déposez dans une barre de sorts." or "Cochez « Macros pour les barres » : Lyorune crée cette macro."], 0.6, 0.6, 0.65)
+		GameTooltip:Show()
+	end)
+	icon:SetScript("OnLeave", function(button)
+		button.border:SetColor(0, 0, 0)
+		GameTooltip:Hide()
+	end)
+	return icon
+end
+ILL.Macros = ILL.FollowClicks(ILL.Make(function()
+	local M = ILL.MACRO
+	local macros = Z:BarMacros()
+	return {
+		{ kind = "macros", captionW = M.CAPTION_W,
+			caption = L["Une icône « Lyo: » par sort de vos raccourcis, à glisser dans une barre ; elle vise le joueur sous la souris, sinon votre cible, sinon vous"],
+			build = function(parent)
+				local a = CreateFrame("Frame", nil, parent)
+				a.icons = CreateFrame("Frame", nil, a)
+				a.arrow = CreateFrame("Frame", nil, a) -- trait et pointe d'or (maquette : 34 × 14)
+				a.arrow:SetSize(M.ARROW_W, 14)
+				local stem = UI.Tex(a.arrow, "ARTWORK", ILL.GOLD[1], ILL.GOLD[2], ILL.GOLD[3], 1)
+				stem:SetSize(26, 1.5)
+				stem:SetPoint("LEFT", 2, 0)
+				local head = a.arrow:CreateTexture(nil, "ARTWORK")
+				head:SetTexture(UI.GAME.arrow)
+				head:SetVertexColor(ILL.GOLD[1], ILL.GOLD[2], ILL.GOLD[3])
+				head:SetSize(10, 10)
+				head:SetPoint("RIGHT", -2, 0)
+				a.bar = CreateFrame("Frame", nil, a) -- une barre de sorts du jeu, six cases vides
+				a.bar:SetSize(M.SLOTS * M.SLOT + (M.SLOTS - 1) * M.SLOT_GAP, M.SLOT)
+				a.slots = {}
+				for i = 1, M.SLOTS do -- les cases 1 à 6 de ma barre principale
+					local slot = CreateFrame("Button", nil, a.bar)
+					slot.n = i
+					slot:SetSize(M.SLOT, M.SLOT)
+					slot:SetPoint("LEFT", (i - 1) * (M.SLOT + M.SLOT_GAP), 0)
+					UI.Tex(slot, "BACKGROUND", M.SLOT_BG[1], M.SLOT_BG[2], M.SLOT_BG[3], 1):SetAllPoints()
+					slot.edge = UI.Border(slot, 1)
+					slot.edge:SetColor(M.SLOT_LINE[1], M.SLOT_LINE[2], M.SLOT_LINE[3], 1)
+					slot.icon = slot:CreateTexture(nil, "ARTWORK")
+					slot.icon:SetPoint("TOPLEFT", 1, -1)
+					slot.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+					slot.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+					slot.key = UI.Text(slot, 9)
+					slot.key:SetPoint("TOPRIGHT", -1, -1)
+					slot:SetScript("OnClick", ILL.DropOnSlot)
+					slot:SetScript("OnReceiveDrag", ILL.DropOnSlot)
+					slot:SetScript("OnEnter", function(self)
+						self.edge:SetColor(ILL.GOLD[1], ILL.GOLD[2], ILL.GOLD[3], 1)
+						GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+						GameTooltip:SetText(L["Case %d de votre barre principale"]:format(self.n), UI.accent[1], UI.accent[2], UI.accent[3])
+						GameTooltip:AddLine(L["Déposez-y une icône « Lyo: » : elle remplace ce que la case porte, qui revient sous la souris."], 1, 1, 1, true)
+						GameTooltip:Show()
+					end)
+					slot:SetScript("OnLeave", function(self)
+						self.edge:SetColor(M.SLOT_LINE[1], M.SLOT_LINE[2], M.SLOT_LINE[3], 1)
+						GameTooltip:Hide()
+					end)
+					a.slots[i] = slot
+				end
+				return a
+			end,
+			paint = function(a)
+				for i = #barIcons + 1, #macros do barIcons[i] = ILL.MacroIcon(a.icons) end
+				for i, icon in ipairs(barIcons) do
+					local macro = macros[i]
+					icon.macro = macro
+					icon:SetShown(macro ~= nil)
+					if macro then
+						icon.texture:SetTexture(macro.icon or M.NONE)
+						icon:ClearAllPoints()
+						icon:SetPoint("TOPLEFT", ((i - 1) % M.PER_ROW) * (M.ICON + M.ICON_GAP), -math.floor((i - 1) / M.PER_ROW) * (M.ICON + M.ICON_GAP))
+					end
+				end
+				local count = #macros
+				local across = math.min(count, M.PER_ROW)
+				local iconsW = across > 0 and across * M.ICON + (across - 1) * M.ICON_GAP or 0
+				local height = count > 0 and math.ceil(count / M.PER_ROW) * (M.ICON + M.ICON_GAP) - M.ICON_GAP or M.SLOT
+				a.icons:SetSize(math.max(1, iconsW), height)
+				a.icons:ClearAllPoints()
+				a.icons:SetPoint("LEFT")
+				a.arrow:ClearAllPoints()
+				a.arrow:SetPoint("LEFT", iconsW + (count > 0 and M.GAP or 0), 0)
+				a.bar:ClearAllPoints()
+				a.bar:SetPoint("LEFT", a.arrow, "RIGHT", M.GAP, 0)
+				for _, slot in ipairs(a.slots) do -- ce que porte vraiment chaque case, et sa touche
+					local texture = GetActionTexture and GetActionTexture(slot.n)
+					local key = GetBindingKey and GetBindingKey("ACTIONBUTTON" .. slot.n)
+					texture = HOME.Plain(texture) and texture or nil
+					slot.icon:SetTexture(texture)
+					slot.icon:SetShown(texture ~= nil)
+					slot.key:SetText(HOME.Plain(key) and GetBindingText and GetBindingText(key, true) or "")
+				end
+				a:SetSize(iconsW + (count > 0 and M.GAP or 0) + M.ARROW_W + M.GAP + a.bar:GetWidth(), math.max(height, M.SLOT))
+			end },
+	}
+end, { "actionBarMacros", "rankChoice" }))
+
 -- Petites barres des vignettes de choix (maquette : .pick .mb et MB) : fond sombre, trait noir, la vie à la couleur
 -- de sa classe puis les segments du choix, en part de la barre : { début, largeur, couleur, hauteur (bande) }.
 -- Couleurs de la maquette : mon soin, celui d'un autre soigneur (plus pâle), tous ensemble, bouclier.
@@ -4394,13 +4564,13 @@ local function Chapters()
 			} },
 			{ "Macros pour les barres", master = "actionBarMacros", {
 				{ "check", "actionBarMacros", "Créer une macro par sort de mes clics", "Lyorune crée et tient à jour de vraies macros du jeu (leur nom commence par « Lyo: »), rangées dans /macro, onglet de votre personnage. Il ne touche à aucune autre macro." },
-				{ "note", "Cliquez sur une icône, puis déposez-la dans une barre de sorts. La macro vise le joueur sous la souris, sinon votre cible, sinon vous.", 30, dep = { "actionBarMacros", true } },
-				{ "custom", BarIcons, dep = { "actionBarMacros", true } },
+				-- (maquette : la bande, puis le bouton ; la note d'avant est dans sa légende et dans la bulle des icônes)
+				{ "custom", ILL.Macros, dep = { "actionBarMacros", true } },
 				{ "button", "Retirer les macros de Lyorune", function()
 					if not Z:RemoveBarMacros() then return end -- en combat : refusé, l'option reste cochée
 					Z.db.actionBarMacros = false
 					RefreshShownPages() -- l'interrupteur et les icônes suivent
-				end, "Supprime les macros « Lyo: » et décoche l'option. Vos autres macros ne sont pas touchées." },
+				end, "Supprime les macros « Lyo: » et décoche l'option. Vos autres macros ne sont pas touchées.", dep = { "actionBarMacros", true } }, -- (grisé, toujours utilisable)
 			} },
 		} },
 		{ name = "Mes soins", family = "Soigner", rune = 23, old = { "Soins" }, intro = "Ce que vous voyez de vos soins posés sur les joueurs.", sections = {
