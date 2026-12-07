@@ -565,10 +565,10 @@ Z.translations.enUS = {
 			.. "À gauche, les |cff33dd88chapitres|r, rangés en cinq familles (Commencer, Soigner, Voir, Groupe, Partager) ; un chiffre d'or compte vos réglages changés.\n\n"
 			.. "Son habillage se choisit dans Général et aide : Moderne, Classique, MMORPG, Noël ou celui de votre classe."] =
 		"Everything is set here and saved by itself. Nothing is mandatory: every element has its checkbox.\n\nOn the left, the |cff33dd88chapters|r, sorted into five families (Get started, Heal, Display, Group, Share); a golden number counts your changed settings.\n\nIts look is picked in General and help: Modern, Classic, MMORPG, Christmas or the one for your class.",
-	["Tout le chapitre tient sur une page, chaque partie sous son titre ; ses |cff33dd88onglets|r, sous son nom, y font défiler et suivent votre lecture (l'onglet ouvert est souligné). La case au bout d'un titre allume ou coupe la fonction de sa partie ; les réglages qui en dépendent se grisent, et un réglage propre à un seul choix (Ordre des rôles, en rangement « Par rôle ») n'apparaît qu'avec lui. En tête d'une partie, une |cff33dd88bande|r de fausses cases montre ce que ses réglages changent ; ses barres glissent quand vous en changez un, avec « Barres animées ». Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation. Les noms y sont courts, la recherche garde le nom complet ; survolez un réglage, son explication s'écrit dans « À quoi ça sert ».\n\n"
+	["Tout le chapitre tient sur une page, chaque partie sous son titre ; ses |cff33dd88onglets|r, sous son nom, y font défiler et suivent votre lecture (l'onglet ouvert est souligné). La case au bout d'un titre allume ou coupe la fonction de sa partie ; les réglages qui en dépendent se grisent, et un réglage propre à un seul choix (Ordre des rôles, en rangement « Par rôle ») n'apparaît qu'avec lui. En tête d'une partie, une |cff33dd88bande|r de fausses cases montre ce que ses réglages changent ; ses barres glissent quand vous en changez un, avec « Barres animées ». Un choix qui se voit se fait en vignettes, de petites cases dessinées avec ce choix. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation. Les noms y sont courts, la recherche garde le nom complet ; survolez un réglage, son explication s'écrit dans « À quoi ça sert ».\n\n"
 			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » à côté du nom du chapitre, "
 			.. "ou « Annuler mes changements », en bas à gauche. En bas à droite, « Enregistrer mes réglages » les garde sous un nom."] =
-		"The whole chapter fits on one page, each part under its title; its |cff33dd88tabs|r, below its name, scroll to them and follow your reading (the open one is underlined). The box at the end of a title turns its part's feature on or off; the settings that depend on it turn grey, and a setting that belongs to one choice only (Role order, with \"By role\" sorting) only appears with it. At the top of a part, a |cff33dd88strip|r of fake cells shows what its settings change; its bars glide when you change one, with \"Animated bars\". A number is set on a rail: its |cffffd140golden line|r marks the default value. Names are short there, the search keeps the full name; hover a setting and its explanation shows in \"What it does\".\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" next to the chapter name, or \"Undo my changes\", at the bottom left. At the bottom right, \"Save my settings\" keeps them under a name.",
+		"The whole chapter fits on one page, each part under its title; its |cff33dd88tabs|r, below its name, scroll to them and follow your reading (the open one is underlined). The box at the end of a title turns its part's feature on or off; the settings that depend on it turn grey, and a setting that belongs to one choice only (Role order, with \"By role\" sorting) only appears with it. At the top of a part, a |cff33dd88strip|r of fake cells shows what its settings change; its bars glide when you change one, with \"Animated bars\". A choice you can see is picked as thumbnails, small cells drawn with that choice. A number is set on a rail: its |cffffd140golden line|r marks the default value. Names are short there, the search keeps the full name; hover a setting and its explanation shows in \"What it does\".\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" next to the chapter name, or \"Undo my changes\", at the bottom left. At the bottom right, \"Save my settings\" keeps them under a name.",
 	["La |cff33dd88case témoin|r suit chaque réglage en direct, avec un faux groupe dessous ; « Rejouer » relance son éclat de soin.\n\n"
 			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test. Tout en bas, |cff33dd88À quoi ça sert|r explique le réglage que vous survolez."] =
 		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it; \"Replay\" plays its healing burst again.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"25\" and \"40\" buttons open test mode. At the very bottom, |cff33dd88What it does|r explains the setting under your mouse.",
@@ -1729,4 +1729,28 @@ Z.translations.enUS = {
 	["Temps restant et coche verte"] = "Time left and green tick", ["Infobulle hors combat"] = "Tooltip out of combat",
 	["Halo autour du trait"] = "Glow around the line",
 
+	-- Apparence (10i)
+	["Thème des cases"] = "Cell theme", ["Rendu en un clic"] = "One-click look", ["Pleine vie"] = "Full health",
+	["Placer les éléments de la case"] = "Place the cell elements", ["Ouvrir..."] = "Open...",
+	["Le contraste élevé remplace le thème et la texture des cases."] = "High contrast replaces the cell theme and texture.",
+	["Avec LibSharedMedia, ses textures s'ajoutent à la liste."] = "With LibSharedMedia, its textures are added to the list.",
+	["Les barres glissent vers leur nouvelle valeur au lieu de sauter."] = "Bars glide to their new value instead of jumping.",
+	["Largeur d'une case, en pixels, à l'échelle 100 %."] = "Width of a cell, in pixels, at 100 % scale.",
+	["Hauteur d'une case, en pixels, à l'échelle 100 %."] = "Height of a cell, in pixels, at 100 % scale.",
+	["Agrandit ou réduit tous les cadres de Lyorune d'un coup."] = "Enlarges or shrinks all Lyorune frames at once.",
+	["Écart entre deux cases, en pixels."] = "Gap between two cells, in pixels.",
+	["Opacité de tous les cadres."] = "Opacity of all frames.",
+	["Un joueur trop loin pour vos soins pâlit jusqu'à cette opacité."] = "A player too far for your heals fades to this opacity.",
+	["Plus bas : des barres moins vives, pour reposer les yeux."] = "Lower: less vivid bars, easier on the eyes.",
+	["Taille du nom et du texte de vie."] = "Size of the name and health text.",
+	["Hauteur de la barre de mana, en pixels."] = "Height of the mana bar, in pixels.",
+	["%d × %d, texte %d"] = "%d × %d, text %d",
+	["Taille réelle : %d × %d, espacement %d"] = "Real size: %d × %d, spacing %d",
+	["11 à 25 joueurs : %d × %d"] = "11 to 25 players: %d × %d", ["26 à 40 joueurs : %d × %d"] = "26 to 40 players: %d × %d",
+	["Le %s ne rétrécit pas"] = "The %s does not shrink",
+	["À portée : %d %%"] = "In range: %d %%", ["Hors de portée : %d %%"] = "Out of range: %d %%", ["Luminosité %d %%"] = "Brightness %d %%",
+	["%s : pas de barre"] = "%s: no bar", ["%s soigneur : mana"] = "%s healer: mana",
+	["rage"] = "rage", ["énergie"] = "energy", ["focalisation"] = "focus", ["puissance runique"] = "runic power",
+	["Opacité des cadres %d %%, hors de portée %d %%."] = "Frame opacity %d %%, out of range %d %%.",
+	["Un rendu en un clic : opacité des cadres et opacité hors de portée, à ajuster ensuite avec les réglages ci-dessus."] = "A look in one click: frame opacity and out-of-range opacity, then fine-tune with the settings above.",
 }

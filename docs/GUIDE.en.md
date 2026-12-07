@@ -321,17 +321,15 @@ Drag the "Test mode" banner to move the fake group: your real frames will take t
 
 ## 8. Look
 
-**Look** chapter:
+**Look** chapter, in three tabs (Shape and size, Colours and transparency, Text and mana). Each part opens on a picture of cells drawn like yours, and each choice you can see is picked as thumbnails: a small cell drawn with that choice, in your colours. Hover a cell of the picture: its setting is named, a click takes you there.
 
-- **Cell size**: width, height and overall scale; spacing and shrinking in large raids further down the same part (see part 6).
-- **Cell shape**: four thumbnails show each shape like a real cell: your colours, your icons (heals, debuffs, role, buff) and your placements, at the shape's original size. **Bar** (name on the left, health on the right), **Tile** (the original shape), **Square** (small, for large raids) and **Strip** (one long, thin line). One click is enough: size, text and mana bar follow. You then fine-tune each value in the Cell size part, just above. "Undo" cancels the last choice, "See it live" shows a fake group of 10 players.
-- **Cell corners**: square or rounded, whatever the shape.
-- **Theme**: Neon, Clean, Glass, Classic or Heroic (flat and modern, lightly embossed, glassy, like the game's raid frames, or textured with a golden border).
-- **High contrast**: frames on a black background, white border, larger text. It also applies to Lyorune's windows, in very dark grey with light text (easier on the eyes than pure black and white). It replaces the theme and the bar texture: both lines stay greyed out while it is on.
-- **Class colours**: "Vivid" (default) for bold, bright colours, or "Natural" for the game's own. Greyed out when the bars do not use class colours.
-- **Transparency**: "Frame opacity (%)" and "Out-of-range opacity (%)". Further down, "Bar brightness (%)" and three one-click presets: "Subtle", "Semi-transparent", "Clearly visible".
-- **Text**: the player name, the health text (missing health, percentage, health and total such as "1400 / 2000", written under the name on Bar and Banner so the name keeps its room, or nothing) and the text size.
-- **Mana bar**: for everyone, for healers only, or none; its height, its colour and the percentage written in it are further down the same part (see part 2).
+- **Cell shape**: four large thumbnails show each shape like a real cell: your colours, your icons (heals, debuffs, role, buff) and your placements, at the shape's original size, written to the right of its name. **Bar** (name on the left, health on the right), **Tile** (the original shape), **Square** (small, for large raids) and **Strip** (one long, thin line). One click is enough: size, text and mana bar follow. You then fine-tune each value in the Cell size part, just below. "Undo" cancels the last choice, "See it live" shows a fake group of 10 players.
+- **Cell corners**: square or rounded, whatever the shape. Just below, "Place the cell elements", with its "Open..." button.
+- **Cell size**: the picture shows three cells at their real size on your screen (scale included) with their spacing and, if "Shrink cells in large raids" is ticked, the size they take from 11 to 25 players, then from 26 to 40. Then width, height, overall scale and spacing (see part 6).
+- **Colours**: the picture shows a warrior, a druid, a mage, a paladin and a rogue, in their class colour or their remaining health colour. **High contrast**: frames on a black background, white border, larger text. It also applies to Lyorune's windows, in very dark grey with light text (easier on the eyes than pure black and white). It replaces the theme and the bar texture: both choices stay greyed out while it is on, and a sentence says so. **Cell theme**: Neon, Clean, Glass, Classic or Heroic. **Bar colour** and **Class colours**, side by side: "Vivid" (default) for bold, bright colours, or "Natural" for the game's own, greyed out when the bars do not use class colours. **Bar texture**: the theme's, Lyorune, Blizzard or Raid; with LibSharedMedia, its textures are added to the thumbnails.
+- **Transparency**: the picture sets three cells on a landscape: a player in range, at the frame opacity, a player out of range (both opacities add up, as on your frames) and one at the bar brightness. Then "Frame opacity", "Out-of-range opacity", "Bar brightness" and the **one-click look** as thumbnails: "Subtle", "Semi-transparent", "Clearly visible". The thumbnail whose two opacities are yours stays lit.
+- **Text**: the picture shows three players at their real size, at full health, 63 % and 31 %. Then the player name, the health text as thumbnails (missing health, percentage, health and total such as "1400 / 2000", written under the name on Bar and Banner so the name keeps its room, or nothing) and the text size.
+- **Mana bar**: for everyone, for healers only, or none, as thumbnails; the picture below shows two healers, a warrior and a rogue, with their bar (mana, rage, energy) or without. Its height, its colour (as swatches) and the percentage written in it come next (see part 2).
 
 ### Lyorune's windows
 
