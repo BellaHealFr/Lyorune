@@ -289,7 +289,7 @@ local steps = {
 	{
 		title = "Recherche et Accueil",
 		text = "Un réglage introuvable ? Tapez un mot dans la |cff33dd88recherche|r (|cff33dd88Ctrl F|r) : un réglage, avec sa valeur, ou un chapitre ; un clic vous y mène. Votre |cff33dd88profil|r, en haut à droite, mène à Profils et partage.\n\n"
-			.. "L'|cff33dd88Accueil|r, en haut de la barre, montre votre |cff33dd88cadre de raid|r en miniature (un clic sur sa légende mène au réglage), vos |cff33dd88raccourcis|r dessinés, vos réglages changés et la dernière version, et relance ce tutoriel. "
+			.. "L'|cff33dd88Accueil|r, en haut de la barre, montre votre |cff33dd88cadre de raid|r en miniature (un clic sur sa légende, un repère ou une case mène au réglage), vos |cff33dd88raccourcis|r dessinés, vos réglages changés et la dernière version, et relance ce tutoriel. "
 			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : |cff33dd88Me montrer dans|r mène au chapitre de chacune. "
 			.. "Tout en bas, |cff33dd88Les amis de Lyorune|r : Lyorune en chiffres, le canal des soigneurs (français, anglais) et votre carnet de soigneur.",
 		window = "Accueil",

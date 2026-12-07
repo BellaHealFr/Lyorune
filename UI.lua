@@ -2128,6 +2128,30 @@ UI.BAND = { PAD_TOP = 13, PAD_BOTTOM = 9, PAD_X = 12, GAP = 16, ROW_GAP = 12, CA
 	VEIL = { 0.09, 0.09, 0.10, 0.62 }, FADE_FROM = 0.35, FADE = 0.2 }
 local BAND_GLIDE = Enum.StatusBarInterpolation and Enum.StatusBarInterpolation.ExponentialEaseOut
 
+-- Figure d'une bande qui mène à un réglage : son nom en bulle, un clic y mène (band.Go, posé par Options.lua)
+-- Bulle d'un dessin qui mène à un réglage : son nom, et ce que fait un clic
+function UI.GoTip(owner, name)
+	if not name then return end
+	GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+	GameTooltip:SetText(name, 1, 1, 1)
+	GameTooltip:AddLine(L["Un clic mène au réglage."], 0.8, 0.8, 0.8, true)
+	GameTooltip:Show()
+end
+local function FigureEnter(f)
+	f.hover:Show()
+	UI.GoTip(f, f.band.Name and f.band.Name(f.go))
+end
+local function FigureLeave(f)
+	f.hover:Hide()
+	if GameTooltip:GetOwner() == f then GameTooltip:Hide() end
+end
+local function FigureClick(f, button)
+	-- (relâché hors du dessin : rien, comme un vrai bouton)
+	if button ~= "LeftButton" or not f.go or not f.band.Go or not f:IsMouseOver() then return end
+	PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856)
+	f.band.Go(f.go)
+end
+
 function UI.Band(parent, width, draw, keys)
 	local B = UI.BAND
 	local band = CreateFrame("Frame", nil, parent)
@@ -2175,8 +2199,20 @@ function UI.Band(parent, width, draw, keys)
 				f.caption:SetJustifyH("CENTER")
 				f.caption:SetJustifyV("TOP")
 				f.caption:SetSpacing(1)
+				f.hover = UI.Tex(f, "BACKGROUND", 1, 1, 1, 0.05) -- éclairée au survol, comme une ligne de légende
+				f.hover:SetPoint("TOPLEFT", -4, 4)
+				f.hover:SetPoint("BOTTOMRIGHT", 4, -2)
+				f.hover:Hide()
+				f:SetScript("OnEnter", FigureEnter)
+				f:SetScript("OnLeave", FigureLeave)
+				f:SetScript("OnMouseUp", FigureClick)
+				f.band = band
 				band.figs[i] = f
 			end
+			-- une figure mène à son réglage (fig.go, sa clé) : rien ne se règle sur un dessin, chaque réglage n'a
+			-- qu'un endroit ; une figure faite de vrais boutons (icônes « Lyo: », cases de la barre) n'en a pas
+			f.go = fig.go
+			f:EnableMouse(fig.go ~= nil)
 			if fig.br and #rows[#rows].figs > 0 then
 				rows[#rows].width = x - gap
 				rows[#rows + 1] = { figs = {} }

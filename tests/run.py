@@ -18465,6 +18465,87 @@ step("refonte des options, sous-lot 10e2b : bande des macros (vraies icones Lyo:
   assert(ok, err)
 end)
 
+step("refonte des options, sous-lot Verif. a : figures des bandes, reperes et cases de la miniature, ligne du profil menent a leur reglage", function()
+  local L = Z.L
+  local goTo, toggle = Z.GoToOption, Z.ToggleOptions
+  local ok, err = pcall(function()
+    -- Bandes : chaque figure à clé prend la souris, sa bulle donne le nom du réglage, un clic y mène
+    local went
+    local function Check(chapter, count)
+      Z:ToggleOptions(chapter)
+      local w = Z:OptionsWindow()
+      local page = w.Select(chapter)
+      local led = 0
+      for _, band in ipairs(page.bands or {}) do
+        band:Update()
+        for i = 1, band.count do
+          local f = band.figs[i]
+          if f.go then
+            led = led + 1
+            assert(f:IsMouseEnabled() and Z.SettingName(f.go), chapter .. " : reglage sans ligne " .. f.go)
+            f:Run("OnEnter")
+            assert(f.hover:IsShown(), "figure eclairee au survol")
+            f:Run("OnLeave")
+            went = nil
+            Z.GoToOption = function(_, key) went = key return true end
+            f:Run("OnMouseUp", "RightButton")
+            assert(went == nil, "clic droit sans effet")
+            f._mouseAway = true
+            f:Run("OnMouseUp", "LeftButton")
+            f._mouseAway = nil
+            assert(went == nil, "relache hors du dessin sans effet")
+            f:Run("OnMouseUp", "LeftButton")
+            Z.GoToOption = goTo
+            assert(went == f.go, "clic : " .. tostring(went))
+          else
+            assert(not f:IsMouseEnabled(), "figure sans reglage : pas de souris (vrais boutons dedans)")
+          end
+        end
+      end
+      assert(led == count, chapter .. " : " .. led .. " figures menent a un reglage")
+      w:Hide()
+    end
+    Check("Vie et portée", 3 + 2 + 5 + 4)
+    Check("Sorts et raccourcis", 3 + 3)
+    -- Miniature de l'Accueil : un repère fait comme sa ligne de légende, les cases mènent à la forme
+    Z:ToggleOptions("Accueil")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Accueil")
+    local raid, profile
+    for _, part in ipairs(page.parts) do
+      if part.widget.holder and part.widget.marks then raid = part.widget end
+      if part.widget.go and part.widget.desc then profile = part.widget end
+    end
+    Z.GoToOption = function(_, key) went = key return true end
+    for n, key in ipairs({ "shape", "layout", "manaBars", "missingBuffs" }) do
+      local mark = raid.marks[n]
+      assert(mark:IsMouseEnabled(), "repere " .. n .. " prend la souris")
+      mark:Run("OnEnter")
+      assert(raid.lines[n].hover:IsShown(), "repere " .. n .. " : sa ligne eclairee")
+      mark:Run("OnLeave")
+      assert(not raid.lines[n].hover:IsShown(), "repere " .. n .. " : ligne eteinte")
+      went = nil
+      mark:Run("OnMouseUp", "LeftButton")
+      assert(went == key, "repere " .. n .. " : " .. tostring(went))
+    end
+    went = nil
+    raid.holder:Run("OnMouseUp", "LeftButton")
+    assert(raid.holder:IsMouseEnabled() and went == "shape", "cases : forme des cases")
+    Z.GoToOption = goTo
+    -- Ligne du profil : comme son bouton, Profils et partage
+    local opened
+    Z.ToggleOptions = function(_, chapter) opened = chapter end
+    profile:Run("OnMouseUp", "LeftButton")
+    Z.ToggleOptions = toggle
+    assert(opened == "Profils et partage", "ligne du profil : " .. tostring(opened))
+    assert(Z.translations.enUS["Un clic mène au réglage."], "sans traduction")
+    w:Hide()
+  end)
+  Z.GoToOption, Z.ToggleOptions = goTo, toggle
+  assert(ok, err)
+end)
+
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,

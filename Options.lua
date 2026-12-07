@@ -2649,6 +2649,10 @@ local function ActiveProfile(page, width)
 	box:SetScript("OnShow", box.Update)
 	box:Update()
 	Explain(box, L["Profil actif"], HOME.PROFILE_HELP)
+	-- la ligne entière mène aussi au chapitre Profils et partage, comme son bouton
+	box:SetScript("OnMouseUp", function(_, button) if button == "LeftButton" and box:IsMouseOver() then box.go:Click() end end)
+	box:HookScript("OnEnter", function() UI.GoTip(box, L["Profils et partage"]) end)
+	box:HookScript("OnLeave", function() if GameTooltip:GetOwner() == box then GameTooltip:Hide() end end)
 	Register(page, L["Profil actif"], box, L[HOME.PROFILE_HELP])
 	return box
 end
@@ -2919,6 +2923,28 @@ function HOME.RaidFrame(page, width)
 	box.holder = CreateFrame("Frame", nil, box.frame) -- les cases, réduites d'un bloc
 	box.cells, box.labels, box.lines, box.marks, box.pets, box.panels, box.boxes = {}, {}, {}, {}, {}, {}, {}
 	for n = 1, 4 do box.marks[n] = HOME.RaidMark(box.frame, n) end
+	-- Repères sur la miniature : chacun fait comme sa ligne de légende (éclairée au survol, un clic mène au
+	-- réglage) ; les cases mènent au repère 1, la forme des cases. Rien ne se règle sur le dessin.
+	local function Lead(frame, n)
+		frame:EnableMouse(true)
+		frame:SetScript("OnEnter", function()
+			local line = box.lines[n]
+			if not line then return end
+			line:GetScript("OnEnter")(line)
+			UI.GoTip(frame, line.name:GetText())
+		end)
+		frame:SetScript("OnLeave", function()
+			local line = box.lines[n]
+			if line then line:GetScript("OnLeave")(line) end
+			if GameTooltip:GetOwner() == frame then GameTooltip:Hide() end
+		end)
+		frame:SetScript("OnMouseUp", function(_, button) -- (relâché hors du dessin : rien, comme un vrai bouton)
+			local line = box.lines[n]
+			if line and button == "LeftButton" and frame:IsMouseOver() then line:Click() end
+		end)
+	end
+	for n = 1, 4 do Lead(box.marks[n], n) end
+	Lead(box.holder, 1)
 
 	function box:Update()
 		local db = Z.db
@@ -4056,6 +4082,9 @@ function ILL.Make(draw, keys)
 	for _, key in ipairs(ILL.COMMON) do keys[#keys + 1] = key end
 	return function(page, width)
 		local band = UI.Band(page, width, draw, keys)
+		-- une figure à clé (go) mène à son réglage, dans cette page ou une autre : bulle à son nom
+		band.Go = function(key) Z:GoToOption(key) end
+		band.Name = Z.SettingName
 		band:Update()
 		return band
 	end
@@ -4071,9 +4100,9 @@ ILL.Incoming = ILL.Make(function()
 		or split == "MINE" and "Seulement le vôtre" or "Tous les soins, une seule couleur"
 	return {
 		{ index = 3, pose = P({ class = "WARRIOR", health = 52, mine = on and 18 or 0, veil = veil and 0.6 or nil,
-			hotLeft = Z.hotSpells[Z.class] and 8 or 0 }), caption = L[veil and "Votre soin en route, qui se remplit pendant l'incantation" or "Votre soin en route"] },
-		{ index = 4, pose = P({ class = "MAGE", health = 48, mine = on and 14 or 0, others = on and 12 or 0 }), caption = L[other] },
-		{ index = 5, pose = P({ class = "PALADIN", health = 82, mine = on and 26 or 0 }),
+			hotLeft = Z.hotSpells[Z.class] and 8 or 0 }), go = "showIncoming", caption = L[veil and "Votre soin en route, qui se remplit pendant l'incantation" or "Votre soin en route"] },
+		{ index = 4, pose = P({ class = "MAGE", health = 48, mine = on and 14 or 0, others = on and 12 or 0 }), go = "incomingSplit", caption = L[other] },
+		{ index = 5, pose = P({ class = "PALADIN", health = 82, mine = on and 26 or 0 }), go = "overhealWarn",
 			caption = L[db.overhealWarn and "Trop de soins : la part perdue en rayures" or "Trop de soins (alerte coupée)"] },
 	}
 end, { "showIncoming", "incomingSplit", "incomingText", "overhealWarn", "castFill", "hotPrediction" })
@@ -4084,8 +4113,9 @@ ILL.Shield = ILL.Make(function()
 	local shield = not db.showAbsorb and "Bouclier caché"
 		or db.absorbStyle == "FOLLOW" and "Bouclier à la suite de la vie" or "Bouclier en bande sous la vie"
 	return {
-		{ index = 3, pose = P({ class = "WARRIOR", health = 70, shield = 18 }), caption = L[shield] },
-		{ index = 8, pose = P({ class = "WARLOCK", health = 64, healAbsorb = 14 }),
+		{ index = 3, pose = P({ class = "WARRIOR", health = 70, shield = 18 }), go = db.showAbsorb and "absorbStyle" or "showAbsorb",
+			caption = L[shield] },
+		{ index = 8, pose = P({ class = "WARLOCK", health = 64, healAbsorb = 14 }), go = "showHealAbsorb",
 			caption = L[db.showHealAbsorb and "Absorption de soins : la part « mangée » avant vos soins" or "Absorption de soins cachée"] },
 	}
 end, { "showAbsorb", "absorbStyle", "absorbText", "showHealAbsorb" })
@@ -4104,6 +4134,7 @@ ILL.Life = ILL.Make(function()
 		local fade = db.healthyFade and health >= db.healthyFadeAt
 		local note = red and "|cffe0604f" .. L["barre rouge"] .. "|r" or fade and L["estompé"] or UI.NBSP
 		figs[i] = { index = ILL.PLACES[i], w = 84, h = 34, pose = Z.FakePose({ class = life[2], health = health }),
+			go = health >= 50 and "healthyFadeAt" or "lowHealthAt", -- le haut suit l'estompage, le bas la vie basse
 			caption = health .. " %\n" .. note }
 	end
 	return figs, 10
@@ -4115,14 +4146,15 @@ ILL.Range = ILL.Make(function()
 	local db, P = Z.db, Z.FakePose
 	local far = db.farHint and db.showCenter
 	local eye = db.losHint and db.showCenter
-	local function Fig(range, los, caption) -- le même mage, à quatre distances
-		return { index = 4, w = 96, h = 34, pose = P({ class = "MAGE", health = 72, range = range, los = los }), caption = L[caption] }
+	local function Fig(range, los, caption, go) -- le même mage, à quatre distances
+		return { index = 4, w = 96, h = 34, pose = P({ class = "MAGE", health = 72, range = range, los = los }), caption = L[caption],
+			go = go }
 	end
 	return {
-		Fig(nil, nil, "À portée"),
-		Fig(1, nil, "Hors de portée"),
-		Fig(db.farHint and 2 or 1, nil, far and "Très loin : empreintes" or "Très loin"),
-		Fig(nil, true, eye and "Soin refusé, hors de vue" or "Hors de vue (rien)"),
+		Fig(nil, nil, "À portée", "rangeAlpha"),
+		Fig(1, nil, "Hors de portée", "rangeAlpha"),
+		Fig(db.farHint and 2 or 1, nil, far and "Très loin : empreintes" or "Très loin", "farHint"),
+		Fig(nil, true, eye and "Soin refusé, hors de vue" or "Hors de vue (rien)", "losHint"),
 	}
 end, { "farHint", "losHint", "showCenter" })
 
@@ -4168,7 +4200,7 @@ ILL.Behave = ILL.FollowClicks(ILL.Make(function()
 		dead = L["Votre raccourci de soin ne fait rien sur un mort"]
 	end
 	return {
-		{ kind = "frise", caption = L[db.castOnDown and "Le sort part dès l'appui" or "Le sort part quand le bouton est relâché"],
+		{ kind = "frise", go = "castOnDown", caption = L[db.castOnDown and "Le sort part dès l'appui" or "Le sort part quand le bouton est relâché"],
 			build = function(parent)
 				local a = CreateFrame("Frame", nil, parent)
 				a:SetSize(150, 44)
@@ -4203,8 +4235,8 @@ ILL.Behave = ILL.FollowClicks(ILL.Make(function()
 				a.dot:ClearAllPoints()
 				a.dot:SetPoint("CENTER", a, "TOPLEFT", db.castOnDown and 30 or 110, -6)
 			end },
-		{ index = 6, w = 110, h = 38, pose = P({ class = "PALADIN", health = 0, name = "Kesh" }), caption = dead },
-		{ index = 7, w = 110, h = 38, pose = P({ health = 76, enemy = true, name = L["Brute du Fléau"], text = L["Cible"] }),
+		{ index = 6, w = 110, h = 38, pose = P({ class = "PALADIN", health = 0, name = "Kesh" }), go = "autoRes", caption = dead },
+		{ index = 7, w = 110, h = 38, pose = P({ health = 76, enemy = true, name = L["Brute du Fléau"], text = L["Cible"] }), go = "enemyGuard",
 			caption = L[db.enemyGuard and "Ennemi : un raccourci sans variante « Sur un ennemi » ne lance rien" or "Ennemi : votre soin part quand même"] },
 	}
 end, { "castOnDown", "autoRes", "enemyGuard" }))
@@ -4264,7 +4296,7 @@ ILL.Ranks = ILL.FollowClicks(ILL.Make(function()
 		cell = L["Il reçoit le rang choisi"]
 	end
 	return {
-		{ kind = "rangs", caption = L[db.rankChoice and "Clic droit sur un sort de la fenêtre de choix : ses rangs" or "Toujours le rang le plus haut"],
+		{ kind = "rangs", go = "rankChoice", caption = L[db.rankChoice and "Clic droit sur un sort de la fenêtre de choix : ses rangs" or "Toujours le rang le plus haut"],
 			build = function(parent)
 				local a = CreateFrame("Frame", nil, parent)
 				a.bg = UI.Tex(a, "BACKGROUND", ILL.PANEL[1], ILL.PANEL[2], ILL.PANEL[3], 1)
@@ -4297,8 +4329,9 @@ ILL.Ranks = ILL.FollowClicks(ILL.Make(function()
 				a.on:SetPoint("RIGHT", -1, 0)
 				a.on:SetHeight(15)
 			end },
-		{ index = 8, w = 120, h = 38, pose = P({ class = "HUNTER", health = 55, name = "Pipou", text = L["niveau %d"]:format(level) }), caption = cell },
-		{ kind = "ligne", br = true, caption = L[db.trinketButtons and "Bijou du haut utilisé juste avant le sort" or "Pas de bouton de bijou"],
+		{ index = 8, w = 120, h = 38, pose = P({ class = "HUNTER", health = 55, name = "Pipou", text = L["niveau %d"]:format(level) }), go = "rankAdapt",
+			caption = cell },
+		{ kind = "ligne", br = true, go = "trinketButtons", caption = L[db.trinketButtons and "Bijou du haut utilisé juste avant le sort" or "Pas de bouton de bijou"],
 			build = function(parent)
 				local a = CreateFrame("Frame", nil, parent)
 				a.key = UI.Label(a, 11.5)
@@ -4932,13 +4965,21 @@ end
 
 -- Chapitre où se règle un réglage, lu dans la liste ci-dessus : la copie d'une partie d'un profil s'en sert
 -- (Share.lua). Calculé une seule fois, au premier besoin.
-local settingChapter
+local settingChapter, settingName
 function Z.TabOfSetting(key)
 	if not settingChapter then
-		settingChapter = {}
-		EachSetting(Chapters(), function(item, _, chapter) settingChapter[item[2]] = chapter.name end)
+		settingChapter, settingName = {}, {}
+		EachSetting(Chapters(), function(item, _, chapter)
+			settingChapter[item[2]] = chapter.name
+			settingName[item[2]] = L[item.short or item[3]] -- le nom montré dans la page
+		end)
 	end
 	return settingChapter[key]
+end
+
+-- Nom d'un réglage tel que la page le montre (bulle d'un dessin qui y mène), nil s'il n'a pas de ligne
+function Z.SettingName(key)
+	return Z.TabOfSetting(key) and settingName[key]
 end
 
 -- Un chapitre par son nom ou un ancien nom (« Me montrer dans <chapitre> » des nouveautés, Changes.lua) : son
