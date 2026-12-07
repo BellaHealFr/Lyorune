@@ -5107,13 +5107,18 @@ end
 
 -- La case du joueur, sa rangée triée, et au-dessus l'infobulle du jeu dessinée sur la première icône, avec la flèche
 ILL.TIP = { BG = { 0.063, 0.067, 0.078 }, EDGE = { 0.420, 0.435, 0.471 }, ROOM = 38, W = 200, H = 62 }
+-- Un cadre d'infobulle du jeu dessiné : fond et bordure
+function ILL.TipFrame(parent)
+	local T, tip = ILL.TIP, CreateFrame("Frame", nil, parent)
+	tip.bg = UI.Tex(tip, "BACKGROUND", T.BG[1], T.BG[2], T.BG[3], 1)
+	tip.bg:SetAllPoints()
+	UI.Border(tip, 1):SetColor(T.EDGE[1], T.EDGE[2], T.EDGE[3], 1)
+	return tip
+end
 function ILL.DebuffCell(f)
 	local art = CreateFrame("Frame", nil, f)
 	art.cell = Z.FakeCell(art)
-	art.tip = CreateFrame("Frame", nil, art)
-	art.tip.bg = UI.Tex(art.tip, "BACKGROUND", ILL.TIP.BG[1], ILL.TIP.BG[2], ILL.TIP.BG[3], 1)
-	art.tip.bg:SetAllPoints()
-	UI.Border(art.tip, 1):SetColor(ILL.TIP.EDGE[1], ILL.TIP.EDGE[2], ILL.TIP.EDGE[3], 1)
+	art.tip = ILL.TipFrame(art)
 	art.tip.name = UI.Text(art.tip, 11)
 	art.tip.name:SetPoint("TOPLEFT", 7, -5)
 	art.tip.name:SetTextColor(1, 1, 1)
@@ -5558,6 +5563,173 @@ ILL.Layout = ILL.Make(function()
 end, { "layout", "keepGroupPlace", "roleOrder", "gridSize", "sortOrder", "horizontal", "groupPanel", "showGroupLabels",
 	"lockMode", "classIntensity" })
 
+-- Joueurs (10h2, maquette : illOnCell, illCenter, illThreat, illMana, illHover) : de fausses cases dessinées par les
+-- règles des vraies (Preview.lua, Fill). Écarts où le code a raison : la bordure rouge paraît dès que le joueur a le
+-- monstre (orange et rouge, Frames.lua, PaintThreat) ; le cadran de l'invocation se montre aussi avec les temps ; la
+-- boisson tourne sans chiffres (Auras.lua, ShowAura) ; le nom du joueur reste sous l'icône au centre.
+ILL.Role = ILL.Make(function()
+	local db, P, figs = Z.db, Z.FakePose, {}
+	local tank = Z.PreviewMember(1) -- (le faux joueur 1 : le tank, chef du groupe)
+	figs[1] = { index = 1, w = 130, h = 44, go = "showRole", pose = P({ class = tank, health = 72, role = "TANK", marker = true,
+		defensive = true }), caption = L["Tank, chef du groupe, marqué d'une étoile, sous Mur protecteur"] }
+	-- le rôle par les talents : seulement pour une classe qui en a (Z.talentRoles, aujourd'hui le druide)
+	if Z.talentRoles.DRUID then
+		figs[#figs + 1] = { index = 4, w = 130, h = 44, go = "talentRole", pose = P({ class = "DRUID", health = 88,
+			role = db.talentRole and "HEALER" or "DAMAGER" }),
+			caption = L[db.talentRole and "Druide Restauration en félin : reste soigneur" or "Druide en félin : le jeu le dit DPS"] }
+	end
+	figs[#figs + 1] = { index = 8, w = 130, h = 44, go = "showDpsRole", pose = P({ class = "MAGE", health = 64, role = "DAMAGER" }),
+		caption = L[db.showRole and db.showDpsRole and "DPS : l'épée" or "DPS : pas d'icône, case plus lisible"] }
+	return figs
+end, { "showRole", "showDpsRole", "talentRole", "showClassIcon", "showMarker", "showLeader", "showDefensives" })
+
+-- Icône au centre : résurrection reçue (et qui relève), invocation proposée, coche verte du relevé (Frames.lua,
+-- Z.FakeCenter : les mêmes règles que les vraies cases)
+ILL.REZ_LEFT = 48 -- secondes qui restent pour accepter la résurrection montrée
+ILL.Center = ILL.Make(function()
+	local db, P = Z.db, Z.FakePose
+	local on, timers = db.showCenter, db.centerTimers
+	local rezzer = db.syncEnabled and db.resSync and select(3, Z.PreviewMember(7)) or nil -- (un faux soigneur)
+	local res = L["Rien au centre"]
+	if on then
+		res = L["Résurrection reçue"]
+		if timers then res = res .. L[", %d s pour l'accepter"]:format(ILL.REZ_LEFT) end
+	end
+	-- (le nom de qui relève remplace « Mort » même sans icône au centre, comme sur les vraies cases)
+	if rezzer then res = res .. L[" ; qui la relève, chez tous ceux qui ont Lyorune"] end
+	local summon = on and db.showSummonPhase
+	return {
+		{ index = 5, w = 120, h = 42, go = "resSync", pose = P({ class = "ROGUE", health = 0, center = "rez", centerLeft = ILL.REZ_LEFT,
+			rezzer = rezzer }), caption = res },
+		{ index = 9, w = 120, h = 42, go = "showSummonPhase", pose = P({ class = "HUNTER", health = 90, center = "summon",
+			centerLeft = 95 }), caption = L[summon and "Invocation proposée" or "Invocation non montrée"] },
+		{ index = 10, w = 120, h = 42, go = "centerTimers", pose = P({ class = "WARLOCK", health = 20, center = "check" }),
+			caption = L[on and timers and "Relevé : coche verte 3 secondes" or "Pas de coche"] },
+	}
+end, { "showCenter", "showSummonPhase", "centerTimers", "resSync", "syncEnabled", "farHint", "losHint" })
+
+-- Menace : les trois niveaux du jeu (1 : va prendre le monstre, 2 : l'a mais va le perdre, 3 : l'a solidement)
+ILL.THREAT = { "Va prendre le monstre", "L'a, mais va le perdre", "L'a solidement" }
+ILL.Threat = ILL.Make(function()
+	local P = Z.FakePose
+	if Z.db.threatShow == "OFF" then
+		return { { index = 8, w = 110, h = 40, go = "threatShow", pose = P({ class = "MAGE", health = 70 }),
+			caption = L["Menace non montrée"] } }
+	end
+	local figs = {}
+	for level, caption in ipairs(ILL.THREAT) do
+		figs[level] = { index = 8, w = 110, h = 40, go = (level == 1 and Z.db.threatShow ~= "BORDER") and "threatGlow" or "threatShow",
+			pose = P({ class = "MAGE", health = 70, threat = level }), caption = L[caption] }
+	end
+	return figs
+end, { "threatShow", "threatGlow" })
+
+-- Mana des soigneurs : un soigneur à 18 % de mana (la boisson sous le seuil), un autre qui boit
+ILL.LOW_MANA = 18
+ILL.Mana = ILL.Make(function()
+	local db, P = Z.db, Z.FakePose
+	local at = tonumber(db.lowManaHealers) or 0
+	local low = L["Mana basse non montrée"]
+	if at > 0 then
+		low = ILL.LOW_MANA <= at and L["Soigneur à %d %% de mana : la boisson à la place du rôle"]:format(ILL.LOW_MANA)
+			or L["%d %% : au-dessus du seuil de %d %%, rien"]:format(ILL.LOW_MANA, at)
+	end
+	return {
+		{ index = 7, w = 130, h = 44, go = "lowManaHealers", pose = P({ class = Z.PreviewMember(7), health = 90, role = "HEALER",
+			mana = ILL.LOW_MANA }), caption = low },
+		{ index = 12, w = 130, h = 44, go = "drinkHealers", pose = P({ class = Z.PreviewMember(12), health = 95, role = "HEALER",
+			mana = 6, drink = true, drinkLeft = 14 }),
+			caption = L[db.drinkHealers and "Il boit : sa boisson et le temps qui reste" or "Boisson non montrée"] },
+	}
+end, { "lowManaHealers", "drinkHealers", "manaBars", "manaPercent" })
+
+-- Au survol : l'infobulle du jeu (votre personnage) et vos raccourcis, comme les vraies cases hors combat (Frames.lua,
+-- OnEnter) ; la case qui reçoit le signal du jeu (la flèche du jeu et un contour doré : l'image du signal n'est pas
+-- vérifiée, elle n'est pas dessinée)
+ILL.HOVER = { LINES = 4, W = 180 }
+function ILL.BuildTip(f)
+	local art = ILL.TipFrame(f)
+	art.lines = {}
+	return art
+end
+function ILL.TipLine(art, i, left, right, r, g, b)
+	local line = art.lines[i]
+	if not line then
+		line = { left = UI.Text(art, 10.5), right = UI.Text(art, 10.5) }
+		line.left:SetPoint("TOPLEFT", 7, -5 - (i - 1) * 14)
+		line.right:SetPoint("TOPRIGHT", -7, -5 - (i - 1) * 14)
+		art.lines[i] = line
+	end
+	line.left:SetText(left)
+	line.left:SetTextColor(r, g, b)
+	line.right:SetText(right or "")
+	line.right:SetTextColor(1, 1, 1)
+	line.left:Show()
+	line.right:Show()
+	return math.ceil(line.left:GetStringWidth() + (right and line.right:GetStringWidth() + 14 or 0))
+end
+function ILL.PaintTip(art)
+	local db, n, wide = Z.db, 0, 0
+	local function Add(...) n = n + 1; wide = math.max(wide, ILL.TipLine(art, n, ...)) end
+	local name = UnitName("player") or L["Joueur"]
+	if db.showTooltip then
+		local cr, cg, cb = Z.ClassColor(Z.class)
+		Add(name, nil, cr, cg, cb)
+		Add(L["Niveau %d %s %s"]:format(UnitLevel("player") or 0, UnitRace("player") or "", UnitClass("player") or ""), nil, 1, 1, 1)
+	else
+		Add(name, nil, 1, 1, 1)
+	end
+	local clicks = ILL.hoverClicks or {}
+	if #clicks > 0 then
+		Add(" ", nil, 1, 1, 1)
+		Add(L["Mes clics"], nil, UI.frameAccent[1], UI.frameAccent[2], UI.frameAccent[3])
+		for i, line in ipairs(clicks) do
+			if i > ILL.HOVER.LINES then Add(L["... et %d autre(s) : chapitre Sorts et raccourcis."]:format(#clicks - ILL.HOVER.LINES), nil, 0.6, 0.6, 0.65) break end
+			Add(line[1], line[2], 0.75, 0.78, 0.85)
+		end
+	end
+	for i = n + 1, #art.lines do art.lines[i].left:Hide() art.lines[i].right:Hide() end
+	art:SetSize(math.max(ILL.HOVER.W, wide + 14), n * 14 + 10)
+end
+function ILL.BuildPing(f)
+	local art = CreateFrame("Frame", nil, f)
+	art.cell = Z.FakeCell(art)
+	art.cell:SetPoint("BOTTOMLEFT")
+	art.edge = UI.Border(art.cell, 2)
+	art.edge:SetColor(ILL.GOLD[1], ILL.GOLD[2], ILL.GOLD[3], 1)
+	art.pointer = art:CreateTexture(nil, "OVERLAY", nil, 7)
+	art.pointer:SetTexture(ILL.CURSOR)
+	art.pointer:SetSize(16, 16)
+	art.pointer:SetPoint("TOPLEFT", art.cell, "CENTER", 0, 0)
+	return art
+end
+function ILL.PaintPing(art)
+	local cellW, cellH = Z.CellSize()
+	local scale = math.min(130 / cellW, 44 / cellH)
+	art.cell:SetScale(scale)
+	Z.DrawFakeCell(art.cell, 3, false, cellW, cellH, nil, Z.FakePose({ class = Z.class, health = 80,
+		name = UnitName("player"), role = "HEALER" }))
+	art.edge:SetShown(Z.db.pingCells)
+	art.pointer:SetShown(Z.db.pingCells)
+	art:SetSize(cellW * scale, cellH * scale)
+end
+ILL.Hover = ILL.FollowClicks(ILL.Make(function()
+	local db = Z.db
+	-- (ni infobulle ni raccourcis : le jeu n'en ouvre aucune, la case seule le dit)
+	local tip = { kind = "tip", go = "clickTooltip", build = ILL.BuildTip, paint = ILL.PaintTip,
+		caption = L[db.showTooltip and "Hors combat : l'infobulle du jeu" or "Seulement le nom"] }
+	ILL.hoverClicks = db.clickTooltip and Z:ClickSummary() or {} -- (lus une fois : PaintTip les reprend)
+	if not (db.showTooltip or #ILL.hoverClicks > 0) then
+		tip = { index = 3, w = 130, h = 44, go = "showTooltip", pose = Z.FakePose({ class = Z.class, health = 80,
+			name = UnitName("player") }), caption = L["Aucune infobulle au survol"] }
+	end
+	return {
+		tip,
+		{ kind = "ping", go = "pingCells", caption = L[db.pingCells and "Touche de signal sur la case : le joueur marqué pour tout le groupe"
+			or "Signal du jeu sur les cases coupé"], build = ILL.BuildPing, paint = ILL.PaintPing },
+	}, 18
+end, { "showTooltip", "clickTooltip", "pingCells" }))
+
 -- Petites barres des vignettes de choix (maquette : .pick .mb et MB) : fond sombre, trait noir, la vie à la couleur
 -- de sa classe puis les segments du choix, en part de la barre : { début, largeur, couleur, hauteur (bande) }.
 -- Couleurs de la maquette : mon soin, celui d'un autre soigneur (plus pâle), tous ensemble, bouclier.
@@ -5657,6 +5829,18 @@ MINI.DISPO = {
 }
 MINI.DISPO.petsPARTY = { MINI.DISPO.petsOFF[1], MINI.DISPO.petsOFF[2], MINI.Px(28, 14, "PET", 6, 3) }
 MINI.DISPO.petsRAID = { MINI.DISPO.petsPARTY[1], MINI.DISPO.petsPARTY[2], MINI.DISPO.petsPARTY[3], MINI.Px(46, 22, MINI.WARLOCK, 10, 1) }
+-- Joueurs (10h2, maquette MB["threatShow:*"], MB["lowManaHealers:*"]) : la case du mage, le trait de menace en haut,
+-- la bordure rouge ; la mana basse en barre bleue à sa part du seuil
+MINI.THREAT = { 1, 0.188, 0.125, 1 } -- (#ff3020)
+MINI.MANA = { 0.169, 0.424, 1, 1 } -- (#2b6cff)
+MINI.DISPO.threatShowOFF = { MINI.Px(0, 72, MINI.MAGE) }
+MINI.DISPO.threatShowBAR = { MINI.Px(0, 72, MINI.MAGE), MINI.Px(0, 72, MINI.THREAT, 3, 9) }
+MINI.DISPO.threatShowBORDER = { MINI.Px(0, 72, MINI.RED), MINI.Px(2, 68, MINI.MAGE, 8, 2) }
+MINI.DISPO.threatShowBOTH = { MINI.Px(0, 72, MINI.RED), MINI.Px(2, 68, MINI.MAGE, 8, 2), MINI.Px(0, 72, MINI.THREAT, 3, 9) }
+for _, choice in ipairs(Z.choices.lowManaHealers) do
+	local at = choice[1]
+	MINI.DISPO["lowManaHealers" .. at] = { MINI.Px(0, 72, MINI.PANEL), MINI.Px(0, at == 0 and 72 or at * 1.8 * 0.72, MINI.MANA, 4) }
+end
 -- (valeur vraie ou fausse de « Sens des groupes » : écrite en mots pour la clé)
 function MINI.DispoPick(key)
 	return { height = MINI.H, draw = function(tile, value) MINI.Paint(tile, MINI.DISPO[key .. tostring(value)]) end }
@@ -5954,30 +6138,36 @@ local function Chapters()
 		} },
 		{ name = "Joueurs", family = "Voir", rune = 18, intro = "Qui est qui dans le groupe, et ce qui lui arrive.", sections = {
 			{ "Sur la case", tab = "Sur la case", {
+				-- (maquette : la bande, puis les sept cases sur deux colonnes, dans son ordre)
+				{ "custom", ILL.Role },
 				{ "check", "showRole", "Icône de rôle (tank, soigneur)" },
 				{ "check", "showDpsRole", "Icône des DPS aussi", "L'épée des DPS sur leur case, à la place de l'icône de rôle. Éteinte : seuls les tanks et les soigneurs ont une icône, les cases restent plus lisibles.", desc = "L'épée des DPS, à côté des tanks et des soigneurs.", dep = { "showRole", true } },
-				{ "check", "talentRole", "Rôle du druide d'après ses talents", "Sur WoW Forever, le jeu change le rôle d'un druide selon sa forme (ours : tank, félin : DPS) et ne le remet pas en forme normale. Cochée : un druide Restauration reste soigneur, un druide Équilibre reste DPS, quelle que soit sa forme (un druide Farouche garde le rôle du jeu). Le vôtre est lu dans vos talents ; celui des autres druides arrive par la synchronisation, s'ils ont Lyorune. Sert à l'icône, à la mana des soigneurs, aux buffs et à la répartition. Le rangement « par rôle » reste celui du jeu. /lyorune role dit ce que Lyorune sait.", desc = "Un druide Restauration reste soigneur, même en félin ou en ours.", fine = true },
+				{ "check", "talentRole", "Rôle du druide d'après ses talents", "Sur WoW Forever, le jeu change le rôle d'un druide selon sa forme (ours : tank, félin : DPS) et ne le remet pas en forme normale. Cochée : un druide Restauration reste soigneur, un druide Équilibre reste DPS, quelle que soit sa forme (un druide Farouche garde le rôle du jeu). Le vôtre est lu dans vos talents ; celui des autres druides arrive par la synchronisation, s'ils ont Lyorune. Sert à l'icône, à la mana des soigneurs, aux buffs et à la répartition. Le rangement « par rôle » reste celui du jeu. /lyorune role dit ce que Lyorune sait.", desc = "Un druide Restauration reste soigneur, même en félin ou en ours." },
 				{ "check", "showClassIcon", "Icône de classe", "Une petite icône de la classe du joueur sur sa case : après l'icône de rôle en Barre et en Bandeau, au bord gauche de la ligne du nom en Tuile et en Carré. Sa place et sa taille se règlent dans l'éditeur de placement.", desc = "La classe de chaque joueur, en image." },
 				{ "check", "showMarker", "Marqueur de raid" },
-				{ "check", "showLeader", "Chef de groupe et assistants", desc = "Une couronne sur la case du chef, un petit drapeau sur celles des assistants en raid." },
+				{ "check", "showLeader", "Chef de groupe et assistants", short = "Chef et assistants", desc = "Une couronne sur la case du chef, un petit drapeau sur celles des assistants en raid." },
 				{ "check", "showDefensives", "Gros défensifs des joueurs", "Mur protecteur, Bouclier divin, Bénédiction de protection, Écorce, Évasion, Bloc de glace... : posés par n'importe qui, avec un liseré bleu, même en combat. Deux au plus, au bord droit de la case (juste avant le chiffre de vie en Barre et en Bandeau). Un de vos sorts de la liste quitte alors la rangée de vos soins.", desc = "Mur protecteur, Bouclier divin, Écorce... : posés par n'importe qui." },
 			} },
 			{ "Icône au centre", master = "showCenter", {
 				{ "check", "showCenter", "Icône au centre de la case", "Réponse à l'appel, résurrection en cours, soin refusé car hors de vue, invocation, autre phase, joueur très loin. Éteinte : aucune de ces icônes (un joueur très loin reste estompé).", desc = "Appel, résurrection, hors de vue, invocation, joueur très loin." },
-				{ "check", "showSummonPhase", "Invocation en cours, autre phase", "Icône au centre de la case : invocation proposée, acceptée ou refusée, ou joueur dans une autre phase (proche en apparence, mais hors d'atteinte).", fine = true, dep = { "showCenter", true } },
-				{ "check", "centerTimers", "Temps restant et coche à l'arrivée", "Icône au centre de la case : le temps qu'il reste pour accepter une résurrection reçue (la vôtre, ou celle d'un soigneur synchronisé) ou une invocation proposée, avec le cadran du jeu qui se vide. Un joueur qui se relève a une coche verte pendant 3 secondes.", fine = true, dep = { "showCenter", true } },
+				{ "custom", ILL.Center },
+				{ "check", "showSummonPhase", "Invocation en cours, autre phase", short = "Invocation, autre phase", "Icône au centre de la case : invocation proposée, acceptée ou refusée, ou joueur dans une autre phase (proche en apparence, mais hors d'atteinte).", dep = { "showCenter", true } },
+				{ "check", "centerTimers", "Temps restant et coche à l'arrivée", short = "Temps restant et coche verte", "Icône au centre de la case : le temps qu'il reste pour accepter une résurrection reçue (la vôtre, ou celle d'un soigneur synchronisé) ou une invocation proposée, avec le cadran du jeu qui se vide. Un joueur qui se relève a une coche verte pendant 3 secondes.", dep = { "showCenter", true } },
 				{ "check", "resSync", "Montrer qui relève qui", "Quand un soigneur commence une résurrection, son nom remplace « Mort » sur la case, chez tous ceux qui ont Lyorune. Pendant un combat de boss ou un match JcJ, le jeu bloque ces messages.", dep = { "syncEnabled", true } },
 			} },
 			{ "Menace", tab = "Menace, mana et survol", {
-				{ "cycle", "threatShow", "Montrer la menace", nil, "Barre lumineuse : un trait en haut de la vie, jaune quand le joueur va prendre le monstre, orange quand il l'a mais va le perdre, rouge quand il l'a solidement. Bordure rouge : le tour de la case, seulement quand il a le monstre.", desc = "Barre lumineuse en haut de la vie, bordure rouge, ou les deux." },
-				{ "step", "threatGlow", "Intensité de la surbrillance (%)", "Halo doux de la même couleur autour du trait, pour le voir d'un coup d'œil. Fixe, sans clignotement. 0 : pas de halo.", fine = true, dep = { "threatShow", { "BAR", "BOTH" } } },
+				{ "custom", ILL.Threat },
+				{ "seg", "threatShow", "Montrer la menace", pick = MINI.DispoPick("threatShow"), nil, "Barre lumineuse : un trait en haut de la vie, jaune quand le joueur va prendre le monstre, orange quand il l'a mais va le perdre, rouge quand il l'a solidement. Bordure rouge : le tour de la case, seulement quand il a le monstre.", desc = "Barre lumineuse en haut de la vie, bordure rouge, ou les deux." },
+				{ "step", "threatGlow", "Intensité de la surbrillance (%)", short = "Halo autour du trait", "Halo doux de la même couleur autour du trait, pour le voir d'un coup d'œil. Fixe, sans clignotement. 0 : pas de halo.", fine = true, dep = { "threatShow", { "BAR", "BOTH" } } },
 			} },
 			{ "Mana des soigneurs", {
-				{ "cycle", "lowManaHealers", "Mana basse des soigneurs", nil, "Une icône de boisson sur la case d'un soigneur dont la mana passe sous ce seuil. Le jeu la calcule lui-même : elle marche en combat, même quand la mana est cachée.", desc = "Une icône de boisson, même en combat." },
+				{ "custom", ILL.Mana },
+				{ "seg", "lowManaHealers", "Mana basse des soigneurs", pick = MINI.DispoPick("lowManaHealers"), nil, "Une icône de boisson sur la case d'un soigneur dont la mana passe sous ce seuil. Le jeu la calcule lui-même : elle marche en combat, même quand la mana est cachée.", desc = "Une icône de boisson, même en combat." },
 				{ "check", "drinkHealers", "Soigneur qui boit", "Un soigneur qui boit montre l'icône de sa boisson sur sa case, à côté de sa mana basse, avec le temps qui reste. Utile pour attendre qu'il ait fini avant d'avancer.", desc = "L'icône de sa boisson, à côté de sa mana basse." },
 			} },
 			{ "Au survol d'une case", {
-				{ "check", "showTooltip", "Infobulle au survol (hors combat)" },
+				{ "custom", ILL.Hover },
+				{ "check", "showTooltip", "Infobulle au survol (hors combat)", short = "Infobulle hors combat" },
 				{ "check", "clickTooltip", "Mes clics dans l'infobulle", short = "Mes raccourcis dans l'infobulle", "Au survol d'une case, hors combat : chaque clic et chaque touche avec son sort ou sa macro.", fine = true },
 				{ "check", "pingCells", "Signal du jeu sur une case", "Survolez une case et appuyez sur la touche de signal du jeu : le joueur est marqué pour tout le groupe, sans viser son personnage.", fine = true },
 			} },

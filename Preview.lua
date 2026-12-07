@@ -116,6 +116,7 @@ local OTHER_SAMPLE = { 1, 5, 6 } -- soins des autres d'une bande des options : R
 -- Résurrection et invocation : le jeu laisse 60 secondes pour accepter une résurrection et 120 pour une invocation ;
 -- le faux joueur accepte au bout de quelques secondes. La coche verte du relevé reste 3 secondes, comme en vrai.
 local RES_WAIT, SUMMON_WAIT, ARRIVED = 60, 120, 3
+local DRINK_TIME = 30 -- durée d'une boisson posée dans une bande (Options.lua, 10h2)
 
 -- Vie max des faux joueurs : la mienne (lisible hors combat), le tank un peu plus ; sinon 4000
 local FAKE_MAX = 4000
@@ -518,8 +519,10 @@ local function Fill(cell, index, sample, pose)
 	if dead then
 		cell.hp:SetStatusBarColor(0.25, 0.25, 0.28)
 		cell.name:SetTextColor(0.65, 0.65, 0.68)
-		cell.text:SetText(offline and L["Déco"] or L["Mort"])
-		cell.text:SetTextColor(0.95, 0.35, 0.35)
+		-- (pose.rezzer : le soigneur qui le relève remplace « Mort », en vert, comme sur les vraies cases)
+		local rezzer = not offline and pose and pose.rezzer
+		cell.text:SetText(offline and L["Déco"] or rezzer or L["Mort"])
+		if rezzer then cell.text:SetTextColor(0.45, 1, 0.55) else cell.text:SetTextColor(0.95, 0.35, 0.35) end
 	else
 		local br, bg, bb = r, g, b -- couleur de la barre : classe, ou vie restante
 		if pose and pose.enemy then -- ennemi posé (bande « Lancement du sort ») : la couleur de camp des vraies cases
@@ -703,8 +706,10 @@ local function Fill(cell, index, sample, pose)
 	cell.overAbsorb:SetAlpha(over and 1 or 0)
 
 	-- Marqueur de raid : seulement sur la case témoin (le faux groupe en serait couvert)
-	if sample and db.showMarker then SetRaidTargetIconTexture(cell.marker, 1) end
-	cell.marker:SetShown(sample and db.showMarker and true or false)
+	-- (bande : pose.marker, l'étoile du joueur marqué)
+	local marked = (sample or (pose and pose.marker)) and db.showMarker and true or false
+	if marked then SetRaidTargetIconTexture(cell.marker, 1) end
+	cell.marker:SetShown(marked)
 	-- menace : barre et bordure, comme sur les vraies cases (mode test : elle va et vient)
 	local threat
 	if state then threat = state.threat elseif sample or slot == 0 then threat = 3 end
@@ -853,7 +858,13 @@ local function Fill(cell, index, sample, pose)
 		icon.texture:SetTexture("Interface\\Icons\\INV_Drink_18")
 		icon.texture:SetDesaturated(false)
 		icon.texture:SetVertexColor(1, 1, 1)
+		Thaw(icon.cooldown)
 		icon.cooldown:Clear()
+		-- bande : le cercle de la boisson arrêté à pose.drinkLeft secondes, sans chiffres (comme ShowAura)
+		if pose and pose.drinkLeft then
+			icon.cooldown:SetCooldown(now - (DRINK_TIME - pose.drinkLeft), DRINK_TIME)
+			Freeze(pose, icon.cooldown)
+		end
 		icon.count:SetText("")
 		icon:Show()
 	end
@@ -978,6 +989,11 @@ local function Fill(cell, index, sample, pose)
 		-- temps pour l'accepter ; invocation proposée (avec son attente) puis acceptée. Sans état vivant : rien.
 		local summon = state and state.summon
 		if not state then Z.FakeCenter(cell, nil)
+		elseif pose and pose.center then -- bande : l'icône posée (rez, summon, check), son cadran arrêté à centerLeft
+			Z.FakeCenter(cell, pose.center)
+			if pose.centerLeft and cell.center:IsShown() and db.centerTimers then
+				Z.FrozenCenterClock(cell, pose.centerLeft, pose.center == "rez" and RES_WAIT or SUMMON_WAIT)
+			end
 		elseif state.arrived then Z.FakeCenter(cell, "check")
 		elseif state.rezCast then Z.FakeCenter(cell, "rez")
 		elseif state.los then Z.FakeCenter(cell, "los") -- soin refusé, hors de vue : l'œil (réglage losHint)

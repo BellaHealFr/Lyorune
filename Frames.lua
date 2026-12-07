@@ -1006,6 +1006,7 @@ do
 			clock.text = UI.Text(clock, 10, "OUTLINE")
 			clock.text:SetPoint("CENTER")
 			clock:SetScript("OnUpdate", Tick)
+			clock.tick = Tick
 			b.centerClock = clock
 		end
 		if clock.ends ~= ends then clock:SetCooldown(ends - length, length) clock.ends = ends end
@@ -1036,7 +1037,23 @@ function Z.FakeCenter(cell, kind, ends, length)
 	if not db.showCenter then icon = nil end
 	if icon then SetGameIcon(cell.center, icon) end
 	cell.center:SetShown(icon ~= nil)
+	local clock = cell.centerClock
+	if clock and clock.frozen then -- (une bande l'avait arrêté : il repart)
+		clock.frozen = nil
+		if clock.Resume then clock:Resume() end
+		clock:SetScript("OnUpdate", clock.tick)
+	end
 	SetClock(cell, icon and db.centerTimers and ends or nil, length)
+end
+
+-- Bande des options (Joueurs, 10h2) : le cadran du centre arrêté à left secondes sur length, chiffre écrit une fois
+function Z.FrozenCenterClock(cell, left, length)
+	SetClock(cell, GetTime() + left, length)
+	local clock = cell.centerClock
+	if not clock then return end
+	clock.frozen = true
+	clock:SetScript("OnUpdate", nil) -- (SetClock vient d'écrire le chiffre)
+	if clock.Pause then clock:Pause() end
 end
 
 -- Bordure blanche : c'est ma cible
