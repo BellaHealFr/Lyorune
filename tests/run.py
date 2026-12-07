@@ -16626,6 +16626,76 @@ step("refonte des icones, lot 5 : aucun element n'en couvre un autre ni ne sort 
     local rows = Z.AuraRows()
     local left = rows.homes.buff.x + rows.buffW - rows.buffFit * (rows.buffW + 2) + 2
     assert(left >= 2 + rows.debuffs.width + 2, "buffs sur les affaiblissements")
+    -- Barre et Bandeau : une place pour mes buffs à reposer, plus une par buff unique suivi en temps réel (07/12/2026)
+    local live, checks = Z.UniqueLive, Z.uniqueChecks
+    local fine, why = pcall(function()
+      for _, id in ipairs({ "BAR", "BANNER" }) do
+        Reset() Z:ApplyShape(id)
+        assert(Z.AuraRows().buffFit == 1, id .. " : une seule place sans buff unique")
+        Z.UniqueLive = function() return true end
+        Z.uniqueChecks = { { id = 974, name = "Bouclier", unique = true } }
+        assert(Z.AuraRows().buffFit == 2, id .. " : pas de place pour le buff unique")
+        Z.ForgetPlacementRanges() -- comme Z:Refresh
+        assert(Z.PlacementOverlaps()[1] == nil, id .. " : deux places de buffs, recouvrement")
+        -- mode test, case témoin : le buff unique en couleur puis un buff à reposer, comme sur une vraie case
+        assert(Z.SampleBuffTextures()[1], "aucun buff temoin")
+        do
+          local cell = Z.FakeCell(UIParent)
+          Z.DrawFakeCell(cell, 1, true)
+          local first, second = cell.buffList[1], cell.buffList[2]
+          assert(first:IsShown(), id .. " : mode test sans le buff unique")
+          assert(second and second:IsShown(), id .. " : mode test sans buff a reposer")
+          assert(not (cell.buffList[3] and cell.buffList[3]:IsShown()), id .. " : mode test, trop de buffs")
+        end
+        db.buffWatch = { [974] = { [Z.BuffContext()] = false } }
+        assert(Z.AuraRows().buffFit == 1, id .. " : buff unique decoche compte encore")
+        Z.UniqueLive, Z.uniqueChecks = live, checks
+      end
+      -- sur chaque classe, format de vie et réglage : jamais de recouvrement ; place trop courte, une seule place
+      Z.UniqueLive = function() return true end
+      Z.uniqueChecks = { { id = 974, name = "Bouclier", unique = true } }
+      for _, level in ipairs({ "depart", "depart2", "max" }) do
+        for _, who in ipairs({ "PRIEST", "DRUID", "SHAMAN", "PALADIN" }) do
+          for _, text in ipairs({ "DEFICIT", "CURRENT", "PERCENT" }) do
+            for _, id in ipairs({ "BAR", "BANNER" }) do
+              for _, raid in ipairs({ false, true }) do
+                Reset()
+                if level == "max" then Max() end
+                Z.class = who Z:BuildData()
+                Z.uniqueChecks = { { id = 974, name = "Bouclier", unique = true } }
+                db.cornerSpells = { [who] = CopyTable(CORNERS[level == "depart2" and 2 or 1]) }
+                db.text = text
+                Z:ApplyShape(id)
+                if raid then db.width = math.floor(db.width * 0.85 + 0.5) end
+                local found, outside = Z.PlacementOverlaps()
+                local label = table.concat({ who, id, text, level, raid and "raid" or "", "buff unique" }, " ")
+                assert(#found == 0, label .. " : " .. (found[1] and (found[1][1] .. " sur " .. found[1][2]) or ""))
+                assert(#outside == 0, label .. " : hors de la case : " .. tostring(outside[1]))
+              end
+            end
+          end
+        end
+      end
+    end)
+    Z.UniqueLive, Z.uniqueChecks = live, checks
+    assert(fine, why)
+    -- Marqueur de raid : le décalage d'avant le centre est effacé une fois, la taille gardée
+    local savedDB, version = LyoruneDB, Z.version
+    fine, why = pcall(function()
+      local old = { lastVersion = "1.65.0", placement = { TILE = { marker = { 4, -6, 14 }, hots = { 1, 2 } } },
+        placements = { Raid = { BAR = { marker = { 3, 3 } } } } }
+      LyoruneDB = old
+      Z.version = "1.66.0" FireEvent("ADDON_LOADED", "Lyorune")
+      local m = old.placement.TILE.marker
+      assert(m and m[1] == 0 and m[2] == 0 and m[3] == 14, "marqueur : decalage garde ou taille perdue")
+      assert(old.placement.TILE.hots[1] == 1, "autre element touche par le passage")
+      assert(old.placements.Raid.BAR.marker == nil, "marqueur sans taille : decalage garde")
+      old.lastVersion, old.placement.TILE.marker = "1.66.0", { 5, 5 } FireEvent("ADDON_LOADED", "Lyorune")
+      assert(old.placement.TILE.marker[1] == 5, "decalage efface apres la 1.66.0")
+    end)
+    Z.version, LyoruneDB = version, savedDB
+    FireEvent("ADDON_LOADED", "Lyorune")
+    assert(fine, why)
 
     -- Éditeur : un élément poussé sur un autre est signalé, avec son contour rouge ; remis, plus rien
     Reset() Z:ApplyShape("TILE") Z:Refresh()

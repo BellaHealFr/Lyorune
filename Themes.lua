@@ -502,6 +502,18 @@ local function Build(W, H)
 	-- le buff à la même taille (jamais plus grand : il borne déjà la rangée des affaiblissements)
 	buffW = math.min(buffW, Z.ElementSize("buff", size))
 	rows.buffW = buffW
+	-- Barre, Bandeau : une place pour mes buffs à reposer, plus une par buff unique suivi (Bouclier de terre...), le
+	-- nom commençant après elles (décision de l'auteur, 07/12/2026 : le buff unique ne prend jamais
+	-- la place d'un buff à reposer)
+	local buffSlots = 1
+	if inline then
+		if buffOn and Z.UniqueLive() then
+			for _, check in ipairs(Z.uniqueChecks or {}) do
+				if Z.BuffWatched(check) then buffSlots = buffSlots + 1 end
+			end
+		end
+		buff[2] = buff[1] + buffSlots * (buffW + GAP) - GAP
+	end
 
 	-- Gros défensifs (Z.DefensiveCount au plus), du bord vers la gauche. Tuile et Carré : au coin bas droit, à la
 	-- taille commune, mes buffs juste à leur gauche. Barre et Bandeau : sur la ligne du texte, juste avant le
@@ -635,8 +647,8 @@ local function Build(W, H)
 	homes.marker = Home("CENTER", "CELL", "CENTER", 0, 0, Z.ElementSize("marker", math.min(icon, alert)))
 
 	-- Point F : mes buffs, autant que la place en laisse. Tuile et Carré : vers la gauche jusqu'aux affaiblissements.
-	-- Barre et Bandeau : un seul, le nom commence juste après lui.
-	rows.buffFit = 1
+	-- Barre et Bandeau : leurs places (buffSlots), le nom commence juste après elles.
+	rows.buffFit = buffSlots
 	if not inline then
 		local left = 2 + Shift("BOTTOMLEFT")
 		if debuffsOn then left = left + rows.debuffs.width + GAP end
