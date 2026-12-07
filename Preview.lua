@@ -74,6 +74,21 @@ local DEFENSIVE_TEXTURES = { "Interface\\Icons\\Ability_Warrior_ShieldWall", "In
 local NONE, BLACK = {}, { 0, 0, 0 }
 local BUFF_TEXTURES = { "Interface\\Icons\\Spell_Holy_WordFortitude", "Interface\\Icons\\Spell_Holy_MagicalSentry" }
 
+-- Buffs à reposer d'exemple (case témoin, vignettes, placement) : les miens, ceux de ma case d'abord (Bouclier
+-- d'eau, enchantement de l'arme du chaman...), deux au plus ; sans buff suivi, deux icônes neutres (C65)
+function Z.SampleBuffTextures()
+	local list = {}
+	for pass = 1, 2 do
+		for _, check in ipairs(Z.buffChecks or NONE) do
+			if #list < 2 and check.icon and (check.self and pass == 1 or not check.self and pass == 2)
+				and Z.BuffFollowed(check) then
+				list[#list + 1] = check.icon
+			end
+		end
+	end
+	return #list > 0 and list or BUFF_TEXTURES
+end
+
 -- Faux groupe vivant : l'état de chaque faux joueur avance une fois par seconde, porté par le contrôle de portée
 -- déjà en place (Frames.lua) : aucun minuteur de plus, et rien du tout quand le mode test est fermé.
 -- live[numéro] = { health, shield, others (soin en route d'un autre soigneur), mine (le mien), debuff et control
@@ -143,10 +158,12 @@ end
 
 -- Buffs manquants du faux groupe (lot 2b) : mes buffs suivis (Z.buffChecks, « Mes buffs ») que tel faux joueur n'a
 -- pas. Ma case (place 2) : mes buffs sur moi seulement (Feu intérieur...), lus sur moi (lisibles hors combat) ; les
--- autres : les buffs de groupe, selon leur classe (mana). Un enchantement d'arme ne se lit pas ainsi : jamais montré.
+-- autres : les buffs de groupe, selon leur classe (mana). L'enchantement de mon arme (chaman) : sur ma case
+-- seulement, lu sur ma vraie arme (C65).
 local function Concerns(check, index)
-	if check.weapon or not Z.BuffFollowed(check) then return false end
+	if not Z.BuffFollowed(check) then return false end
 	if index == 2 then return check.self and true or false end
+	if check.weapon then return false end
 	if check.self then return false end
 	return not check.mana or not CLASS_POWER[ClassOf(index)]
 end
@@ -167,7 +184,9 @@ local function MissingAtStart(index)
 	for k, check in ipairs(Z.buffChecks or NONE) do
 		if Concerns(check, index) then
 			if index == 2 then
-				if not OnMe(check) then missing[check] = true end
+				if check.weapon then
+					if Z.WeaponLeft and Z.WeaponLeft() <= 0 then missing[check] = true end
+				elseif not OnMe(check) then missing[check] = true end
 			elseif (index * 7 + k * 3) % 4 == 0 or (k == 1 and index >= 6 and index <= 10) then
 				missing[check] = true
 			end
@@ -326,7 +345,7 @@ local function Center(s, index, now)
 		s.health, s.offer, s.arrived, changed, revived = 30, nil, now, true, true
 		s.buffs = {}
 		for _, check in ipairs(Z.buffChecks or NONE) do
-			if Concerns(check, index) then s.buffs[check] = true end
+			if Concerns(check, index) and not check.weapon then s.buffs[check] = true end -- (l'arme reste enchantée)
 		end
 		Z:QueueBuffPanel()
 	end
@@ -673,7 +692,7 @@ local function Fill(cell, index, sample)
 	local mine = not dead and (sample or (state and next(state.hots) ~= nil) or (not state and index % 3 ~= 0)) -- joueurs qui portent mes soins
 	local shown = 0
 	if db.showHots and mine then
-		-- case témoin : autant que le réglage, sorts repris en boucle (comme la case d'exemple du placement)
+		-- case témoin : autant que le réglage, chaque sort une seule fois, comme sur une vraie case (C65)
 		local spells = Z.trackedSpells[Z.class] or { 139, 774 }
 		local function ShowHot(id, hot)
 			shown = shown + 1
@@ -700,8 +719,8 @@ local function Fill(cell, index, sample)
 				if state.hots[n] and shown < most then ShowHot(spells[n], state.hots[n]) end
 			end
 		else
-			local want = sample and Z.HotCount() or math.min(2, Z.HotCount(), #spells)
-			for n = 1, want do ShowHot(spells[(n - 1) % #spells + 1]) end
+			local want = math.min(sample and Z.HotCount() or 2, Z.HotCount(), #spells)
+			for n = 1, want do ShowHot(spells[n]) end
 		end
 	end
 	-- Âme affaiblie (prêtre) : assombrie au bout de mes soins, sur la case témoin et un joueur sur quatre
@@ -818,7 +837,7 @@ local function Fill(cell, index, sample)
 	if sample then
 		if db.bossDebuffs and not dead then Sample(Z.BigIcon(cell), "Interface\\Icons\\Spell_Shadow_ShadowWordPain", L["Affaiblissement"], true) end
 		if db.missingBuffs and not dead then -- mes buffs à reposer : gris à bord rouge, comme sur les vraies cases
-			for i, texture in ipairs(BUFF_TEXTURES) do
+			for i, texture in ipairs(Z.SampleBuffTextures()) do
 				local icon = Z.BuffIcon(cell, i)
 				Sample(icon, texture) -- (cadre de Lyorune sur les vraies cases : muet, pas d'infobulle du jeu)
 				icon.texture:SetDesaturated(true)
