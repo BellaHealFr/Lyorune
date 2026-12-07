@@ -4244,7 +4244,8 @@ step("refonte 1.26.0, lot 2 : fenetre a chapitres, defilement, recherche", funct
         if kind == "check" or kind == "seg" or kind == "step" or kind == "cycle" then
           assert(Z.defaults[item[2]] ~= nil, "reglage inconnu : " .. item[2])
           inChapters[item[2]] = chapter.name
-          assert(kind ~= "seg" or (#Z.choices[item[2]] >= 2 and (item.pick or #Z.choices[item[2]] <= 4)), "trop de choix cote a cote : " .. item[2]) -- (vignettes : elles passent a la ligne)
+          local choices = kind == "seg" and (type(item[4]) == "table" and item[4] or Z.choices[item[2]]) -- (liste propre : Theme, Texture)
+          assert(kind ~= "seg" or (#choices >= 2 and (item.pick or #choices <= 4)), "trop de choix cote a cote : " .. item[2]) -- (vignettes : elles passent a la ligne)
           for _, dep in ipairs(item.dep and (type(item.dep[1]) == "table" and item.dep or { item.dep }) or {}) do assert(Z.defaults[dep[1]] ~= nil, "reglage parent inconnu : " .. tostring(dep[1])) end
         end
       end
@@ -4665,7 +4666,7 @@ step("refonte 1.26.0, lot 4b : case temoin, faux groupe, boutons du mode test", 
 
   -- Un réglage changé depuis sa ligne redessine la case témoin (Option, puis Z:Refresh)
   local set = w.Select("Apparence").content.settings
-  set.color.segments[1]:Run("OnClick", "LeftButton")
+  set.color.tiles[1]:Run("OnClick", "LeftButton") -- (vignettes de vraies cases, 10i)
   local want = Z.db.color == "CLASS" and r or 0.38
   assert(math.abs(cell.hp._barColor[1] - want) < 0.001, "la case temoin suit la ligne de reglage")
 
@@ -4747,7 +4748,7 @@ step("refonte 1.26.0, lot 5 : lumiere de soin, rune du chapitre, eclat de la cas
   NOW = NOW + 5
   local set = w.Select("Apparence").content.settings
   local function Change() -- l'autre couleur des barres : un vrai changement de réglage, depuis sa ligne
-    for _, b in ipairs(set.color.segments) do
+    for _, b in ipairs(set.color.tiles) do -- (vignettes de vraies cases, 10i)
       if b.value ~= Z.db.color then return b:Run("OnClick", "LeftButton") end
     end
   end
@@ -15281,7 +15282,7 @@ step("audit lot 14a : chaque reglage qui a une aide la montre (colonne « A quoi
       local item = part.item
       local at = item and AT[item[1]]
       if at then
-        if item[1] == "seg" then assert(item[4] == nil, "B033 : aide de " .. item[2] .. " a la 4e place") end
+        if item[1] == "seg" then assert(type(item[4]) ~= "string", "B033 : aide de " .. item[2] .. " a la 4e place") end -- (une table : la liste propre des choix)
         if type(item[at]) == "string" then
           local widget = part.widget
           -- sous-lot 10b : la phrase de la ligne (desc) passe avant l'aide dans « À quoi ça sert »
@@ -17738,15 +17739,17 @@ step("refonte des options, sous-lot 10b2b : vignettes de choix, onglets de la ma
   assert(small:GetWidth() == math.ceil(small.label:GetStringWidth()) + 16, "bouton elargi")
   local wide = UI.FitButton(UI.Button(UIParent, "Ok", 300, 24))
   assert(wide:GetWidth() == 300, "bouton jamais retreci")
-  -- Rangée de boutons (Apparence, opacité) : chacun à sa place, sans chevauchement
+  -- Rendu en un clic (Apparence, 10i : vignettes) : chacune à sa place, sans chevauchement ; boutons de la forme entiers
   local look = w.Select("Apparence")
   local row
-  for _, part in ipairs(look.parts) do if part.widget.buttons then row = part.widget break end end
-  assert(row, "rangee de boutons d'Apparence")
-  for i = 2, #row.buttons do
-    local a, b = row.buttons[i - 1], row.buttons[i]
-    assert(b._point[2] == a._point[2] + a:GetWidth() + 6 and b._point[3] == 0, "boutons cote a cote : " .. i)
-    assert(a:GetWidth() >= math.ceil(a.label:GetStringWidth()) + 16, "bouton entier : " .. i)
+  for _, part in ipairs(look.parts) do if part.widget.look and part.widget.tiles then row = part.widget break end end
+  assert(row and #row.tiles == 3, "rendu en un clic d'Apparence")
+  for i = 2, #row.tiles do
+    local a, b = row.tiles[i - 1], row.tiles[i]
+    assert(b._point[2] == a._point[2] + a:GetWidth() + UI.PICK.SPACE and b._point[3] == a._point[3], "vignettes cote a cote : " .. i)
+  end
+  for _, b in ipairs({ Z.shapePicker.undo, Z.shapePicker.real }) do
+    assert(b:GetWidth() >= math.ceil(b.label:GetStringWidth()) + 16, "bouton entier : " .. b.label:GetText())
   end
 
   -- Champs de texte : jamais de flèche de menu (nom du profil, du joueur, lien Discord, recherche)
@@ -19065,6 +19068,81 @@ step("refonte des options, sous-lot 10h2 : Joueurs, cinq bandes dessinees par le
     -- vignettes : les deux choix en images
     local line = page.content.settings.threatShow.part.widget
     assert(line and line.tiles and #line.tiles == 4, "quatre vignettes de menace")
+    w:Hide()
+  end)
+  Z.SetOptions(saved)
+  assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10i : Apparence, cases a leur vraie taille et leur espacement, couleurs, transparence sur un paysage, texte, barre de mana ; vignettes de vraies cases dessinees avec leur choix ; rendu en un clic allume selon les deux curseurs", function()
+  local L = Z.L
+  local keys = { "shape", "width", "height", "scale", "spacing", "autoShrink", "color", "highContrast", "theme", "text",
+    "showName", "manaBars", "frameAlpha", "rangeAlpha", "brightness", "fontSize", "powerHeight" }
+  local saved = {}
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  local ok, err = pcall(function()
+    Z:ToggleOptions("Apparence")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Apparence")
+    local size, colors, alpha, text, mana = unpack(page.bands)
+    assert(size and colors and alpha and text and mana and #page.bands == 5, "cinq bandes")
+    -- Taille : trois cases a leur vraie taille (echelle comprise) et leur espacement
+    Z.SetOptions({ shape = "TILE", width = 100, height = 40, scale = 120, spacing = 4, autoShrink = true })
+    local group = size.figs[1].arts.taille
+    assert(group.cells[1]:GetScale() == 1.2 and math.abs(group.cells[1]:GetWidth() - 100) < 0.01, "taille reelle : " .. group.cells[1]:GetScale() .. " " .. group.cells[1]:GetWidth())
+    assert(math.abs(group.cells[2]._point[4] - 104) < 0.01, "espacement entre deux cases")
+    assert(size.scale == 1, "la premiere rangee garde sa taille reelle")
+    assert(size.figs[1].said == L["Taille réelle : %d × %d, espacement %d"]:format(120, 48, 5), size.figs[1].said)
+    local rw, rh = Z.CellSize(40)
+    assert(size.count == 3 and size.figs[3].said == L["26 à 40 joueurs : %d × %d"]:format(math.floor(rw * 1.2 + 0.5), math.floor(rh * 1.2 + 0.5)), "reduites en grand raid, a l'ecran")
+    Z.SetOptions({ shape = "SQUARE" })
+    assert(size.count == 2 and size.figs[2].said == L["Le %s ne rétrécit pas"]:format(L["Carré"]), "le Carre ne retrecit pas")
+    Z.SetOptions({ autoShrink = false })
+    assert(size.count == 1, "sans reduction : une figure")
+    -- Couleurs : les noms de classe, ou la vie restante
+    Z.SetOptions({ color = "CLASS" })
+    assert(colors.count == 5 and colors.figs[1].go == "classIntensity", "cinq classes")
+    Z.SetOptions({ color = "HEALTH" })
+    assert(colors.figs[3].said == "48 %" and colors.figs[1].go == "color", "vie restante")
+    -- Transparence : a portee a l'opacite des cadres, hors de portee aux deux opacites (cadre puis case)
+    Z.SetOptions({ frameAlpha = 80, rangeAlpha = 50 })
+    assert(math.abs(alpha.figs[1].arts.portee.cells[1]:GetAlpha() - 0.8) < 0.001, "a portee")
+    assert(math.abs(alpha.figs[2].arts.loin.cells[1]:GetAlpha() - 0.4) < 0.001, "hors de portee")
+    assert(alpha.figs[2].arts.loin.world and alpha.figs[2].said == L["Hors de portée : %d %%"]:format(50), "sur le paysage")
+    -- Rendu en un clic : allume selon les deux curseurs, un clic les regle
+    local presets
+    for _, part in ipairs(page.parts) do if part.widget.look and part.widget.tiles then presets = part.widget end end
+    Z.SetOptions({ frameAlpha = 80, rangeAlpha = 35 }) presets:Update()
+    assert(presets.tiles[2].chosen and not presets.tiles[1].chosen, "semi-transparent allume")
+    presets.tiles[1]:Run("OnClick", "LeftButton")
+    assert(Z.db.frameAlpha == 55 and Z.db.rangeAlpha == 25 and presets.tiles[1].chosen, "discret en un clic")
+    Z.SetOptions({ rangeAlpha = 30 }) presets:Update()
+    for _, t in ipairs(presets.tiles) do assert(not t.chosen, "aucun rendu allume hors de ses valeurs") end
+    -- Texte : la vie de chaque joueur ; la vignette dessine son choix sans toucher au reglage
+    Z.SetOptions({ text = "DEFICIT", showName = true })
+    assert(text.figs[2].said == "63 %", "63 %")
+    local set = page.content.settings
+    local percent
+    for _, t in ipairs(set.text.tiles) do if t.value == "PERCENT" then percent = t end end
+    assert(percent.art.cells[1].text:GetText() == "63%" and Z.db.text == "DEFICIT" and Z.db.showName == true, "vignette du pourcentage, reglage intact")
+    -- Barre de mana : soigneurs seulement, puis tous (la ressource de chaque classe)
+    Z.SetOptions({ manaBars = "HEALERS" })
+    assert(mana.figs[1].cell.power:IsShown() and not mana.figs[3].cell.power:IsShown(), "mana des soigneurs seulement")
+    assert(mana.figs[3].said == L["%s : pas de barre"]:format(LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE.WARRIOR or "WARRIOR"), mana.figs[3].said)
+    Z.SetOptions({ manaBars = "ALL" })
+    assert(mana.figs[3].cell.power:IsShown() and mana.figs[3].said:find(L["rage"], 1, true), "rage du guerrier")
+    local none
+    for _, t in ipairs(set.manaBars.tiles) do if t.value == "OFF" then none = t end end
+    assert(not none.art.cells[1].power:IsShown() and Z.db.manaBars == "ALL", "vignette Personne : aucune barre")
+    -- Contraste eleve : sa phrase parait, le theme et la texture se grisent
+    Z.SetOptions({ highContrast = true })
+    local note
+    for _, part in ipairs(page.parts) do if part.item and part.item.only and part.item.only[1] == "highContrast" then note = part end end
+    assert(note and not note.hidden and set.theme.part.dimmed, "contraste eleve : phrase et theme grise")
+    Z.SetOptions({ highContrast = false })
+    assert(note.hidden and not set.theme.part.dimmed, "phrase cachee sans contraste")
+    -- Couleur des barres et Couleurs de classe cote a cote
+    assert(set.color.part.half and set.classIntensity.part.half and set.classIntensity.part.y == set.color.part.y, "cote a cote")
     w:Hide()
   end)
   Z.SetOptions(saved)

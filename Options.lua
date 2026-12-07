@@ -220,7 +220,9 @@ end
 --                       alors au réglage cle, où l'on fait ce choix
 --   menu = true         « cycle » en liste déroulante (menu du jeu), pour une longue liste de choix
 --   pick = true         « seg » en vignettes (UI.Picks), pour un choix qui se voit ; pick = { height = n,
---                       draw = function(vignette, valeur) } : le dessin que le chapitre pose dans chaque vignette
+--                       draw = function(vignette, valeur) } : le dessin que le chapitre pose dans chaque vignette ;
+--                       look = true : redessiné à chaque réglage changé (vignettes à vraies cases d'Apparence)
+--   half = true         vignettes en demi-largeur, à côté de leur voisine (deux colonnes, comme les cases simples)
 -- Chaque ligne de réglage reçoit sa rune d'or (réglage changé) devant son nom, dans la marge de gauche.
 ----------------------------------------------------------------------------------------------------
 local SETTING_KINDS = { check = true, seg = true, step = true, cycle = true } -- lignes qui portent un réglage
@@ -234,7 +236,7 @@ end
 -- Valeur d'un réglage en mots : le libellé du choix (liste propre au réglage, comme Thème et Texture, ou
 -- Z.choices), « Activé », « Coupé » ou le nombre. Sert à la liste de l'Accueil et à l'infobulle des runes d'or.
 local function ValueText(item, value)
-	if item[1] == "cycle" and item[4] then
+	if (item[1] == "cycle" or item[1] == "seg") and type(item[4]) == "table" then
 		for _, choice in ipairs(item[4]) do
 			if choice[1] == value then return L[choice[2]] end
 		end
@@ -277,8 +279,9 @@ local function BuildItem(page, item, width, master)
 		UI.Style(widget, "check")
 	elseif kind == "seg" and item.pick then
 		local get, set = Option(item[2])
-		widget = UI.Picks(page, shown, TranslatedChoices(Z.choices[item[2]]), get, set,
-			type(item.pick) == "table" and item.pick or nil, LINE.INDENT, width) -- (nom et vignettes alignés sur les cases)
+		-- (une liste propre au réglage, comme Thème et Texture, en item[4] ; half : en demi-largeur, à côté de sa voisine)
+		widget = UI.Picks(page, shown, TranslatedChoices(type(item[4]) == "table" and item[4] or Z.choices[item[2]]), get, set,
+			type(item.pick) == "table" and item.pick or nil, LINE.INDENT, item.half and LINE.HALF or width) -- (nom et vignettes alignés sur les cases)
 	elseif kind == "seg" then
 		widget = UI.Segmented(page, shown, TranslatedChoices(Z.choices[item[2]]), Option(item[2]))
 	elseif kind == "step" then
@@ -395,48 +398,70 @@ local function Fit(widget, height)
 	if widget.Relayout then widget.Relayout() end
 end
 
--- Préréglage de transparence : opacité des cadres et opacité hors de portée
-local function OpacityButton(label, frameAlpha, rangeAlpha)
-	return { "button", label, function()
-		Z.db.frameAlpha, Z.db.rangeAlpha = frameAlpha, rangeAlpha
-		Z:Refresh()
-		RefreshShownPages()
-	end }
-end
-
 ----------------------------------------------------------------------------------------------------
 -- Forme des cases : une vignette par forme, dessinée en direct avec le thème, les angles et les couleurs
 -- choisis. Un clic choisit la forme ; « Revenir » rétablit l'état d'avant ; « Voir en vrai » lance le mode test.
 ----------------------------------------------------------------------------------------------------
 local THUMB_W, THUMB_H = 150, 62
+-- Fond sombre du dessin d'une vignette (maquette .apart : #08090b, trait #2a2c31), commun aux vignettes d'Apparence
+LINE.APP_BOX = { { 0.031, 0.035, 0.043 }, { 0.165, 0.173, 0.192 } }
+-- Ce fond, posé en haut de parent (marges pad sur les côtés, top en haut), sur height pixels
+function LINE.DarkBox(parent, pad, top, height)
+	local A = LINE.APP_BOX
+	local box = CreateFrame("Frame", nil, parent)
+	box:SetPoint("TOPLEFT", pad, -top)
+	box:SetPoint("TOPRIGHT", -pad, -top)
+	box:SetHeight(height)
+	box.bg = UI.Tex(box, "BACKGROUND", A[1][1], A[1][2], A[1][3], 1)
+	box.bg:SetAllPoints()
+	UI.Border(box, 1):SetColor(A[2][1], A[2][2], A[2][3], 1)
+	return box
+end
+-- Dans la page (maquette .apsh, 10i) : deux colonnes sur toute la largeur, le dessin sur un fond sombre de 62 pixels,
+-- le nom à gauche et la taille d'origine à droite dessous
+LINE.SHAPE = { GAP = 8, PAD = 6, BOX_H = 62, TEXT_H = 14 }
 local thumbs = {}
 
 -- La vraie case de la forme, à sa taille d'origine (Z.WithShape, Themes.lua) : même dessin que la case témoin
 -- (Z.DrawFakeCell), avec la disposition d'origine de la forme, vos placements, vos indicateurs, votre thème et
--- vos couleurs ; réduite pour tenir dans la vignette
+-- vos couleurs ; réduite pour tenir dans la vignette (ou dans son fond sombre)
 local function DrawThumb(thumb)
 	local shape, db = Z.shapes[thumb.id], Z.db
 	local cell = thumb.cell
-	cell:SetScale(math.min(1, (THUMB_W - 20) / shape.width, (THUMB_H - 22) / shape.height))
+	-- (largeur du fond gardée à la construction : le cadre n'a pas encore sa taille avant d'être posé dans la page)
+	local w, h = thumb.boxW or THUMB_W, thumb.boxW and LINE.SHAPE.BOX_H + 14 or THUMB_H
+	cell:SetScale(math.min(1, (w - 20) / shape.width, (h - 22) / shape.height))
 	Z.WithShape(thumb.id, function() Z.DrawFakeCell(cell, 2, true, shape.width, shape.height) end)
 
 	thumb.chosen = db.shape == thumb.id
 	UI.PickColors(thumb) -- couleurs des vignettes de choix (UI.PickTile)
 end
 
-local function BuildThumb(parent, id, label, onClick)
+-- width : vignette de la page (fond sombre, taille d'origine écrite) ; sans width, la petite de l'assistant
+local function BuildThumb(parent, id, label, onClick, width)
 	local thumb = CreateFrame("Button", nil, parent)
-	thumb:SetSize(THUMB_W, THUMB_H)
+	thumb:SetSize(width or THUMB_W, width and LINE.SHAPE.PAD + LINE.SHAPE.BOX_H + 5 + LINE.SHAPE.TEXT_H + 4 or THUMB_H)
 	thumb.id = id
 	thumb.bg = UI.Paint(UI.Tex(thumb, "BACKGROUND"), "panel")
 	thumb.bg:SetAllPoints()
 	thumb.border = UI.Border(thumb, 1)
-	thumb.label = UI.Text(thumb, 11)
+	thumb.label = UI.Text(thumb, width and 12 or 11)
 	thumb.label:SetPoint("BOTTOMLEFT", 6, 4)
 	thumb.label:SetText(L[label])
 
 	local cell = Z.FakeCell(thumb)
-	cell:SetPoint("CENTER", 0, 6)
+	if width then
+		thumb.box = LINE.DarkBox(thumb, LINE.SHAPE.PAD, LINE.SHAPE.PAD, LINE.SHAPE.BOX_H)
+		thumb.boxW = width - 2 * LINE.SHAPE.PAD
+		cell:SetParent(thumb.box)
+		cell:SetPoint("CENTER", thumb.box, "CENTER")
+		local shape = Z.shapes[id]
+		thumb.size = UI.Label(thumb, 10.5, nil, "dim")
+		thumb.size:SetPoint("BOTTOMRIGHT", -6, 5)
+		thumb.size:SetText(L["%d × %d, texte %d"]:format(shape.width, shape.height, shape.fontSize))
+	else
+		cell:SetPoint("CENTER", 0, 6)
+	end
 	thumb.cell = cell
 
 	thumb:SetScript("OnClick", function(self)
@@ -462,27 +487,35 @@ local function BuildThumb(parent, id, label, onClick)
 	return thumb
 end
 
-local function ShapePicker(page)
+local function ShapePicker(page, width)
+	width = width or ROW
 	local picker = CreateFrame("Frame", nil, page)
-	picker:SetSize(ROW, 2 * THUMB_H + 6 + 30)
+	local each = math.floor((width - LINE.SHAPE.GAP) / 2)
+	local thumbH
 	for index, choice in ipairs(Z.choices.shape) do
-		local thumb = BuildThumb(picker, choice[1], choice[2])
-		thumb:SetPoint("TOPLEFT", ((index - 1) % 2) * (THUMB_W + 10), -math.floor((index - 1) / 2) * (THUMB_H + 6))
+		local thumb = BuildThumb(picker, choice[1], choice[2], nil, each)
+		thumbH = thumb:GetHeight()
+		thumb:SetPoint("TOPLEFT", ((index - 1) % 2) * (each + LINE.SHAPE.GAP), -math.floor((index - 1) / 2) * (thumbH + LINE.SHAPE.GAP))
 		thumbs[#thumbs + 1] = thumb
 	end
-	local undo = UI.Button(picker, L["Revenir"], THUMB_W, 24, function()
+	local rows = math.ceil(#Z.choices.shape / 2)
+	picker:SetSize(width, rows * (thumbH + LINE.SHAPE.GAP) + 24)
+	-- (maquette .aprow : les deux boutons à droite, sous les vignettes)
+	local real = UI.Button(picker, L["Voir en vrai"], 90, 24, function()
+		Z:TogglePreview(not Z.previewActive and 10 or nil)
+	end)
+	UI.FitButton(real)
+	real:SetPoint("BOTTOMRIGHT")
+	real.label:SetJustifyH("CENTER")
+	real.tip = L["Affiche un faux groupe de 10 joueurs avec la forme choisie. Recliquez pour le fermer."]
+	local undo = UI.Button(picker, L["Revenir"], 90, 24, function()
 		Z:UndoShape()
 		RefreshShownPages()
 	end)
-	undo:SetPoint("BOTTOMLEFT")
+	UI.FitButton(undo)
+	undo:SetPoint("RIGHT", real, "LEFT", -LINE.SHAPE.GAP, 0)
 	undo.label:SetJustifyH("CENTER")
 	undo.tip = L["Rétablit la forme et les tailles d'avant le dernier choix."]
-	local real = UI.Button(picker, L["Voir en vrai"], THUMB_W, 24, function()
-		Z:TogglePreview(not Z.previewActive and 10 or nil)
-	end)
-	real:SetPoint("BOTTOMLEFT", THUMB_W + 10, 0)
-	real.label:SetJustifyH("CENTER")
-	real.tip = L["Affiche un faux groupe de 10 joueurs avec la forme choisie. Recliquez pour le fermer."]
 	picker.Update = function()
 		for _, thumb in ipairs(thumbs) do DrawThumb(thumb) end
 		undo:SetAlpha(Z.shapeUndo and 1 or 0.4)
@@ -5730,6 +5763,311 @@ ILL.Hover = ILL.FollowClicks(ILL.Make(function()
 	}, 18
 end, { "showTooltip", "clickTooltip", "pingCells" }))
 
+-- Apparence (10i, maquette : illSize, illColors, illAlpha, illText, illMana et les vignettes « .apk ») : de fausses
+-- cases dessinées par les règles des vraies (Preview.lua, Fill), à leur vraie taille dans les bandes de taille et de
+-- texte. Une vignette montre la case du choix dessinée comme si ce choix était fait (ILL.With), réduite. Joueurs
+-- d'exemple : un guerrier, un druide, un mage, un paladin, un voleur (couleurs et ressources lues du jeu et de Data.lua).
+ILL.APP = {
+	-- paysage derrière les cases de la transparence (maquette .apwrld : #3a4a2a, #433526, puis #5a5236, #2e3d4a)
+	WORLD = { { 0.227, 0.290, 0.165 }, { 0.263, 0.208, 0.149 }, { 0.353, 0.322, 0.212 }, { 0.180, 0.239, 0.290 } },
+	PICK_H = 34, PAD = 8, TEXTURE_PICKS = 8, WORLD_PAD = 9, GAP = 2,
+	-- réglages qui changent l'allure d'une case : chaque bande et chaque vignette d'Apparence les suit
+	LOOK = { "shape", "corners", "theme", "texture", "highContrast", "color", "classIntensity", "brightness", "showName",
+		"text", "fontSize", "manaBars", "powerHeight", "manaColor", "manaPercent", "scale", "spacing", "autoShrink",
+		"frameAlpha", "rangeAlpha", "smooth" },
+	-- (index des faux joueurs : des places de dégâts, ILL.PLACES ; un soigneur reçoit son rôle posé)
+	PLAYERS = { WARRIOR = { 3, 63 }, DRUID = { 4, 100 }, MAGE = { 5, 48 }, PALADIN = { 8, 82 }, ROGUE = { 9, 31 } },
+	COLORS = { "WARRIOR", "DRUID", "MAGE", "PALADIN", "ROGUE" },
+	-- nom d'une ressource qui n'est pas la mana (Z.classPower), en minuscules comme dans la maquette
+	POWER_NAMES = { RAGE = "rage", ENERGY = "énergie", FOCUS = "focalisation", RUNIC_POWER = "puissance runique" },
+}
+
+-- Copie de ces clés pour une bande (ILL.Make y ajoute ILL.COMMON) ; leur état en un texte (vignettes, AfterChange)
+function ILL.LookKeys() return { unpack(ILL.APP.LOOK) } end
+function ILL.LookState()
+	local parts = {}
+	for i, key in ipairs(ILL.APP.LOOK) do parts[i] = tostring(Z.db[key]) end
+	return table.concat(parts, "|")
+end
+
+-- fn() comme si les réglages values étaient choisis (une vignette dessine son choix) ; rendus aussitôt, même en cas
+-- d'échec (comme Z.WithShape, Themes.lua)
+function ILL.With(values, fn)
+	if not values then return fn() end
+	local db, saved = Z.db, {}
+	for key, value in pairs(values) do
+		saved[#saved + 1] = { key, db[key] }
+		db[key] = value
+	end
+	local ok, err = pcall(fn)
+	for _, pair in ipairs(saved) do db[pair[1]] = pair[2] end
+	if not ok then error(err, 0) end
+end
+
+-- Nom d'une classe dans la langue du jeu
+function ILL.ClassName(class)
+	return LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class] or class
+end
+
+-- Fausses cases côte à côte dans un dessin (figure de bande, vignette), centrées en hauteur : specs = { { class,
+-- health, w, h (taille à l'écran), k (réduction : la case est dessinée à w / k et réduite, textes compris), with
+-- (réglages du choix montré), alpha (opacité en plus de la sienne), range (1 : hors de portée), role, mana }, ... }.
+-- Renvoie la largeur et la hauteur prises, marges comprises.
+function ILL.PaintCells(art, specs, gap, pad)
+	art.cells = art.cells or {}
+	local x, tall = pad or 0, 0
+	for i, s in ipairs(specs) do
+		local cell = art.cells[i] or Z.FakeCell(art)
+		art.cells[i] = cell
+		local k, who = s.k or 1, ILL.APP.PLAYERS[s.class] or { 3, 100 }
+		ILL.With(s.with, function()
+			Z.DrawFakeCell(cell, who[1], false, s.w / k, s.h / k, nil, Z.FakePose({ class = s.class, health = s.health or who[2],
+				range = s.range, role = s.role, mana = s.mana }))
+		end)
+		cell:SetScale(k)
+		if s.alpha then cell:SetAlpha(cell:GetAlpha() * s.alpha) end
+		cell:ClearAllPoints()
+		cell:SetPoint("LEFT", art, "LEFT", x / k, 0) -- (décalage compté à l'échelle de la case)
+		cell:Show()
+		x, tall = x + s.w + (gap or ILL.APP.GAP), math.max(tall, s.h)
+	end
+	for i = #specs + 1, #art.cells do art.cells[i]:Hide() end
+	return x - (gap or ILL.APP.GAP) + (pad or 0), tall + 2 * (pad or 0)
+end
+
+-- Paysage derrière des cases (transparence) : deux dégradés croisés, faits une fois
+function ILL.World(art)
+	if art.world then return end
+	local W = ILL.APP.WORLD
+	art.world = UI.Tex(art, "BACKGROUND")
+	art.world:SetDrawLayer("BACKGROUND", 1) -- (au-dessus d'un fond sombre de vignette, sous-niveau 0)
+	art.world:SetAllPoints()
+	art.world:SetColorTexture(1, 1, 1, 1)
+	art.world:SetGradient("VERTICAL", CreateColor(W[2][1], W[2][2], W[2][3], 1), CreateColor(W[1][1], W[1][2], W[1][3], 1))
+	art.world2 = UI.Tex(art, "BACKGROUND")
+	art.world2:SetDrawLayer("BACKGROUND", 2)
+	art.world2:SetAllPoints()
+	art.world2:SetColorTexture(1, 1, 1, 1)
+	art.world2:SetGradient("HORIZONTAL", CreateColor(W[3][1], W[3][2], W[3][3], 0.55), CreateColor(W[4][1], W[4][2], W[4][3], 0.55))
+end
+
+-- Figure de bande faite de fausses cases (kind : sa sorte ; world : sur le paysage)
+function ILL.CellsFig(kind, specs, go, caption, gap, world, captionW)
+	return { kind = kind, go = go, caption = caption, captionW = captionW,
+		build = function(f) return CreateFrame("Frame", nil, f) end,
+		paint = function(art)
+			if world then ILL.World(art) end
+			local pad = world and ILL.APP.WORLD_PAD or 0
+			art:SetSize(ILL.PaintCells(art, specs, gap, pad))
+		end }
+end
+
+-- Taille des cases : trois cases à leur taille réelle (échelle comprise) et leur espacement ; réduites en grand raid
+ILL.Size = ILL.Make(function()
+	local db = Z.db
+	local k = db.scale / 100
+	local function Group(w, h)
+		local specs = {}
+		for i, class in ipairs({ "WARRIOR", "DRUID", "MAGE" }) do specs[i] = { class = class, w = w * k, h = h * k, k = k } end -- (k : textes compris, comme l'échelle des vrais cadres)
+		return specs
+	end
+	local function Px(v) return math.floor(v * k + 0.5) end -- (légendes : la taille à l'écran, échelle comprise)
+	local figs = { ILL.CellsFig("taille", Group(db.width, db.height), "width", L["Taille réelle : %d × %d, espacement %d"]:format(
+		Px(db.width), Px(db.height), Px(db.spacing)), db.spacing * k, false, 250) }
+	if db.autoShrink then
+		if Z:Shape().shrink then -- (Z.CellSize : les mêmes seuils que les vraies cases, 11 à 25 puis 26 à 40 joueurs)
+			for _, raid in ipairs({ { 25, "11 à 25 joueurs : %d × %d" }, { 40, "26 à 40 joueurs : %d × %d" } }) do
+				local w, h = Z.CellSize(raid[1])
+				local fig = ILL.CellsFig("raid" .. raid[1], { { class = "MAGE", w = w * k, h = h * k, k = k } }, "autoShrink",
+					L[raid[2]]:format(Px(w), Px(h)))
+				fig.br = raid[1] == 25 -- (une seconde rangée : la première garde sa taille réelle, sans réduction)
+				figs[#figs + 1] = fig
+			end
+		else
+			figs[#figs + 1] = { kind = "fixe", go = "autoShrink", br = true, caption = L["Le %s ne rétrécit pas"]:format(UI.Describe("shape", db.shape) or ""),
+				build = function(f) local a = CreateFrame("Frame", nil, f) a:SetSize(1, db.height * k) return a end,
+				paint = function(a) a:SetSize(1, db.height * k) end }
+		end
+	end
+	return figs, 18
+end, ILL.LookKeys())
+
+-- Couleurs : les cinq joueurs d'exemple, à la couleur de leur classe ou de leur vie restante
+ILL.Colors = ILL.Make(function()
+	local health = Z.db.color == "HEALTH"
+	local figs = {}
+	for i, class in ipairs(ILL.APP.COLORS) do
+		local who = ILL.APP.PLAYERS[class]
+		figs[i] = { index = who[1], w = 96, h = 36, go = health and "color" or "classIntensity",
+			pose = Z.FakePose({ class = class, health = who[2] }), caption = health and (who[2] .. " %") or ILL.ClassName(class) }
+	end
+	return figs, 8
+end, ILL.LookKeys())
+
+-- Transparence : sur un paysage, un joueur à portée (opacité des cadres), un hors de portée (les deux opacités, comme
+-- les vraies cases : le cadre puis la case), un à la luminosité des barres
+ILL.Alpha = ILL.Make(function()
+	local db = Z.db
+	local frame = db.frameAlpha / 100
+	return {
+		ILL.CellsFig("portee", { { class = "PALADIN", w = 110, h = 40, alpha = frame } }, "frameAlpha",
+			L["À portée : %d %%"]:format(db.frameAlpha), nil, true),
+		ILL.CellsFig("loin", { { class = "MAGE", w = 110, h = 40, alpha = frame, range = 1 } }, "rangeAlpha",
+			L["Hors de portée : %d %%"]:format(db.rangeAlpha), nil, true),
+		ILL.CellsFig("lumiere", { { class = "WARRIOR", w = 110, h = 40, alpha = frame } }, "brightness",
+			L["Luminosité %d %%"]:format(db.brightness), nil, true),
+	}, 14
+end, ILL.LookKeys())
+
+-- Texte : trois joueurs à leur taille réelle, de la pleine vie à 31 %
+ILL.Text = ILL.Make(function()
+	local db = Z.db
+	local k = db.scale / 100
+	local figs = {}
+	for i, life in ipairs({ { "DRUID", 100, "Pleine vie" }, { "WARRIOR", 63 }, { "ROGUE", 31 } }) do
+		local who = ILL.APP.PLAYERS[life[1]]
+		figs[i] = { index = who[1], w = db.width * k, h = db.height * k, go = i == 1 and "showName" or "text",
+			pose = Z.FakePose({ class = life[1], health = life[2] }), caption = life[3] and L[life[3]] or (life[2] .. " %") }
+	end
+	return figs, 14
+end, ILL.LookKeys())
+
+-- Barre de mana : deux soigneurs (mana), un guerrier et un voleur (leur ressource), avec ou sans barre selon le choix
+-- (mêmes règles que les vraies cases : « Soigneurs », la mana des soigneurs seulement)
+ILL.MANA_LEVELS = { 62, 47, 81, 36 }
+ILL.ManaBar = ILL.Make(function()
+	local db, figs = Z.db, {}
+	for i, who in ipairs({ { "DRUID", true }, { "PALADIN", true }, { "WARRIOR" }, { "ROGUE" } }) do
+		local class, healer = who[1], who[2]
+		local power = Z.classPower[class]
+		local shown = db.manaBars == "ALL" or (db.manaBars == "HEALERS" and healer and not power)
+		local name = ILL.ClassName(class)
+		local caption
+		if not shown then caption = L["%s : pas de barre"]:format(name)
+		elseif power then caption = name .. " : " .. L[ILL.APP.POWER_NAMES[power[2]] or power[2]]
+		else caption = L["%s soigneur : mana"]:format(name) end
+		local at = ILL.APP.PLAYERS[class]
+		figs[i] = { index = at[1], w = db.width * db.scale / 100, h = db.height * db.scale / 100, go = "manaBars", caption = caption,
+			pose = Z.FakePose({ class = class, health = at[2], role = healer and "HEALER" or nil, mana = ILL.MANA_LEVELS[i] }) }
+	end
+	return figs, 12
+end, ILL.LookKeys())
+
+-- Vignettes à vraies cases (maquette .apk .apart) : un fond sombre au trait fin, les cases du choix au centre.
+-- specsOf(valeur) renvoie les cases ; world : sur le paysage.
+function ILL.CellPick(specsOf, height, world)
+	height = height or ILL.APP.PICK_H
+	return { height = height, look = true, draw = function(tile, value)
+		local art, A = tile.art, ILL.APP
+		if not tile.box then
+			tile.box = LINE.DarkBox(tile, A.PAD, UI.PICK.TOP, height)
+			if world then ILL.World(tile.box) end -- (au-dessus du fond sombre : sous-niveaux 1 et 2)
+			art:SetFrameLevel(tile.box:GetFrameLevel() + 1)
+		end
+		local w, h = ILL.PaintCells(art, specsOf(value))
+		art:SetSize(math.max(1, w), height)
+	end }
+end
+-- Les vignettes d'Apparence suivent l'allure des cases : look = true, redessinées à chaque réglage changé, page à
+-- l'écran (AfterChange)
+function ILL.Flat(specs) -- (cases sans barre de mana, à la vie pleine : la vignette montre seulement son choix)
+	for _, s in ipairs(specs) do
+		s.with = s.with or {}
+		s.with.manaBars = s.with.manaBars or "OFF"
+	end
+	return specs
+end
+ILL.PICK_CORNERS = ILL.CellPick(function(v) return ILL.Flat({ { class = "PALADIN", w = 84, h = 28, k = 0.8, with = { corners = v } } }) end)
+ILL.PICK_THEME = ILL.CellPick(function(v) return ILL.Flat({ { class = "DRUID", w = 62, h = 24, k = 0.6, with = { theme = v } } }) end)
+ILL.PICK_COLOR = ILL.CellPick(function(v)
+	local specs = {}
+	for i, class in ipairs(v == "HEALTH" and { "MAGE", "MAGE", "MAGE" } or { "WARRIOR", "DRUID", "MAGE" }) do
+		specs[i] = { class = class, health = v == "HEALTH" and ({ 90, 55, 20 })[i] or 100, w = 26, h = 18, k = 0.45, with = { color = v } }
+	end
+	return ILL.Flat(specs)
+end)
+ILL.PICK_INTENSITY = ILL.CellPick(function(v)
+	local specs = {}
+	for i, class in ipairs({ "WARRIOR", "DRUID", "PALADIN" }) do
+		specs[i] = { class = class, health = 100, w = 26, h = 18, k = 0.45, with = { color = "CLASS", classIntensity = v } }
+	end
+	return ILL.Flat(specs)
+end)
+ILL.PICK_TEXTURE = ILL.CellPick(function(v) return ILL.Flat({ { class = "WARRIOR", health = 100, w = 62, h = 20, k = 0.5, with = { texture = v } } }) end)
+ILL.PICK_TEXT = ILL.CellPick(function(v) return ILL.Flat({ { class = "WARRIOR", w = 76, h = 24, k = 0.7, with = { text = v, showName = false } } }) end)
+ILL.PICK_MANA = ILL.CellPick(function(v)
+	local specs = {}
+	for i, who in ipairs({ { "DRUID", "HEALER" }, { "WARRIOR" }, { "ROGUE" } }) do
+		specs[i] = { class = who[1], role = who[2], w = 34, h = 22, k = 0.55, mana = ILL.MANA_LEVELS[i], with = { manaBars = v } }
+	end
+	return specs
+end)
+-- Couleur de la barre de mana : une pastille de barre à chaque teinte (Z.manaColors, Frames.lua)
+ILL.PICK_MANA_COLOR = { height = 14, draw = function(tile, value)
+	local art = tile.art
+	if not art.swatch then
+		art.swatch = UI.Tex(art, "ARTWORK")
+		art.swatch:SetSize(60, 12)
+		art.swatch:SetPoint("CENTER")
+		UI.Border(art, 1)
+		art:SetSize(60, 12)
+	end
+	local c = Z.manaColors[value] or Z.manaColors.BLUE
+	art.swatch:SetColorTexture(c[1], c[2], c[3], 1)
+end }
+
+-- Rendu en un clic : opacité des cadres et opacité hors de portée d'un coup ; la vignette dont les deux valeurs sont
+-- celles des réglages est allumée. Pas un réglage : les deux curseurs le sont.
+ILL.PRESETS = { { "DISCREET", "Discret", 55, 25 }, { "HALF", "Semi-transparent", 80, 35 }, { "CLEAR", "Bien visible", 100, 45 } }
+function ILL.Presets(page, width)
+	local of = {}
+	for _, p in ipairs(ILL.PRESETS) do of[p[1]] = p end
+	local choices = {}
+	for i, p in ipairs(ILL.PRESETS) do choices[i] = { p[1], L[p[2]] } end
+	local function Get()
+		for _, p in ipairs(ILL.PRESETS) do
+			if Z.db.frameAlpha == p[3] and Z.db.rangeAlpha == p[4] then return p[1] end
+		end
+	end
+	local function Set(id)
+		local p = of[id]
+		Z.SetOptions({ frameAlpha = p[3], rangeAlpha = p[4] })
+	end
+	local art = ILL.CellPick(function(id)
+		local p = of[id]
+		return ILL.Flat({ { class = "PALADIN", w = 40, h = 18, k = 0.5, alpha = p[3] / 100 },
+			{ class = "MAGE", w = 40, h = 18, k = 0.5, alpha = p[3] / 100, range = 1, with = { rangeAlpha = p[4] } } }) -- (les deux opacités, comme ILL.Alpha)
+	end, nil, true)
+	local picks = UI.Picks(page, L["Rendu en un clic"], choices, Get, Set, art, LINE.INDENT, width)
+	picks.look = true -- (allumée selon les deux curseurs : redessinée à chaque réglage changé)
+	Register(page, L["Rendu en un clic"], picks, L["Un rendu en un clic : opacité des cadres et opacité hors de portée, à ajuster ensuite avec les réglages ci-dessus."])
+	for i, tile in ipairs(picks.tiles) do
+		local p = ILL.PRESETS[i]
+		tile.tip = L["Opacité des cadres %d %%, hors de portée %d %%."]:format(p[3], p[4])
+		Register(page, L[p[2]], tile)
+	end
+	return picks
+end
+
+-- Une ligne avec un bouton à droite (maquette : « Placer les éléments de la case », « Ouvrir... ») ; search : le nom
+-- que trouve la recherche
+function LINE.ButtonRow(label, button, onClick, tip, search)
+	return function(page, width)
+		local row = CreateFrame("Frame", nil, page)
+		row:SetSize(width, 26)
+		row.label = UI.Text(row, 12)
+		row.label:SetPoint("LEFT", LINE.NAME_X, 0)
+		row.label:SetText(L[label])
+		row.button = UI.Button(row, L[button], 80, 22, onClick)
+		UI.FitButton(row.button)
+		row.button.label:SetJustifyH("CENTER")
+		row.button:SetPoint("LEFT", row, "LEFT", LINE.HALF + 40, 0)
+		row.button.tip = tip and L[tip]
+		Register(page, L[search or label], row, tip and L[tip])
+		return row
+	end
+end
+
 -- Petites barres des vignettes de choix (maquette : .pick .mb et MB) : fond sombre, trait noir, la vie à la couleur
 -- de sa classe puis les segments du choix, en part de la barre : { début, largeur, couleur, hauteur (bande) }.
 -- Couleurs de la maquette : mon soin, celui d'un autre soigneur (plus pâle), tous ensemble, bouclier.
@@ -6096,44 +6434,55 @@ local function Chapters()
 			} },
 		} },
 		{ name = "Apparence", family = "Voir", rune = 14, intro = "Taille, forme, couleurs et texte des cases.", sections = {
+			-- (10i, maquette : htmlApp ; chaque partie s'ouvre sur ses cases dessinées, chaque choix en vignettes de vraies cases)
 			{ "Forme des cases", tab = "Forme et taille", {
 				{ "custom", ShapePicker },
-				{ "seg", "corners", "Angles des cases", nil, "Droits ou arrondis, pour toutes les formes et tous les thèmes." },
-				{ "button", "Placer les éléments de la case...", function() Z:OpenPlacement() end, PLACE_HINT },
+				{ "seg", "corners", "Angles des cases", pick = ILL.PICK_CORNERS, nil, "Droits ou arrondis, pour toutes les formes et tous les thèmes." },
+				{ "custom", LINE.ButtonRow("Placer les éléments de la case", "Ouvrir...", function() Z:OpenPlacement() end, PLACE_HINT,
+					"Placer les éléments de la case...") },
 			} },
 			{ "Taille des cases", {
-				{ "step", "width", "Largeur" },
-				{ "step", "height", "Hauteur" },
-				{ "step", "scale", "Échelle générale (%)" },
-				{ "step", "spacing", "Espacement", fine = true },
-				{ "check", "autoShrink", "Réduire les cases en grand raid", desc = "Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 25 de 15 %, jamais sous les tailles minimales. Barre et Bandeau en largeur seulement, le Carré ne change pas.", fine = true },
+				{ "custom", ILL.Size },
+				{ "step", "width", "Largeur", "Largeur d'une case, en pixels, à l'échelle 100 %." },
+				{ "step", "height", "Hauteur", "Hauteur d'une case, en pixels, à l'échelle 100 %." },
+				{ "step", "scale", "Échelle générale (%)", "Agrandit ou réduit tous les cadres de Lyorune d'un coup." },
+				{ "step", "spacing", "Espacement", "Écart entre deux cases, en pixels." },
+				{ "check", "autoShrink", "Réduire les cases en grand raid", desc = "Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 25 de 15 %, jamais sous les tailles minimales. Barre et Bandeau en largeur seulement, le Carré ne change pas.", full = true },
 			} },
 			{ "Couleurs", tab = "Couleurs et transparence", {
-				-- Le contraste élevé remplace le thème et la texture : grisés tant qu'il est allumé (retour d'essai)
-				{ "cycle", "theme", "Thème", ThemeChoices(), desc = "Sans effet quand « Contraste élevé » est allumé : il le remplace.", dep = { "highContrast", false } },
+				{ "custom", ILL.Colors },
 				{ "check", "highContrast", "Contraste élevé", "Cases sur fond noir, bordure blanche, texte plus gros : pour une lecture facile. Les fenêtres de Lyorune passent aussi en contraste élevé (gris très foncé, texte clair).", desc = "Fond noir, bordure blanche, texte plus gros." },
-				{ "cycle", "texture", "Texture des barres", TextureChoices(), desc = "Sans effet quand « Contraste élevé » est allumé : il le remplace.", fine = true, dep = { "highContrast", false } },
-				{ "check", "smooth", "Barres animées", fine = true },
-				{ "seg", "color", "Couleur des barres" },
-				{ "seg", "classIntensity", "Couleurs de classe", nil, "Naturelles : celles du jeu. Vives : plus franches et plus lumineuses, chaque classe garde sa teinte.", dep = { "color", "CLASS" } },
+				{ "check", "smooth", "Barres animées", "Les barres glissent vers leur nouvelle valeur au lieu de sauter." },
+				-- Le contraste élevé remplace le thème et la texture : grisés tant qu'il est allumé, avec la phrase qui le dit
+				{ "seg", "theme", "Thème des cases", ThemeChoices(), pick = ILL.PICK_THEME, desc = "Sans effet quand « Contraste élevé » est allumé : il le remplace.", dep = { "highContrast", false } },
+				{ "note", "Le contraste élevé remplace le thème et la texture des cases.", 18, only = { "highContrast", true } },
+				{ "seg", "color", "Couleur des barres", pick = ILL.PICK_COLOR, half = true },
+				{ "seg", "classIntensity", "Couleurs de classe", pick = ILL.PICK_INTENSITY, half = true, nil, "Naturelles : celles du jeu. Vives : plus franches et plus lumineuses, chaque classe garde sa teinte.", dep = { "color", "CLASS" } },
+				-- (vignettes ; au-delà de ILL.APP.TEXTURE_PICKS choix, LibSharedMedia en ajoute beaucoup : liste déroulante)
+				#TextureChoices() <= ILL.APP.TEXTURE_PICKS
+					and { "seg", "texture", "Texture des barres", TextureChoices(), pick = ILL.PICK_TEXTURE, desc = "Sans effet quand « Contraste élevé » est allumé : il le remplace.", dep = { "highContrast", false } }
+					or { "cycle", "texture", "Texture des barres", TextureChoices(), menu = true, desc = "Sans effet quand « Contraste élevé » est allumé : il le remplace.", dep = { "highContrast", false } },
+				{ "note", "Avec LibSharedMedia, ses textures s'ajoutent à la liste.", 18 },
 			} },
 			{ "Transparence", {
-				{ "step", "frameAlpha", "Opacité des cadres (%)" },
-				{ "step", "rangeAlpha", "Opacité hors de portée (%)" },
-				{ "step", "brightness", "Luminosité des barres (%)", fine = true },
-				{ "note", "Un rendu en un clic, à ajuster ensuite avec les trois réglages ci-dessus.", 22, fine = true },
-				{ "buttons", { OpacityButton("Discret", 55, 25), OpacityButton("Semi-transparent", 80, 35), OpacityButton("Bien visible", 100, 45) }, fine = true },
+				{ "custom", ILL.Alpha },
+				{ "step", "frameAlpha", "Opacité des cadres (%)", "Opacité de tous les cadres." },
+				{ "step", "rangeAlpha", "Opacité hors de portée (%)", "Un joueur trop loin pour vos soins pâlit jusqu'à cette opacité." },
+				{ "step", "brightness", "Luminosité des barres (%)", "Plus bas : des barres moins vives, pour reposer les yeux." },
+				{ "custom", ILL.Presets },
 			} },
 			{ "Texte", tab = "Texte et mana", {
-				{ "check", "showName", "Nom du joueur" },
-				{ "seg", "text", "Texte de vie" },
-				{ "step", "fontSize", "Taille du texte" },
+				{ "custom", ILL.Text },
+				{ "check", "showName", "Nom du joueur", full = true },
+				{ "seg", "text", "Texte de vie", pick = ILL.PICK_TEXT },
+				{ "step", "fontSize", "Taille du texte", "Taille du nom et du texte de vie." },
 			} },
 			{ "Barre de mana", {
-				{ "seg", "manaBars", "Barre de mana", nil, "Tous : chaque joueur avec sa ressource, à la couleur du jeu (mana, rage, énergie, focalisation...), qui suit la forme du druide. Soigneurs : leur mana seulement." },
-				{ "step", "powerHeight", "Hauteur de la barre de mana", fine = true, dep = { "manaBars", "!OFF" } },
-				{ "cycle", "manaColor", "Couleur de la barre de mana", nil, "Seulement pour la mana : rage, énergie et les autres ressources gardent la couleur du jeu.", fine = true, dep = { "manaBars", "!OFF" } },
-				{ "check", "manaPercent", "Pourcentage de mana dans la barre", "Le % de mana écrit au milieu de la barre, lisible en combat. La barre passe alors à 8 pixels de haut au moins.", fine = true, dep = { "manaBars", "!OFF" } },
+				{ "seg", "manaBars", "Barre de mana", pick = ILL.PICK_MANA, nil, "Tous : chaque joueur avec sa ressource, à la couleur du jeu (mana, rage, énergie, focalisation...), qui suit la forme du druide. Soigneurs : leur mana seulement." },
+				{ "custom", ILL.ManaBar },
+				{ "step", "powerHeight", "Hauteur de la barre de mana", "Hauteur de la barre de mana, en pixels.", dep = { "manaBars", "!OFF" } },
+				{ "seg", "manaColor", "Couleur de la barre de mana", pick = ILL.PICK_MANA_COLOR, nil, "Seulement pour la mana : rage, énergie et les autres ressources gardent la couleur du jeu.", dep = { "manaBars", "!OFF" } },
+				{ "check", "manaPercent", "Pourcentage de mana dans la barre", "Le % de mana écrit au milieu de la barre, lisible en combat. La barre passe alors à 8 pixels de haut au moins.", full = true, dep = { "manaBars", "!OFF" } },
 			} },
 		} },
 		{ name = "Joueurs", family = "Voir", rune = 18, intro = "Qui est qui dans le groupe, et ce qui lui arrive.", sections = {
@@ -6483,6 +6832,12 @@ AfterChange = function()
 			if page.bands and window and window:IsShown() and page.scroll:IsShown() then
 				for _, band in ipairs(page.bands) do band.Changed() end
 			end
+			if page.looks and window and window:IsShown() and page.scroll:IsShown() then
+				local look = ILL.LookState() -- (seulement si l'allure des cases a changé)
+				for _, picks in ipairs(page.looks) do
+					if picks.lookState ~= look then picks.lookState = look picks:Update() end
+				end
+			end
 		end
 	end
 	UpdateFoot()
@@ -6605,11 +6960,15 @@ local function BuildChapter(index)
 				local part = { widget = widget, item = item, tab = tab, section = s }
 				widget.part = part
 				widget.Relayout = function() Layout(page) end -- Fit : la ligne a changé de hauteur
-				if item[1] == "check" and not item.full and widget.label:GetStringWidth() <= LINE.HALF - LINE.NAME_X - 4 then
+				if item.half or item[1] == "check" and not item.full and widget.label:GetStringWidth() <= LINE.HALF - LINE.NAME_X - 4 then
 					part.half = true -- case simple : sur deux colonnes avec sa voisine (full : seule sur sa ligne)
 					widget:SetWidth(LINE.HALF)
 				end
 				page.parts[#page.parts + 1] = part
+				if widget.look or (type(item.pick) == "table" and item.pick.look) then -- vignettes à vraies cases (Apparence)
+					page.looks = page.looks or {}
+					page.looks[#page.looks + 1] = widget
+				end
 				if widget.isBand then -- bande d'illustration : suit les réglages qu'elle montre (AfterChange)
 					page.bands = page.bands or {}
 					page.bands[#page.bands + 1] = widget
