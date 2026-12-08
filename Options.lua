@@ -223,6 +223,7 @@ end
 --                       draw = function(vignette, valeur) } : le dessin que le chapitre pose dans chaque vignette ;
 --                       look = true : redessiné à chaque réglage changé (vignettes à vraies cases d'Apparence)
 --   half = true         vignettes en demi-largeur, à côté de leur voisine (deux colonnes, comme les cases simples)
+--   idle = fonction     vraie quand le réglage est sans effet pour ma classe (grisé comme un dep, 10j1)
 -- Chaque ligne de réglage reçoit sa rune d'or (réglage changé) devant son nom, dans la marge de gauche.
 ----------------------------------------------------------------------------------------------------
 local SETTING_KINDS = { check = true, seg = true, step = true, cycle = true } -- lignes qui portent un réglage
@@ -943,21 +944,27 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Répartition entre soigneurs (Assign.lua) : mes groupes de raid, et la répartition reçue du chef
 ----------------------------------------------------------------------------------------------------
+-- Une ligne de groupes (maquette : .gline) : le nom à gauche, les huit numéros à droite
+LINE.GLINE = { H = 26, SIZE = 22, GAP = 4 }
+function LINE.GroupButtonsAt(box, button, g)
+	button:SetPoint("RIGHT", box, "TOPRIGHT", -(8 - g) * (LINE.GLINE.SIZE + LINE.GLINE.GAP), -LINE.GLINE.H / 2)
+end
+
 local function AssignGroups(page, width)
 	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, 54)
+	box:SetSize(width, LINE.GLINE.H)
 	box.label = UI.Label(box, 12)
-	box.label:SetPoint("TOPLEFT", 0, -5)
-	box.label:SetText(L["Groupes de raid dont je m'occupe"])
+	box.label:SetPoint("LEFT", 0, 0)
+	box.label:SetText(L["Mes groupes de raid"])
 	box.buttons = {}
 	for g = 1, 8 do
-		local button = UI.Button(box, tostring(g), 36, 22, function()
+		local button = UI.Button(box, tostring(g), LINE.GLINE.SIZE, LINE.GLINE.SIZE, function()
 			Z.db.assignGroups[g] = not Z.db.assignGroups[g] or nil
 			Z.RefreshAssign()
 			box:Update()
 			if AfterChange then AfterChange() end
 		end)
-		button:SetPoint("TOPLEFT", (g - 1) * 42, -28)
+		LINE.GroupButtonsAt(box, button, g)
 		button.label:SetJustifyH("CENTER")
 		box.buttons[g] = button
 	end
@@ -966,7 +973,7 @@ local function AssignGroups(page, width)
 	end
 	box:SetScript("OnShow", box.Update)
 	box:Update()
-	Register(page, L["Groupes de raid dont je m'occupe"], box, L["Les groupes ne comptent qu'en raid ; en groupe de cinq, seuls les joueurs choisis."])
+	Register(page, L["Mes groupes de raid"], box, L["Les groupes dont vous vous occupez. Ils ne comptent qu'en raid ; en groupe de cinq, seuls les joueurs choisis. Utile même si vous êtes seul à avoir Lyorune."])
 	return box
 end
 
@@ -982,7 +989,7 @@ local function BuffWatchList(page, width)
 	box:SetSize(width, 40)
 	box.label = UI.Label(box, 12)
 	box.label:SetPoint("TOPLEFT", 0, -5)
-	box.label:SetText(L["Mes buffs"])
+	box.label:SetText(L["Mes buffs surveillés"])
 	box.columns = {}
 	for i, text in ipairs({ "JcE", "JcJ" }) do
 		local column = UI.Label(box, 11, nil, "dim")
@@ -1042,30 +1049,35 @@ local function BuffWatchList(page, width)
 	end
 	-- Buff à une personne : une 2e ligne « Sur : Tank / Moi / Un joueur », le nom et « Ma cible » (Z.SetBuffBearer)
 	local MODES = { { "TANK", "Tank" }, { "ME", "Moi" }, { "NAME", "Un joueur" } }
+	local BEARER_HELP = "Qui reçoit ce buff : le tank du groupe, vous, ou un joueur nommé (tapez son nom, ou Ma cible). Le joueur nommé absent, mort ou déconnecté : le tank le reçoit ; sans tank, vous."
 	local function Bearer(row)
-		row.on = UI.Label(row, 11, nil, "dim")
-		row.on:SetPoint("TOPLEFT", 28, -WATCH_ROW - 4)
+		-- (sa 2e ligne, à part : son nom « Qui reçoit Épines » et son aide dans « À quoi ça sert », maquette 10j1)
+		local line = CreateFrame("Frame", nil, row)
+		line:SetPoint("TOPLEFT", 0, -WATCH_ROW)
+		line:SetSize(width, WATCH_ROW)
+		row.on = UI.Label(line, 11, nil, "dim")
+		row.on:SetPoint("TOPLEFT", 28, -4)
 		row.on:SetText(L["Sur :"])
 		row.modes = {}
 		for m, mode in ipairs(MODES) do
-			local button = UI.Button(row, L[mode[2]], 70, 20, function()
+			local button = UI.Button(line, L[mode[2]], 70, 20, function()
 				local _, name = Z.BuffBearer(row.entry.id)
 				Z.SetBuffBearer(row.entry.id, mode[1], name)
 				box:Update()
 				if AfterChange then AfterChange() end
 			end)
-			button:SetPoint("TOPLEFT", 62 + (m - 1) * 74, -WATCH_ROW)
+			button:SetPoint("TOPLEFT", 62 + (m - 1) * 74, 0)
 			row.modes[m] = button
 		end
-		row.edit = UI.Edit(row, 120, function(text)
+		row.edit = UI.Edit(line, 120, function(text)
 			local name = Z.CleanPinName(text)
 			Z.SetBuffBearer(row.entry.id, name and "NAME" or "TANK", name)
 			box:Update()
 			if AfterChange then AfterChange() end
 		end)
-		row.edit:SetPoint("TOPLEFT", 62 + 3 * 74 + 4, -WATCH_ROW - 1)
+		row.edit:SetPoint("TOPLEFT", 62 + 3 * 74 + 4, -1)
 		Placeholder(row.edit, "Nom, puis Entrée")
-		row.pick = UI.Button(row, L["Ma cible"], 74, 20, function()
+		row.pick = UI.Button(line, L["Ma cible"], 74, 20, function()
 			local name = Z.UnitPinName("target")
 			if not name then
 				Z:Print(L["ciblez d'abord le joueur qui doit recevoir ce buff."])
@@ -1077,13 +1089,27 @@ local function BuffWatchList(page, width)
 		end)
 		row.pick:SetPoint("LEFT", row.edit, "RIGHT", 6, 0)
 		row.pick.tip = L["Le joueur que vous ciblez reçoit ce buff."]
+		-- (nom lu au survol : la ligne peut servir ensuite à un autre buff unique)
+		local function Enter(self)
+			if witness then witness.Explain(self, L["Qui reçoit %s"]:format(Z.SpellName(row.entry.id) or ""), L[BEARER_HELP]) end
+		end
+		line:EnableMouse(true)
+		for _, frame in ipairs({ line, row.edit, row.pick, unpack(row.modes) }) do
+			frame:HookScript("OnEnter", Enter)
+			frame:HookScript("OnLeave", LeaveHelp)
+		end
+		if not box.bearerFound then -- (une seule entrée de recherche, sur la première ligne de porteur)
+			box.bearerFound = true
+			Register(page, L["Qui reçoit mon buff unique"], line, L[BEARER_HELP]) -- (un nom traduit pour la recherche)
+		end
+		row.bearerLine = line
 	end
 	local function ShowBearer(row)
 		local unique = row.entry.unique
 		if unique and not row.modes then Bearer(row) end
 		if not row.modes then return end
 		local mode, name = Z.BuffBearer(row.entry.id)
-		row.on:SetShown(unique)
+		row.bearerLine:SetShown(unique)
 		for m, button in ipairs(row.modes) do
 			UI.SetTab(button, MODES[m][1] == mode)
 			button:SetShown(unique)
@@ -1145,7 +1171,7 @@ local function BuffWatchList(page, width)
 	box:SetScript("OnShow", box.Update)
 	box:Update()
 	Z.buffWatchBox = box
-	Register(page, L["Mes buffs"], box, L["Les buffs de votre classe à surveiller : une liste pour les donjons, raids et le monde (JcE), une autre pour les champs de bataille (JcJ)."]
+	Register(page, L["Mes buffs surveillés"], box, L["Les buffs de votre classe à surveiller : une liste pour les donjons, raids et le monde (JcE), une autre pour les champs de bataille (JcJ)."]
 		.. " " .. L["La version simple et la version de groupe se cochent séparément."]
 		.. " " .. L["En champ de bataille, le jeu cache les buffs : Lyorune retient ceux que vous lancez (/lyorune buffs)."]
 		.. " " .. L["Un buff à poser sur une seule personne se règle juste en dessous : le tank, vous, ou un joueur choisi (son nom, ou votre cible)."])
@@ -1156,19 +1182,19 @@ end
 -- « Comme mes soins » recopie mes groupes de soin. Une répartition du chef qui me donne des groupes les remplace.
 local function BuffGroups(page, width)
 	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, 54)
+	box:SetSize(width, LINE.GLINE.H * 2 + 4)
 	box.label = UI.Label(box, 12)
-	box.label:SetPoint("TOPLEFT", 0, -5)
-	box.label:SetText(L["Groupes de raid que je buffe"])
+	box.label:SetPoint("LEFT", box, "TOPLEFT", 0, -LINE.GLINE.H / 2)
+	box.label:SetText(L["Groupes que je buffe"])
 	box.buttons = {}
 	for g = 1, 8 do
-		local button = UI.Button(box, tostring(g), 36, 22, function()
+		local button = UI.Button(box, tostring(g), LINE.GLINE.SIZE, LINE.GLINE.SIZE, function()
 			if Z.db.buffGroups[g] == false then Z.db.buffGroups[g] = nil else Z.db.buffGroups[g] = false end
 			Z.RecheckAllBuffs()
 			box:Update()
 			if AfterChange then AfterChange() end
 		end)
-		button:SetPoint("TOPLEFT", (g - 1) * 42, -28)
+		LINE.GroupButtonsAt(box, button, g)
 		button.label:SetJustifyH("CENTER")
 		box.buttons[g] = button
 	end
@@ -1177,21 +1203,37 @@ local function BuffGroups(page, width)
 		box:Update()
 		if AfterChange then AfterChange() end
 	end)
-	box.like:SetPoint("TOPLEFT", 8 * 42 + 6, -28)
+	box.like:SetPoint("TOPRIGHT", 0, -(LINE.GLINE.H + 4)) -- (sous les numéros, à droite)
 	box.like.label:SetJustifyH("CENTER")
 	box.like.tip = L["Vos groupes de soin (Mes joueurs) deviennent vos groupes à buffer."]
-	box.chief = Note(box, "", 0, -56, width)
+	box.chief = Note(box, "", 0, -(LINE.GLINE.H * 2 + 8), width)
 	box.Update = function(self)
 		local groups, chief = Z.BuffGroupsChoice()
 		for g, button in ipairs(self.buttons) do UI.SetTab(button, groups[g] == true) end
 		self.chief:SetText(chief and L["La répartition des buffs du chef choisit vos groupes pour l'instant."] or "")
-		Fit(self, chief and 74 or 54)
+		Fit(self, LINE.GLINE.H * 2 + 4 + (chief and 20 or 0))
 	end
 	box:SetScript("OnShow", box.Update)
 	box:Update()
 	Z.buffGroupsBox = box -- (pour les tests)
-	Register(page, L["Groupes de raid que je buffe"], box, L["En raid, les buffs manquants ne sont proposés que pour ces groupes, sauf ceux dont la version de groupe touche tout le raid (Prière de robustesse, Don du fauve...). Tous au départ. Vos propres buffs restent toujours proposés."])
+	Register(page, L["Groupes que je buffe"], box, L["En raid, les buffs manquants ne sont proposés que pour ces groupes, sauf ceux dont la version de groupe touche tout le raid (Prière de robustesse, Don du fauve...). Tous au départ. Vos propres buffs restent toujours proposés."])
 	return box
+end
+
+-- La bénédiction d'une ligne de la grille (paladin) : choisie, sinon la première de son départ (Z.BlessingDefault)
+-- que je connais, sinon la première connue. Rend son entrée { id, name, icon } (nil : « Aucune ») et vrai au départ.
+function LINE.Blessing(check, slot)
+	local pick = Z.BlessingPick(slot)
+	if pick == 0 then return nil end
+	local function Find(id)
+		for _, choice in ipairs(check.choices) do if choice.id == id then return choice end end
+	end
+	if pick then return Find(pick) or { id = pick, name = Z.SpellName(pick) or ("#" .. pick), icon = Z.SpellIcon(pick) }, false end
+	for _, id in ipairs(Z.BlessingDefault(slot)) do
+		local choice = Find(id)
+		if choice then return choice, true end
+	end
+	return check.choices[1], true
 end
 
 -- Grille « Bénédiction par joueur » (paladin) : une ligne par type de joueur (Z.blessingSlots), un bouton qui
@@ -1246,6 +1288,11 @@ local function BlessingGrid(page, width)
 				row.pick:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 				row.pick:SetPoint("LEFT", 84, 0)
 				row.pick.label:SetJustifyH("CENTER")
+				-- l'image de la bénédiction, à gauche dans le bouton (maquette : .bl5 b i)
+				row.pick.icon = row.pick:CreateTexture(nil, "OVERLAY")
+				row.pick.icon:SetSize(14, 14)
+				row.pick.icon:SetPoint("LEFT", 5, 0)
+				row.pick.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 				row.pick.tip = L["Clic : la bénédiction suivante. Clic droit : la précédente."]
 				self.rows[i] = row
 			end
@@ -1253,21 +1300,11 @@ local function BlessingGrid(page, width)
 			row:ClearAllPoints()
 			row:SetPoint("TOPLEFT", ((i - 1) % 2) * (half + 12), -28 - math.floor((i - 1) / 2) * 26)
 			row.name:SetText(L[Z.blessingSlotNames[slot]])
-			local pick = Z.BlessingPick(slot)
-			local text
-			if pick == 0 then
-				text = L["Aucune"]
-			elseif pick then
-				text = Z.SpellName(pick) or ("#" .. pick)
-			else
-				local name
-				for _, id in ipairs(Z.BlessingDefault(slot)) do
-					for _, choice in ipairs(check.choices) do
-						if not name and choice.id == id then name = choice.name end
-					end
-				end
-				text = (name or check.choices[1].name) .. "  |cffb3b3b3(" .. L["départ"] .. ")|r"
-			end
+			local choice, start = LINE.Blessing(check, slot)
+			local text = choice and choice.name or L["Aucune"]
+			if choice and start then text = text .. "  |cffb3b3b3(" .. L["départ"] .. ")|r" end
+			row.pick.icon:SetTexture(choice and choice.icon or nil)
+			row.pick.icon:SetShown(choice ~= nil)
 			row.pick.label:SetText(text)
 			row:Show()
 		end
@@ -1278,26 +1315,6 @@ local function BlessingGrid(page, width)
 	Z.blessingGridBox = box -- (pour les tests)
 	Register(page, L["Bénédiction par joueur"], box, L["Paladin : la bénédiction à poser à chaque type de joueur (tanks, soigneurs, puis chaque classe)."]
 		.. " " .. L["Une bénédiction déjà posée par un autre paladin n'est jamais reprise : la suivante est proposée."])
-	return box
-end
-
--- La répartition reçue du chef, si elle compte : elle remplace mon choix
-local function AssignStatus(page, width)
-	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, 18)
-	box.text = Note(box, "", 0, -2, width)
-	box.Update = function(self)
-		local groups, players, shared = Z.AssignChoice()
-		if shared then
-			self.text:SetText(L["Répartition reçue de %s : vous soignez %s. Elle remplace votre choix jusqu'à la sortie du groupe."]:format(shared.by, Z.AssignDescribe(groups, players)))
-		else
-			self.text:SetText(L["Aucune répartition reçue : votre choix ci-dessus compte."])
-		end
-		Fit(self, math.ceil(self.text:GetStringHeight()) + 4)
-	end
-	box:SetScript("OnShow", box.Update)
-	Z.assignStatus = box
-	box:Update()
 	return box
 end
 
@@ -6068,6 +6085,463 @@ function LINE.ButtonRow(label, button, onClick, tip, search)
 	end
 end
 
+----------------------------------------------------------------------------------------------------
+-- Buffs et répartition (10j1, maquette illOnCells, illPanel, illMine) : mes buffs de classe (Z.buffChecks,
+-- Z.uniqueChecks, sorts appris) sur le faux groupe (Preview.lua : 1 le tank, 2 moi). Rien de lu sur un vrai joueur.
+----------------------------------------------------------------------------------------------------
+-- MISSING : faux joueurs sans mon buff ; RENEW : le sien finit dans RENEW_AT secondes (proposé si « Proposer à
+-- nouveau sous » va jusque-là) ; FAR : un joueur hors de portée (sa ligne en dernier, plus pâle)
+ILL.BUFF = { MISSING = { 1, 4, 5 }, RENEW = 3, RENEW_AT = 60, FAR = 6, CELL_W = 104, CELL_H = 30, CELL_GAP = 2, STRIP_GAP = 4,
+	WIN_W = 170, ROW_H = 18, FAR_ALPHA = 0.55, CHAT_W = 420, CHAT = { 0.784, 0.784, 0.784 } }
+
+-- Le buff de ma classe montré par les bandes : le premier que je pose sur les autres, sinon le premier (sur moi), et
+-- mon buff unique (nil s'il n'y en a pas)
+function ILL.MyBuff()
+	local first
+	for _, check in ipairs(Z.buffChecks or {}) do
+		if not (check.self or check.weapon or check.aura) then first = check break end
+		first = first or check
+	end
+	-- (le buff unique : le premier coché, comme la touche de combat ; sinon le premier)
+	local unique = (Z.uniqueChecks or {})[1]
+	for _, u in ipairs(Z.uniqueChecks or {}) do
+		if Z.BuffWatched(u) then unique = u break end
+	end
+	return first, unique
+end
+
+-- Ligne de la grille d'un faux joueur (comme Z.BlessingSlot : son rôle, sinon sa classe)
+function ILL.SlotOf(index)
+	local class, role = Z.PreviewMember(index)
+	if role == "TANK" or role == "HEALER" then return role end
+	return Z.blessingSlotNames[class] and class or nil
+end
+
+-- Image et nom du buff de check pour le faux joueur index : sa bénédiction (paladin), sinon le sort
+function ILL.BuffFor(check, index)
+	if check.blessing then
+		local choice = LINE.Blessing(check, ILL.SlotOf(index))
+		if choice then return choice.icon, choice.name end
+	end
+	return check.icon, check.spell
+end
+
+-- Le porteur de mon buff unique dans le faux groupe (Z.PickBearer, comme les vraies cases) : { index, nom, classe } ;
+-- un joueur nommé est montré sous son nom (sa classe si le jeu la laisse lire, gris sinon)
+function ILL.Bearer(unique)
+	local mode, chosen = Z.BuffBearer(unique.id)
+	if mode == "NAME" and chosen then -- (classe inconnue : celle du faux joueur à sa place)
+		local class = HOME.Readable(UnitExists(chosen)) and HOME.Readable(select(2, UnitClass(chosen)))
+		return { index = 4, name = chosen:match("^[^%-]+") or chosen, class = class or nil }
+	end
+	local members = {}
+	for i = 1, 5 do
+		local class, role, name = Z.PreviewMember(i)
+		members[i] = { index = i, name = name, class = class, me = i == 2, tank = role == "TANK" }
+	end
+	local picked = Z.PickBearer(mode, chosen, members)
+	return { index = picked.index, name = picked.name, class = picked.class, me = picked.me }
+end
+
+-- État de mes buffs que les bandes montrent (listes cochées, porteur, touche du prochain buff) : en un texte
+function ILL.BuffState()
+	local parts = {}
+	for _, check in ipairs(Z.buffChecks or {}) do
+		parts[#parts + 1] = tostring(Z.BuffWatched(check)) .. tostring(Z.GroupWanted(check))
+	end
+	for _, check in ipairs(Z.uniqueChecks or {}) do parts[#parts + 1] = table.concat({ Z.BuffBearer(check.id) }, ":") end
+	for _, slot in ipairs(Z.blessingSlots) do parts[#parts + 1] = tostring(Z.BlessingPick(slot)) end
+	parts[#parts + 1] = tostring(GetBindingKey("CLICK LyoruneNextBuff:LeftButton"))
+	return table.concat(parts, "|")
+end
+
+-- Mes buffs sur les cases : il lui manque mon buff (gris à bord rouge), buff posé (rien), mon buff unique sur son
+-- porteur (en couleur en temps réel, sinon dans la rangée de mes soins s'il y est suivi), en combat
+ILL.BuffCells = ILL.Make(function()
+	local db, P = Z.db, Z.FakePose
+	local check, unique = ILL.MyBuff()
+	local on = db.missingBuffs
+	if not check and not unique then
+		return { { index = 3, w = 100, h = 42, go = "missingBuffs", pose = P({ class = Z.PreviewMember(3), health = 90 }),
+			caption = L["Votre classe n'a aucun buff à surveiller"] } }
+	end
+	local figs = {}
+	-- (un buff décoché : rien sur les vraies cases non plus ; la version de groupe seule cochée : son image, comme
+	-- Z.BuffFollowed sur les vraies cases)
+	local watched = check and on and Z.BuffFollowed(check)
+	local who = check and check.self and 2 or 1 -- (un buff sur moi seulement : ma case, aussi en combat)
+	local function Mark(index)
+		if not Z.BuffWatched(check) and check.groupIcon then return check.groupIcon end
+		return (ILL.BuffFor(check, index))
+	end
+	if check then
+		local texture = Mark(who)
+		figs[#figs + 1] = { index = who, w = 100, h = 42, go = "missingBuffs", pose = P({ class = Z.PreviewMember(who), health = 72,
+			buffMarks = watched and { { texture = texture } } or nil }),
+			caption = L[watched and "Il lui manque votre buff : gris à bord rouge" or "Rien sur les cases"] }
+		figs[#figs + 1] = { index = 3, w = 100, h = 42, go = "missingBuffs", pose = P({ class = Z.PreviewMember(3), health = 90 }),
+			caption = L["Buff posé : rien, la case reste propre"] }
+	end
+	if unique then
+		local bearer, caption = ILL.Bearer(unique), nil
+		local pose = P({ class = bearer.class or Z.PreviewMember(bearer.index), health = 81, name = bearer.name })
+		local followed = Z.BuffWatched(unique) -- (décoché : aucun repère sur les vraies cases)
+		if Z.UniqueLive() and followed then
+			pose.buffMarks = { { texture = unique.icon, id = unique.id, live = true } }
+			caption = L["%s en couleur sur %s ; tombé, son repère gris paraît aussitôt"]:format(unique.name, bearer.name)
+		else
+			-- (sans temps réel : le sort suivi reste dans la rangée de mes soins, Z.trackedSpells ; sinon rien sur sa case)
+			if db.showHots and not Z.RowAway()[unique.name] then -- (comme Fill : rangée allumée, sort pas dans un coin)
+				for n, id in ipairs(Z.trackedSpells[Z.class] or {}) do
+					if id == unique.id then pose.hots[n] = Z.PoseHot(id, 0.7) end
+				end
+			end
+			caption = next(pose.hots) and L["%s sur %s, dans la rangée de vos soins"]:format(unique.name, bearer.name)
+				or L["%s sur %s : rien sur sa case ; tombé, son repère gris paraît"]:format(unique.name, bearer.name)
+		end
+		if (not on or not followed) and not next(pose.hots) then caption = L["Rien sur les cases"] end -- (la rangée de mes soins reste)
+		figs[#figs + 1] = { index = bearer.index, w = 100, h = 42, go = "uniqueLive", pose = pose, caption = caption }
+	end
+	if check then
+		local fighting = watched and db.combatBuffs
+		local fighter = who == 2 and 2 or 5
+		figs[#figs + 1] = { index = fighter, w = 100, h = 42, go = "combatBuffs", pose = P({ class = Z.PreviewMember(fighter), health = 64,
+			text = L["en combat"], buffMarks = fighting and { { texture = Mark(fighter) } } or nil }),
+			caption = L[fighting and "En combat : finit bientôt, revient en gris" or "En combat : rien"] }
+	end
+	return figs, 8
+end, { "missingBuffs", "uniqueLive", "combatBuffs", "buffPanel", "showHots", "hotStyle", ILL.BuffState })
+
+-- Les lignes de buffs à poser du faux groupe, calculées comme le panneau (Buffs.lua) : un groupe sans mon buff à
+-- partir de « Sort de groupe dès » donne une seule ligne pour sa version de groupe ; un joueur hors de portée garde
+-- sa ligne, en dernier. Rend les lignes { index, group (nombre), icon, spell, far } et le repère de chaque case.
+function ILL.BuffRows(check)
+	local db, B = Z.db, ILL.BUFF
+	local rows, marks = {}, {}
+	if check.self then -- (sur moi seulement)
+		local icon, spell = ILL.BuffFor(check, 2)
+		if Z.BuffWatched(check) then rows[1], marks[2] = { index = 2, icon = icon, spell = spell }, icon end
+		return rows, marks
+	end
+	local missing = { unpack(B.MISSING) }
+	if db.buffRenew >= B.RENEW_AT then table.insert(missing, 2, B.RENEW) end
+	local simple, group = Z.BuffWatched(check), Z.GroupWanted(check)
+	if group and (#missing >= db.buffGroupAt or not simple) then
+		rows[1] = { group = #missing, icon = check.groupIcon, spell = check.groupSpell }
+		for _, i in ipairs(missing) do marks[i] = check.groupIcon end
+	elseif simple then
+		for _, i in ipairs(missing) do
+			local icon, spell = ILL.BuffFor(check, i)
+			rows[#rows + 1] = { index = i, icon = icon, spell = spell }
+			marks[i] = icon
+		end
+	end
+	if simple then
+		local icon, spell = ILL.BuffFor(check, B.FAR)
+		rows[#rows + 1] = { index = B.FAR, icon = icon, spell = spell, far = true }
+	end
+	return rows, marks
+end
+
+-- Qui reçoit une ligne : « Tout le groupe », « Vous » ou le faux joueur ; et sa couleur (Buffs.lua, EntryText)
+function ILL.RowWho(row)
+	if row.group then return L["Tout le groupe"], UI.accent end
+	local m = ILL.Member(row.index)
+	return row.index == 2 and L["Vous"] or m[1], { m[2], m[3], m[4] }
+end
+
+-- Le bandeau sous les cadres (Buffs.lua, StyleTile) : icône, trait, le joueur en couleur, puis « +N autres » ou le
+-- nom court du sort ; à la largeur d'une case
+function ILL.Strip(parent)
+	local s = CreateFrame("Frame", nil, parent)
+	s.bg = UI.Tex(s, "BACKGROUND", 0.1, 0.1, 0.1, 1)
+	s.bg:SetAllPoints()
+	s.fill = UI.Tex(s, "BORDER")
+	s.fill:SetPoint("TOPLEFT", 1, -1)
+	s.fill:SetPoint("BOTTOMRIGHT", -1, 1)
+	s.edge = UI.Border(s, 1)
+	s.icon = s:CreateTexture(nil, "OVERLAY")
+	s.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	s.icon:SetPoint("TOPLEFT", 1, -1)
+	s.line = UI.Tex(s, "OVERLAY", 0, 0, 0, 0.8)
+	s.line:SetWidth(1)
+	s.line:SetPoint("TOPLEFT", s.icon, "TOPRIGHT")
+	s.line:SetPoint("BOTTOMLEFT", s.icon, "BOTTOMRIGHT")
+	s.label = UI.Text(s, 10.5)
+	s.label:SetWordWrap(false)
+	s.label:SetJustifyH("LEFT")
+	s.label:SetPoint("BOTTOMLEFT", s.line, "RIGHT", 5, 1)
+	s.label:SetPoint("RIGHT", -4, 0)
+	s.sub = UI.Text(s, 9.5)
+	s.sub:SetWordWrap(false)
+	s.sub:SetJustifyH("LEFT")
+	s.sub:SetPoint("TOPLEFT", s.line, "RIGHT", 5, -1)
+	s.sub:SetPoint("RIGHT", -4, 0)
+	return s
+end
+function ILL.PaintStrip(s, row, others)
+	local B, theme = ILL.BUFF, Z:Theme()
+	s:SetSize(B.CELL_W, B.CELL_H)
+	s.bg:SetVertexColor(theme.bg[1], theme.bg[2], theme.bg[3], 1)
+	s.edge:SetColor(theme.border[1], theme.border[2], theme.border[3], 1)
+	local who, color = ILL.RowWho(row)
+	s.fill:SetColorTexture(color[1], color[2], color[3], 0.25)
+	s.icon:SetSize(B.CELL_H - 2, B.CELL_H - 2)
+	s.icon:SetTexture(row.icon)
+	s.label:SetText(who)
+	s.label:SetTextColor(color[1], color[2], color[3])
+	if others > 0 then
+		s.sub:SetText(others == 1 and L["+1 autre"] or L["+%d autres"]:format(others))
+		s.sub:SetTextColor(0.85, 0.85, 0.85)
+	else
+		s.sub:SetText(row.spell and (row.spell:match(".* : (.+)$") or row.spell) or "")
+		s.sub:SetTextColor(0.6, 0.6, 0.6)
+	end
+	s:Show()
+end
+
+-- La colonne du faux groupe (cinq cases et leurs repères), puis le bandeau s'il est sous les cadres
+function ILL.BuildBuffColumn(f)
+	local art = CreateFrame("Frame", nil, f)
+	art.cells, art.strip = {}, ILL.Strip(art)
+	return art
+end
+function ILL.PaintBuffColumn(art)
+	local B = ILL.BUFF
+	local check = ILL.MyBuff()
+	local rows, marks = ILL.BuffRows(check)
+	local y = 0
+	for i = 1, 5 do
+		local cell = art.cells[i] or Z.FakeCell(art)
+		art.cells[i] = cell
+		local mark = marks[i] -- (Fill ne dessine les repères qu'avec « Mes buffs sur la case »)
+		Z.DrawFakeCell(cell, i, false, B.CELL_W, B.CELL_H, nil, Z.FakePose({ class = Z.PreviewMember(i),
+			health = ({ 72, 100, 90, 58, 93 })[i], buffMarks = mark and { { texture = mark } } or nil }))
+		cell:ClearAllPoints()
+		cell:SetPoint("TOPLEFT", 0, -y)
+		cell:Show()
+		y = y + B.CELL_H + B.CELL_GAP
+	end
+	local framed = Z.db.buffPlace ~= "FREE" and rows[1]
+	art.strip:SetShown(framed and true or false)
+	if framed then
+		ILL.PaintStrip(art.strip, rows[1], #rows - 1)
+		art.strip:ClearAllPoints()
+		art.strip:SetPoint("TOPLEFT", 0, -(y - B.CELL_GAP + B.STRIP_GAP))
+		y = y - B.CELL_GAP + B.STRIP_GAP + B.CELL_H
+	else
+		y = y - B.CELL_GAP
+	end
+	art:SetSize(B.CELL_W, y)
+end
+
+-- La fenêtre « où vous voulez » (Buffs.lua, ShowWindow) : son titre, une ligne par buff, hors de portée plus pâle
+function ILL.BuildBuffWindow(f)
+	local w = CreateFrame("Frame", nil, f)
+	w.bg = UI.Tex(w, "BACKGROUND", 0.071, 0.075, 0.09, 1)
+	w.bg:SetAllPoints()
+	w.edge = UI.Border(w, 1)
+	w.edge:SetColor(UI.BAND.LINE[1], UI.BAND.LINE[2], UI.BAND.LINE[3], 1)
+	w.title = UI.Text(w, 11)
+	w.title:SetPoint("TOPLEFT", 8, -6)
+	w.title:SetText(L["Buffs manquants"])
+	w.close = UI.Text(w, 11)
+	w.close:SetPoint("TOPRIGHT", -7, -6)
+	w.close:SetText("×")
+	w.rows = {}
+	return w
+end
+function ILL.PaintBuffWindow(w)
+	local B = ILL.BUFF
+	local rows = ILL.BuffRows(ILL.MyBuff())
+	for i, row in ipairs(rows) do
+		local line = w.rows[i]
+		if not line then
+			line = CreateFrame("Frame", nil, w)
+			line:SetSize(B.WIN_W - 16, B.ROW_H)
+			line.icon = line:CreateTexture(nil, "ARTWORK")
+			line.icon:SetSize(B.ROW_H - 4, B.ROW_H - 4)
+			line.icon:SetPoint("LEFT")
+			line.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+			line.label = UI.Text(line, 10.5)
+			line.label:SetPoint("LEFT", line.icon, "RIGHT", 6, 0)
+			line.label:SetPoint("RIGHT")
+			line.label:SetJustifyH("LEFT")
+			line.label:SetWordWrap(false)
+			w.rows[i] = line
+		end
+		local who, color = ILL.RowWho(row)
+		line.icon:SetTexture(row.icon)
+		line.label:SetText(row.group and who .. "  |cffb3b3b3(" .. row.group .. ")|r" or who)
+		line.label:SetTextColor(color[1], color[2], color[3])
+		line:SetAlpha(row.far and B.FAR_ALPHA or 1)
+		line:ClearAllPoints()
+		line:SetPoint("TOPLEFT", 8, -24 - (i - 1) * B.ROW_H)
+		line:Show()
+	end
+	for i = #rows + 1, #w.rows do w.rows[i]:Hide() end
+	w:SetSize(B.WIN_W, 24 + #rows * B.ROW_H + 8)
+end
+
+-- La touche du prochain buff (Bindings.xml) : ses capuchons, ou « Aucune touche »
+function ILL.BuildBuffKey(f)
+	local k = CreateFrame("Frame", nil, f)
+	k.caps = {}
+	k.none = UI.Text(k, 10.5)
+	k.none:SetTextColor(UI.BAND.MUTE[1], UI.BAND.MUTE[2], UI.BAND.MUTE[3])
+	k.none:SetPoint("CENTER")
+	k.none:SetText(L["Aucune touche"])
+	return k
+end
+function ILL.PaintBuffKey(k)
+	local key = GetBindingKey("CLICK LyoruneNextBuff:LeftButton")
+	local parts = {}
+	if key then
+		local rest = Z:KeyLabel(key)
+		while true do
+			local a, b = rest:find(" + ", 1, true)
+			if not a then break end
+			parts[#parts + 1] = rest:sub(1, a - 1)
+			rest = rest:sub(b + 1)
+		end
+		parts[#parts + 1] = rest
+	end
+	local x = 0
+	for i, part in ipairs(parts) do
+		local cap = k.caps[i] or HOME.KeyCap(k)
+		k.caps[i] = cap
+		cap:ClearAllPoints()
+		cap:SetPoint("LEFT", x, 0)
+		x = x + HOME.FillKeyCap(cap, part, i < #parts) + 4
+	end
+	for i = #parts + 1, #k.caps do k.caps[i]:Hide() end
+	k.none:SetShown(#parts == 0)
+	k:SetSize(#parts > 0 and x - 4 or math.ceil(k.none:GetStringWidth()), HOME.BINDS.CAP_H)
+end
+
+-- Buffs à poser : le faux groupe et le bandeau sous les cadres (ou la fenêtre où vous voulez), la touche de combat
+ILL.BuffPanel = ILL.Make(function()
+	local db = Z.db
+	local check, unique = ILL.MyBuff()
+	local figs = {}
+	if check then
+		local free = db.buffPlace == "FREE"
+		figs[1] = { kind = "colonne", go = "buffPlace", build = ILL.BuildBuffColumn, paint = ILL.PaintBuffColumn,
+			caption = L[free and "Hors combat, rien sous les cadres" or "Sous le dernier groupe : le prochain buff, un clic le lance"] }
+		if free then
+			figs[2] = { kind = "fenetre", go = "buffPlace", build = ILL.BuildBuffWindow, paint = ILL.PaintBuffWindow, captionW = 200,
+				caption = L["Où vous voulez : une ligne par buff, un clic le lance ; hors de portée en dernier"] }
+		end
+	end
+	local combat
+	if not unique then combat = L["En combat, la touche ne relance rien : votre classe n'a pas de buff unique"]
+	elseif db.combatKey and Z.BuffWatched(unique) then combat = L["En combat, la touche du prochain buff relance %s sur %s"]:format(unique.name, ILL.Bearer(unique).name)
+	else combat = L["En combat, la touche du prochain buff ne relance rien"] end
+	local bound = GetBindingKey("CLICK LyoruneNextBuff:LeftButton")
+	figs[#figs + 1] = { kind = "touche", go = "combatKey", build = ILL.BuildBuffKey, paint = ILL.PaintBuffKey,
+		caption = bound and combat or L["Touche à choisir : raccourcis du jeu, AddOns, Lyorune"] }
+	return figs, 18
+end, { "buffPanel", "buffPlace", "buffGroupAt", "buffRenew", "combatKey", "missingBuffs", "theme", ILL.BuffState })
+
+-- Réglages sans effet pour ma classe (grisés, item.idle) : aucune version de groupe connue ; pas de bénédiction
+function ILL.NoGroupBuff()
+	for _, check in ipairs(Z.buffChecks or {}) do if check.groupSpell then return false end end
+	return true
+end
+function ILL.NoBlessing()
+	for _, check in ipairs(Z.buffChecks or {}) do if check.blessing then return false end end
+	return true
+end
+
+-- Mes joueurs : trois groupes du faux raid, trait d'or sur mes joueurs (mes groupes de raid, ou un joueur choisi
+-- montré par le premier tank, comme le mode test), les autres estompés ; la répartition reçue du chef en dessous
+ILL.MINE = { GROUPS = 3, PER = 3, CELL_W = 92, CELL_H = 28, GAP = 2, COL_GAP = 10, LABEL_H = 14 }
+function ILL.MineState()
+	local groups, players, shared = Z.AssignChoice()
+	local list = {}
+	for g = 1, 8 do list[g] = groups[g] and "1" or "0" end
+	local names = {}
+	for name in pairs(players) do names[#names + 1] = name end
+	table.sort(names) -- (ordre stable : pas de redessin pour rien)
+	return table.concat(list, ",") .. table.concat(names, ",") .. tostring(shared and shared.by)
+end
+function ILL.BuildMine(f)
+	local art = CreateFrame("Frame", nil, f)
+	art.labels, art.cells = {}, {}
+	return art
+end
+function ILL.PaintMine(art)
+	local M, G = ILL.MINE, ILL.LAYOUT.GOLD
+	local groups, players = Z.AssignChoice()
+	local any = next(groups) ~= nil or next(players) ~= nil
+	for g = 1, M.GROUPS do
+		local x = (g - 1) * (M.CELL_W + M.COL_GAP)
+		local label = art.labels[g] or UI.Text(art, 9.5)
+		art.labels[g] = label
+		label:SetTextColor(G[1], G[2], G[3])
+		label:SetText(L["Groupe %d"]:format(g))
+		label:ClearAllPoints()
+		label:SetPoint("TOPLEFT", x, 0)
+		for p = 1, M.PER do
+			local index = (g - 1) * 5 + p
+			local n = (g - 1) * M.PER + p
+			local cell = art.cells[n] or Z.FakeCell(art)
+			art.cells[n] = cell
+			local assigned -- (rien de choisi : nil, ni trait ni estompage)
+			if any then assigned = groups[g] == true or (next(players) ~= nil and index == 1) end
+			Z.DrawFakeCell(cell, index, false, M.CELL_W, M.CELL_H, nil, Z.FakePose({ class = Z.PreviewMember(index), health = 85,
+				assigned = assigned, me = index == 2 }))
+			cell:ClearAllPoints()
+			cell:SetPoint("TOPLEFT", x, -(M.LABEL_H + (p - 1) * (M.CELL_H + M.GAP)))
+			cell:Show()
+		end
+	end
+	art:SetSize(M.GROUPS * M.CELL_W + (M.GROUPS - 1) * M.COL_GAP, M.LABEL_H + M.PER * M.CELL_H + (M.PER - 1) * M.GAP)
+end
+-- La ligne de la discussion : la répartition reçue (vraie), sinon un exemple avec mes groupes
+function ILL.BuildChat(f)
+	local c = CreateFrame("Frame", nil, f)
+	c.bg = UI.Tex(c, "BACKGROUND", 0, 0, 0, 0.5)
+	c.bg:SetAllPoints()
+	c.edge = UI.Border(c, 1)
+	c.edge:SetColor(UI.BAND.LINE[1], UI.BAND.LINE[2], UI.BAND.LINE[3], 1)
+	c.text = UI.Text(c, 10.5)
+	c.text:SetPoint("TOPLEFT", 7, -5)
+	c.text:SetJustifyH("LEFT")
+	c.text:SetWidth(ILL.BUFF.CHAT_W - 14)
+	return c
+end
+function ILL.PaintChat(c)
+	local groups, players, shared = Z.AssignChoice()
+	local by = shared and shared.by or (select(3, Z.PreviewMember(1)))
+	if not shared and not next(groups) and not next(players) then groups = { [1] = true, [2] = true } end -- (exemple)
+	c.text:SetText("|cff33dd88Lyorune|r : " .. L["répartition de %s : vous soignez %s."]:format(by, Z.AssignDescribe(groups, players)))
+	c:SetSize(ILL.BUFF.CHAT_W, math.ceil(c.text:GetStringHeight()) + 10)
+end
+ILL.MineBand = ILL.Make(function()
+	local db = Z.db
+	local groups, players, shared = Z.AssignChoice()
+	local any = next(groups) ~= nil or next(players) ~= nil
+	local caption = L["Rien de choisi : aucun repère"]
+	if any then
+		caption = L[db.assignMark and "Trait d'or sur vos joueurs" or "Pas de trait d'or"]
+			.. (db.assignFade and L[", les autres estompés (votre case reste nette)"] or "")
+	end
+	local figs = { { kind = "groupes", go = "assignMark", build = ILL.BuildMine, paint = ILL.PaintMine, caption = caption, captionW = 300 } }
+	if db.assignAccept and db.syncEnabled then
+		figs[2] = { kind = "discussion", go = "assignAccept", br = true, build = ILL.BuildChat, paint = ILL.PaintChat, captionW = 300,
+			caption = L[shared and "Répartition reçue du chef : elle remplace votre choix jusqu'à la sortie du groupe"
+				or "Répartition reçue du chef : vos repères suivent aussitôt"] }
+	end
+	return figs
+end, { "assignMark", "assignFade", "assignAccept", "syncEnabled", ILL.MineState })
+-- (Assign.lua la redessine quand une répartition arrive ou s'efface : Z.assignStatus)
+function ILL.Mine(page, width)
+	local band = ILL.MineBand(page, width)
+	Z.assignStatus = band
+	return band
+end
+
 -- Petites barres des vignettes de choix (maquette : .pick .mb et MB) : fond sombre, trait noir, la vie à la couleur
 -- de sa classe puis les segments du choix, en part de la barre : { début, largeur, couleur, hauteur (bande) }.
 -- Couleurs de la maquette : mon soin, celui d'un autre soigneur (plus pâle), tous ensemble, bouclier.
@@ -6179,6 +6653,14 @@ for _, choice in ipairs(Z.choices.lowManaHealers) do
 	local at = choice[1]
 	MINI.DISPO["lowManaHealers" .. at] = { MINI.Px(0, 72, MINI.PANEL), MINI.Px(0, at == 0 and 72 or at * 1.8 * 0.72, MINI.MANA, 4) }
 end
+-- Buffs (10j1, maquette MB["buffPlace:*"]) : le bandeau sombre sous le cadre, ou la petite fenêtre à côté, avec le
+-- trait du buff à gauche
+MINI.STRIP = { 0.290, 0.302, 0.333, 1 } -- (#4a4d55)
+MINI.BUFF = { 0.753, 0.416, 0.816, 1 } -- (#c06ad0)
+MINI.DISPO.buffPlaceFRAMES = { MINI.Px(0, 72, MINI.PANEL), MINI.Px(10, 30, MINI.WARLOCK, 6, 6), MINI.Px(10, 30, MINI.STRIP, 5, 0),
+	MINI.Px(10, 6, MINI.BUFF, 5, 0) }
+MINI.DISPO.buffPlaceFREE = { MINI.Px(0, 72, MINI.PANEL), MINI.Px(4, 22, MINI.WARLOCK), MINI.Px(40, 28, MINI.STRIP, 10, 1),
+	MINI.Px(40, 5, MINI.BUFF, 10, 1) }
 -- (valeur vraie ou fausse de « Sens des groupes » : écrite en mots pour la clé)
 function MINI.DispoPick(key)
 	return { height = MINI.H, draw = function(tile, value) MINI.Paint(tile, MINI.DISPO[key .. tostring(value)]) end }
@@ -6524,32 +7006,33 @@ local function Chapters()
 		{ name = "Buffs et répartition", family = "Groupe", rune = 8, intro = "Vos buffs sur les joueurs, et qui soigne ou buffe qui dans le groupe.", sections = {
 			{ "Mes buffs sur les cases", tab = "Mes buffs", master = "missingBuffs", {
 				{ "check", "missingBuffs", "Mes buffs sur la case", "En bas à gauche de la case, seulement vos buffs à reposer sur ce joueur, gris à bord rouge : absent, perdu, ou bientôt fini. Un buff posé ne se montre pas, la case reste propre. Le même affichage hors combat, en combat et en champ de bataille.", desc = "Gris à bord rouge : à reposer. Un buff posé ne se montre pas." },
-				{ "check", "uniqueLive", "Buffs uniques en temps réel", "Bouclier de terre, Gardien de peur, Épines, Serment de lumière : sur le joueur qui le porte, votre buff unique se montre en couleur avec ses charges, dessiné par le jeu, même en combat. Dessous attend son repère gris à bord rouge : dès que le buff tombe (charges épuisées, dissipé, fini), le repère apparaît, sans délai. Il quitte alors la rangée de vos soins.", desc = "En couleur avec ses charges ; gris dès qu'il tombe, même en combat.", dep = { "missingBuffs", true } },
+				{ "custom", ILL.BuffCells },
+				{ "check", "uniqueLive", "Buffs uniques en temps réel", short = "Buff unique en temps réel", "Bouclier de terre, Gardien de peur, Épines, Serment de lumière : sur le joueur qui le porte, votre buff unique se montre en couleur avec ses charges, dessiné par le jeu, même en combat. Dessous attend son repère gris à bord rouge : dès que le buff tombe (charges épuisées, dissipé, fini), le repère apparaît, sans délai. Il quitte alors la rangée de vos soins.", desc = "En couleur avec ses charges ; gris dès qu'il tombe, même en combat.", dep = { "missingBuffs", true } },
 				{ "check", "combatBuffs", "En combat", "En combat (et contre un boss), le jeu cache les buffs : Lyorune garde ce qu'il a lu avant le combat et vos sorts réussis. Un buff revient en gris quand il finit bientôt, ou à la mort du joueur. Un buff dissipé en combat se voit à la fin du combat. Éteint : rien sur les cases en combat.", desc = "Gris à bord rouge : à reposer, d'après ce que Lyorune retient.", dep = { "missingBuffs", true } },
 				{ "check", "pvpBuffs", "En champ de bataille", "Même chose en combat pendant un match. Hors combat, les buffs à reposer restent toujours montrés (lus ou retenus). Éteint : rien sur les cases en combat pendant un match.", desc = "Vos buffs à reposer, en combat pendant un match.", dep = { "missingBuffs", true } },
 			} },
 			{ "Buffs à poser", master = "buffPanel", {
 				{ "check", "buffPanel", "Buffs manquants à poser", "Hors combat, chaque buff qui manque à un joueur est proposé : un clic le lui lance. Un groupe entier sans buff : une seule ligne pour la version de groupe. Un buff à poser sur une seule personne (Bouclier de terre, Épines, Gardien de peur) est proposé pour son porteur. Tout disparaît en combat et quand tout est posé. Une touche peut lancer le premier : raccourcis du jeu, AddOns, Lyorune." },
-				{ "check", "combatKey", "En combat, la touche relance mon buff unique", "En combat, la touche du prochain buff manquant relance votre buff unique (Bouclier de terre, Gardien de peur...) sur son porteur, choisi dans Mes buffs. Préparée juste avant le combat, par le nom du joueur : elle ne part jamais sur quelqu'un d'autre.", fine = true, dep = { "buffPanel", true } },
-				{ "seg", "buffPlace", "Emplacement des buffs manquants", nil, "Avec les cadres : un bandeau fin sous le dernier groupe (le joueur, puis « +N autres » ou le sort), qui passe au buff suivant après chaque sort. Où vous voulez : une petite fenêtre à déplacer." },
-				{ "custom", BuffWatchList },
-				{ "step", "buffGroupAt", "Sort de groupe dès (joueurs sans le buff)", "Nombre de joueurs sans le buff, à portée du sort, à partir duquel une seule ligne « Tout le raid » lance la version de groupe (Prière de robustesse, Don du fauve...), qui touche tout le raid. Leurs cases montrent alors l'icône de cette version. Un joueur trop loin ne compte pas : il garde sa propre ligne.", desc = "Ex. : à 3, trois joueurs sans Marque du fauve donnent une seule ligne qui lance Don du fauve." },
+				{ "custom", ILL.BuffPanel }, -- (maquette : la bande, l'emplacement, les deux curseurs, la touche, puis la liste)
+				{ "seg", "buffPlace", "Emplacement des buffs manquants", pick = MINI.DispoPick("buffPlace"), nil, "Avec les cadres : un bandeau fin sous le dernier groupe (le joueur, puis « +N autres » ou le sort), qui passe au buff suivant après chaque sort. Où vous voulez : une petite fenêtre à déplacer." },
+				{ "step", "buffGroupAt", "Sort de groupe dès (joueurs sans le buff)", "Nombre de joueurs sans le buff, à portée du sort, à partir duquel une seule ligne « Tout le raid » lance la version de groupe (Prière de robustesse, Don du fauve...), qui touche tout le raid. Leurs cases montrent alors l'icône de cette version. Un joueur trop loin ne compte pas : il garde sa propre ligne.", idle = ILL.NoGroupBuff, desc = "Ex. : à 3, trois joueurs sans Marque du fauve donnent une seule ligne qui lance Don du fauve." },
 				{ "step", "buffRenew", "Proposer à nouveau sous (secondes)", "Un buff qui finit dans moins de secondes que ce nombre est proposé comme s'il manquait, en gris sur la case : pratique avant un boss. Jamais avant le dernier quart d'un buff court. 0 : seulement quand il manque.", desc = "Au départ : 75 secondes avant la fin. 0 : seulement quand le buff manque." },
+				{ "check", "combatKey", "En combat, la touche relance mon buff unique", short = "Touche de combat : mon buff unique", "En combat, la touche du prochain buff manquant relance votre buff unique (Bouclier de terre, Gardien de peur...) sur son porteur, choisi dans Mes buffs. Préparée juste avant le combat, par le nom du joueur : elle ne part jamais sur quelqu'un d'autre.", full = true, dep = { "buffPanel", true } },
+				{ "custom", BuffWatchList },
 			} },
 			{ "Mes joueurs", tab = "Répartition", {
-				{ "note", "Les joueurs dont vous vous occupez portent un trait doré au bord gauche de leur case. Utile même si vous êtes seul à avoir Lyorune.", 30 },
-				{ "custom", AssignGroups }, -- groupes et joueurs choisis avant le trait doré (maquette s21)
-				ListBox("assignPlayers", "Joueurs dont je m'occupe", "Un tank, un joueur à surveiller. Tapez un nom puis Entrée, ou survolez sa case et tapez /lyorune pourmoi.", Z.CleanPinName),
-				{ "check", "assignMark", "Repère sur mes joueurs", "Un trait doré au bord gauche de la case de chaque joueur dont vous vous occupez : vos groupes de raid et vos joueurs choisis. Rien ne s'affiche tant que vous n'avez rien choisi." },
-				{ "check", "assignFade", "Estomper un peu les autres", "Les joueurs dont vous ne vous occupez pas sont un peu plus transparents. Votre propre case reste nette.", fine = true },
-				{ "custom", AssignStatus },
-				{ "check", "assignAccept", "Appliquer la répartition du chef", "Le chef ou un assistant envoie qui soigne quoi et qui buffe quoi : vos repères et vos buffs suivent tout de suite, avec une ligne dans la discussion. Votre propre choix revient quand vous quittez le groupe. Décochée : les répartitions reçues sont ignorées. Pendant un combat de boss ou un match JcJ, le jeu bloque les messages : la répartition part avant.", dep = { "syncEnabled", true } },
+				{ "custom", ILL.Mine }, -- (maquette : la bande, mes groupes, mes joueurs choisis, trois cases, le bouton)
+				{ "custom", AssignGroups },
+				ListBox("assignPlayers", "Mes joueurs choisis", "Un tank, un joueur à surveiller. Tapez un nom puis Entrée, ou survolez sa case et tapez /lyorune pourmoi.", Z.CleanPinName),
+				{ "check", "assignMark", "Repère sur mes joueurs", short = "Trait d'or sur mes joueurs", "Un trait doré au bord gauche de la case de chaque joueur dont vous vous occupez : vos groupes de raid et vos joueurs choisis. Rien ne s'affiche tant que vous n'avez rien choisi." },
+				{ "check", "assignFade", "Estomper un peu les autres", "Les joueurs dont vous ne vous occupez pas sont un peu plus transparents. Votre propre case reste nette." },
+				{ "check", "assignAccept", "Appliquer la répartition du chef", short = "Suivre la répartition du chef", "Le chef ou un assistant envoie qui soigne quoi et qui buffe quoi : vos repères et vos buffs suivent tout de suite, avec une ligne dans la discussion. Votre propre choix revient quand vous quittez le groupe. Décochée : les répartitions reçues sont ignorées. Pendant un combat de boss ou un match JcJ, le jeu bloque les messages : la répartition part avant.", dep = { "syncEnabled", true } },
 				{ "button", "Répartir les soigneurs...", function() Z:OpenAssign() end, "Chef ou assistant : cochez ce que chaque soigneur soigne et envoyez-le avant le combat. Ceux qui ont Lyorune le voient sur leurs cases, et le soigneur prévu s'affiche au survol. Aussi : /lyorune repartir." },
 			} },
 			{ "Répartition des buffs", {
 				{ "custom", BuffGroups }, -- déplacé de « Buffs à poser » (maquette s21)
 				{ "custom", BlessingGrid },
-				{ "check", "blessingSync", "Entente entre paladins", "Les paladins qui ont Lyorune s'annoncent leurs bénédictions avant le combat : aucun ne pose celle d'un autre sur le même joueur. Sans cette case, une bénédiction déjà posée par un autre paladin est tout de même respectée.", dep = { "syncEnabled", true } },
+				{ "check", "blessingSync", "Entente entre paladins", "Les paladins qui ont Lyorune s'annoncent leurs bénédictions avant le combat : aucun ne pose celle d'un autre sur le même joueur. Sans cette case, une bénédiction déjà posée par un autre paladin est tout de même respectée.", dep = { "syncEnabled", true }, idle = ILL.NoBlessing },
 				{ "button", "Répartir les buffs...", function() Z:OpenBuffAssign() end, "Chef ou assistant : cochez les groupes que chacun buffe et la bénédiction que chaque paladin pose en premier, puis envoyez avant le combat. Aussi : /lyorune repartir buffs." },
 			} },
 		} },
@@ -6774,7 +7257,9 @@ local function ApplyDeps(page)
 	local relayout
 	for _, part in ipairs(page.parts) do
 		local dep = part.item and part.item.dep
-		if dep then Dim(part, not DepOk(dep), live) end
+		-- idle : sans effet pour ma classe (Sort de groupe dès sans version de groupe, entente sans être paladin)
+		local idle = part.item and part.item.idle
+		if dep or idle then Dim(part, (dep and not DepOk(dep)) or (idle and idle()) or false, live) end
 		local only = part.item and part.item.only
 		if only and (not DepOk(only) or nil) ~= part.hidden then relayout = true end
 	end

@@ -7847,9 +7847,9 @@ step("etape 25, lot 1 : mes joueurs (repere, groupes en raid, joueurs choisis, e
     local w = Z:OptionsWindow()
     local page = w.Select("Buffs et répartition")
     assert(page.content.settings.assignMark and page.content.settings.assignFade, "reglages hors du chapitre Buffs et répartition")
-    assert(Z.assignStatus and Z.assignStatus.text:GetText():find("votre choix", 1, true), "etat de la repartition")
+    assert(Z.assignStatus and Z.assignStatus.isBand, "etat de la repartition : la bande de Mes joueurs (10j1)")
     w:Hide()
-    for _, text in ipairs({ "Repère sur mes joueurs", "Groupes de raid dont je m'occupe", "Joueurs dont je m'occupe", "Estomper un peu les autres", "%s fait partie de vos joueurs." }) do
+    for _, text in ipairs({ "Repère sur mes joueurs", "Mes groupes de raid", "Mes joueurs choisis", "Estomper un peu les autres", "%s fait partie de vos joueurs." }) do
       assert(Z.translations.enUS[text], "sans traduction : " .. text)
     end
   end)
@@ -17334,7 +17334,6 @@ step("refonte des options, sous-lot 10a : structure v4 de la maquette, fonctions
   -- Fonctions à garder que la page ne montre pas en texte : pourquoi, ou le sous-lot qui pose le nom de la maquette
   local HIDDEN = {
     ["Sur un ennemi"] = "menu du « + » d'une ligne de raccourci (Clicks.lua), pas dans la page",
-    ["Mes joueurs choisis"] = "10j : nom de la maquette pour « Joueurs dont je m'occupe »",
   }
   local function Plain(t) return (tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("’", "'"):gsub("\194\160", " ")) end
   local function Texts(f, out)
@@ -17549,7 +17548,7 @@ step("refonte des options, sous-lot 10a3 : noms courts dans la page, nom long da
   end
   assert(titleOf[Z.buffGroupsBox] == "Répartition des buffs" and index[Z.buffGroupsBox] < index[Z.blessingGridBox], "groupes a buffer : en tete de Repartition des buffs")
   local mark = index[buffs.content.settings.assignMark]
-  assert(index["Groupes de raid dont je m'occupe"] < mark and index["Joueurs dont je m'occupe"] < mark, "groupes et joueurs choisis apres le trait dore")
+  assert(index["Mes groupes de raid"] < mark and index["Mes joueurs choisis"] < mark, "groupes et joueurs choisis apres le trait dore")
   local profiles = w.Select("Profils et partage")
   local receive
   for _, part in ipairs(profiles.parts) do if part.widget.import then receive = part.widget end end
@@ -19146,6 +19145,92 @@ step("refonte des options, sous-lot 10i : Apparence, cases a leur vraie taille e
     w:Hide()
   end)
   Z.SetOptions(saved)
+  assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10j1 : Buffs et repartition, porteur du buff unique (tank, moi, nom absent : le tank, sans tank : moi), mes buffs et les buffs a poser dessines comme les vraies cases, trait d'or de la repartition, vignettes de l'emplacement, reglages grises selon la classe", function()
+  local L = Z.L
+  -- Porteur : la meme regle pour les vraies cases et la bande (Z.PickBearer)
+  local members = { { name = "Moi", me = true }, { name = "Grosbras", tank = true }, { name = "Autre" } }
+  assert(Z.PickBearer("TANK", nil, members).name == "Grosbras", "porteur : le tank")
+  assert(Z.PickBearer("ME", nil, members).name == "Moi", "porteur : moi")
+  assert(Z.PickBearer("NAME", "Autre", members).name == "Autre", "porteur : le joueur nomme")
+  assert(Z.PickBearer("NAME", "Absent", members).name == "Grosbras", "porteur : nom absent, le tank")
+  assert(Z.PickBearer("TANK", nil, { members[1], members[3] }).name == "Moi", "porteur : sans tank, moi")
+  local keys = { "missingBuffs", "uniqueLive", "combatBuffs", "buffPanel", "buffPlace", "buffGroupAt", "buffRenew", "combatKey",
+    "assignMark", "assignFade", "assignAccept", "syncEnabled" }
+  local saved, class, target, groups = {}, Z.class, Z.char.buffTarget, Z.db.assignGroups
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  -- un druide qui connait ses sorts (Marque et Don du fauve, Epines)
+  local known, name = C_SpellBook.IsSpellKnown, C_Spell.GetSpellName
+  C_SpellBook.IsSpellKnown = function() return true end
+  C_Spell.GetSpellName = function(id) return name(id) or ("Sort " .. id) end
+  local ok, err = pcall(function()
+    Z.class = "DRUID" Z:BuildData()
+    Z.char.buffTarget = {}
+    Z:ToggleOptions("Buffs et répartition")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Buffs et répartition")
+    local cells, panel, mine = unpack(page.bands)
+    assert(cells and panel and mine, "trois bandes")
+    -- Mes buffs sur les cases : le repere gris a bord rouge, la case propre, le buff unique sur le tank, en combat
+    Z.SetOptions({ missingBuffs = true, combatBuffs = true, buffPanel = true, uniqueLive = false })
+    local miss = cells.figs[1].cell
+    assert(miss.buffList and miss.buffList[1]:IsShown(), "buff manquant : son repere ; " .. #Z.buffChecks .. " " .. #Z.uniqueChecks .. " " .. tostring(cells.figs[1].said) .. " " .. tostring(miss.buffList and #miss.buffList))
+    assert(not (cells.figs[2].cell.buffList and cells.figs[2].cell.buffList[1]:IsShown()), "buff pose : rien")
+    local tank = select(3, Z.PreviewMember(1))
+    assert(cells.figs[3].go == "uniqueLive" and cells.figs[3].said:find(tank, 1, true), "buff unique sur le tank : " .. tostring(cells.figs[3].said))
+    assert(cells.figs[4].cell.buffList[1]:IsShown(), "en combat : le repere")
+    local first = Z.buffChecks[1]
+    Z.db.buffWatch[first.id] = { pve = false, pvp = false }
+    cells:Update()
+    assert(cells.figs[1].cell.buffList[1]:IsShown(), "version de groupe seule cochee : son repere")
+    if first.groupId then Z.db.buffWatch[first.groupId] = { pve = false, pvp = false } end
+    cells:Update()
+    assert(not cells.figs[1].cell.buffList[1]:IsShown() and cells.figs[1].said == L["Rien sur les cases"], "buff decoche : rien")
+    Z.db.buffWatch[first.id] = nil
+    if first.groupId then Z.db.buffWatch[first.groupId] = nil end
+    cells:Update()
+    Z.SetOptions({ combatBuffs = false })
+    assert(not cells.figs[4].cell.buffList[1]:IsShown() and cells.figs[4].said == L["En combat : rien"], "en combat coupe : rien")
+    Z.SetBuffBearer(Z.uniqueChecks[1].id, "ME")
+    cells:Update()
+    assert(cells.figs[3].said:find(UnitName("player"), 1, true), "buff unique sur moi")
+    -- Buffs a poser : une ligne de groupe des 3 joueurs, sinon une par joueur ; le bandeau ou la fenetre
+    Z.SetOptions({ buffPlace = "FRAMES", buffGroupAt = 3, buffRenew = 0 })
+    local column = panel.figs[1].arts.colonne
+    assert(column.strip:IsShown() and column.strip.label:GetText() == L["Tout le groupe"], "bandeau : tout le groupe")
+    assert(column.strip.sub:GetText() == L["+1 autre"], "bandeau : le joueur hors de portee ensuite")
+    Z.SetOptions({ buffGroupAt = 5 })
+    assert(column.strip.label:GetText() == select(3, Z.PreviewMember(1)) and column.strip.sub:GetText() == L["+%d autres"]:format(3), "bandeau : joueur par joueur")
+    Z.SetOptions({ buffRenew = 75 })
+    assert(column.strip.sub:GetText() == L["+%d autres"]:format(4), "proposer a nouveau : un de plus")
+    Z.SetOptions({ buffPlace = "FREE" })
+    assert(not column.strip:IsShown() and panel.figs[2].kind == nil and panel.figs[2].arts.fenetre:IsShown(), "ou vous voulez : la fenetre")
+    assert(panel.figs[2].arts.fenetre.rows[5]:GetAlpha() < 1, "hors de portee en dernier, plus pale")
+    local line = page.content.settings.buffPlace.part.widget
+    assert(line and line.tiles and #line.tiles == 2, "deux vignettes d'emplacement")
+    -- Grise selon la classe : Sort de groupe des sans version de groupe ; Entente entre paladins sans benediction
+    local group, sync = page.content.settings.buffGroupAt.part, page.content.settings.blessingSync.part
+    assert(not group.dimmed and sync.dimmed, "druide : sort de groupe actif, entente grisee")
+    -- Repartition : rien de choisi, puis mon groupe 1 au trait d'or, les autres estompes, ma case nette
+    Z.db.assignGroups = {}
+    Z.SetOptions({ assignMark = true, assignFade = true, assignAccept = true, syncEnabled = true })
+    mine:Update()
+    assert(mine.figs[1].said == L["Rien de choisi : aucun repère"], "rien de choisi")
+    Z.db.assignGroups = { [1] = true }
+    mine:Update()
+    local art = mine.figs[1].arts.groupes
+    assert(art.cells[1].assign:IsShown() and not art.cells[4].assign:IsShown(), "trait d'or sur le groupe 1")
+    assert(art.cells[4]:GetAlpha() < 1 and art.cells[2]:GetAlpha() == 1, "autres estompes, ma case nette")
+    assert(mine.figs[2] and mine.figs[2].arts.discussion.text:GetText():find(L["groupe %s"]:format("1"), 1, true), "ligne de la repartition recue")
+    assert(Z.assignStatus == mine, "la bande suit les repartitions recues")
+    w:Hide()
+  end)
+  Z.SetOptions(saved)
+  Z.class, Z.char.buffTarget, Z.db.assignGroups = class, target, groups
+  C_SpellBook.IsSpellKnown, C_Spell.GetSpellName = known, name
+  Z:BuildData()
   assert(ok, err)
 end)
 

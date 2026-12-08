@@ -723,8 +723,14 @@ local function Fill(cell, index, sample, pose)
 	local useGroups = size > 5 and next(groups) ~= nil
 	local active = not pose and (useGroups or next(players) ~= nil) -- (une bande montre son sujet, sans répartition)
 	local mine = sample or (useGroups and groups[math.floor((index - 1) / 5) + 1]) or (next(players) ~= nil and index == 1)
-	cell.assign:SetShown((db.assignMark and active and mine) and true or false)
-	local dim = (db.assignFade and active and not mine) and Z.ASSIGN_DIM or 1
+	local marked, dim = db.assignMark and active and mine, (db.assignFade and active and not mine) and Z.ASSIGN_DIM or 1
+	-- (bande de la répartition, 10j1 : pose.assigned, un de mes joueurs (true) ou celui d'un autre (false) ; ma case,
+	-- pose.me, reste nette, comme une vraie)
+	if pose and pose.assigned ~= nil then
+		marked = db.assignMark and pose.assigned
+		dim = (db.assignFade and not pose.assigned and not pose.me) and Z.ASSIGN_DIM or 1
+	end
+	cell.assign:SetShown(marked and true or false)
 	-- portée en trois paliers (mode test : un joueur s'éloigne puis revient) : à portée, hors de portée, très loin
 	local away = db.rangeAlpha / 100
 	local range = state and (state.range == 2 and math.max(0.1, away * 0.5) or state.range == 1 and away or 1)
@@ -961,7 +967,18 @@ local function Fill(cell, index, sample, pose)
 	-- Mes buffs uniques en temps réel (Bouclier de terre...) : en couleur au début des repères des buffs, sur leur
 	-- porteur (le tank, Kungen) et la case témoin, comme sur une vraie case ; ils ont quitté la rangée de mes soins
 	local uniques = 0
-	if Z.UniqueLive() and not dead and (sample or index == 1) then
+	-- Bande des buffs (Options.lua, 10j1) : pose.buffMarks, ses repères à leur place des vraies cases, dans l'ordre :
+	-- { texture, id, live } ; live : mon buff unique en couleur (dessiné par le jeu sur une vraie case), sinon gris à
+	-- bord rouge (à reposer). Une bande ne montre que ses repères.
+	if pose and not dead and db.missingBuffs then
+		for i, mark in ipairs(pose.buffMarks or NONE) do
+			local icon = Z.BuffIcon(cell, i)
+			Sample(icon, mark.texture, mark.live and mark.id or nil) -- (repère gris muet, comme sur une vraie case)
+			icon.texture:SetDesaturated(not mark.live)
+			if mark.live then icon.border:SetColor(0, 0, 0, 1) else icon.border:SetColor(1, 0.2, 0.2, 1) end
+		end
+	end
+	if Z.UniqueLive() and not dead and not pose and (sample or index == 1) then
 		for _, check in ipairs(Z.uniqueChecks) do
 			if Z.BuffWatched(check) then
 				uniques = uniques + 1

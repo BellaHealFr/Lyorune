@@ -425,12 +425,29 @@ function Z.SetBuffBearer(id, mode, name)
 	Z:QueueBuffPanel()
 end
 
+-- Le porteur parmi des joueurs { name, me, tank } (dans l'ordre des cases) : le joueur choisi (mode « NAME » et son
+-- nom) ou moi (« ME ») ; absent : le premier tank ; sans tank : moi. Rend son entrée, ou nil. Sert aux vraies cases
+-- et à la bande des options (faux groupe). count : le nombre d'entrées à lire (une liste réutilisée), tout sinon.
+function Z.PickBearer(mode, chosen, members, count)
+	local found, tank, me
+	for i = 1, count or #members do
+		local m = members[i]
+		if mode == "NAME" and chosen and m.name == chosen then found = found or m end
+		if m.me then me = me or m end
+		if m.tank then tank = tank or m end
+	end
+	if mode == "ME" then found = me end
+	return found or tank or me
+end
+
 -- Le porteur de ce buff unique, sur les cases du groupe, hors combat : son unité et son nom, ou nil. Même choix
 -- que le panneau (joueur choisi, moi, sinon le tank, sinon moi), mais qu'il soit en combat ou que mon buff soit
 -- déjà posé : sert aux repères dessinés par le jeu (Containers.lua) et au raccourci en combat (CombatKey).
+-- (souvent appelée : ses entrées sont réutilisées d'un appel à l'autre, aucune table créée)
+local bearerMembers = {}
 function Z.UniqueBearer(check)
 	local mode, chosen = Z.BuffBearer(check.id)
-	local found, tank, me
+	local count = 0
 	for _, b in ipairs(Z.buttons or {}) do
 		local unit = b.unit
 		if unit and not b.extra and not unit:find("pet", 1, true) and not b.status then
@@ -439,14 +456,15 @@ function Z.UniqueBearer(check)
 				local isMe = UnitIsUnit(unit, "player")
 				if issecret(isMe) then isMe = false end
 				local role = Z.UnitRole(unit) -- (C43)
-				if mode == "NAME" and name == chosen then found = found or unit end
-				if isMe then me = me or unit end
-				if not issecret(role) and role == "TANK" then tank = tank or unit end
+				count = count + 1
+				local m = bearerMembers[count] or {}
+				bearerMembers[count] = m
+				m.unit, m.name, m.me, m.tank = unit, name, isMe, not issecret(role) and role == "TANK"
 			end
 		end
 	end
-	if mode == "ME" then found = me end
-	local unit = found or tank or me or (Z.SelfHidden() and "player") or nil
+	local picked = Z.PickBearer(mode, chosen, bearerMembers, count)
+	local unit = picked and picked.unit or (Z.SelfHidden() and "player") or nil
 	if unit then return unit, Z.UnitPinName(unit) end
 end
 
