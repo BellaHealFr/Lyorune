@@ -17499,7 +17499,7 @@ step("refonte des options, sous-lot 10a3 : noms courts dans la page, nom long da
   -- Un nom court pas encore posé est permis jusqu'au sous-lot de son chapitre ; un sous-lot fini retire son
   -- chapitre de cette table, vide en 10n. Les noms « raccourcis » (10a3) et les titres à interrupteur (10a2) sont posés.
   local LATER = { ["Mes soins"] = "10f", ["Affaiblissements"] = "10g",
-    ["Disposition"] = "10h", ["Joueurs"] = "10h", ["Apparence"] = "10i", ["Buffs et répartition"] = "10j", ["Alertes"] = "10j",
+    ["Disposition"] = "10h", ["Joueurs"] = "10h", ["Apparence"] = "10i", ["Buffs et répartition"] = "10j",
     ["Profils et partage"] = "10k", ["Général et aide"] = "10k", ["Les amis de Lyorune"] = "10l" }
   local MUST = { autoRes = true, clicksPerSpec = true, newSpellAlert = true, clickTooltip = true }
   local function Plain(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("’", "'"):gsub("\194\160", " ")) end
@@ -19145,6 +19145,81 @@ step("refonte des options, sous-lot 10i : Apparence, cases a leur vraie taille e
     w:Hide()
   end)
   Z.SetOptions(saved)
+  assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10j2 : Alertes, ecran et discussion (Tester allume sa ligne), courbe de la mana a deux seuils, liseré et trait des 5 secondes sur ma case, vignettes, mana grisee sans mana", function()
+  local L = Z.L
+  local keys = { "alertChannel", "manaAlert", "regenAlert", "resAlert", "soundMana", "manaThreshold", "regenThreshold", "manaEdge",
+    "fiveSecondRule", "reduceMotion", "manaBars" }
+  local saved, class, after = {}, Z.class, C_Timer.After
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  local later = {}
+  local ok, err = pcall(function()
+    Z.class = "DRUID"
+    Z:ToggleOptions("Alertes")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Alertes")
+    local screen, curve, signals = unpack(page.bands)
+    assert(screen and curve and signals and #page.bands == 3, "trois bandes")
+    -- Ecran : rien de coche, puis la mana faible en /dire, en haut en bleu et dans la discussion
+    Z.SetOptions({ manaAlert = false, regenAlert = false, resAlert = false, alertChannel = "SAY", manaThreshold = 20, regenThreshold = 90 })
+    local art = screen.figs[1].arts.ecran
+    assert(art.lines[1].text:GetText() == L["Aucune annonce cochée"] and art.top:GetText() == "", "aucune annonce")
+    Z.SetOptions({ manaAlert = true, resAlert = true })
+    local me = UnitName("player")
+    assert(art.lines[1].text:GetText() == L["[%s] dit : %s"]:format(me, Z:ManaText(20)), "mana faible en /dire : " .. art.lines[1].text:GetText())
+    assert(art.top:GetText() == Z:ManaText(20) and art.lines[2]:IsShown() and not art.lines[3]:IsShown(), "en haut, et la resurrection")
+    Z.SetOptions({ alertChannel = "GROUP" })
+    assert(art.lines[1].text:GetText():find("[Groupe]", 1, true) and screen.figs[1].said:find(L["Seulement en groupe."], 1, true), "dans le groupe")
+    -- Tester une annonce decochee : sa ligne parait, allumee, puis s'eteint
+    C_Timer.After = function(_, f) later[#later + 1] = f end
+    local test
+    for _, f in ipairs(MOCK_FRAMES) do if f.flash == "regen" and f.test and f:IsVisible() then test = f.test end end
+    assert(test, "bouton Tester de la mana remontee")
+    test:Click()
+    assert(art.lines[2].text:GetText():find(Z:RegenText(90), 1, true) and art.lines[2].flash:IsShown(), "Tester : la ligne allumee")
+    later[#later]()
+    assert(not art.lines[2].flash:IsShown() and art.lines[2].text:GetText():find(Z:ResText(select(3, Z.PreviewMember(3))), 1, true), "puis eteinte")
+    C_Timer.After = after
+    -- Courbe : la remontee au moins 10 points au-dessus, ce qui part a chaque seuil
+    Z.SetOptions({ manaThreshold = 30, regenThreshold = 35, soundMana = true })
+    local c = curve.figs[1].arts.courbe
+    assert(c.highText:GetText() == L["remontée %d %%"]:format(40) .. L[" (10 points au-dessus au moins)"], "remontee a 40 : " .. c.highText:GetText())
+    assert(c.lowDot:IsShown() and c.lowDot.label:GetText() == L["annonce"] .. " + " .. L["son"], "annonce et son")
+    assert(c.highDot.label:GetText() == L["rien"], "remontee non annoncee : rien")
+    Z.SetOptions({ manaThreshold = 5 })
+    assert(not c.lowDot:IsShown(), "la courbe ne descend pas a 5 %")
+    -- Signaux : liseré net sous 20 % a 12 % de mana, rien sous 10 % ; le trait des 5 secondes en boucle, fixe sous animations reduites
+    Z.SetOptions({ manaEdge = 20, fiveSecondRule = true, reduceMotion = false })
+    local edge = signals.figs[1].arts.lisere
+    assert(math.abs(edge.glow:GetAlpha() - 0.4) < 0.01, "liseré a 12 % sous 20 %")
+    Z.SetOptions({ manaEdge = 10 })
+    assert(edge.glow:GetAlpha() == 0 and signals.figs[1].said == L["Liseré au bord de l'écran sous %d %%, plus net à mesure que la mana baisse"]:format(10), "rien sous 10 %")
+    local cell = signals.figs[2].arts["ma case"]
+    assert(cell.cell.fiveLine and cell.cell.fiveLine:IsShown() and cell.loop:IsPlaying(), "trait qui se vide")
+    Z.SetOptions({ reduceMotion = true })
+    assert(cell.cell.fiveLine:IsShown() and not cell.loop:IsPlaying(), "fixe sous animations reduites")
+    Z.SetOptions({ fiveSecondRule = false })
+    assert(not cell.cell.fiveLine:IsShown() and signals.figs[2].said == L["Règle des 5 secondes non montrée"], "trait coupe")
+    -- Vignettes : deux canaux, cinq liserés
+    assert(#page.content.settings.alertChannel.part.widget.tiles == 2 and #page.content.settings.manaEdge.part.widget.tiles == 5, "vignettes")
+    assert(not page.content.settings.manaEdge.part.dimmed, "druide : mana active")
+    w:Hide()
+    -- Guerrier : la mana des alertes grisee, la resurrection non
+    Z.class = "WARRIOR"
+    local power = UnitPowerType
+    UnitPowerType = function() return 1 end -- (la rage)
+    Z:ToggleOptions("Alertes")
+    page = Z:OptionsWindow().Select("Alertes")
+    Z.SetOptions({ manaEdge = 20 }) -- (un changement : le grisage est revu)
+    UnitPowerType = power
+    assert(page.content.settings.manaEdge.part.dimmed and page.content.settings.manaAlert.part.dimmed, "guerrier : mana grisee")
+    Z:OptionsWindow():Hide()
+  end)
+  C_Timer.After = after
+  Z.SetOptions(saved)
+  Z.class = class
   assert(ok, err)
 end)
 

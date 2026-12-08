@@ -17,6 +17,8 @@ local MANA = 0               -- type de ressource « mana »
 local EDGE_SIZE = 42         -- épaisseur du liseré, en points de l'écran
 local EDGE_ALPHA = 0.5       -- opacité du liseré au plus fort (mana vide)
 local EDGE_COLOR = { 0.35, 0.62, 1 } -- bleu doux
+-- (aussi pour la bande « Signaux de ma mana » des options : le liseré dessiné avec les mêmes valeurs)
+Z.MANA_EDGE = { SIZE = EDGE_SIZE, ALPHA = EDGE_ALPHA, COLOR = EDGE_COLOR }
 
 local edge, edgeCurve, edgeEvents
 local curveFor -- seuil de la courbe en place : refaite seulement quand il change
@@ -183,6 +185,10 @@ local function RuleLine(b)
 	end
 	return line
 end
+
+-- (aussi pour la bande « Signaux de ma mana » des options : le trait posé à sa vraie place sur une fausse case)
+Z.FiveSecondLine = RuleLine
+Z.FIVE_SECONDS = RULE_SECONDS
 
 local function Drain(b)
 	local line = RuleLine(b)
