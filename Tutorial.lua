@@ -164,6 +164,7 @@ local steps = {
 			if mine and (tonumber(db.manaEdge) or 0) > 0 then
 				mana[#mana + 1] = L["Le bord de l'écran bleuit quand votre mana baisse."]
 			end
+			if #mana > 0 then mana[#mana + 1] = L["Le chapitre Alertes les dessine, avec la courbe de vos annonces."] end -- (10j2)
 			if db.drinkHealers then
 				mana[#mana + 1] = L["Une boisson près de la mana d'un soigneur : il boit."]
 			end

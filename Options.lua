@@ -53,6 +53,7 @@ local PLACE_HINT = "Nom, texte de vie, icônes : décalez chaque élément au pi
 local AfterChange           -- après un changement : chiffres de la barre latérale, réglages dépendants, « Rétablir cette page » (plus bas)
 local UpdateFoot            -- après un changement : « Annuler mes changements » paraît ou disparaît (plus bas)
 local DIMMED = 0.42         -- transparence d'un réglage sans effet (son réglage parent est coupé)
+local ILL = {}              -- bandes d'illustration des chapitres (plus bas) ; Alertes s'en sert dès ses textes d'annonce
 
 ----------------------------------------------------------------------------------------------------
 -- Lecture et écriture d'un réglage. Après chaque changement, les cadres sont rafraîchis.
@@ -2062,7 +2063,13 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Annonces et sons (chapitre Alertes) : le texte d'une annonce et son essai, la règle de la mana
 ----------------------------------------------------------------------------------------------------
-local function AlertText(textKey, test, dep)
+-- La bande de l'écran et de la discussion (ILL.AlertScreen) : « Tester » y allume un instant la ligne de son
+-- annonce (ILL.alertFlash : low, regen ou res), un texte changé s'y lit aussitôt
+ILL.FLASH_SECONDS = 0.9
+function ILL.RedrawAlerts()
+	if ILL.alertBand and ILL.alertBand:IsVisible() then ILL.alertBand.Changed() end
+end
+local function AlertText(textKey, test, dep, flash, name, idle)
 	return { "custom", function(page, width)
 		local line = CreateFrame("Frame", nil, page)
 		line:SetSize(width, 22)
@@ -2073,19 +2080,31 @@ local function AlertText(textKey, test, dep)
 			if byUser and self:GetText():match("%S") then
 				Z.db[textKey] = self:GetText()
 				UpdateFoot() -- « Annuler mes changements » paraît (texte à part, hors de Option)
+				ILL.RedrawAlerts()
 			end
 		end)
-		local button = UI.Button(line, L["Tester"], 80, 22, test)
+		local button = UI.Button(line, L["Tester"], 80, 22, function()
+			test()
+			local token = {} -- (un autre essai avant la fin du premier garde sa ligne allumée jusqu'au bout)
+			ILL.alertFlash, ILL.flashToken = flash, token
+			ILL.RedrawAlerts()
+			C_Timer.After(ILL.FLASH_SECONDS, function()
+				if ILL.flashToken ~= token then return end
+				ILL.alertFlash = nil
+				ILL.RedrawAlerts()
+			end)
+		end)
 		button:SetPoint("RIGHT")
 		button.label:SetJustifyH("CENTER")
-		line.edit, line.test = edit, button
+		line.edit, line.test, line.flash = edit, button, flash
 		line.Update = function()
 			if not edit.focused then edit:SetText(Z.db[textKey]) end
 		end
 		line:SetScript("OnShow", line.Update)
 		line:Update()
+		Register(page, L[name], line, L["Le texte de l'annonce, 120 lettres au plus. {mana} devient votre pourcentage de mana, {nom} le joueur relevé. Tester l'envoie tout de suite."])
 		return line
-	end, dep = dep }
+	end, dep = dep, idle = idle }
 end
 
 -- WoW Forever cache ma mana aux addons : le sort qui sert de règle (Alerts.lua)
@@ -2103,6 +2122,7 @@ local function RulerNote(page, width)
 	end
 	box:SetScript("OnShow", box.Update)
 	box:Update()
+	Register(page, L["Mana cachée par le jeu"], box, L["Sur WoW Forever, le jeu cache votre mana. Lyorune prend un de vos sorts qui coûte à peu près le seuil : quand il manque de mana, votre mana est sous le seuil. Le sort change avec le seuil et votre classe."])
 	return box
 end
 
@@ -4221,7 +4241,6 @@ end
 -- chaque réglage change, dessinées avec les vraies règles des cases (Preview.lua, Fill) : la bande montre ce que
 -- vos cases feront. Légendes de la maquette, selon les réglages. Une ligne { "custom", ILL.Incoming } par bande.
 ----------------------------------------------------------------------------------------------------
-local ILL = {}
 -- Réglages qui changent toutes les cases d'une bande (vie basse, estompage, portée), suivis par chacune
 ILL.COMMON = { "lowHealth", "lowHealthAt", "healthyFade", "healthyFadeAt", "rangeAlpha" }
 function ILL.Make(draw, keys)
@@ -6542,6 +6561,326 @@ function ILL.Mine(page, width)
 	return band
 end
 
+----------------------------------------------------------------------------------------------------
+-- Alertes (10j2, maquette illChat, illMana, illSignals). Des exemples, aucune vraie mana lue :
+--   écran : l'annonce en bleu en haut (comme Z:Announce, UIErrorsFrame) et la discussion, une ligne par annonce
+--   cochée, avec vos vrais textes et votre nom ; « Tester » allume la sienne un instant, même décochée ;
+--   courbe : votre mana pendant un combat, ses deux seuils (la remontée au moins 10 points au-dessus, comme
+--   Alerts.lua) et ce qui part à chacun ;
+--   signaux : le liseré au bord d'un petit écran (valeurs de Mana.lua) et le trait des 5 secondes sur votre case
+--   (Z.FiveSecondLine), qui se vide en boucle seulement quand on le voit, fixe sous « Animations réduites ».
+----------------------------------------------------------------------------------------------------
+ILL.ALERT = { W = 420, H = 118, CHAT_W = 300, LINES = 3, LINE_H = 16, PAD = 8, TOP = 12, TEXT = 10.5,
+	BG = { 0.051, 0.055, 0.067 }, EDGE = { 0.227, 0.235, 0.259 }, BLUE = { 0.35, 0.65, 1 }, SAY = { 1, 1, 1 },
+	PARTY = { 0.667, 0.667, 1 }, NONE = { 0.42, 0.435, 0.471 }, FLASH = { 1, 0.82, 0, 0.18 } }
+ILL.ALERTS = { { "low", "manaAlert" }, { "regen", "regenAlert" }, { "res", "resAlert" } }
+-- Ma classe n'a pas de mana (guerrier, voleur ; le chasseur selon le jeu) : la mana des alertes est sans effet,
+-- grisée (item.idle). Un druide en forme d'ours garde sa mana : jamais grisé.
+function ILL.NoMana()
+	return Z.classPower[Z.class] ~= nil and Z.HasMyMana ~= nil and not Z.HasMyMana()
+end
+function ILL.Raised() return (select(3, Z.PreviewMember(3))) end
+function ILL.RegenAt() return math.max(Z.db.regenThreshold, Z.db.manaThreshold + 10) end -- (Alerts.lua, CheckMana)
+function ILL.AlertText(kind)
+	if kind == "low" then return Z:ManaText(Z.db.manaThreshold) end
+	if kind == "regen" then return Z:RegenText(ILL.RegenAt()) end
+	return Z:ResText(ILL.Raised()) -- un joueur du faux groupe relevé (aussi dans l'essai)
+end
+function ILL.AlertsShown()
+	local shown = {}
+	for _, alert in ipairs(ILL.ALERTS) do
+		if Z.db[alert[2]] or ILL.alertFlash == alert[1] then shown[#shown + 1] = alert[1] end
+	end
+	return shown
+end
+function ILL.BuildAlertScreen(f)
+	local A = ILL.ALERT
+	local s = CreateFrame("Frame", nil, f)
+	s:SetSize(A.W, A.H)
+	s.bg = UI.Tex(s, "BACKGROUND", A.BG[1], A.BG[2], A.BG[3], 1)
+	s.bg:SetAllPoints()
+	s.edge = UI.Border(s, 1)
+	s.edge:SetColor(A.EDGE[1], A.EDGE[2], A.EDGE[3], 1)
+	s.top = UI.Text(s, 12)
+	s.top:SetPoint("TOP", 0, -A.TOP)
+	s.top:SetWidth(A.W - 20)
+	s.top:SetWordWrap(false)
+	s.top:SetTextColor(A.BLUE[1], A.BLUE[2], A.BLUE[3])
+	s.chat = CreateFrame("Frame", nil, s)
+	s.chat:SetSize(A.CHAT_W, 8 + A.LINES * A.LINE_H)
+	s.chat:SetPoint("BOTTOMLEFT", A.PAD, A.PAD)
+	s.chat.bg = UI.Tex(s.chat, "BACKGROUND", 0, 0, 0, 0.6)
+	s.chat.bg:SetAllPoints()
+	s.lines = {}
+	for i = 1, A.LINES do
+		local line = CreateFrame("Frame", nil, s.chat)
+		line:SetSize(A.CHAT_W - 8, A.LINE_H)
+		line:SetPoint("TOPLEFT", 4, -(4 + (i - 1) * A.LINE_H))
+		line.flash = UI.Tex(line, "BACKGROUND", A.FLASH[1], A.FLASH[2], A.FLASH[3], A.FLASH[4])
+		line.flash:SetAllPoints()
+		line.text = UI.Text(line, A.TEXT)
+		line.text:SetPoint("LEFT", 3, 0)
+		line.text:SetWidth(A.CHAT_W - 14)
+		line.text:SetJustifyH("LEFT")
+		line.text:SetWordWrap(false) -- (trop long : coupé en « ... », comme la maquette)
+		s.lines[i] = line
+	end
+	return s
+end
+function ILL.PaintAlertScreen(s)
+	local A = ILL.ALERT
+	local say = Z.db.alertChannel == "SAY"
+	local me = UnitName("player") or "?"
+	local shown = ILL.AlertsShown()
+	-- (en haut : l'annonce qu'on vient de tester, comme Z:Announce, sinon la mana faible quand elle est cochée)
+	local top = (ILL.alertFlash or shown[1]) and ILL.AlertText(ILL.alertFlash or shown[1]) or ""
+	s.top:SetText(top)
+	local color = say and A.SAY or A.PARTY
+	for i, line in ipairs(s.lines) do
+		local kind = shown[i]
+		line.flash:SetShown(kind ~= nil and ILL.alertFlash == kind)
+		if kind then
+			local text = ILL.AlertText(kind)
+			line.text:SetText(say and L["[%s] dit : %s"]:format(me, text) or L["[Groupe] [%s] : %s"]:format(me, text))
+			line.text:SetTextColor(color[1], color[2], color[3])
+			line:Show()
+		elseif i == 1 then
+			line.text:SetText(L["Aucune annonce cochée"])
+			line.text:SetTextColor(A.NONE[1], A.NONE[2], A.NONE[3])
+			line:Show()
+		else
+			line:Hide()
+		end
+	end
+end
+ILL.AlertScreenBand = ILL.Make(function()
+	return { { kind = "ecran", go = "alertChannel", build = ILL.BuildAlertScreen, paint = ILL.PaintAlertScreen, captionW = 300,
+		caption = L[Z.db.alertChannel == "SAY"
+			and "En /dire autour de vous, et en bleu en haut de votre écran. Hors instance, le jeu interdit /dire à un addon : l'annonce part dans le groupe."
+			or "Dans le canal du groupe ou du raid, et en bleu en haut de votre écran. Seulement en groupe."] } }
+end, { "alertChannel", "manaAlert", "regenAlert", "resAlert", "manaThreshold", "regenThreshold", "manaText", "regenText",
+	"resText", function() return ILL.alertFlash or "" end })
+-- (« Tester » et les textes d'annonce redessinent cette bande : ILL.alertBand, AlertText)
+function ILL.AlertScreen(page, width)
+	ILL.alertBand = ILL.AlertScreenBand(page, width)
+	return ILL.alertBand
+end
+
+-- La courbe de ma mana : elle descend sous le seuil (annonce, son), puis remonte jusqu'au seuil de remontée.
+-- Points de la maquette : { part du combat (0 à 1), % de mana }.
+ILL.CURVE = { W = 420, H = 120, X0 = 34, RIGHT = 10, TOP = 12, SPAN = 90, DASH = 4, GAP = 3, DOT = 8, THICK = 2,
+	POINTS = { { 0, 96 }, { 0.18, 70 }, { 0.38, 34 }, { 0.5, 12 }, { 0.56, 11 }, { 0.72, 48 }, { 0.9, 92 }, { 1, 100 } },
+	MANA = { 0.169, 0.424, 1 }, LOW = { 0.878, 0.376, 0.31 }, HIGH = { 0.384, 0.878, 0.549 }, MARK = { 1, 0.82, 0 },
+	AXIS = { 0.553, 0.561, 0.588 }, TEXT = 10 }
+function ILL.CurveX(t) local C = ILL.CURVE return C.X0 + t * (C.W - C.RIGHT - C.X0) end
+function ILL.CurveY(p) local C = ILL.CURVE return C.TOP + (100 - p) * C.SPAN / 100 end -- (depuis le haut)
+-- Où la courbe passe le seuil, en descendant (down) ou en montant : sa part du combat, ou nil
+function ILL.Cross(p, down)
+	local P = ILL.CURVE.POINTS
+	for i = 2, #P do
+		local a, b = P[i - 1], P[i]
+		if (down and a[2] >= p and b[2] < p) or (not down and a[2] < p and b[2] >= p) then
+			return a[1] + (p - a[2]) / (b[2] - a[2]) * (b[1] - a[1])
+		end
+	end
+end
+function ILL.CurveText(parent, color, size)
+	local text = UI.Text(parent, size or ILL.CURVE.TEXT)
+	text:SetTextColor(color[1], color[2], color[3])
+	return text
+end
+-- Un trait en pointillé d'un bout à l'autre de la courbe, dans un cadre fin qui monte et descend avec son seuil
+function ILL.Dashes(parent, color)
+	local C = ILL.CURVE
+	local holder = CreateFrame("Frame", nil, parent)
+	holder:SetSize(C.W - C.RIGHT - C.X0, 1)
+	for x = 0, holder:GetWidth() - C.DASH, C.DASH + C.GAP do
+		local dash = UI.Tex(holder, "ARTWORK", color[1], color[2], color[3], 1)
+		dash:SetSize(C.DASH, 1)
+		dash:SetPoint("LEFT", x, 0)
+	end
+	return holder
+end
+function ILL.CurveDot(parent, color)
+	local dot = CreateFrame("Frame", nil, parent)
+	dot:SetSize(ILL.CURVE.DOT, ILL.CURVE.DOT)
+	dot.edge = UI.Tex(dot, "ARTWORK", 0, 0, 0, 1)
+	dot.edge:SetAllPoints()
+	dot.fill = UI.Tex(dot, "OVERLAY", color[1], color[2], color[3], 1)
+	dot.fill:SetPoint("TOPLEFT", 1, -1)
+	dot.fill:SetPoint("BOTTOMRIGHT", -1, 1)
+	local mask = dot:CreateMaskTexture()
+	mask:SetTexture(ILL.ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	mask:SetAllPoints()
+	dot.edge:AddMaskTexture(mask)
+	dot.fill:AddMaskTexture(mask)
+	dot.label = ILL.CurveText(parent, color)
+	dot.label:SetPoint("BOTTOM", dot, "TOP", 0, 2)
+	return dot
+end
+function ILL.BuildCurve(f)
+	local C = ILL.CURVE
+	local art = CreateFrame("Frame", nil, f)
+	art:SetSize(C.W, C.H)
+	art.full = ILL.CurveText(art, C.AXIS)
+	art.full:SetPoint("LEFT", art, "TOPLEFT", 0, -ILL.CurveY(100))
+	art.full:SetText("100" .. UI.NBSP .. "%")
+	art.empty = ILL.CurveText(art, C.AXIS)
+	art.empty:SetPoint("LEFT", art, "TOPLEFT", 0, -ILL.CurveY(0))
+	art.empty:SetText("0" .. UI.NBSP .. "%")
+	art.low, art.high = ILL.Dashes(art, C.LOW), ILL.Dashes(art, C.HIGH)
+	art.lowText = ILL.CurveText(art, C.LOW)
+	art.lowText:SetPoint("TOPRIGHT", art.low, "BOTTOMRIGHT", 0, -2)
+	art.highText = ILL.CurveText(art, C.HIGH)
+	art.highText:SetPoint("BOTTOM", art.high, "TOPLEFT", 0.55 * art.high:GetWidth(), 2)
+	-- la courbe : des traits du jeu (CreateLine) d'un point au suivant ; sans eux, un point bleu à chaque sommet
+	local P = C.POINTS
+	for i = 1, #P do
+		local x, y = ILL.CurveX(P[i][1]), -ILL.CurveY(P[i][2])
+		if art.CreateLine and i > 1 then
+			local line = art:CreateLine(nil, "ARTWORK", nil, 2)
+			line:SetColorTexture(C.MANA[1], C.MANA[2], C.MANA[3], 1)
+			line:SetThickness(C.THICK)
+			line:SetStartPoint("TOPLEFT", art, ILL.CurveX(P[i - 1][1]), -ILL.CurveY(P[i - 1][2]))
+			line:SetEndPoint("TOPLEFT", art, x, y)
+		elseif not art.CreateLine then
+			local point = UI.Tex(art, "ARTWORK", C.MANA[1], C.MANA[2], C.MANA[3], 1)
+			point:SetSize(3, 3)
+			point:SetPoint("CENTER", art, "TOPLEFT", x, y)
+		end
+	end
+	art.lowDot, art.highDot = ILL.CurveDot(art, C.MARK), ILL.CurveDot(art, C.HIGH)
+	art.lowDot:SetFrameLevel(art:GetFrameLevel() + 2)
+	art.highDot:SetFrameLevel(art:GetFrameLevel() + 2)
+	return art
+end
+function ILL.PaintCurve(art)
+	local db = Z.db
+	local low, high = db.manaThreshold, ILL.RegenAt()
+	art.low:ClearAllPoints()
+	art.low:SetPoint("LEFT", art, "TOPLEFT", ILL.CURVE.X0, -ILL.CurveY(low))
+	art.high:ClearAllPoints()
+	art.high:SetPoint("LEFT", art, "TOPLEFT", ILL.CURVE.X0, -ILL.CurveY(high))
+	art.lowText:SetText(L["mana faible %d %%"]:format(low))
+	art.highText:SetText(L["remontée %d %%"]:format(high)
+		.. (high > db.regenThreshold and L[" (10 points au-dessus au moins)"] or ""))
+	local said = {}
+	if db.manaAlert then said[#said + 1] = L["annonce"] end
+	if db.soundMana then said[#said + 1] = L["son"] end
+	-- un point où la courbe passe le seuil, et ce qui part (nil : la courbe ne descend pas si bas)
+	local function Mark(dot, p, down, text)
+		local t = ILL.Cross(p, down)
+		dot:SetShown(t ~= nil)
+		dot.label:SetShown(t ~= nil)
+		if not t then return end
+		dot:ClearAllPoints()
+		dot:SetPoint("CENTER", art, "TOPLEFT", ILL.CurveX(t), -ILL.CurveY(p))
+		dot.label:SetText(text)
+	end
+	Mark(art.lowDot, low, true, #said > 0 and table.concat(said, " + ") or L["rien"])
+	Mark(art.highDot, high, false, L[db.regenAlert and "annonce" or "rien"])
+end
+ILL.ManaCurve = ILL.Make(function()
+	return { { kind = "courbe", go = "manaThreshold", build = ILL.BuildCurve, paint = ILL.PaintCurve, captionW = 300,
+		caption = ILL.NoMana() and L["Votre classe n'a pas de mana : rien ne part."]
+			or L["Votre mana pendant un combat : ce qui part, et quand. Une annonce de mana faible toutes les 30 secondes au plus."] } }
+end, { "manaThreshold", "regenThreshold", "manaAlert", "soundMana", "regenAlert" })
+
+-- Signaux de ma mana : un petit écran à 12 % de mana, avec le liseré du seuil choisi, et ma case (ma classe, mon nom,
+-- ma barre de mana si elle est montrée) avec le trait des 5 secondes à sa vraie place
+ILL.SIGNAL = { W = 240, H = 100, MANA = 12, EDGE_K = 0.55, CELL_W = 150, CELL_H = 50, MY_MANA = 46, LOOP_PAUSE = 1 }
+function ILL.BuildEdgeScreen(f)
+	local S, A, E = ILL.SIGNAL, ILL.ALERT, Z.MANA_EDGE
+	local s = CreateFrame("Frame", nil, f)
+	s:SetSize(S.W, S.H)
+	s.bg = UI.Tex(s, "BACKGROUND", A.BG[1], A.BG[2], A.BG[3], 1)
+	s.bg:SetAllPoints()
+	s.edge = UI.Border(s, 1)
+	s.edge:SetColor(A.EDGE[1], A.EDGE[2], A.EDGE[3], 1)
+	-- le liseré de Mana.lua, à l'échelle du petit écran : quatre bandes en dégradé, du bord vers l'intérieur
+	s.glow = CreateFrame("Frame", nil, s)
+	s.glow:SetAllPoints()
+	local r, g, b = E.COLOR[1], E.COLOR[2], E.COLOR[3]
+	local full, none = CreateColor(r, g, b, E.ALPHA), CreateColor(r, g, b, 0)
+	local size = math.floor(E.SIZE * S.EDGE_K + 0.5)
+	local function Side(point1, point2, orientation, from, to, horizontal)
+		local t = s.glow:CreateTexture(nil, "ARTWORK")
+		t:SetColorTexture(1, 1, 1, 1)
+		t:SetPoint(point1)
+		t:SetPoint(point2)
+		if horizontal then t:SetWidth(size) else t:SetHeight(size) end
+		t:SetGradient(orientation, from, to)
+	end
+	Side("TOPLEFT", "TOPRIGHT", "VERTICAL", none, full)
+	Side("BOTTOMLEFT", "BOTTOMRIGHT", "VERTICAL", full, none)
+	Side("TOPLEFT", "BOTTOMLEFT", "HORIZONTAL", full, none, true)
+	Side("TOPRIGHT", "BOTTOMRIGHT", "HORIZONTAL", none, full, true)
+	s.text = ILL.CurveText(s, ILL.CURVE.AXIS, 10.5)
+	s.text:SetPoint("CENTER")
+	s.text:SetText(L["votre écran, mana à %d %%"]:format(S.MANA))
+	return s
+end
+function ILL.PaintEdgeScreen(s)
+	-- opacité comme la courbe du jeu (Mana.lua) : pleine à mana vide, nulle au seuil et au-dessus
+	local at = tonumber(Z.db.manaEdge) or 0
+	s.glow:SetAlpha(at > ILL.SIGNAL.MANA and 1 - ILL.SIGNAL.MANA / at or 0)
+end
+function ILL.BuildMyCell(f)
+	local art = CreateFrame("Frame", nil, f)
+	art.cell = Z.FakeCell(art)
+	art.cell:SetPoint("TOPLEFT")
+	-- le trait se vide en boucle (5 secondes, puis une pause) seulement quand on le voit
+	art.Loop = function()
+		if not art.loop then return end
+		if art.on and not UI.Calm() then
+			if not art.loop:IsPlaying() then art.loop:Play() end
+		else
+			art.loop:Stop() -- (fixe : le trait entier)
+		end
+	end
+	art:SetScript("OnShow", art.Loop)
+	art:SetScript("OnHide", function(self) if self.loop then self.loop:Stop() end end)
+	return art
+end
+function ILL.PaintMyCell(art)
+	local S, db = ILL.SIGNAL, Z.db
+	local cellW, cellH = Z.CellSize()
+	local k = math.min(S.CELL_W / cellW, S.CELL_H / cellH)
+	art.cell:SetScale(k)
+	Z.DrawFakeCell(art.cell, 2, false, cellW, cellH, nil, Z.FakePose({ class = Z.class or Z.PreviewMember(2), health = 88,
+		role = "HEALER", mana = S.MY_MANA, name = UnitName("player") }))
+	art:SetSize(cellW * k, cellH * k)
+	local line = Z.FiveSecondLine(art.cell) -- (au-dessus de la barre de mana, sinon au bas de la vie)
+	if not art.loop then
+		art.loop = line:CreateAnimationGroup()
+		local drain = art.loop:CreateAnimation("Scale")
+		if drain.SetScaleFrom then
+			drain:SetScaleFrom(1, 1)
+			drain:SetScaleTo(0.001, 1)
+		end
+		if drain.SetOrigin then drain:SetOrigin("LEFT", 0, 0) end
+		drain:SetDuration(Z.FIVE_SECONDS)
+		if drain.SetEndDelay then drain:SetEndDelay(S.LOOP_PAUSE) end
+		art.loop:SetLooping("REPEAT")
+	end
+	art.on = db.fiveSecondRule and not ILL.NoMana()
+	line:SetShown(art.on)
+	if art:IsVisible() then art.Loop() end
+end
+ILL.Signals = ILL.Make(function()
+	local db = Z.db
+	local at = tonumber(db.manaEdge) or 0
+	local five = db.fiveSecondRule and not ILL.NoMana()
+	return {
+		{ kind = "lisere", go = "manaEdge", build = ILL.BuildEdgeScreen, paint = ILL.PaintEdgeScreen, captionW = 200,
+			caption = at > 0 and L["Liseré au bord de l'écran sous %d %%, plus net à mesure que la mana baisse"]:format(at)
+				or L["Pas de liseré"] },
+		{ kind = "ma case", go = "fiveSecondRule", build = ILL.BuildMyCell, paint = ILL.PaintMyCell, captionW = 170,
+			caption = L[five and "Après un sort : un trait se vide en 5 secondes, puis la mana remonte"
+				or "Règle des 5 secondes non montrée"] },
+	}, 18
+end, { "manaEdge", "fiveSecondRule", "manaBars", "manaPercent", "reduceMotion", ILL.LookState })
+
 -- Petites barres des vignettes de choix (maquette : .pick .mb et MB) : fond sombre, trait noir, la vie à la couleur
 -- de sa classe puis les segments du choix, en part de la barre : { début, largeur, couleur, hauteur (bande) }.
 -- Couleurs de la maquette : mon soin, celui d'un autre soigneur (plus pâle), tous ensemble, bouclier.
@@ -6661,6 +7000,26 @@ MINI.DISPO.buffPlaceFRAMES = { MINI.Px(0, 72, MINI.PANEL), MINI.Px(10, 30, MINI.
 	MINI.Px(10, 6, MINI.BUFF, 5, 0) }
 MINI.DISPO.buffPlaceFREE = { MINI.Px(0, 72, MINI.PANEL), MINI.Px(4, 22, MINI.WARLOCK), MINI.Px(40, 28, MINI.STRIP, 10, 1),
 	MINI.Px(40, 5, MINI.BUFF, 10, 1) }
+-- Alertes (10j2, maquette MB["alertChannel:*"], MB["manaEdge:*"]) : une ligne de la discussion, nom puis texte (en
+-- /dire blanc et gris clair, dans le groupe bleu et orange) ; le liseré bleu au bord d'un écran sombre, plus épais et
+-- plus net à mesure que le seuil monte
+MINI.SCREEN = { 0.051, 0.055, 0.067, 1 } -- (#0d0e11)
+MINI.DISPO.alertChannelSAY = { MINI.Px(0, 72, MINI.SCREEN), MINI.Px(4, 26, { 1, 1, 1, 1 }, 2, 5),
+	MINI.Px(33, 34, { 0.867, 0.867, 0.867, 1 }, 2, 5) }
+MINI.DISPO.alertChannelGROUP = { MINI.Px(0, 72, MINI.SCREEN), MINI.Px(4, 26, { 0.667, 0.667, 1, 1 }, 2, 5),
+	MINI.Px(33, 34, { 1, 0.498, 0, 1 }, 2, 5) }
+for _, choice in ipairs(Z.choices.manaEdge) do
+	local at = choice[1]
+	local parts = { MINI.Px(0, 72, MINI.SCREEN) }
+	if at > 0 then
+		local edge, color = at >= 30 and 2 or 1, { 0.35, 0.62, 1, 0.25 + at / 80 }
+		parts[2] = MINI.Px(0, 72, color, edge, MINI.H - edge)
+		parts[3] = MINI.Px(0, 72, color, edge, 0)
+		parts[4] = MINI.Px(0, edge, color)
+		parts[5] = MINI.Px(72 - edge, edge, color)
+	end
+	MINI.DISPO["manaEdge" .. at] = parts
+end
 -- (valeur vraie ou fausse de « Sens des groupes » : écrite en mots pour la clé)
 function MINI.DispoPick(key)
 	return { height = MINI.H, draw = function(tile, value) MINI.Paint(tile, MINI.DISPO[key .. tostring(value)]) end }
@@ -7038,26 +7397,28 @@ local function Chapters()
 		} },
 		{ name = "Alertes", family = "Groupe", rune = 4, intro = "Annonces dans le chat, et les signaux de votre mana.", sections = {
 			{ "Annonces dans le chat", {
-				{ "cycle", "alertChannel", "Canal des annonces" },
-				{ "note", "Dans les textes, {mana} est remplacé par votre pourcentage de mana et {nom} par le joueur relevé. Les annonces ne partent qu'en groupe. Règle du jeu : hors instance, un addon ne peut pas écrire en /dire tout seul ; l'annonce part alors dans le canal du groupe ou du raid.", 60 },
+				{ "custom", ILL.AlertScreen },
+				{ "seg", "alertChannel", "Canal des annonces", short = "Canal", pick = MINI.DispoPick("alertChannel"), nil, "Dire : autour de vous, en /dire ; hors instance, le jeu interdit /dire à un addon, l'annonce part alors dans le canal du groupe ou du raid. Groupe ou raid : toujours dans le canal du groupe. Les annonces ne partent qu'en groupe, et s'affichent aussi en bleu en haut de votre écran. « Tester » envoie toujours en /dire si vous l'avez choisi : c'est vous qui cliquez.", desc = "Dans les textes, {mana} devient votre pourcentage de mana, {nom} le joueur relevé." },
 			} },
 			{ "Ma mana, faible puis remontée", {
-				{ "check", "manaAlert", "Annoncer quand ma mana est faible" },
-				{ "step", "manaThreshold", "Seuil de mana faible (%)" }, -- le son et la mana remontée s'en servent aussi (Alerts.lua)
-				AlertText("manaText", function() Z:Announce(Z:ManaText(Z.db.manaThreshold), true) end, { "manaAlert", true }),
-				{ "check", "regenAlert", "Annoncer quand ma mana est remontée" },
-				{ "step", "regenThreshold", "Seuil de mana remontée (%)", dep = { "regenAlert", true } },
-				AlertText("regenText", function() Z:Announce(Z:RegenText(Z.db.regenThreshold), true) end, { "regenAlert", true }),
-				{ "check", "soundMana", "Son quand ma mana est faible" },
+				{ "custom", ILL.ManaCurve },
+				{ "step", "manaThreshold", "Seuil de mana faible (%)", short = "Seuil de mana faible", "Sous ce seuil, l'annonce et le son de mana faible partent. Le son s'en sert aussi : ce seuil compte même si seul le son est coché.", idle = ILL.NoMana }, -- (Alerts.lua)
+				{ "check", "manaAlert", "Annoncer quand ma mana est faible", short = "Annoncer ma mana faible", "Une annonce quand votre mana passe sous le seuil, en groupe : une toutes les 30 secondes au plus. Un sort refusé faute de mana en combat la déclenche aussi.", idle = ILL.NoMana },
+				{ "check", "soundMana", "Son quand ma mana est faible", "Un son pour vous seul quand votre mana passe sous le seuil, même sans annonce.", idle = ILL.NoMana },
+				AlertText("manaText", function() Z:Announce(Z:ManaText(Z.db.manaThreshold), true) end, { "manaAlert", true }, "low", "Texte de mana faible", ILL.NoMana),
+				{ "check", "regenAlert", "Annoncer quand ma mana est remontée", short = "Annoncer ma mana remontée", "Après une mana faible, une annonce quand votre mana a remonté jusqu'au seuil de remontée : le groupe sait que vous êtes prêt à repartir.", idle = ILL.NoMana },
+				{ "step", "regenThreshold", "Seuil de mana remontée (%)", short = "Seuil de mana remontée", "Toujours au moins 10 points au-dessus du seuil de mana faible : à 20 % de mana faible, la remontée part à 30 % au plus tôt.", dep = { "regenAlert", true }, idle = ILL.NoMana },
+				AlertText("regenText", function() Z:Announce(Z:RegenText(ILL.RegenAt()), true) end, { "regenAlert", true }, "regen", "Texte de mana remontée", ILL.NoMana),
 				{ "custom", RulerNote },
 			} },
 			{ "Résurrection", master = "resAlert", {
-				{ "check", "resAlert", "Annoncer quand je ressuscite un joueur" },
-				AlertText("resText", function() Z:Announce(Z:ResText(UnitName("player")), true) end, { "resAlert", true }),
+				{ "check", "resAlert", "Annoncer quand je ressuscite un joueur", "En groupe, une annonce avec le nom du joueur quand vous lancez une résurrection sur lui." },
+				AlertText("resText", function() Z:Announce(Z:ResText(ILL.Raised()), true) end, { "resAlert", true }, "res", "Texte de résurrection"),
 			} },
 			{ "Signaux de ma mana", {
-				{ "check", "fiveSecondRule", "Règle des 5 secondes sur ma case", "Après un sort qui coûte de la mana, le jeu coupe votre régénération pendant 5 secondes. Un trait fin sur votre case se vide pendant ce temps : quand il a disparu, votre mana remonte de nouveau.", desc = "Un trait qui se vide jusqu'au retour de la régénération." },
-				{ "cycle", "manaEdge", "Liseré de ma mana basse", nil, "Un liseré bleu doux au bord de l'écran, de plus en plus net à mesure que votre mana descend sous ce seuil. Le jeu le calcule lui-même : il marche en combat, même quand la mana est cachée.", desc = "Un liseré bleu doux au bord de l'écran." },
+				{ "custom", ILL.Signals },
+				{ "check", "fiveSecondRule", "Règle des 5 secondes sur ma case", "Après un sort qui coûte de la mana, le jeu coupe votre régénération pendant 5 secondes. Un trait fin sur votre case se vide pendant ce temps : quand il a disparu, votre mana remonte de nouveau.", desc = "Un trait qui se vide jusqu'au retour de la régénération.", idle = ILL.NoMana },
+				{ "seg", "manaEdge", "Liseré de ma mana basse", pick = MINI.DispoPick("manaEdge"), nil, "Un liseré bleu doux au bord de l'écran, de plus en plus net à mesure que votre mana descend sous ce seuil. Le jeu le calcule lui-même : il marche en combat, même quand la mana est cachée.", desc = "Un liseré bleu doux au bord de l'écran.", idle = ILL.NoMana },
 			} },
 		} },
 		{ name = "Profils et partage", family = "Partager", rune = 20, old = { "Profils" }, intro = "Vos profils, le partage avec vos amis et la synchronisation.", sections = {
