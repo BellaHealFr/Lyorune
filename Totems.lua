@@ -120,7 +120,7 @@ local function Layout()
 	for index, element in ipairs(slots) do
 		local f = Icon(index)
 		f.slot, f.element = index, element
-		f:SetSize(size, size)
+		Z.SizeUnderRowIcon(f, size)
 		f:ClearAllPoints()
 		f:SetPoint("TOPLEFT", (index - 1) * (size + GAP), 0)
 		f.border:SetColor(theme.border[1], theme.border[2], theme.border[3], 1)

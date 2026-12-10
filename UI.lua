@@ -2310,6 +2310,7 @@ function UI.Band(parent, width, draw, keys)
 
 	-- Après un changement : redessinée seulement si un réglage qu'elle montre a changé
 	function band.Changed()
+		if band.waiting then return end -- (premier dessin en attente, Options.lua : ILL.Later)
 		if Signature() ~= signature then band:Update(true) end
 	end
 
@@ -2685,6 +2686,8 @@ end
 -- (à x du bord gauche), les vignettes dessous, qui se partagent toute la largeur jusqu'à width, à parts égales ;
 -- sur plusieurs rangées seulement si leurs noms ne tiennent pas. art = { height = n, draw = function(tile, value) }
 -- facultatif : chaque chapitre y met ses dessins (sans art, une vignette garde une bande vide de 14 pixels).
+-- art.state() facultatif : l'état des réglages que montrent les dessins ; tant qu'il ne change pas, les vignettes ne
+-- sont pas redessinées (vignettes à fausses cases d'Apparence : les redessiner à chaque ouverture figeait le jeu).
 function UI.Picks(parent, label, choices, get, set, art, x, width)
 	local p = CreateFrame("Frame", nil, parent)
 	x, width = x or 0, width or 250
@@ -2728,9 +2731,12 @@ function UI.Picks(parent, label, choices, get, set, art, x, width)
 	p:SetSize(width, -top + tileH + 6)
 	p.Update = function(self)
 		local current = get()
+		local state = art and art.state and art.state()
+		local redraw = art and art.draw and (state == nil or state ~= self.drawn)
+		self.drawn = state
 		for _, t in ipairs(self.tiles) do
 			t:SetChosen(t.value == current)
-			if art and art.draw then art.draw(t, t.value) end
+			if redraw then art.draw(t, t.value) end
 		end
 		Changed(self)
 	end

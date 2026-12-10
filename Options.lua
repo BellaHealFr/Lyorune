@@ -366,7 +366,8 @@ local function RefreshPage(page)
 	end
 	for _, part in ipairs(page.parts) do
 		local widget = part.widget
-		if widget.Update and widget:IsShown() then widget:Update() end
+		if widget.signed and widget:IsShown() then widget.Changed() -- (bande tout entière décrite par ses réglages)
+		elseif widget.Update and widget:IsShown() then widget:Update() end
 	end
 end
 
@@ -2768,7 +2769,6 @@ HOME.RAID.VALUE = ("|cff%02x%02x%02x%%s|r|cff%02x%02x%02x · %%s|r"):format(HOME
 	HOME.RAID.GOLD[3] * 255, UI.BAND.MUTE[1] * 255, UI.BAND.MUTE[2] * 255, UI.BAND.MUTE[3] * 255)
 HOME.PET_CLASSES = { HUNTER = true, WARLOCK = true } -- classes à familier du faux groupe (comme Preview.lua)
 HOME.RAID_HEALTH = { 96, 100, 83, 71, 100, 88, 64, 100, 91, 77 } -- vie des faux joueurs de la miniature, en %
-HOME.RAID_ROLES = { TANK = "Tanks", HEALER = "Soigneurs", DAMAGER = "Dégâts" } -- noms des blocs, comme les vrais cadres
 HOME.RAID_HELP = "Un clic mène au réglage, dans « %s ». Rien ne se règle ici : chaque réglage n'existe qu'à un seul endroit."
 HOME.SIZE_HELP = "En jeu, Lyorune dessine votre vrai groupe. Seul, il montre un faux groupe de cette taille, rangé comme le mode test. Ces boutons ne changent que ce dessin : le mode test garde les siens, sous la case témoin."
 
@@ -2837,7 +2837,7 @@ end
 -- Les blocs de la miniature, comme les vrais cadres (Frames.lua, HeaderAttributes) : par groupe (« Groupe » seul en
 -- groupe de cinq), par rôle dans l'ordre choisi, ou une seule grille ; trié dans chaque bloc. Par rôle, un groupe de
 -- cinq reste un seul bloc « Groupe », rangé par rôle (le cadre « Groupe » du jeu, trié par ASSIGNEDROLE : retour en
--- jeu du 07/12, la miniature le coupait en blocs par rôle). Seul, le faux groupe est rangé comme le mode test
+-- jeu du 07/12, la miniature le coupait en blocs par rôle) ; un raid aussi, en un bloc « Raid » (08/12). Seul, le faux groupe est rangé comme le mode test
 -- (Preview.lua, Layout) : par paquets de cinq, quel que soit le rangement, ou en une grille (retour en jeu du 07/12 :
 -- par rôle, le faux groupe de 40 laissait des trous, loin des huit groupes pleins du mode test)
 function HOME.RaidBlocks(count, grouped)
@@ -2850,8 +2850,8 @@ function HOME.RaidBlocks(count, grouped)
 	if db.layout == "ROLE" and sort == "CLASS" then sort = "NAME" end -- comme les vrais cadres : par nom dans chaque rôle
 	local party = count <= 5
 	if not grouped then sort = db.sortOrder end -- (faux groupe : trié comme le mode test, Preview.lua Order)
-	local roleRank -- vrai groupe de cinq rangé par rôle : le rôle d'abord, dans l'ordre choisi
-	if grouped and party and db.layout == "ROLE" then
+	local roleRank -- vrai groupe ou raid rangé par rôle : le rôle d'abord, dans l'ordre choisi
+	if grouped and db.layout == "ROLE" then
 		roleRank = {}
 		local r = 0
 		for role in (db.roleOrder .. ",NONE"):gmatch("[^,]+") do r = r + 1; roleRank[role] = r end
@@ -2871,11 +2871,7 @@ function HOME.RaidBlocks(count, grouped)
 	if db.layout == "GRID" then
 		Add(L["Raid"], member)
 	elseif db.layout == "ROLE" and grouped and not party then
-		for role in db.roleOrder:gmatch("[^,]+") do
-			local list = {}
-			for _, m in ipairs(member) do if m.role == role then list[#list + 1] = m end end
-			Add(L[HOME.RAID_ROLES[role] or role], list)
-		end
+		Add(L["Raid"], member) -- (comme les vrais cadres : tout le raid en colonnes de 5, rôle par rôle)
 	elseif party then
 		Add(L["Groupe"], member)
 	else
@@ -4243,14 +4239,46 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Réglages qui changent toutes les cases d'une bande (vie basse, estompage, portée), suivis par chacune
 ILL.COMMON = { "lowHealth", "lowHealthAt", "healthyFade", "healthyFadeAt", "rangeAlpha" }
-function ILL.Make(draw, keys)
+-- Dessins qui attendent leur tour, après l'ouverture de la page : ILL.PER_FRAME de poids par image (une vignette
+-- pèse 1, une bande 3), pendant le fondu d'entrée de la page. Apparence (70 fausses cases) faisait attendre le clic.
+ILL.PER_FRAME = 3
+ILL.later = {}
+function ILL.Later(weight, fn)
+	local queue = ILL.later
+	queue[#queue + 1] = { weight, fn }
+	if #queue > 1 then return end -- (déjà en route)
+	local function Step()
+		local used = 0
+		while queue[1] and (used == 0 or used + queue[1][1] <= ILL.PER_FRAME) do
+			local job = table.remove(queue, 1)
+			used = used + job[1]
+			Z:Try("dessin des options", job[2])
+		end
+		if queue[1] then C_Timer.After(0, Step) end
+	end
+	C_Timer.After(0, Step)
+end
+
+-- signed : la bande ne montre que ses réglages (keys) ; à l'ouverture de la page, elle n'est redessinée que si l'un
+-- d'eux a changé, et son premier dessin attend son tour (ILL.Later) : les bandes d'Apparence, dessinées d'un coup,
+-- figeaient le jeu puis retardaient le clic
+function ILL.Make(draw, keys, signed)
 	for _, key in ipairs(ILL.COMMON) do keys[#keys + 1] = key end
 	return function(page, width)
 		local band = UI.Band(page, width, draw, keys)
+		band.signed = signed
 		-- une figure à clé (go) mène à son réglage, dans cette page ou une autre : bulle à son nom
 		band.Go = function(key) Z:GoToOption(key) end
 		band.Name = Z.SettingName
-		band:Update()
+		if signed then
+			band.waiting = true -- (band.Changed attend ce premier dessin)
+			ILL.Later(3, function()
+				band.waiting = nil
+				band:Update()
+			end)
+		else
+			band:Update()
+		end
 		return band
 	end
 end
@@ -4610,7 +4638,7 @@ function ILL.CdIcons(row, pool, count, size)
 			f:EnableMouse(false) -- (la rangée entière mène à sa case)
 			pool[i] = f
 		end
-		f:SetSize(size, size)
+		Z.SizeUnderRowIcon(f, size)
 		f:ClearAllPoints()
 		f:SetPoint("LEFT", row, "LEFT", ILL.CD.LABEL_W + ILL.CD.GAP + (i - 1) * (size + 2), 0)
 		f:Show()
@@ -5233,8 +5261,13 @@ ILL.Debuffs = ILL.Make(function()
 			art.tip.when:SetText(L[db.auraTooltips == "OOC" and "Hors combat seulement" or "Même en combat"] .. " · |cffffd100"
 				.. ILL.Seconds(row[1].left) .. "|r")
 			art.tip:SetSize(math.max(art.tip.name:GetStringWidth(), art.tip.when:GetStringWidth()) + 16, 36)
+			-- au-dessus de la case, à l'aplomb de l'icône, et devant (les icônes sont au bas de la case : posée
+			-- juste au-dessus d'elles, l'infobulle tombait au milieu de la case, derrière elle)
+			local cellTop, iconTop = art.cell:GetTop(), first:GetTop()
+			local rise = (cellTop and iconTop) and math.max(0, cellTop - iconTop) * scale or 0
+			art.tip:SetFrameLevel(first:GetFrameLevel() + 5)
 			art.tip:ClearAllPoints()
-			art.tip:SetPoint("BOTTOMRIGHT", first, "TOPRIGHT", 6, 4) -- (au-dessus de l'icône, comme celle du jeu)
+			art.tip:SetPoint("BOTTOMRIGHT", first, "TOPRIGHT", 6, rise + 3)
 			art.pointer:ClearAllPoints()
 			art.pointer:SetPoint("TOPLEFT", first, "CENTER", 0, 0)
 		end,
@@ -5335,7 +5368,6 @@ ILL.SCREEN = { W = 440, H = 150, BG = { 0.051, 0.055, 0.067 }, LABEL = { 0.784, 
 ILL.LAYOUT = { GOLD = { 0.784, 0.627, 0.251 }, GAP = 6 } -- (maquette : #c8a040)
 ILL.ENEMY = { 0.753, 0.224, 0.169 } -- un ennemi, en rouge comme sur la vraie case (#c0392b)
 ILL.STRANGER = { 0.45, 0.48, 0.55 } -- un joueur épinglé hors du groupe : sa classe ne se lit pas
-ILL.ROLE_NAMES = { TANK = "Tanks", HEALER = "Soigneurs", DAMAGER = "Dégâts" } -- noms des vrais cadres (Frames.lua)
 -- (les mots de la maquette pour le déplacement, selon « Déplacement des cadres »)
 ILL.LOCK_WORDS = { FREE = "libre : glisser une étiquette", LOCKED = "verrouillé : rien ne bouge",
 	ALT = "Alt + glisser une étiquette", CTRL = "Ctrl + glisser une étiquette", SHIFT = "Maj + glisser une étiquette" }
@@ -5545,7 +5577,8 @@ end, { "visibility", "showSolo", "showTanks", "showTarget", "showTargetTarget", 
 	function() return table.concat(Z:PinnedList(), ",") end })
 
 -- Rangement : le groupe 1, le groupe 2 vide et le groupe 3 du faux raid, rangés comme les vrais cadres (Frames.lua,
--- HeaderAttributes) : par groupe (le groupe vide garde sa place ou se resserre), par rôle dans l'ordre choisi, ou en
+-- HeaderAttributes) : par groupe (le groupe vide garde sa place ou se resserre), par rôle (tout le raid en colonnes
+-- de 5, les rôles dans l'ordre choisi), ou en
 -- une grille de « Cases par colonne » ; en colonnes ou en lignes ; triés dans chaque bloc comme la miniature de
 -- l'Accueil (HOME.RaidBlocks : par rôle, « par classe » range par nom).
 ILL.RAID = { 1, 2, 3, 4, 5, 11, 12, 13, 14, 15 } -- faux joueurs des groupes 1 et 3
@@ -5567,12 +5600,14 @@ function ILL.LayoutBlocks()
 	for i, index in ipairs(ILL.RAID) do all[i] = ILL.Member(index) end
 	if db.layout == "GRID" then
 		blocks[1] = { label = "Raid", list = ILL.SortMembers(all), per = math.max(1, math.min(db.gridSize, #all)) }
-	elseif db.layout == "ROLE" then
+	elseif db.layout == "ROLE" then -- tout le raid en colonnes de 5 comme un groupe, rôle par rôle (Frames.lua)
+		local list = {}
 		for role in db.roleOrder:gmatch("[^,]+") do
-			local list = {}
-			for _, m in ipairs(all) do if m.role == role then list[#list + 1] = m end end
-			if #list > 0 then blocks[#blocks + 1] = { label = ILL.ROLE_NAMES[role] or role, list = ILL.SortMembers(list) } end
+			local one = {}
+			for _, m in ipairs(all) do if m.role == role then one[#one + 1] = m end end
+			for _, m in ipairs(ILL.SortMembers(one)) do list[#list + 1] = m end
 		end
+		blocks[1] = { label = "Raid", list = list, per = 5 }
 	else
 		for g = 1, 3 do
 			local list = {}
@@ -5619,7 +5654,7 @@ end
 ILL.Layout = ILL.Make(function()
 	local db = Z.db
 	local caption = db.layout == "GRID" and L["Tout le raid d'un seul tenant, %d par colonne"]:format(db.gridSize)
-		or L[db.layout == "ROLE" and "Un bloc par rôle" or "Un bloc par groupe"]
+		or L[db.layout == "ROLE" and "Tout le raid en colonnes de 5, rôle par rôle" or "Un bloc par groupe"]
 	if db.layout == "GROUP" then
 		caption = caption .. L[db.keepGroupPlace and ", le groupe 2 vide garde sa place" or ", le groupe 2 vide est resserré"]
 	end
@@ -5825,6 +5860,16 @@ function ILL.LookState()
 	for i, key in ipairs(ILL.APP.LOOK) do parts[i] = tostring(Z.db[key]) end
 	return table.concat(parts, "|")
 end
+-- Tous les réglages simples en un texte (art.state des vignettes à fausses cases, UI.Picks) : un réglage changé, où
+-- que ce soit, les fait redessiner ; sinon elles gardent leur dessin
+function ILL.DbState()
+	local parts = {}
+	for key, value in pairs(Z.db) do
+		if type(value) ~= "table" then parts[#parts + 1] = key .. "=" .. tostring(value) end
+	end
+	table.sort(parts)
+	return table.concat(parts, "|")
+end
 
 -- fn() comme si les réglages values étaient choisis (une vignette dessine son choix) ; rendus aussitôt, même en cas
 -- d'échec (comme Z.WithShape, Themes.lua)
@@ -5926,7 +5971,7 @@ ILL.Size = ILL.Make(function()
 		end
 	end
 	return figs, 18
-end, ILL.LookKeys())
+end, ILL.LookKeys(), true)
 
 -- Couleurs : les cinq joueurs d'exemple, à la couleur de leur classe ou de leur vie restante
 ILL.Colors = ILL.Make(function()
@@ -5938,7 +5983,7 @@ ILL.Colors = ILL.Make(function()
 			pose = Z.FakePose({ class = class, health = who[2] }), caption = health and (who[2] .. " %") or ILL.ClassName(class) }
 	end
 	return figs, 8
-end, ILL.LookKeys())
+end, ILL.LookKeys(), true)
 
 -- Transparence : sur un paysage, un joueur à portée (opacité des cadres), un hors de portée (les deux opacités, comme
 -- les vraies cases : le cadre puis la case), un à la luminosité des barres
@@ -5953,7 +5998,7 @@ ILL.Alpha = ILL.Make(function()
 		ILL.CellsFig("lumiere", { { class = "WARRIOR", w = 110, h = 40, alpha = frame } }, "brightness",
 			L["Luminosité %d %%"]:format(db.brightness), nil, true),
 	}, 14
-end, ILL.LookKeys())
+end, ILL.LookKeys(), true)
 
 -- Texte : trois joueurs à leur taille réelle, de la pleine vie à 31 %
 ILL.Text = ILL.Make(function()
@@ -5966,7 +6011,7 @@ ILL.Text = ILL.Make(function()
 			pose = Z.FakePose({ class = life[1], health = life[2] }), caption = life[3] and L[life[3]] or (life[2] .. " %") }
 	end
 	return figs, 14
-end, ILL.LookKeys())
+end, ILL.LookKeys(), true)
 
 -- Barre de mana : deux soigneurs (mana), un guerrier et un voleur (leur ressource), avec ou sans barre selon le choix
 -- (mêmes règles que les vraies cases : « Soigneurs », la mana des soigneurs seulement)
@@ -5987,13 +6032,23 @@ ILL.ManaBar = ILL.Make(function()
 			pose = Z.FakePose({ class = class, health = at[2], role = healer and "HEALER" or nil, mana = ILL.MANA_LEVELS[i] }) }
 	end
 	return figs, 12
-end, ILL.LookKeys())
+end, ILL.LookKeys(), true)
 
 -- Vignettes à vraies cases (maquette .apk .apart) : un fond sombre au trait fin, les cases du choix au centre.
 -- specsOf(valeur) renvoie les cases ; world : sur le paysage.
+-- Le premier dessin d'une vignette (ses cases à créer) attend son tour, ILL.TILES_PER_FRAME par image, pendant le
+-- fondu d'entrée de la page : la cinquantaine de cases des vignettes d'Apparence, créées d'un coup, figeait le jeu.
+function ILL.QueueTile(tile, paint)
+	if tile.queued then return end
+	tile.queued = true
+	ILL.Later(1, function()
+		tile.queued = nil
+		paint(tile, tile.value)
+	end)
+end
 function ILL.CellPick(specsOf, height, world)
 	height = height or ILL.APP.PICK_H
-	return { height = height, look = true, draw = function(tile, value)
+	local function Paint(tile, value)
 		local art, A = tile.art, ILL.APP
 		if not tile.box then
 			tile.box = LINE.DarkBox(tile, A.PAD, UI.PICK.TOP, height)
@@ -6002,6 +6057,9 @@ function ILL.CellPick(specsOf, height, world)
 		end
 		local w, h = ILL.PaintCells(art, specsOf(value))
 		art:SetSize(math.max(1, w), height)
+	end
+	return { height = height, look = true, state = ILL.DbState, draw = function(tile, value)
+		if tile.box then Paint(tile, value) else ILL.QueueTile(tile, Paint) end -- (déjà dessinée : tout de suite)
 	end }
 end
 -- Les vignettes d'Apparence suivent l'allure des cases : look = true, redessinées à chaque réglage changé, page à
@@ -6170,7 +6228,7 @@ function ILL.BuffState()
 	end
 	for _, check in ipairs(Z.uniqueChecks or {}) do parts[#parts + 1] = table.concat({ Z.BuffBearer(check.id) }, ":") end
 	for _, slot in ipairs(Z.blessingSlots) do parts[#parts + 1] = tostring(Z.BlessingPick(slot)) end
-	parts[#parts + 1] = tostring(GetBindingKey("CLICK LyoruneNextBuff:LeftButton"))
+	parts[#parts + 1] = tostring((GetBindingKey("CLICK LyoruneNextBuff:LeftButton"))) -- (sans touche, le jeu ne renvoie rien)
 	return table.concat(parts, "|")
 end
 
@@ -7039,7 +7097,7 @@ function MINI.Paint(tile, parts)
 		local bar = art.bars[i]
 		if not bar then
 			bar = UI.Tex(art, "ARTWORK")
-			bar:SetDrawLayer("ARTWORK", i) -- chaque segment au-dessus du précédent (la bande sur la vie)
+			bar:SetDrawLayer("ARTWORK", math.min(i - 9, 7)) -- chaque segment au-dessus du précédent (la bande sur la vie ; le jeu n'accepte que -8 à 7)
 			art.bars[i] = bar
 		end
 		local color = part[3] == "ACCENT" and UI.accent or part[3]
@@ -7260,7 +7318,7 @@ local function Chapters()
 			} },
 			{ "Rangement", tab = "Rangement et position", {
 				{ "custom", ILL.Layout },
-				{ "seg", "layout", "Rangement des joueurs", pick = MINI.DispoPick("layout"), nil, "Par groupe : un bloc par groupe de raid. Par rôle : un bloc par rôle. Grille : tout le raid d'un seul tenant, sans trou entre les groupes." },
+				{ "seg", "layout", "Rangement des joueurs", pick = MINI.DispoPick("layout"), nil, "Par groupe : un bloc par groupe de raid. Par rôle : tout le raid en colonnes de 5, rôle par rôle dans l'ordre choisi. Grille : tout le raid d'un seul tenant, sans trou entre les groupes." },
 				{ "check", "keepGroupPlace", "Chaque groupe garde sa place", "Rangement par groupe : le groupe 3 reste en 3e colonne même si le groupe 2 est vide. Décoché, les groupes se resserrent.", full = true, only = { "layout", "GROUP" } },
 				{ "cycle", "roleOrder", "Ordre des rôles", desc = "Utilisé quand le rangement est « Par rôle ».", only = { "layout", "ROLE" } },
 				{ "step", "gridSize", "Cases par colonne en grille", short = "Cases par colonne", desc = "En grille : la hauteur du bloc (par ligne quand les groupes sont en lignes).", only = { "layout", "GRID" } },

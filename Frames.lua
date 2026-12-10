@@ -2136,7 +2136,6 @@ end
 ----------------------------------------------------------------------------------------------------
 local RAID_GROUPS = 8
 local LABEL_SPACE = 14 -- place gardée au-dessus des cases pour les étiquettes
-local ROLE_LABELS = { TANK = "Tanks", HEALER = "Soigneurs", DAMAGER = "Dégâts", NONE = "Sans rôle" }
 
 local frameDefs = {
 	{ key = "main", name = "LyoruneHeader", template = "SecureGroupHeaderTemplate", pos = "pos", label = "Groupe" },
@@ -2466,13 +2465,13 @@ local function HeaderAttributes(h, width, height, petWidth, petHeight, grid, per
 			h:SetAttribute("groupFilter", "1,2,3,4,5,6,7,8")
 			if db.sortOrder == "INDEX" then ApplySort(h, "GROUP", "1,2,3,4,5,6,7,8") else ApplySort(h) end
 			h.labelText = L["Raid"]
-		elseif roles then -- un cadre par rôle, dans l'ordre choisi
-			local role = roles[def.raid]
-			enabled = role ~= nil
-			h:SetAttribute("groupFilter", nil)
-			h:SetAttribute("roleFilter", role)
-			ApplySort(h)
-			h.labelText = role and L[ROLE_LABELS[role]]
+		elseif roles then -- tout le raid dans le premier cadre, en colonnes de 5 comme un groupe, rangé par rôle dans
+			-- l'ordre choisi (demande de l'auteur, 08/12/2026 : même forme que par groupe, plus un bloc par rôle)
+			enabled = def.raid == 1
+			h:SetAttribute("roleFilter", nil)
+			h:SetAttribute("groupFilter", "1,2,3,4,5,6,7,8")
+			ApplySort(h, "ASSIGNEDROLE", table.concat(roles, ","))
+			h.labelText = L["Raid"]
 		else
 			h:SetAttribute("roleFilter", nil)
 			h:SetAttribute("groupFilter", tostring(def.raid))
