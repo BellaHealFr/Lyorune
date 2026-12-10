@@ -169,6 +169,19 @@ function Z.UnderRowIcon(parent, onEnter, onLeave)
 	return f
 end
 
+-- Côté d'une icône et police de ses secondes à sa mesure : « 3 m » ou « 1:36 » tient dans l'icône au lieu de
+-- déborder sur la voisine (la police du jeu est faite pour les grands boutons). Rangée, totems et image des options.
+function Z.SizeUnderRowIcon(f, size)
+	f:SetSize(size, size)
+	if f.cd.SetCountdownFont then
+		local font = Z.CountdownFont(size * 0.8)
+		if f.countdownFont ~= font then
+			f.countdownFont = font
+			f.cd:SetCountdownFont(font)
+		end
+	end
+end
+
 local function Icon(index)
 	if icons[index] then return icons[index] end
 	local f = Z.UnderRowIcon(row, IconEnter, IconLeave)
@@ -231,7 +244,7 @@ function Layout()
 	local theme = Z:Theme()
 	for i, f in ipairs(shown) do
 		local col, line = (i - 1) % perRow, math.floor((i - 1) / perRow)
-		f:SetSize(size, size)
+		Z.SizeUnderRowIcon(f, size)
 		f:ClearAllPoints()
 		f:SetPoint("TOPLEFT", col * (size + GAP), -line * (size + GAP))
 		f.border:SetColor(theme.border[1], theme.border[2], theme.border[3], 1)

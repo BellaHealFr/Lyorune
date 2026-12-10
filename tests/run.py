@@ -1729,10 +1729,12 @@ step("etape 2 : cadres par groupe, etiquettes, verrou, position par personnage, 
   local b = CreateFrame("Button", "LyoruneRaid3UnitButton1", raid3)
   b:Hide() raid3:InitButton(b:GetName()) raid3:SetAttribute("child1", b) b:SetAttribute("unit", "raid11") b:Show()
   assert(raid3.handle:IsShown(), "etiquette absente sur un groupe occupe")
-  -- rangement par role : un cadre par role, dans l'ordre choisi
+  -- rangement par role : tout le raid dans le premier cadre, en colonnes de 5, range par role dans l'ordre choisi
   Z.db.layout = "ROLE" Z.db.roleOrder = "HEALER,TANK,DAMAGER" Z:Refresh()
-  assert(raid1:GetAttribute("roleFilter") == "HEALER" and raid1:GetAttribute("groupFilter") == nil and raid1.handle.text:GetText() == Z.L["Soigneurs"])
-  assert(LyoruneRaid4:GetAttribute("roleFilter") == "NONE" and LyoruneRaid4:IsShown() and not LyoruneRaid5:IsShown())
+  assert(raid1:GetAttribute("roleFilter") == nil and raid1:GetAttribute("groupFilter") == "1,2,3,4,5,6,7,8" and raid1.handle.text:GetText() == Z.L["Raid"])
+  assert(raid1:GetAttribute("groupBy") == "ASSIGNEDROLE" and raid1:GetAttribute("groupingOrder") == "HEALER,TANK,DAMAGER,NONE")
+  assert(raid1:GetAttribute("unitsPerColumn") == 5, "par role : 5 par colonne")
+  assert(not LyoruneRaid2:IsShown() and not LyoruneRaid4:IsShown() and not LyoruneRaid5:IsShown(), "par role : un seul cadre")
   Z.db.layout = "GROUP" Z.db.roleOrder = "TANK,HEALER,DAMAGER" Z:Refresh()
   assert(LyoruneRaid5:IsShown() and LyoruneRaid5:GetAttribute("groupFilter") == "5")
   -- verrou : libre, verrouille, ou avec une touche
@@ -2772,9 +2774,9 @@ step("etape 9 : mode panneau, mode grille, tri", function()
     assert(("," .. order .. ","):find("," .. class .. ",", 1, true), "classe absente du tri : " .. class)
   end
   assert(LyoruneTanks:GetAttribute("groupBy") == "CLASS" and LyorunePets:GetAttribute("groupBy") == "GROUP", "tanks par classe, familiers dans l'ordre des groupes")
-  -- par role : le role d'abord, puis la classe dans chaque cadre de role
+  -- par role : le role d'abord, puis le nom dans chaque role (comme le cadre « Groupe »)
   Z.db.layout = "ROLE" Z:Refresh()
-  assert(raid1:GetAttribute("roleFilter") == "TANK" and raid1:GetAttribute("groupBy") == "CLASS")
+  assert(raid1:GetAttribute("groupBy") == "ASSIGNEDROLE" and raid1:GetAttribute("sortMethod") == "NAME", "raid par role : nom dans chaque role")
   RAID = false Z:Refresh()
   assert(Z.header:GetAttribute("groupBy") == "ASSIGNEDROLE" and Z.header:GetAttribute("sortMethod") == "NAME", "groupe par role : nom dans chaque role")
   Z.db.layout = "GROUP" Z:Refresh()
@@ -12397,7 +12399,7 @@ step("1.50.1 : cases creees d'avance hors combat (joueur arrive en combat : acti
     assert(Count(Z.headers[2]) >= 40, "grille : " .. Count(Z.headers[2]) .. " cases")
     Z.db.layout = "ROLE"
     Z:Refresh()
-    for i = 2, 5 do assert(Count(Z.headers[i]) >= 40, "par role : cadre " .. i .. " avec " .. Count(Z.headers[i]) .. " cases") end
+    assert(Count(Z.headers[2]) >= 40, "par role : " .. Count(Z.headers[2]) .. " cases")
   end)
   active = false
   for _, h in ipairs(headers) do h:SetScript("OnAttributeChanged", nil) end
@@ -18989,7 +18991,9 @@ step("refonte des options, sous-lot 10h1 : Disposition, l'ecran et le rangement 
     Z.SetOptions({ keepGroupPlace = true })
     assert(Shown() == 3 and r.blocks[2]:GetAlpha() == 0, "groupe 2 garde sa place")
     Z.SetOptions({ layout = "ROLE", roleOrder = "HEALER,TANK,DAMAGER" })
-    assert(r.blocks[1].label:GetText() == L["Soigneurs"] and r.blocks[2].label:GetText() == L["Tanks"], "ordre des roles")
+    -- par role : un seul bloc « Raid » en colonnes de 5, les soigneurs en tete (ordre choisi)
+    assert(Shown() == 1 and r.blocks[1].label:GetText() == L["Raid"], "par role : un seul bloc")
+    assert(r.blocks[1].tiles[6]._point[2] == 54 and r.blocks[1].tiles[6]._point[3] == -12, "par role : 5 par colonne")
     Z.SetOptions({ layout = "GRID", gridSize = 4 })
     assert(Shown() == 1 and r.blocks[1].tiles[5]._point[2] == 54 and r.blocks[1].tiles[5]._point[3] == -12, "4 par colonne")
     Z.SetOptions({ horizontal = true })
