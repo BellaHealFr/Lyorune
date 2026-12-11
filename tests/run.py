@@ -37,6 +37,8 @@ load = rt.eval('function(src, name) local f, err = loadstring(src, name) if not 
 for f in files:
     load(read(os.path.join(addon, f)), '@' + f)
 print('fichiers charges :', len(files))
+# Le jeu oublie les textes des autres langues au chargement ; les étapes ci-dessous les lisent : oubli essayé à part
+rt.execute('NS.testFree, NS.FreeTranslations = NS.FreeTranslations, function() end')
 
 scenario = r'''
 local Z = NS
@@ -11108,8 +11110,9 @@ step("C17 : raid de 40 qui change, cadres replaces une fois, cases toujours plac
   -- reglage change tant que le cadre est visible, sauf pendant _ignore ; replacement aussi quand il apparait.
   local old = { raid = RAID, members = MEMBERS, layout = Z.db.layout, shrink = Z.db.autoShrink, after = C_Timer.After,
     refresh = Z.Refresh }
-  local updates, whole, fake = 0, {}, {}
+  local updates, whole, fake, over = 0, {}, {}, false
   local function Update(h)
+    if over then return end -- (accroche laissee a OnShow : sans effet apres cette etape)
     updates = updates + 1
     for i = 1, 1 - (h:GetAttribute("startingIndex") or 1) do -- cases creees d'avance (1.50.1), comme le jeu
       if not h:GetAttribute("child" .. i) then
@@ -11209,6 +11212,7 @@ step("C17 : raid de 40 qui change, cadres replaces une fois, cases toujours plac
     print("      (rafale de 20 changements : " .. ("%.3f"):format(spent) .. " s hors jeu)")
   end)
   C_Timer.After, Z.Refresh = old.after, old.refresh
+  over = true
   RAID, MEMBERS, Z.db.layout, Z.db.autoShrink = old.raid, old.members, old.layout, old.shrink
   for _, h in ipairs(raidHeaders) do h:SetScript("OnAttributeChanged", nil) end
   for _, f in ipairs(fake) do f[1]:GetAttribute("child" .. f[2]):Hide() f[1]:SetAttribute("child" .. f[2], nil) end
@@ -12368,22 +12372,27 @@ step("1.50.1 : cases creees d'avance hors combat (joueur arrive en combat : acti
   -- calcul de SecureGroupHeaders.lua (ici sans aucun joueur) : min(unitsPerColumn * colonnes, places), colonnes
   -- limitees par maxColumns. En combat, cette creation est refusee : tout doit etre pret avant.
   local old = { layout = Z.db.layout, tanks = Z.db.showTanks }
-  local active, refuse, made, fake = true, false, 0, {}
+  local active, refuse, made, fake, cells = true, false, 0, {}, #Z.buttons
   local function Update(h)
     if not active then return end
     local places = 1 - (h:GetAttribute("startingIndex") or 1)
-    if places < 1 then return end
+    if places < 1 then -- le retour au premier joueur range les joueurs du groupe, meme si le cadre va se cacher
+      local i = 1
+      while h:GetAttribute("child" .. i) and i <= 5 do h:GetAttribute("child" .. i):SetAttribute("unit", "party1") i = i + 1 end
+      return
+    end
     if refuse then error("refus du jeu") end
     local perColumn = h:GetAttribute("unitsPerColumn") or places
     local columns = math.min(math.ceil(places / perColumn), h:GetAttribute("maxColumns") or 1)
     for i = 1, math.min(perColumn * columns, places) do
       if not h:GetAttribute("child" .. i) then
         assert(not InCombatLockdown(), "case creee en combat")
-        h:SetAttribute("child" .. i, CreateFrame("Button", nil, h))
+        local name = "LyorunePrepared" .. h.def.key .. i .. "_" .. #fake
+        h:SetAttribute("child" .. i, CreateFrame("Button", name, h))
+        h:InitButton(name)
         fake[#fake + 1] = { h, i }
         made = made + 1
       end
-      h:GetAttribute("child" .. i):SetAttribute("unit", "party1") -- le jeu y range les joueurs du groupe
     end
   end
   local headers = {}
@@ -12402,6 +12411,9 @@ step("1.50.1 : cases creees d'avance hors combat (joueur arrive en combat : acti
     while h:GetAttribute("child" .. (n + 1)) do n = n + 1 end
     return n
   end
+  local aside, raid1 = {}, Z.headers[2] -- cases d'autres etapes, mises de cote : le premier cadre de raid repart de zero
+  while raid1:GetAttribute("child" .. (#aside + 1)) do aside[#aside + 1] = raid1:GetAttribute("child" .. (#aside + 1)) end
+  for i = 1, #aside do raid1:SetAttribute("child" .. i, nil) end
   local ok, err = pcall(function()
     Z.db.layout, Z.db.showTanks = "GROUP", true
     -- le jeu refuse (ou interface masquee) : le cadre revient au premier joueur, et le reglage suivant recommence
@@ -12418,6 +12430,16 @@ step("1.50.1 : cases creees d'avance hors combat (joueur arrive en combat : acti
       assert((h:GetAttribute("startingIndex") or 1) == 1, h.def.key .. " : liste pas revenue au premier joueur")
     end
     assert(not Z.headers[2]:IsShown(), "cadre de raid montre hors raid pour preparer ses cases")
+    local light = 0 -- (cases nees dans cette etape : d'autres etapes en ont laisse de completes)
+    for _, f in ipairs(fake) do
+      if not f[1]:IsShown() then
+        local cell = f[1]:GetAttribute("child" .. f[2])
+        assert(cell.hp and not cell.segments, "allegement : case d'un cadre cache completee pour rien, " .. f[1].def.key .. f[2])
+        light = light + 1
+      end
+    end
+    assert(light > 0, "allegement : aucune case de cadre cache essayee")
+    assert(not Z.preparing, "preparation restee en cours")
     -- cadre cache : ses cases ne gardent aucun joueur (elles ecouteraient ses evenements pour rien)
     for _, h in ipairs(headers) do
       if not h:IsShown() then
@@ -12441,6 +12463,8 @@ step("1.50.1 : cases creees d'avance hors combat (joueur arrive en combat : acti
   active = false
   for _, h in ipairs(headers) do h:SetScript("OnAttributeChanged", nil) end
   for _, f in ipairs(fake) do f[1]:GetAttribute("child" .. f[2]):Hide() f[1]:SetAttribute("child" .. f[2], nil) end
+  for i, b in ipairs(aside) do raid1:SetAttribute("child" .. i, b) end
+  while #Z.buttons > cells do table.remove(Z.buttons) end
   Z.db.layout, Z.db.showTanks = old.layout, old.tanks
   Z:Refresh()
   assert(ok, err)
@@ -19874,6 +19898,174 @@ step("Apparence : un reglage change ne redessine pas toutes les vignettes dans l
   Z.FlushOptionDrawings()
   if Z:OptionsWindow():IsShown() then Z:ToggleOptions() end
   assert(ok, err)
+end)
+
+step("allegement : la recherche lit la description des chapitres (memes noms, aides, reglages que les pages), sans en construire aucune", function()
+  for i, chapter in ipairs(Z:OptionsTabs()) do
+    local words, built = Z:OptionWords(i)
+    local seen = {}
+    for _, entry in ipairs(words) do seen[entry.label] = entry end
+    for _, entry in ipairs(built) do
+      local word = seen[entry.label]
+      assert(word, chapter.name .. " : la recherche ne trouverait pas « " .. entry.label .. " » (LINE.FIND)")
+      assert(word.more == entry.more and word.text == entry.text, chapter.name .. " : autre aide pour « " .. entry.label .. " »")
+      assert(word.key == entry.key and word.list == entry.list, chapter.name .. " : autre reglage pour « " .. entry.label .. " »")
+      seen[entry.label] = nil
+    end
+    for label, word in pairs(seen) do
+      assert(word.Hidden and word.Hidden(), chapter.name .. " : « " .. label .. " » n'est pas dans la page")
+    end
+  end
+end)
+
+step("allegement : fenetre neuve, plafond d'elements (recherche, resultat clique, Apparence par image), cases legeres, vignettes hors de l'ecran pas creees", function()
+  -- une fenetre d'options neuve, dans un addon recharge a part (les pages de celle des essais sont deja construites)
+  local after, toggle = C_Timer.After, Z.ToggleOptions
+  local kept = {}
+  for k, v in pairs(Z) do kept[k] = v end
+  local pending = {}
+  local ok, err = pcall(function()
+    loadstring(OPTIONS_LUA, "@Options.lua")("Lyorune", Z)
+    local function Count() return #MOCK_FRAMES end
+    C_Timer.After = function(_, f) pending[#pending + 1] = f end
+    Z:ToggleOptions("Accueil")
+    local w = Z:OptionsWindow()
+    local tabs = Z:OptionsTabs()
+    local at = Count()
+    w.search:SetFocus()
+    w.search:SetText("echelle") w.search:Run("OnTextChanged", true)
+    assert(w.results.rows[1]:IsShown() and w.results.rows[1].entry.key == "scale", "echelle pas trouvee")
+    assert(Count() - at < 60, "la recherche construit des pages : " .. Count() - at)
+    for i = 2, #tabs do assert(not tabs[i].page, "page construite par la recherche : " .. tabs[i].name) end
+    -- le resultat clique construit sa page seulement, bandes dessinees
+    w.results.rows[1]:Run("OnClick", "LeftButton")
+    assert(Z:OptionChapter() == "Apparence" and w.found.key == "scale" and w.found.widget, "resultat clique")
+    local page
+    for i, tab in ipairs(tabs) do
+      if tab.name == "Apparence" then page = tab.page else assert(i == 1 or not tab.page, "page en trop : " .. tab.name) end
+    end
+    for _, band in ipairs(page.bands) do assert(not band.waiting, "bande encore a dessiner au-dessus du resultat") end
+    page.scroll:ScrollTo(0)
+    -- les images suivantes : jamais plus de 250 elements d'un coup
+    local frames, worst = 0, 0
+    while #pending > 0 and frames < 300 do
+      local list = pending pending = {} local before = Count()
+      for _, f in ipairs(list) do f() end
+      frames, worst = frames + 1, math.max(worst, Count() - before)
+    end
+    assert(worst <= 250, "elements crees dans une image : " .. worst)
+    local mana = page.content.settings.manaBars.part.widget
+    assert(not mana.tiles[1].art.cells, "vignette hors de l'ecran deja dessinee")
+    page.scroll:ScrollTo(mana.part.y)
+    while #pending > 0 do local list = pending pending = {} for _, f in ipairs(list) do f() end end
+    local cell = mana.tiles[1].art.cells and mana.tiles[1].art.cells[1]
+    assert(cell, "vignette arrivee a l'ecran : pas dessinee")
+    -- case legere : moins de 30 elements, et le meme dessin que la case complete
+    at = Count()
+    local light = Z.FakeCell(UIParent)
+    local pose = Z.FakePose({ class = "WARRIOR", health = 60, role = "HEALER", mana = 40 })
+    Z.DrawFakeCell(light, 3, false, nil, nil, nil, pose)
+    assert(Count() - at < 30, "case legere : " .. Count() - at)
+    -- le meme dessin qu'une case complete : ce qui manque a la case legere n'est jamais montre par la complete
+    local parts = { "name", "text", "role", "class", "power", "incoming", "incomingOthers", "hot", "pending", "absorb", "healAbsorb",
+      "castFill", "leader", "marker", "center", "lowMana", "threat", "threatBar", "dispel", "selected", "assign" }
+    local bars = { incoming = true, incomingOthers = true, hot = true, pending = true, absorb = true, healAbsorb = true, castFill = true }
+    local function Same(index, pose, label)
+      local a, b = Z.FakeCell(UIParent), Z.FakeCell(UIParent)
+      Z.CellNeeds(b, true, true)
+      Z.DrawFakeCell(a, index, false, nil, nil, nil, pose) Z.DrawFakeCell(b, index, false, nil, nil, nil, pose)
+      for _, part in ipairs(parts) do
+        local lit = b[part]:IsShown() and (not bars[part] or b[part]:GetValue() ~= 0) and (part ~= "castFill" and part ~= "selected" or b[part]:GetAlpha() ~= 0)
+        local got = a[part]:IsShown() and (not bars[part] or a[part]:GetValue() ~= 0) and (part ~= "castFill" and part ~= "selected" or a[part]:GetAlpha() ~= 0)
+        assert((lit or false) == (got or false), "case legere differente : " .. label .. ", " .. part)
+      end
+      assert(a.text:GetText() == b.text:GetText() and a.name:GetText() == b.name:GetText(), "textes differents : " .. label)
+    end
+    for index = 1, 40 do Same(index, nil, "faux joueur " .. index) end
+    for label, fields in pairs({ nu = {}, soin = { health = 50, mine = 20 }, autres = { health = 50, others = 20 }, bouclier = { shield = 30 },
+      mange = { healAbsorb = 20 }, reste = { health = 50, hotLeft = 20 }, voile = { health = 50, mine = 20, veil = 0.5 }, cible = { target = true },
+      menace = { threat = 3 }, dissipe = { dispelKind = "Magic" }, loin = { range = 2 }, vue = { los = true }, sec = { role = "HEALER", mana = 5 } }) do
+      fields.class, fields.health = "PRIEST", fields.health or 80
+      Same(2, Z.FakePose(fields), label) Same(7, Z.FakePose(fields), label)
+    end
+    -- fenetre fermee avant la fin des dessins : ils reprennent a la reouverture
+    local function Drain() while #pending > 0 do local list = pending pending = {} for _, f in ipairs(list) do f() end end end
+    page.scroll:ScrollTo(mana.part.y) Drain()
+    local visible, shown = page.scroll.IsVisible, false
+    page.scroll.IsVisible = function() return shown end
+    Z.db.width = Z.db.width + 2 Z:Refresh() Z.RefreshOptionPages() Drain()
+    local waits = 0
+    for _, tile in ipairs(mana.tiles) do if tile.queued then waits = waits + 1 end end
+    assert(waits > 0, "essai sans vignette en attente")
+    shown = true page.scroll:Run("OnShow") Drain()
+    for _, tile in ipairs(mana.tiles) do assert(not tile.queued, "vignette vide apres reouverture") end
+    page.scroll.IsVisible = visible
+    Z.db.width = Z.db.width - 2 Z:Refresh()
+    Z:ToggleOptions()
+  end)
+  C_Timer.After = after
+  for _, f in ipairs(pending) do pcall(f) end
+  for k, v in pairs(kept) do Z[k] = v end
+  assert(ok, err)
+end)
+
+step("allegement : case preparee sans joueur, completee a son premier joueur, meme en combat", function()
+  local count = #Z.buttons
+  local at = #MOCK_FRAMES
+  local b = CreateFrame("Button", "LyoruneLightCell", Z.header)
+  b:Hide()
+  Z.header:InitButton("LyoruneLightCell")
+  assert(Z.buttons[count + 1] == b and not b.segments and not b.signs, "case sans joueur deja complete")
+  assert(#MOCK_FRAMES - at < 40, "case sans joueur : " .. #MOCK_FRAMES - at)
+  Z:Refresh() assert(not b.segments, "un reglage ne complete pas une case sans joueur")
+  b:Run("OnEnter") b:Run("OnLeave")
+  -- joueur prete le temps de preparer un cadre cache : la case reste legere
+  Z.preparing = true b:SetAttribute("unit", "party1") b:Show() b:Hide() b:SetAttribute("unit", nil) Z.preparing = nil
+  assert(not b.segments, "case completee pendant la preparation")
+  COMBAT = true
+  local place = Z.StyleAuraBoxes
+  Z.StyleAuraBoxes = function() error("auras replacees en combat") end
+  local ok, err = pcall(function() b:SetAttribute("unit", "player") b:Show() end)
+  Z.StyleAuraBoxes, COMBAT = place, false
+  assert(ok, err)
+  assert(b.segments and b.signs, "case pas completee a son joueur")
+  local first = Z.buttons[1]
+  assert(first.unit == "player" and b.text:GetText() == first.text:GetText() and b.name:GetText() == first.name:GetText(), "textes")
+  for _, part in ipairs({ "incoming", "absorb", "healAbsorb", "hot", "role", "leader", "marker", "power", "threat" }) do
+    assert(b[part]:IsShown() == first[part]:IsShown(), "case completee differente : " .. part)
+  end
+  assert(b.powerText:GetParent() ~= b.power, "pourcentage de mana au-dessus de la part perdue")
+  b:Hide() b:SetAttribute("unit", nil)
+  Z.buttons[count + 1] = nil
+end)
+
+step("allegement : cadres en combat seulement, cases completees d'avance hors combat", function()
+  local h, saved, ahead = Z.headers[1], Z.db.visibility, Z.headers[1].cellsAhead
+  local count, child = #Z.buttons, h:GetAttribute("child1")
+  local b = CreateFrame("Button", "LyoruneAheadCell", h)
+  b:Hide() h:InitButton("LyoruneAheadCell") h:SetAttribute("child1", b) h.cellsAhead = 5
+  local ok, err = pcall(function()
+    Z.db.visibility = "ALWAYS" Z.ReadyCells() assert(not b.segments, "cadres toujours montres : rien d'avance")
+    Z.db.visibility = "COMBAT"
+    COMBAT = true Z.ReadyCells() COMBAT = false assert(not b.segments and not Z.readying, "complete en combat")
+    Z.ReadyCells() assert(b.segments and not Z.readying, "case pas completee d'avance")
+  end)
+  COMBAT = false
+  Z.db.visibility, h.cellsAhead = saved, ahead
+  h:SetAttribute("child1", child) Z.buttons[count + 1] = nil
+  assert(ok, err)
+end)
+
+step("allegement : les textes des autres langues quittent la memoire", function()
+  local all, saved = Z.translations, Z.db.language
+  Z.translations = { enUS = all.enUS }
+  Z.db.language = "frFR" Z:SetLanguage() Z.testFree()
+  assert(Z.translations.enUS == nil and Z.L["Mort"] == "Mort", "francais : traduction gardee")
+  Z.translations = { enUS = all.enUS }
+  Z.db.language = "enUS" Z:SetLanguage() Z.testFree()
+  assert(Z.translations.enUS == all.enUS and Z.L["Mort"] == "Dead", "anglais : traduction perdue")
+  Z.translations, Z.db.language = all, saved
+  Z:SetLanguage()
 end)
 
 step("aucune variable globale imprevue", function()

@@ -340,7 +340,10 @@ local function DescribeHeals(Add, moment)
 		duration:SetTimeFromStart(GetTime(), 10)
 		return "oui", duration.GetRemainingDuration and duration:GetRemainingDuration()
 	end)
-	local bar = Z.buttons and Z.buttons[1] and Z.buttons[1].incoming
+	local bar -- (une case sans joueur n'a pas encore ses barres de soins : Z.CompleteCell)
+	for _, cell in ipairs(Z.buttons or {}) do
+		if cell.segments then bar = cell.incoming break end
+	end
 	Add("SetTimerDuration sur une barre : " .. (bar and (bar.SetTimerDuration and "oui" or "absente") or "aucune case"))
 	Check(Add, "vie max réduite (GetUnitTotalModifiedMaxHealthPercent, joueur)", function()
 		if not GetUnitTotalModifiedMaxHealthPercent then return "absente" end

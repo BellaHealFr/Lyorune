@@ -104,6 +104,32 @@ local function Register(page, label, widget, more, item)
 	return entry
 end
 
+-- Aides des éléments dessinés à part, lues par la page et par la recherche (LINE.FIND) : une ou plusieurs phrases
+LINE.HELP = {
+	GROUPS = { "Les groupes dont vous vous occupez. Ils ne comptent qu'en raid ; en groupe de cinq, seuls les joueurs choisis. Utile même si vous êtes seul à avoir Lyorune." },
+	WATCH = { "Les buffs de votre classe à surveiller : une liste pour les donjons, raids et le monde (JcE), une autre pour les champs de bataille (JcJ).",
+		"La version simple et la version de groupe se cochent séparément.",
+		"En champ de bataille, le jeu cache les buffs : Lyorune retient ceux que vous lancez (/lyorune buffs).",
+		"Un buff à poser sur une seule personne se règle juste en dessous : le tank, vous, ou un joueur choisi (son nom, ou votre cible)." },
+	BUFF_GROUPS = { "En raid, les buffs manquants ne sont proposés que pour ces groupes, sauf ceux dont la version de groupe touche tout le raid (Prière de robustesse, Don du fauve...). Tous au départ. Vos propres buffs restent toujours proposés." },
+	BLESSING = { "Paladin : la bénédiction à poser à chaque type de joueur (tanks, soigneurs, puis chaque classe).",
+		"Une bénédiction déjà posée par un autre paladin n'est jamais reprise : la suivante est proposée." },
+	ALERT = { "Le texte de l'annonce, 120 lettres au plus. {mana} devient votre pourcentage de mana, {nom} le joueur relevé. Tester l'envoie tout de suite." },
+	RULER = { "Sur WoW Forever, le jeu cache votre mana. Lyorune prend un de vos sorts qui coûte à peu près le seuil : quand il manque de mana, votre mana est sous le seuil. Le sort change avec le seuil et votre classe." },
+	LATEST = { "Les nouveautés de la dernière version ; « Me montrer » mène au réglage." },
+	PRESETS = { "Un rendu en un clic : opacité des cadres et opacité hors de portée, à ajuster ensuite avec les réglages ci-dessus." },
+	DISCORD = { "Le lien à copier (Ctrl+C) : un addon ne peut pas ouvrir de page." },
+	NOTEBOOK = { "Demande un second clic pour confirmer." },
+	AUTHOR = { "Le mot de BellaDroode, qui a créé Lyorune." },
+	BEARER = { "Qui reçoit ce buff : le tank du groupe, vous, ou un joueur nommé (tapez son nom, ou Ma cible). Le joueur nommé absent, mort ou déconnecté : le tank le reçoit ; sans tank, vous." },
+	PERF = { "Fait tourner Lyorune sur un faux groupe de 5, 25 et 40 joueurs, et compare sa mémoire et son temps aux autres addons de soin chargés. Hors combat. Aussi : /lyorune mesure." },
+}
+function LINE.Help(name)
+	local parts = {}
+	for i, text in ipairs(LINE.HELP[name]) do parts[i] = L[text] end
+	return table.concat(parts, " ")
+end
+
 local function Heading(parent, text)
 	local f = CreateFrame("Frame", nil, parent)
 	f:SetSize(ROW, 24)
@@ -256,16 +282,22 @@ local function BuildButton(page, item)
 	return button
 end
 
+-- Textes d'une ligne de réglage : son aide (brute, puis traduite) et sa phrase « desc », qui passe avant l'aide, sauf
+-- si l'aide la dit déjà (vu en jeu : Thème des fenêtres en double)
+function LINE.Texts(item)
+	local tip = item[(item[1] == "seg" or item[1] == "cycle") and 5 or 4]
+	local help = type(tip) == "string" and L[tip] or ""
+	local desc = item.desc and L[item.desc] or ""
+	if desc ~= "" and help:find(desc, 1, true) then desc = "" end
+	return tip, help, desc
+end
+
 -- master : l'interrupteur principal d'une partie, posé ensuite dans son titre (case à droite) ; ailleurs, une case
 -- à cocher est devant son nom.
 local function BuildItem(page, item, width, master)
 	local kind, widget = item[1], nil
 	width = width or ROW
-	local tip = item[(kind == "seg" or kind == "cycle") and 5 or 4]
-	-- La phrase « desc » passe avant l'aide, sauf si l'aide la dit déjà (vu en jeu : Thème des fenêtres en double)
-	local help = type(tip) == "string" and L[tip] or ""
-	local desc = item.desc and L[item.desc] or ""
-	if desc ~= "" and help:find(desc, 1, true) then desc = "" end
+	local tip, help, desc = LINE.Texts(item)
 	local more = desc .. " " .. help
 	-- Nom court dans la page (maquette) ; la recherche et « À quoi ça sert » gardent le nom long (item[3])
 	local shown = SETTING_KINDS[kind] and L[item.short or item[3]]
@@ -430,6 +462,7 @@ end
 -- Dans la page (maquette .apsh, 10i) : deux colonnes sur toute la largeur, le dessin sur un fond sombre de 62 pixels,
 -- le nom à gauche et la taille d'origine à droite dessous
 LINE.SHAPE = { GAP = 8, PAD = 6, BOX_H = 62, TEXT_H = 14 }
+LINE.SHAPE.WEIGHT = 3 -- (une case complète et ses icônes : une vignette de forme par image)
 local thumbs = {}
 
 -- La vraie case de la forme, à sa taille d'origine (Z.WithShape, Themes.lua) : même dessin que la case témoin
@@ -533,7 +566,7 @@ local function ShapePicker(page, width)
 			UI.PickColors(thumb)
 			if not thumb.queued then
 				thumb.queued = true
-				ILL.Later(1, function() thumb.queued = nil DrawThumb(thumb) end)
+				ILL.Later(LINE.SHAPE.WEIGHT, function() thumb.queued = nil DrawThumb(thumb) end)
 			end
 		end
 		undo:SetAlpha(Z.shapeUndo and 1 or 0.4)
@@ -588,6 +621,7 @@ end
 -- (ILL.Corners) : « Aucun », puis mes sorts suivis. La liste est refaite à chaque mise à jour (CornerChoices).
 local CORNER_HELP = { "Un de vos sorts par coin : un carré de couleur qui se vide avec le temps. Le sort quitte alors la rangée d'icônes. Chaque classe garde ses propres coins ; la liste propose les sorts de votre classe et ceux de « Mes sorts à suivre », plus bas.",
 	"En combat, le jeu cache le nom des auras : Lyorune reconnaît vos soins à leur numéro, ou au sort que vous venez de lancer. Un soin qu'il ne peut pas reconnaître reste dans la rangée d'icônes, jamais dans un mauvais coin." }
+function LINE.CornerHelp() return L[CORNER_HELP[1]] .. "\n\n" .. L[CORNER_HELP[2]] end
 local function CornerMenu(page, parent, point, label)
 	local choices = Z.CornerChoices(point)
 	local menu = UI.Dropdown(parent, L[label], choices,
@@ -617,7 +651,7 @@ local function CornerMenu(page, parent, point, label)
 	menu.button:ClearAllPoints()
 	menu.button:SetPoint("BOTTOMLEFT")
 	menu.button:SetPoint("BOTTOMRIGHT")
-	local help = L[CORNER_HELP[1]] .. "\n\n" .. L[CORNER_HELP[2]]
+	local help = LINE.CornerHelp()
 	Register(page, L[label], menu, help)
 	Explain(menu, L[label])
 	menu.help = help
@@ -745,6 +779,7 @@ local function ListBox(key, title, hint, clean, fields, status)
 		Register(page, L[title], box, L[hint]).list = key
 		return box
 	end }
+	item.find = { { title, hint, list = key } }
 	for field, value in pairs(fields or {}) do item[field] = value end -- fine, dep
 	return item
 end
@@ -947,7 +982,7 @@ local function ShownList(title, hint)
 		box:Update()
 		Register(page, L[title], box, L[hint]).list = "shownDebuffs"
 		return box
-	end, dep = { "showDebuffs", true } }
+	end, dep = { "showDebuffs", true }, find = { { title, hint, list = "shownDebuffs" } } }
 end
 
 -- Épingler ma cible : sous la liste des joueurs épinglés
@@ -990,7 +1025,7 @@ local function AssignGroups(page, width)
 	end
 	box:SetScript("OnShow", box.Update)
 	box:Update()
-	Register(page, L["Mes groupes de raid"], box, L["Les groupes dont vous vous occupez. Ils ne comptent qu'en raid ; en groupe de cinq, seuls les joueurs choisis. Utile même si vous êtes seul à avoir Lyorune."])
+	Register(page, L["Mes groupes de raid"], box, LINE.Help("GROUPS"))
 	return box
 end
 
@@ -1066,7 +1101,6 @@ local function BuffWatchList(page, width)
 	end
 	-- Buff à une personne : une 2e ligne « Sur : Tank / Moi / Un joueur », le nom et « Ma cible » (Z.SetBuffBearer)
 	local MODES = { { "TANK", "Tank" }, { "ME", "Moi" }, { "NAME", "Un joueur" } }
-	local BEARER_HELP = "Qui reçoit ce buff : le tank du groupe, vous, ou un joueur nommé (tapez son nom, ou Ma cible). Le joueur nommé absent, mort ou déconnecté : le tank le reçoit ; sans tank, vous."
 	local function Bearer(row)
 		-- (sa 2e ligne, à part : son nom « Qui reçoit Épines » et son aide dans « À quoi ça sert », maquette 10j1)
 		local line = CreateFrame("Frame", nil, row)
@@ -1108,7 +1142,7 @@ local function BuffWatchList(page, width)
 		row.pick.tip = L["Le joueur que vous ciblez reçoit ce buff."]
 		-- (nom lu au survol : la ligne peut servir ensuite à un autre buff unique)
 		local function Enter(self)
-			if witness then witness.Explain(self, L["Qui reçoit %s"]:format(Z.SpellName(row.entry.id) or ""), L[BEARER_HELP]) end
+			if witness then witness.Explain(self, L["Qui reçoit %s"]:format(Z.SpellName(row.entry.id) or ""), LINE.Help("BEARER")) end
 		end
 		line:EnableMouse(true)
 		for _, frame in ipairs({ line, row.edit, row.pick, unpack(row.modes) }) do
@@ -1117,7 +1151,7 @@ local function BuffWatchList(page, width)
 		end
 		if not box.bearerFound then -- (une seule entrée de recherche, sur la première ligne de porteur)
 			box.bearerFound = true
-			Register(page, L["Qui reçoit mon buff unique"], line, L[BEARER_HELP]) -- (un nom traduit pour la recherche)
+			Register(page, L["Qui reçoit mon buff unique"], line, LINE.Help("BEARER")) -- (un nom traduit pour la recherche)
 		end
 		row.bearerLine = line
 	end
@@ -1188,10 +1222,7 @@ local function BuffWatchList(page, width)
 	box:SetScript("OnShow", box.Update)
 	box:Update()
 	Z.buffWatchBox = box
-	Register(page, L["Mes buffs surveillés"], box, L["Les buffs de votre classe à surveiller : une liste pour les donjons, raids et le monde (JcE), une autre pour les champs de bataille (JcJ)."]
-		.. " " .. L["La version simple et la version de groupe se cochent séparément."]
-		.. " " .. L["En champ de bataille, le jeu cache les buffs : Lyorune retient ceux que vous lancez (/lyorune buffs)."]
-		.. " " .. L["Un buff à poser sur une seule personne se règle juste en dessous : le tank, vous, ou un joueur choisi (son nom, ou votre cible)."])
+	Register(page, L["Mes buffs surveillés"], box, LINE.Help("WATCH"))
 	return box
 end
 
@@ -1233,7 +1264,7 @@ local function BuffGroups(page, width)
 	box:SetScript("OnShow", box.Update)
 	box:Update()
 	Z.buffGroupsBox = box -- (pour les tests)
-	Register(page, L["Groupes que je buffe"], box, L["En raid, les buffs manquants ne sont proposés que pour ces groupes, sauf ceux dont la version de groupe touche tout le raid (Prière de robustesse, Don du fauve...). Tous au départ. Vos propres buffs restent toujours proposés."])
+	Register(page, L["Groupes que je buffe"], box, LINE.Help("BUFF_GROUPS"))
 	return box
 end
 
@@ -1330,8 +1361,7 @@ local function BlessingGrid(page, width)
 	box:SetScript("OnShow", box.Update)
 	box:Update()
 	Z.blessingGridBox = box -- (pour les tests)
-	Register(page, L["Bénédiction par joueur"], box, L["Paladin : la bénédiction à poser à chaque type de joueur (tanks, soigneurs, puis chaque classe)."]
-		.. " " .. L["Une bénédiction déjà posée par un autre paladin n'est jamais reprise : la suivante est proposée."])
+	Register(page, L["Bénédiction par joueur"], box, LINE.Help("BLESSING"))
 	return box
 end
 
@@ -2121,9 +2151,9 @@ local function AlertText(textKey, test, dep, flash, name, idle)
 		end
 		line:SetScript("OnShow", line.Update)
 		line:Update()
-		Register(page, L[name], line, L["Le texte de l'annonce, 120 lettres au plus. {mana} devient votre pourcentage de mana, {nom} le joueur relevé. Tester l'envoie tout de suite."])
+		Register(page, L[name], line, LINE.Help("ALERT"))
 		return line
-	end, dep = dep, idle = idle }
+	end, dep = dep, idle = idle, find = { { name, function() return LINE.Help("ALERT") end } } }
 end
 
 -- WoW Forever cache ma mana aux addons : le sort qui sert de règle (Alerts.lua)
@@ -2141,7 +2171,7 @@ local function RulerNote(page, width)
 	end
 	box:SetScript("OnShow", box.Update)
 	box:Update()
-	Register(page, L["Mana cachée par le jeu"], box, L["Sur WoW Forever, le jeu cache votre mana. Lyorune prend un de vos sorts qui coûte à peu près le seuil : quand il manque de mana, votre mana est sous le seuil. Le sort change avec le seuil et votre classe."])
+	Register(page, L["Mana cachée par le jeu"], box, LINE.Help("RULER"))
 	return box
 end
 
@@ -2528,7 +2558,7 @@ local function ProfileBox(page, width)
 	end
 	box:SetScript("OnShow", box.Update)
 	box:Update()
-	Register(page, L["Mes profils"], box, P.HELP)
+	Register(page, L["Mes profils"], box, L[P.HELP])
 	return box
 end
 
@@ -2634,7 +2664,7 @@ local function PresetButtons(page, width)
 	end
 	box:SetScript("OnShow", box.Update)
 	box:Update()
-	Register(page, L["Profils prêts à l'emploi"], box, ILL.READY.HELP)
+	Register(page, L["Profils prêts à l'emploi"], box, L[ILL.READY.HELP])
 	return box
 end
 
@@ -4135,7 +4165,7 @@ function HOME.LatestVersion(page, width)
 		end
 	end
 	Fit(box, math.max(16, y - 6))
-	Register(page, L["Dernière version"], box, L["Les nouveautés de la dernière version ; « Me montrer » mène au réglage."])
+	Register(page, L["Dernière version"], box, LINE.Help("LATEST"))
 	return box
 end
 
@@ -4150,12 +4180,17 @@ ILL.COMMON = { "lowHealth", "lowHealthAt", "healthyFade", "healthyFadeAt", "rang
 -- pèse 1, une bande 3), pendant le fondu d'entrée de la page. Apparence (70 fausses cases) faisait attendre le clic.
 ILL.PER_FRAME = 3
 ILL.later = {}
+ILL.away = {} -- dessins hors de l'écran : ils attendent que la page défile jusqu'à eux (ILL.Arrive)
 function ILL.Step()
 	local queue, used = ILL.later, 0
 	while queue[1] and (used == 0 or used + queue[1][1] <= ILL.PER_FRAME) do
 		local job = table.remove(queue, 1)
-		used = used + job[1]
-		Z:Try("dessin des options", job[2])
+		if job[3] and job[3]() then
+			ILL.away[#ILL.away + 1] = job
+		else
+			used = used + job[1]
+			Z:Try("dessin des options", job[2])
+		end
 	end
 	if queue[1] then C_Timer.After(0, ILL.Step) else ILL.running = nil end
 end
@@ -4163,14 +4198,37 @@ end
 function Z.FlushOptionDrawings()
 	local queue = ILL.later
 	ILL.running = nil
+	for _, job in ipairs(ILL.away) do queue[#queue + 1] = job end
+	ILL.away = {}
 	while queue[1] do Z:Try("dessin des options", table.remove(queue, 1)[2]) end
 end
-function ILL.Later(weight, fn)
+-- away (facultatif) : vraie tant que le dessin est hors de l'écran
+function ILL.Later(weight, fn, away)
 	local queue = ILL.later
-	queue[#queue + 1] = { weight, fn }
+	queue[#queue + 1] = { weight, fn, away }
 	if ILL.running then return end -- (déjà en route : une seule chaîne, même si un dessin en ajoute un autre)
 	ILL.running = true
 	C_Timer.After(0, ILL.Step)
+end
+-- Page ouverte, rangée ou qui défile : les dessins arrivés à l'écran prennent leur tour
+function ILL.Arrive()
+	local away = ILL.away
+	if not away[1] then return end
+	ILL.away = {}
+	for _, job in ipairs(away) do
+		if job[3]() then ILL.away[#ILL.away + 1] = job else ILL.Later(job[1], job[2], job[3]) end
+	end
+end
+-- Une ligne de page (widget.part) est-elle hors de l'écran ? AHEAD pixels de marge : dessinée un peu avant de paraître
+ILL.AHEAD = 120
+function ILL.IsAway(widget)
+	local part, content = widget.part, widget:GetParent()
+	local scroll = content and content.page and content.page.scroll
+	if not (part and scroll) then return false end
+	if not (scroll:IsVisible() and widget:IsShown()) or not part.y then return true end
+	local view = scroll:GetHeight() or 0
+	if view <= 0 then return false end
+	return part.y > scroll.offset + view + ILL.AHEAD or part.y + widget:GetHeight() < scroll.offset - ILL.AHEAD
 end
 
 -- signed : la bande ne montre que ses réglages (keys) ; à l'ouverture de la page, elle n'est redessinée que si l'un
@@ -4190,10 +4248,12 @@ function ILL.Make(draw, keys, signed, nocells)
 		band.Name = Z.SettingName
 		if signed then
 			band.waiting = true -- (band.Changed attend ce premier dessin)
-			ILL.Later(3, function()
+			function band.First()
+				if not band.waiting then return end
 				band.waiting = nil
 				band:Update()
-			end)
+			end
+			ILL.Later(3, band.First)
 		else
 			band:Update()
 		end
@@ -5958,15 +6018,15 @@ end, ILL.LookKeys(), true)
 
 -- Vignettes à vraies cases (maquette .apk .apart) : un fond sombre au trait fin, les cases du choix au centre.
 -- specsOf(valeur) renvoie les cases ; world : sur le paysage.
--- Le premier dessin d'une vignette (ses cases à créer) attend son tour, ILL.TILES_PER_FRAME par image, pendant le
--- fondu d'entrée de la page : la cinquantaine de cases des vignettes d'Apparence, créées d'un coup, figeait le jeu.
+-- Le dessin d'une vignette attend son tour (ILL.Later), et que sa ligne soit à l'écran : la cinquantaine de cases des
+-- vignettes d'Apparence, créées d'un coup, figeait le jeu ; celles qu'on ne regarde pas ne sont jamais créées.
 function ILL.QueueTile(tile, paint)
 	if tile.queued then return end
 	tile.queued = true
 	ILL.Later(1, function()
 		tile.queued = nil
 		paint(tile, tile.value)
-	end)
+	end, function() return ILL.IsAway(tile:GetParent()) end)
 end
 function ILL.CellPick(specsOf, height, world)
 	height = height or ILL.APP.PICK_H
@@ -6058,7 +6118,7 @@ function ILL.Presets(page, width)
 	end, nil, true)
 	local picks = UI.Picks(page, L["Rendu en un clic"], choices, Get, Set, art, LINE.INDENT, width)
 	picks.look = true -- (allumée selon les deux curseurs : redessinée à chaque réglage changé)
-	Register(page, L["Rendu en un clic"], picks, L["Un rendu en un clic : opacité des cadres et opacité hors de portée, à ajuster ensuite avec les réglages ci-dessus."])
+	Register(page, L["Rendu en un clic"], picks, LINE.Help("PRESETS"))
 	for i, tile in ipairs(picks.tiles) do
 		local p = ILL.PRESETS[i]
 		tile.tip = L["Opacité des cadres %d %%, hors de portée %d %%."]:format(p[3], p[4])
@@ -6070,7 +6130,7 @@ end
 -- Une ligne avec un bouton à droite (maquette : « Placer les éléments de la case », « Ouvrir... ») ; search : le nom
 -- que trouve la recherche
 function LINE.ButtonRow(label, button, onClick, tip, search)
-	return function(page, width)
+	return { "custom", find = { { search or label, tip } }, function(page, width)
 		local row = CreateFrame("Frame", nil, page)
 		row:SetSize(width, 26)
 		row.label = UI.Text(row, 12)
@@ -6083,7 +6143,7 @@ function LINE.ButtonRow(label, button, onClick, tip, search)
 		row.button.tip = tip and L[tip]
 		Register(page, L[search or label], row, tip and L[tip])
 		return row
-	end
+	end }
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -7614,7 +7674,7 @@ end, { "perfMode" })
 -- Sous la frise (maquette .row6) : ce que fait la mesure, et son bouton à droite
 local function PerfMeasure(page, width)
 	local box = CreateFrame("Frame", nil, page)
-	local label, help = L["Mesurer les performances"], "Fait tourner Lyorune sur un faux groupe de 5, 25 et 40 joueurs, et compare sa mémoire et son temps aux autres addons de soin chargés. Hors combat. Aussi : /lyorune mesure."
+	local label, help = L["Mesurer les performances"], LINE.HELP.PERF[1]
 	local button = UI.FitButton(UI.Button(box, label, 180, 24, function() Z:ShowMeasure() end))
 	button:SetPoint("TOPRIGHT")
 	button.label:SetJustifyH("CENTER")
@@ -7796,8 +7856,8 @@ function ILL.FriendsNumbers(page, width)
 	box.link:SetScript("OnTextChanged", function(self)
 		if self:GetText() ~= ILL.DISCORD then self:SetText(ILL.DISCORD) self:HighlightText() end
 	end)
-	Explain(box.link, L["Discord de Lyorune"], "Le lien à copier (Ctrl+C) : un addon ne peut pas ouvrir de page.")
-	Register(page, L["Discord de Lyorune"], box.link, L["Le lien à copier (Ctrl+C) : un addon ne peut pas ouvrir de page."])
+	Explain(box.link, L["Discord de Lyorune"], LINE.HELP.DISCORD[1])
+	Register(page, L["Discord de Lyorune"], box.link, LINE.Help("DISCORD"))
 	box.Update = function(self)
 		local about, line = Z.about or {}, self.line
 		local function Part(n, word) return "|cff" .. UI.Hex("accent", line) .. Grouped(n) .. "|r " .. L[word] end
@@ -7878,6 +7938,11 @@ ILL.CHANNEL_RULES_LONG = {
 	"Entraide et bienveillance entre soigneurs de tous niveaux, et Lyorune bien sûr. Ni publicité, ni vente, ni insulte.",
 	"Lyorune n'y écrit jamais à votre place. Un gêneur ? Clic droit sur son nom : Ignorer ou Signaler, comme partout dans le jeu.",
 }
+function ILL.ChannelHelp()
+	local long = { L["Les règles du canal des soigneurs."] }
+	for _, rule in ipairs(ILL.CHANNEL_RULES_LONG) do long[#long + 1] = L[rule] end
+	return table.concat(long, "\n\n")
+end
 function ILL.ChannelRules(page, width)
 	local box = CreateFrame("Frame", nil, page)
 	box:SetSize(width, 20)
@@ -7888,10 +7953,8 @@ function ILL.ChannelRules(page, width)
 		box.rules[i] = ILL.SmallText(box, width - 18, 12)
 		box.rules[i]:SetText(L[rule])
 	end
-	local long = { L["Les règles du canal des soigneurs."] }
-	for _, rule in ipairs(ILL.CHANNEL_RULES_LONG) do long[#long + 1] = L[rule] end
 	Explain(box, L["Règles du canal"])
-	box.help = table.concat(long, "\n\n")
+	box.help = ILL.ChannelHelp()
 	Register(page, L["Règles du canal"], box, box.help)
 	box.Update = function(self)
 		local y = 0
@@ -7990,8 +8053,8 @@ function ILL.NotebookReset(page, width)
 	end)
 	UI.FitButton(box.reset)
 	box.reset:SetPoint("TOPRIGHT")
-	Explain(box.reset, L["Remettre mon carnet à zéro"], "Demande un second clic pour confirmer.")
-	Register(page, L["Remettre mon carnet à zéro"], box.reset, L["Demande un second clic pour confirmer."])
+	Explain(box.reset, L["Remettre mon carnet à zéro"], LINE.HELP.NOTEBOOK[1])
+	Register(page, L["Remettre mon carnet à zéro"], box.reset, LINE.Help("NOTEBOOK"))
 	return box
 end
 
@@ -8046,8 +8109,8 @@ function ILL.AuthorWord(page, width)
 	UI.OnSkin(Fonts)
 	box.seal = ILL.Seal(box, W.SEAL)
 	box.seal:SetPoint("RIGHT", box.sign, "LEFT", -8, 0)
-	Explain(box, L["Un mot de BellaDroode"], "Le mot de BellaDroode, qui a créé Lyorune.")
-	Register(page, L["Un mot de BellaDroode"], box, L["Le mot de BellaDroode, qui a créé Lyorune."])
+	Explain(box, L["Un mot de BellaDroode"], LINE.HELP.AUTHOR[1])
+	Register(page, L["Un mot de BellaDroode"], box, LINE.Help("AUTHOR"))
 	box.Update = function(self)
 		local y = 4
 		for _, p in ipairs(self.paragraphs) do
@@ -8464,7 +8527,53 @@ MINI.ShowPick = { height = MINI.H, draw = function(tile, value) MINI.Paint(tile,
 -- d'onglet encore acceptés (Z:ToggleOptions("Clics") du tutoriel), parties { titre, lignes }.
 -- Tout est en une colonne ; les outils (listes, clics, profils, légende) sont des lignes « custom ».
 ----------------------------------------------------------------------------------------------------
+-- Ce que la recherche trouve dans les éléments dessinés à part, sans construire leur page : pour chacun, ses entrées
+-- { nom, aide (texte, ou fonction qui la rend traduite), key = réglage, Hidden = fonction }, les mêmes que ses appels à
+-- Register (un test compare les deux). Les listes, textes d'annonce et lignes à bouton donnent les leurs (item.find).
+function HOME.ListBinds(page, width) return HOME.Binds(page, width, true) end
+do
+	local function Help(name) return function() return LINE.Help(name) end end
+	local function One(name, help) return { { name, help } } end
+	local corners, presets = {}, { { "Rendu en un clic", Help("PRESETS") } }
+	for i, point in ipairs(Z.CORNERS) do corners[i] = { ILL.CORNER_NAMES[point], LINE.CornerHelp } end
+	for _, p in ipairs(ILL.PRESETS) do presets[#presets + 1] = { p[2] } end
+	LINE.FIND = {
+		[ActiveProfile] = One("Profil actif", HOME.PROFILE_HELP),
+		[HOME.RaidFrame] = One("Taille du groupe montré", HOME.SIZE_HELP),
+		[HOME.Binds] = One("Vos raccourcis", HOME.BINDS_HELP),
+		[HOME.ListBinds] = One("Mes raccourcis", HOME.BINDS_HELP),
+		[ChangedList] = { { "Vos réglages changés", HOME.CHANGED_HELP, Hidden = function() return not HOME.AnyChanged() end } },
+		[HOME.LatestVersion] = One("Dernière version", Help("LATEST")),
+		[ClickList] = { { "Ajouter un clic ou une touche", CLICK_ROW.HELP }, { "Touches au survol" } },
+		[ILL.Corners] = corners,
+		[ShapePicker] = { { "Forme des cases", key = "shape" } },
+		[ILL.Presets] = presets,
+		[BuffWatchList] = { { "Mes buffs surveillés", Help("WATCH") },
+			{ "Qui reçoit mon buff unique", Help("BEARER"), Hidden = function() return #(Z.uniqueChecks or {}) == 0 end } },
+		[AssignGroups] = One("Mes groupes de raid", Help("GROUPS")),
+		[BuffGroups] = One("Groupes que je buffe", Help("BUFF_GROUPS")),
+		[BlessingGrid] = One("Bénédiction par joueur", Help("BLESSING")),
+		[RulerNote] = One("Mana cachée par le jeu", Help("RULER")),
+		[ProfileBox] = { { "Copier une partie d'un profil" }, { "Enregistrer sous" }, { "Mes profils", ILL.PROFILE.HELP } },
+		[ProfileGrid] = One("Profils automatiques"),
+		[PresetButtons] = One("Profils prêts à l'emploi", ILL.READY.HELP),
+		[ShareBox] = { { "Donner ma configuration" }, { "Recevoir une configuration" }, { "Annuler l'import" } },
+		[ResetBox] = { { "Reprendre les clics proposés pour ma classe" }, { "Tout réinitialiser" } },
+		[PerfMeasure] = One("Mesurer les performances", Help("PERF")),
+		[ILL.ReadBand] = One("Lire une case", ILL.READ_HELP),
+		[CommandList] = One("Commandes", COMMANDS_HELP),
+		[ILL.FriendsNumbers] = { { "Lyorune en chiffres", ILL.NUMBERS_HELP }, { "Discord de Lyorune", Help("DISCORD") } },
+		[ILL.ChannelBand] = One("Canal des soigneurs", ILL.CHANNEL_HELP),
+		[ILL.ChannelRules] = One("Règles du canal", ILL.ChannelHelp),
+		[ILL.TallyBand] = One("Votre carnet", ILL.TALLY_HELP),
+		[ILL.NotebookReset] = One("Remettre mon carnet à zéro", Help("NOTEBOOK")),
+		[ILL.AuthorWord] = One("Un mot de BellaDroode", Help("AUTHOR")),
+		[ILL.ThanksWall] = One("Merci", ILL.THANKS_HELP),
+	}
+end
+
 local function Chapters()
+	if chapters then return chapters end -- (déjà lus : une seule liste)
 	return {
 		{ name = "Accueil", family = "Commencer", rune = 19, intro = "Votre profil, vos réglages changés et de quoi bien commencer.", sections = {
 			-- ordre de la maquette : le profil (sans titre), le cadre de raid, vos raccourcis, les réglages changés
@@ -8497,7 +8606,7 @@ local function Chapters()
 				-- (maquette : la spécialisation, le dessin, « Ajouter », le bandeau du nouveau sort, les lignes ; les deux
 				-- notes d'avant passent dans « À quoi ça sert » de la liste, CLICK_HELP)
 				{ "custom", SpecLine },
-				{ "custom", function(page, width) return HOME.Binds(page, width, true) end },
+				{ "custom", HOME.ListBinds },
 				{ "custom", ClickList },
 				{ "button", "Mes macros...", function() Z:OpenMacros() end, "Votre bibliothèque de macros : écrire, vérifier, importer de /macro, puis glisser sur un clic ou dans une barre de sorts." },
 			} },
@@ -8678,8 +8787,8 @@ local function Chapters()
 			{ "Forme des cases", tab = "Forme et taille", {
 				{ "custom", ShapePicker },
 				{ "seg", "corners", "Angles des cases", pick = ILL.PICK_CORNERS, nil, "Droits ou arrondis, pour toutes les formes et tous les thèmes." },
-				{ "custom", LINE.ButtonRow("Placer les éléments de la case", "Ouvrir...", function() Z:OpenPlacement() end, PLACE_HINT,
-					"Placer les éléments de la case...") },
+				LINE.ButtonRow("Placer les éléments de la case", "Ouvrir...", function() Z:OpenPlacement() end, PLACE_HINT,
+					"Placer les éléments de la case..."),
 			} },
 			{ "Taille des cases", {
 				{ "custom", ILL.Size },
@@ -9209,7 +9318,9 @@ local function BuildChapter(index)
 	PlacePage(page)
 	page.tabY, page.tabTitle, page.titles = {}, {}, {}
 	if page.tabs[1] then UI.SetTab(page.tabs[1], true) end
-	scroll.OnScrolled = function() FollowTab(page) end -- l'onglet s'allume en suivant la lecture
+	-- (la fenêtre rouverte avant la fin des dessins : ils reprennent leur tour)
+	scroll:HookScript("OnShow", function() ILL.Arrive() end)
+	scroll.OnScrolled = function() FollowTab(page) ILL.Arrive() end -- l'onglet s'allume en suivant la lecture, les vignettes se dessinent
 
 	-- Page entière : chaque partie sous son titre, l'une sous l'autre (part.tab : l'onglet qui y mène)
 	-- section.bare : une partie sans titre (le profil en haut de l'Accueil) ; section.more() : la suite du titre
@@ -9342,6 +9453,7 @@ local function Select(index, quiet)
 	page.area:Show()
 	RefreshPage(page) -- chaque ligne suit les changements faits ailleurs (profil, partage, liste)
 	AfterChange()
+	ILL.Arrive()
 	if Z.QueueBuffPanel then Z:QueueBuffPanel() end -- chapitre Buffs et répartition : l'exemple des buffs manquants (Buffs.lua)
 	if changed and not quiet then
 		Enter(page.scroll)
@@ -9369,6 +9481,68 @@ local function SearchValue(entry)
 	local value = Z.db[entry.key]
 	local text = entry.item and ValueText(entry.item, value) or UI.Describe(entry.key, value)
 	if text and text ~= "" then return text end
+end
+
+-- Entrées de recherche d'un chapitre pas encore construit, lues dans sa description : les mêmes noms et aides que sa
+-- page inscrirait (Register). unbuilt : le résultat cliqué construit sa page, puis retrouve sa ligne (Go).
+function LINE.Words(index)
+	local chapter = chapters[index]
+	if chapter.words then return chapter.words end
+	local words = {}
+	local function Add(label, more, item)
+		local entry = { text = Plain(L[label]), more = Plain(more), chapter = index, label = L[label], item = item,
+			key = item and item[2], unbuilt = true }
+		words[#words + 1] = entry
+		return entry
+	end
+	local function Button(item) Add(item[2], item[4] and L[item[4]]) end
+	for _, section in ipairs(chapter.sections) do
+		for _, item in ipairs(LINE.Order(section)) do
+			if SETTING_KINDS[item[1]] then
+				local _, help, desc = LINE.Texts(item)
+				Add(item[3], desc .. " " .. help, item)
+			elseif item[1] == "button" then
+				Button(item)
+			elseif item[1] == "buttons" then
+				for _, sub in ipairs(item[2]) do Button(sub) end
+			else
+				for _, find in ipairs(item.find or LINE.FIND[item[2]] or {}) do
+					local help = find[2]
+					local entry = Add(find[1], type(help) == "function" and help() or help and L[help])
+					entry.key, entry.list, entry.Hidden = find.key, find.list, find.Hidden
+				end
+			end
+		end
+	end
+	chapter.words = words
+	return words
+end
+-- Toutes les entrées, dans l'ordre des chapitres : celles des pages construites, la description des autres
+function LINE.Entries()
+	-- (gardée d'une lettre tapée à l'autre ; une page construite ajoute ses entrées à searchIndex)
+	if LINE.entries and LINE.entriesOf == #searchIndex then return LINE.entries end
+	local all, built = {}, {}
+	for _, entry in ipairs(searchIndex) do
+		if entry.chapter then
+			built[entry.chapter] = built[entry.chapter] or {}
+			table.insert(built[entry.chapter], entry)
+		else
+			all[#all + 1] = entry -- (hors des pages : « Mode test »)
+		end
+	end
+	for i, chapter in ipairs(chapters) do
+		for _, entry in ipairs(chapter.page and built[i] or not chapter.page and LINE.Words(i) or {}) do all[#all + 1] = entry end
+	end
+	LINE.entries, LINE.entriesOf = all, #searchIndex
+	return all
+end
+-- L'entrée d'une page construite qui répond à une entrée de description (les noms sont uniques)
+function LINE.Built(entry)
+	if not entry.unbuilt then return entry end
+	BuildChapter(entry.chapter)
+	for _, other in ipairs(searchIndex) do
+		if other.chapter == entry.chapter and other.label == entry.label then return other end
+	end
 end
 
 -- Recherche (Ctrl F) : les chapitres dont le nom ou un ancien nom contient le texte tapé, puis les réglages dont
@@ -9410,21 +9584,6 @@ local function BuildSearch()
 	edit:HookScript("OnTextChanged", Hint)
 	edit:HookScript("OnEditFocusGained", Hint)
 	edit:HookScript("OnEditFocusLost", Hint)
-	-- Clic dans le champ : les chapitres pas encore ouverts se construisent un par image, avant la saisie, sans
-	-- à-coup ; deux lettres tapées avant la fin : le reste se construit d'un coup, comme avant
-	edit:HookScript("OnEditFocusGained", function()
-		if edit.building then return end
-		edit.building = true
-		local i = 0
-		local function Next()
-			repeat i = i + 1 until i > #chapters or not chapters[i].page
-			if i > #chapters then edit.building = nil return end
-			Z:Try("chapitre " .. i, function() BuildChapter(i) end) -- (une erreur ne bloque pas la suite)
-			C_Timer.After(0, Next)
-		end
-		Next()
-	end)
-
 	-- Les chapitres, par leur nom et leurs anciens noms (« Clics », « Indicateurs »...)
 	local chapterEntries = {}
 	for i, chapter in ipairs(chapters) do
@@ -9444,6 +9603,9 @@ local function BuildSearch()
 			flash:Hide()
 			return entry.Show()
 		end
+		local real = LINE.Built(entry)
+		if not real then return Select(entry.chapter) end -- (ligne absente de la page : son chapitre)
+		entry = real
 		-- réglage propre à un autre choix, caché (Ordre des rôles hors « Par rôle ») : on mène au réglage du choix
 		local own = entry.widget.part
 		if own and own.hidden and own.item.only then
@@ -9453,6 +9615,8 @@ local function BuildSearch()
 		end
 		local page, part, holder = Reveal(entry.widget)
 		page = page or Select(entry.chapter)
+		-- bandes encore à dessiner : tout de suite, leur hauteur déplacerait la ligne une fois la page défilée
+		for _, band in ipairs(page.bands or {}) do if band.First then band.First() end end
 		if part and part.y then
 			local inside = 0 -- dans une ligne dessinée à part : la place de l'élément dans la ligne
 			if holder ~= entry.widget then
@@ -9475,7 +9639,7 @@ local function BuildSearch()
 	edit:HookScript("OnTextChanged", function(self)
 		local text = Plain(self:GetText()):match("^%s*(.-)%s*$")
 		if #text < 2 then return results:Hide() end
-		for i = 1, #chapters do BuildChapter(i) end -- la recherche couvre tous les chapitres
+		local entries = LINE.Entries() -- la recherche couvre tous les chapitres, sans construire leur page
 		local count, dim = 0, UI.Hex("dim")
 		local function Add(entry)
 			count = count + 1
@@ -9500,7 +9664,7 @@ local function BuildSearch()
 			if count < 8 and entry.text:find(text, 1, true) then Add(entry) end
 		end
 		for pass = 1, 2 do -- d'abord par le nom, puis par l'explication
-			for _, entry in ipairs(searchIndex) do
+			for _, entry in ipairs(entries) do
 				local byName = entry.text:find(text, 1, true)
 				local hit = (pass == 1 and byName) or (pass == 2 and not byName and entry.more:find(text, 1, true))
 				if count < 8 and hit and not (entry.Hidden and entry.Hidden()) then Add(entry) end
@@ -10297,4 +10461,13 @@ function Z:OptionLabels()
 	local labels = {}
 	for _, entry in ipairs(searchIndex) do labels[#labels + 1] = entry.label end
 	return labels
+end
+
+-- Pour les tests : les entrées de recherche lues dans la description d'un chapitre, et celles de sa page construite
+function Z:OptionWords(index)
+	if not window then Build() end
+	BuildChapter(index)
+	local built = {}
+	for _, entry in ipairs(searchIndex) do if entry.chapter == index then built[#built + 1] = entry end end
+	return LINE.Words(index), built
 end
