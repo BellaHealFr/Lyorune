@@ -1856,12 +1856,17 @@ local function Build()
 	window.beside = true -- à côté des options, jamais dessous ni par-dessus
 	window:SetFrameStrata("FULLSCREEN_DIALOG")
 	tinsert(UISpecialFrames, "LyoruneNews")
+	-- En-tête des options (maquette 10m) : le logo, le titre à sa droite, la ligne descendue sous la barre de métal
+	-- et la guirlande de Noël (UI.Decorate)
+	-- Logo sur un cadre à lui, que l'en-tête pose au-dessus du métal (comme celui des options, Logo.lua)
+	window.logoHost = CreateFrame("Frame", nil, window)
+	window.logoHost:SetAllPoints()
+	window.logo = window.logoHost:CreateTexture(nil, "ARTWORK")
+	window.logo:SetTexture("Interface\\AddOns\\Lyorune\\Media\\Logo")
+	window.titleX, window.headDrop = 48, UI.HEAD_DROP
+	UI.Decorate(window)
 	window.sub = UI.Label(window, 11, nil, "dim")
 	window.sub:SetPoint("LEFT", window.title, "RIGHT", 10, 0)
-	-- Le sous-titre suit le titre, posé sur le cadre de métal du Classique (sinon le métal le couvrirait)
-	local function SubParent() window.sub:SetParent(window.metalShown and window.crown or window) end
-	SubParent()
-	UI.OnSkin(SubParent)
 
 	-- À gauche : « Depuis votre visite », puis les versions et leur date, sur le ton de la barre latérale
 	local side = UI.SidePanel(window, LIST_W, HEAD, FOOT)
@@ -1889,7 +1894,9 @@ local function Build()
 	-- Au changement de thème : place des ornements, du pied (relevé au-dessus du bord du bas d'un cadre épais,
 	-- MMORPG), couleurs du texte
 	local function Place()
-		local top, lift = UI.PageMargin("top"), UI.FootLift()
+		local top, lift, head = UI.PageMargin("top"), UI.FootLift(), HEAD + UI.HeadDrop(window)
+		side:SetPoint("TOPLEFT", 10, -head)
+		window.plate:SetPoint("TOPLEFT", LIST_W + 14, -head)
 		side:SetPoint("BOTTOMLEFT", 10, FOOT + lift)
 		window.plate:SetPoint("BOTTOMRIGHT", -10, FOOT + lift)
 		window.foot:SetPoint("BOTTOMLEFT", 18, 12 + lift)

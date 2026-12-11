@@ -242,6 +242,7 @@ UI.skins = {
 			scene = { atlas = "shop-bg-environment-snow", focus = 0.34 },
 			-- Morceaux d'atlas (fractions de l'image : gauche, haut, droite, bas ; mesurés sur l'image du jeu, 801 × 161
 			-- et 527 × 171) : la bande de guirlande seule, et les bonshommes coupés au ras de leur congère
+			snowdrift = "perks-theme-winterveil-tp-topbig", -- congère posée sur Nouveautés (UI.Snowdrift)
 			garland = { atlas = "perks-theme-winterveil-tl-top", crop = { 0.06617, 0.28571, 0.99750, 0.45963 }, ratio = 746 / 28, height = 16 },
 			figures = {
 				side = { atlas = "perks-theme-winterveil-tl-top", crop = { 0.49938, 0.45963, 0.72409, 0.85093 }, width = 126, height = 44 },
@@ -1002,11 +1003,7 @@ function UI.HeaderMagic(w, logo, right)
 		m.track:SetPoint("TOPLEFT", 22, -HEADER + 7 - drop)
 		m.track:SetPoint("TOPRIGHT", -22, -HEADER + 7 - drop)
 		m.field:ClearAllPoints()
-		if w.metalShown then
-			m.field:SetPoint("TOPLEFT", w, "TOPLEFT", 64, -21)
-		else
-			m.field:SetPoint("TOPLEFT", w.title, "TOPRIGHT", 12, 12)
-		end
+		m.field:SetPoint("TOPLEFT", w.title, "TOPRIGHT", 12, 12)
 		m.field:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", -12, 0)
 	end
 
@@ -1491,11 +1488,18 @@ end
 -- Bouton. Moderne : plat, bordure fine. Classique : bouton rouge du jeu, son reflet et son état enfoncé.
 -- MMORPG : plaque de bronze au biseau doré (image), qui s'enfonce au clic.
 -- Un onglet (b.isTab) prend l'image d'onglet du thème, plus claire quand il est actif (UI.SetTab).
--- Nom d'un onglet de partie (maquette, « .tabs a ») : sur l'image d'onglet d'un thème, l'or quand il est actif ; en
--- texte seul, gris fondu au repos (le « mute » de la maquette : le gris secondaire à 80 %), clair au survol et actif
+-- Nom d'un onglet de partie (maquette, « .tabs a ») : sur les onglets du jeu (Classique), comme le jeu, le choisi en
+-- blanc et les autres en or (polices GameFontHighlightSmall et GameFontNormalSmall des onglets du jeu) ; sur une autre image d'onglet, l'or quand il est actif ; en texte souligné sur la page de la
+-- famille MMORPG (MMORPG, Noël), le gris secondaire, et l'or (l'encre rouge sur le parchemin) quand il est actif ; en
+-- texte seul ailleurs, gris fondu au repos (le « mute » de la maquette : le gris secondaire à 80 %), clair au survol
+-- et actif
 local function TabInk(b)
-	if b.textured then
+	if b.gameTab then
+		UI.Paint(b.label, b.active and "text" or "gold")
+	elseif b.textured then
 		UI.Paint(b.label, b.active and "gold" or "dim")
+	elseif b.pageTab then
+		UI.Paint(b.label, b.active and (UI.inkOn and "accent" or "gold") or "dim")
 	elseif b.active or b.hover then
 		UI.Paint(b.label, "text")
 	else
@@ -1506,7 +1510,12 @@ end
 function UI.styles.button(b, kit)
 	local tex, key = Images(kit)
 	local gameTabs = tex.gameTabs and GameAtlas(GAME_TABS.gameTab[1]) and GameAtlas(GAME_TABS.gameTabOn[1])
-	if b.textTab and gameTabs then
+	-- Onglet de partie en MMORPG et Noël : texte souligné sur la page (maquette s27 : l'encre se lisait mal sur l'image
+	-- sombre de l'onglet) ; les thèmes de classe gardent les onglets des talents
+	local pageTab = b.textTab and kit == "MMO" and not UI.skin.class
+	if pageTab then
+		key = nil
+	elseif b.textTab and gameTabs then
 		-- Onglet de partie : celui du jeu, normal ou actif (il déborde du bouton : jamais sur un bouton à bascule)
 		key = b.active and "gameTabOn" or "gameTab"
 		GameTab(b, key)
@@ -1569,7 +1578,8 @@ function UI.styles.button(b, kit)
 	end
 	if b.textTab then -- onglet de partie (UI.Tab) : sans image d'onglet, un simple texte souligné quand il est actif
 		-- Nom à la hauteur que le jeu donne à ses onglets ; centré sur les autres
-		local y = (key == "gameTab" or key == "gameTabOn") and b.textY or 0
+		b.gameTab = key == "gameTab" or key == "gameTabOn"
+		local y = b.gameTab and b.textY or 0
 		if b.labelY ~= y then
 			b.labelY = y
 			b.label:ClearAllPoints()
@@ -1579,6 +1589,7 @@ function UI.styles.button(b, kit)
 		b.bg:Hide()
 		b.border:Hide()
 		b.textured = textured
+		b.pageTab = pageTab
 		b.under:SetShown(not textured and b.active)
 		TabInk(b)
 	end
@@ -1606,6 +1617,42 @@ function UI.Tab(parent, text, onClick)
 	b:HookScript("OnLeave", function(self) self.hover = false TabInk(self) end)
 	UI.SetTab(b, false)
 	return b
+end
+
+-- Écart entre deux onglets de partie : celui de la maquette (18 pixels) dans les thèmes habillés (Classique, MMORPG,
+-- classes, Noël ; s27 et s30), le petit écart des onglets en texte du Moderne et du contraste élevé
+function UI.TabGap()
+	local kit = UI.Kit()
+	return (kit == "MODERN" or kit == "FLAT") and 4 or 18
+end
+
+-- Trait sous une rangée d'onglets : l'or du jeu à 25 % sous les onglets du Classique, le trait du thème ailleurs
+function UI.TabLine(parent)
+	local t = UI.Tex(parent, "ARTWORK")
+	t:SetHeight(1)
+	return UI.Style(t, "tabLine")
+end
+
+function UI.styles.tabLine(t, kit)
+	local classic = kit == "CLASSIC"
+	UI.Paint(t, classic and "gold" or "line", classic and 0.25 or nil)
+end
+
+-- Congère de neige du thème (Noël : l'atlas du jeu perks-theme-winterveil-tp-topbig, 527 × 108) posée sur le haut
+-- d'un bouton, débordant de 7 pixels de chaque côté et de 9 au-dessus (maquette 10m, « Nouveautés ») ; cachée dans
+-- les autres thèmes et si le jeu n'a plus l'atlas
+function UI.Snowdrift(b)
+	local t = b:CreateTexture(nil, "OVERLAY")
+	t:SetPoint("TOPLEFT", -7, 9)
+	t:SetPoint("TOPRIGHT", 7, 9)
+	t:SetHeight(15)
+	return UI.Style(t, "snowdrift")
+end
+
+function UI.styles.snowdrift(t, kit)
+	local atlas = GameAtlas(Images(kit).snowdrift)
+	if atlas then SetSkinAtlas(t, atlas) else Release(t) end
+	t:SetShown(atlas and true or false)
 end
 
 -- Plaque de lecture, enchâssée dans la matière du thème (cadre, barre latérale, en-tête et pied restent en matière) :
@@ -3136,8 +3183,9 @@ local function Metal(w, spec)
 	return true
 end
 
--- Ligne d'en-tête d'une fenêtre (recherche et profil des options : w.headDrop pixels) descendue sous la barre de
--- titre du cadre de métal
+-- Ligne d'en-tête d'une fenêtre (logo, titre, recherche et profil des options, nouveautés : w.headDrop pixels)
+-- descendue sous la barre de titre du cadre de métal et sa guirlande (Noël, maquette 10m : 19 pixels)
+UI.HEAD_DROP = 19
 function UI.HeadDrop(w)
 	return w.metalShown and w.headDrop or 0
 end
@@ -3146,16 +3194,20 @@ end
 -- SharedUIPanelTemplates.xml et .lua) : titre centré dans la barre entre 58 et 24 pixels des bords, à 5 du haut ;
 -- croix de 28 pixels à (0, 3), valeurs de Camelot. Plus d'anneau de portrait (Classique s29, Noël 07/12 : le logo y
 -- paraissait minuscule) : le logo, à sa taille de toujours, au bout gauche de la barre, centré sur elle.
--- Ailleurs, la place de toujours (w.titleX : titre décalé par un logo).
+-- Ailleurs, la place de toujours (w.titleX : titre décalé par un logo). Une fenêtre à ligne d'en-tête (w.headDrop :
+-- options, nouveautés) garde logo, titre et croix sur cette ligne, descendue sous la barre de titre et sa guirlande
+-- (Noël, maquette 10m : en-tête descendu de 19 pixels, la barre de métal reste vide).
 local LOGO_CENTER_X, LOGO_CENTER_Y = 22, -11
 local function HeaderPlaces(w, metal, restyled, crossed)
+	local drop = UI.HeadDrop(w)
+	if w.headDrop then metal = false end
 	local title = w.title
 	title:SetParent(metal and w.crown or w)
 	title:ClearAllPoints()
 	if metal then
 		title:SetPoint("TOP", w, "TOP", w.logo and 17 or 0, -5)
 	else
-		title:SetPoint("TOPLEFT", w, "TOPLEFT", w.titleX or 18, -16)
+		title:SetPoint("TOPLEFT", w, "TOPLEFT", w.titleX or 18, -16 - drop)
 	end
 	if w.logo then
 		w.logo:SetSize(26, 26) -- toujours 26 pixels : l'animation du logo (Logo.lua) est réglée sur cette taille
@@ -3163,12 +3215,12 @@ local function HeaderPlaces(w, metal, restyled, crossed)
 		if metal then
 			w.logo:SetPoint("CENTER", w, "TOPLEFT", LOGO_CENTER_X, LOGO_CENTER_Y)
 		else
-			w.logo:SetPoint("TOPLEFT", w, "TOPLEFT", 16, -11)
+			w.logo:SetPoint("TOPLEFT", w, "TOPLEFT", 16, -11 - drop)
 		end
-		-- dans la barre, au-dessus du métal et sous le titre (retour en jeu du 07/12 : le métal cachait le logo)
+		-- au-dessus du métal et sous le titre (retour en jeu du 07/12 : le métal cachait le logo)
 		local host = w.logoHost
 		if host then
-			host:SetFrameLevel(metal and w.metal:GetFrameLevel() + 1 or w:GetFrameLevel() + 1)
+			host:SetFrameLevel(w.metalShown and w.metal:GetFrameLevel() + 1 or w:GetFrameLevel() + 1)
 		else
 			w.logo:SetParent(metal and w.crown or w)
 		end
@@ -3181,7 +3233,7 @@ local function HeaderPlaces(w, metal, restyled, crossed)
 		close:SetPoint("TOPRIGHT", 0, 3)
 	else
 		close:SetSize(22, 22)
-		close:SetPoint("TOPRIGHT", -12, -12)
+		close:SetPoint("TOPRIGHT", -12, -12 - drop)
 	end
 	if not restyled then UI.styles.button(close, UI.Kit()) end
 end
@@ -3236,9 +3288,9 @@ local function Glass(w, shown)
 	ShowPlate(w.glass, shown)
 end
 
--- Guirlande du thème (tex.garland, Noël) : pendue sous la barre de titre du cadre de métal, de l'anneau du logo (ou
--- du bord gauche) jusqu'à w.garlandRight pixels du bord droit (les options s'arrêtent avant Nouveautés : rien ne
--- s'écrit sur elle). Morceaux entiers côte à côte, grandis ou rapetissés d'un bloc (jamais déformés) pour remplir
+-- Guirlande du thème (tex.garland, Noël) : pendue sous la barre de titre du cadre de métal, du logo (ou du bord
+-- gauche) jusqu'au bord droit ; une fenêtre à ligne d'en-tête (options, nouveautés) la porte d'un bord à l'autre, à
+-- 22 pixels des côtés, au-dessus de sa ligne descendue (maquette 10m) : rien ne s'écrit sur elle. Morceaux entiers côte à côte, grandis ou rapetissés d'un bloc (jamais déformés) pour remplir
 -- la place : jamais un bout coupé. Place où aucun nombre de morceaux ne tombe près de la taille voulue (fenêtre
 -- étroite) ou sans barre de titre : cachée.
 local GARLAND_TOP = 17 -- la corde passe sur le bas de la barre, les nœuds pendent dessous
@@ -3292,12 +3344,11 @@ local function Garland(w, spec)
 	g.spec, g.file = spec, file
 	g.l, g.r, g.t, g.b = UI.AtlasCrop(info, spec.crop) -- les mêmes pour chaque morceau
 	g:ClearAllPoints()
-	g:SetPoint("TOPLEFT", w.logo and 60 or 12, -GARLAND_TOP)
-	g:SetPoint("TOPRIGHT", -(w.garlandRight or 32), -GARLAND_TOP)
+	g:SetPoint("TOPLEFT", w.headDrop and 22 or w.logo and 60 or 12, -GARLAND_TOP)
+	g:SetPoint("TOPRIGHT", w.headDrop and -22 or -32, -GARLAND_TOP)
 	g:Show()
 	GarlandFill(g)
 end
-UI.Garland = function(w) Garland(w, Images(UI.Kit()).garland) end -- les options, une fois w.garlandRight connu
 
 -- Personnage du thème (tex.figures, Noël : un bonhomme de neige) posé sur un rebord libre de son cadre : « side »
 -- (bas de la barre latérale) ou « witness » (pied de la colonne de la case témoin). Caché dans les autres thèmes, si
