@@ -145,7 +145,7 @@ UI.skins = {
 		bg = { 0.09, 0.10, 0.12 }, side = { 0.12, 0.13, 0.16 }, panel = { 0.17, 0.18, 0.22 },
 		line = { 0.26, 0.29, 0.36 }, edge = { 0.30, 0.34, 0.42 },
 		text = { 0.88, 0.90, 0.93 }, dim = { 0.66, 0.70, 0.76 }, btext = { 0.88, 0.90, 0.93 },
-		bgAlpha = 0.92, sideAlpha = 0.9, kit = "MODERN", headFont = "STANDARD", headSize = 13,
+		bgAlpha = 0.92, sideAlpha = 0.9, kit = "MODERN", headFont = "STANDARD", headSize = 13, inner = 1,
 		runeBase = { 0.62, 0.84, 1.00 }, runeGlow = { 0.80, 0.93, 1.00 }, tex = {},
 	},
 	CLASSIC = { -- les fenêtres du jeu : cadre de métal à portrait, pierre, boutons rouges, onglets et cases du jeu
@@ -153,7 +153,7 @@ UI.skins = {
 		bg = { 0.10, 0.10, 0.10 }, side = { 0.16, 0.16, 0.16 }, panel = { 0.16, 0.16, 0.16 },
 		line = { 0.34, 0.34, 0.34 }, edge = { 1, 1, 1 },
 		text = { 0.95, 0.95, 0.95 }, dim = { 0.72, 0.72, 0.72 }, btext = { 1.00, 0.82, 0.00 },
-		bgAlpha = 1, sideAlpha = 0.4, kit = "CLASSIC", headFont = "Fonts\\FRIZQT__.TTF", headSize = 13,
+		bgAlpha = 1, sideAlpha = 0.4, kit = "CLASSIC", headFont = "Fonts\\FRIZQT__.TTF", headSize = 13, inner = 7,
 		runeBase = { 0.93, 0.75, 0.35 }, runeGlow = { 1.00, 0.90, 0.60 },
 		tex = {
 			button = GAME.button, buttonDown = GAME.buttonDown, buttonLight = GAME.buttonHighlight,
@@ -180,13 +180,14 @@ UI.skins = {
 		bg = { 0.10, 0.085, 0.07 }, side = { 0.15, 0.12, 0.09 }, panel = { 0.18, 0.14, 0.10 },
 		line = { 0.55, 0.42, 0.20 }, edge = { 1, 1, 1 },
 		text = { 0.96, 0.92, 0.84 }, dim = { 0.76, 0.70, 0.60 }, btext = { 1.00, 0.88, 0.62 },
-		bgAlpha = 1, sideAlpha = 0.5, kit = "MMO", headFont = "Fonts\\MORPHEUS.TTF", headSize = 15,
+		bgAlpha = 1, sideAlpha = 0.5, kit = "MMO", headFont = "Fonts\\MORPHEUS.TTF", headSize = 15, inner = 18,
 		runeBase = { 1.00, 0.78, 0.30 }, runeGlow = { 1.00, 0.50, 0.15 }, sparks = true,
 		-- Encre des pages : brun pour le texte, rouge sombre pour les titres et les choix, or bruni pour les runes ; champs
 		-- en creux clair. Les rôles absents gardent la couleur du thème (texte des plaques). Gris et rouge assez foncés
-		-- pour se lire sur le parchemin (retour d'essai du 05/12/2026 : phrases et titres trop pâles).
+		-- pour se lire sur le parchemin (retour d'essai du 05/12/2026 : phrases et titres trop pâles). Encres de la maquette
+		-- (10m2) : texte #22160a, gris #3b2a14, titres et choix #5a1508, or bruni #5e3c06.
 		ink = {
-			text = { 0.18, 0.125, 0.05 }, dim = { 0.25, 0.17, 0.08 }, accent = { 0.42, 0.07, 0.03 }, gold = { 0.49, 0.32, 0.05 },
+			text = { 0.133, 0.086, 0.039 }, dim = { 0.231, 0.165, 0.078 }, accent = { 0.353, 0.082, 0.031 }, gold = { 0.369, 0.235, 0.024 },
 			line = { 0.36, 0.24, 0.10 }, edge = { 0.36, 0.24, 0.10 }, panel = { 0.93, 0.87, 0.72 },
 		},
 		tex = {
@@ -225,7 +226,7 @@ UI.skins = {
 		text = { 0.95, 0.96, 0.98 }, dim = { 0.74, 0.80, 0.88 }, btext = { 0.98, 0.95, 0.90 },
 		-- La forêt se voit dans l'en-tête et le pied, à peine sous les colonnes ; la vitre de lecture la couvre presque
 		bgAlpha = 0.45, sideAlpha = 0.75, plateAlpha = 0.85,
-		kit = "MMO", headFont = "Fonts\\MORPHEUS.TTF", headSize = 15,
+		kit = "MMO", headFont = "Fonts\\MORPHEUS.TTF", headSize = 15, inner = 7,
 		runeBase = { 0.92, 0.95, 1.00 }, runeGlow = { 0.80, 0.92, 1.00 }, sparks = true, motes = "SNOW",
 		runeGlows = { { 0.97, 0.36, 0.33 }, { 0.98, 0.82, 0.45 }, { 0.45, 0.88, 0.55 } }, -- rouge, or, vert
 		tex = {
@@ -259,7 +260,7 @@ local PRIEST_FOCUS = { { 0.50, 0.40 }, { 0.50, 0.36 }, { 0.40, 0.34 } }
 local function ClassSkin(class, skin)
 	skin.class, skin.edge, skin.bgAlpha, skin.sideAlpha, skin.kit = class, { 1, 1, 1 }, 0.78, 0.5, "MMO"
 	skin.headFont, skin.headSize = skin.headFont or "Fonts\\MORPHEUS.TTF", skin.headSize or 15
-	skin.sparks = true
+	skin.sparks, skin.inner = true, skin.inner or 13
 	if not skin.tex then skin.tex, skin.ink = UI.skins.MMO.tex, skin.ink or UI.skins.MMO.ink end
 	return skin
 end
@@ -357,6 +358,22 @@ UI.CONTRAST = CONTRAST -- pour les tests
 function UI.Kit()
 	if Z.db and Z.db.highContrast then return "FLAT" end
 	return UI.skin.kit
+end
+
+-- Bord intérieur du cadre d'une fenêtre, en pixels depuis son bord (skin.inner, maquette 10m2 : Moderne 1,
+-- Classique et Noël 7, MMORPG 18, classes 13 ; 2 en contraste élevé, sa bordure). Le logo, la croix et les boutons
+-- du pied des options et des nouveautés se posent à 12 pixels de ce bord.
+function UI.FrameInner()
+	if UI.Kit() == "FLAT" then return 2 end
+	return UI.skin.inner or 1
+end
+
+-- Marge du corps des options et des nouveautés (barre latérale, page, case témoin) : 10 pixels, ou le bord du cadre
+-- quand il est plus près (Classique et Noël, maquette 10m2 : 7) ; jamais plus, la page garde sa largeur
+function UI.BodyMargin()
+	local kit = UI.Kit()
+	if kit == "MODERN" or kit == "FLAT" then return 10 end
+	return math.min(10, UI.skin.inner or 1)
 end
 
 -- Champs d'un atlas du jeu (C_Texture.GetAtlasInfo), lus une fois par nom : les atlas du client ne changent pas
@@ -1805,11 +1822,24 @@ function UI.PageArt(owner, side, layer, sublevel)
 	return UI.Style(t, "page")
 end
 
+-- Voile clair posé sur chaque page (maquette 10m2 : parchemin éclairci, rgba(250,238,208,.5)), jamais sur le ruban
+local PAGE_VEIL = { 0.98, 0.933, 0.816, 0.5 }
+
 function UI.styles.page(t, kit)
 	local page = Pages(Images(kit))
 	local atlas = page and GameAtlas(page[t.pageSide])
+	local shown = atlas and true or false
 	if atlas then SetSkinAtlas(t, atlas) else Release(t) end
-	t:SetShown(atlas and true or false)
+	t:SetShown(shown)
+	if t.pageSide == "ribbon" then return end
+	if shown and not t.veil then
+		local layer, sublevel = t:GetDrawLayer()
+		t.veil = t:GetParent():CreateTexture(nil, layer, nil, math.min((sublevel or 0) + 1, 7))
+		t.veil:SetTexture(WHITE)
+		t.veil:SetVertexColor(PAGE_VEIL[1], PAGE_VEIL[2], PAGE_VEIL[3], PAGE_VEIL[4])
+		t.veil:SetAllPoints(t)
+	end
+	if t.veil then t.veil:SetShown(shown) end
 end
 
 -- Place à laisser aux ornements des pages de parchemin (« top » : haut de la page droite, « bottom » : bas de la
@@ -3187,9 +3217,12 @@ end
 
 -- Ligne d'en-tête d'une fenêtre (logo, titre, recherche et profil des options, nouveautés : w.headDrop pixels)
 -- descendue sous la barre de titre du cadre de métal et sa guirlande (Noël, maquette 10m : 19 pixels)
+-- (w.headDrop) ; et, comme la maquette (10m2), à 12 pixels sous le bord intérieur du cadre (UI.FrameInner) : la
+-- place de toujours en Moderne, plus bas dans les cadres épais
 UI.HEAD_DROP = 19
 function UI.HeadDrop(w)
-	return w.metalShown and w.headDrop or 0
+	if not w.headDrop then return 0 end
+	return (w.metalShown and w.headDrop or 0) + UI.FrameInner() - 1
 end
 
 -- Titre, logo et croix. Sur le cadre de métal, à la place que le jeu leur donne (Blizzard_SharedXML,
@@ -3203,13 +3236,17 @@ local LOGO_CENTER_X, LOGO_CENTER_Y = 22, -11
 local function HeaderPlaces(w, metal, restyled, crossed)
 	local drop = UI.HeadDrop(w)
 	if w.headDrop then metal = false end
+	-- Ligne d'en-tête (options, nouveautés) : logo, centré comme celui de la maquette (30 pixels), et croix à 12 pixels
+	-- du bord intérieur du cadre ; ailleurs, la place de toujours
+	local inner = w.headDrop and UI.FrameInner()
+	local logoX = inner and inner + 14 or 16
 	local title = w.title
 	title:SetParent(metal and w.crown or w)
 	title:ClearAllPoints()
 	if metal then
 		title:SetPoint("TOP", w, "TOP", w.logo and 17 or 0, -5)
 	else
-		title:SetPoint("TOPLEFT", w, "TOPLEFT", w.titleX or 18, -16 - drop)
+		title:SetPoint("TOPLEFT", w, "TOPLEFT", (w.titleX or 18) + logoX - 16, -16 - drop)
 	end
 	if w.logo then
 		w.logo:SetSize(26, 26) -- toujours 26 pixels : l'animation du logo (Logo.lua) est réglée sur cette taille
@@ -3217,7 +3254,7 @@ local function HeaderPlaces(w, metal, restyled, crossed)
 		if metal then
 			w.logo:SetPoint("CENTER", w, "TOPLEFT", LOGO_CENTER_X, LOGO_CENTER_Y)
 		else
-			w.logo:SetPoint("TOPLEFT", w, "TOPLEFT", 16, -11 - drop)
+			w.logo:SetPoint("TOPLEFT", w, "TOPLEFT", logoX, (inner and -13 or -11) - drop)
 		end
 		-- au-dessus du métal et sous le titre (retour en jeu du 07/12 : le métal cachait le logo)
 		local host = w.logoHost
@@ -3233,6 +3270,9 @@ local function HeaderPlaces(w, metal, restyled, crossed)
 	if metal then
 		close:SetSize(28, 28)
 		close:SetPoint("TOPRIGHT", 0, 3)
+	elseif inner then
+		close:SetSize(26, 26) -- celle de la maquette
+		close:SetPoint("TOPRIGHT", -inner - 12, -13 - drop)
 	else
 		close:SetSize(22, 22)
 		close:SetPoint("TOPRIGHT", -12, -12 - drop)

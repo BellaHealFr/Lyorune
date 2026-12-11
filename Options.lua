@@ -1326,7 +1326,7 @@ local rows, barIcons = {}, {}
 -- Une ligne de raccourci (maquette : .cl) : signe 22, combinaison 150, sort, bijoux, compte, « + » 26, « × » 26,
 -- écarts de 6 ; 26 de haut, toutes visibles, la page défile. Survol : le texte à 6 %. Ligne jamais utilisée : 45 %.
 local CLICK_ROW = { H = 26, SIGN_W = 22, KEY_W = 150, X_W = 26, COUNT_W = 40, TRINKET = 16, TRINKET_GAP = 3, GAP = 6,
-	PAD = 6, HOVER = 0.06, UNUSED = 0.45, WARN = "f0a040", BANNER_H = 32, BANNER_GAP = 6, ADD_H = 26,
+	PAD = 6, HOVER = 0.06, UNUSED = 0.45, WARN = "f0a040", WARN_INK = "7a2e00", BANNER_H = 32, BANNER_GAP = 6, ADD_H = 26,
 	-- « À quoi ça sert » d'une ligne : l'aide de la maquette, puis les deux notes de la page d'avant (rien de perdu)
 	HELP = "Un clic sur le sort le change ; glissez un sort du grimoire sur la ligne pour le poser. « + » : une variante (sur un ennemi, en JcJ, sur un tank, hors combat) ; « × » : retirer. Un clic ou une touche par ligne, autant que vous voulez, avec Alt, Ctrl, Maj ou leurs combinaisons. Le sort part sur la case survolée. Au départ, Alt + clic gauche cible le joueur et Alt + clic droit ouvre son menu. « Cibler » et « Menu du joueur » se posent sur toute ligne : en haut de la fenêtre des sorts." }
 local HOME = {} -- Accueil (plus bas) ; son dessin des raccourcis sert aussi à « Mes raccourcis » (HOME.listBinds)
@@ -1446,7 +1446,10 @@ function RefreshClicks()
 				row.key.label:SetPoint("LEFT", 0, 0)
 				-- en orange : le clic pour lancer du jeu prend aussi cette combinaison
 				local game = binding.kind == "click" and conflicts[binding.key]
-				row.key.label:SetText((game and "|cff" .. C.WARN or "") .. Z:TriggerLabel(binding) .. (game and "|r" or ""))
+				-- (orange brûlé sur le parchemin du MMORPG, maquette 10m2)
+				local text = Z:TriggerLabel(binding)
+				if game then text = "|cff" .. (UI.Inked(row.key.label) and C.WARN_INK or C.WARN) .. text .. "|r" end
+				row.key.label:SetText(text)
 				row.key.tip = game and L["Le clic pour lancer du jeu lance aussi %s avec cette combinaison, et peut passer avant Lyorune. Changez l'un des deux : cliquez ici pour une autre combinaison, ou retirez-la dans le clic pour lancer du jeu."]:format(game)
 					or L["Changer ce raccourci : cliquez, puis faites la nouvelle combinaison. S'il était déjà pris, les deux sorts sont échangés."]
 				-- Statistiques de mes clics (réglage clickStats) : « 412 fois », ligne pâle si jamais utilisée
@@ -9892,7 +9895,7 @@ end
 local function BuildFoot()
 	-- Comme la maquette : à droite, sous la case témoin, le bouton d'or ; en retrait des cadres épais (Classique,
 	-- MMORPG) ; placés par PlacePages
-	local save = UI.Button(window, L["Enregistrer mes réglages"], 200, 22, function() -- largeur de la maquette
+	local save = UI.Button(window, L["Enregistrer mes réglages"], 200, 26, function() -- taille de la maquette
 		if window.saveBox:IsShown() then window.saveBox:Hide() else window.saveBox:Show() end
 	end)
 	save.primary = true
@@ -9974,16 +9977,19 @@ end
 -- le métal couvrait les runes et touchait les boutons). Refait à chaque thème (sans pages : la place de toujours).
 local function PlacePages()
 	local col, top, foot, y = window.witness, UI.PageMargin("top"), Foot(), Top()
-	window.side:SetPoint("TOPLEFT", 10, -y)
-	window.side:SetPoint("BOTTOMLEFT", 10, foot)
-	col:SetPoint("TOPRIGHT", -10, -y)
-	window.plate:SetPoint("TOPLEFT", SIDE + 10, -y - 2)
-	col:SetPoint("BOTTOMRIGHT", -10, foot)
-	window.plate:SetPoint("BOTTOMRIGHT", -WITNESS - 2, foot + 4)
-	window.foot:SetPoint("BOTTOMLEFT", 10, foot)
-	window.foot:SetPoint("BOTTOMRIGHT", -10, foot)
-	window.undo:SetPoint("BOTTOMLEFT", 16, foot - FOOT + 8)
-	window.save:SetPoint("BOTTOMRIGHT", -16, foot - FOOT + 7)
+	-- Marges du corps (10, ou 7 au bord d'un cadre fin) ; Annuler et Enregistrer à 12 pixels du bord intérieur du
+	-- cadre (maquette 10m2)
+	local m, edge = UI.BodyMargin(), UI.FrameInner() + 12
+	window.side:SetPoint("TOPLEFT", m, -y)
+	window.side:SetPoint("BOTTOMLEFT", m, foot)
+	col:SetPoint("TOPRIGHT", -m, -y)
+	window.plate:SetPoint("TOPLEFT", SIDE + m, -y - 2)
+	col:SetPoint("BOTTOMRIGHT", -m, foot)
+	window.plate:SetPoint("BOTTOMRIGHT", -WITNESS + 8 - m, foot + 4)
+	window.foot:SetPoint("BOTTOMLEFT", m, foot)
+	window.foot:SetPoint("BOTTOMRIGHT", -m, foot)
+	window.undo:SetPoint("BOTTOMLEFT", edge, foot - FOOT + 8)
+	window.save:SetPoint("BOTTOMRIGHT", -edge, foot - FOOT + 6) -- à 6 pixels du bas, comme la maquette
 	PlaceSide(window:GetHeight()) -- boutons des chapitres dans la hauteur qui reste
 	col.title:SetPoint("TOPLEFT", 15, -12 - top)
 	col.intro:SetPoint("TOPLEFT", 15, -32 - top)
@@ -10167,9 +10173,10 @@ local function Build()
 	end
 	-- Ligne d'en-tête (recherche, Nouveautés qui la suit, profil) : sous la barre du cadre de métal en Noël
 	local function PlaceHeader()
-		local y = -13 - UI.HeadDrop(window)
-		window.search:SetPoint("TOPRIGHT", -SEARCH_RIGHT, y)
-		profile:SetPoint("TOPRIGHT", -46, y)
+		-- à 12 pixels de la croix (26 pixels, à 12 du bord intérieur du cadre)
+		local y, dx = -13 - UI.HeadDrop(window), UI.FrameInner() + 4
+		window.search:SetPoint("TOPRIGHT", -SEARCH_RIGHT - dx, y)
+		profile:SetPoint("TOPRIGHT", -46 - dx, y)
 	end
 	PlaceHeader()
 	UI.OnSkin(PlaceHeader)

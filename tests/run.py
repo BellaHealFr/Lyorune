@@ -5101,7 +5101,7 @@ step("refonte 1.26.0, lot 6c quater : annuler mes changements, enregistrer mes r
   -- (34 de haut), en retrait des cadres épais ; la fenêtre réduite d'un bloc garde ce rapport
   local strip, width = Z:RuneStrip(), w:GetWidth()
   local u, s = w.undo._point, w.save._point
-  assert(u[1] == "BOTTOMLEFT" and s[1] == "BOTTOMRIGHT" and u[2] >= 14 and s[2] <= -14, "places des boutons")
+  assert(u[1] == "BOTTOMLEFT" and s[1] == "BOTTOMRIGHT" and u[2] >= 13 and s[2] <= -13, "places des boutons")
   assert(w.undo.isLink and w.save.primary and w.save:GetWidth() == 200, "lien et bouton d'or de la maquette")
   -- le lien s'élargit (nombre à deux chiffres, texte de confirmation) sans toucher l'inscription
   w.undo.count = 12 w.undo.Refresh()
@@ -16714,13 +16714,14 @@ step("refonte des options, lot 6a : Classique, metal fin du jeu, en-tete de touj
     assert(not w.metal.BottomEdge._coords, "bas laisse au jeu")
     assert(w._backdrop == UI.skins.CLASSIC.tex.backdrop and w._backdrop.insets.top == 2, "pierre jusqu'en haut")
     -- En-tête de toujours : logo de 26 pixels à sa place, sans anneau ni disque, titre à gauche, ligne en haut
-    assert(not w.metalShown and w.title:GetParent() == w and w.title._points.TOPLEFT[4] == 48, "titre a sa place")
-    assert(w.logo._w == 26 and w.logo._points.TOPLEFT[4] == 16 and not (w.disc and w.disc:IsShown()), "logo sans anneau")
+    assert(not w.metalShown and w.title:GetParent() == w and w.title._points.TOPLEFT[4] == 53 and UI.FrameInner() == 7 and UI.HeadDrop(w) == 6, "titre a sa place (12 pixels sous le bord du cadre)")
+    assert(w.logo._w == 26 and w.logo._points.TOPLEFT[4] == 21 and w.logo._points.TOPLEFT[5] == -19 and not (w.disc and w.disc:IsShown()), "logo sans anneau")
     assert(LyoruneNews.sub:GetParent() == LyoruneNews, "sous-titre des nouveautes avec le titre")
-    assert(w.search._points.TOPRIGHT[3] == -13 and w.profile._points.TOPRIGHT[3] == -13, "recherche en haut")
+    assert(w.search._points.TOPRIGHT[3] == -19 and w.profile._points.TOPRIGHT[3] == -19 and w.profile._points.TOPRIGHT[2] == -57, "recherche en haut")
+    assert(w.close._w == 26 and w.close._points.TOPRIGHT[2] == -19 and w.close._points.TOPRIGHT[3] == -19, "croix a 12 pixels du bord du cadre")
     -- Croix rouge du jeu dans l'en-tête, à la place de toujours
     local close = w.close
-    assert(close.cross and close._w == 22 and close._points.TOPRIGHT[2] == -12 and close._points.TOPRIGHT[3] == -12, "croix dans l'en-tete")
+    assert(close.cross and close._w == 26 and close._points.TOPRIGHT[2] == -19 and close._points.TOPRIGHT[3] == -19, "croix dans l'en-tete")
     assert(close.layers.cross:IsShown() and close.layers.cross._atlas == "RedButton-Exit" and not close.label:IsShown(), "croix du jeu")
     assert(close.layers.crossLight._layer == "HIGHLIGHT" and close.gameLook and not close.bg:IsShown(), "reflet de la croix")
     close:Run("OnMouseDown") assert(close.layers.crossDown:IsShown() and not close.layers.cross:IsShown(), "croix enfoncee")
@@ -16751,17 +16752,17 @@ step("refonte des options, lot 6a : Classique, metal fin du jeu, en-tete de touj
     -- Retour au Moderne : tout reprend sa place de toujours
     Z.db.windowTheme = "MODERN" Z:Refresh()
     assert(not w.metal:IsShown() and not small.metal:IsShown() and w.title:GetParent() == w, "Moderne : sans cadre de metal")
-    assert(w.title._points.TOPLEFT[2] == w and w.title._points.TOPLEFT[4] == 48 and small.title._points.TOPLEFT[4] == 18, "Moderne : titre a gauche")
+    assert(w.title._points.TOPLEFT[2] == w and w.title._points.TOPLEFT[4] == 47 and small.title._points.TOPLEFT[4] == 18, "Moderne : titre a gauche")
     assert(w.logo._w == 26 and not (w.disc and w.disc:IsShown()) and LyoruneNews.sub:GetParent() == LyoruneNews, "Moderne : logo a sa place")
-    assert(not close.cross and close.label:IsShown() and not close.layers.cross:IsShown() and close._w == 22 and close._points.TOPRIGHT[2] == -12, "Moderne : croix de Lyorune")
+    assert(not close.cross and close.label:IsShown() and not close.layers.cross:IsShown() and close._w == 26 and close._points.TOPRIGHT[2] == -13 and w.logo._points.TOPLEFT[4] == 15, "Moderne : croix de Lyorune")
     assert(w.search._points.TOPRIGHT[3] == -13 and w.magic.track._points.TOPLEFT[3] == -37, "Moderne : ligne d'en-tete en haut")
     -- Contraste élevé par-dessus le Classique : cadre plat
     Z.db.windowTheme, Z.db.highContrast = "CLASSIC", true Z:Refresh()
-    assert(not w.metal:IsShown() and not close.cross and w.search._points.TOPRIGHT[3] == -13, "contraste eleve : cadre plat")
+    assert(not w.metal:IsShown() and not close.cross and w.search._points.TOPRIGHT[3] == -14, "contraste eleve : cadre plat")
     -- Jeu sans ces mises en page : la boîte de dialogue d'avant, rien ne casse
     Z.db.highContrast, NINESLICE_GONE = false, true Z:Refresh()
     assert(not w.metal:IsShown() and w._backdrop == UI.skins.CLASSIC.tex.plainBackdrop and not close.cross, "repli : boite de dialogue du jeu")
-    assert(w.title:GetParent() == w and w.search._points.TOPRIGHT[3] == -13, "repli : en-tete de toujours")
+    assert(w.title:GetParent() == w and w.search._points.TOPRIGHT[3] == -19, "repli : en-tete de toujours")
     NINESLICE_GONE = nil
     w:Hide()
   end)
@@ -16795,8 +16796,8 @@ step("refonte des options, lot 6b : MMORPG, cadre a diamants du jeu, pages du li
     assert(UI.inkOn and Same(UI.ink.text, ink.text) and Same(UI.ink.btext, UI.skins.MMO.btext), "encre du MMORPG (texte des plaques garde)")
     -- Cadre de métal à diamants du jeu, sans barre de titre : l'en-tête garde sa place, pas de rune sur les diamants
     assert(w.metal:IsShown() and w.metal.layout == "Dialog" and w.metal.TopLeftCorner._atlas == "UI-Frame-DiamondMetal-CornerTopLeft", "cadre a diamants")
-    assert(not w.metalShown and w.title:GetParent() == w and w.title._points.TOPLEFT[4] == 48 and not w.close.cross, "en-tete de toujours")
-    assert(w.search._points.TOPRIGHT[3] == -13 and not (w.disc and w.disc:IsShown()), "ligne d'en-tete en haut, logo sans anneau")
+    assert(not w.metalShown and w.title:GetParent() == w and w.title._points.TOPLEFT[4] == 64 and not w.close.cross, "en-tete de toujours")
+    assert(w.search._points.TOPRIGHT[3] == -30 and w.logo._points.TOPLEFT[4] == 32 and w.close._points.TOPRIGHT[2] == -30 and not (w.disc and w.disc:IsShown()), "ligne d'en-tete en haut, logo sans anneau")
     assert(w._backdrop == UI.skins.MMO.tex.backdrop and not w._backdrop.edgeFile, "pierre sans bordure doree")
     assert(w.ornate and not w.ornate:IsShown(), "runes d'angle cachees sur les diamants")
     -- Pages du livre de sorts : gauche sous la page, droite sous la case témoin, ruban dans la pliure
@@ -17094,18 +17095,18 @@ step("refonte des options, lot 8 : Noel, foret enneigee, metal du jeu, guirlande
     -- Cadre de métal du jeu, sa barre vide ; maquette 10m : logo, titre, recherche, profil et croix simple sur la ligne
     -- d'en-tête de toujours, descendue de 19 pixels sous la barre et la guirlande, le corps de la fenêtre avec elle
     assert(w.metalShown and w.metal.layout == "ButtonFrameTemplateNoPortrait" and not w.disc and w.logo._w == 26 and w.logoHost:GetFrameLevel() > w.metal:GetFrameLevel(), "Noel : metal du jeu")
-    assert(not w.close.cross and w.close._points.TOPRIGHT[3] == -12 - 19 and w.title:GetParent() == w, "Noel : croix simple sur la ligne d'en-tete")
-    assert(w.title._points.TOPLEFT[4] == 48 and w.title._points.TOPLEFT[5] == -16 - 19 and w.logo._points.TOPLEFT[5] == -11 - 19, "Noel : logo et titre descendus")
-    assert(w.search._points.TOPRIGHT[3] == -13 - 19 and side._points.TOPLEFT[3] == -58 - 19 and col._points.TOPRIGHT[3] == -58 - 19, "Noel : ligne d'en-tete et corps descendus")
+    assert(not w.close.cross and w.close._points.TOPRIGHT[3] == -13 - 25 and w.title:GetParent() == w, "Noel : croix simple sur la ligne d'en-tete")
+    assert(w.title._points.TOPLEFT[4] == 53 and w.title._points.TOPLEFT[5] == -16 - 25 and w.logo._points.TOPLEFT[5] == -13 - 25, "Noel : logo et titre descendus (guirlande et bord du cadre)")
+    assert(w.search._points.TOPRIGHT[3] == -13 - 25 and side._points.TOPLEFT[3] == -58 - 25 and col._points.TOPRIGHT[3] == -58 - 25, "Noel : ligne d'en-tete et corps descendus")
     local look = w.Select("Apparence")
-    assert(look.head._points.TOPLEFT[3] == -58 - 19 - 10, "Noel : page descendue")
+    assert(look.head._points.TOPLEFT[3] == -58 - 25 - 10, "Noel : page descendue")
     assert(look.tabs[1].pageTab and look.tabs[1].under:IsShown() == (look.tab == 1) and look.tabs[look.tab].label._color[1] == UI.gold[1] and look.tabs[look.tab].label._color[3] == UI.gold[3], "Noel : onglets soulignes, le choisi en or")
     assert(w.news.snow:IsShown() and w.news.snow._atlas == "perks-theme-winterveil-tp-topbig" and w.news.snow._points.TOPLEFT[3] == 9, "Noel : congere sur Nouveautes")
     -- Nouveautés : le même en-tête (logo, titre, croix simple descendus, guirlande d'un bord à l'autre), le corps avec
     Z:ShowNews()
     local news = LyoruneNews
-    assert(news.logo._w == 26 and news.logo._points.TOPLEFT[5] == -11 - 19 and news.title._points.TOPLEFT[4] == 48 and news.title._points.TOPLEFT[5] == -16 - 19, "Noel : en-tete des nouveautes descendu")
-    assert(not news.close.cross and news.garland:IsShown() and news.garland._points.TOPLEFT[2] == 22 and news.plate._points.TOPLEFT[3] == -46 - 19, "Noel : nouveautes, guirlande et corps")
+    assert(news.logo._w == 26 and news.logo._points.TOPLEFT[5] == -13 - 25 and news.title._points.TOPLEFT[4] == 53 and news.title._points.TOPLEFT[5] == -16 - 25, "Noel : en-tete des nouveautes descendu")
+    assert(not news.close.cross and news.garland:IsShown() and news.garland._points.TOPLEFT[2] == 22 and news.plate._points.TOPLEFT[3] == -46 - 25 and news.plate._points.TOPLEFT[2] == 168 + 7 + 4, "Noel : nouveautes, guirlande et corps")
     news:Hide()
     assert(not w._backdrop and not w.ornate:IsShown() and not (w.layers and w.layers.frame and w.layers.frame:IsShown()), "Noel : ni fond dessine ni runes")
     -- Forêt sous le voile uni et sous la barre, recadrée sans déformation dans la partie gardée de l'atlas
@@ -17231,7 +17232,7 @@ step("refonte des options, lot 9b : pied releve au-dessus du metal a diamants, f
       assert(UI.FootLift() == lift, "relevement du pied")
       assert(w.foot._points.BOTTOMLEFT[3] == y and w.foot._points.BOTTOMRIGHT[3] == y, "trait du pied")
       assert(w.side._points.BOTTOMLEFT[3] == y and col._points.BOTTOMRIGHT[3] == y and w.plate._points.BOTTOMRIGHT[3] == y + 4, "barre laterale, colonne et plaque au-dessus du pied")
-      assert(w.save._points.BOTTOMRIGHT[3] == 7 + lift and w.undo._points.BOTTOMLEFT[3] == 8 + lift, "boutons du pied")
+      assert(w.save._points.BOTTOMRIGHT[3] == 6 + lift and w.save:GetHeight() == 26 and w.undo._points.BOTTOMLEFT[3] == 8 + lift, "boutons du pied")
       assert(strip._points.BOTTOM[3] == 9 + lift, "runes du pied")
     end
     Foot(0)
@@ -19261,6 +19262,53 @@ step("refonte des options, sous-lot 10k2b : General et aide, onglet Aide : nouve
   local back = {}
   for _, k in ipairs(keys) do back[k] = saved[k] end
   Z.SetOptions(back)
+  assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10m2a : encres et voile du MMORPG, orange du clic pris par le jeu, gris pale lisible, logo, croix et boutons du pied a 12 pixels du bord du cadre", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast }
+  local ok, err = pcall(function()
+    Z:ToggleOptions("Apparence")
+    local w = Z:OptionsWindow()
+    -- Bord intérieur du cadre de chaque thème (maquette) et marge du corps (jamais plus de 10)
+    local inner = { MODERN = 1, CLASSIC = 7, MMO = 18, WINTER = 7, DRUID = 13, PRIEST = 13, SHADOW = 13, PALADIN = 13, SHAMAN = 13 }
+    for theme, edge in pairs(inner) do
+      Z.db.highContrast, Z.db.windowTheme = false, theme Z:Refresh()
+      assert(UI.FrameInner() == edge, theme .. " : bord du cadre " .. tostring(UI.FrameInner()))
+      local m = UI.BodyMargin()
+      assert(m == ((theme == "MODERN" or edge >= 10) and 10 or edge), theme .. " : marge du corps")
+      assert(w.side._points.TOPLEFT[2] == m and w.witness._points.TOPRIGHT[2] == -m, theme .. " : corps a sa marge")
+      assert(w.close._w == 26 and w.close._points.TOPRIGHT[2] == -edge - 12, theme .. " : croix a 12 pixels du bord")
+      assert(w.logo._points.TOPLEFT[4] == edge + 14, theme .. " : logo a 12 pixels du bord (centre de la maquette)")
+      assert(w.save._points.BOTTOMRIGHT[2] == -edge - 12 and w.undo._points.BOTTOMLEFT[2] == edge + 12 and w.save:GetHeight() == 26, theme .. " : pied")
+      -- Gris pâle (le gris secondaire à 80 % sur le fond) : 4,5 pour 1 au moins sur le fond et sur les panneaux
+      local function Lum(c)
+        local function f(v) return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+        return 0.2126 * f(c[1]) + 0.7152 * f(c[2]) + 0.0722 * f(c[3])
+      end
+      for _, back in ipairs({ UI.bg, UI.panel }) do
+        local mute = {}
+        for i = 1, 3 do mute[i] = UI.dim[i] * 0.8 + back[i] * 0.2 end
+        local a, b = Lum(mute), Lum(back)
+        assert((math.max(a, b) + 0.05) / (math.min(a, b) + 0.05) >= 4.5, theme .. " : gris pale lisible")
+      end
+    end
+    Z.db.highContrast = true Z:Refresh()
+    assert(UI.FrameInner() == 2 and UI.BodyMargin() == 10, "contraste eleve : bordure de 2")
+    -- MMORPG : encres de la maquette, voile clair sur les pages (jamais sur le ruban)
+    Z.db.highContrast, Z.db.windowTheme = false, "MMO" Z:Refresh()
+    local ink = UI.skins.MMO.ink
+    assert(ink.text[1] == 0.133 and ink.dim[1] == 0.231 and ink.accent[1] == 0.353 and ink.gold[1] == 0.369, "encres de la maquette")
+    assert(w.pageArt:IsShown() and w.pageArt.veil and w.pageArt.veil:IsShown() and w.pageArt.veil._color[4] == 0.5, "voile clair sur la page")
+    assert(w.witness.pageArt.veil and w.witness.pageArt.veil:IsShown(), "voile sur la page droite")
+    assert(w.pageArt.veil._sublevel > w.pageArt._sublevel and w.witness.pageArt.veil._sublevel > w.witness.pageArt._sublevel, "voile au-dessus de la page")
+    assert(not w.witness.ribbon.veil, "pas de voile sur le ruban")
+    Z.db.windowTheme = "CLASSIC" Z:Refresh()
+    assert(not w.pageArt.veil:IsShown(), "voile cache hors MMORPG")
+    w:Hide()
+  end)
+  Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast Z:Refresh()
   assert(ok, err)
 end)
 
