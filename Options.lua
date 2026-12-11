@@ -279,7 +279,7 @@ local function BuildItem(page, item, width, master)
 		widget:SetHeight(26)
 		widget.indent = LINE.INDENT
 		UI.Style(widget, "check")
-	elseif kind == "seg" and item.pick then
+	elseif (kind == "seg" or kind == "cycle") and item.pick then
 		local get, set = Option(item[2])
 		-- (une liste propre au réglage, comme Thème et Texture, en item[4] ; half : en demi-largeur, à côté de sa voisine)
 		widget = UI.Picks(page, shown, TranslatedChoices(type(item[4]) == "table" and item[4] or Z.choices[item[2]]), get, set,
@@ -7518,6 +7518,396 @@ ILL.Offer = ILL.Make(function()
 		caption = L[on and "Rien sans votre accord : Importer s'allume après 2 secondes" or "Ignorée : aucune fenêtre ne s'ouvre"] } }
 end, { "syncEnabled", "acceptConfigs" })
 
+----------------------------------------------------------------------------------------------------
+-- Général et aide, onglet Réglages (10k2a, maquette htmlGeneral) : la langue en vignettes et la mini-carte dessinée
+-- à côté ; les thèmes des fenêtres en vignettes, le logo et une fenêtre miniatures qui suivent effets, animations
+-- réduites et runes ; l'animation du logo en vignettes ; la frise des performances
+----------------------------------------------------------------------------------------------------
+ILL.GENERAL = {
+	DARK = { 0.110, 0.114, 0.129 }, -- fond des petites barres (maquette #1c1d21)
+	GREEN = { 0.384, 0.878, 0.549 }, GOLD = { 1, 0.82, 0 }, GEM = { 0.290, 0.302, 0.333 },
+	-- Mini-carte (maquette .mm6) : anneau, terre, chemin, le joueur au centre, le bouton de Lyorune à sa vraie place
+	MAP = { W = 170, ART = 96, RING = 86, LAND = 76, RING_RGB = { 0.541, 0.478, 0.322 }, LAND_RGB = { 0.141, 0.188, 0.118 },
+		PATH_RGB = { 0.239, 0.310, 0.192 }, BUTTON = 20, BUTTON_K = 20 / 31 },
+	-- Fenêtre miniature (maquette .mw6) et logo (maquette .lg6, médaillon de 44 pixels : le logo de 26 agrandi)
+	WIN = { W = 240, H = 110, SIDE = 56, HEAD = 18, SWEEP = 60, SWEEP_TIME = 3.5, RUNE = 9, RUNES = { 19, 24, 22, 5, 2, 10, 17 } },
+	LOGO = { ART = 96, SCALE = 44 / 26 },
+	-- Frise des performances (maquette .tk6) : 2 secondes, la portée en vert, les mises à jour des icônes en or
+	PERF = { W = 480, H = 84, X0 = 40, PER_S = 170, LABEL = { 0.702, 0.702, 0.702 }, AXIS = { 0.227, 0.235, 0.259 },
+		MUTE = { 0.604, 0.604, 0.604 },
+		EVENTS = { 0.03, 0.07, 0.08, 0.21, 0.22, 0.24, 0.47, 0.5, 0.52, 0.53, 0.81, 0.96, 1.02, 1.04, 1.33, 1.37, 1.38, 1.66, 1.71, 1.9 } },
+}
+
+-- Langue (maquette langPick) : chaque vignette écrit « Soins en route » dans sa langue ; Automatique, la langue du jeu
+ILL.LANG_SAMPLE = { frFR = "Soins en route", enUS = "Incoming heals" } -- (jamais traduits : l'exemple de chaque langue)
+ILL.PICK_LANG = { height = 14, state = function() return 1 end, draw = function(tile, value) -- (dessinée une fois)
+	local art = tile.art
+	if not art.text then
+		art.text = UI.Paint(UI.Text(art, 11.5), "text") -- (à l'encre sur une page de parchemin, comme le nom)
+		art.text:SetPoint("CENTER")
+	end
+	art.text:SetText(ILL.LANG_SAMPLE[value] or L["Langue du jeu"])
+end }
+
+-- Thèmes des fenêtres (maquette .th6) : chaque vignette est une fenêtre aux couleurs du thème (fond, barre latérale,
+-- trait d'accent, deux lignes de texte, trait d'or) ; « Ma classe » prend le thème de votre classe (UI.SkinName)
+ILL.PICK_WINDOW = { height = 50, columns = 5, state = function() return Z.class end, draw = function(tile, value) -- (« Ma classe » suit la classe)
+	local art = tile.art
+	if not art.bg then
+		art.bg = UI.Tex(art, "ARTWORK")
+		art.bg:SetAllPoints()
+		art.side = UI.Tex(art, "ARTWORK")
+		art.side:SetDrawLayer("ARTWORK", 1)
+		art.side:SetPoint("TOPLEFT")
+		art.side:SetPoint("BOTTOMLEFT")
+		art.lines = {}
+		for i, share in ipairs({ 0.6, 1, 0.8, 0.3 }) do
+			local line = UI.Tex(art, "ARTWORK")
+			line:SetDrawLayer("ARTWORK", 1)
+			line:SetHeight(3)
+			line.share = share
+			art.lines[i] = line
+		end
+		art.edge = UI.Border(art, 1)
+		art.edge:SetColor(0, 0, 0, 1)
+	end
+	local w = math.max(20, tile:GetWidth() - 12)
+	art:SetSize(w, 50)
+	art.theme = UI.SkinName(value)
+	local skin = UI.skins[art.theme]
+	local function Color(t, c, a) t:SetVertexColor(c[1], c[2], c[3], a or 1) end
+	Color(art.bg, skin.bg)
+	Color(art.side, skin.side)
+	local sideW = math.floor(w * 0.24)
+	art.side:SetWidth(sideW)
+	local inner = w - sideW - 12
+	for i, line in ipairs(art.lines) do
+		Color(line, i == 1 and skin.accent or i == 4 and skin.gold or skin.dim, (i == 2 or i == 3) and 0.5 or 1)
+		line:SetWidth(math.max(1, math.floor(inner * line.share)))
+		line:ClearAllPoints()
+		line:SetPoint("TOPLEFT", sideW + 6, -(6 + (i - 1) * 7 + (i == 4 and 2 or 0)))
+	end
+end }
+
+-- Animation du logo (maquette MB["logoAnimation:*"]) : une petite barre par choix
+function ILL.LogoBar(art, value)
+	local G = ILL.GENERAL
+	if not art.base then
+		art:SetSize(72, 12)
+		art.base = UI.Tex(art, "ARTWORK", G.DARK[1], G.DARK[2], G.DARK[3], 1)
+		art.base:SetAllPoints()
+		art.glows = {}
+		for i = 1, 3 do
+			local t = UI.Tex(art, "ARTWORK")
+			t:SetDrawLayer("ARTWORK", 1)
+			t:SetSize(24, 12)
+			t:SetPoint("LEFT", (i - 1) * 24, 0)
+			art.glows[i] = t
+		end
+		art.gems = {}
+		for i, x in ipairs({ 8, 26, 44, 62 }) do
+			local t = UI.Tex(art, "ARTWORK")
+			t:SetDrawLayer("ARTWORK", 2)
+			t:SetSize(5, 6)
+			t:SetPoint("LEFT", x, 0)
+			art.gems[i] = t
+		end
+	end
+	local dark, green, gold = G.DARK, G.GREEN, G.GOLD
+	local function Ends(t, a, aa, b, ba)
+		t:SetGradient("HORIZONTAL", CreateColor(a[1], a[2], a[3], aa), CreateColor(b[1], b[2], b[3], ba))
+	end
+	local aurora, breath = value == "AURORA", value == "BREATH"
+	for i, t in ipairs(art.glows) do
+		t:SetShown(aurora or breath)
+		if aurora then -- (lueurs vertes puis or qui dérivent)
+			if i == 1 then Ends(t, dark, 1, green, 0.6) elseif i == 2 then Ends(t, green, 0.6, gold, 0.5) else Ends(t, gold, 0.5, dark, 1) end
+		elseif breath then -- (une onde verte au centre)
+			if i == 1 then Ends(t, dark, 1, green, 0.35) elseif i == 2 then Ends(t, green, 0.7, green, 0.7) else Ends(t, green, 0.35, dark, 1) end
+		end
+	end
+	for i, t in ipairs(art.gems) do
+		t:SetShown(value == "SEAL")
+		local c = i == 2 and gold or G.GEM
+		t:SetVertexColor(c[1], c[2], c[3], 1)
+	end
+end
+ILL.PICK_LOGO = { height = 12, state = function() return 1 end, draw = function(tile, value) ILL.LogoBar(tile.art, value) end }
+
+-- Mini-carte (maquette illMinimap) : le bouton de Lyorune fait des mêmes images que le vrai (Minimap.lua), à sa place
+-- autour de la carte (minimapAngle), seulement s'il est montré
+function ILL.BuildMap(f)
+	local M = ILL.GENERAL.MAP
+	local art = CreateFrame("Frame", nil, f)
+	art:SetSize(M.ART, M.ART)
+	art.ring = ILL.Round(art, M.RING)
+	art.ring:SetPoint("CENTER")
+	art.ring.fill:SetColorTexture(M.RING_RGB[1], M.RING_RGB[2], M.RING_RGB[3], 1)
+	art.land = ILL.Round(art, M.LAND)
+	art.land:SetPoint("CENTER")
+	art.land.fill:SetColorTexture(M.LAND_RGB[1], M.LAND_RGB[2], M.LAND_RGB[3], 1)
+	art.land.edge:Hide()
+	-- un chemin en trois traits, coupé au bord de la carte par le même masque rond
+	local mask = art.land:CreateMaskTexture()
+	mask:SetTexture(ILL.ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	mask:SetAllPoints(art.land)
+	for _, piece in ipairs({ { -24, 4, 40, -0.55 }, { 2, -2, 28, 0.35 }, { 24, 4, 30, -0.45 } }) do
+		local t = art.land:CreateTexture(nil, "ARTWORK", nil, 2)
+		t:SetColorTexture(M.PATH_RGB[1], M.PATH_RGB[2], M.PATH_RGB[3], 1)
+		t:SetSize(piece[3], 6)
+		t:SetPoint("CENTER", piece[1], piece[2])
+		t:SetRotation(piece[4])
+		t:AddMaskTexture(mask)
+	end
+	art.me = ILL.Round(art, 6)
+	art.me:SetPoint("CENTER")
+	art.me.fill:SetColorTexture(1, 0.82, 0, 1)
+	-- le bouton : fond sombre, médaillon du logo recadré, anneau doré du jeu (Minimap.lua), réduits ensemble
+	local k = M.BUTTON_K
+	local b = CreateFrame("Frame", nil, art)
+	b:SetSize(M.BUTTON, M.BUTTON)
+	b:SetFrameLevel(art:GetFrameLevel() + 5)
+	b.background = b:CreateTexture(nil, "BACKGROUND")
+	b.background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+	b.background:SetSize(24 * k, 24 * k)
+	b.background:SetPoint("CENTER")
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetTexture("Interface\\AddOns\\Lyorune\\Media\\Minimap")
+	b.icon:SetTexCoord(0.12, 0.88, 0.12, 0.88)
+	b.icon:SetSize(18 * k, 18 * k)
+	b.icon:SetPoint("CENTER")
+	b.border = b:CreateTexture(nil, "OVERLAY")
+	b.border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+	b.border:SetSize(50 * k, 50 * k)
+	b.border:SetPoint("TOPLEFT")
+	art.button = b
+	return art
+end
+function ILL.PaintMap(art)
+	local M, angle = ILL.GENERAL.MAP, math.rad(Z.db.minimapAngle or 0)
+	local radius = M.RING / 2 + 3 -- (le vrai bouton : 6 pixels hors du bord de la mini-carte)
+	art.button:SetShown(Z.db.minimapButton and true or false)
+	art.button:ClearAllPoints()
+	art.button:SetPoint("CENTER", art, "CENTER", math.floor(math.cos(angle) * radius + 0.5), math.floor(math.sin(angle) * radius + 0.5))
+end
+ILL.MapBand = ILL.Make(function()
+	return { { kind = "minicarte", go = "minimapButton", build = ILL.BuildMap, paint = ILL.PaintMap, captionW = 140,
+		caption = L[Z.db.minimapButton and "Clic : options ; clic droit : mode test" or "Pas de bouton"] } }
+end, { "minimapButton", "minimapAngle" })
+-- (le vrai bouton glissé autour de la mini-carte, page ouverte : le dessin suit, Minimap.lua)
+function ILL.Minimap(page, width)
+	local band = ILL.MapBand(page, width)
+	Z.RefreshMinimapDrawing = function() if band:IsVisible() then band.Changed() end end
+	return band
+end
+
+-- Logo miniature (maquette .lg6) : le vrai logo et sa vraie animation (UI.LogoMagic), agrandis ; immobile sans les
+-- effets magiques ou avec les animations réduites. L'animation ne tourne que la page à l'écran.
+function ILL.BuildLogo(f)
+	local G = ILL.GENERAL.LOGO
+	local art = CreateFrame("Frame", nil, f)
+	art:SetSize(G.ART, G.ART)
+	local holder = CreateFrame("Frame", nil, art)
+	holder:SetSize(G.ART / G.SCALE, G.ART / G.SCALE)
+	holder:SetScale(G.SCALE)
+	holder:SetPoint("CENTER")
+	art.logo = holder:CreateTexture(nil, "ARTWORK")
+	art.logo:SetTexture("Interface\\AddOns\\Lyorune\\Media\\Logo")
+	art.logo:SetSize(26, 26)
+	art.logo:SetPoint("CENTER")
+	art.magic = UI.LogoMagic(holder, art.logo)
+	art:SetScript("OnShow", function(self) self.magic.Update(UI.Magic()) end)
+	art:SetScript("OnHide", function(self) self.magic.Stop() end)
+	return art
+end
+function ILL.PaintLogo(art)
+	art.magic.Update(UI.Magic() and art:IsVisible()) -- (Update(false) arrête tout, Logo.lua)
+end
+
+-- Fenêtre miniature (maquette .mw6) : couleurs du thème porté (contraste élevé compris), la lumière de soin qui passe
+-- dans l'en-tête (effets magiques, sans animations réduites), l'inscription runique en bas
+function ILL.BuildWindow(f)
+	local W = ILL.GENERAL.WIN
+	local art = CreateFrame("Frame", nil, f)
+	art:SetSize(W.W, W.H)
+	art.bg = UI.Tex(art, "BACKGROUND")
+	art.bg:SetAllPoints()
+	art.side = UI.Tex(art, "BORDER")
+	art.side:SetPoint("TOPLEFT")
+	art.side:SetPoint("BOTTOMLEFT")
+	art.side:SetWidth(W.SIDE)
+	art.edge = UI.Border(art, 1)
+	art.edge:SetColor(0, 0, 0, 1)
+	local head = CreateFrame("Frame", nil, art)
+	head:SetPoint("TOPLEFT")
+	head:SetPoint("TOPRIGHT")
+	head:SetHeight(W.HEAD)
+	head:SetClipsChildren(true) -- (la lumière entre et sort par les bords)
+	art.head = UI.Tex(head, "BACKGROUND")
+	art.head:SetAllPoints()
+	art.headLine = UI.Tex(head, "BORDER", 0, 0, 0, 0.6)
+	art.headLine:SetPoint("BOTTOMLEFT")
+	art.headLine:SetPoint("BOTTOMRIGHT")
+	art.headLine:SetHeight(1)
+	local sweep = CreateFrame("Frame", nil, head)
+	sweep:SetSize(W.SWEEP, W.HEAD)
+	sweep:SetPoint("LEFT", head, "LEFT", -W.SWEEP, 0)
+	for i, ends in ipairs({ { false, UI.HEAL_GOLD, 0.5 }, { UI.HEAL_GOLD, UI.HEAL_GREEN, 0.5 }, { UI.HEAL_GREEN, false, 0.35 } }) do
+		local from, to = ends[1] or ends[2], ends[2] or ends[1]
+		local t = UI.Tex(sweep, "ARTWORK")
+		t:SetBlendMode("ADD")
+		t:SetSize(W.SWEEP / 3, W.HEAD)
+		t:SetPoint("LEFT", (i - 1) * W.SWEEP / 3, 0)
+		t:SetGradient("HORIZONTAL", CreateColor(from[1], from[2], from[3], ends[1] and ends[3] or 0),
+			CreateColor(to[1], to[2], to[3], ends[2] and ends[3] or 0))
+	end
+	art.sweep = sweep
+	art.pass = sweep:CreateAnimationGroup()
+	art.pass:SetLooping("REPEAT")
+	local move = art.pass:CreateAnimation("Translation")
+	move:SetOffset(W.W + W.SWEEP, 0)
+	move:SetDuration(W.SWEEP_TIME)
+	art.runes = {}
+	local x0 = W.SIDE + math.floor((W.W - W.SIDE - #W.RUNES * (W.RUNE + 3)) / 2)
+	for i, index in ipairs(W.RUNES) do
+		local rune = UI.Rune(art, "ARTWORK", index, W.RUNE)
+		rune:SetPoint("BOTTOMLEFT", x0 + (i - 1) * (W.RUNE + 3), 4)
+		art.runes[i] = rune
+	end
+	art:SetScript("OnHide", function(self) self.pass:Stop() end)
+	art:SetScript("OnShow", function(self) if self.sweep:IsShown() then self.pass:Play() end end)
+	return art
+end
+function ILL.PaintWindow(art)
+	local function Color(t, c) t:SetVertexColor(c[1], c[2], c[3], 1) end
+	Color(art.bg, UI.bg)
+	Color(art.side, UI.side)
+	Color(art.head, UI.panel)
+	local rune = Z.db.highContrast and UI.text or UI.skin.runeBase or UI.gold
+	for _, t in ipairs(art.runes) do
+		Color(t, rune)
+		t:SetShown(Z.db.showRunes and true or false)
+	end
+	local moving = UI.Magic()
+	art.sweep:SetShown(moving)
+	if moving and art:IsVisible() then
+		if not art.pass:IsPlaying() then art.pass:Play() end
+	else
+		art.pass:Stop()
+	end
+end
+ILL.LOGO_SAID = { AURORA = "Aurore : des lueurs qui dérivent", SEAL = "Sceau : une lumière passe de gemme en gemme",
+	BREATH = "Souffle : une onde lente", OFF = "Aucune animation" }
+ILL.Windows = ILL.Make(function()
+	local db = Z.db
+	local logo = not db.magicEffects and "Logo immobile (effets magiques coupés)"
+		or db.reduceMotion and "Logo immobile (animations réduites)" or ILL.LOGO_SAID[db.logoAnimation] or ILL.LOGO_SAID.OFF
+	local parts = {}
+	if db.magicEffects then
+		parts[#parts + 1] = L[db.reduceMotion and "lumière de soin coupée (animations réduites)" or "lumière de soin dans l'en-tête"]
+	end
+	if db.showRunes then parts[#parts + 1] = L["inscription runique en bas"] end
+	local window = #parts > 0 and table.concat(parts, ", ") or L["ni lumière ni runes"]
+	window = window:sub(1, 1):upper() .. window:sub(2) -- (première lettre : jamais accentuée dans ces phrases)
+	return {
+		{ kind = "logo", go = "logoAnimation", build = ILL.BuildLogo, paint = ILL.PaintLogo, captionW = 160, caption = L[logo] },
+		{ kind = "fenetre", go = "windowTheme", build = ILL.BuildWindow, paint = ILL.PaintWindow, captionW = 240, caption = window },
+	}, 28
+end, { "windowTheme", "highContrast", "magicEffects", "reduceMotion", "showRunes", "logoAnimation" })
+
+-- Frise des performances (maquette illPerf) : deux secondes de portée (2 vérifications par seconde, 1 en mode
+-- performance, Frames.lua) et les mises à jour des icônes (chaque changement, ou regroupées par dixième de seconde,
+-- Auras.lua) sur un même exemple de changements
+function ILL.BuildPerf(f)
+	local P = ILL.GENERAL.PERF
+	local art = CreateFrame("Frame", nil, f)
+	art:SetSize(P.W, P.H)
+	local function X(t) return P.X0 + t * P.PER_S end
+	local function Text(text, x, y, color, justify)
+		local fs = UI.Text(art, 10)
+		fs:SetTextColor(color[1], color[2], color[3])
+		if justify == "RIGHT" then fs:SetPoint("RIGHT", art, "TOPLEFT", x, y)
+		elseif justify == "CENTER" then fs:SetPoint("CENTER", art, "TOPLEFT", x, y)
+		else fs:SetPoint("LEFT", art, "TOPLEFT", x, y) end
+		if text then fs:SetText(L[text]) end
+		return fs
+	end
+	Text("Portée", 0, -22, P.LABEL)
+	Text("Icônes", 0, -56, P.LABEL)
+	for _, y in ipairs({ 22, 56 }) do
+		local axis = UI.Tex(art, "BORDER", P.AXIS[1], P.AXIS[2], P.AXIS[3], 1)
+		axis:SetSize(X(2) - P.X0, 1)
+		axis:SetPoint("TOPLEFT", P.X0, -y)
+	end
+	Text("0 s", P.X0, -76, P.MUTE)
+	Text("1 s", X(1), -76, P.MUTE, "CENTER")
+	Text("2 s", X(2), -76, P.MUTE, "RIGHT")
+	art.rate = Text(nil, X(2) + 8, -22, ILL.GENERAL.GREEN)
+	art.count = Text(nil, X(2) + 8, -56, ILL.GENERAL.GOLD)
+	art.X, art.ticks, art.marks = X, {}, {}
+	return art
+end
+-- Les instants d'une rangée : n traits à la couleur donnée (créés au besoin, les autres cachés)
+local function Strokes(art, pool, times, y, height, width, color)
+	for i, t in ipairs(times) do
+		local s = pool[i]
+		if not s then
+			s = UI.Tex(art, "ARTWORK")
+			pool[i] = s
+		end
+		s:SetVertexColor(color[1], color[2], color[3], 1)
+		s:SetSize(width, height)
+		s:ClearAllPoints()
+		s:SetPoint("TOP", art, "TOPLEFT", art.X(t), -y)
+		s:Show()
+	end
+	for i = #times + 1, #pool do pool[i]:Hide() end
+end
+-- Mises à jour des icônes sur l'exemple : chaque changement, ou une par dixième de seconde où il y en a eu
+function ILL.PerfMarks(perf)
+	local marks, seen = {}, {}
+	for _, t in ipairs(ILL.GENERAL.PERF.EVENTS) do
+		if not perf then marks[#marks + 1] = t
+		else
+			local tenth = math.ceil(t * 10 - 1e-9) / 10
+			if not seen[tenth] then
+				seen[tenth] = true
+				marks[#marks + 1] = tenth
+			end
+		end
+	end
+	return marks
+end
+function ILL.PaintPerf(art)
+	local perf = Z.db.perfMode
+	local marks = ILL.PerfMarks(perf)
+	Strokes(art, art.ticks, perf and { 0, 1 } or { 0, 0.5, 1, 1.5 }, 14, 16, 2, ILL.GENERAL.GREEN)
+	Strokes(art, art.marks, marks, 48, 16, 1.5, ILL.GENERAL.GOLD)
+	art.rate:SetText(L["%d par s"]:format(perf and 1 or 2))
+	art.count:SetText(L["%d mises à jour"]:format(#marks))
+end
+ILL.Perf = ILL.Make(function()
+	return { { kind = "frise", go = "perfMode", build = ILL.BuildPerf, paint = ILL.PaintPerf, captionW = 330,
+		caption = L[Z.db.perfMode and "Mode performance : portée une fois par seconde, icônes regroupées (un dixième de seconde de retard au plus). Rien ne disparaît."
+			or "Normal : portée deux fois par seconde, icônes mises à jour à chaque changement"] } }
+end, { "perfMode" })
+
+-- Sous la frise (maquette .row6) : ce que fait la mesure, et son bouton à droite
+local function PerfMeasure(page, width)
+	local box = CreateFrame("Frame", nil, page)
+	local label, help = L["Mesurer les performances"], "Fait tourner Lyorune sur un faux groupe de 5, 25 et 40 joueurs, et compare sa mémoire et son temps aux autres addons de soin chargés. Hors combat. Aussi : /lyorune mesure."
+	local button = UI.FitButton(UI.Button(box, label, 180, 24, function() Z:ShowMeasure() end))
+	button:SetPoint("TOPRIGHT")
+	button.label:SetJustifyH("CENTER")
+	Explain(button, label, help)
+	Register(page, label, button, L[help])
+	box.button = button
+	box.note = Note(box, "Hors combat : un faux groupe de 5, 25 et 40 joueurs, comparé aux autres addons de soin chargés.", 0, -2,
+		width - button:GetWidth() - 12)
+	box:SetSize(width, math.max(26, math.ceil(box.note:GetStringHeight()) + 4))
+	return box
+end
+
 -- Petites barres des vignettes de choix (maquette : .pick .mb et MB) : fond sombre, trait noir, la vie à la couleur
 -- de sa classe puis les segments du choix, en part de la barre : { début, largeur, couleur, hauteur (bande) }.
 -- Couleurs de la maquette : mon soin, celui d'un autre soigneur (plus pâle), tous ensemble, bouclier.
@@ -8087,19 +8477,22 @@ local function Chapters()
 		} },
 		{ name = "Général et aide", family = "Partager", rune = 21, old = { "Aide", "Fenêtre et aide" }, intro = "La langue, les fenêtres de Lyorune, et de l'aide si besoin.", sections = {
 			{ "Langue et mini-carte", tab = "Réglages", {
-				{ "cycle", "language", "Langue de Lyorune", desc = "Le changement s'applique après /reload." },
-				{ "check", "minimapButton", "Bouton sur la mini-carte", "Clic gauche : options. Clic droit : mode test. Faites-le glisser pour le déplacer." },
+				{ "custom", ILL.Minimap, aside = true, width = ILL.GENERAL.MAP.W }, -- (maquette : la mini-carte à droite de la langue et de la case ; Layout)
+				{ "cycle", "language", "Langue de Lyorune", short = "Langue de Lyorune (après /reload)", pick = ILL.PICK_LANG, width = ROW - ILL.GENERAL.MAP.W - 18, desc = "Le changement s'applique après /reload." },
+				{ "check", "minimapButton", "Bouton sur la mini-carte", "Clic gauche : options. Clic droit : mode test. Faites-le glisser pour le déplacer.", full = true },
 			} },
 			{ "Fenêtres de Lyorune", {
-				{ "cycle", "windowTheme", "Thème des fenêtres", nil, "Options, visite guidée et petites fenêtres (pas les cases). Moderne : net, ardoise, or du logo et runes de givre. Classique : comme les fenêtres du jeu. MMORPG : pierre sombre, cadre doré et runes gravées. Noël : une nuit du Voile d'hiver, forêt enneigée et cadre de métal du jeu, guirlande, bonshommes de neige et neige qui tombe. Classes : Songe d'émeraude (druide), Lumière et Ombre (prêtre), Lumière incarnée (paladin), Les Quatre Éléments (chaman) ; Ma classe prend celui de votre personnage (Moderne pour une autre classe).", desc = "Options, visite guidée et petites fenêtres (pas les cases).", menu = true },
+				{ "cycle", "windowTheme", "Thème des fenêtres", short = "Thème des fenêtres (pas des cases) : un clic habille cette fenêtre", pick = ILL.PICK_WINDOW, nil, "Options, visite guidée et petites fenêtres (pas les cases). Moderne : net, ardoise, or du logo et runes de givre. Classique : comme les fenêtres du jeu. MMORPG : pierre sombre, cadre doré et runes gravées. Noël : une nuit du Voile d'hiver, forêt enneigée et cadre de métal du jeu, guirlande, bonshommes de neige et neige qui tombe. Classes : Songe d'émeraude (druide), Lumière et Ombre (prêtre), Lumière incarnée (paladin), Les Quatre Éléments (chaman) ; Ma classe prend celui de votre personnage (Moderne pour une autre classe).", desc = "Options, visite guidée et petites fenêtres (pas les cases)." },
+				{ "custom", ILL.Windows }, -- (maquette : le logo et une fenêtre miniatures, sous les thèmes)
 				{ "check", "magicEffects", "Effets magiques", "Lumière de soin, or et vert, qui traverse l'en-tête, animation du logo, particules de lumière, rune du chapitre ouvert qui s'allume, éclat sur la case témoin quand un réglage change. Jamais sur vos vraies cases de soin. Coupés par « Animations réduites ».", desc = "Lumière dans l'en-tête, animation du logo, étincelle quand un réglage change." },
-				{ "seg", "logoAnimation", "Animation du logo", nil, "Autour du logo de cette fenêtre, aux couleurs des classes de soin. Aurore : des lueurs qui dérivent lentement, un reflet, des étincelles de soin. Sceau : quatre gemmes, une lumière passe de l'une à l'autre. Souffle : une onde de soin lente, d'une couleur à l'autre. Demande « Effets magiques », coupée par « Animations réduites ».", desc = "Aurore, Sceau ou Souffle, aux couleurs des classes de soin." },
 				{ "check", "reduceMotion", "Animations réduites", "Seulement des fondus courts : runes fixes, logo immobile, rien ne bouge en boucle. La lueur au survol reste." },
-				{ "check", "showRunes", "Inscription runique au bas de cette fenêtre", "Passez la souris sur les runes pour lire leur traduction." },
+				{ "check", "showRunes", "Inscription runique au bas de cette fenêtre", short = "Inscription runique en bas", "Passez la souris sur les runes pour lire leur traduction." },
+				{ "seg", "logoAnimation", "Animation du logo", pick = ILL.PICK_LOGO, dep = { { "magicEffects", true }, { "reduceMotion", false } }, nil, "Autour du logo de cette fenêtre, aux couleurs des classes de soin. Aurore : des lueurs qui dérivent lentement, un reflet, des étincelles de soin. Sceau : quatre gemmes, une lumière passe de l'une à l'autre. Souffle : une onde de soin lente, d'une couleur à l'autre. Demande « Effets magiques », coupée par « Animations réduites ».", desc = "Aurore, Sceau ou Souffle, aux couleurs des classes de soin." },
 			} },
 			{ "Performances", master = "perfMode", {
 				{ "check", "perfMode", "Mode performance", "Pour les grands raids ou un ordinateur modeste : portée vérifiée une fois par seconde au lieu de deux, icônes des soins et des affaiblissements regroupées (un dixième de seconde de retard au plus). Rien ne disparaît. Peut être gardé dans un profil de raid." },
-				{ "button", "Mesurer les performances", function() Z:ShowMeasure() end, "Fait tourner Lyorune sur un faux groupe de 5, 25 et 40 joueurs, et compare sa mémoire et son temps aux autres addons de soin chargés. Hors combat. Aussi : /lyorune mesure.", fine = true },
+				{ "custom", ILL.Perf }, -- (maquette : la frise, puis la mesure et son bouton)
+				{ "custom", PerfMeasure },
 			} },
 			{ "Aide", tab = "Aide", {
 				{ "check", "showNews", "Montrer les nouveautés après une mise à jour" },
@@ -8195,6 +8588,7 @@ local BOTTOM_MARGIN = 24 -- sous le dernier réglage d'un chapitre, dans chaque 
 -- seconde dans la colonne de droite.
 local function Layout(page)
 	local y, left = page.top, nil -- left : case simple posée seule à gauche, qui attend sa voisine
+	local aside -- dessin posé à droite des lignes de sa partie (item.aside : la mini-carte), qui descend à côté d'elles
 	local gone = {} -- parties cachées par leur « hide » (lu une fois par partie ; gardé pour RefreshPage)
 	page.gone = gone
 	if page.hides then
@@ -8207,9 +8601,17 @@ local function Layout(page)
 			part.widget:Hide()
 			if part.hidden and not part.half then left = nil end -- (deux cases simples ne se rejoignent pas par-dessus elle)
 		else
+			if aside and aside.section ~= part.section then -- la partie suivante commence sous le dessin
+				y = math.min(y, aside.bottom - 8)
+				aside = nil
+			end
 			part.widget:Show()
 			part.widget:ClearAllPoints()
-			if part.half and left and left.section == part.section then
+			if part.item and part.item.aside then
+				part.widget:SetPoint("TOPRIGHT", page.content, "TOPLEFT", ROW, y)
+				part.y = -y
+				aside = { section = part.section, bottom = y - part.widget:GetHeight() }
+			elseif part.half and left and left.section == part.section then
 				part.widget:SetPoint("TOPLEFT", page.content, "TOPLEFT", ROW - LINE.HALF, -left.y)
 				part.y = left.y
 				y = math.min(y, -left.y - part.widget:GetHeight() - 8)
@@ -8224,6 +8626,7 @@ local function Layout(page)
 			end
 		end
 	end
+	if aside then y = math.min(y, aside.bottom - 8) end
 	page.used = -y -- hauteur occupée (contrôlée par les tests)
 	page.scroll:SetContentHeight(-y - 8 + BOTTOM_MARGIN)
 end
@@ -8438,7 +8841,7 @@ local function BuildChapter(index)
 			-- Un réglage qui échoue est noté au journal et ne cache pas les suivants
 			Z:Try("option " .. tostring(type(item[2]) == "string" and item[2] or item[1]), function()
 				local master = section.master and item[2] == section.master
-				local widget = BuildItem(content, item, ROW, master)
+				local widget = BuildItem(content, item, item.width or ROW, master) -- (width : ligne plus courte, à côté d'une part « aside »)
 				if master then return TitleSwitch(title, widget) end -- dans le titre
 				local part = { widget = widget, item = item, tab = tab, section = s }
 				widget.part = part

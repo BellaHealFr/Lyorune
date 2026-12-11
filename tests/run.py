@@ -15772,7 +15772,7 @@ step("etape 46 : soins sur la duree des autres soigneurs, au bout de la rangee d
   assert(ok, err)
 end)
 
-step("etape 47 : liste deroulante du theme des fenetres, menu du jeu et repli en cycle", function()
+step("etape 47 : theme des fenetres en vignettes (10k2a) ; liste deroulante du jeu et repli en cycle", function()
   local UI = Z.UI
   local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast }
   local ok, err = pcall(function()
@@ -15782,51 +15782,64 @@ step("etape 47 : liste deroulante du theme des fenetres, menu du jeu et repli en
     for _, chapter in ipairs(Z:OptionsTabs()) do
       if chapter.name == "Général et aide" then page = chapter.page end
     end
-    local drop = page.content.settings.windowTheme
-    assert(drop and drop.button and drop.button.arrow, "theme des fenetres sans liste deroulante")
+    -- Vignettes : une par thème, dans l'ordre du réglage, sous le titre de leur groupe ; un clic habille la fenêtre
+    local picks = page.content.settings.windowTheme
+    assert(picks and picks.tiles and #picks.tiles == #Z.choices.windowTheme, "theme des fenetres sans vignettes")
+    picks:Update()
+    local heads = {}
+    for _, head in ipairs(picks.groups) do heads[#heads + 1] = head:GetText() end
+    assert(table.concat(heads, ",") == "Habillages,Classes,Saison", "groupes : " .. table.concat(heads, ","))
+    local winter, byValue = nil, {}
+    for i, t in ipairs(picks.tiles) do
+      assert(t.value == Z.choices.windowTheme[i][1] and t.label:GetText() == Z.L[Z.choices.windowTheme[i][2]], "vignette " .. i)
+      assert(t.chosen == (t.value == "MODERN"), "choisie : " .. t.value)
+      assert(t:GetWidth() == picks.tiles[1]:GetWidth(), "vignettes de meme largeur")
+      byValue[t.value] = t
+    end
+    assert(byValue.CLASS.art.theme == UI.SkinName("CLASS") and byValue.SHADOW.art.theme == "SHADOW", "couleurs du theme de chaque vignette")
+    assert(byValue.WINTER._point[3] < byValue.SHAMAN._point[3] and byValue.DRUID._point[3] == byValue.CLASS._point[3], "rangees par groupe, 5 par rangee")
+    byValue.WINTER:Click()
+    assert(Z.db.windowTheme == "WINTER" and UI.skinName == "WINTER" and UI.accent[1] == UI.skins.WINTER.accent[1], "vignette : theme pas applique")
+    assert(byValue.WINTER.chosen and not byValue.MODERN.chosen and picks.changed:IsShown(), "vignette choisie et rune d'or")
+    picks.changed:Run("OnClick")
+    assert(Z.db.windowTheme == "MODERN" and byValue.MODERN.chosen and not picks.changed:IsShown(), "rune d'or : retablir")
+    -- Liste déroulante du jeu (UI.Dropdown, gardée pour la texture des barres) : menu du jeu, puis repli en cycle
+    local value = "MODERN"
+    local choices = {}
+    for _, choice in ipairs(Z.choices.windowTheme) do choices[#choices + 1] = { choice[1], Z.L[choice[2]], choice[3] and Z.L[choice[3]] } end
+    local drop = UI.Dropdown(UIParent, "Thème", choices, function() return value end, function(v) value = v end)
     drop:Update()
-    assert(drop.button.label:GetText() == "Moderne" and not drop.changed:IsShown(), "valeur en mots")
-    -- Menu du jeu : un choix à pastille par thème, dans l'ordre du réglage ; ouvrir ne change rien, choisir écrit
-    -- le réglage et repeint la fenêtre
-    local owner, opened
+    assert(drop.button.label:GetText() == "Moderne", "valeur en mots")
+    local owner, opened, lines
     MenuUtil = { CreateContextMenu = function(o, generator)
-      owner, opened = o, {}
-      generator(o, { CreateTitle = function() end, CreateRadio = function(_, text, isSelected, setSelected, data)
-        opened[#opened + 1] = { text = text, isSelected = isSelected, setSelected = setSelected, data = data }
-      end })
+      owner, opened, lines = o, {}, {}
+      generator(o, { CreateTitle = function(_, text) lines[#lines + 1] = "titre " .. text end,
+        CreateRadio = function(_, text, isSelected, setSelected, data)
+          lines[#lines + 1] = data
+          opened[#opened + 1] = { text = text, isSelected = isSelected, setSelected = setSelected, data = data }
+        end })
     end }
-    GameTooltip:SetOwner(drop.button, "ANCHOR_TOP") GameTooltip:SetText("aide") GameTooltip:Show()
     drop.button:Run("OnClick", "LeftButton")
     assert(owner == drop.button and #opened == #Z.choices.windowTheme, "menu : " .. #(opened or {}) .. " choix")
-    assert(not GameTooltip:IsShown(), "l'aide du bouton reste sur le menu")
-    local winter
+    local want = { "titre Habillages", "MODERN", "CLASSIC", "MMO", "titre Classes", "CLASS", "DRUID", "PRIEST", "SHADOW", "PALADIN", "SHAMAN", "titre Saison", "WINTER" }
+    assert(table.concat(lines, ",") == table.concat(want, ","), "menu : " .. table.concat(lines, ","))
+    local winterRadio
     for i, choice in ipairs(Z.choices.windowTheme) do
       local radio = opened[i]
       assert(radio.data == choice[1] and radio.text == Z.L[choice[2]], "choix " .. i)
       assert(radio.isSelected(radio.data) == (choice[1] == "MODERN"), "pastille " .. choice[1])
-      if radio.data == "WINTER" then winter = radio end
+      if radio.data == "WINTER" then winterRadio = radio end
     end
-    assert(Z.db.windowTheme == "MODERN", "ouvrir le menu change le reglage")
-    winter.setSelected(winter.data)
-    assert(Z.db.windowTheme == "WINTER" and UI.skinName == "WINTER" and UI.accent[1] == UI.skins.WINTER.accent[1], "menu : theme pas applique")
-    assert(drop.button.label:GetText() == "Noël" and drop.button.arrow._color[1] == UI.accent[1], "menu : bouton pas repeint")
-    assert(drop.changed:IsShown(), "menu : rune d'or absente")
-    drop.changed:Run("OnEnter") assert(GameTooltip:GetText() == "Rétablir : Moderne", GameTooltip:GetText())
-    winter.setSelected(winter.data)
-    assert(Z.db.windowTheme == "WINTER", "le choix deja pris change le reglage")
-    -- Repli sans le menu du jeu : un cycle (clic : suivant, clic droit : précédent)
+    winterRadio.setSelected(winterRadio.data)
+    assert(value == "WINTER" and drop.button.label:GetText() == "Noël", "menu : choix pas ecrit")
     MenuUtil, opened = nil, nil
     drop.button:Run("OnClick", "LeftButton")
     local list, at = Z.choices.windowTheme, nil
     for i, choice in ipairs(list) do if choice[1] == "WINTER" then at = i end end
     local nextOne = list[at % #list + 1]
-    assert(not opened and Z.db.windowTheme == nextOne[1] and drop.button.label:GetText() == Z.L[nextOne[2]], "repli : clic")
-    assert(UI.skinName == nextOne[1], "repli : theme pas applique")
+    assert(not opened and value == nextOne[1] and drop.button.label:GetText() == Z.L[nextOne[2]], "repli : clic")
     drop.button:Run("OnClick", "RightButton")
-    assert(Z.db.windowTheme == "WINTER" and drop.button.label:GetText() == "Noël", "repli : clic droit")
-    -- Rétabli par la rune d'or : Moderne, en mots sur le bouton
-    drop.changed:Run("OnClick")
-    assert(Z.db.windowTheme == "MODERN" and drop.button.label:GetText() == "Moderne" and not drop.changed:IsShown(), "rune d'or : retablir")
+    assert(value == "WINTER" and drop.button.label:GetText() == "Noël", "repli : clic droit")
   end)
   MenuUtil = nil
   Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
@@ -15834,7 +15847,7 @@ step("etape 47 : liste deroulante du theme des fenetres, menu du jeu et repli en
   assert(ok, err)
 end)
 
-step("etape 48 : themes de classe, choix Ma classe et groupes de la liste deroulante", function()
+step("etape 48 : themes de classe et choix Ma classe", function()
   local UI = Z.UI
   local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast, class = Z.class }
   local ok, err = pcall(function()
@@ -15844,6 +15857,7 @@ step("etape 48 : themes de classe, choix Ma classe et groupes de la liste deroul
     for class, name in pairs(Z.classSkin) do assert(UI.skins[name] and offered[name], "Ma classe : pas de theme pour " .. class) end
     for _, class in ipairs({ "DRUID", "PRIEST", "PALADIN", "SHAMAN" }) do assert(Z.classSkin[class], "classe de soin sans theme : " .. class) end
     assert(UI.skins.SHADOW and offered.SHADOW and offered.CLASS and UI.Describe("windowTheme", "CLASS") == "Ma classe", "Ombre et Ma classe")
+    for _, choice in ipairs(Z.choices.windowTheme) do assert(choice[3], "choix sans groupe : " .. choice[1]) end
     -- « Ma classe » : le thème de la classe du personnage ; une classe sans thème, ou inconnue, prend Moderne
     Z.db.windowTheme, Z.db.highContrast = "CLASS", false
     for class, want in pairs({ DRUID = "DRUID", PRIEST = "PRIEST", PALADIN = "PALADIN", SHAMAN = "SHAMAN", WARRIOR = "MODERN", INCONNUE = "MODERN" }) do
@@ -15852,44 +15866,23 @@ step("etape 48 : themes de classe, choix Ma classe et groupes de la liste deroul
     end
     Z.class = nil UI.ApplySkin()
     assert(UI.skinName == "MODERN", "classe pas encore connue : Moderne")
-    -- Liste déroulante en trois groupes : un titre avant le premier choix de chaque groupe, dans l'ordre du réglage
+    -- Vignette « Ma classe » : le réglage garde CLASS, la fenêtre prend le thème de la classe (druide ici)
     Z.class, Z.db.windowTheme = "DRUID", "MODERN" Z:Refresh()
     Z:ToggleOptions("Général et aide")
     local page
     for _, chapter in ipairs(Z:OptionsTabs()) do
       if chapter.name == "Général et aide" then page = chapter.page end
     end
-    local drop = page.content.settings.windowTheme
-    local lines, radios = {}, {}
-    MenuUtil = { CreateContextMenu = function(o, generator)
-      lines, radios = {}, {}
-      generator(o, {
-        CreateTitle = function(_, text) lines[#lines + 1] = "titre " .. text end,
-        CreateRadio = function(_, text, isSelected, setSelected, data)
-          lines[#lines + 1] = data
-          radios[data] = { isSelected = isSelected, setSelected = setSelected }
-        end })
-    end }
-    drop.button:Run("OnClick", "LeftButton")
-    local want = { "titre Habillages", "MODERN", "CLASSIC", "MMO", "titre Classes", "CLASS", "DRUID", "PRIEST", "SHADOW", "PALADIN", "SHAMAN", "titre Saison", "WINTER" }
-    assert(table.concat(lines, ",") == table.concat(want, ","), "menu : " .. table.concat(lines, ","))
-    for _, choice in ipairs(Z.choices.windowTheme) do assert(choice[3], "choix sans groupe : " .. choice[1]) end
-    -- Choisir « Ma classe » : le réglage garde CLASS, la fenêtre prend le thème de la classe (druide ici)
-    radios.CLASS.setSelected("CLASS")
+    local picks, byValue = page.content.settings.windowTheme, {}
+    picks:Update()
+    for _, t in ipairs(picks.tiles) do byValue[t.value] = t end
+    assert(byValue.CLASS.art.theme == "DRUID", "Ma classe : couleurs du druide")
+    byValue.CLASS:Click()
     assert(Z.db.windowTheme == "CLASS" and UI.skinName == "DRUID" and UI.accent[1] == UI.skins.DRUID.accent[1], "Ma classe : theme pas applique")
-    assert(drop.button.label:GetText() == "Ma classe" and drop.button.arrow._color[1] == UI.accent[1] and drop.changed:IsShown(), "Ma classe : bouton")
-    assert(radios.CLASS.isSelected("CLASS") and not radios.DRUID.isSelected("DRUID"), "pastille sur Ma classe")
-    -- Un thème de classe choisi à la main, puis Moderne : la fenêtre suit
-    radios.SHADOW.setSelected("SHADOW")
-    assert(UI.skinName == "SHADOW" and drop.button.label:GetText() == "Prêtre (Ombre)", "Prêtre (Ombre)")
-    -- Repli sans le menu du jeu : liste plate, sans titre (clic : suivant, clic droit : précédent)
-    MenuUtil = nil
-    drop.button:Run("OnClick", "LeftButton")
-    assert(Z.db.windowTheme == "PALADIN" and UI.skinName == "PALADIN", "repli : clic")
-    drop.button:Run("OnClick", "RightButton") drop.button:Run("OnClick", "RightButton") drop.button:Run("OnClick", "RightButton")
-    assert(Z.db.windowTheme == "DRUID" and drop.button.label:GetText() == "Druide", "repli : clic droit")
+    assert(byValue.CLASS.chosen and not byValue.DRUID.chosen and picks.changed:IsShown(), "Ma classe choisie")
+    byValue.SHADOW:Click()
+    assert(UI.skinName == "SHADOW" and byValue.SHADOW.chosen, "Prêtre (Ombre)")
   end)
-  MenuUtil = nil
   Z.class = saved.class
   Z.db.windowTheme, Z.db.highContrast = saved.theme, saved.contrast
   Z:Refresh()
@@ -19153,6 +19146,78 @@ step("refonte des options, sous-lot 10i : Apparence, cases a leur vraie taille e
     w:Hide()
   end)
   Z.SetOptions(saved)
+  assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10k2a : General et aide, onglet Reglages : langue en vignettes et mini-carte a cote, themes en vignettes, logo et fenetre miniatures, animation du logo en vignettes, frise des performances", function()
+  local L = Z.L
+  local keys = { "language", "minimapButton", "minimapAngle", "windowTheme", "magicEffects", "reduceMotion", "showRunes", "logoAnimation", "perfMode", "highContrast" }
+  local saved = {}
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  local ok, err = pcall(function()
+    Z.SetOptions({ language = "AUTO", minimapButton = true, minimapAngle = 0, windowTheme = "MODERN", magicEffects = true,
+      reduceMotion = false, showRunes = true, logoAnimation = "AURORA", perfMode = false, highContrast = false })
+    Z:ToggleOptions("Général et aide")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Général et aide")
+    local settings = page.content.settings
+    -- Langue : trois vignettes, chacune écrit « Soins en route » dans sa langue ; la mini-carte à droite
+    local lang = settings.language
+    assert(lang.tiles and #lang.tiles == 3 and lang.label:GetText() == L["Langue de Lyorune (après /reload)"], "langue en vignettes")
+    local samples = {}
+    for _, t in ipairs(lang.tiles) do samples[t.value] = t.art.text:GetText() end
+    assert(samples.AUTO == L["Langue du jeu"] and samples.frFR == "Soins en route" and samples.enUS == "Incoming heals", "exemple de chaque langue")
+    local map, windows, perf = unpack(page.bands)
+    local mapPart, langPart, checkPart
+    for _, part in ipairs(page.parts) do
+      if part.widget == map then mapPart = part end
+      if part.widget == lang then langPart = part end
+      if part.widget == settings.minimapButton then checkPart = part end
+    end
+    assert(mapPart.widget._point[1] == "TOPRIGHT" and mapPart.y == langPart.y, "mini-carte a droite de la langue")
+    assert(lang:GetWidth() + map:GetWidth() <= 520 - 18 and checkPart.y > langPart.y, "langue et case a cote de la carte : " .. lang:GetWidth() .. " " .. map:GetWidth() .. " " .. tostring(checkPart and checkPart.y) .. " " .. tostring(langPart.y))
+    -- Bouton de la mini-carte à sa vraie place (minimapAngle), caché sans le bouton
+    local art = map.figs[1].arts.minicarte
+    assert(art.button:IsShown() and art.button._point[4] > 0 and art.button._point[5] == 0, "bouton a sa place")
+    assert(map.figs[1].said == L["Clic : options ; clic droit : mode test"], "legende du bouton")
+    Z.db.minimapAngle = 90 Z.RefreshMinimapDrawing() -- (le vrai bouton glissé, page ouverte)
+    assert(art.button._point[4] == 0 and art.button._point[5] > 0, "le dessin suit le bouton glisse")
+    Z.SetOptions({ minimapButton = false })
+    assert(not art.button:IsShown() and map.figs[1].said == L["Pas de bouton"], "pas de bouton")
+    -- Logo et fenêtre miniatures : suivent effets, animations réduites, runes et thème
+    local logo, win = windows.figs[1].arts.logo, windows.figs[2].arts.fenetre
+    assert(logo and win and windows.figs[1].said == L["Aurore : des lueurs qui dérivent"], "logo : " .. tostring(windows.figs[1].said))
+    assert(win.sweep:IsShown() and win.runes[1]:IsShown(), "lumiere et runes")
+    assert(windows.figs[2].said == L["Lumière de soin dans l'en-tête, inscription runique en bas"] or windows.figs[2].said:find(L["inscription runique en bas"], 1, true), "legende de la fenetre")
+    Z.SetOptions({ reduceMotion = true })
+    assert(windows.figs[1].said == L["Logo immobile (animations réduites)"] and not win.sweep:IsShown(), "animations reduites")
+    Z.SetOptions({ reduceMotion = false, magicEffects = false, showRunes = false })
+    assert(windows.figs[1].said == L["Logo immobile (effets magiques coupés)"] and not win.runes[1]:IsShown(), "effets coupes, sans runes")
+    assert(windows.figs[2].said == "N" .. L["ni lumière ni runes"]:sub(2), "ni lumiere ni runes : " .. windows.figs[2].said)
+    -- Animation du logo en vignettes, grisée sans les effets magiques
+    local logoPart
+    for _, part in ipairs(page.parts) do if part.item and part.item[2] == "logoAnimation" then logoPart = part end end
+    assert(settings.logoAnimation.tiles and #settings.logoAnimation.tiles == 4 and logoPart.dimmed, "animation du logo grisee")
+    Z.SetOptions({ magicEffects = true })
+    assert(not logoPart.dimmed, "animation du logo rallumee")
+    Z.SetOptions({ windowTheme = "PALADIN" })
+    assert(win.bg._color and math.abs(win.bg._color[1] - Z.UI.skins.PALADIN.bg[1]) < 0.001, "fenetre aux couleurs du theme")
+    -- Frise des performances : 2 vérifications par seconde et chaque changement ; 1 par seconde, regroupées
+    local frise = perf.figs[1].arts.frise
+    assert(frise.rate:GetText() == L["%d par s"]:format(2) and frise.count:GetText() == L["%d mises à jour"]:format(20), "frise normale")
+    Z.SetOptions({ perfMode = true })
+    assert(frise.rate:GetText() == L["%d par s"]:format(1) and frise.count:GetText() == L["%d mises à jour"]:format(11), "frise du mode performance : " .. frise.count:GetText())
+    local measured
+    local old = Z.ShowMeasure
+    Z.ShowMeasure = function() measured = true end
+    for _, part in ipairs(page.parts) do if part.widget.button and part.widget.note then part.widget.button:Click() end end
+    Z.ShowMeasure = old
+    assert(measured, "Mesurer les performances")
+    w:Hide()
+  end)
+  local back = {}
+  for _, k in ipairs(keys) do back[k] = saved[k] end
+  Z.SetOptions(back)
   assert(ok, err)
 end)
 
