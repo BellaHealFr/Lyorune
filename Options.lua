@@ -10180,7 +10180,7 @@ local function Build()
 	end
 	PlaceHeader()
 	UI.OnSkin(PlaceHeader)
-	window.magic = UI.HeaderMagic(window, logo, news)
+	window.magic = UI.HeaderMagic(window, logo)
 	if Z.RefreshRunes then Z:RefreshRunes(window) end
 	window.Select, window.GoToSetting, window.Reveal = Select, GoToSetting, Reveal
 	window.chapters = chapters

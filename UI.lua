@@ -894,65 +894,114 @@ function UI.SoothingSpark(widget)
 	widget.sparkRise:Play()
 end
 
--- Particule de l'en-tête : attend, apparaît, monte de 22 pixels en s'effaçant, puis attend son tour.
--- Les attentes sont des animations éteintes (opacité 0 à 0), jamais des délais : pendant un délai, la particule
--- garderait l'opacité 1 de sa couleur (règle C1) et resterait allumée, immobile.
-local function Mote(field, x, delay, rest)
+-- Particules de l'en-tête (maquette 10m) : douze points de 2 pixels sur toute la ligne d'en-tête, seulement dans
+-- les thèmes qui en ont (skin.sparks : MMORPG, thèmes de classe, Noël ; ni Moderne ni Classique). Étincelles à la
+-- lueur du thème : partent du bas, montent de 48 pixels en 3 à 5 s. Flocons (skin.motes = "SNOW") : blancs, partent
+-- du haut, descendent de 52 pixels en glissant de 4 vers la gauche, en 5 à 9 s. Chacun s'allume sur le premier
+-- cinquième (le premier septième pour un flocon) et s'éteint sur le reste, à vitesse constante. Chacun part d'un
+-- instant à lui de sa boucle (Play(false, décalage), vérifié : BetterBags next/ornaments.lua:548), comme le délai
+-- négatif de la maquette : jamais d'attente où la particule resterait allumée et immobile (règle C1).
+local MOTES = { COUNT = 12, SIZE = 2, HEIGHT = 50, PHASE = 6,
+	SPARK = { y = 48, x = 0, min = 3, spread = 2, light = 0.2, alpha = 0.7 },
+	SNOW = { y = -52, x = -4, min = 5, spread = 4, light = 0.15, alpha = 0.85 } }
+UI.MOTES = MOTES
+local WHITE_RGB = { 1, 1, 1 } -- flocons
+local function Mote(field, kind, at)
+	local spec = MOTES[kind]
 	local mote = field:CreateTexture(nil, "ARTWORK")
-	mote:SetTexture(UI.MAGIC_SPARK)
-	mote:SetSize(7, 7)
+	mote:SetTexture(WHITE)
+	mote:SetSize(MOTES.SIZE, MOTES.SIZE)
 	mote:SetBlendMode("ADD")
-	mote:SetPoint("BOTTOM", field, "BOTTOM", x, 2)
 	mote:SetAlpha(0)
+	mote.at = at -- place sur la largeur de l'en-tête, de 0 à 1
 	local group = mote:CreateAnimationGroup()
 	group:SetLooping("REPEAT")
-	local first = 1
-	if delay > 0 then
-		AlphaAnim(group, 0, 0, delay, "NONE", 1)
-		first = 2
-	end
-	AlphaAnim(group, 0, 0.8, 0.8, "OUT", first)
-	AlphaAnim(group, 0.8, 0, 2.2, "IN", first + 1)
-	AlphaAnim(group, 0, 0, rest, "NONE", first + 2)
-	for i, rise in ipairs({ { 6, 0.8 }, { 16, 2.2 } }) do
-		local up = group:CreateAnimation("Translation")
-		up:SetOffset(0, rise[1])
-		up:SetDuration(rise[2])
-		up:SetOrder(first + i - 1)
+	local length = spec.min + math.random() * spec.spread
+	group.phase = (math.random() * MOTES.PHASE) % length
+	for order, part in ipairs({ spec.light, 1 - spec.light }) do
+		AlphaAnim(group, order == 1 and 0 or spec.alpha, order == 1 and spec.alpha or 0, part * length, "NONE", order)
+		local move = group:CreateAnimation("Translation")
+		move:SetOffset(spec.x * part, spec.y * part)
+		move:SetDuration(part * length)
+		move:SetOrder(order)
 	end
 	return mote, group
 end
 
--- Flocon (thème à neige, motes = "SNOW") : attend, apparaît en haut de la zone, descend lentement de 24 pixels en se
--- balançant (à droite, à gauche, à droite), s'efface, puis attend son tour. Ses propres textures et ses propres
--- groupes : les particules qui montent ne sont jamais animées à l'envers.
-local SWAY = { { 3, -6, 1.2, 0 }, { -6, -9, 1.6, 0 }, { 5, -9, 1.6, 1.6 } } -- x, y, durée, départ (dans son temps)
-local function Flake(field, x, delay, rest)
-	local flake = field:CreateTexture(nil, "ARTWORK")
-	flake:SetTexture(UI.MAGIC_SPARK)
-	flake:SetSize(6, 6)
-	flake:SetBlendMode("ADD")
-	flake:SetPoint("TOP", field, "TOP", x, -2)
-	flake:SetAlpha(0)
-	local group = flake:CreateAnimationGroup()
-	group:SetLooping("REPEAT")
-	local first = 1
-	if delay > 0 then
-		AlphaAnim(group, 0, 0, delay, "NONE", 1)
-		first = 2
+-- Zone des particules d'une fenêtre à ligne d'en-tête (options, nouveautés), sous le bord intérieur du cadre et la
+-- guirlande de Noël. Les étincelles et les flocons sont créés au premier thème qui les montre ; un changement de
+-- thème arrête les uns et lance les autres. Coupées par « Effets magiques » et « Animations réduites ».
+function UI.HeaderMotes(w)
+	local p = { motes = {}, rises = {}, flakes = {}, falls = {} }
+	p.field = CreateFrame("Frame", nil, w)
+	p.field:SetHeight(MOTES.HEIGHT)
+	p.field:SetClipsChildren(true)
+
+	-- Chaque particule à sa place sur la largeur de l'en-tête (elle suit la taille de la fenêtre)
+	local function Spread(list, kind)
+		local width = p.field:GetWidth()
+		for _, mote in ipairs(list) do
+			mote:ClearAllPoints()
+			mote:SetPoint(kind == "SNOW" and "TOP" or "BOTTOM", p.field, kind == "SNOW" and "TOPLEFT" or "BOTTOMLEFT",
+				math.floor(mote.at * width), 0)
+		end
 	end
-	AlphaAnim(group, 0, 0.85, 1.2, "OUT", first)
-	AlphaAnim(group, 0.85, 0, 3.2, "IN", first + 1)
-	AlphaAnim(group, 0, 0, rest, "NONE", first + 2)
-	for i, step in ipairs(SWAY) do
-		local drift = group:CreateAnimation("Translation")
-		drift:SetOffset(step[1], step[2])
-		drift:SetDuration(step[3])
-		drift:SetSmoothing("IN_OUT")
-		drift:SetOrder(first + (i == 1 and 0 or 1))
-		if step[4] > 0 then drift:SetStartDelay(step[4]) end
+	local function Build(list, groups, kind)
+		if list[1] then return end
+		for i = 1, MOTES.COUNT do list[i], groups[i] = Mote(p.field, kind, math.random()) end
 	end
-	return flake, group
+
+	function p.Place()
+		local inner = UI.FrameInner()
+		local top = w.headDrop and UI.HeadDrop(w) + 1 or inner -- bord intérieur du cadre, guirlande de Noël comprise
+		p.field:ClearAllPoints()
+		p.field:SetPoint("TOPLEFT", inner, -top)
+		p.field:SetPoint("TOPRIGHT", -inner, -top)
+	end
+
+	-- Arrêtées et éteintes : la couleur posée rend son opacité à la texture (règle C1), jamais un point figé
+	local function Halt(list, groups)
+		for i, group in ipairs(groups) do
+			group:Stop()
+			list[i]:SetAlpha(0)
+		end
+	end
+	function p.Stop()
+		Halt(p.motes, p.rises)
+		Halt(p.flakes, p.falls)
+	end
+
+	function p.Update()
+		local kind = UI.skin.sparks and (UI.skin.motes == "SNOW" and "SNOW" or "SPARK") or nil
+		local on = kind and UI.Magic() and w:IsShown() and true or false
+		p.field:SetShown(on)
+		if not on then return p.Stop() end
+		local snow = kind == "SNOW"
+		local list, groups = snow and p.flakes or p.motes, snow and p.falls or p.rises
+		Build(list, groups, kind)
+		Spread(list, kind)
+		local c = snow and WHITE_RGB or UI.skin.runeGlow
+		for _, mote in ipairs(list) do mote:SetVertexColor(c[1], c[2], c[3]) end
+		if p.kind ~= kind then -- passage neige et étincelles : l'autre liste s'arrête
+			if snow then Halt(p.motes, p.rises) else Halt(p.flakes, p.falls) end
+			p.kind = kind
+		end
+		for _, group in ipairs(groups) do
+			if not group:IsPlaying() then group:Play(false, group.phase) end
+		end
+	end
+
+	w:HookScript("OnShow", function() p.Update() end)
+	w:HookScript("OnHide", p.Stop)
+	-- Largeur de l'en-tête connue ou changée : seule la place des particules en cours se refait
+	p.field:SetScript("OnSizeChanged", function()
+		if p.kind == "SNOW" then Spread(p.flakes, "SNOW") elseif p.kind then Spread(p.motes, "SPARK") end
+	end)
+	UI.OnSkin(p.Place)
+	UI.OnSkin(p.Update) -- la neige remplace les étincelles (ou l'inverse) dès le changement de thème
+	p.Place()
+	p.Update()
+	return p
 end
 
 -- Faisceau de la lumière de soin : un halo doux, puis le trait en trois dégradés (rien, or, vert, rien)
@@ -980,19 +1029,12 @@ local function Beam(parent)
 	return beam
 end
 
--- Effets de l'en-tête d'une fenêtre : animation derrière « logo » (Logo.lua, chargé après ce fichier), particules entre le titre et « right »
--- (le champ de recherche), lumière de soin qui parcourt le trait sous l'en-tête. La zone des particules et celle du
--- faisceau coupent tout ce qui en sort : rien ne passe derrière le texte.
-local SPOTS = { { -90, 0, 1.6 }, { -35, 1.3, 0.9 }, { 20, 0.6, 2.1 }, { 70, 2.0, 1.2 }, { 115, 2.9, 0.4 } } -- x, attente, repos
-function UI.HeaderMagic(w, logo, right)
-	local m = { motes = {}, rises = {}, flakes = {}, falls = {} }
+-- Effets de l'en-tête de la fenêtre d'options : animation derrière « logo » (Logo.lua, chargé après ce fichier),
+-- particules sur toute la ligne d'en-tête (UI.HeaderMotes), lumière de soin qui parcourt le trait sous l'en-tête. Le
+-- faisceau coupe tout ce qui sort de sa zone.
+function UI.HeaderMagic(w, logo)
+	local m = { motes = UI.HeaderMotes(w) }
 	m.logo = UI.LogoMagic(w, logo)
-
-	m.field = CreateFrame("Frame", nil, w) -- placé par m.Rail
-	m.field:SetClipsChildren(true)
-	for i, spot in ipairs(SPOTS) do
-		m.motes[i], m.rises[i] = Mote(m.field, spot[1], spot[2], spot[3])
-	end
 
 	-- Trait sous l'en-tête : celui de la fenêtre en Classique et MMORPG (liseré doré), le sien ailleurs
 	m.rail = UI.Paint(UI.Tex(w, "ARTWORK"), "line")
@@ -1012,56 +1054,34 @@ function UI.HeaderMagic(w, logo, right)
 	m.pass:SetSmoothing("IN_OUT")
 	m.pass:SetEndDelay(3)
 
-	-- Trait, faisceau et particules suivent la ligne d'en-tête, descendue sous la barre du cadre de métal (Classique) ;
-	-- là, le titre est dans la barre : les particules partent de l'anneau du logo
+	-- Trait et faisceau suivent la ligne d'en-tête, descendue sous la barre du cadre de métal
 	function m.Rail()
 		local kit, drop = UI.Kit(), UI.HeadDrop(w)
 		m.rail:SetShown(kit ~= "CLASSIC" and kit ~= "MMO")
 		m.track:SetPoint("TOPLEFT", 22, -HEADER + 7 - drop)
 		m.track:SetPoint("TOPRIGHT", -22, -HEADER + 7 - drop)
-		m.field:ClearAllPoints()
-		m.field:SetPoint("TOPLEFT", w.title, "TOPRIGHT", 12, 12)
-		m.field:SetPoint("BOTTOMRIGHT", right, "BOTTOMLEFT", -12, 0)
-	end
-
-	function m.Paint()
-		for _, mote in ipairs(m.motes) do MagicColor(mote) end
-		for _, flake in ipairs(m.flakes) do MagicColor(flake) end
 	end
 
 	function m.Stop()
 		m.logo.Stop()
 		m.sweep:Stop()
-		for _, group in ipairs(m.rises) do group:Stop() end
-		for _, group in ipairs(m.falls) do group:Stop() end
 	end
 
 	-- À l'ouverture et à chaque changement de réglage : tout part, ou tout s'arrête et se cache
 	function m.Update()
 		local on = UI.Magic()
-		m.field:SetShown(on)
 		m.track:SetShown(on)
 		m.logo.Update(on and w:IsShown())
 		if not on or not w:IsShown() then return m.Stop() end
-		-- Thème à neige : les flocons (créés la première fois) prennent la place des particules qui montent
-		local snow = UI.skin.motes == "SNOW"
-		if snow and not m.flakes[1] then
-			for i, spot in ipairs(SPOTS) do m.flakes[i], m.falls[i] = Flake(m.field, spot[1], spot[2], spot[3]) end
-		end
-		m.Paint()
 		if not m.sweep:IsPlaying() then
 			m.pass:SetOffset(w:GetWidth() - 44 + BEAM, 0) -- de tout à gauche du trait à tout à droite
 			m.sweep:Play()
-		end
-		for _, group in ipairs(snow and m.rises or m.falls) do group:Stop() end
-		for _, group in ipairs(snow and m.falls or m.rises) do
-			if not group:IsPlaying() then group:Play() end
 		end
 	end
 
 	w:HookScript("OnShow", function() m.Update() end)
 	w:HookScript("OnHide", m.Stop)
-	UI.OnSkin(m.Update) -- la neige remplace les particules (ou l'inverse) dès le changement de thème
+	UI.OnSkin(m.Update)
 	UI.OnSkin(m.Rail)
 	m.Rail()
 	m.Update()
@@ -1524,7 +1544,8 @@ local function TabInk(b)
 	end
 end
 
-function UI.styles.button(b, kit)
+local BUTTON_MIN_H = 24 -- hauteur la plus basse d'un bouton sur image du jeu
+function UI.styles.button(b, kit, segment)
 	local tex, key = Images(kit)
 	local gameTabs = tex.gameTabs and GameAtlas(GAME_TABS.gameTab[1]) and GameAtlas(GAME_TABS.gameTabOn[1])
 	-- Onglet de partie en MMORPG et Noël : texte souligné sur la page (maquette s27 : l'encre se lisait mal sur l'image
@@ -1577,6 +1598,18 @@ function UI.styles.button(b, kit)
 	end
 	b.restKey = key
 	ShowLayer(b, key)
+	-- Bouton posé sur une image du jeu (Classique, plaque) : jamais sous 24 px, sinon le texte touche le bord bas de
+	-- l'image (maquette : boutons de 24) ; seule la hauteur ainsi relevée revient dans les autres thèmes (la croix
+	-- et un bouton agrandi par sa fenêtre gardent la leur). Un choix côte à côte (segment) garde la sienne : il
+	-- tient dans sa rangée.
+	local floor = not segment and (key == "gameUp" or key == "plate") and BUTTON_MIN_H or 0
+	if floor > 0 and b:GetHeight() < floor then
+		b.baseH = b.baseH or b:GetHeight()
+		b:SetHeight(floor)
+	elseif floor == 0 and b.baseH then
+		b:SetHeight(b.baseH)
+		b.baseH = nil
+	end
 	local textured = key ~= nil
 	SetInkStop(b, textured) -- texte sur la plaque ou l'onglet : jamais à l'encre, même posé sur une page de parchemin
 	-- Image du jeu avec son propre reflet au survol : pas de bordure qui s'allume en plus (Glow)
@@ -1900,7 +1933,7 @@ end
 -- Un choix d'une rangée de choix côte à côte. Choisi : fond d'accent rectangulaire (Moderne, l'or du logo, et
 -- contraste élevé), bouton du jeu (Classique) ou plaque dorée (MMORPG). Les autres restent transparents.
 function UI.styles.segment(b, kit)
-	UI.styles.button(b, kit)
+	UI.styles.button(b, kit, true)
 	local textured = b.restKey ~= nil
 	if not b.selected then
 		b.restKey = nil -- pas de plaque enfoncée au clic
@@ -3009,6 +3042,7 @@ end
 
 -- Bouton de chapitre de la barre latérale : rune, nom, chiffre d'or du nombre de réglages changés.
 -- b:SetActive(vrai) pour le chapitre ouvert, b:SetCount(n) pour ce chiffre (caché à zéro).
+local SIDE_NAME_GAP = 6 -- entre la fin du nom d'un chapitre et son chiffre d'or
 function UI.SideButton(parent, rune, name, onClick)
 	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(192, 38)
@@ -3034,7 +3068,7 @@ function UI.SideButton(parent, rune, name, onClick)
 	AlphaAnim(b.pulse, 0.35, 0.9, 1.5, "IN_OUT")
 	b.label = UI.Label(b, 13, nil, "dim")
 	b.label:SetPoint("LEFT", b.rune, "RIGHT", 10, 0)
-	b.label:SetPoint("RIGHT", -34, 0)
+	b.label:SetPoint("RIGHT", -8, 0) -- SetCount le pose ensuite jusqu'au chiffre d'or
 	b.label:SetJustifyH("LEFT")
 	b.label:SetWordWrap(false)
 	b.label:SetText(name)
@@ -3053,6 +3087,9 @@ function UI.SideButton(parent, rune, name, onClick)
 		self.badge:SetShown(self.count > 0)
 		self.badge.text:SetText(self.count > 99 and "99+" or tostring(self.count))
 		self.badge:SetWidth(math.max(18, math.ceil(self.badge.text:GetStringWidth())))
+		-- Nom sur une ligne (maquette) : il va jusqu'au chiffre d'or, ou jusqu'au bord quand il n'y en a pas
+		self.label:SetPoint("RIGHT", self.count > 0 and self.badge.text or self, self.count > 0 and "LEFT" or "RIGHT",
+			self.count > 0 and -SIDE_NAME_GAP or -8, 0)
 		-- Ce sont les choix du joueur, pas des changements de Lyorune : le texte le dit (retour d'essai)
 		self.tip = self.count == 1 and L["1 réglage différent de l'installation, choisi par vous. Une rune d'or le marque dans le chapitre."]
 			or self.count > 1 and L["%d réglages différents de l'installation, choisis par vous. Une rune d'or les marque dans le chapitre."]:format(self.count)

@@ -251,8 +251,13 @@ function Z:RefreshRunes(window)
 		if options.breath then
 			if UI.Calm() then options.breath:Stop() elseif not options.breath:IsPlaying() then options.breath:Play() end
 		end
-		if options.magic then options.magic.Update() end
+		if options.magic then
+			options.magic.Update()
+			options.magic.motes.Update()
+		end
 	end
+	local news = _G.LyoruneNews -- particules de l'en-tête des nouveautés, fenêtre ouverte
+	if news and news.motes and news:IsShown() then news.motes.Update() end
 	if not strip then return end
 	local wasCalm = strip.calm
 	strip.calm = UI.Calm() and true or false
