@@ -15380,8 +15380,10 @@ step("audit lot 14b : ligne Entre joueurs, commandes et bas des options", functi
     local function Said() return who.figs[2].arts.avis.text:GetText() end
     Z.db.syncEnabled = true master:Update()
     master:Run("OnClick", "LeftButton")
+    Z.FlushOptionDrawings() -- (bandes redessinées à leur tour, ILL.Later)
     assert(Z.db.syncEnabled == false and Said() == Z.L["Synchronisation coupée : rien ne part, rien n'est lu."], "clic : bande pas suivie")
     master.changed:Run("OnClick")
+    Z.FlushOptionDrawings()
     assert(Z.db.syncEnabled == true and Said() ~= Z.L["Synchronisation coupée : rien ne part, rien n'est lu."], "B034 : rune d'or, bande figee")
     -- B035 : /lyorune verrou, options ouvertes : « Annuler mes changements » paraît, puis s'en va au retour
     local w = Z:OptionsWindow()
@@ -19844,6 +19846,33 @@ step("relecture de la refonte : soins d'exemple d'une classe sans soin, contrast
   Z.SetOptions(saved)
   if Z:OptionsWindow():IsShown() then Z:ToggleOptions() end
   Z:Refresh()
+  assert(ok, err)
+end)
+
+step("Apparence : un reglage change ne redessine pas toutes les vignettes dans l'image du clic (gel en jeu, 11/12)", function()
+  local after, draw, saved = C_Timer.After, Z.DrawFakeCell, Z.db.shape
+  local pending, count = {}, 0
+  local ok, err = pcall(function()
+    Z.FlushOptionDrawings()
+    Z:ToggleOptions("Apparence")
+    Z.FlushOptionDrawings()
+    C_Timer.After = function(_, f) pending[#pending + 1] = f end -- (images du jeu : la suite attend)
+    Z.DrawFakeCell = function(...) count = count + 1 return draw(...) end
+    Z.SetOptions({ shape = saved == "BAR" and "TILE" or "BAR" })
+    assert(count <= 12, "cases dessinees dans l'image du clic (80 avant) : " .. count)
+    local frames, worst = 0, 0
+    while #pending > 0 and frames < 200 do
+      local list = pending pending = {} count = 0
+      for _, f in ipairs(list) do f() end
+      frames, worst = frames + 1, math.max(worst, count)
+    end
+    assert(frames > 1 and worst <= 12, "puis au plus 12 par image : " .. worst)
+  end)
+  C_Timer.After, Z.DrawFakeCell = after, draw
+  Z.FlushOptionDrawings()
+  Z.SetOptions({ shape = saved })
+  Z.FlushOptionDrawings()
+  if Z:OptionsWindow():IsShown() then Z:ToggleOptions() end
   assert(ok, err)
 end)
 

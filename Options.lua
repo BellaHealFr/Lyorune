@@ -356,6 +356,14 @@ local function TextureChoices()
 	return list
 end
 
+-- Une bande redessinée à son tour (ILL.Later), une seule fois même demandée plusieurs fois : toutes les bandes
+-- d'une page, redessinées dans l'image du clic, figeaient le jeu (Apparence, retour de l'auteur, 11/12/2026)
+local function BandChanged(band)
+	if band.queuedChange then return end
+	band.queuedChange = true
+	ILL.Later(3, function() band.queuedChange = nil band.Changed() end)
+end
+
 -- Chaque ligne affichée d'une page se remet à jour
 local function RefreshPage(page)
 	if page.hides then -- une partie qui paraît ou disparaît (réglages changés de l'Accueil) : seulement si l'état change
@@ -365,7 +373,7 @@ local function RefreshPage(page)
 	end
 	for _, part in ipairs(page.parts) do
 		local widget = part.widget
-		if widget.signed and widget:IsShown() then widget.Changed() -- (bande tout entière décrite par ses réglages)
+		if widget.signed and widget:IsShown() then BandChanged(widget) -- (bande tout entière décrite par ses réglages)
 		elseif widget.Update and widget:IsShown() then widget:Update() end
 	end
 end
@@ -519,7 +527,15 @@ local function ShapePicker(page, width)
 	undo.label:SetJustifyH("CENTER")
 	undo.tip = L["Rétablit la forme et les tailles d'avant le dernier choix."]
 	picker.Update = function()
-		for _, thumb in ipairs(thumbs) do DrawThumb(thumb) end
+		-- chaque forme à son tour (ILL.Later) : les huit, redessinées dans l'image du clic, figeaient le jeu
+		for _, thumb in ipairs(thumbs) do
+			thumb.chosen = Z.db.shape == thumb.id -- (le cadre doré du choix, tout de suite ; la case suit)
+			UI.PickColors(thumb)
+			if not thumb.queued then
+				thumb.queued = true
+				ILL.Later(1, function() thumb.queued = nil DrawThumb(thumb) end)
+			end
+		end
 		undo:SetAlpha(Z.shapeUndo and 1 or 0.4)
 		undo:EnableMouse(Z.shapeUndo ~= nil)
 	end
@@ -4143,6 +4159,12 @@ function ILL.Step()
 	end
 	if queue[1] then C_Timer.After(0, ILL.Step) else ILL.running = nil end
 end
+-- Pour les tests : tous les dessins en attente, tout de suite (un faux minuteur peut avoir arrêté la chaîne)
+function Z.FlushOptionDrawings()
+	local queue = ILL.later
+	ILL.running = nil
+	while queue[1] do Z:Try("dessin des options", table.remove(queue, 1)[2]) end
+end
 function ILL.Later(weight, fn)
 	local queue = ILL.later
 	queue[#queue + 1] = { weight, fn }
@@ -5958,8 +5980,10 @@ function ILL.CellPick(specsOf, height, world)
 		local w, h = ILL.PaintCells(art, specsOf(value))
 		art:SetSize(math.max(1, w), height)
 	end
-	return { height = height, look = true, state = ILL.DbState, draw = function(tile, value)
-		if tile.box then Paint(tile, value) else ILL.QueueTile(tile, Paint) end -- (déjà dessinée : tout de suite)
+	-- Redessin aussi à son tour (un réglage changé redessinait les 70 vignettes dans la même image : le clic figeait
+	-- le jeu, retour de l'auteur, 11/12/2026) ; une vignette déjà dans la file n'y entre pas deux fois
+	return { height = height, look = true, state = ILL.DbState, draw = function(tile)
+		ILL.QueueTile(tile, Paint)
 	end }
 end
 -- Les vignettes d'Apparence suivent l'allure des cases : look = true, redessinées à chaque réglage changé, page à
@@ -9068,7 +9092,7 @@ AfterChange = function()
 			if page.reset then page.reset:SetShown(chapter.changes > 0) end
 			-- bandes de la page à l'écran seulement (fenêtre fermée ou autre chapitre : rien n'est redessiné)
 			if page.bands and window and window:IsShown() and page.scroll:IsShown() then
-				for _, band in ipairs(page.bands) do band.Changed() end
+				for _, band in ipairs(page.bands) do BandChanged(band) end -- (à leur tour : pas dans l'image du clic)
 			end
 			if page.looks and window and window:IsShown() and page.scroll:IsShown() then
 				local look = ILL.LookState() -- (seulement si l'allure des cases a changé)
