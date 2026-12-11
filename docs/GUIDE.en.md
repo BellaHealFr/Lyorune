@@ -214,7 +214,7 @@ Lyorune keeps your macros in a library. You write a macro once, then put it on a
 /cast Rejuvenation
 ```
 
-A macro found on the Internet with `[@mouseover]` works as it is. To place the player of the frame yourself, write `{cible}`: `/cast [@cible,dead] Resurrection; [@cible] Flash Heal`. A written target (`[@player]`) is always respected. If you prefer your macros to go out exactly as written, untick "A command without a target aims at the frame" in the library.
+A macro found on the Internet with `[@mouseover]` works as it is. To place the player of the frame yourself, write `{cible}`: `/cast [@cible,dead] Resurrection; [@cible] Flash Heal`. A written target (`[@player]`) is always respected. If you prefer your macros to go out exactly as written, untick "A command without a target aims at the cell" in the library.
 
 **One macro for both specializations.** The game condition `[spec:1]` or `[spec:2]` picks the spell according to your talents:
 

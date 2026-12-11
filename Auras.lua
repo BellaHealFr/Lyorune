@@ -800,9 +800,9 @@ end
 -- (« Tous » et « Utiles »), sans « À ignorer » ni un sort bloqué (lockouts : montré au bout de mes soins). Une aura
 -- n'est jamais montrée deux fois (par son numéro d'aura, s'il se lit). Remplit et rend out. Sert aussi à la bande
 -- des options (Options.lua, 10g), avec de fausses auras : le même tri que les vraies cases.
-local taken, order = {}, nil -- (order : la liste remplie par l'appel en cours)
-local function Put(aura)
-	order[#order + 1] = aura
+local taken = {}
+local function Put(out, aura)
+	out[#out + 1] = aura
 	local id = aura.auraInstanceID
 	if id and not issecret(id) then taken[id] = true end
 end
@@ -813,7 +813,6 @@ end
 function Z.DebuffOrder(harmful, dispellable, lockouts, out)
 	wipe(out)
 	wipe(taken)
-	order = out
 	local listedMax, _, othersMax = Z.DebuffPlaces()
 	local listedShown, shownRow = 0, Z.ShownPlace() > 0
 	for i = 1, #harmful do
@@ -821,11 +820,11 @@ function Z.DebuffOrder(harmful, dispellable, lockouts, out)
 		local aura = harmful[i]
 		if (InList(Z.db.importantNames, aura) or (shownRow and IsShown(aura))) and not (lockouts and IsLockout(aura)) then
 			listedShown = listedShown + 1
-			Put(aura)
+			Put(out, aura)
 		end
 	end
 	for _, aura in ipairs(dispellable) do
-		if not Taken(aura) then Put(aura) end
+		if not Taken(aura) then Put(out, aura) end
 	end
 	local others, useful = 0, Z.db.debuffMode == "USEFUL"
 	for i = 1, #harmful do
@@ -833,7 +832,7 @@ function Z.DebuffOrder(harmful, dispellable, lockouts, out)
 		local aura = harmful[i]
 		if not Taken(aura) and not IsIgnored(aura) and not (lockouts and IsLockout(aura)) and (not useful or Useful(aura)) then
 			others = others + 1
-			Put(aura)
+			Put(out, aura)
 		end
 	end
 	return out

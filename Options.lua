@@ -4132,27 +4132,31 @@ ILL.COMMON = { "lowHealth", "lowHealthAt", "healthyFade", "healthyFadeAt", "rang
 -- pèse 1, une bande 3), pendant le fondu d'entrée de la page. Apparence (70 fausses cases) faisait attendre le clic.
 ILL.PER_FRAME = 3
 ILL.later = {}
+function ILL.Step()
+	local queue, used = ILL.later, 0
+	while queue[1] and (used == 0 or used + queue[1][1] <= ILL.PER_FRAME) do
+		local job = table.remove(queue, 1)
+		used = used + job[1]
+		Z:Try("dessin des options", job[2])
+	end
+	if queue[1] then C_Timer.After(0, ILL.Step) else ILL.running = nil end
+end
 function ILL.Later(weight, fn)
 	local queue = ILL.later
 	queue[#queue + 1] = { weight, fn }
-	if #queue > 1 then return end -- (déjà en route)
-	local function Step()
-		local used = 0
-		while queue[1] and (used == 0 or used + queue[1][1] <= ILL.PER_FRAME) do
-			local job = table.remove(queue, 1)
-			used = used + job[1]
-			Z:Try("dessin des options", job[2])
-		end
-		if queue[1] then C_Timer.After(0, Step) end
-	end
-	C_Timer.After(0, Step)
+	if ILL.running then return end -- (déjà en route : une seule chaîne, même si un dessin en ajoute un autre)
+	ILL.running = true
+	C_Timer.After(0, ILL.Step)
 end
 
 -- signed : la bande ne montre que ses réglages (keys) ; à l'ouverture de la page, elle n'est redessinée que si l'un
 -- d'eux a changé, et son premier dessin attend son tour (ILL.Later) : les bandes d'Apparence, dessinées d'un coup,
--- figeaient le jeu puis retardaient le clic
-function ILL.Make(draw, keys, signed)
-	for _, key in ipairs(ILL.COMMON) do keys[#keys + 1] = key end
+-- figeaient le jeu puis retardaient le clic. nocells : la bande ne dessine aucune case de joueur, elle ne suit pas
+-- ILL.COMMON (glisser « Vie basse sous » ne la redessine pas)
+function ILL.Make(draw, keys, signed, nocells)
+	if not nocells then
+		for _, key in ipairs(ILL.COMMON) do keys[#keys + 1] = key end
+	end
 	return function(page, width)
 		local band = UI.Band(page, width, draw, keys)
 		band.signed = signed
@@ -5002,7 +5006,7 @@ ILL.Macros = ILL.FollowClicks(ILL.Make(function()
 				a:SetSize(iconsW + (count > 0 and M.GAP or 0) + M.ARROW_W + M.GAP + a.bar:GetWidth(), math.max(height, M.SLOT))
 			end },
 	}
-end, { "actionBarMacros", "rankChoice" }))
+end, { "actionBarMacros", "rankChoice" }, nil, true))
 
 -- Affaiblissements (maquette : illDispel, illIcons ; 10g1). Ce que voit votre classe : les types qu'elle dissipe
 -- (Z.canDispel, de Z.dispelSpells), le vrai tri des places (Z.DebuffOrder, Auras.lua) sur une liste d'affaiblissements
@@ -6606,7 +6610,7 @@ ILL.AlertScreenBand = ILL.Make(function()
 			and "En /dire autour de vous, et en bleu en haut de votre écran. Hors instance, le jeu interdit /dire à un addon : l'annonce part dans le groupe."
 			or "Dans le canal du groupe ou du raid, et en bleu en haut de votre écran. Seulement en groupe."] } }
 end, { "alertChannel", "manaAlert", "regenAlert", "resAlert", "manaThreshold", "regenThreshold", "manaText", "regenText",
-	"resText", function() return ILL.alertFlash or "" end })
+	"resText", function() return ILL.alertFlash or "" end }, nil, true)
 -- (« Tester » et les textes d'annonce redessinent cette bande : ILL.alertBand, AlertText)
 function ILL.AlertScreen(page, width)
 	ILL.alertBand = ILL.AlertScreenBand(page, width)
@@ -6731,7 +6735,7 @@ ILL.ManaCurve = ILL.Make(function()
 	return { { kind = "courbe", go = "manaThreshold", build = ILL.BuildCurve, paint = ILL.PaintCurve, captionW = 300,
 		caption = ILL.NoMana() and L["Votre classe n'a pas de mana : rien ne part."]
 			or L["Votre mana pendant un combat : ce qui part, et quand. Une annonce de mana faible toutes les 30 secondes au plus."] } }
-end, { "manaThreshold", "regenThreshold", "manaAlert", "soundMana", "regenAlert" })
+end, { "manaThreshold", "regenThreshold", "manaAlert", "soundMana", "regenAlert" }, nil, true)
 
 -- Signaux de ma mana : un petit écran à 12 % de mana, avec le liseré du seuil choisi, et ma case (ma classe, mon nom,
 -- ma barre de mana si elle est montrée) avec le trait des 5 secondes à sa vraie place
@@ -7524,7 +7528,7 @@ ILL.Windows = ILL.Make(function()
 		{ kind = "logo", go = "logoAnimation", build = ILL.BuildLogo, paint = ILL.PaintLogo, captionW = 160, caption = L[logo] },
 		{ kind = "fenetre", go = "windowTheme", build = ILL.BuildWindow, paint = ILL.PaintWindow, captionW = 240, caption = window },
 	}, 28
-end, { "windowTheme", "highContrast", "magicEffects", "reduceMotion", "showRunes", "logoAnimation" })
+end, { "windowTheme", "highContrast", "magicEffects", "reduceMotion", "showRunes", "logoAnimation" }, nil, true)
 
 -- Frise des performances (maquette illPerf) : deux secondes de portée (2 vérifications par seconde, 1 en mode
 -- performance, Frames.lua) et les mises à jour des icônes (chaque changement, ou regroupées par dixième de seconde,
