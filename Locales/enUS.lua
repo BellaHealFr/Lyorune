@@ -563,8 +563,8 @@ Z.translations.enUS = {
 		"|cff33dd88Test mode|r shows a fake group that lives like a real one: wounded players, incoming heals, dispels, low health. Click a cell: your real spell is cast on you, and the cell reacts (heal, buff, Leeroy's resurrection).\n\nOpen it with |cff33dd88/lyorune test|r, or with \"5\", \"10\", \"25\" or \"40\" under the preview cell of the options. Drag its banner to move it; a second click on the same number, or the |cff33dd88Close|r button at the end of the banner, leaves it; it also closes by itself in combat.",
 	["Tout se règle ici et s'enregistre tout seul. Rien n'est obligatoire : chaque élément a sa case à cocher.\n\n"
 			.. "À gauche, les |cff33dd88chapitres|r, rangés en cinq familles (Commencer, Soigner, Voir, Groupe, Partager) ; un chiffre d'or compte vos réglages changés.\n\n"
-			.. "Son habillage se choisit dans Général et aide : Moderne, Classique, MMORPG, Noël ou celui de votre classe."] =
-		"Everything is set here and saved by itself. Nothing is mandatory: every element has its checkbox.\n\nOn the left, the |cff33dd88chapters|r, sorted into five families (Get started, Heal, Display, Group, Share); a golden number counts your changed settings.\n\nIts look is picked in General and help: Modern, Classic, MMORPG, Christmas or the one for your class.",
+			.. "Son habillage se choisit dans Général et aide, sur des vignettes : Moderne, Classique, MMORPG, Noël ou celui de votre classe."] =
+		"Everything is set here and saved by itself. Nothing is mandatory: every element has its checkbox.\n\nOn the left, the |cff33dd88chapters|r, sorted into five families (Get started, Heal, Display, Group, Share); a golden number counts your changed settings.\n\nIts look is picked in General and help, on thumbnails: Modern, Classic, MMORPG, Christmas or the one for your class.",
 	["Tout le chapitre tient sur une page, chaque partie sous son titre ; ses |cff33dd88onglets|r, sous son nom, y font défiler et suivent votre lecture (l'onglet ouvert est souligné). La case au bout d'un titre allume ou coupe la fonction de sa partie ; les réglages qui en dépendent se grisent, et un réglage propre à un seul choix (Ordre des rôles, en rangement « Par rôle ») n'apparaît qu'avec lui. En tête d'une partie, une |cff33dd88bande|r de fausses cases montre ce que ses réglages changent ; ses barres glissent quand vous en changez un, avec « Barres animées ». Un choix qui se voit se fait en vignettes, de petites cases dessinées avec ce choix. Un nombre se règle sur un rail : son |cffffd140trait d'or|r marque la valeur d'installation. Les noms y sont courts, la recherche garde le nom complet ; survolez un réglage, son explication s'écrit dans « À quoi ça sert ».\n\n"
 			.. "Pour revenir en arrière : la |cffffd140rune d'or|r d'un réglage changé, « Rétablir cette page » à côté du nom du chapitre, "
 			.. "ou « Annuler mes changements », en bas à gauche. En bas à droite, « Enregistrer mes réglages » les garde sous un nom."] =
@@ -1861,4 +1861,26 @@ Z.translations.enUS = {
 	["en cours"] = "in use",
 	["sans Lyorune"] = "without Lyorune",
 	["vous, %s"] = "you, %s",
+	["Langue du jeu"] = "Game language",
+	["Clic : options ; clic droit : mode test"] = "Click: options; right click: test mode",
+	["Pas de bouton"] = "No button",
+	["Aurore : des lueurs qui dérivent"] = "Aurora: drifting glows",
+	["Sceau : une lumière passe de gemme en gemme"] = "Seal: a light goes from gem to gem",
+	["Souffle : une onde lente"] = "Breath: a slow wave",
+	["Aucune animation"] = "No animation",
+	["Logo immobile (effets magiques coupés)"] = "Still logo (magic effects off)",
+	["Logo immobile (animations réduites)"] = "Still logo (reduced motion)",
+	["lumière de soin coupée (animations réduites)"] = "healing light off (reduced motion)",
+	["lumière de soin dans l'en-tête"] = "healing light in the header",
+	["inscription runique en bas"] = "runic inscription at the bottom",
+	["ni lumière ni runes"] = "no light, no runes",
+	["0 s"] = "0 s", ["1 s"] = "1 s", ["2 s"] = "2 s",
+	["%d par s"] = "%d per s",
+	["%d mises à jour"] = "%d updates",
+	["Mode performance : portée une fois par seconde, icônes regroupées (un dixième de seconde de retard au plus). Rien ne disparaît."] = "Performance mode: range once per second, icons grouped (a tenth of a second late at most). Nothing disappears.",
+	["Normal : portée deux fois par seconde, icônes mises à jour à chaque changement"] = "Normal: range twice per second, icons updated at every change",
+	["Hors combat : un faux groupe de 5, 25 et 40 joueurs, comparé aux autres addons de soin chargés."] = "Out of combat: a fake group of 5, 25 and 40 players, compared with the other healing addons loaded.",
+	["Langue de Lyorune (après /reload)"] = "Lyorune language (after /reload)",
+	["Thème des fenêtres (pas des cases) : un clic habille cette fenêtre"] = "Window theme (not the cells): a click dresses this window",
+	["Inscription runique en bas"] = "Runic inscription at the bottom",
 }

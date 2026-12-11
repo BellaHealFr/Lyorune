@@ -527,6 +527,7 @@ local function SkinName(value)
 	if value == "CLASS" then value = Z.classSkin and Z.classSkin[Z.class] end
 	return UI.skins[value] and value or "MODERN"
 end
+UI.SkinName = SkinName -- (vignettes des thèmes, Options.lua)
 
 local SCENE_GONE_ALPHA = 0.92 -- voile uni d'un thème dont le paysage manque
 local PLATE_ALPHA = 0.55 -- plaque de lecture, sauf thème qui la veut plus opaque (plateAlpha)
@@ -2636,7 +2637,7 @@ end
 -- Vignette d'un choix (maquette des options, « .pick ») : un petit dessin en haut (t.art, que chaque chapitre
 -- remplit), le nom du choix dessous, sur un fond de champ au trait fin. Survolée : trait plus clair et nom en clair ;
 -- choisie (t:SetChosen(true)) : trait de l'accent et nom en clair. Largeur : 92 au moins, sinon celle du nom.
-local PICK = { MIN_W = 92, TOP = 7, GAP = 5, BOTTOM = 5, TEXT_H = 12, SPACE = 8 }
+local PICK = { MIN_W = 92, TOP = 7, GAP = 5, BOTTOM = 5, TEXT_H = 12, SPACE = 8, GROUP_H = 16 }
 UI.PICK = PICK
 
 -- Sur une page de parchemin, l'encre « edge » vaut « line » : le survol y prend l'accent pour rester visible.
@@ -2699,8 +2700,13 @@ function UI.Picks(parent, label, choices, get, set, art, x, width)
 	p.runeY = 0 -- rune d'or d'un réglage changé : à la hauteur du nom (UI.ChangedRune)
 	p.tiles = {}
 	local height = art and art.height or 14
+	-- art.columns : vignettes de même largeur, columns par rangée ; un choix qui porte un groupe (3e champ, Thème des
+	-- fenêtres) ouvre une rangée sous le petit titre de son groupe (maquette .th6 small)
+	local columns = art and art.columns
+	local each = columns and math.floor((width - x - PICK.SPACE * (columns - 1)) / columns)
 	local left, top, tileH = x, -20, 0
-	local rows, row = {}, nil
+	local rows, row, group, column = {}, nil, nil, 0
+	p.groups = {}
 	for i, choice in ipairs(choices) do
 		local t = UI.PickTile(p, choice[2], height, function()
 			if get() == choice[1] then return end
@@ -2710,10 +2716,30 @@ function UI.Picks(parent, label, choices, get, set, art, x, width)
 		end)
 		t.value = choice[1]
 		tileH = t:GetHeight()
-		if left > x and left + t:GetWidth() > width then left, top = x, top - tileH - PICK.SPACE end
-		if left == x then row = { top = top } rows[#rows + 1] = row end
-		row[#row + 1] = t
-		left = left + t:GetWidth() + PICK.SPACE
+		if columns then
+			local opens = choice[3] and choice[3] ~= group
+			if i == 1 or opens or column == columns then
+				if i > 1 then top = top - tileH - PICK.SPACE end
+				if opens then
+					group = choice[3]
+					local head = UI.Label(p, 10.5, nil, "dim")
+					head:SetPoint("TOPLEFT", x, top)
+					head:SetText(group)
+					p.groups[#p.groups + 1] = head
+					top = top - PICK.GROUP_H
+				end
+				column = 0
+			end
+			t:SetWidth(each)
+			t.label:SetWidth(each - 8) -- (un nom plus long que la vignette est coupé, jamais hors du trait)
+			t:SetPoint("TOPLEFT", x + column * (each + PICK.SPACE), top)
+			column = column + 1
+		else
+			if left > x and left + t:GetWidth() > width then left, top = x, top - tileH - PICK.SPACE end
+			if left == x then row = { top = top } rows[#rows + 1] = row end
+			row[#row + 1] = t
+			left = left + t:GetWidth() + PICK.SPACE
+		end
 		p.tiles[i] = t
 	end
 	-- chaque rangée prend toute la largeur : parts égales, ou la place qui reste partagée si un nom est plus long

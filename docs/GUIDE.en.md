@@ -335,7 +335,7 @@ Drag the "Test mode" banner to move the fake group: your real frames will take t
 
 **General and help** chapter, "Lyorune windows" part: it dresses the options window, the guided tour and the small windows, never the cells.
 
-- **Window theme**: nine complete looks, picked from a list sorted into three groups, Styles, Classes and Season (a click opens it, the current theme is marked), each with its own frame, buttons, checkboxes and section titles. The change is immediate, no `/reload`, and the header (logo, name, version) stays the same; in Classic only, it takes the place it has in the game's windows.
+- **Window theme**: nine complete looks, picked on thumbnails sorted into three groups, Styles, Classes and Season (each thumbnail is a small window in its theme's colours, "My class" in your class's; a click dresses the window, the current theme has a golden edge), each with its own frame, buttons, checkboxes and section titles. Below the thumbnails, a miniature logo and window show the logo animation, the header's healing light and the runic inscription, as your settings make them; the logo animation is also picked on thumbnails, greyed out without magic effects or with reduced motion. The change is immediate, no `/reload`, and the header (logo, name, version) stays the same; in Classic only, it takes the place it has in the game's windows.
   - **Modern** (default): clean slate background with rounded corners, flat buttons, checkboxes where a rune is carved, the logo's gold and frost runes.
   - **Classic**: like the game's own windows, with a thin metal frame, even on all four sides, on a stone background; the Lyorune logo, its name and version stay in their place at the top left, as in the other themes, and the game's red cross closes the window; the red buttons, tabs and checkboxes are the game's own, and input fields are sunken. Lyorune's small windows have the same frame.
   - **MMORPG**: an open grimoire, in the game's diamond metal frame on a stone background. Each chapter is written in brown ink on the left page of the game's spellbook, with dark red titles; the preview cell stands on the right page, in the quest log frame, on a dark background; a ribbon marks the fold. On the pages, input fields and checkboxes are light hollows (the check is a dark red rune); elsewhere, buttons are bronze plates with a golden bevel that sink when clicked, and section titles are in an ancient script. A thin dark line from the quest log underlines each section title and tops "What it does". The What's new window is written in ink too, on the right page of the book. Names on the thank-you wall keep their class colour, darkened just enough to stay readable on the parchment (the priest's white turns dark grey). Nothing is written over the page ornaments.
@@ -503,7 +503,7 @@ A small round button in Lyorune's colours sits on the edge of the minimap.
 - **Shift + left click**: read what's new again.
 - **Drag**: move it around the minimap.
 
-Do not want it? Turn off "Minimap button" (General and help chapter, Language and minimap part). The `/lyorune` command always opens the options.
+Do not want it? Turn off "Minimap button" (General and help chapter, Language and minimap part: the minimap is drawn there, the button in its place, next to the language picked on three thumbnails). The `/lyorune` command always opens the options.
 
 ## 14. The runic inscription
 
@@ -528,7 +528,7 @@ Lyorune does not bother you with its errors: at most one discreet message per se
 
 ### The game slows down in a big raid?
 
-Lyorune only works when a player changes (health, heals, debuffs). Only the range is checked twice per second. On a modest computer or in a 40 player raid, turn on **Performance mode** (General and help chapter, Performance part): the range is then checked once per second, and heal and debuff icons are grouped (a tenth of a second late at most). Nothing disappears from your frames. This setting can be kept in a raid profile.
+Lyorune only works when a player changes (health, heals, debuffs). Only the range is checked twice per second. On a modest computer or in a 40 player raid, turn on **Performance mode** (General and help chapter, Performance part): the range is then checked once per second, and heal and debuff icons are grouped (a tenth of a second late at most). Nothing disappears from your frames. A two-second timeline shows the difference: range in green, icon updates in gold. This setting can be kept in a raid profile.
 
 To be sure, click **Measure performance** (further down the same part) or type `/lyorune measure`, out of combat. Lyorune runs its frames on a fake group of 5, 25 and 40 players and shows:
 - the time it would take each second in a busy fight, for each group size;
