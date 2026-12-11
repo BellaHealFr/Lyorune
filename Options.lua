@@ -4120,236 +4120,6 @@ function HOME.LatestVersion(page, width)
 end
 
 ----------------------------------------------------------------------------------------------------
--- Les amis de Lyorune : chiffres du projet (About.lua, écrits à chaque publication), mon carnet (Tally.lua),
--- un mot de l'auteur et le mur de remerciements (noms donnés par l'auteur, joueurs d'accord seulement)
-----------------------------------------------------------------------------------------------------
-local DISCORD = "discord.gg/uRaEPTGePu"
-
-local Grouped = Z.Grouped -- 12345 -> "12 345" (Tally.lua)
-
--- "2026-11-23" -> "23/11/2026"
-local function Day(iso)
-	local y, m, d = tostring(iso or ""):match("^(%d+)-(%d+)-(%d+)$")
-	return y and (d .. "/" .. m .. "/" .. y) or tostring(iso or "")
-end
-
--- Une plaque : rune dorée, chiffre, mot
-local PLAQUE_H = 74
-local function Plaque(box, rune, label, width)
-	local p = CreateFrame("Frame", nil, box)
-	p:SetSize(width, PLAQUE_H)
-	p.bg = UI.Paint(UI.Tex(p, "BACKGROUND"), "panel")
-	p.bg:SetAllPoints()
-	p.border = UI.Paint(UI.Border(p, 1), "line")
-	p.rune = UI.Paint(UI.Rune(p, "ARTWORK", rune, 22), "gold")
-	p.rune:SetPoint("TOP", 0, -8)
-	p.value = UI.Label(p, 18, nil, "accent")
-	p.value:SetPoint("TOP", 0, -32)
-	p.label = UI.Label(p, 11, nil, "dim")
-	p.label:SetPoint("TOP", 0, -55)
-	p.label:SetText(L[label])
-	return p
-end
-
-local function FriendsNumbers(page, width)
-	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, PLAQUE_H + 62)
-	local each = math.floor((width - 20) / 3)
-	box.updates = Plaque(box, 12, "mises à jour", each)
-	box.updates:SetPoint("TOPLEFT")
-	box.downloads = Plaque(box, 6, "téléchargements", each)
-	box.downloads:SetPoint("TOPLEFT", each + 10, 0)
-	box.discord = Plaque(box, 8, "sur le Discord", each)
-	box.discord:SetPoint("TOPLEFT", 2 * (each + 10), 0)
-	box.when = UI.Label(box, 11, nil, "dim")
-	box.when:SetPoint("TOPLEFT", 0, -PLAQUE_H - 8)
-	box.when:SetWidth(width)
-	box.when:SetJustifyH("LEFT")
-	-- Lien du Discord à copier (un addon ne peut pas ouvrir de page)
-	box.linkLabel = UI.Label(box, 12)
-	box.linkLabel:SetPoint("TOPLEFT", 0, -PLAQUE_H - 34)
-	box.linkLabel:SetText(L["Discord de Lyorune (Ctrl+C) :"])
-	box.link = UI.Edit(box, 220)
-	box.link:SetPoint("LEFT", box.linkLabel, "RIGHT", 8, 0)
-	box.link:SetText(DISCORD)
-	box.link:SetScript("OnTextChanged", function(self)
-		if self:GetText() ~= DISCORD then self:SetText(DISCORD) self:HighlightText() end
-	end)
-	box.Update = function(self)
-		local about = Z.about or {}
-		self.updates.value:SetText(Grouped(#(Z.changes or {})))
-		self.downloads.value:SetText(Grouped((about.github or 0) + (about.curseforge or 0)))
-		self.discord.value:SetText(Grouped(about.discord or 0))
-		self.when:SetText(L["Chiffres du %s (GitHub et CurseForge), mis à jour à chaque version de Lyorune."]:format(Day(about.date)))
-	end
-	box:SetScript("OnShow", box.Update)
-	box:Update()
-	Register(page, L["Lyorune en chiffres"], box)
-	return box
-end
-
--- Canal des soigneurs (Channels.lua) : à quoi il sert, les règles en trois lignes, puis où écrire dans chaque canal rejoint
-local CHANNEL_RULES = {
-	"Ouverts à tous, quelle que soit la langue de votre jeu : le français, l'anglais ou les deux, à votre choix. Le jeu sépare l'Alliance et la Horde : chaque faction a son canal.",
-	"Entraide et bienveillance entre soigneurs de tous niveaux, et Lyorune bien sûr. Ni publicité, ni vente, ni insulte.",
-	"Lyorune n'y écrit jamais à votre place. Un gêneur ? Clic droit sur son nom : Ignorer ou Signaler, comme partout dans le jeu.",
-}
-
-local function ChannelBox(page, width)
-	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, 20)
-	box.intro = UI.Label(box, 12)
-	box.intro:SetPoint("TOPLEFT", 4, 0)
-	box.intro:SetWidth(width - 8)
-	box.intro:SetJustifyH("LEFT")
-	box.intro:SetSpacing(3)
-	box.intro:SetText(L["Un lieu pour que les soigneurs échangent entre eux : vos façons de jouer, vos spécialisations et vos talents, vos astuces de placement ou de mana, vos difficultés comme vos réussites. Débutant ou vétéran, chacun y apprend des autres."])
-	box.rules = UI.Label(box, 11, nil, "dim")
-	box.rules:SetPoint("TOPLEFT", box.intro, "BOTTOMLEFT", 0, -8)
-	box.rules:SetWidth(width - 8)
-	box.rules:SetJustifyH("LEFT")
-	box.rules:SetSpacing(3)
-	local lines = {}
-	for i, rule in ipairs(CHANNEL_RULES) do lines[i] = "- " .. L[rule] end
-	box.rules:SetText(table.concat(lines, "\n"))
-	box.where = UI.Label(box, 12, nil, "accent")
-	box.where:SetPoint("TOPLEFT", box.rules, "BOTTOMLEFT", 0, -8)
-	box.where:SetWidth(width - 8)
-	box.where:SetJustifyH("LEFT")
-	box.Update = function(self)
-		local parts, numbers = {}, Z.ChannelNumbers()
-		for _, lang in ipairs({ "FR", "EN" }) do
-			local here = numbers[lang]
-			if here and here.number then parts[#parts + 1] = ("/%d %s"):format(here.number, here.name) end
-		end
-		self.where:SetText(#parts > 0 and L["Pour y écrire : %s."]:format(table.concat(parts, L[" ou "])) or L["Aucun canal rejoint pour l'instant."])
-		Fit(self, math.ceil(self.intro:GetStringHeight() + self.rules:GetStringHeight() + self.where:GetStringHeight()) + 20)
-	end
-	box:SetScript("OnShow", box.Update)
-	Z.ChannelsChanged = function() if box:IsVisible() then box:Update() end end
-	box:Update()
-	return box
-end
-
--- Votre carnet : trois chiffres en tout et aujourd'hui (depuis la connexion), depuis quand, et la remise à zéro
-local TALLY_LINES = { { "heals", "Soins lancés" }, { "res", "Résurrections" }, { "buffs", "Buffs posés" } }
-local TALLY_H = 22
-local TALLY_ROWS = #TALLY_LINES + 1 -- les titres des deux colonnes, puis une ligne par chiffre
-
-local function NotebookBox(page, width)
-	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, TALLY_ROWS * TALLY_H + 52)
-	box.tallyRows, box.tonightRows = {}, {}
-	for x, title in pairs({ [200] = "En tout", [300] = "Aujourd'hui" }) do
-		local head = UI.Label(box, 11, nil, "dim")
-		head:SetPoint("TOPLEFT", x, 0)
-		head:SetText(L[title])
-	end
-	for i, line in ipairs(TALLY_LINES) do
-		local name = UI.Label(box, 12)
-		name:SetPoint("TOPLEFT", 4, -i * TALLY_H)
-		name:SetText(L[line[2]])
-		local value = UI.Label(box, 13, nil, "accent")
-		value:SetPoint("TOPLEFT", 200, -i * TALLY_H)
-		box.tallyRows[line[1]] = value
-		local tonight = UI.Label(box, 13, nil, "accent")
-		tonight:SetPoint("TOPLEFT", 300, -i * TALLY_H)
-		box.tonightRows[line[1]] = tonight
-	end
-	box.since = UI.Label(box, 11, nil, "dim")
-	box.since:SetPoint("TOPLEFT", 4, -TALLY_ROWS * TALLY_H - 2)
-	box.since:SetWidth(width - 4)
-	box.since:SetJustifyH("LEFT")
-	box.reset = ArmedButton(box, "Remettre mon carnet à zéro", "Cliquez encore pour confirmer", 240, function()
-		Z.ResetTally()
-		box:Update()
-	end)
-	box.reset:SetPoint("TOPLEFT", 0, -TALLY_ROWS * TALLY_H - 24)
-	Register(page, L["Remettre mon carnet à zéro"], box.reset)
-	box.Update = function(self)
-		local tally, tonight = Z.Tally(), Z.Tonight()
-		for _, line in ipairs(TALLY_LINES) do
-			local key = line[1]
-			self.tallyRows[key]:SetText(Grouped(tally[key]))
-			self.tonightRows[key]:SetText(Grouped(tonight[key]))
-		end
-		self.since:SetText(Z.db.notebook
-			and L["En tout depuis le %s, aujourd'hui depuis votre connexion, pour ce personnage. Tous vos sorts réussis comptent : cases, barres, macros et touches."]:format(Day(tally.since))
-			or L["Carnet éteint : plus rien n'est compté, vos chiffres sont gardés."])
-		self:SetAlpha(Z.db.notebook and 1 or 0.6)
-	end
-	box:SetScript("OnShow", box.Update)
-	Z.TallyChanged = function() if box:IsVisible() then box:Update() end end
-	box:Update()
-	Register(page, L["Votre carnet"], box)
-	return box
-end
-
--- Un mot de l'auteur, signé
-local function AuthorWord(page, width)
-	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, 20)
-	box.text = UI.Label(box, 12)
-	box.text:SetPoint("TOPLEFT", 4, 0)
-	box.text:SetWidth(width - 8)
-	box.text:SetJustifyH("LEFT")
-	box.text:SetSpacing(4)
-	box.text:SetText(L["Soigner, c'est le plus beau rôle de Warcraft. C'est voir une barre de vie plonger et la relever d'un geste, tenir tout un raid debout quand le boss frappe fort, sentir le groupe avancer parce que vous êtes là. J'aime ce jeu de tout mon cœur, et j'ai créé Lyorune pour que chaque soigneur vive ces instants pleinement, les yeux sur ses alliés et non sur ses cadres. Merci à vous qui le faites vivre, qui proposez des idées et signalez les bugs : chaque version vous doit un peu. Bons soins, et que la Lumière, la nature ou les esprits guident vos mains !"])
-	box.sign = UI.Label(box, 12, nil, "gold")
-	box.sign:SetPoint("TOPRIGHT", box.text, "BOTTOMRIGHT", 0, -6)
-	box.sign:SetText("BellaDroode")
-	box.Update = function(self) Fit(self, math.ceil(self.text:GetStringHeight()) + 26) end
-	box:Update()
-	return box
-end
-
--- Un ami du mur : son nom à la couleur de sa classe, puis sa classe et son mode de jeu (traduits mot par mot) ;
--- shown : le texte qui l'affiche (à l'encre sur une page de parchemin, couleur de classe assombrie pour rester lisible)
-local function FriendLine(friend, shown)
-	if type(friend) == "string" then return friend end
-	local text = friend.name or ""
-	if friend.class and friend.class ~= "" then
-		local r, g, b = Z.ClassColor(friend.class)
-		r, g, b = UI.InkColor(r, g, b, shown) -- assombrie sur le parchemin
-		text = ("|cff%02x%02x%02x%s|r"):format(math.floor(r * 255 + 0.5), math.floor(g * 255 + 0.5), math.floor(b * 255 + 0.5), text)
-	end
-	local about = {}
-	if Z.blessingSlotNames[friend.class or ""] then about[1] = L[Z.blessingSlotNames[friend.class]] end
-	for word in tostring(friend.mode or ""):gmatch("[^,]+") do
-		word = word:match("^%s*(.-)%s*$")
-		if word ~= "" then about[#about + 1] = L[word] end
-	end
-	if #about > 0 then text = text .. "  |cff" .. UI.Hex("dim", shown) .. table.concat(about, ", ") .. "|r" end
-	return text
-end
-
--- Mur de remerciements : les noms donnés par l'auteur (About.lua), sinon une invitation
-local function ThanksWall(page, width)
-	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, 20)
-	box.thanks = UI.Label(box, 13, nil, "gold")
-	box.thanks:SetPoint("TOPLEFT", 4, 0)
-	box.thanks:SetWidth(width - 8)
-	box.thanks:SetJustifyH("CENTER")
-	box.thanks:SetSpacing(6)
-	box.how = UI.Label(box, 11, nil, "dim")
-	box.how:SetPoint("TOPLEFT", box.thanks, "BOTTOMLEFT", 0, -10)
-	box.how:SetWidth(width - 8)
-	box.how:SetJustifyH("LEFT")
-	box.how:SetSpacing(3)
-	box.how:SetText(L["Ce mur remercie les joueurs qui font grandir Lyorune : en proposant des améliorations, en signalant des bugs régulièrement pour le rendre le plus parfait possible, ou en le faisant connaître autour d'eux. Vous en êtes ? Dites-le sur le Discord ou sur GitHub : un nom n'y figure qu'avec l'accord de son joueur."])
-	box.Update = function(self)
-		local lines = {}
-		for i, friend in ipairs(Z.about and Z.about.names or {}) do lines[i] = FriendLine(friend, self.thanks) end
-		self.thanks:SetText(#lines > 0 and table.concat(lines, "\n") or L["Votre nom ici ?"])
-		Fit(self, math.ceil(self.thanks:GetStringHeight() + self.how:GetStringHeight()) + 14)
-	end
-	box:Update()
-	Register(page, L["Merci"], box)
-	return box
-end
-
-----------------------------------------------------------------------------------------------------
 -- Bandes d'illustration (maquette : illIncoming, illShield, illLife, illRange) : de fausses cases dans l'état que
 -- chaque réglage change, dessinées avec les vraies règles des cases (Preview.lua, Fill) : la bande montre ce que
 -- vos cases feront. Légendes de la maquette, selon les réglages. Une ligne { "custom", ILL.Incoming } par bande.
@@ -7960,6 +7730,493 @@ function ILL.ReadBand(page, width)
 	return band
 end
 
+----------------------------------------------------------------------------------------------------
+-- Les amis de Lyorune (10l, maquette illChannel, illTally, htmlAmis) : les chiffres du projet sur une ligne (About.lua,
+-- écrits à chaque publication), le canal des soigneurs dessiné comme la discussion (vrais numéros des canaux
+-- rejoints, Channels.lua), mon carnet (Tally.lua) et la ligne du bilan, la lettre de l'auteur, le mur des
+-- remerciements (noms donnés par l'auteur, joueurs d'accord seulement). Des exemples, rien n'est envoyé.
+----------------------------------------------------------------------------------------------------
+ILL.DISCORD = "discord.gg/uRaEPTGePu"
+
+local Grouped = Z.Grouped -- 12345 -> "12 345" (Tally.lua)
+
+-- "2026-12-04" -> "4 décembre" (l'année seulement si ce n'est pas celle-ci)
+ILL.MONTHS = { "%s janvier", "%s février", "%s mars", "%s avril", "%s mai", "%s juin", "%s juillet", "%s août",
+	"%s septembre", "%s octobre", "%s novembre", "%s décembre" }
+local function Day(iso)
+	local y, m, d = tostring(iso or ""):match("^(%d+)-(%d+)-(%d+)$")
+	local month = ILL.MONTHS[tonumber(m or 0)]
+	if not month then return tostring(iso or "") end
+	d = tonumber(d)
+	local text = L[month]:format(d == 1 and L["1er"] or tostring(d))
+	if y ~= date("%Y") then text = L["%s %s"]:format(text, y) end -- (« 4 janvier 2025 », « January 4, 2025 »)
+	return text
+end
+
+-- Une phrase en petit, à gauche (maquette .sm6)
+function ILL.SmallText(parent, width, size)
+	local label = UI.Label(parent, size or 11, nil, "dim")
+	label:SetWidth(width)
+	label:SetJustifyH("LEFT")
+	label:SetSpacing(3)
+	return label
+end
+
+-- Lyorune en chiffres (maquette .nb6) : une ligne sobre, chaque chiffre à l'accent, des points entre ; la date dessous,
+-- puis le lien du Discord sur sa ligne, le champ à droite
+ILL.NUMBERS_HELP = "Les versions publiées (journal des versions), les téléchargements (GitHub et CurseForge) et les membres du Discord. Un addon n'a pas internet : chiffres du jour où votre version a été publiée."
+function ILL.FriendsNumbers(page, width)
+	local box = CreateFrame("Frame", nil, page)
+	box:SetSize(width, 20)
+	box.numbers = CreateFrame("Frame", nil, box)
+	box.numbers:SetPoint("TOPLEFT")
+	box.line = UI.Label(box.numbers, 12)
+	box.line:SetPoint("TOPLEFT")
+	box.line:SetWidth(width)
+	box.line:SetJustifyH("LEFT")
+	box.when = ILL.SmallText(box.numbers, width)
+	box.when:SetPoint("TOPLEFT", box.line, "BOTTOMLEFT", 0, -4)
+	Explain(box.numbers, L["Lyorune en chiffres"], ILL.NUMBERS_HELP)
+	Register(page, L["Lyorune en chiffres"], box, L[ILL.NUMBERS_HELP])
+	-- Lien du Discord à copier (un addon ne peut pas ouvrir de page)
+	box.linkLabel = UI.Label(box, 12)
+	box.linkLabel:SetText(L["Discord de Lyorune (Ctrl+C)"])
+	box.link = UI.Edit(box, 220)
+	box.link:SetText(ILL.DISCORD)
+	box.link:SetScript("OnTextChanged", function(self)
+		if self:GetText() ~= ILL.DISCORD then self:SetText(ILL.DISCORD) self:HighlightText() end
+	end)
+	Explain(box.link, L["Discord de Lyorune"], "Le lien à copier (Ctrl+C) : un addon ne peut pas ouvrir de page.")
+	Register(page, L["Discord de Lyorune"], box.link, L["Le lien à copier (Ctrl+C) : un addon ne peut pas ouvrir de page."])
+	box.Update = function(self)
+		local about, line = Z.about or {}, self.line
+		local function Part(n, word) return "|cff" .. UI.Hex("accent", line) .. Grouped(n) .. "|r " .. L[word] end
+		local dot = "  |cff" .. UI.Hex("dim", line) .. "·|r  "
+		line:SetText(Part(#(Z.changes or {}), "mises à jour") .. dot .. Part((about.github or 0) + (about.curseforge or 0), "téléchargements")
+			.. dot .. Part(about.discord or 0, "sur le Discord"))
+		self.when:SetText(L["Chiffres du %s, mis à jour à chaque version de Lyorune."]:format(Day(about.date)))
+		local top = math.ceil(line:GetStringHeight() + self.when:GetStringHeight()) + 4
+		self.numbers:SetSize(width, top)
+		local y = top + 8
+		self.link:ClearAllPoints()
+		self.link:SetPoint("TOPRIGHT", 0, -y)
+		self.linkLabel:ClearAllPoints()
+		self.linkLabel:SetPoint("LEFT", self, "TOPLEFT", 0, -(y + self.link:GetHeight() / 2))
+		Fit(self, y + self.link:GetHeight())
+	end
+	box:Update() -- (chiffres fixes pour une version ; RefreshPage le redessine à l'ouverture du chapitre)
+	return box
+end
+
+-- Canal des soigneurs (maquette illChannel) : la discussion telle qu'elle paraît dans chaque canal rejoint (vrai
+-- numéro et vrai nom, couleur des canaux du jeu), deux exemples par canal ; rien de rejoint : la ligne en gris
+ILL.CHANNEL = { MUTED_W = 250, COLOR = { 1, 0.753, 0.753 }, -- (couleur des canaux du jeu si ChatTypeInfo ne la donne pas)
+	SAID = { FR = { { "Elwen", "Bonsoir ! Une astuce pour tenir la mana en raid de 25 ?" }, { "Bella", "Boire entre deux packs, et la règle des 5 secondes !" } },
+		EN = { { "Holyfox", "Any tips for a new Restoration druid?" } } }, -- (ce qu'on lit dans le canal, dans sa langue)
+	HELLO = { FR = "Bonjour", EN = "Hello" } }
+-- Les canaux rejoints, français puis anglais : { lang, number, name }
+function ILL.Joined()
+	local numbers, list = Z.ChannelNumbers(), {}
+	for _, lang in ipairs({ "FR", "EN" }) do
+		local here = numbers[lang]
+		if here and here.number then list[#list + 1] = { lang = lang, number = here.number, name = here.name } end
+	end
+	return list
+end
+function ILL.JoinedKey()
+	local parts = {}
+	for _, ch in ipairs(ILL.Joined()) do parts[#parts + 1] = ch.number .. ch.name end
+	return table.concat(parts, ",")
+end
+ILL.Channel = ILL.Make(function()
+	local C, joined, lines = ILL.CHANNEL, ILL.Joined(), {}
+	for _, ch in ipairs(joined) do
+		-- (couleur du canal dans la discussion du joueur : WIM, Modules/ChatEngine.lua, ChatTypeInfo["CHANNEL" .. n])
+		local info = ChatTypeInfo and ChatTypeInfo["CHANNEL" .. ch.number]
+		local r, g, b = C.COLOR[1], C.COLOR[2], C.COLOR[3]
+		if info and info.r then r, g, b = info.r, info.g, info.b end
+		local hex = ("%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
+		for _, said in ipairs(C.SAID[ch.lang]) do
+			lines[#lines + 1] = "|cff" .. hex .. L["[%d. %s] [%s] : %s"]:format(ch.number, ch.name, said[1], said[2]) .. "|r"
+		end
+	end
+	local first = joined[1]
+	local say = ILL.SayFig("canal", first and "channel" .. first.lang or "channelFR", first and table.concat(lines, "\n") or L["Aucun canal rejoint pour l'instant."],
+		not first, not first and C.MUTED_W or nil)
+	say.caption = first and L["Vous y écrivez avec son numéro : /%d %s"]:format(first.number, C.HELLO[first.lang])
+		or L["Cochez une langue : Lyorune rejoint le canal du jeu, comme /join"]
+	return { say }
+end, { "channelFR", "channelEN", ILL.JoinedKey })
+-- (Channels.lua la redessine quand un canal est rejoint, quitté ou renuméroté : Z.ChannelsChanged)
+ILL.CHANNEL_HELP = "Un lieu pour que les soigneurs échangent entre eux : vos façons de jouer, vos spécialisations et vos talents, vos astuces de placement ou de mana, vos difficultés comme vos réussites. Débutant ou vétéran, chacun y apprend des autres."
+function ILL.ChannelBand(page, width)
+	local band = ILL.Channel(page, width)
+	band.channels = true
+	Z.ChannelsChanged = function() if band:IsVisible() then band.Changed() end end
+	Register(page, L["Canal des soigneurs"], band, L[ILL.CHANNEL_HELP])
+	return band
+end
+
+-- Règles du canal (maquette : une liste) ; l'aide garde le texte entier d'avant (rien ne se perd)
+ILL.CHANNEL_RULES = {
+	"Ouverts à tous, quelle que soit la langue de votre jeu. Chaque faction a son canal.",
+	"Entraide et bienveillance. Ni publicité, ni vente, ni insulte.",
+	"Lyorune n'y écrit jamais à votre place. Un gêneur ? Clic droit sur son nom : Ignorer ou Signaler.",
+}
+ILL.CHANNEL_RULES_LONG = {
+	"Ouverts à tous, quelle que soit la langue de votre jeu : le français, l'anglais ou les deux, à votre choix. Le jeu sépare l'Alliance et la Horde : chaque faction a son canal.",
+	"Entraide et bienveillance entre soigneurs de tous niveaux, et Lyorune bien sûr. Ni publicité, ni vente, ni insulte.",
+	"Lyorune n'y écrit jamais à votre place. Un gêneur ? Clic droit sur son nom : Ignorer ou Signaler, comme partout dans le jeu.",
+}
+function ILL.ChannelRules(page, width)
+	local box = CreateFrame("Frame", nil, page)
+	box:SetSize(width, 20)
+	box.rules, box.dots = {}, {}
+	for i, rule in ipairs(ILL.CHANNEL_RULES) do
+		box.dots[i] = UI.Label(box, 12, nil, "dim")
+		box.dots[i]:SetText("•")
+		box.rules[i] = ILL.SmallText(box, width - 18, 12)
+		box.rules[i]:SetText(L[rule])
+	end
+	local long = { L["Les règles du canal des soigneurs."] }
+	for _, rule in ipairs(ILL.CHANNEL_RULES_LONG) do long[#long + 1] = L[rule] end
+	Explain(box, L["Règles du canal"])
+	box.help = table.concat(long, "\n\n")
+	Register(page, L["Règles du canal"], box, box.help)
+	box.Update = function(self)
+		local y = 0
+		for i, text in ipairs(self.rules) do
+			self.dots[i]:SetPoint("TOPLEFT", 6, -y)
+			text:SetPoint("TOPLEFT", 18, -y)
+			y = y + math.ceil(text:GetStringHeight()) + 4
+		end
+		Fit(self, y)
+	end
+	box:Update()
+	return box
+end
+
+-- Votre carnet (maquette illTally) : le tableau de mes vrais chiffres (pâle carnet fermé), puis la ligne du bilan en
+-- sortant d'un donjon (un exemple, au vrai format de Tally.lua), ou ce qui arrive sans elle
+ILL.TALLY = { W = 300, ROW = 22, COLS = { 0, 100, 200 }, OFF = 0.35, HEAD = { 0.702, 0.702, 0.702 }, TEXT = { 0.91, 0.91, 0.91 },
+	VALUE = { 0.902, 0.753, 0.416 }, LINES = { { "heals", "Soins lancés" }, { "res", "Résurrections" }, { "buffs", "Buffs posés" } },
+	OUTING = { "Gnomeregan", 42, { 212, 3, 41 }, { 380, 5, 66 } } } -- (le donjon d'exemple : nom, minutes, ses chiffres, ceux du jour)
+function ILL.BuildTally(f)
+	local T = ILL.TALLY
+	local c = CreateFrame("Frame", nil, f)
+	for i, title in ipairs({ "En tout", "Aujourd'hui" }) do
+		local head = UI.Text(c, 11)
+		head:SetTextColor(T.HEAD[1], T.HEAD[2], T.HEAD[3])
+		head:SetPoint("TOPLEFT", T.COLS[i + 1], 0)
+		head:SetText(L[title])
+	end
+	c.tallyRows, c.tonightRows = {}, {}
+	for i, line in ipairs(T.LINES) do
+		local name = UI.Text(c, 12)
+		name:SetTextColor(T.TEXT[1], T.TEXT[2], T.TEXT[3])
+		name:SetPoint("TOPLEFT", T.COLS[1], -i * T.ROW)
+		name:SetText(L[line[2]])
+		for column, rows in ipairs({ c.tallyRows, c.tonightRows }) do
+			local value = UI.Text(c, 12)
+			value:SetTextColor(T.VALUE[1], T.VALUE[2], T.VALUE[3])
+			value:SetPoint("TOPLEFT", T.COLS[column + 1], -i * T.ROW)
+			rows[line[1]] = value
+		end
+	end
+	c:SetSize(T.W, #T.LINES * T.ROW + 14)
+	return c
+end
+function ILL.PaintTally(c)
+	local tally, tonight = Z.Tally(), Z.Tonight()
+	for _, line in ipairs(ILL.TALLY.LINES) do
+		c.tallyRows[line[1]]:SetText(Grouped(tally[line[1]]))
+		c.tonightRows[line[1]]:SetText(Grouped(tonight[line[1]]))
+	end
+	c:SetAlpha(Z.db.notebook and 1 or ILL.TALLY.OFF)
+end
+function ILL.TallyKey()
+	local t, n = Z.Tally(), Z.Tonight()
+	return table.concat({ t.since, t.heals, t.res, t.buffs, n.heals, n.res, n.buffs }, ",")
+end
+ILL.Tally = ILL.Make(function()
+	local db, T = Z.db, ILL.TALLY
+	local exit = db.notebook and db.tallyExit
+	local text
+	if exit then
+		local o = T.OUTING
+		text = ILL.LYO .. L["%s (%d min) : %s."]:format(o[1], o[2], Z.TallyNumbers(o[3][1], o[3][2], o[3][3])) .. " "
+			.. L["Bilan du jour : %s."]:format(Z.TallyNumbers(o[4][1], o[4][2], o[4][3]))
+	else
+		text = L[db.notebook and "En sortant d'un donjon : rien dans la discussion." or "Carnet fermé : rien n'est compté."]
+	end
+	local say = ILL.SayFig("bilan", "tallyExit", text, not exit)
+	say.caption = L["En sortant d'un donjon ou d'un raid, vivant"]
+	return {
+		{ kind = "carnet", go = "notebook", build = ILL.BuildTally, paint = ILL.PaintTally, captionW = T.W,
+			caption = L["Depuis le %s pour ce personnage ; aujourd'hui depuis votre connexion"]:format(Day(Z.Tally().since)) },
+		say,
+	}
+end, { "notebook", "tallyExit", ILL.TallyKey })
+ILL.TALLY_HELP = "Vos chiffres en tout, depuis le début du carnet, et aujourd'hui, depuis votre connexion, pour ce personnage. Tous vos sorts réussis comptent : cases, barres, macros et touches. Carnet fermé : plus rien n'est compté, vos chiffres sont gardés."
+function ILL.TallyBand(page, width)
+	local band = ILL.Tally(page, width)
+	band.tally = true
+	-- (un sort compté, page ouverte : seulement les chiffres du tableau ; réglages et remise à zéro : RefreshPage)
+	Z.TallyChanged = function()
+		local f = band.figs[1]
+		if band:IsVisible() and f and f.arts.carnet then ILL.PaintTally(f.arts.carnet) end
+	end
+	Register(page, L["Votre carnet"], band, L[ILL.TALLY_HELP])
+	return band
+end
+
+-- Remettre mon carnet à zéro : à droite, sous la case du bilan (deux clics)
+function ILL.NotebookReset(page, width)
+	local box = CreateFrame("Frame", nil, page)
+	box:SetSize(width, 24)
+	box.reset = ArmedButton(box, "Remettre mon carnet à zéro", "Cliquez encore pour confirmer", 200, function()
+		Z.ResetTally()
+		RefreshShownPages() -- (la date du carnet change : la bande se redessine)
+	end)
+	UI.FitButton(box.reset)
+	box.reset:SetPoint("TOPRIGHT")
+	Explain(box.reset, L["Remettre mon carnet à zéro"], "Demande un second clic pour confirmer.")
+	Register(page, L["Remettre mon carnet à zéro"], box.reset, L["Demande un second clic pour confirmer."])
+	return box
+end
+
+-- Un mot de BellaDroode (maquette .lt6) : une lettre, le grand guillemet d'or, trois paragraphes entiers, la signature
+-- et le sceau de la rune
+ILL.LETTER = { MAX_W = 560, LEFT = 30, GAP = 8, RUNE = 19, SEAL = 22, -- (rune « l », outils/runes.py)
+	WORDS = { "Soigner, c'est le plus beau rôle de Warcraft. C'est voir une barre de vie plonger et la relever d'un geste, tenir tout un raid debout quand le boss frappe fort, sentir le groupe avancer parce que vous êtes là.",
+		"J'aime ce jeu de tout mon cœur, et j'ai créé Lyorune pour que chaque soigneur vive ces instants pleinement, les yeux sur ses alliés et non sur ses cadres.",
+		"Merci à vous qui le faites vivre, qui proposez des idées et signalez les bugs : chaque version vous doit un peu. Bons soins, et que la Lumière, la nature ou les esprits guident vos mains !" } }
+-- Le sceau : la rune dans l'anneau de Cast.lua
+function ILL.Seal(parent, size, r, g, b)
+	local seal = CreateFrame("Frame", nil, parent)
+	seal:SetSize(size, size)
+	seal.ring = seal:CreateTexture(nil, "ARTWORK")
+	seal.ring:SetTexture(ILL.RING)
+	seal.ring:SetAllPoints()
+	seal.rune = UI.Rune(seal, "ARTWORK", ILL.LETTER.RUNE, math.floor(size * 0.6))
+	seal.rune:SetPoint("CENTER")
+	if r then
+		seal.ring:SetVertexColor(r, g, b, 1)
+		seal.rune:SetVertexColor(r, g, b, 1)
+	else
+		UI.Paint(seal.ring, "gold")
+		UI.Paint(seal.rune, "gold")
+	end
+	return seal
+end
+function ILL.AuthorWord(page, width)
+	local W = ILL.LETTER
+	local box = CreateFrame("Frame", nil, page)
+	local inner = math.min(width, W.MAX_W) - W.LEFT - 6
+	box:SetSize(width, 20)
+	box.quote = UI.Label(box, 34, nil, "accent")
+	box.quote:SetPoint("TOPLEFT", 2, 6)
+	box.quote:SetText("«")
+	box.paragraphs = {}
+	for i, words in ipairs(W.WORDS) do
+		local p = UI.Label(box, 13)
+		p:SetWidth(inner)
+		p:SetJustifyH("LEFT")
+		p:SetSpacing(7)
+		p:SetText(L[words])
+		box.paragraphs[i] = p
+	end
+	box.sign = UI.Label(box, 14, nil, "gold")
+	box.sign:SetText("BellaDroode")
+	local function Fonts()
+		UI.HeadFont(box.quote, 34)
+		UI.HeadFont(box.sign, 14)
+	end
+	Fonts()
+	UI.OnSkin(Fonts)
+	box.seal = ILL.Seal(box, W.SEAL)
+	box.seal:SetPoint("RIGHT", box.sign, "LEFT", -8, 0)
+	Explain(box, L["Un mot de BellaDroode"], "Le mot de BellaDroode, qui a créé Lyorune.")
+	Register(page, L["Un mot de BellaDroode"], box, L["Le mot de BellaDroode, qui a créé Lyorune."])
+	box.Update = function(self)
+		local y = 4
+		for _, p in ipairs(self.paragraphs) do
+			p:SetPoint("TOPLEFT", W.LEFT, -y)
+			y = y + math.ceil(p:GetStringHeight()) + W.GAP
+		end
+		self.sign:SetPoint("TOPRIGHT", self, "TOPLEFT", W.LEFT + inner, -(y + 4))
+		Fit(self, y + W.SEAL + 4)
+	end
+	box:Update()
+	return box
+end
+
+-- Merci (maquette .wl6) : une bande sombre, la rune entre deux traits d'or, une plaque par nom (à la couleur de sa
+-- classe, puis sa classe et son mode de jeu traduits), « Votre nom ici ? » en pointillés ; la phrase dessous
+ILL.WALL = { PLAQUE_W = 150, PAD_X = 14, PAD_Y = 7, GAP_X = 14, GAP_Y = 10, TOP = 34, LINE = { 0.541, 0.439, 0.220 },
+	EDGE = { 0.290, 0.255, 0.188 }, DASH = { 0.353, 0.329, 0.275 }, FILL = { 0.902, 0.753, 0.416, 0.05 },
+	GOLD = { 0.902, 0.753, 0.416 }, MUTE = { 0.663, 0.675, 0.694 }, DASH_LEN = 3, DASH_GAP = 3 }
+ILL.wallW = 480 -- (largeur du dessin : celle de la bande, posée à sa création)
+-- Un ami du mur : son nom, la couleur de sa classe, puis sa classe et son mode de jeu (traduits mot par mot)
+function ILL.FriendLine(friend)
+	if type(friend) == "string" then return friend, 1, 1, 1, "" end
+	local r, g, b = 1, 1, 1
+	if friend.class and friend.class ~= "" then r, g, b = Z.ClassColor(friend.class) end
+	local about = {}
+	if Z.blessingSlotNames[friend.class or ""] then about[1] = L[Z.blessingSlotNames[friend.class]] end
+	for word in tostring(friend.mode or ""):gmatch("[^,]+") do
+		word = word:match("^%s*(.-)%s*$")
+		if word ~= "" then about[#about + 1] = L[word] end
+	end
+	return friend.name or "", r, g, b, table.concat(about, ", ")
+end
+-- Pointillés autour d'un cadre (le jeu n'a pas de bordure en tirets)
+function ILL.Dashed(frame, color)
+	local M = ILL.WALL
+	frame.dashes = frame.dashes or {}
+	for _, dash in ipairs(frame.dashes) do dash:Hide() end
+	local w, h, n = frame:GetWidth(), frame:GetHeight(), 0
+	local function Dash(x, y, dw, dh)
+		n = n + 1
+		local dash = frame.dashes[n] or UI.Tex(frame, "BORDER")
+		frame.dashes[n] = dash
+		dash:SetColorTexture(color[1], color[2], color[3], 1)
+		dash:ClearAllPoints()
+		dash:SetPoint("TOPLEFT", x, -y)
+		dash:SetSize(dw, dh)
+		dash:Show()
+	end
+	local step = M.DASH_LEN + M.DASH_GAP
+	for x = 0, w - 1, step do
+		local len = math.min(M.DASH_LEN, w - x)
+		Dash(x, 0, len, 1)
+		Dash(x, h - 1, len, 1)
+	end
+	for y = step, h - 2, step do
+		local len = math.min(M.DASH_LEN, h - 1 - y)
+		Dash(0, y, 1, len)
+		Dash(w - 1, y, 1, len)
+	end
+end
+function ILL.Plaque(parent, nameSize)
+	local M = ILL.WALL
+	local p = CreateFrame("Frame", nil, parent)
+	p.fill = UI.Tex(p, "BACKGROUND", M.FILL[1], M.FILL[2], M.FILL[3], M.FILL[4])
+	p.fill:SetAllPoints()
+	p.edge = UI.Border(p, 1)
+	p.edge:SetColor(M.EDGE[1], M.EDGE[2], M.EDGE[3], 1)
+	p.name = UI.Text(p, nameSize or 14)
+	p.name:SetPoint("TOP", 0, -M.PAD_Y)
+	p.about = UI.Text(p, 11)
+	p.about:SetTextColor(M.MUTE[1], M.MUTE[2], M.MUTE[3])
+	p.about:SetPoint("TOP", p.name, "BOTTOM", 0, -2)
+	return p
+end
+function ILL.BuildWall(f)
+	local M = ILL.WALL
+	local c = CreateFrame("Frame", nil, f)
+	c.seal = ILL.Seal(c, 22, M.GOLD[1], M.GOLD[2], M.GOLD[3])
+	c.seal:SetPoint("TOP", 0, 0)
+	-- deux traits d'or de chaque côté du sceau, chacun clair au milieu et effacé aux bouts
+	c.lines = {}
+	for side = 1, 2 do
+		for half = 1, 2 do
+			local t = c:CreateTexture(nil, "ARTWORK")
+			t:SetTexture("Interface\\Buttons\\WHITE8X8")
+			local from, to = half == 1 and 0 or 1, half == 1 and 1 or 0
+			t:SetGradient("HORIZONTAL", CreateColor(M.LINE[1], M.LINE[2], M.LINE[3], from), CreateColor(M.LINE[1], M.LINE[2], M.LINE[3], to))
+			c.lines[#c.lines + 1] = { tex = t, side = side, half = half }
+		end
+	end
+	c.plaques = {}
+	c.you = ILL.Plaque(c, 13)
+	c.you.fill:Hide()
+	c.you.edge:Hide()
+	c.you.name:SetTextColor(M.GOLD[1], M.GOLD[2], M.GOLD[3])
+	return c
+end
+function ILL.PaintWall(c)
+	local M, width = ILL.WALL, ILL.wallW
+	-- les traits : de chaque côté du sceau, 12 pixels d'écart
+	local each = math.floor((width - 22 - 24) / 2)
+	for _, line in ipairs(c.lines) do
+		local x = (line.side == 1 and 0 or each + 22 + 24) + (line.half - 1) * math.floor(each / 2)
+		line.tex:ClearAllPoints()
+		line.tex:SetPoint("TOPLEFT", x, -11)
+		line.tex:SetSize(math.ceil(each / 2), 1)
+	end
+	-- les plaques : les noms donnés par l'auteur, puis l'invitation ; rangées centrées
+	local list = {}
+	for i, friend in ipairs(Z.about and Z.about.names or {}) do
+		local p = c.plaques[i] or ILL.Plaque(c)
+		c.plaques[i] = p
+		local name, r, g, b, about = ILL.FriendLine(friend)
+		p.name:SetText(name)
+		p.name:SetTextColor(r, g, b)
+		p.about:SetText(about)
+		list[#list + 1] = p
+	end
+	for i = #list + 1, #c.plaques do c.plaques[i]:Hide() end
+	c.you.name:SetText(L["Votre nom ici ?"])
+	c.you.about:SetText(L["Discord ou GitHub"])
+	list[#list + 1] = c.you
+	local rows, row, x = {}, nil, 0
+	for _, p in ipairs(list) do
+		local w = math.max(M.PLAQUE_W, math.ceil(math.max(p.name:GetStringWidth(), p.about:GetStringWidth())) + 2 * M.PAD_X)
+		local h = 2 * M.PAD_Y + math.ceil(p.name:GetStringHeight() + p.about:GetStringHeight()) + 2
+		p:SetSize(w, h)
+		if not row or x + w > width then
+			row = { width = 0, height = 0 }
+			rows[#rows + 1] = row
+			x = 0
+		end
+		row[#row + 1] = p
+		x = x + w + M.GAP_X
+		row.width, row.height = x - M.GAP_X, math.max(row.height, h)
+	end
+	local y = M.TOP
+	for _, line in ipairs(rows) do
+		local left = math.floor((width - line.width) / 2)
+		for _, p in ipairs(line) do
+			p:ClearAllPoints()
+			p:SetPoint("TOPLEFT", left, -y)
+			p:Show()
+			left = left + p:GetWidth() + M.GAP_X
+		end
+		y = y + line.height + M.GAP_Y
+	end
+	ILL.Dashed(c.you, M.DASH)
+	c:SetSize(width, y - M.GAP_Y)
+end
+function ILL.NamesKey()
+	local parts = {}
+	for _, friend in ipairs(Z.about and Z.about.names or {}) do parts[#parts + 1] = (ILL.FriendLine(friend)) end
+	return table.concat(parts, ",")
+end
+ILL.Wall = ILL.Make(function()
+	return { { kind = "mur", build = ILL.BuildWall, paint = ILL.PaintWall } }
+end, { ILL.NamesKey })
+ILL.THANKS_HELP = "Les joueurs qui font grandir Lyorune. Vous en êtes ? Dites-le sur le Discord ou sur GitHub : un nom n'y figure qu'avec l'accord de son joueur."
+function ILL.ThanksWall(page, width)
+	ILL.wallW = width - 2 * UI.BAND.PAD_X
+	local band = ILL.Wall(page, width)
+	band.wall = true
+	Explain(band, L["Merci"], ILL.THANKS_HELP)
+	Register(page, L["Merci"], band, L[ILL.THANKS_HELP])
+	return band
+end
+-- La phrase sous le mur
+function ILL.ThanksNote(page, width)
+	local box = CreateFrame("Frame", nil, page)
+	box:SetSize(width, 20)
+	box.how = ILL.SmallText(box, width)
+	box.how:SetPoint("TOPLEFT", 0, 0)
+	box.how:SetText(L["Ce mur remercie les joueurs qui font grandir Lyorune : en proposant des améliorations, en signalant des bugs régulièrement pour le rendre le plus parfait possible, ou en le faisant connaître autour d'eux. Vous en êtes ? Dites-le sur le Discord ou sur GitHub : un nom n'y figure qu'avec l'accord de son joueur."])
+	box.Update = function(self) Fit(self, math.ceil(self.how:GetStringHeight()) + 2) end
+	box:Update()
+	return box
+end
+
 -- Commandes (maquette .cm6) : sur deux colonnes, la commande à l'accent de la fenêtre ; dessous, où poser les touches
 local COMMANDS = {
 	{ "", "ouvrir cette fenêtre" }, { " test", "mode test (faux groupe)" }, { " tuto", "relancer le tutoriel" },
@@ -8617,23 +8874,26 @@ local function Chapters()
 		} },
 		{ name = "Les amis de Lyorune", family = "Partager", rune = 7, intro = "Lyorune en chiffres, le canal des soigneurs, votre carnet et un grand merci.", sections = {
 			{ "Lyorune en chiffres", tab = "Chiffres et canal", {
-				{ "custom", FriendsNumbers },
+				{ "custom", ILL.FriendsNumbers },
 			} },
 			{ "Canal des soigneurs", {
+				{ "custom", ILL.ChannelBand }, -- (maquette : la discussion, puis les deux cases et les règles)
 				{ "check", "channelFR", "Canal en français", "Rejoint le canal du jeu « LyoruneFR », pour échanger entre soigneurs en français : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/5 Bonjour). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneFR », pour parler soins et Lyorune." },
 				{ "check", "channelEN", "Canal en anglais", "Rejoint le canal du jeu « LyoruneEN », pour échanger entre soigneurs en anglais : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/6 Hello). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneEN », pour parler soins et Lyorune en anglais." },
-				{ "custom", ChannelBox },
+				{ "custom", ILL.ChannelRules },
 			} },
 			{ "Votre carnet", tab = "Carnet et merci", master = "notebook", {
 				{ "check", "notebook", "Tenir mon carnet", "Compte vos soins, vos résurrections et vos buffs réussis, pour chaque personnage, d'où qu'ils partent : cases, barres, macros, touches. Les dissipations ne comptent pas. Rien n'est envoyé : le carnet reste sur votre ordinateur.", desc = "Vos soins, résurrections et buffs réussis, par personnage." },
+				{ "custom", ILL.TallyBand }, -- (maquette : le tableau et la ligne du bilan, puis la case et la remise à zéro)
 				{ "check", "tallyExit", "Bilan en sortant d'un donjon", "En sortant d'un donjon ou d'un raid, une ligne dans la discussion donne son nom, sa durée et vos soins, résurrections et buffs dedans, puis ceux du jour (depuis votre connexion). Rien quand vous sortez mort, pour revenir après un wipe.", dep = { "notebook", true } },
-				{ "custom", NotebookBox },
+				{ "custom", ILL.NotebookReset },
 			} },
 			{ "Un mot de BellaDroode", {
-				{ "custom", AuthorWord },
+				{ "custom", ILL.AuthorWord },
 			} },
 			{ "Merci", {
-				{ "custom", ThanksWall },
+				{ "custom", ILL.ThanksWall },
+				{ "custom", ILL.ThanksNote },
 			} },
 		} },
 	}

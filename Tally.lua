@@ -114,6 +114,7 @@ end
 local function Numbers(heals, res, buffs)
 	return Z.L["%s soins, %s résurrections, %s buffs"]:format(Z.Grouped(heals), Z.Grouped(res), Z.Grouped(buffs))
 end
+Z.TallyNumbers = Numbers -- (la ligne d'exemple du bilan, page des amis)
 
 -- La ligne du bilan de la soirée, ou nil si rien n'a été compté depuis la connexion
 function Z.TonightLine()
