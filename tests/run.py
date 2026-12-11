@@ -17545,9 +17545,7 @@ end)
 step("refonte des options, sous-lot 10a3 : noms courts dans la page, nom long dans la recherche, deplacements de s21", function()
   -- Un nom court pas encore posé est permis jusqu'au sous-lot de son chapitre ; un sous-lot fini retire son
   -- chapitre de cette table, vide en 10n. Les noms « raccourcis » (10a3) et les titres à interrupteur (10a2) sont posés.
-  local LATER = { ["Mes soins"] = "10f", ["Affaiblissements"] = "10g",
-    ["Disposition"] = "10h", ["Joueurs"] = "10h", ["Apparence"] = "10i", ["Buffs et répartition"] = "10j",
-    ["Profils et partage"] = "10k", ["Général et aide"] = "10k", ["Les amis de Lyorune"] = "10l" }
+  local LATER = {}
   local MUST = { autoRes = true, clicksPerSpec = true, newSpellAlert = true, clickTooltip = true }
   local function Plain(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("’", "'"):gsub("\194\160", " ")) end
   Z:ToggleOptions("Accueil")
@@ -19264,6 +19262,26 @@ step("refonte des options, sous-lot 10k2b : General et aide, onglet Aide : nouve
   for _, k in ipairs(keys) do back[k] = saved[k] end
   Z.SetOptions(back)
   assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10n1 : bandes sans case de joueur hors de la vie et de la portee", function()
+  local function Follows(band, key)
+    for _, k in ipairs(band.keys or {}) do if k == key then return true end end
+  end
+  Z:ToggleOptions("Accueil")
+  local w = Z:OptionsWindow()
+  -- page, réglage propre à la bande, suit la vie basse
+  for _, case in ipairs({ { "Alertes", "regenThreshold", false }, { "Alertes", "alertChannel", false },
+      { "Général et aide", "windowTheme", false }, { "Vie et portée", "lowHealthAt", true } }) do
+    local page, band = w.Select(case[1])
+    for _, part in ipairs(page.parts) do
+      local x = part.widget
+      if x and x.isBand and Follows(x, case[2]) then band = x end
+    end
+    assert(band, case[1] .. " : bande de " .. case[2])
+    assert(not Follows(band, "lowHealth") == not case[3], case[1] .. " " .. case[2] .. " : vie basse suivie, attendu " .. tostring(case[3]))
+  end
+  w:Hide()
 end)
 
 step("refonte des options, sous-lot 10m2b : boutons sur image jamais sous 24 pixels, particules de l'en-tete comme la maquette dans chaque theme et dans les nouveautes, noms des chapitres sur une ligne", function()
