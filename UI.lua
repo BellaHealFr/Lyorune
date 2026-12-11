@@ -1928,8 +1928,10 @@ function UI.styles.side(b, kit)
 	UI.Paint(b.label, active and ((kit == "CLASSIC" or kit == "MMO") and "gold" or "text") or "dim")
 	UI.Paint(b.rune, active and "gold" or "dim", active and 1 or 0.7)
 	UI.RuneMatter(b.rune, "ARTWORK", active and 1 or 0.4)
+	-- Une seule taille dans tous les thèmes (demande de l'auteur, 11/12 : noms des chapitres uniformes), seule la
+	-- police change
 	local mmo = kit == "MMO" and UI.skin.sideFont ~= "STANDARD"
-	if b.label:SetFont(mmo and UI.skin.headFont or STANDARD_TEXT_FONT, mmo and 14 or 13, "") == false then
+	if b.label:SetFont(mmo and UI.skin.headFont or STANDARD_TEXT_FONT, 13, "") == false then
 		b.label:SetFont(STANDARD_TEXT_FONT, 13, "")
 	end
 	if b.Light then b:Light() end
