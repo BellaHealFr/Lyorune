@@ -1865,6 +1865,7 @@ local function Build()
 	window.logo:SetTexture("Interface\\AddOns\\Lyorune\\Media\\Logo")
 	window.titleX, window.headDrop = 48, UI.HEAD_DROP
 	UI.Decorate(window)
+	window.motes = UI.HeaderMotes(window) -- particules de l'en-tête, comme celles des options (maquette 10m)
 	window.sub = UI.Label(window, 11, nil, "dim")
 	window.sub:SetPoint("LEFT", window.title, "RIGHT", 10, 0)
 

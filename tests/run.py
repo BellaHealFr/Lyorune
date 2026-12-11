@@ -1996,7 +1996,7 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
   local sample = UI.Check(w, "essai", function() return true end, function() end)
   local button = w.news -- un bouton ordinaire (la croix prend celle du jeu sur le cadre de métal du Classique)
   local stage, group = w.witness.stage, w.witness.group
-  assert(w.magic and #w.magic.flakes == 0, "flocons crees sans theme a neige")
+  assert(w.magic and #w.magic.motes.flakes == 0, "flocons crees sans theme a neige")
   -- Thème d'essai de la famille MMORPG, aux images à lui (fond en mosaïque, bordure dessinée, cadre de la case
   -- témoin) : le moteur est prêt pour Noël et les thèmes de classe avant qu'ils existent
   UI.skins.ESSAI = setmetatable({ tex = { plate = "essai-plaque", plateDown = "essai-clic", tab = "essai-onglet",
@@ -2095,6 +2095,7 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
   assert(c.spark and c.sparkRise:IsPlaying() and c.spark._tex == UI.MAGIC_SPARK, "etincelle de soin")
   assert(c.spark._color[1] == UI.skin.runeGlow[1], "etincelle : couleur du theme")
   local m = w.magic
+  local p = m.motes -- particules de l'en-tête (UI.HeaderMotes)
   -- Animation du logo : Aurore au départ, construite à son premier affichage ; une couleur par classe de soin
   local logo = m.logo
   local function Playing(key)
@@ -2107,7 +2108,8 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
     for _, g in ipairs(st.groups) do if g:IsPlaying() then return false end end
     return not st.regions[1]:IsShown()
   end
-  assert(Z.db.logoAnimation == "AURORA" and Playing("AURORA") and m.rises[1]:IsPlaying(), "aurore et particules")
+  assert(Z.db.logoAnimation == "AURORA" and Playing("AURORA"), "aurore")
+  assert(not p.field:IsShown() and not (p.rises[1] and p.rises[1]:IsPlaying()), "Moderne : aucune particule (maquette 10m)")
   assert(not logo.styles.SEAL and not logo.styles.BREATH, "seule l'animation choisie est construite")
   local healers = 0
   for _ in pairs(Z.trackedSpells) do healers = healers + 1 end
@@ -2126,12 +2128,11 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
   -- halo, gemmes (lueur, pierre, serti), anneau, et 9 points de traînée par classe ; aucune rotation (trop rapide en jeu)
   assert(#logo.styles.SEAL.regions == 4 * healers + 1 + 9 * healers, "sceau : halo, gemme et trainee par classe")
   assert(#logo.styles.BREATH.regions == 2 * healers and #logo.styles.BREATH.groups == 2 * healers, "souffle : une lueur et une onde par classe")
-  Z.db.logoAnimation = "OFF" Z:Refresh()
+  Z.db.logoAnimation, Z.db.windowTheme = "OFF", "MMO" Z:Refresh()
   for key in pairs(logo.styles) do assert(Quiet(key), "aucune animation : " .. key) end
-  assert(m.rises[1]:IsPlaying(), "particules gardees sans animation du logo")
+  assert(p.rises[1]:IsPlaying(), "particules gardees sans animation du logo")
   Z.db.logoAnimation = "AURORA" Z:Refresh()
-  Z.db.windowTheme = "MMO" Z:Refresh()
-  assert(m.motes[1]._color[2] == UI.skins.MMO.runeGlow[2], "particules : couleur du theme")
+  assert(p.motes[1]._color[2] == UI.skins.MMO.runeGlow[2], "particules : couleur du theme")
   -- Neige (motes = "SNOW", thème Noël) : les flocons, créés au premier thème à neige, tombent en se balançant à la
   -- place des particules qui montent ; la guirlande (runeGlows) donne une lueur par rune, à tour de rôle
   local function Drift(group)
@@ -2141,32 +2142,32 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
     end
     return x, y
   end
-  for i, group in ipairs(m.rises) do assert(select(2, Drift(group)) > 20, "particule " .. i .. " : elle monte") end
+  for i, group in ipairs(p.rises) do assert(select(2, Drift(group)) > 20, "particule " .. i .. " : elle monte") end
   local strip = Z:RuneStrip()
   local garland = UI.skins.WINTER.runeGlows
   assert(UI.skins.WINTER.motes == "SNOW" and #garland == 3, "Noel : neige et guirlande de trois couleurs")
   Z.db.windowTheme = "WINTER" Z:Refresh()
-  assert(#m.flakes == #m.motes and #m.falls == #m.motes, "un flocon par particule")
-  for i, group in ipairs(m.falls) do
+  assert(#p.flakes == #p.motes and #p.falls == #p.motes, "un flocon par particule")
+  for i, group in ipairs(p.falls) do
     local x, y = Drift(group)
-    assert(group:IsPlaying() and not m.rises[i]:IsPlaying(), "neige : flocon " .. i .. " a la place de la particule")
+    assert(group:IsPlaying() and not p.rises[i]:IsPlaying(), "neige : flocon " .. i .. " a la place de la particule")
     assert(y <= -20 and math.abs(x) <= 6, "flocon " .. i .. " : il tombe (" .. x .. ", " .. y .. ")")
-    assert(m.flakes[i]:GetParent() == m.field and m.flakes[i]._color[1] == UI.skin.runeGlow[1], "flocon " .. i .. " : zone et couleur")
+    assert(p.flakes[i]:GetParent() == p.field and p.flakes[i]._color[1] == 1 and p.flakes[i]._color[3] == 1, "flocon " .. i .. " : zone et blanc")
   end
   for i = 1, 6 do
     local c = garland[(i - 1) % 3 + 1]
     assert(strip.glows[i]._color[1] == c[1] and strip.halos[i]._color[2] == c[2], "guirlande : rune " .. i)
   end
-  local flakes = m.flakes[1]
+  local flakes = p.flakes[1]
   Z.db.reduceMotion = true Z:Refresh()
-  assert(not m.falls[1]:IsPlaying() and not m.field:IsShown(), "neige arretee en animations reduites")
+  assert(not p.falls[1]:IsPlaying() and not p.field:IsShown(), "neige arretee en animations reduites")
   Z.db.reduceMotion, Z.db.magicEffects = false, false Z:Refresh()
-  assert(not m.falls[1]:IsPlaying() and not m.field:IsShown(), "neige cachee sans effets magiques")
+  assert(not p.falls[1]:IsPlaying() and not p.field:IsShown(), "neige cachee sans effets magiques")
   Z.db.magicEffects = true Z:Refresh()
-  assert(m.falls[1]:IsPlaying() and m.flakes[1] == flakes, "neige revenue, sans flocon en double")
+  assert(p.falls[1]:IsPlaying() and p.flakes[1] == flakes, "neige revenue, sans flocon en double")
   -- Retour à un thème sans neige : les particules remontent, une seule lueur pour toutes les runes
   Z.db.windowTheme = "MMO" Z:Refresh()
-  assert(m.rises[1]:IsPlaying() and not m.falls[1]:IsPlaying(), "particules revenues, flocons arretes")
+  assert(p.rises[1]:IsPlaying() and not p.falls[1]:IsPlaying(), "particules revenues, flocons arretes")
   for i = 1, 3 do assert(strip.glows[i]._color[1] == UI.skins.MMO.runeGlow[1], "une seule lueur hors guirlande : rune " .. i) end
   Z.db.windowTheme = "MODERN" Z:Refresh()
   NOW = NOW + 5
@@ -2177,7 +2178,7 @@ step("etape 4 bis : themes des fenetres, animations, runes, tutoriel", function(
   assert(UI.Flash(), "eclair refuse une seconde plus tard")
   for _, setting in ipairs({ "reduceMotion", "magicEffects" }) do
     Z.db[setting] = setting == "reduceMotion" Z:Refresh()
-    assert(not UI.Magic() and Quiet("AURORA") and not m.rises[1]:IsPlaying(), setting)
+    assert(not UI.Magic() and Quiet("AURORA") and not p.rises[1]:IsPlaying(), setting)
     c.sparkRise:Stop() c:Run("OnClick")
     assert(not c.sparkRise:IsPlaying(), setting .. " : etincelle")
     Z.db.reduceMotion, Z.db.magicEffects = false, true Z:Refresh()
@@ -19262,6 +19263,103 @@ step("refonte des options, sous-lot 10k2b : General et aide, onglet Aide : nouve
   local back = {}
   for _, k in ipairs(keys) do back[k] = saved[k] end
   Z.SetOptions(back)
+  assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10m2b : boutons sur image jamais sous 24 pixels, particules de l'en-tete comme la maquette dans chaque theme et dans les nouveautes, noms des chapitres sur une ligne", function()
+  local UI = Z.UI
+  local saved = { theme = Z.db.windowTheme, contrast = Z.db.highContrast, magic = Z.db.magicEffects, motion = Z.db.reduceMotion }
+  local ok, err = pcall(function()
+    Z.db.highContrast, Z.db.magicEffects, Z.db.reduceMotion = false, true, false
+    -- Boutons sur image du jeu (Classique, plaque des habillages) : 24 au moins, leur hauteur revient en Moderne ;
+    -- un choix côte à côte garde la sienne
+    Z.db.windowTheme = "MODERN" Z:Refresh()
+    local low = UI.Button(UIParent, "Attribuer", 74, 20)
+    local seg = UI.Segmented(UIParent, "Sens", { { 1, "Un" }, { 2, "Deux" } }, function() return 1 end, function() end)
+    assert(low:GetHeight() == 20 and seg.segments[1]:GetHeight() == 22, "Moderne : hauteurs d'origine")
+    for _, theme in ipairs({ "CLASSIC", "MMO", "DRUID", "WINTER" }) do
+      Z.db.windowTheme = theme Z:Refresh()
+      assert(low:GetHeight() == 24, theme .. " : bouton sur image a 24")
+      assert(seg.segments[1]:GetHeight() == 22 and seg.segments[2]:GetHeight() == 22, theme .. " : choix cote a cote inchange")
+    end
+    local tall = UI.Button(UIParent, "Grand", 90, 30)
+    assert(tall:GetHeight() == 30, "un bouton plus haut garde sa hauteur")
+    Z.db.windowTheme = "MODERN" Z:Refresh()
+    assert(low:GetHeight() == 20, "Moderne : hauteur d'origine revenue")
+
+    -- Particules : seulement en MMORPG, thèmes de classe et Noël ; 12 points de 2 pixels sur toute la ligne d'en-tête
+    Z:ToggleOptions("Apparence")
+    local w = Z:OptionsWindow()
+    local p = w.magic.motes
+    local function Drift(group)
+      local x, y = 0, 0
+      for _, a in ipairs(group._anims or {}) do
+        if a._type == "Translation" then x, y = x + a._offset[1], y + a._offset[2] end
+      end
+      return x, y
+    end
+    for _, theme in ipairs({ "MODERN", "CLASSIC" }) do
+      Z.db.windowTheme = theme Z:Refresh()
+      assert(not p.field:IsShown(), theme .. " : aucune particule")
+      for _, group in ipairs(p.rises) do assert(not group:IsPlaying(), theme .. " : etincelles arretees") end
+    end
+    for _, theme in ipairs({ "MMO", "DRUID", "SHAMAN" }) do
+      Z.db.windowTheme = theme Z:Refresh()
+      assert(p.field:IsShown() and #p.motes == UI.MOTES.COUNT and #p.motes == 12, theme .. " : douze etincelles")
+      local top = UI.HeadDrop(w) + 1
+      assert(p.field._points.TOPLEFT[3] == -top and p.field._points.TOPLEFT[2] == UI.FrameInner() and p.field:GetHeight() == 50,
+        theme .. " : toute la ligne d'en-tete, sous le bord du cadre")
+      for i, mote in ipairs(p.motes) do
+        local x, y = Drift(p.rises[i])
+        assert(p.rises[i]:IsPlaying() and mote._w == 2 and mote._h == 2 and math.abs(y - 48) < 1e-9 and x == 0, theme .. " : etincelle " .. i)
+        assert(mote._color[1] == UI.skin.runeGlow[1] and mote._color[3] == UI.skin.runeGlow[3], theme .. " : lueur du theme")
+        assert(mote._points.BOTTOM and mote.at >= 0 and mote.at <= 1, theme .. " : part du bas")
+        assert(p.rises[i].phase >= 0 and p.rises[i].phase < 5, "chaque etincelle part d'un instant a elle")
+      end
+    end
+    Z.db.windowTheme = "WINTER" Z:Refresh()
+    for i, flake in ipairs(p.flakes) do
+      local x, y = Drift(p.falls[i])
+      assert(p.falls[i]:IsPlaying() and not p.rises[i]:IsPlaying() and math.abs(y + 52) < 1e-9 and math.abs(x + 4) < 1e-9, "Noel : flocon " .. i .. " tombe")
+      assert(flake._points.TOP and flake._color[1] == 1 and flake._color[2] == 1, "Noel : flocon blanc parti du haut")
+    end
+    assert(p.field._points.TOPLEFT[3] == -(UI.HeadDrop(w) + 1) and UI.HeadDrop(w) >= UI.HEAD_DROP, "Noel : particules sous la guirlande")
+    Z.db.reduceMotion = true Z:Refresh()
+    assert(not p.field:IsShown() and not p.falls[1]:IsPlaying(), "coupees par les animations reduites")
+    Z.db.reduceMotion = false Z:Refresh()
+    -- Nouveautés : les mêmes particules dans leur en-tête, qui suivent « Animations réduites » fenêtre ouverte
+    Z:ShowNews()
+    local news = LyoruneNews
+    assert(news.motes and news.motes.field:IsShown() and news.motes.falls[1]:IsPlaying(), "Noel : neige dans les nouveautes")
+    Z.db.reduceMotion = true Z:Refresh()
+    assert(not news.motes.field:IsShown(), "nouveautes : neige coupee par les animations reduites")
+    Z.db.reduceMotion = false Z:Refresh()
+    assert(news.motes.falls[1]:IsPlaying(), "nouveautes : neige revenue")
+    Z.db.windowTheme = "MODERN" Z:Refresh()
+    assert(not news.motes.field:IsShown(), "Moderne : rien dans les nouveautes")
+    news:Hide()
+    assert(not news.motes.falls[1]:IsPlaying(), "nouveautes fermees : neige arretee")
+
+    -- (relecture) la croix garde la hauteur que l'en-tête lui donne dans chaque thème
+    for _, theme in ipairs({ "CLASSIC", "MMO", "MODERN", "WINTER", "MODERN" }) do
+      Z.db.windowTheme = theme Z:Refresh()
+      assert(w.close:GetHeight() == w.close._w, theme .. " : croix carree (" .. w.close._w .. " x " .. w.close:GetHeight() .. ")")
+    end
+    local grown = UI.Button(UIParent, "Agrandi", 90, 20)
+    grown:SetHeight(32)
+    Z.db.windowTheme = "CLASSIC" Z:Refresh() Z.db.windowTheme = "MODERN" Z:Refresh()
+    assert(grown:GetHeight() == 32, "un bouton agrandi apres coup garde sa hauteur")
+    -- Noms des chapitres sur une ligne : jusqu'au chiffre d'or, ou jusqu'au bord sans chiffre
+    local b = w.chapters[1].button
+    b:SetCount(0)
+    assert(b.label._points.RIGHT[2] == b and b.label._points.RIGHT[4] == -8, "sans chiffre : nom jusqu'au bord")
+    b:SetCount(3)
+    assert(b.label._points.RIGHT[2] == b.badge.text and b.label._points.RIGHT[3] == "LEFT", "avec chiffre : nom jusqu'au chiffre")
+    b:SetCount(0)
+    w:Hide()
+  end)
+  Z.db.windowTheme, Z.db.highContrast, Z.db.magicEffects, Z.db.reduceMotion = saved.theme, saved.contrast, saved.magic, saved.motion
+  Z:Refresh()
   assert(ok, err)
 end)
 
