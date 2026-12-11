@@ -6,6 +6,27 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.66.0] - 2026-12-12
+
+### Added
+
+- Options window redrawn: each chapter on one page, one line per setting, and tabs that follow your reading.
+- Options: most parts open with a picture that follows your settings (your real heals, incoming heals, range, cooldowns, alerts); a click on a drawing takes you to its setting.
+- Home: your raid frame in miniature, and your bindings drawn on a mouse and a keyboard, with each spell's icon. (Options › Home)
+- Look: shapes, themes, colours and texts are picked from thumbnails of real cells. (Options › Look)
+
+### Improved
+
+- Cast bar: right under your own cell, instead of the bottom of the group. (Options › My heals)
+- Low health: the remaining health turns red, instead of an edge easily mistaken for threat. (Options › Health and range)
+- Seconds on your heals, five second rule and "My cooldowns": on from the start for new players and new profiles.
+- Window themes as small buttons, animated headers in MMORPG, Christmas and the class themes. (Options › General and help)
+
+### Fixed
+
+- Test mode: each heal over time shows only once, and the shaman's missing weapon enchant appears.
+- Minimap button: it follows the edge of a square minimap (ElvUI). (Options › General and help)
+
 ## [1.65.4] - 2026-12-06
 
 ### Fixed
@@ -1276,6 +1297,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.66.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.4...v1.66.0
 [1.65.4]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.3...v1.65.4
 [1.65.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.2...v1.65.3
 [1.65.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.1...v1.65.2

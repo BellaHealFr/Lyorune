@@ -8,6 +8,25 @@ local _, Z = ...
 
 Z.changes = {
 	{
+		version = "1.66.0", date = "2026-12-12",
+		added = {
+			"Fenêtre d'options redessinée : chaque chapitre tient sur une page, une ligne par réglage, et des onglets qui suivent votre lecture.",
+			"Options : la plupart des parties s'ouvrent sur une image qui suit vos réglages (vos vrais soins, soins en route, portée, recharges, alertes) ; un clic sur un dessin mène à son réglage.",
+			"Accueil : votre cadre de raid en miniature et vos raccourcis dessinés sur une souris et un clavier, avec l'icône de chaque sort. (Options › Accueil)",
+			"Apparence : formes, thèmes, couleurs et textes se choisissent sur des vignettes de vraies cases. (Options › Apparence)",
+		},
+		improved = {
+			"Barre d'incantation : juste sous votre case, au lieu du bas du groupe. (Options › Mes soins)",
+			"Vie basse : la vie restante passe au rouge, au lieu d'un liseré qu'on confondait avec la menace. (Options › Vie et portée)",
+			"Secondes sur vos soins, règle des 5 secondes et « Mes recharges » : allumées au départ pour les nouveaux joueurs et les nouveaux profils.",
+			"Thèmes des fenêtres en petits boutons, en-têtes animés en MMORPG, Noël et thèmes de classe. (Options › Général et aide)",
+		},
+		fixed = {
+			"Mode test : chaque soin sur la durée n'est montré qu'une fois, et l'enchantement d'arme manquant du chaman apparaît.",
+			"Bouton de la mini-carte : il suit le bord d'une mini-carte carrée (ElvUI). (Options › Général et aide)",
+		},
+	},
+	{
 		version = "1.65.4", date = "2026-12-06",
 		added = {
 		},
@@ -1587,6 +1606,8 @@ Z.changes = {
 -- Par version, puis par rubrique : le réglage de chaque ligne, dans l'ordre des lignes (false : pas de réglage).
 -- Une clé qui n'a plus de ligne dans les options est simplement ignorée. Tenu à la main, vérifié par les tests.
 Z.changeShows = {
+	["1.66.0"] = { added = { false, false, false, "shape" }, improved = { "castIndicator", "lowHealth", false, "windowTheme" },
+		fixed = { false, "minimapButton" } },
 	["1.59.0"] = { added = { "threatGlow" }, improved = { "threatShow" } },
 	["1.55.0"] = { added = { "hotPrediction", "hotPending" }, improved = { "overhealWarn" } },
 	["1.54.0"] = { added = { "incomingSplit", "overhealWarn", "castFill", "incomingText" } },
