@@ -268,7 +268,7 @@ local steps = {
 		title = "La fenêtre d'options",
 		text = "Tout se règle ici et s'enregistre tout seul. Rien n'est obligatoire : chaque élément a sa case à cocher.\n\n"
 			.. "À gauche, les |cff33dd88chapitres|r, rangés en cinq familles (Commencer, Soigner, Voir, Groupe, Partager) ; un chiffre d'or compte vos réglages changés.\n\n"
-			.. "Son habillage se choisit dans Général et aide, sur des vignettes : Moderne, Classique, MMORPG, Noël ou celui de votre classe.",
+			.. "Son habillage se choisit dans Général et aide, sur des vignettes : Moderne, Classique, MMORPG, Noël ou celui de votre classe. Sa partie Aide apprend à lire une case, sur de vraies cases.",
 		window = "Accueil",
 		target = function() return Z:OptionsWindow().side end,
 	},

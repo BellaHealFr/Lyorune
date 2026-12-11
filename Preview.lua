@@ -716,7 +716,10 @@ local function Fill(cell, index, sample, pose)
 	Z.PaintThreat(cell, not dead and threat or nil)
 	local low = db.lowHealth and not dead and not cell.isPet and health <= db.lowHealthAt
 	cell.low.fill:SetAlpha(low and 1 or 0) -- vie restante en rouge ; montrée ici même hors combat, pour la voir (C32)
-	cell.selected:SetAlpha((index == 2 and not sample) and 1 or 0)
+	-- (bande : pose.target, la bordure blanche de ma cible ; sinon ma case du faux groupe la porte, comme avant)
+	local target = pose and pose.target
+	if target == nil then target = index == 2 and not sample end
+	cell.selected:SetAlpha(target and 1 or 0)
 	-- Répartition entre soigneurs : mes groupes (en raid) portent le repère, un joueur choisi est montré par le
 	-- premier tank ; la case témoin le porte dès qu'un choix existe. Les autres s'estompent (réglage assignFade).
 	local groups, players = Z.AssignChoice()
@@ -1058,7 +1061,7 @@ end
 -- health, mine (mon soin en route), others (celui d'un autre soigneur), shield, healAbsorb, hotLeft (mes soins sur
 -- la durée sur la barre), pending ; veil (voile de l'incantation, de 0 à 1), range (1 : hors de portée, 2 : très
 -- loin), los (œil hors de vue), dispelKind (un type que je dissipe : cadre et image du type), debuffs (la rangée des
--- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi), bigAura et controlAura (grande icône et contrôle subi), glow (contour doré),
+-- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), threat (menace, 0 à 3), target (bordure de ma cible), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi), bigAura et controlAura (grande icône et contrôle subi), glow (contour doré),
 -- private (images des auras privées) ; glide (posé par UI.Band : les barres glissent). Aucune valeur lue sur un vrai
 -- joueur.
 function Z.FakePose(fields)

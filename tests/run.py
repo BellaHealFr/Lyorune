@@ -4476,8 +4476,8 @@ step("refonte 1.26.0, lot 3b : profils et aide en une colonne, Accueil", functio
   -- Fenêtre et aide : légende et commandes en lignes, retrouvées par la recherche
   page = w.Select("Fenêtre et aide")
   local commands
-  for _, part in ipairs(page.parts) do if part.widget.list then commands = part.widget end end
-  assert(commands and commands.list:GetText():find("/lyorune diag", 1, true), "liste des commandes")
+  for _, part in ipairs(page.parts) do if part.widget.columns then commands = part.widget end end
+  assert(commands and commands.columns[2]:GetText():find("/lyorune diag", 1, true), "liste des commandes")
   w.search:SetText("donner ma config") w.search:Run("OnTextChanged", true)
   assert(w.results.rows[1]:IsShown() and w.results.rows[1].entry.label == "Donner ma configuration", "recherche d'un outil de partage")
   w.results.rows[1]:Run("OnClick", "LeftButton")
@@ -8986,7 +8986,7 @@ step("1.34.1 : tous mes soins et buffs dans Sorts et raccourcis, /lyorune sorts,
     Z.Command("sorts")
     assert(#PRINTED == printed + 3, "commande /lyorune sorts muette")
     assert(PRINTED[printed + 1]:find("3 sorts proposés", 1, true) and PRINTED[printed + 3]:find("Châtiment", 1, true), PRINTED[printed + 1])
-    for _, key in ipairs({ "quels sorts Lyorune propose, et pourquoi un sort manque", "%d sorts proposés dans « Sorts et raccourcis » : %s.",
+    for _, key in ipairs({ "quels sorts Lyorune propose", "%d sorts proposés dans « Sorts et raccourcis » : %s.",
       "Sorts de votre classe absents : %s.", "Écartés (offensifs ou sans effet sur un allié) : %s.", "pas appris", "autre spécialisation", "passif" }) do
       assert(Z.translations.enUS[key], "sans traduction anglaise : " .. key)
     end
@@ -19146,6 +19146,75 @@ step("refonte des options, sous-lot 10i : Apparence, cases a leur vraie taille e
     w:Hide()
   end)
   Z.SetOptions(saved)
+  assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10k2b : General et aide, onglet Aide : nouveautes et message d'erreur dessines, Lire une case en vraies cases, commandes sur deux colonnes", function()
+  local L = Z.L
+  local keys = { "showNews", "errorNotice", "threatShow", "showDispel", "showAbsorb", "absorbStyle", "manaBars", "showIncoming", "lowHealth", "lowHealthAt" }
+  local saved = {}
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  local ok, err = pcall(function()
+    Z.SetOptions({ showNews = true, errorNotice = true, threatShow = "BAR", showDispel = true, showAbsorb = true,
+      absorbStyle = "BAND", manaBars = "ALL", showIncoming = true })
+    Z:ToggleOptions("Général et aide")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Général et aide")
+    local help, read
+    for _, band in ipairs(page.bands) do
+      if band.figs[1] and band.figs[1].arts.nouveautes then help = band end
+      if #band.figs == 10 then read = band end
+    end
+    assert(help and read, "bandes de l'onglet Aide")
+    -- Nouveautés : la fenêtre qui s'ouvre (vraie version) ; coupé, le compteur d'or de l'en-tête (jamais 0)
+    local news = help.figs[1].arts.nouveautes
+    assert(news.title:IsShown() and news.title:GetText() == L["Nouveautés de Lyorune %s"]:format(Z.version), "fenetre des nouveautes")
+    assert(help.figs[1].said == L["Après une mise à jour, la fenêtre des nouveautés s'ouvre une fois"], "legende des nouveautes")
+    Z.SetOptions({ showNews = false })
+    assert(not news.title:IsShown() and news.pill:IsShown() and tonumber(news.count:GetText()) >= 1, "compteur d'or")
+    assert(help.figs[1].said == L["Rien ne s'ouvre : le compteur d'or attend dans l'en-tête"], "legende sans nouveautes")
+    -- Erreur : le vrai message de Log.lua, ou rien ; la ligne tient à côté des nouveautés
+    local say = help.figs[2].arts.erreur
+    assert(say.text:GetText():find(L["Lyorune a rencontré un problème. Tapez |cff33dd88/lyorune bug|r pour le signaler."], 1, true), "message d'erreur")
+    assert(help.figs[2].said == L["Une seule fois par session, jamais de fenêtre"] and say:GetWidth() == 290, "legende de l'erreur")
+    assert(#help.figs == 2 and help.figs[2]._point and help.figs[2].x > 0, "erreur a cote des nouveautes")
+    Z.SetOptions({ errorNotice = false })
+    assert(say.text:GetText() == L["Aucun message : l'erreur reste dans le journal d'erreurs."] and help.figs[2].said == L["Prévenir d'une erreur : coupé"], "erreur coupee")
+    -- Les deux cases côte à côte (noms courts de la maquette), puis les boutons
+    local settings, newsPart, errorPart = page.content.settings
+    for _, part in ipairs(page.parts) do
+      if part.widget == settings.showNews then newsPart = part end
+      if part.widget == settings.errorNotice then errorPart = part end
+    end
+    assert(newsPart.y == errorPart.y and settings.showNews.label:GetText() == L["Nouveautés après une mise à jour"], "deux cases cote a cote")
+    -- Lire une case : dix vraies cases, cinq par rangée, chacune dessinée par vos réglages
+    assert(read.figs[1].said == L["vert clair au bout de la barre"] and read.figs[6].x == 0, "cinq par rangee")
+    assert(read.figs[4].said == L["barre rouge en haut"] and read.figs[4].cell.threatBar:IsShown() and not read.figs[4].cell.threat:IsShown(), "menace en barre")
+    Z.SetOptions({ threatShow = "BORDER" })
+    assert(read.figs[4].said == L["bordure rouge"] and read.figs[4].cell.threat:IsShown(), "menace en bordure")
+    assert(read.figs[5].cell.selected:GetAlpha() == 1 and read.figs[1].cell.selected:GetAlpha() == 0, "bordure de ma cible")
+    assert(read.figs[6].said == L["cadre bleu, à dissiper"] and read.figs[6].go == "showDispel", "magie")
+    Z.SetOptions({ showDispel = false, absorbStyle = "FOLLOW", manaBars = "OFF" })
+    assert(read.figs[7].said == L["cadre de dissipation coupé"] and read.figs[2].said == L["bouclier à la suite de la vie"]
+      and read.figs[3].said == L["barre de mana cachée"], "legendes selon les reglages")
+    assert(read.figs[10].cell:GetAlpha() < 1 and read.figs[10].said == L["case estompée"], "hors de portee")
+    -- La vie des cases passe au-dessus du seuil de vie basse : jamais de barre rouge sous « vert clair »
+    Z.SetOptions({ lowHealth = true, lowHealthAt = 60 })
+    assert(read.figs[1].cell.low.fill:GetAlpha() == 0, "pas de vie basse sur les cases d'exemple")
+    -- La recherche trouve la partie, comme l'ancienne légende
+    w.search:SetText("bordure blanche") w.search:Run("OnTextChanged", true)
+    assert(w.results.rows[1]:IsShown(), "recherche de Lire une case")
+    w.search:SetText("") w.search:Run("OnTextChanged", true)
+    -- Commandes sur deux colonnes, les touches du jeu dessous
+    local list
+    for _, part in ipairs(page.parts) do if part.widget.columns then list = part.widget end end
+    assert(list and list.columns[2]:GetText():find("/lyorune repartir", 1, true) and list.columns[1]:GetText():find("/lyorune test", 1, true), "deux colonnes")
+    assert(list.columns[2]._point[2] > 0 and list.keys._point[3] < 0, "colonnes cote a cote, touches dessous")
+    w:Hide()
+  end)
+  local back = {}
+  for _, k in ipairs(keys) do back[k] = saved[k] end
+  Z.SetOptions(back)
   assert(ok, err)
 end)
 

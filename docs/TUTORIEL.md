@@ -63,7 +63,7 @@ Tapez `/lyorune` (ou cliquez sur le bouton de Lyorune au bord de la mini-carte).
 - **Dernière version** : les nouveautés de la version la plus récente, avec « Me montrer » vers leur réglage ;
 - **Découvrir** : « Lancer le tutoriel », « Assistant de départ » et « Toutes les nouveautés ». Les nouveautés se rouvrent aussi à tout moment par le bouton « Nouveautés » en haut de la fenêtre, à gauche de la recherche (une rune et un chiffre d'or y comptent les versions sorties depuis votre dernière lecture), par Maj + clic sur le bouton de la mini-carte ou par `/lyorune nouveautes` ; après une mise à jour, une ligne dans la discussion le rappelle quand vous les fermez. La fenêtre des nouveautés a deux colonnes : à gauche « Depuis votre visite » (les versions pas encore lues) puis chaque version avec sa date ; à droite ses notes, rangées en Nouveau, Amélioré et Corrigé, avec un filtre au-dessus. Sous une nouveauté, « Me montrer dans » suivi du nom d'un chapitre ouvre les options sur ce chapitre, ou sur le réglage lui-même, mis en lumière. « Journal complet », en bas, montre toutes les versions d'un coup. Elle est marquée comme lue quand vous la fermez. La visite ferme la fenêtre le temps de montrer les cases, présente ensuite la fenêtre zone par zone (barre latérale, page du chapitre, case témoin, recherche), puis vous rend la fenêtre sur le chapitre où vous étiez. Ses cartes se posent à côté de vos cadres, jamais dessus ; si vos cadres sont cachés (« En combat seulement », ou seul sans votre propre cadre), elle ouvre le faux groupe du mode test pour vous montrer les cases, puis le referme. Échap ou la croix arrêtent la visite à tout moment, et la fenêtre revient de la même façon. Une fenêtre ouverte à côté des options (Mes macros, Placement, Signaler un bug...) est fermée au départ de la visite ; en ouvrir une pendant la visite l'arrête, et les options restent sur la page où vous êtes. L'assistant ferme aussi la fenêtre le temps de ses trois questions et vous la rend sur l'Accueil.
 
-Au bas du chapitre Général et aide, « Lire une case » rappelle ce que veulent dire les couleurs principales d'une case, et « Commandes » liste les commandes `/lyorune`.
+Au bas du chapitre Général et aide (onglet Aide), « Lire une case » montre les couleurs principales d'une case sur dix vraies cases, telles que vos réglages les dessinent (un élément que vous avez caché le dit sous sa case, un clic mène à son réglage), et « Commandes » liste les commandes `/lyorune` sur deux colonnes. Au-dessus, la partie Aide dessine ce qui arrive après une mise à jour (la fenêtre des nouveautés, ou seulement le chiffre d'or de l'en-tête si vous coupez « Nouveautés après une mise à jour ») et le message que vous recevez si Lyorune rencontre une erreur.
 
 ## 2. Les cases
 
@@ -114,7 +114,7 @@ Chaque joueur de votre groupe a une case. La barre colorée est sa vie : plus el
 | Icône de rôle d'un druide | Sur WoW Forever, le jeu change le rôle d'un druide selon sa forme (ours : tank, félin : DPS) et ne le remet pas ensuite. Lyorune montre plutôt le rôle de ses talents : un druide Restauration reste soigneur, un druide Équilibre reste DPS ; un druide Farouche garde le rôle du jeu. Le vôtre est lu dans vos talents, celui des autres druides arrive par la synchronisation s'ils ont Lyorune (sinon, le rôle du jeu). Réglage « Rôle du druide d'après ses talents », chapitre Joueurs. Le rangement « par rôle » reste celui du jeu. `/lyorune role` dit ce que Lyorune sait de votre rôle |
 | Couronne près de l'icône de rôle | C'est le chef du groupe (un petit drapeau : un assistant du raid). Elle ne se pose jamais sur l'icône de rôle : si vous l'avez poussée dessus dans l'éditeur de placement, elle revient juste à côté chez un tank ou un soigneur |
 
-Les couleurs principales sont rappelées en jeu : chapitre Général et aide, « Lire une case ».
+Les couleurs principales sont rappelées en jeu, sur de vraies cases : chapitre Général et aide, « Lire une case ».
 
 Survolez une case hors combat : l'infobulle montre le joueur, puis la liste de vos clics et touches avec le sort ou la macro de chacun.
 
@@ -527,7 +527,7 @@ Tapez `/lyorune bug` (ou « Signaler un bug », chapitre Général et aide, part
 
 Le pas à pas complet, avec la création du compte GitHub et l'envoi d'une image, est dans [SIGNALER_UN_BUG.md](SIGNALER_UN_BUG.md).
 
-Lyorune ne vous dérange pas pour ses erreurs : au plus un message discret par session, que vous pouvez couper avec « Me prévenir quand Lyorune rencontre une erreur » (chapitre Général et aide, partie Aide). Le « Journal d'erreurs » (même partie, ou `/lyorune erreurs`) se copie de la même façon ; « Vider le journal » demande un second clic.
+Lyorune ne vous dérange pas pour ses erreurs : au plus un message discret par session, que vous pouvez couper avec « Prévenir d'une erreur » (chapitre Général et aide, partie Aide, où ce message est dessiné). Le « Journal d'erreurs » (même partie, ou `/lyorune erreurs`) se copie de la même façon ; « Vider le journal » demande un second clic.
 
 ### Le jeu ralentit en grand raid ?
 

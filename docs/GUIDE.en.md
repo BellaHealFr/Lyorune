@@ -64,7 +64,7 @@ Type `/lyorune` (or click Lyorune's button on the edge of the minimap). The wind
 - **Latest version**: what the most recent version brings, with "Show me" leading to its setting;
 - **Discover**: "Start the tutorial", "Setup assistant" and "All the news". The news also opens again at any time from the "What's new" button at the top of the window, left of the search box (a gold rune and number count the versions released since you last read them), with Shift + click on the minimap button or with `/lyorune nouveautes`; after an update, a line in the chat reminds you when you close it. The news window has two columns: on the left "Since your last visit" (the versions not read yet), then each version with its date; on the right its notes, sorted into New, Improved and Fixed, with a filter above them. Under a feature, "Show me in" followed by a chapter name opens the options on that chapter, or on the setting itself, highlighted. "Full log", at the bottom, shows every version at once. It is marked as read when you close it. The tour closes the window while it shows the cells, then presents the window area by area (sidebar, chapter page, preview cell, search), and gives the window back on the chapter you were in. Its cards sit next to your frames, never on top of them; if your frames are hidden ("In combat only", or solo without your own frame), it opens the fake group of the test mode to show you the cells, then closes it. Escape or the close button stop the tour at any time, and the window comes back the same way. A window open next to the options (My macros, Placement, Report a bug...) is closed when the tour starts; opening one during the tour stops it, and the options stay on the page you are on. The setup assistant also closes the window during its three questions and gives it back on the Home page.
 
-At the bottom of the General and help chapter, "Reading a cell" recalls what the main colours of a cell mean, and "Commands" lists the `/lyorune` commands.
+At the bottom of the General and help chapter (Help tab), "Reading a cell" shows the main colours of a cell on ten real cells, as your settings draw them (an element you have hidden says so under its cell, a click leads to its setting), and "Commands" lists the `/lyorune` commands in two columns. Above, the Help part draws what happens after an update (the news window, or only the gold number in the header if you turn off "What's new after an update") and the message you get if Lyorune hits an error.
 
 ## 2. The frames
 
@@ -115,7 +115,7 @@ Every player in your group has a frame. The coloured bar is their health: the sh
 | A druid's role icon | On WoW Forever, the game changes a druid's role with their form (bear: tank, cat: DPS) and does not set it back afterwards. Lyorune shows the role of their talents instead: a Restoration druid stays a healer, a Balance druid stays DPS; a Feral druid keeps the game's role. Yours is read from your talents, other druids' roles come through syncing if they have Lyorune (otherwise, the game's role). Setting "Druid role from talents", Players chapter. Sorting "by role" stays the game's. `/lyorune role` tells what Lyorune knows about your role |
 | Crown next to the role icon | They lead the group (a small flag: a raid assistant). It never sits on the role icon: if you pushed it there in the element editor, it comes back right beside it on a tank or a healer |
 
-The main colours are recalled in game: General and help chapter, "Reading a cell".
+The main colours are recalled in game, on real cells: General and help chapter, "Reading a cell".
 
 Hover a frame out of combat: the tooltip shows the player, then the list of your clicks and keys with the spell or macro of each.
 
@@ -524,7 +524,7 @@ The last chapter of the options window, at the bottom of the left sidebar. You w
 
 Type `/lyorune bug` (or "Report a bug", General and help chapter, Help part). Answer the three questions, click "Select all", copy with Ctrl+C, then paste the report into the [English bug form](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug_en.yml). Your character's name, your realm and your group members' names are replaced with "(joueur)" and "(royaume)": the report is public. For a display problem, attach a screenshot. The step by step guide is in [SIGNALER_UN_BUG.md](SIGNALER_UN_BUG.md#reporting-a-bug-english).
 
-Lyorune does not bother you with its errors: at most one discreet message per session, which you can turn off with "Tell me when Lyorune hits an error" (General and help chapter, Help part). The "Error log" (same part, or `/lyorune erreurs`) is copied the same way; "Clear the log" asks for a second click.
+Lyorune does not bother you with its errors: at most one discreet message per session, which you can turn off with "Warn of an error" (General and help chapter, Help part, where this message is drawn). The "Error log" (same part, or `/lyorune erreurs`) is copied the same way; "Clear the log" asks for a second click.
 
 ### The game slows down in a big raid?
 
