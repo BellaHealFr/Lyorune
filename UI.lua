@@ -972,7 +972,8 @@ function UI.HeaderMotes(w)
 	end
 
 	function p.Update()
-		local kind = UI.skin.sparks and (UI.skin.motes == "SNOW" and "SNOW" or "SPARK") or nil
+		-- (contraste élevé : cadre plat, sans particules, comme le reste de ses décors)
+		local kind = UI.Kit() ~= "FLAT" and UI.skin.sparks and (UI.skin.motes == "SNOW" and "SNOW" or "SPARK") or nil
 		local on = kind and UI.Magic() and w:IsShown() and true or false
 		p.field:SetShown(on)
 		if not on then return p.Stop() end
@@ -2323,8 +2324,7 @@ function UI.Band(parent, width, draw, keys)
 			local f = band.figs[i]
 			if not f then
 				f = CreateFrame("Frame", nil, band.holder)
-				f.cell = Z.FakeCell(f)
-				f.arts = {}
+				f.arts = {} -- (f.cell, la fausse case, n'est faite qu'à la première figure qui en montre une)
 				f.caption = UI.Text(f, B.CAPTION_SIZE)
 				f.caption:SetTextColor(B.MUTE[1], B.MUTE[2], B.MUTE[3])
 				f.caption:SetJustifyH("CENTER")
@@ -2354,13 +2354,14 @@ function UI.Band(parent, width, draw, keys)
 			local shown, w, h -- la case, ou le dessin de la figure
 			for kind, art in pairs(f.arts) do art:SetShown(kind == fig.kind) end
 			if fig.kind then
-				f.cell:Hide()
+				if f.cell then f.cell:Hide() end
 				shown = f.arts[fig.kind] or fig.build(f)
 				f.arts[fig.kind] = shown
 				shown:Show()
 				fig.paint(shown)
 				w, h = shown:GetWidth(), shown:GetHeight()
 			else
+				f.cell = f.cell or Z.FakeCell(f)
 				shown = f.cell
 				f.cell:Show()
 				local scale = math.min((fig.w or 140) / cellW, (fig.h or 40) / cellH)

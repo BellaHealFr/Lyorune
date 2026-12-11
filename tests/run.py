@@ -18365,7 +18365,7 @@ step("refonte des options, sous-lot 10e2a : bandes du lancement et des rangs (so
     local behave, rank = page.bands[1], page.bands[2]
     behave:Update() rank:Update()
     -- Lancement : la frise (un dessin, pas une case), un mort, un ennemi
-    assert(#behave.figs == 3 and behave.figs[1].arts.frise and not behave.figs[1].cell:IsShown(), "frise dessinee")
+    assert(#behave.figs == 3 and behave.figs[1].arts.frise and not (behave.figs[1].cell and behave.figs[1].cell:IsShown()), "frise dessinee")
     assert(behave.figs[1].caption:GetText() == UI.Unbreak(L["Le sort part dès l'appui"]), "legende de l'appui")
     assert(behave.figs[2].caption:GetText() == UI.Unbreak(L["Votre raccourci de soin lance %s"]:format("Résurrection")), "resurrection du pretre : " .. behave.figs[2].caption:GetText())
     assert(behave.figs[2].cell.text:GetText() == L["Mort"], "case morte")
@@ -19800,6 +19800,35 @@ step("refonte des options, sous-lot 10j1 : Buffs et repartition, porteur du buff
   Z.class, Z.char.buffTarget, Z.db.assignGroups = class, target, groups
   C_SpellBook.IsSpellKnown, C_Spell.GetSpellName = known, name
   Z:BuildData()
+  assert(ok, err)
+end)
+
+step("relecture de la refonte : soins d'exemple d'une classe sans soin, contraste eleve sans particules", function()
+  local UI, L = Z.UI, Z.L
+  local oldClass, oldTheme, oldHc = Z.class, Z.db.windowTheme, Z.db.highContrast
+  local saved = { showHots = Z.db.showHots, hotStyle = Z.db.hotStyle, hotCount = Z.db.hotCount }
+  local ok, err = pcall(function()
+    -- Guerrier : les soins dessines sont des exemples, la legende le dit
+    Z.class = "WARRIOR" Z:BuildData()
+    Z.SetOptions({ showHots = true, hotStyle = "ICONS", hotCount = 6 })
+    Z:ToggleOptions("Mes soins")
+    local page = Z:OptionsWindow().Select("Mes soins")
+    local said = page.bands[1].figs[1].said
+    assert(said:find(L["%d soins d'exemple"]:format(2), 1, true) or said:find(L["Un soin d'exemple"], 1, true),
+      "guerrier : soins d'exemple : " .. tostring(said))
+    assert(not said:find(L["%d de vos soins"]:format(2), 1, true), "guerrier : pas « de vos soins »")
+    -- Contraste eleve : cadre plat, aucune particule meme dans un theme qui en a
+    local p = Z:OptionsWindow().magic.motes
+    Z.db.windowTheme = "WINTER" Z.db.highContrast = false Z:Refresh()
+    assert(p.field:IsShown(), "Noel : la neige tombe")
+    Z.db.highContrast = true Z:Refresh()
+    assert(not p.field:IsShown(), "contraste eleve : plus de particules")
+  end)
+  Z.class = oldClass Z:BuildData()
+  Z.db.windowTheme, Z.db.highContrast = oldTheme, oldHc
+  Z.SetOptions(saved)
+  if Z:OptionsWindow():IsShown() then Z:ToggleOptions() end
+  Z:Refresh()
   assert(ok, err)
 end)
 

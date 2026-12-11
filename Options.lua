@@ -1355,7 +1355,7 @@ local NewRow        -- une ligne de raccourci de plus (définie plus bas)
 local VARIANT_TIPS = {
 	enemy = "Sur une case qui montre un ennemi (Cible, Focalisation, allié sous Contrôle mental), ce raccourci lance ceci. Le jeu choisit au moment du clic, en combat aussi.",
 	pvp = "En champ de bataille, ce raccourci lance ceci. Posé à l'entrée du lieu, retiré à la sortie.",
-	tank = "Sur un tank, ce raccourci lance ceci (par exemple le rang le plus haut, et un rang économe sur les autres). Toujours juste dans le cadre « Tanks » et les cadres par rôle, même en combat ; ailleurs, posé hors combat selon le rôle de chacun.",
+	tank = "Sur un tank, ce raccourci lance ceci (par exemple le rang le plus haut, et un rang économe sur les autres). Toujours juste dans le cadre « Tanks », même en combat ; ailleurs, posé hors combat selon le rôle de chacun et reposé à la fin du combat.",
 	ooc = "Hors combat, ce raccourci lance ce sort ; en combat, le sort de la ligne du dessus. Le jeu choisit au moment du clic.",
 }
 
@@ -1983,9 +1983,9 @@ local function ClickList(page, width)
 
 	-- Ajouter : on clique sur le bouton, puis on fait la combinaison voulue (clic, touche ou molette)
 	local add = UI.Button(clickList, "", width, C.ADD_H, function(self)
-		if self.capturing or GetTime() < (self.ignoreUntil or 0) then return end
 		local preset = self.preset
-		self.preset = nil
+		self.preset = nil -- (lu avant le refus : un sort proposé ne reste jamais pour un « Ajouter » suivant)
+		if self.capturing or GetTime() < (self.ignoreUntil or 0) then return end
 		CaptureTrigger(self, function(trigger) ChooseAction(trigger, preset) end)
 	end)
 	add.idle = "+ " .. L["Ajouter un clic ou une touche"]
@@ -2649,11 +2649,13 @@ local function CodeBox(parent, width, onEnter)
 	edit:SetScript("OnHide", edit.ClearFocus) -- fenêtre fermée : le clavier revient au jeu
 	-- Champ actif : bordure d'accent, comme UI.Edit
 	edit:SetScript("OnEditFocusGained", function(self)
+		box.focused = true -- (lu par UI.styles.field : la bordure reste au changement de thème)
 		box.border:SetColor(unpack(UI.Palette(box).accent))
 		box.border:Show()
 		self:HighlightText()
 	end)
 	edit:SetScript("OnEditFocusLost", function(self)
+		box.focused = nil
 		box.border:SetColor(unpack(UI.Palette(box).line))
 		UI.styles.field(box, UI.Kit())
 		self:HighlightText(0, 0)
@@ -4155,6 +4157,7 @@ end
 -- ILL.COMMON (glisser « Vie basse sous » ne la redessine pas)
 function ILL.Make(draw, keys, signed, nocells)
 	if not nocells then
+		keys = { unpack(keys) } -- (copie : une liste partagée ne grandit pas à chaque appel)
 		for _, key in ipairs(ILL.COMMON) do keys[#keys + 1] = key end
 	end
 	return function(page, width)
@@ -4293,7 +4296,11 @@ ILL.Hots = ILL.Make(function()
 	elseif shown == 0 then -- (tous dans leurs coins, ou hors de la rangée : buff unique, gros défensif)
 		mine = L["Aucun de vos soins dans la rangée"]
 	else
-		mine = shown == 1 and L["Un de vos soins"] or L["%d de vos soins"]:format(shown)
+		if Z.trackedSpells[Z.class] then
+			mine = shown == 1 and L["Un de vos soins"] or L["%d de vos soins"]:format(shown)
+		else -- (classe sans soin suivi : les soins dessinés sont des exemples, Preview.lua SAMPLE_HOTS)
+			mine = shown == 1 and L["Un soin d'exemple"] or L["%d soins d'exemple"]:format(shown)
+		end
 		if row > shown then mine = mine .. L[" sur %d"]:format(row) end
 		if cornered == 1 then mine = mine .. L[", un autre dans son coin"]
 		elseif cornered > 1 then mine = mine .. L[", d'autres dans leurs coins"] end
@@ -9406,6 +9413,20 @@ local function BuildSearch()
 	edit:HookScript("OnTextChanged", Hint)
 	edit:HookScript("OnEditFocusGained", Hint)
 	edit:HookScript("OnEditFocusLost", Hint)
+	-- Clic dans le champ : les chapitres pas encore ouverts se construisent un par image, avant la saisie, sans
+	-- à-coup ; deux lettres tapées avant la fin : le reste se construit d'un coup, comme avant
+	edit:HookScript("OnEditFocusGained", function()
+		if edit.building then return end
+		edit.building = true
+		local i = 0
+		local function Next()
+			repeat i = i + 1 until i > #chapters or not chapters[i].page
+			if i > #chapters then edit.building = nil return end
+			Z:Try("chapitre " .. i, function() BuildChapter(i) end) -- (une erreur ne bloque pas la suite)
+			C_Timer.After(0, Next)
+		end
+		Next()
+	end)
 
 	-- Les chapitres, par leur nom et leurs anciens noms (« Clics », « Indicateurs »...)
 	local chapterEntries = {}
@@ -10228,6 +10249,7 @@ function Z:GoToBinding(binding)
 	local index = ChapterIndex("Sorts et raccourcis")
 	if not index then return false end
 	BuildChapter(index)
+	if not clickList then return false end -- (construction de la page en échec, notée par Z:Try)
 	if not clickList:IsVisible() then RefreshClicks() end -- (page cachée : les lignes suivent les raccourcis du moment)
 	local _, row = Z:ClickCell(binding.key, binding.kind)
 	if not row then return false end
