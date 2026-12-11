@@ -1663,7 +1663,18 @@ step("bouton de la mini-carte", function()
   Z.db.minimapButton = false Z:Refresh() assert(not b:IsShown(), "bouton encore visible")
   Z.db.minimapButton = true Z:Refresh() assert(b:IsShown())
   Z:ResetAll() assert(Z.db.minimapAngle == 90, "la place du bouton survit a la reinitialisation")
-  Z.db.minimapAngle = 215
+  -- Mini-carte carrée (GetMinimapShape, posé par ElvUI) : le coin du carré, pas le cercle qui passe sur la carte
+  local half = Minimap:GetWidth() / 2 + 6
+  Z.db.minimapAngle = 45 Z:Refresh()
+  local p = b._point
+  assert(math.abs(p[4] - math.cos(math.rad(45)) * half) < 1e-6, "ronde : sur le cercle")
+  GetMinimapShape = function() return "SQUARE" end
+  Z:Refresh() p = b._point
+  assert(math.abs(p[4] - half) < 1e-6 and math.abs(p[5] - (Minimap:GetHeight() / 2 + 6)) < 1e-6, "carree : dans le coin")
+  Z.db.minimapAngle = 0 Z:Refresh() p = b._point
+  assert(math.abs(p[4] - half) < 1e-6 and math.abs(p[5]) < 1e-6, "carree : milieu du bord droit")
+  GetMinimapShape = nil
+  Z.db.minimapAngle = 215 Z:Refresh()
 end)
 
 step("inscription runique", function()
@@ -15804,22 +15815,26 @@ step("etape 47 : theme des fenetres en vignettes (10k2a) ; liste deroulante du j
     for _, chapter in ipairs(Z:OptionsTabs()) do
       if chapter.name == "Général et aide" then page = chapter.page end
     end
-    -- Vignettes : une par thème, dans l'ordre du réglage, sous le titre de leur groupe ; un clic habille la fenêtre
+    -- Boutons à pastille (choix C de l'auteur, 11/12) : un par thème, dans l'ordre du réglage ; un clic habille la fenêtre
     local picks = page.content.settings.windowTheme
     assert(picks and picks.tiles and #picks.tiles == #Z.choices.windowTheme, "theme des fenetres sans vignettes")
     picks:Update()
-    local heads = {}
-    for _, head in ipairs(picks.groups) do heads[#heads + 1] = head:GetText() end
-    assert(table.concat(heads, ",") == "Habillages,Classes,Saison", "groupes : " .. table.concat(heads, ","))
+    assert(#picks.groups == 0, "plus de titres de groupe")
+    -- (le faux client donne 120 pixels à tout nom : 4 lignes ici, 2 en jeu ; les vignettes prenaient près de 390)
+    assert(picks:GetHeight() < 200, "boutons a pastille, bas : " .. picks:GetHeight())
     local winter, byValue = nil, {}
     for i, t in ipairs(picks.tiles) do
       assert(t.value == Z.choices.windowTheme[i][1] and t.label:GetText() == Z.L[Z.choices.windowTheme[i][2]], "vignette " .. i)
       assert(t.chosen == (t.value == "MODERN"), "choisie : " .. t.value)
-      assert(t:GetWidth() == picks.tiles[1]:GetWidth(), "vignettes de meme largeur")
+      assert(t:GetHeight() == 22 and t.art:GetWidth() == 8 and t.art.dot, "bouton a pastille : " .. t.value)
       byValue[t.value] = t
     end
     assert(byValue.CLASS.art.theme == UI.SkinName("CLASS") and byValue.SHADOW.art.theme == "SHADOW", "couleurs du theme de chaque vignette")
-    assert(byValue.WINTER._point[3] < byValue.SHAMAN._point[3] and byValue.DRUID._point[3] == byValue.CLASS._point[3], "rangees par groupe, 5 par rangee")
+    -- (_point : « TOPLEFT », x, y)
+    assert(byValue.CLASSIC._point[2] > byValue.MODERN._point[2] and byValue.CLASSIC._point[3] == byValue.MODERN._point[3], "boutons a la suite")
+    if byValue.CLASS._point[3] == byValue.MMO._point[3] then
+      assert(byValue.CLASS._point[2] - (byValue.MMO._point[2] + byValue.MMO:GetWidth()) > 5, "un point entre deux groupes")
+    end
     byValue.WINTER:Click()
     assert(Z.db.windowTheme == "WINTER" and UI.skinName == "WINTER" and UI.accent[1] == UI.skins.WINTER.accent[1], "vignette : theme pas applique")
     assert(byValue.WINTER.chosen and not byValue.MODERN.chosen and picks.changed:IsShown(), "vignette choisie et rune d'or")

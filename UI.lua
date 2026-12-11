@@ -2753,7 +2753,8 @@ end
 -- Vignette d'un choix (maquette des options, « .pick ») : un petit dessin en haut (t.art, que chaque chapitre
 -- remplit), le nom du choix dessous, sur un fond de champ au trait fin. Survolée : trait plus clair et nom en clair ;
 -- choisie (t:SetChosen(true)) : trait de l'accent et nom en clair. Largeur : 92 au moins, sinon celle du nom.
-local PICK = { MIN_W = 92, TOP = 7, GAP = 5, BOTTOM = 5, TEXT_H = 12, SPACE = 8, GROUP_H = 16 }
+local PICK = { MIN_W = 92, TOP = 7, GAP = 5, BOTTOM = 5, TEXT_H = 12, SPACE = 8, GROUP_H = 16, CHIP_H = 22, CHIP_GAP = 5,
+	CHIP_DOT = 14 }
 UI.PICK = PICK
 
 -- Sur une page de parchemin, l'encre « edge » vaut « line » : le survol y prend l'accent pour rester visible.
@@ -2816,13 +2817,9 @@ function UI.Picks(parent, label, choices, get, set, art, x, width)
 	p.runeY = 0 -- rune d'or d'un réglage changé : à la hauteur du nom (UI.ChangedRune)
 	p.tiles = {}
 	local height = art and art.height or 14
-	-- art.columns : vignettes de même largeur, columns par rangée ; un choix qui porte un groupe (3e champ, Thème des
-	-- fenêtres) ouvre une rangée sous le petit titre de son groupe (maquette .th6 small)
-	local columns = art and art.columns
-	local each = columns and math.floor((width - x - PICK.SPACE * (columns - 1)) / columns)
 	local left, top, tileH = x, -20, 0
-	local rows, row, group, column = {}, nil, nil, 0
-	p.groups = {}
+	local rows, row, group = {}, nil, nil
+	p.groups = {} -- (plus de titres de groupe : le Thème des fenêtres les sépare d'un point, art.chips)
 	for i, choice in ipairs(choices) do
 		local t = UI.PickTile(p, choice[2], height, function()
 			if get() == choice[1] then return end
@@ -2831,26 +2828,32 @@ function UI.Picks(parent, label, choices, get, set, art, x, width)
 			UI.Confirm(p)
 		end)
 		t.value = choice[1]
-		tileH = t:GetHeight()
-		if columns then
-			local opens = choice[3] and choice[3] ~= group
-			if i == 1 or opens or column == columns then
-				if i > 1 then top = top - tileH - PICK.SPACE end
-				if opens then
-					group = choice[3]
-					local head = UI.Label(p, 10.5, nil, "dim")
-					head:SetPoint("TOPLEFT", x, top)
-					head:SetText(group)
-					p.groups[#p.groups + 1] = head
-					top = top - PICK.GROUP_H
-				end
-				column = 0
+		if art and art.chips then
+			-- Bouton à pastille (Thème des fenêtres, choix C de l'auteur, 11/12/2026) : la pastille de 8 pixels
+			-- (t.art, que art.draw colore) puis le nom, sur 22 de haut, à sa largeur ; les boutons se suivent et
+			-- passent à la ligne ; un point sépare deux groupes (3e champ du choix)
+			t.art:ClearAllPoints()
+			t.art:SetSize(8, 8)
+			t.art:SetPoint("LEFT", 9, 0)
+			t.label:ClearAllPoints()
+			t.label:SetPoint("LEFT", t.art, "RIGHT", 6, 0)
+			t:SetSize(math.ceil(t.label:GetStringWidth()) + 32, PICK.CHIP_H)
+			tileH = PICK.CHIP_H
+			local opens = choice[3] and group and choice[3] ~= group
+			group = choice[3]
+			local need = (opens and PICK.CHIP_DOT or 0) + t:GetWidth()
+			if left > x and left + need > width then left, top = x, top - tileH - PICK.CHIP_GAP end
+			if opens and left > x then -- (en début de ligne, pas de point : la ligne sépare déjà)
+				local dot = UI.Label(p, 11, nil, "dim")
+				dot:SetText("·")
+				dot:SetAlpha(0.6)
+				dot:SetPoint("CENTER", p, "TOPLEFT", left + PICK.CHIP_DOT / 2 - PICK.CHIP_GAP / 2, top - tileH / 2)
+				left = left + PICK.CHIP_DOT
 			end
-			t:SetWidth(each)
-			t.label:SetWidth(each - 8) -- (un nom plus long que la vignette est coupé, jamais hors du trait)
-			t:SetPoint("TOPLEFT", x + column * (each + PICK.SPACE), top)
-			column = column + 1
+			t:SetPoint("TOPLEFT", left, top)
+			left = left + t:GetWidth() + PICK.CHIP_GAP
 		else
+			tileH = t:GetHeight()
 			if left > x and left + t:GetWidth() > width then left, top = x, top - tileH - PICK.SPACE end
 			if left == x then row = { top = top } rows[#rows + 1] = row end
 			row[#row + 1] = t
