@@ -19214,7 +19214,23 @@ step("refonte des options, sous-lot 10k1 : Profils et partage, vignettes des pro
     Z.SetOptions({ acceptConfigs = false })
     assert(not prompt.buttons[1]:IsShown() and offer.figs[1].said == L["Ignorée : aucune fenêtre ne s'ouvre"], "proposition ignoree")
     -- Donner et recevoir cote a cote
-    assert(share.import._point[2] > share.export:GetWidth() and share.undo:GetParent() == share, "recevoir a droite")
+    assert(share.import.frame._point[2] > share.export.frame:GetWidth() and share.undo:GetParent() == share, "recevoir a droite")
+    -- Codes dans des boites de deux lignes (maquette .dr6 .code), coupes au bord
+    assert(share.export:IsMultiLine() and share.import:IsMultiLine() and share.export.frame:GetHeight() == 52, "codes sur deux lignes")
+    assert(share.export:GetParent():DoesClipChildren(), "code coupe au bord de la boite")
+    -- « Nom du profil » au bout de la 1re ligne, « Enregistrer sous » seul sur la 2e ; un long nom passe a la ligne
+    -- (le faux client mesure tout texte a 120 : boutons ramenes a leur largeur en jeu)
+    local wide = { box.load.label.GetStringWidth, box.delete:GetWidth(), box.copyButton:GetWidth() }
+    box.load.label.GetStringWidth = function() return 90 end
+    box.delete:SetWidth(100) box.copyButton:SetWidth(76)
+    box:Update()
+    assert(box.edit._point[1] == "TOPRIGHT" and box.edit._point[3] == -1, "nom du profil sur la 1re ligne")
+    box.load.label.GetStringWidth = function() return 300 end -- (le faux client mesure tout texte a 120)
+    box:Update()
+    assert(box.edit._point[1] == "TOPLEFT" and box.edit._point[3] == -31, "long nom : champ sur la 2e ligne")
+    box.load.label.GetStringWidth = wide[1]
+    box.delete:SetWidth(wide[2]) box.copyButton:SetWidth(wide[3])
+    box:Update()
     w:Hide()
   end)
   for _, k in ipairs(keys) do Z.db[k] = saved[k] end

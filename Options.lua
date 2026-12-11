@@ -2272,7 +2272,7 @@ Z.RefreshProfiles = function() RefreshShownPages() end
 -- Mes profils (#24 ; 10k1, maquette .pf6) : une vignette par profil, ses cases dans la forme et à la taille lues dans
 -- le profil enregistré (jamais celles du moment), « en cours » sous le profil actif ; un clic choisit, « Charger »
 -- l'applique ; Supprimer, Copier..., et un nom pour enregistrer les réglages du moment.
-ILL.PROFILE = { PER_ROW = 4, GAP = 8, PAD = 8, ART_H = 44, H = 94, K = 0.3, K_MANY = 0.22, CELL_GAP = 2, ACTIONS_H = 78,
+ILL.PROFILE = { NAME_W = 130, PER_ROW = 4, GAP = 8, PAD = 8, ART_H = 44, H = 94, K = 0.3, K_MANY = 0.22, CELL_GAP = 2, ACTIONS_H = 78,
 	BOX = { 0.031, 0.035, 0.043 }, RUNE = 20, -- (la rune du chapitre devant « en cours »)
 	HELP = "Vos réglages d'apparence enregistrés sous un nom : chaque vignette montre la forme et la taille de ses cases. Un clic choisit un profil, Charger l'applique. Clics, macros, listes et annonces n'en font pas partie : ils restent les mêmes quel que soit le profil." }
 
@@ -2450,13 +2450,12 @@ local function ProfileBox(page, width)
 		end
 		RefreshShownPages()
 	end
-	name = UI.Edit(actions, 246, Save)
-	name:SetPoint("TOPLEFT", 0, -31)
+	-- (maquette .row6 : le champ au bout de la 1re ligne, après Copier..., « Enregistrer sous » seul sur la 2e)
+	name = UI.Edit(actions, P.NAME_W, Save)
 	Placeholder(name, "Nom du profil")
 	Explain(name, L["Nom du profil"], "Tapez un nom, puis Enregistrer sous : vos réglages d'apparence du moment deviennent ce profil (nouveau, ou remplacé). 20 profils au plus, 24 lettres par nom.")
 	box.edit = name
 	local save = UI.FitButton(UI.Button(actions, L["Enregistrer sous"], 140, 22, Save))
-	save:SetPoint("LEFT", name, "RIGHT", 6, 0)
 	save.label:SetJustifyH("CENTER")
 	Explain(save, L["Enregistrer sous"], "Vos réglages d'apparence du moment deviennent ce profil.")
 	Register(page, L["Enregistrer sous"], save)
@@ -2492,6 +2491,16 @@ local function ProfileBox(page, width)
 		-- « Charger « nom » » : sa largeur suit le nom ; éteint pour le profil déjà en cours
 		load.label:SetText(selected and L["Charger « %s »"]:format(selected) or L["Charger"])
 		load:SetWidth(math.max(110, math.ceil(load.label:GetStringWidth()) + 16))
+		-- Un long nom pousse le champ au début de la 2e ligne, devant « Enregistrer sous » (la maquette passe à la ligne)
+		name:ClearAllPoints()
+		save:ClearAllPoints()
+		if load:GetWidth() + delete:GetWidth() + copy:GetWidth() + 4 * 6 + P.NAME_W <= width then
+			name:SetPoint("TOPRIGHT", 0, -1)
+			save:SetPoint("TOPLEFT", 0, -31)
+		else
+			name:SetPoint("TOPLEFT", 0, -31)
+			save:SetPoint("LEFT", name, "RIGHT", 6, 0)
+		end
 		local can = selected and selected ~= Z.db.activeProfile or false
 		load:SetAlpha(can and 1 or 0.45)
 		load:EnableMouse(can)
@@ -2611,13 +2620,58 @@ local function PresetButtons(page, width)
 	return box
 end
 
+-- Code d'une configuration dans une boîte de deux lignes (maquette .dr6 .code, 52 px) : champ sur plusieurs lignes,
+-- coupé au bord de la boîte comme le texte des interrupteurs (SetClipsChildren) ; le code entier reste copié ou collé.
+-- Rend le champ ; sa boîte est edit.frame.
+local CODE_H = 52
+local function CodeBox(parent, width, onEnter)
+	local box = CreateFrame("Frame", nil, parent)
+	box:SetSize(width, CODE_H)
+	local bg = UI.Paint(UI.Tex(box, "BACKGROUND"), "panel")
+	bg:SetAllPoints()
+	UI.Field(box, bg, UI.Paint(UI.Border(box, 1), "line"))
+	local clip = CreateFrame("Frame", nil, box)
+	clip:SetPoint("TOPLEFT", 6, -5)
+	clip:SetPoint("BOTTOMRIGHT", -6, 5)
+	clip:SetClipsChildren(true)
+	local edit = CreateFrame("EditBox", nil, clip)
+	edit:SetMultiLine(true)
+	edit:SetAutoFocus(false)
+	edit:SetFont(UI.Font(), 12, "")
+	UI.Paint(edit, "text") -- sans couleur, le jeu écrit en blanc pur
+	edit:SetPoint("TOPLEFT")
+	edit:SetWidth(width - 12)
+	edit:SetHeight(CODE_H - 10)
+	edit.frame = box
+	edit:SetScript("OnEscapePressed", edit.ClearFocus)
+	edit:SetScript("OnHide", edit.ClearFocus) -- fenêtre fermée : le clavier revient au jeu
+	-- Champ actif : bordure d'accent, comme UI.Edit
+	edit:SetScript("OnEditFocusGained", function(self)
+		box.border:SetColor(unpack(UI.Palette(box).accent))
+		box.border:Show()
+		self:HighlightText()
+	end)
+	edit:SetScript("OnEditFocusLost", function(self)
+		box.border:SetColor(unpack(UI.Palette(box).line))
+		UI.styles.field(box, UI.Kit())
+		self:HighlightText(0, 0)
+	end)
+	edit:SetScript("OnEnterPressed", function(self)
+		self:ClearFocus()
+		if onEnter then onEnter() end
+	end)
+	box:EnableMouse(true) -- un clic dans la marge de la boîte donne le clavier au champ
+	box:SetScript("OnMouseDown", function() edit:SetFocus() end)
+	return edit
+end
+
 -- Donner et recevoir une configuration, côte à côte (maquette .dr6) : à gauche le code à copier et l'envoi direct à
 -- un joueur, à droite le code reçu, Importer et « Annuler l'import » ; la réussite ou l'échec dessous
 local function ShareBox(page, width)
 	local box = CreateFrame("Frame", nil, page)
 	local half = math.floor((width - 18) / 2)
 	local right = width - half
-	box:SetSize(width, 112)
+	box:SetSize(width, 124)
 	local function Title(text, x)
 		local label = UI.Label(box, 11, nil, "dim")
 		label:SetPoint("TOPLEFT", x, 0)
@@ -2626,16 +2680,16 @@ local function ShareBox(page, width)
 	end
 	Title("Donner la mienne", 0)
 	Title("Recevoir", right)
-	local result = Result(box, -96, width)
+	local result = Result(box, -108, width)
 
-	local export = UI.Edit(box, half)
-	export:SetPoint("TOPLEFT", 0, -18)
+	local export = CodeBox(box, half)
+	export.frame:SetPoint("TOPLEFT", 0, -18)
 	export:HookScript("OnTextChanged", function(_, byUser)
 		if byUser then box:Update() end -- le code n'est pas modifiable à la main
 	end)
 	Explain(export, L["Code à copier"], "Code à copier (Ctrl+C) et à envoyer : chuchotement, Discord...")
 	local target = UI.Edit(box, half - 96)
-	target:SetPoint("TOPLEFT", 0, -50)
+	target:SetPoint("TOPLEFT", 0, -79)
 	Placeholder(target, "Nom du joueur")
 	Explain(target, L["Nom du joueur"], "Envoi direct à un joueur qui a Lyorune : il devra accepter.")
 	local send = UI.Button(box, L["Envoyer"], 90, 22, function()
@@ -2654,9 +2708,11 @@ local function ShareBox(page, width)
 		end
 		Say(result, ok, message)
 	end
-	import = UI.Edit(box, half, DoImport)
-	import:SetPoint("TOPLEFT", right, -18)
+	import = CodeBox(box, half, DoImport)
+	import.frame:SetPoint("TOPLEFT", right, -18)
 	Placeholder(import, "Collez le code reçu (Ctrl+V)")
+	import.placeholder:ClearAllPoints()
+	import.placeholder:SetPoint("TOPLEFT", 0, -1)
 	Explain(import, L["Code reçu"], "Collez le code reçu (Ctrl+V), puis Importer. Votre position à l'écran est conservée.")
 	-- Sauvegarde avant import : grisé tant qu'aucun import n'a eu lieu
 	local undo = UI.FitButton(UI.Button(box, L["Annuler l'import"], 120, 24, function()
@@ -2664,7 +2720,7 @@ local function ShareBox(page, width)
 		if ok then RefreshShownPages() end
 		Say(result, ok, message)
 	end))
-	undo:SetPoint("TOPRIGHT", 0, -49)
+	undo:SetPoint("TOPRIGHT", 0, -78)
 	undo.label:SetJustifyH("CENTER")
 	Explain(undo, L["Annuler l'import"], "Remet la configuration d'avant le dernier import (code collé ou configuration reçue). Aussi : /lyorune annuler.")
 	local button = UI.Button(box, L["Importer"], 90, 24, DoImport)

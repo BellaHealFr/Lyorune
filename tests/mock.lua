@@ -91,6 +91,10 @@ function Obj:GetWidth() return self._w end
 function Obj:GetHeight() return self._h end
 function Obj:GetStringHeight() return 60 end
 function Obj:GetStringWidth() return 120 end
+function Obj:SetMultiLine(on) self._multi = on end
+function Obj:IsMultiLine() return self._multi or false end
+function Obj:SetClipsChildren(on) self._clips = on end
+function Obj:DoesClipChildren() return self._clips or false end
 -- Niveaux comme dans le jeu : un enfant naît un cran au-dessus de son parent et le suit quand il change
 function Obj:GetFrameLevel() return self._level or 1 end
 function Obj:SetFrameLevel(level)
