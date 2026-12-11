@@ -113,7 +113,7 @@ The full player guide is in [docs/GUIDE.en.md](docs/GUIDE.en.md). In game, every
 ## Frequently asked questions
 
 **My clicks don't cast anything.**
-Check that "Let Clique or the game handle clicks" is unchecked (Spells and bindings chapter, fine settings of the Behaviour part): when checked, it turns Lyorune's clicks off. A click without a spell keeps its usual role: target the player or open their menu.
+Check that "Let Clique or the game handle clicks" is unchecked (Spells and bindings chapter, fine settings of the "Casting the spell" part): when checked, it turns Lyorune's clicks off. A click without a spell keeps its usual role: target the player or open their menu.
 
 **The game's click casting uses the same click as Lyorune.**
 If it uses the same combination, it may go first. Lyorune tells you once in the chat, and the line turns orange in the Spells and bindings chapter: change the combination on one side or the other. Lyorune never changes the game's bindings.

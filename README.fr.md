@@ -106,7 +106,7 @@ Le guide complet pour les joueurs est dans [docs/TUTORIEL.md](docs/TUTORIEL.md).
 ## Questions fréquentes
 
 **Mes clics ne lancent aucun sort.**
-Vérifiez que « Laisser Clique ou le jeu gérer les clics » est décoché (chapitre Sorts et raccourcis, réglages fins de la partie Comportement) : coché, il coupe les clics de Lyorune. Un clic sans sort garde son rôle habituel : cibler le joueur ou ouvrir son menu.
+Vérifiez que « Laisser Clique ou le jeu gérer les clics » est décoché (chapitre Sorts et raccourcis, réglages fins de la partie Lancement du sort) : coché, il coupe les clics de Lyorune. Un clic sans sort garde son rôle habituel : cibler le joueur ou ouvrir son menu.
 
 **Le « clic pour lancer » du jeu prend le même clic que Lyorune.**
 S'il utilise la même combinaison, il peut passer avant. Lyorune vous le dit une fois dans la discussion, et la ligne apparaît en orange dans le chapitre Sorts et raccourcis : changez la combinaison d'un côté ou de l'autre. Lyorune ne modifie jamais les raccourcis du jeu.
