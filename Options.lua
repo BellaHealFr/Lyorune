@@ -2269,36 +2269,174 @@ end
 -- Un profil chargé tout seul (Share.lua) : la page ouverte suit
 Z.RefreshProfiles = function() RefreshShownPages() end
 
--- Mes profils (#24) : choisir, charger, supprimer, copier une partie, enregistrer sous un nom
-local function ProfileBox(page, width)
-	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, 136)
-	local choices, selected = { { false, L["(aucun)"] } }, false -- remplie par Update
-	local picker = UI.Cycle(box, L["Profil"], choices, function() return selected end, function(value) selected = value end)
-	picker:SetWidth(width)
-	picker:SetPoint("TOPLEFT")
-	local result = Result(box, -118, width)
+-- Mes profils (#24 ; 10k1, maquette .pf6) : une vignette par profil, ses cases dans la forme et à la taille lues dans
+-- le profil enregistré (jamais celles du moment), « en cours » sous le profil actif ; un clic choisit, « Charger »
+-- l'applique ; Supprimer, Copier..., et un nom pour enregistrer les réglages du moment.
+ILL.PROFILE = { PER_ROW = 4, GAP = 8, PAD = 8, ART_H = 44, H = 94, K = 0.3, K_MANY = 0.22, CELL_GAP = 2, ACTIONS_H = 78,
+	BOX = { 0.031, 0.035, 0.043 }, RUNE = 20, -- (la rune du chapitre devant « en cours »)
+	HELP = "Vos réglages d'apparence enregistrés sous un nom : chaque vignette montre la forme et la taille de ses cases. Un clic choisit un profil, Charger l'applique. Clics, macros, listes et annonces n'en font pas partie : ils restent les mêmes quel que soit le profil." }
 
-	local load = UI.Button(box, L["Charger"], 120, 24, function()
-		if selected and Z:LoadProfile(selected) then
+-- Cases d'une vignette de profil : 10 pour un profil choisi pour un raid (profils automatiques de ma classe), 8 pour
+-- un champ de bataille, 5 sinon (maquette : Raid 25, 10 cases ; Champ de bataille, 8)
+function ILL.ProfileCells(name)
+	local raid, pvp = false, false
+	for _, set in ipairs({ Z.class, Z.class .. 2 }) do
+		for size, wanted in pairs(Z.db.autoProfiles[set] or {}) do
+			if wanted == name then
+				if size == "BG" then pvp = true elseif size ~= "5" then raid = true end
+			end
+		end
+	end
+	return raid and 10 or pvp and 8 or 5
+end
+
+-- Nom d'une forme de cases dans la langue choisie
+function ILL.ShapeName(id)
+	for _, choice in ipairs(Z.choices.shape) do
+		if choice[1] == id then return L[choice[2]] end
+	end
+	return id
+end
+
+-- Forme et taille d'un profil enregistré (celles d'origine de sa forme si le profil ne les dit pas)
+function ILL.ProfileLook(profile)
+	local id = Z.shapes[profile.shape] and profile.shape or "TILE"
+	local shape = Z.shapes[id]
+	return id, tonumber(profile.width) or shape.width, tonumber(profile.height) or shape.height
+end
+
+function ILL.ProfileTile(parent, width, onClick)
+	local P = ILL.PROFILE
+	local t = CreateFrame("Button", nil, parent)
+	t:SetSize(width, P.H)
+	t.bg = UI.Paint(UI.Tex(t, "BACKGROUND"), "panel")
+	t.bg:SetAllPoints()
+	t.border = UI.Border(t, 1)
+	t.mini = CreateFrame("Frame", nil, t)
+	t.mini:SetSize(width - 2 * P.PAD, P.ART_H)
+	t.mini:SetPoint("TOP", 0, -P.PAD)
+	t.mini.bg = UI.Tex(t.mini, "ARTWORK", P.BOX[1], P.BOX[2], P.BOX[3], 1)
+	t.mini.bg:SetAllPoints()
+	t.mini.edge = UI.Border(t.mini, 1)
+	t.mini.edge:SetColor(0, 0, 0, 1)
+	t.mini.cells = {}
+	t.name = UI.Label(t, 11.5, nil, "text")
+	t.name:SetPoint("TOPLEFT", t.mini, "BOTTOMLEFT", 0, -6)
+	t.name:SetWidth(width - 2 * P.PAD)
+	t.name:SetJustifyH("LEFT")
+	t.name:SetWordWrap(false)
+	t.rune = UI.Paint(UI.Rune(t, "ARTWORK", P.RUNE, 10), "accent")
+	t.rune:SetPoint("TOPLEFT", t.name, "BOTTOMLEFT", 0, -4)
+	t.sub = UI.Label(t, 10.5, nil, "dim")
+	t.sub:SetJustifyH("LEFT")
+	t.sub:SetWordWrap(false)
+	t.sub:SetWidth(width - 2 * P.PAD)
+	local function Colors(self) UI.Paint(self.border, self.chosen and "accent" or self.hover and "edge" or "line") end
+	t:SetScript("OnEnter", function(self) self.hover = true Colors(self) end)
+	t:SetScript("OnLeave", function(self) self.hover = false Colors(self) end)
+	t:SetScript("OnClick", function(self)
+		PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856)
+		onClick(self)
+	end)
+	t.Colors = Colors
+	return t
+end
+
+-- Les cases d'un profil dans sa vignette, côte à côte et centrées, à la couleur des classes du faux groupe ; les
+-- lignes qui ne tiennent pas dans la boîte sont coupées, comme la maquette
+function ILL.PaintProfileMini(mini, w, h, count)
+	local P = ILL.PROFILE
+	local k = count > 5 and P.K_MANY or P.K
+	local cw, ch = math.max(4, math.floor(w * k + 0.5)), math.max(3, math.floor(h * k + 0.5))
+	local room = mini:GetWidth() - 4
+	local per = math.max(1, math.min(count, math.floor((room + P.CELL_GAP) / (cw + P.CELL_GAP))))
+	local lines = math.min(math.ceil(count / per), math.max(1, math.floor((P.ART_H - 4 + P.CELL_GAP) / (ch + P.CELL_GAP))))
+	local top = math.floor((P.ART_H - (lines * ch + (lines - 1) * P.CELL_GAP)) / 2)
+	local n = 0
+	for line = 1, lines do
+		local inLine = math.min(per, count - (line - 1) * per)
+		local left = math.floor((mini:GetWidth() - (inLine * cw + (inLine - 1) * P.CELL_GAP)) / 2)
+		for i = 1, inLine do
+			n = n + 1
+			local c = mini.cells[n]
+			if not c then
+				c = mini:CreateTexture(nil, "ARTWORK", nil, 2)
+				c:SetColorTexture(0, 0, 0, 1)
+				c.fill = mini:CreateTexture(nil, "ARTWORK", nil, 3)
+				c.fill:SetPoint("TOPLEFT", c, "TOPLEFT", 1, -1)
+				c.fill:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -1, 1)
+				mini.cells[n] = c
+			end
+			c.fill:SetColorTexture(Z.ClassColor((Z.PreviewMember(n))))
+			c:SetSize(cw, ch)
+			c:ClearAllPoints()
+			c:SetPoint("TOPLEFT", left + (i - 1) * (cw + P.CELL_GAP), -(top + (line - 1) * (ch + P.CELL_GAP)))
+			c:Show()
+			c.fill:Show()
+		end
+	end
+	for i = n + 1, #mini.cells do
+		mini.cells[i]:Hide()
+		mini.cells[i].fill:Hide()
+	end
+	return n
+end
+
+function ILL.PaintProfileTile(t, name, chosen, active)
+	local profile = Z.db.profiles[name] or {}
+	local id, w, h = ILL.ProfileLook(profile)
+	t.name:SetText(name)
+	t.rune:SetShown(active)
+	t.sub:ClearAllPoints()
+	t.sub:SetPoint("TOPLEFT", t.name, "BOTTOMLEFT", active and 13 or 0, -3)
+	if active then
+		t.sub:SetText(L["en cours"])
+		UI.Paint(t.sub, "accent")
+	else
+		t.sub:SetText(L["%s, %d × %d"]:format(ILL.ShapeName(id), w, h))
+		UI.Paint(t.sub, "dim")
+	end
+	t.cellCount = ILL.PaintProfileMini(t.mini, w, h, ILL.ProfileCells(name))
+	t.chosen = chosen
+	t:Colors()
+end
+
+local function ProfileBox(page, width)
+	local P = ILL.PROFILE
+	local box = CreateFrame("Frame", nil, page)
+	box:SetSize(width, P.ACTIONS_H)
+	box.tiles = {}
+	local selected = false
+	local tileW = math.floor((width - (P.PER_ROW - 1) * P.GAP) / P.PER_ROW)
+	box.none = Note(box, "Aucun profil pour l'instant : tapez un nom plus bas, puis Enregistrer sous.", 0, -2, width)
+	local actions = CreateFrame("Frame", nil, box)
+	actions:SetSize(width, P.ACTIONS_H)
+	local result = Result(actions, -60, width)
+
+	local load = UI.Button(actions, L["Charger"], 110, 24, function()
+		if selected and selected ~= Z.db.activeProfile and Z:LoadProfile(selected) then
 			RefreshShownPages()
 			Say(result, true, L["Profil « %s » chargé."]:format(selected))
 		end
 	end)
-	load:SetPoint("TOPLEFT", 0, -32)
+	load:SetPoint("TOPLEFT")
 	load.label:SetJustifyH("CENTER")
-	local delete = ArmedButton(box, "Supprimer", "Confirmer", 120, function()
+	Explain(load, L["Charger"], "Applique le profil choisi. Le profil en cours est enregistré tout seul avant d'en changer.")
+	box.load = load
+	local delete = ArmedButton(actions, "Supprimer", "Confirmer", 100, function()
 		if not selected then return end
 		Z:DeleteProfile(selected)
 		Say(result, true, L["Profil « %s » supprimé."]:format(selected))
 		selected = nil
 		RefreshShownPages()
 	end)
-	delete:SetPoint("TOPLEFT", 126, -32)
-	local copy = UI.Button(box, L["Copier..."], 160, 24, function() OpenCopyWindow(RefreshShownPages) end)
-	copy:SetPoint("TOPLEFT", 252, -32)
+	delete:SetPoint("LEFT", load, "RIGHT", 6, 0)
+	Explain(delete, L["Supprimer"], "Demande un second clic pour confirmer.")
+	box.delete = delete
+	local copy = UI.FitButton(UI.Button(actions, L["Copier..."], 90, 24, function() OpenCopyWindow(RefreshShownPages) end))
+	copy:SetPoint("LEFT", delete, "RIGHT", 6, 0)
 	copy.label:SetJustifyH("CENTER")
-	copy.tip = L["Copier seulement une partie d'un profil vers un autre : un ou plusieurs chapitres, de Disposition à Alertes."]
+	Explain(copy, L["Copier..."], "Seulement une partie d'un profil vers un autre : un ou plusieurs chapitres, de Disposition à Alertes.")
 	Register(page, L["Copier une partie d'un profil"], copy)
 	box.copyButton = copy
 
@@ -2312,31 +2450,58 @@ local function ProfileBox(page, width)
 		end
 		RefreshShownPages()
 	end
-	name = UI.Edit(box, 246, Save)
-	name:SetPoint("TOPLEFT", 0, -64)
+	name = UI.Edit(actions, 246, Save)
+	name:SetPoint("TOPLEFT", 0, -31)
 	Placeholder(name, "Nom du profil")
+	Explain(name, L["Nom du profil"], "Tapez un nom, puis Enregistrer sous : vos réglages d'apparence du moment deviennent ce profil (nouveau, ou remplacé). 20 profils au plus, 24 lettres par nom.")
 	box.edit = name
-	local save = UI.Button(box, L["Enregistrer sous"], 160, 22, Save)
+	local save = UI.FitButton(UI.Button(actions, L["Enregistrer sous"], 140, 22, Save))
 	save:SetPoint("LEFT", name, "RIGHT", 6, 0)
 	save.label:SetJustifyH("CENTER")
-	save.tip = L["Tapez un nom, puis Enregistrer sous : vos réglages d'apparence du moment deviennent ce profil (nouveau, ou remplacé)."]
+	Explain(save, L["Enregistrer sous"], "Vos réglages d'apparence du moment deviennent ce profil.")
 	Register(page, L["Enregistrer sous"], save)
 
-	local status = Note(box, "", 0, -96, width)
+	local function Choose(tile)
+		selected = tile.profile
+		delete.Disarm()
+		box:Update()
+	end
 	box.Update = function()
-		wipe(choices)
-		for _, n in ipairs(Z:ProfileNames()) do choices[#choices + 1] = { n, n } end
-		if #choices == 0 then choices[1] = { false, L["(aucun)"] } end
+		local names = Z:ProfileNames()
 		if not (selected and Z.db.profiles[selected]) then
-			selected = Z.db.profiles[Z.db.activeProfile] and Z.db.activeProfile or choices[1][1]
+			selected = Z.db.profiles[Z.db.activeProfile] and Z.db.activeProfile or names[1] or false
 		end
-		picker:Update()
-		local active = Z.db.activeProfile ~= "" and Z.db.activeProfile or L["aucun"]
-		status:SetText(L["Profil en cours : %s"]:format("|cff" .. UI.Hex("text", status) .. active .. "|r"))
+		for i, n in ipairs(names) do
+			local t = box.tiles[i]
+			if not t then
+				t = ILL.ProfileTile(box, tileW, Choose)
+				Explain(t, L["Mes profils"], P.HELP)
+				box.tiles[i] = t
+			end
+			t.profile = n
+			t:ClearAllPoints()
+			t:SetPoint("TOPLEFT", ((i - 1) % P.PER_ROW) * (tileW + P.GAP), -math.floor((i - 1) / P.PER_ROW) * (P.H + P.GAP))
+			ILL.PaintProfileTile(t, n, n == selected, n == Z.db.activeProfile)
+			t:Show()
+		end
+		for i = #names + 1, #box.tiles do box.tiles[i]:Hide() end
+		box.none:SetShown(#names == 0)
+		local top = #names == 0 and 24 or math.ceil(#names / P.PER_ROW) * (P.H + P.GAP)
+		actions:ClearAllPoints()
+		actions:SetPoint("TOPLEFT", 0, -top)
+		-- « Charger « nom » » : sa largeur suit le nom ; éteint pour le profil déjà en cours
+		load.label:SetText(selected and L["Charger « %s »"]:format(selected) or L["Charger"])
+		load:SetWidth(math.max(110, math.ceil(load.label:GetStringWidth()) + 16))
+		local can = selected and selected ~= Z.db.activeProfile or false
+		load:SetAlpha(can and 1 or 0.45)
+		load:EnableMouse(can)
+		delete:SetAlpha(selected and 1 or 0.45)
+		delete:EnableMouse(selected and true or false)
+		Fit(box, top + P.ACTIONS_H)
 	end
 	box:SetScript("OnShow", box.Update)
 	box:Update()
-	Register(page, L["Mes profils"], box)
+	Register(page, L["Mes profils"], box, P.HELP)
 	return box
 end
 
@@ -2349,12 +2514,19 @@ local function ProfileGrid(page, width)
 	local LABEL_W = 150
 	local CELL_W = math.floor((width - LABEL_W - 6) / 2)
 	grid:SetSize(width, 18 + #Z.profileSizes * 24)
+	local heads = {}
 	for group = 1, 2 do
 		local head = UI.Label(grid, 11, nil, "accent")
 		head:SetPoint("TOPLEFT", LABEL_W + (group - 1) * (CELL_W + 6), 0)
 		head:SetWidth(CELL_W)
 		head:SetJustifyH("CENTER")
 		head:SetText(L["Spé. %d"]:format(group))
+		-- (maquette .ag6 .now : la spécialisation en cours, soulignée)
+		head.now = UI.Paint(UI.Tex(grid, "ARTWORK"), "accent")
+		head.now:SetHeight(1)
+		head.now:SetWidth(math.ceil(head:GetStringWidth()) + 2)
+		head.now:SetPoint("TOP", head, "BOTTOM", 0, -1)
+		heads[group] = head
 	end
 	local CLICK_HINT = L["Clic : profil suivant, clic droit : précédent."]
 	local cells = {}
@@ -2403,6 +2575,7 @@ local function ProfileGrid(page, width)
 	grid.profileCells = cells
 	grid.Update = function()
 		for _, cell in ipairs(cells) do cell:Update() end
+		for group, head in ipairs(heads) do head.now:SetShown(Z:SpecGroup() == group) end
 	end
 	grid:SetScript("OnShow", grid.Update)
 	grid:Update()
@@ -2410,86 +2583,68 @@ local function ProfileGrid(page, width)
 	return grid
 end
 
--- Profils prêts à l'emploi : trois boutons par rangée, puis « Revenir ». Le survol dit la taille que donne chaque
--- profil dans la forme choisie (Z.PresetValues, Share.lua).
+-- Profils prêts à l'emploi, sous leur bande (ILL.Ready) : le dernier appliqué, et « Revenir » (maquette .row6)
 local function PresetButtons(page, width)
 	local box = CreateFrame("Frame", nil, page)
-	local each = math.floor((width - 12) / 3)
-	local function Place(button, i)
-		button:SetPoint("TOPLEFT", ((i - 1) % 3) * (each + 6), -math.floor((i - 1) / 3) * 29)
-		button.label:SetJustifyH("CENTER")
-	end
-	box:SetSize(width, math.ceil((#Z.presets + 1) / 3) * 29 - 5)
-	local buttons = {}
-	for i, preset in ipairs(Z.presets) do
-		local button = UI.Button(box, L[preset[2]], each, 24, function()
-			Z:ApplyPreset(preset[1])
-			RefreshShownPages()
-		end)
-		Place(button, i)
-		button.id = preset[1]
-		buttons[i] = button
-	end
-	local undo = UI.Button(box, L["Revenir"], each, 24, function()
+	box:SetSize(width, 26)
+	box.said = Note(box, "", 0, -6, width - 130)
+	local undo = UI.Button(box, L["Revenir"], 110, 24, function()
 		Z:UndoPreset()
 		RefreshShownPages()
 	end)
-	Place(undo, #Z.presets + 1)
-	undo.tip = L["Rétablit les tailles d'avant le dernier profil choisi."]
+	undo:SetPoint("TOPRIGHT")
+	undo.label:SetJustifyH("CENTER")
+	Explain(undo, L["Revenir"], "Les tailles d'avant le dernier profil prêt choisi.")
+	box.undo = undo
 	box.Update = function()
-		local shape = L["Tuile"]
-		for _, choice in ipairs(Z.choices.shape) do
-			if choice[1] == Z.db.shape then shape = L[choice[2]] end
+		local name, shown = nil, ILL.PresetShown()
+		for _, preset in ipairs(Z.presets) do
+			if preset[1] == shown then name = L[preset[2]] end
 		end
-		for _, button in ipairs(buttons) do
-			local v = Z.PresetValues(button.id)
-			button.tip = L["Forme %s : cases de %d x %d, texte %d."]:format(shape, v.width, v.height, v.fontSize)
-		end
-		undo:SetAlpha(Z.presetUndo and 1 or 0.4)
+		box.said:SetText(name and L["Appliqué : %s."]:format(name) or L["Taille de vos cases inchangée."])
+		undo:SetAlpha(Z.presetUndo and 1 or 0.45)
 		undo:EnableMouse(Z.presetUndo ~= nil)
 	end
 	box:SetScript("OnShow", box.Update)
 	box:Update()
-	Register(page, L["Profils prêts à l'emploi"], box)
+	Register(page, L["Profils prêts à l'emploi"], box, ILL.READY.HELP)
 	return box
 end
 
--- Donner ma configuration : le code à copier, ou l'envoi direct à un joueur qui a Lyorune
-local function ExportBox(page, width)
+-- Donner et recevoir une configuration, côte à côte (maquette .dr6) : à gauche le code à copier et l'envoi direct à
+-- un joueur, à droite le code reçu, Importer et « Annuler l'import » ; la réussite ou l'échec dessous
+local function ShareBox(page, width)
 	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, 118)
-	Note(box, "Code à copier (Ctrl+C) et à envoyer : chuchotement, Discord...", 0, 0, width)
-	local export = UI.Edit(box, width)
-	export:SetPoint("TOPLEFT", 0, -20)
-	box.Update = function()
-		export:SetText(Z:Export())
-		export:SetCursorPosition(0)
+	local half = math.floor((width - 18) / 2)
+	local right = width - half
+	box:SetSize(width, 112)
+	local function Title(text, x)
+		local label = UI.Label(box, 11, nil, "dim")
+		label:SetPoint("TOPLEFT", x, 0)
+		label:SetText(L[text])
+		return label
 	end
+	Title("Donner la mienne", 0)
+	Title("Recevoir", right)
+	local result = Result(box, -96, width)
+
+	local export = UI.Edit(box, half)
+	export:SetPoint("TOPLEFT", 0, -18)
 	export:HookScript("OnTextChanged", function(_, byUser)
 		if byUser then box:Update() end -- le code n'est pas modifiable à la main
 	end)
-	Note(box, "Ou envoi direct à un joueur qui a Lyorune (il devra accepter) :", 0, -52, width)
-	local target = UI.Edit(box, 246)
-	target:SetPoint("TOPLEFT", 0, -72)
+	Explain(export, L["Code à copier"], "Code à copier (Ctrl+C) et à envoyer : chuchotement, Discord...")
+	local target = UI.Edit(box, half - 96)
+	target:SetPoint("TOPLEFT", 0, -50)
 	Placeholder(target, "Nom du joueur")
-	local result = Result(box, -102, width)
-	local send = UI.Button(box, L["Envoyer"], 160, 22, function()
+	Explain(target, L["Nom du joueur"], "Envoi direct à un joueur qui a Lyorune : il devra accepter.")
+	local send = UI.Button(box, L["Envoyer"], 90, 22, function()
 		Say(result, Z:SendConfig(target:GetText()))
 	end)
 	send:SetPoint("LEFT", target, "RIGHT", 6, 0)
 	send.label:SetJustifyH("CENTER")
-	box:SetScript("OnShow", box.Update)
-	box:Update()
-	Register(page, L["Donner ma configuration"], box)
-	return box
-end
+	Explain(send, L["Envoyer"], "Envoi direct, par la synchronisation entre joueurs.")
 
--- Recevoir une configuration : coller le code, puis Importer ; « Annuler l'import » à côté (maquette s21)
-local function ImportBox(page, width)
-	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, 94)
-	Note(box, "Collez le code reçu (Ctrl+V), puis Importer. Votre position à l'écran est conservée.", 0, 0, width)
-	local result = Result(box, -78, width)
 	local import
 	local function DoImport()
 		local ok, message = Z:Import(import:GetText())
@@ -2499,93 +2654,63 @@ local function ImportBox(page, width)
 		end
 		Say(result, ok, message)
 	end
-	import = UI.Edit(box, width, DoImport)
-	import:SetPoint("TOPLEFT", 0, -20)
+	import = UI.Edit(box, half, DoImport)
+	import:SetPoint("TOPLEFT", right, -18)
+	Placeholder(import, "Collez le code reçu (Ctrl+V)")
+	Explain(import, L["Code reçu"], "Collez le code reçu (Ctrl+V), puis Importer. Votre position à l'écran est conservée.")
 	-- Sauvegarde avant import : grisé tant qu'aucun import n'a eu lieu
-	local undo = UI.Button(box, L["Annuler l'import"], 160, 24, function()
+	local undo = UI.FitButton(UI.Button(box, L["Annuler l'import"], 120, 24, function()
 		local ok, message = Z:UndoImport()
 		if ok then RefreshShownPages() end
 		Say(result, ok, message)
-	end)
-	undo:SetPoint("TOPRIGHT", 0, -48)
+	end))
+	undo:SetPoint("TOPRIGHT", 0, -49)
 	undo.label:SetJustifyH("CENTER")
-	undo.tip = L["Remet la configuration d'avant le dernier import (code collé ou configuration reçue). Aussi : /lyorune annuler."]
-	local button = UI.Button(box, L["Importer"], 160, 24, DoImport)
+	Explain(undo, L["Annuler l'import"], "Remet la configuration d'avant le dernier import (code collé ou configuration reçue). Aussi : /lyorune annuler.")
+	local button = UI.Button(box, L["Importer"], 90, 24, DoImport)
 	button:SetPoint("RIGHT", undo, "LEFT", -6, 0)
 	button.label:SetJustifyH("CENTER")
-	box.import, box.undo = import, undo
+	Explain(button, L["Importer"], "Applique le code collé.")
+	box.export, box.import, box.undo = export, import, undo
 	box.Update = function()
+		export:SetText(Z:Export())
+		export:SetCursorPosition(0)
 		local can = Z:CanUndoImport()
 		undo:SetAlpha(can and 1 or 0.4)
 		undo:EnableMouse(can)
 	end
 	box:SetScript("OnShow", box.Update)
 	box:Update()
+	Register(page, L["Donner ma configuration"], box)
 	Register(page, L["Recevoir une configuration"], box)
 	Register(page, L["Annuler l'import"], undo)
 	return box
 end
 
--- Entre joueurs (#29) : les joueurs du groupe qui ont Lyorune (le nombre, et la liste au survol). Les réglages
--- placés sous l'interrupteur général sont grisés quand il est coupé, comme tout réglage dépendant (dep).
-local function SyncWho(page, width)
-	local who = CreateFrame("Frame", nil, page)
-	who:SetSize(width, 18)
-	who.text = Note(who, "", 0, -2, width)
-	who:SetScript("OnEnter", function(self)
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText(L["Avec Lyorune dans le groupe"], 1, 1, 1)
-		for _, entry in ipairs(Z:SyncMembers()) do GameTooltip:AddDoubleLine(entry.name, entry.version, 0.8, 0.8, 0.8, 0.45, 1, 0.55) end
-		GameTooltip:Show()
-	end)
-	who:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	who.Update = function()
-		local on = Z.db.syncEnabled
-		local count = on and IsInGroup() and #Z:SyncMembers() or 0
-		who.text:SetText(not on and L["Synchronisation coupée."] or count == 0 and L["Pas de groupe : personne avec qui se synchroniser."]
-			or (L["Avec Lyorune dans le groupe : %d (survolez)."]):format(count))
-	end
-	-- L'interrupteur se redessine après un clic, mais aussi quand sa rune d'or le rétablit (sans clic) : la ligne suit
-	local master = page.settings and page.settings.syncEnabled
-	if master then
-		local update = master.Update
-		master.Update = function(self, ...)
-			update(self, ...)
-			who:Update()
-		end
-	end
-	who:SetScript("OnShow", who.Update)
-	-- Le groupe change, ou un joueur annonce sa version (Comm.lua), page ouverte : le nombre suit.
-	-- Rien n'est fait quand la ligne n'est pas à l'écran.
-	Z.RefreshSyncWho = function() if who:IsVisible() then who:Update() end end
-	Z:OnRosterSettled(Z.RefreshSyncWho)
-	who:Update()
-	return who
-end
-
--- Remise à zéro : clics de la classe ou tous les réglages (#29 ; « Annuler l'import » est dans Recevoir)
+-- Remise à zéro : clics de la classe ou tous les réglages, côte à côte (#29 ; « Annuler l'import » est dans Recevoir)
 local function ResetBox(page, width)
 	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, 76)
-	local result = Result(box, -60, width)
-	local HALF = 240
+	box:SetSize(width, 46)
+	local result = Result(box, -30, width)
 	-- Remplace tous les clics de la spécialisation : à confirmer, et « Annuler mes changements » paraît
-	local clicks = ArmedButton(box, "Reprendre les clics proposés pour ma classe", "Cliquez encore pour confirmer", 2 * HALF + 6,
+	local clicks = ArmedButton(box, "Reprendre les clics proposés pour ma classe", "Cliquez encore pour confirmer", 300,
 		function()
 			Z:ResetClassClicks()
 			RefreshShownPages()
 			Say(result, true, L["Raccourcis de la classe rétablis."])
 		end)
+	UI.FitButton(clicks)
 	clicks:SetPoint("TOPLEFT")
+	Explain(clicks, L["Reprendre les clics proposés pour ma classe"], "Vos raccourcis redeviennent ceux proposés pour votre classe. Demande un second clic pour confirmer.")
 	box.classClicks = clicks
 	Register(page, L["Reprendre les clics proposés pour ma classe"], clicks)
-	local reset = ArmedButton(box, "Tout réinitialiser", "Cliquez encore pour confirmer", HALF, function()
+	local reset = ArmedButton(box, "Tout réinitialiser", "Cliquez encore pour confirmer", 200, function()
 		Z:ResetAll()
 		RefreshShownPages()
 		Say(result, true, L["Tous les réglages sont revenus à l'origine."])
 	end)
-	reset:SetPoint("TOPLEFT", 0, -30)
-	reset.tip = L["Remet tous les réglages d'origine. La position des cadres et vos profils enregistrés sont conservés."]
+	reset:SetPoint("LEFT", clicks, "RIGHT", 6, 0)
+	Explain(reset, L["Tout réinitialiser"], "Remet tous les réglages d'origine ; la position des cadres et vos profils enregistrés sont conservés. Demande un second clic pour confirmer.")
 	Register(page, L["Tout réinitialiser"], reset)
 	return box
 end
@@ -6939,6 +7064,404 @@ ILL.Signals = ILL.Make(function()
 	}, 18
 end, { "manaEdge", "fiveSecondRule", "manaBars", "manaPercent", "reduceMotion", ILL.LookState })
 
+----------------------------------------------------------------------------------------------------
+-- Profils et partage (10k1, maquette illAuto, illPresets, illSync, illOffer). Des exemples, rien n'est envoyé :
+--   soirée : quatre étapes (seul, donjon, raid, champ de bataille), le profil que vos vraies règles donnent à chacune
+--   (Z:WantedProfile, comme le changement automatique) ; un clic sur une étape écrit dessous le message du jeu ;
+--   profils prêts : une vraie case à la taille que chacun donne dans votre forme (Z.PresetValues), un clic l'applique ;
+--   entre joueurs : votre groupe et la version de Lyorune de chacun (un faux groupe seul), ce que la
+--   synchronisation fait passer, et l'avis d'une version plus récente ;
+--   proposition : la fenêtre qu'ouvre une configuration proposée (Comm.lua, Ask), Importer éteint 2 secondes.
+----------------------------------------------------------------------------------------------------
+ILL.SAY = { W = 448, TEXT = 10.5, NONE = { 0.604, 0.604, 0.604 } }
+-- Une ligne de la discussion, sur toute la largeur de la bande (text : déjà en couleurs ; muted : en gris)
+function ILL.BuildSay(f)
+	local c = CreateFrame("Frame", nil, f)
+	c.bg = UI.Tex(c, "BACKGROUND", 0, 0, 0, 0.5)
+	c.bg:SetAllPoints()
+	c.edge = UI.Border(c, 1)
+	c.edge:SetColor(UI.BAND.LINE[1], UI.BAND.LINE[2], UI.BAND.LINE[3], 1)
+	c.text = UI.Text(c, ILL.SAY.TEXT)
+	c.text:SetPoint("TOPLEFT", 8, -6)
+	c.text:SetJustifyH("LEFT")
+	c.text:SetSpacing(2)
+	c.text:SetWidth(ILL.SAY.W - 16)
+	return c
+end
+function ILL.SayFig(kind, go, text, muted)
+	return { kind = kind, go = go, br = true, build = ILL.BuildSay, captionW = ILL.SAY.W, paint = function(c)
+		c.text:SetText(text)
+		if muted then c.text:SetTextColor(ILL.SAY.NONE[1], ILL.SAY.NONE[2], ILL.SAY.NONE[3])
+		else c.text:SetTextColor(1, 1, 1) end
+		c:SetSize(ILL.SAY.W, math.ceil(c.text:GetStringHeight()) + 12)
+	end }
+end
+ILL.LYO = "|cff33dd88Lyorune|r : " -- (comme Z:Print)
+
+-- Un rond : bord noir, fond de la couleur donnée (masque rond du jeu)
+function ILL.Round(parent, size)
+	local dot = CreateFrame("Frame", nil, parent)
+	dot:SetSize(size, size)
+	-- (couleurs posées par SetColorTexture, sommets blancs : une couleur de sommet les multiplierait)
+	dot.edge = UI.Tex(dot, "ARTWORK")
+	dot.edge:SetColorTexture(0, 0, 0, 1)
+	dot.edge:SetAllPoints()
+	dot.fill = UI.Tex(dot, "ARTWORK")
+	dot.fill:SetDrawLayer("ARTWORK", 1)
+	dot.fill:SetPoint("TOPLEFT", 1, -1)
+	dot.fill:SetPoint("BOTTOMRIGHT", -1, 1)
+	-- un masque rond chacun : le remplissage, plus petit d'un pixel, laisse voir le bord tout autour
+	for _, tex in ipairs({ dot.edge, dot.fill }) do
+		local mask = dot:CreateMaskTexture()
+		mask:SetTexture(ILL.ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		mask:SetAllPoints(tex)
+		tex:AddMaskTexture(mask)
+	end
+	return dot
+end
+
+-- Une soirée (maquette .tl6) : une colonne par étape, reliées par un trait ; l'étape choisie a son rond en or
+ILL.AUTO = { STEP_W = 112, DOT = 13, LINE = { 0.227, 0.235, 0.259 }, DOT_BG = { 0.165, 0.173, 0.192 },
+	DOT_EDGE = { 0.42, 0.435, 0.471 }, ON = { 1, 0.82, 0 }, WORD = { 0.784, 0.784, 0.784 }, NAME = { 0.941, 0.941, 0.941 },
+	STEPS = { { "Seul", "5" }, { "Donjon à 5", "5" }, { "Raid de 25", "25" }, { "Champ de bataille", "25", "BG" } } }
+ILL.autoStep = 1
+-- Le profil en cours à chaque étape : celui d'avant, ou celui que vos règles donnent à cette situation
+function ILL.AutoSteps()
+	local on, now, list = Z.db.autoProfile, Z.db.activeProfile ~= "" and Z.db.activeProfile or nil, {}
+	for i, step in ipairs(ILL.AUTO.STEPS) do
+		local wanted = Z:WantedProfile(step[2], step[3])
+		list[i] = { wanted = wanted, before = now }
+		if on and wanted then now = wanted end
+		list[i].now = now
+	end
+	return list
+end
+function ILL.AutoState()
+	local parts = { Z.db.activeProfile, ILL.autoStep, Z:SpecGroup() }
+	for _, step in ipairs(ILL.AutoSteps()) do parts[#parts + 1] = tostring(step.wanted) end
+	return table.concat(parts, "|")
+end
+function ILL.BuildEvening(f)
+	local A = ILL.AUTO
+	local art = CreateFrame("Frame", nil, f)
+	art:SetSize(#A.STEPS * A.STEP_W, 46)
+	art.steps = {}
+	for i, step in ipairs(A.STEPS) do
+		local s = CreateFrame("Button", nil, art)
+		s:SetSize(A.STEP_W, 46)
+		s:SetPoint("TOPLEFT", (i - 1) * A.STEP_W, 0)
+		s.line = UI.Tex(s, "BACKGROUND", A.LINE[1], A.LINE[2], A.LINE[3], 1)
+		s.line:SetHeight(1)
+		s.line:SetPoint("TOPLEFT", i == 1 and A.STEP_W / 2 or 0, -8)
+		s.line:SetPoint("TOPRIGHT", i == #A.STEPS and -A.STEP_W / 2 or 0, -8)
+		s.dot = ILL.Round(s, A.DOT)
+		s.dot:SetPoint("TOP", 0, -2)
+		s.word = UI.Text(s, 10.5)
+		s.word:SetPoint("TOP", s.dot, "BOTTOM", 0, -4)
+		s.word:SetTextColor(A.WORD[1], A.WORD[2], A.WORD[3])
+		s.word:SetText(L[step[1]])
+		s.name = UI.Text(s, 11)
+		s.name:SetPoint("TOP", s.word, "BOTTOM", 0, -3)
+		s.name:SetWidth(A.STEP_W - 6)
+		s.name:SetWordWrap(false)
+		s.hover = UI.Tex(s, "BACKGROUND", 1, 1, 1, 0.05)
+		s.hover:SetAllPoints()
+		s.hover:Hide()
+		s:SetScript("OnEnter", function(self) self.hover:Show() end)
+		s:SetScript("OnLeave", function(self) self.hover:Hide() end)
+		s:SetScript("OnClick", function()
+			PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856)
+			ILL.autoStep = i
+			if ILL.autoBand then ILL.autoBand.Changed() end
+		end)
+		Explain(s, L["Profils automatiques"], "Une soirée : cliquez une étape pour lire ce que Lyorune fait en y arrivant. Le profil sous chaque étape est celui de vos règles, pour votre spécialisation.")
+		art.steps[i] = s
+	end
+	return art
+end
+function ILL.PaintEvening(art, steps)
+	local A, on = ILL.AUTO, Z.db.autoProfile
+	for i, step in ipairs(steps) do
+		local s, chosen = art.steps[i], i == ILL.autoStep
+		s.dot.fill:SetColorTexture(unpack(chosen and A.ON or A.DOT_BG))
+		s.dot.edge:SetColorTexture(unpack(chosen and { 0, 0, 0 } or A.DOT_EDGE))
+		s.name:SetText(step.now or L["aucun"])
+		local color = on and A.NAME or A.WORD -- (coupé : en gris, les réglages du moment restent)
+		s.name:SetTextColor(color[1], color[2], color[3], on and 1 or 0.75)
+	end
+end
+-- Ce que Lyorune écrit en arrivant à l'étape choisie (le message de Z:CheckAutoProfile)
+function ILL.EveningLine(steps)
+	local step = ILL.AUTO.STEPS[ILL.autoStep]
+	local at = steps[ILL.autoStep]
+	if not Z.db.autoProfile then return L["Changement automatique coupé : les réglages du moment restent."], true end
+	if at.wanted and at.wanted ~= at.before then
+		return ILL.LYO .. L["profil « %s » appliqué (%s)."]:format(at.wanted, Z.SituationLabel(step[3] or step[2]))
+	end
+	return L[at.wanted and "Rien ne change : ce profil est déjà en cours." or "Rien ne change : aucun profil choisi pour ce cas."], true
+end
+ILL.AutoBand = ILL.Make(function()
+	local steps = ILL.AutoSteps() -- (une fois par dessin : la frise et sa ligne)
+	return {
+		{ kind = "soiree", build = ILL.BuildEvening, paint = function(art) ILL.PaintEvening(art, steps) end, captionW = 300,
+			caption = L["Une soirée : cliquez une étape. En combat, le changement attend la fin du combat."] },
+		ILL.SayFig("message", "autoProfile", ILL.EveningLine(steps)),
+	}, 10
+end, { "autoProfile", ILL.AutoState })
+function ILL.Auto(page, width)
+	ILL.autoBand = ILL.AutoBand(page, width)
+	return ILL.autoBand
+end
+
+-- Profils prêts à l'emploi (maquette .ps6) : une vraie case à la taille que donne chaque profil dans votre forme ;
+-- un clic l'applique (Z:ApplyPreset), le dernier appliqué est cerclé d'or
+ILL.READY = { CAPTION_W = 210, GOLD = { 0.902, 0.753, 0.416 }, HOVER = { 0.227, 0.235, 0.259 }, PAD = 6,
+	HELP = "Un clic : vos cases prennent cette taille, dans leur forme. Le reste de vos réglages ne change pas." }
+function ILL.ReadyCaption(id, name)
+	local v = Z.PresetValues(id)
+	return "|cfff0f0f0" .. L[name] .. "|r" .. L[" : %d × %d, espacement %d"]:format(v.width, v.height, v.spacing)
+		.. (v.autoShrink and L[", réduites en grand raid"] or "")
+end
+function ILL.ReadyFig(preset, index)
+	local R, id = ILL.READY, preset[1]
+	return { kind = "pret" .. index, br = index == 3, captionW = R.CAPTION_W, caption = ILL.ReadyCaption(id, preset[2]),
+		build = function(f)
+			local b = CreateFrame("Button", nil, f)
+			b.cells = CreateFrame("Frame", nil, b)
+			b.cells:SetPoint("CENTER")
+			b.edge = UI.Border(b, 1)
+			b:SetScript("OnEnter", function(self) self.hover = true ILL.ReadyEdge(self) end)
+			b:SetScript("OnLeave", function(self) self.hover = false ILL.ReadyEdge(self) end)
+			b:SetScript("OnClick", function()
+				PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856)
+				Z:ApplyPreset(id)
+				RefreshShownPages()
+			end)
+			Explain(b, L[preset[2]], R.HELP)
+			return b
+		end,
+		paint = function(b)
+			local v = Z.PresetValues(id)
+			b.id = id
+			local w, h = ILL.PaintCells(b.cells, { { class = "WARRIOR", w = v.width, h = v.height,
+				with = { width = v.width, height = v.height, fontSize = v.fontSize, powerHeight = v.powerHeight } } })
+			b.cells:SetSize(w, h)
+			b:SetSize(w + 2 * R.PAD, h + 2 * R.PAD)
+			ILL.ReadyEdge(b)
+		end }
+end
+-- Le profil prêt appliqué en dernier, tant que les cases ont encore ses tailles (un profil chargé, un import ou une
+-- remise à zéro les change : plus rien n'est dit appliqué)
+function ILL.PresetShown()
+	local v = Z.presetLast and Z.PresetValues(Z.presetLast)
+	if v and Z.db.width == v.width and Z.db.height == v.height and Z.db.spacing == v.spacing then return Z.presetLast end
+end
+function ILL.ReadyEdge(b)
+	local R = ILL.READY
+	local color = ILL.PresetShown() == b.id and R.GOLD or b.hover and R.HOVER
+	b.edge:SetColor(color and color[1] or 0, color and color[2] or 0, color and color[3] or 0, color and 1 or 0)
+end
+ILL.ReadyKeys = ILL.LookKeys()
+ILL.ReadyKeys[#ILL.ReadyKeys + 1] = function() return tostring((ILL.PresetShown())) end -- (rien : « nil »)
+ILL.Ready = ILL.Make(function()
+	local figs = {}
+	for i, preset in ipairs(Z.presets) do figs[i] = ILL.ReadyFig(preset, i) end
+	return figs, 24
+end, ILL.ReadyKeys)
+
+-- Entre joueurs (maquette .gp6, .ln6) : vous et quatre joueurs du groupe, un rond à la couleur de la classe, la rune
+-- de Lyorune pour qui l'a, et sa version (en or : plus récente que la vôtre) ; seul, un faux groupe en exemple
+ILL.SYNC = { DOT = 30, PLAYER_W = 80, GAP = 8, SHOWN = 5, LIST_W = 470, LIST_ROW = 16, GREEN = { 0.384, 0.878, 0.549 },
+	OFF = { 0.227, 0.235, 0.259 }, TEXT = { 0.816, 0.816, 0.816 }, DIM = { 0.541, 0.541, 0.541 }, NAME = { 0.91, 0.91, 0.91 },
+	VERSION = { 0.604, 0.604, 0.604 }, NEW = { 1, 0.82, 0 },
+	WHAT = { "Qui a Lyorune dans le groupe", "Qui relève qui, sur la case du mort", "La répartition des soigneurs du chef",
+		"Bénédictions, répartition des buffs", "Les recharges des gros sorts", "Une configuration proposée" } }
+-- Une version plus récente que la mienne ? (« 1.66.0 » contre « 1.65.4 », nombre par nombre)
+function ILL.Newer(version)
+	if not version then return false end
+	local a, b = { tostring(version):match("^(%d+)%.(%d+)%.?(%d*)") }, { tostring(Z.version):match("^(%d+)%.(%d+)%.?(%d*)") }
+	for i = 1, 3 do
+		local x, y = tonumber(a[i]) or 0, tonumber(b[i]) or 0
+		if x ~= y then return x > y end
+	end
+	return false
+end
+-- La version qui suivrait la mienne (exemple du faux groupe et de l'avis)
+function ILL.NextVersion()
+	local major, minor = tostring(Z.version):match("^(%d+)%.(%d+)")
+	return major and (major .. "." .. (tonumber(minor) + 1) .. ".0") or Z.version
+end
+function ILL.SyncGroup()
+	local me = { name = UnitName("player") or "?", class = Z.class, version = Z.version, me = true }
+	local list = { me }
+	if not IsInGroup() then -- exemple : le faux groupe du mode test
+		local later = ILL.NextVersion()
+		for i, version in ipairs({ later, later, Z.version, false }) do
+			local class, _, name = Z.PreviewMember(i + 1)
+			list[#list + 1] = { name = name, class = class, version = version or nil }
+		end
+		return list, true
+	end
+	local versions = {}
+	for _, entry in ipairs(Z:SyncMembers()) do versions[(entry.name or ""):match("^[^%-]+") or ""] = entry.version end
+	local raid = IsInRaid()
+	for i = 1, raid and 40 or 4 do
+		if #list >= ILL.SYNC.SHOWN then break end
+		local unit = (raid and "raid" or "party") .. i
+		local name = UnitExists(unit) and UnitName(unit) -- (en raid, ma propre ligne est passée par son nom)
+		if name and not Z.IsSecret(name) and name ~= me.name then
+			list[#list + 1] = { name = name, class = select(2, UnitClass(unit)), version = versions[name:match("^[^%-]+")] }
+		end
+	end
+	return list, false
+end
+function ILL.SyncState()
+	local parts = {}
+	for _, p in ipairs((ILL.SyncGroup())) do parts[#parts + 1] = p.name .. ":" .. tostring(p.version) end
+	return table.concat(parts, ",")
+end
+function ILL.BuildSync(f)
+	local S = ILL.SYNC
+	local art = CreateFrame("Frame", nil, f)
+	art.players, art.what = {}, {}
+	for i = 1, S.SHOWN do
+		local p = CreateFrame("Frame", nil, art)
+		p:SetSize(S.PLAYER_W, S.DOT + 30)
+		p.dot = ILL.Round(p, S.DOT)
+		p.dot:SetPoint("TOP")
+		p.rune = UI.Rune(p.dot, "OVERLAY", ILL.PROFILE.RUNE, 14)
+		p.rune:SetVertexColor(0, 0, 0, 1)
+		p.rune:SetPoint("CENTER")
+		p.name = UI.Text(p, 11)
+		p.name:SetPoint("TOP", p.dot, "BOTTOM", 0, -3)
+		p.name:SetTextColor(S.NAME[1], S.NAME[2], S.NAME[3])
+		p.name:SetWidth(S.PLAYER_W)
+		p.name:SetWordWrap(false)
+		p.version = UI.Text(p, 10.5)
+		p.version:SetPoint("TOP", p.name, "BOTTOM", 0, -2)
+		p.version:SetWidth(S.PLAYER_W)
+		p.version:SetWordWrap(false)
+		art.players[i] = p
+	end
+	for i, text in ipairs(S.WHAT) do
+		local line = CreateFrame("Frame", nil, art)
+		line:SetSize(S.LIST_W / 2 - 9, S.LIST_ROW)
+		line.dot = ILL.Round(line, 7)
+		line.dot.edge:Hide()
+		line.dot:SetPoint("LEFT", 0, 0)
+		line.text = UI.Text(line, 11)
+		line.text:SetPoint("LEFT", 14, 0)
+		line.text:SetJustifyH("LEFT")
+		line.text:SetText(L[text])
+		line:SetPoint("TOPLEFT", ((i - 1) % 2) * (S.LIST_W / 2 + 9), -(S.DOT + 40 + math.floor((i - 1) / 2) * S.LIST_ROW))
+		art.what[i] = line
+	end
+	return art
+end
+function ILL.PaintSync(art)
+	local S, on = ILL.SYNC, Z.db.syncEnabled
+	local list = ILL.SyncGroup()
+	local count = #list
+	local left = math.floor((S.LIST_W - (count * S.PLAYER_W + (count - 1) * S.GAP)) / 2)
+	for i, p in ipairs(art.players) do
+		local who = list[i]
+		p:SetShown(who ~= nil)
+		if who then
+			p:ClearAllPoints()
+			p:SetPoint("TOPLEFT", left + (i - 1) * (S.PLAYER_W + S.GAP), 0)
+			local r, g, b = Z.ClassColor(who.class)
+			p.dot.fill:SetColorTexture(r, g, b, 1)
+			p.dot:SetAlpha(who.version and 1 or 0.45)
+			p.rune:SetShown(who.version ~= nil)
+			p.name:SetText(who.name)
+			local text = who.me and L["vous, %s"]:format(who.version) or not who.version and L["sans Lyorune"]
+				or on and who.version or "?"
+			local color = on and not who.me and ILL.Newer(who.version) and S.NEW or S.VERSION
+			p.version:SetText(text)
+			p.version:SetTextColor(color[1], color[2], color[3])
+			p.newer = color == S.NEW
+		end
+	end
+	for _, line in ipairs(art.what) do
+		local dot, text = on and S.GREEN or S.OFF, on and S.TEXT or S.DIM
+		line.dot.fill:SetColorTexture(dot[1], dot[2], dot[3], 1)
+		line.text:SetTextColor(text[1], text[2], text[3])
+	end
+	art:SetSize(S.LIST_W, S.DOT + 40 + math.ceil(#S.WHAT / 2) * S.LIST_ROW)
+end
+-- L'avis d'une version plus récente, comme Comm.lua l'écrit (exemple : la version qui suivrait la vôtre)
+function ILL.NoticeLine()
+	local db = Z.db
+	if not db.syncEnabled then return L["Synchronisation coupée : rien ne part, rien n'est lu."], true end
+	if not db.versionNotice then return L["Pas d'avis de nouvelle version."], true end
+	local later = ILL.NextVersion()
+	return ILL.LYO .. L["Lyorune %s est sortie (vous avez %s). Ce qu'elle apporte : github.com/BellaHealFr/Lyorune/releases/tag/v%s (seule source officielle). Après la mise à jour, la fenêtre des nouveautés détaille chaque changement en jeu."]:format(later, Z.version, later)
+end
+ILL.SyncBand = ILL.Make(function()
+	local on = Z.db.syncEnabled
+	return {
+		{ kind = "groupe", go = "syncEnabled", build = ILL.BuildSync, paint = ILL.PaintSync, captionW = 300,
+			caption = L[on and "Messages invisibles entre ceux qui ont Lyorune ; pendant un combat de boss ou un match JcJ, ils attendent la fin"
+				or "Coupée : Lyorune ne voit plus qui l'a, ni ce que font les autres"] },
+		ILL.SayFig("avis", "versionNotice", ILL.NoticeLine()),
+	}, 10
+end, { "syncEnabled", "versionNotice", ILL.SyncState })
+-- (le groupe change, ou un joueur annonce sa version, page ouverte : la bande suit ; Comm.lua, Z.RefreshSyncWho)
+function ILL.Sync(page, width)
+	local band = ILL.SyncBand(page, width)
+	Z.RefreshSyncWho = function() if band:IsVisible() then band.Changed() end end
+	Z:OnRosterSettled(Z.RefreshSyncWho)
+	return band
+end
+
+-- Une configuration proposée (maquette .pr6) : la vraie phrase de la fenêtre, Refuser, et Importer encore éteint ;
+-- sans « Accepter les configurations », la fenêtre ne s'ouvre pas (pâle, sans boutons)
+ILL.OFFER = { W = 300, BG = { 0.071, 0.075, 0.086 }, EDGE = { 0.227, 0.235, 0.259 }, BUTTON = { 0.29, 0.302, 0.333 },
+	TEXT = { 0.91, 0.91, 0.91 }, WAIT = { 0.541, 0.541, 0.541 } }
+function ILL.BuildOffer(f)
+	local O = ILL.OFFER
+	local w = CreateFrame("Frame", nil, f)
+	w.bg = UI.Tex(w, "BACKGROUND", O.BG[1], O.BG[2], O.BG[3], 1)
+	w.bg:SetAllPoints()
+	w.edge = UI.Border(w, 1)
+	w.edge:SetColor(O.EDGE[1], O.EDGE[2], O.EDGE[3], 1)
+	w.text = UI.Text(w, 11)
+	w.text:SetPoint("TOPLEFT", 12, -10)
+	w.text:SetWidth(O.W - 24)
+	w.text:SetJustifyH("LEFT")
+	w.text:SetSpacing(2)
+	w.text:SetTextColor(O.TEXT[1], O.TEXT[2], O.TEXT[3])
+	w.buttons = {}
+	for i, word in ipairs({ "Importer", "Refuser" }) do -- (de droite à gauche)
+		local b = CreateFrame("Frame", nil, w)
+		b.edge = UI.Border(b, 1)
+		b.edge:SetColor(O.BUTTON[1], O.BUTTON[2], O.BUTTON[3], 1)
+		b.label = UI.Text(b, 10.5)
+		b.label:SetPoint("CENTER")
+		b.label:SetText(L[word])
+		local color = i == 1 and O.WAIT or O.TEXT
+		b.label:SetTextColor(color[1], color[2], color[3])
+		b:SetSize(math.ceil(b.label:GetStringWidth()) + 24, 20)
+		if i == 1 then b:SetPoint("BOTTOMRIGHT", -12, 10) else b:SetPoint("RIGHT", w.buttons[1], "LEFT", -6, 0) end
+		w.buttons[i] = b
+	end
+	return w
+end
+function ILL.PaintOffer(w)
+	local on = Z.db.syncEnabled and Z.db.acceptConfigs
+	local who = select(3, Z.PreviewMember(1))
+	w.text:SetText(on and L["%s vous propose sa configuration Lyorune (apparence, clics, alertes). Votre configuration actuelle sera remplacée."]:format(who)
+		or L["%s vous propose sa configuration..."]:format(who))
+	for _, b in ipairs(w.buttons) do b:SetShown(on) end
+	w:SetAlpha(on and 1 or 0.35)
+	w:SetSize(ILL.OFFER.W, math.ceil(w.text:GetStringHeight()) + (on and 50 or 20))
+end
+ILL.Offer = ILL.Make(function()
+	local on = Z.db.syncEnabled and Z.db.acceptConfigs
+	return { { kind = "proposition", go = "acceptConfigs", build = ILL.BuildOffer, paint = ILL.PaintOffer, captionW = 300,
+		caption = L[on and "Rien sans votre accord : Importer s'allume après 2 secondes" or "Ignorée : aucune fenêtre ne s'ouvre"] } }
+end, { "syncEnabled", "acceptConfigs" })
+
 -- Petites barres des vignettes de choix (maquette : .pick .mb et MB) : fond sombre, trait noir, la vie à la couleur
 -- de sa classe puis les segments du choix, en part de la barre : { début, largeur, couleur, hauteur (bande) }.
 -- Couleurs de la maquette : mon soin, celui d'un autre soigneur (plus pâle), tous ensemble, bouclier.
@@ -7481,26 +8004,26 @@ local function Chapters()
 		} },
 		{ name = "Profils et partage", family = "Partager", rune = 20, old = { "Profils" }, intro = "Vos profils, le partage avec vos amis et la synchronisation.", sections = {
 			{ "Mes profils", tab = "Mes profils", {
-				{ "note", "Vos réglages d'apparence, enregistrés sous un nom. Raccourcis, macros, listes et annonces n'en font pas partie : ils ne changent jamais avec le profil.", 30 },
 				{ "custom", ProfileBox },
 			} },
 			{ "Profils automatiques", master = "autoProfile", {
 				{ "check", "autoProfile", "Changer de profil tout seul", "Selon la taille du groupe, le champ de bataille et votre spécialisation, sans /reload. En combat, le changement attend la fin du combat." },
+				{ "custom", ILL.Auto }, -- (maquette : la soirée, puis le tableau des règles)
 				{ "custom", ProfileGrid },
 			} },
 			{ "Profils prêts à l'emploi", {
-				{ "note", "La taille des cases, dans votre forme ; le reste de vos réglages ne change pas.", 18 },
+				{ "custom", ILL.Ready },
 				{ "custom", PresetButtons },
 			} },
 			{ "Entre joueurs", tab = "Partager", master = "syncEnabled", {
 				{ "check", "syncEnabled", "Synchronisation entre joueurs", "Messages invisibles entre joueurs qui ont Lyorune. Décochée : rien ne part, rien n'est lu. Pendant un combat de boss ou un match JcJ, le jeu les bloque : rien ne part." },
-				{ "check", "acceptConfigs", "Accepter qu'on me propose une configuration", "Seulement d'un membre du groupe, de la guilde ou d'un ami. Rien n'est appliqué sans votre accord : une fenêtre vous demande.", fine = true, dep = { "syncEnabled", true } },
-				{ "check", "versionNotice", "Me prévenir si une version plus récente existe", fine = true, dep = { "syncEnabled", true } },
-				{ "custom", SyncWho }, -- après « Synchronisation entre joueurs », qu'il suit
+				{ "custom", ILL.Sync }, -- (maquette : le groupe et ce qui passe, puis les deux cases et la proposition)
+				{ "check", "versionNotice", "Me prévenir si une version plus récente existe", short = "Prévenir d'une version plus récente", "Quand deux joueurs du groupe annoncent la même version plus récente que la vôtre, un message dans la discussion donne sa page officielle, une seule fois. Un seul joueur ne suffit pas : personne ne peut vous faire croire à une fausse version.", desc = "Un message dans la discussion, avec la page officielle de la version.", dep = { "syncEnabled", true } },
+				{ "check", "acceptConfigs", "Accepter qu'on me propose une configuration", short = "Accepter les configurations", "Seulement d'un membre du groupe, de la guilde ou d'un ami. Rien n'est appliqué sans votre accord : une fenêtre vous demande.", dep = { "syncEnabled", true } },
+				{ "custom", ILL.Offer }, -- (coupée : la bande le dit elle-même, pâle)
 			} },
 			{ "Donner et recevoir une configuration", {
-				{ "custom", ExportBox },
-				{ "custom", ImportBox },
+				{ "custom", ShareBox },
 			} },
 			{ "Remise à zéro", {
 				{ "custom", ResetBox },
