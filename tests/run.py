@@ -5468,17 +5468,21 @@ step("refonte 1.26.0, lot 6c septies b : corrections d'Options.lua (relecture)",
   assert(282 + row.value:GetWidth() < row:GetWidth() - 6 - row.where:GetWidth(), "valeur sur le nom du chapitre")
   Z.db.width = saved.width Z:Refresh()
 
-  -- O15 c : « Entre joueurs » suit le groupe page ouverte
+  -- O15 c : « Entre joueurs » suit le groupe page ouverte (10k1 : la bande du groupe et la version de chacun)
   page = w.Select("Profils et partage")
   Z.db.syncEnabled = true
-  local who = Find(page, function(x) return x.text and x.Update and x:GetScript("OnEnter") and not x.list end)
-  assert(who, "ligne Entre joueurs")
-  w.Reveal(who) -- onglet « Entre joueurs »
+  local who = Find(page, function(x) return x.isBand and x.figs and x.figs[1] and x.figs[1].arts.groupe end)
+  assert(who, "bande Entre joueurs")
+  w.Reveal(who) -- onglet « Partager »
+  who:Update()
+  local players = who.figs[1].arts.groupe.players
+  assert(players[1].version:GetText() == Z.L["vous, %s"]:format(Z.version) and players[5]:IsShown(), "seul : faux groupe de 5")
   local inGroup, members = IsInGroup, Z.SyncMembers
   IsInGroup = function() return true end
-  Z.SyncMembers = function() return { { name = "Un", version = "1" }, { name = "Deux", version = "1" } } end
+  Z.SyncMembers = function() return { { name = "Moi", version = Z.version }, { name = "Joueur-Royaume", version = "9.0.0" } } end
   FireEvent("GROUP_ROSTER_UPDATE")
-  assert(who.text:GetText():find("2", 1, true), "nombre pas revu : " .. who.text:GetText())
+  assert(players[2].name:GetText() == "Joueur-party1" and players[2].version:GetText() == "9.0.0", "version pas revue : " .. tostring(players[2].version:GetText()))
+  assert(players[2].newer and not players[1].newer, "version plus recente pas en or")
   IsInGroup, Z.SyncMembers = inGroup, members
   FireEvent("GROUP_ROSTER_UPDATE")
 
@@ -15336,16 +15340,16 @@ step("audit lot 14b : ligne Entre joueurs, commandes et bas des options", functi
     end
     local master, who = page.content.settings.syncEnabled, nil
     for _, part in ipairs(page.parts) do
-      local text = part.widget.text and part.widget.text.GetText and part.widget.text:GetText()
-      if part.item and part.item[1] == "custom" and type(text) == "string"
-        and (text:find("Synchronisation", 1, true) or text:find("groupe", 1, true)) then who = part.widget end
+      local f = part.widget
+      if f.isBand and f.figs and f.figs[1] and f.figs[1].arts.groupe then who = f end
     end
-    assert(master and who, "ligne Entre joueurs introuvable")
+    assert(master and who, "bande Entre joueurs introuvable")
+    local function Said() return who.figs[2].arts.avis.text:GetText() end
     Z.db.syncEnabled = true master:Update()
     master:Run("OnClick", "LeftButton")
-    assert(Z.db.syncEnabled == false and who.text:GetText() == Z.L["Synchronisation coupée."], "clic : ligne pas suivie")
+    assert(Z.db.syncEnabled == false and Said() == Z.L["Synchronisation coupée : rien ne part, rien n'est lu."], "clic : bande pas suivie")
     master.changed:Run("OnClick")
-    assert(Z.db.syncEnabled == true and who.text:GetText() ~= Z.L["Synchronisation coupée."], "B034 : rune d'or, ligne figée")
+    assert(Z.db.syncEnabled == true and Said() ~= Z.L["Synchronisation coupée : rien ne part, rien n'est lu."], "B034 : rune d'or, bande figee")
     -- B035 : /lyorune verrou, options ouvertes : « Annuler mes changements » paraît, puis s'en va au retour
     local w = Z:OptionsWindow()
     Z:ToggleOptions() w:Run("OnHide") -- fermée : la copie d'ouverture est lâchée
@@ -19149,6 +19153,73 @@ step("refonte des options, sous-lot 10i : Apparence, cases a leur vraie taille e
     w:Hide()
   end)
   Z.SetOptions(saved)
+  assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10k1 : Profils et partage, vignettes des profils lues du profil enregistre, soiree des profils automatiques, profils prets en vraies cases, groupe et proposition, donner et recevoir cote a cote", function()
+  local L = Z.L
+  local keys = { "profiles", "activeProfile", "autoProfiles", "autoProfile", "shape", "width", "height", "fontSize", "powerHeight",
+    "spacing", "autoShrink", "syncEnabled", "acceptConfigs", "versionNotice" }
+  local saved = {}
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  local ok, err = pcall(function()
+    Z.db.profiles = { Petit = { shape = "SQUARE", width = 60, height = 60 }, Raid = { shape = "BAR", width = 150, height = 30 } }
+    Z.db.activeProfile = "Petit"
+    Z.db.autoProfiles = { [Z.class] = { ["5"] = "Petit", ["25"] = "Raid" } }
+    Z.db.autoProfile, Z.db.shape, Z.db.width = true, "TILE", 86 -- (les cases du moment ne sont pas celles des profils)
+    Z:ToggleOptions("Profils et partage")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Profils et partage")
+    local box, presetRow, share
+    for _, part in ipairs(page.parts) do
+      local f = part.widget
+      if f.tiles and f.load then box = f end
+      if f.said and f.undo then presetRow = f end
+      if f.export and f.import then share = f end
+    end
+    assert(box and presetRow and share, "outils de la page")
+    -- Mes profils : une vignette par profil, forme et taille lues dans le profil enregistre ; « en cours » sous l'actif
+    box:Update()
+    assert(box.tiles[1].profile == "Petit" and box.tiles[1].sub:GetText() == L["en cours"] and box.tiles[1].rune:IsShown(), "profil en cours")
+    assert(box.tiles[2].sub:GetText() == L["%s, %d × %d"]:format(L["Barre"], 150, 30), "taille lue du profil : " .. box.tiles[2].sub:GetText())
+    assert(box.tiles[1].cellCount == 5 and box.tiles[2].cellCount == 10, "cases : 5, et 10 pour un profil de raid")
+    assert(box.load:GetAlpha() < 1, "Charger eteint sur le profil en cours")
+    box.tiles[2]:Click()
+    assert(box.tiles[2].chosen and box.load.label:GetText() == L["Charger « %s »"]:format("Raid") and box.load:GetAlpha() == 1, "profil choisi")
+    -- Soiree : le profil de vos regles a chaque etape ; le message du jeu de l'etape choisie
+    local auto, ready, sync, offer = unpack(page.bands)
+    local evening = auto.figs[1].arts.soiree
+    assert(evening.steps[1].name:GetText() == "Petit" and evening.steps[3].name:GetText() == "Raid" and evening.steps[4].name:GetText() == "Raid", "profils de la soiree")
+    evening.steps[3]:Click()
+    assert(auto.figs[2].arts.message.text:GetText() == "|cff33dd88Lyorune|r : " .. L["profil « %s » appliqué (%s)."]:format("Raid", Z.SituationLabel("25")), "raid : profil applique")
+    evening.steps[2]:Click()
+    assert(auto.figs[2].arts.message.text:GetText() == L["Rien ne change : ce profil est déjà en cours."], "donjon : rien ne change")
+    Z.SetOptions({ autoProfile = false })
+    assert(auto.figs[2].arts.message.text:GetText() == L["Changement automatique coupé : les réglages du moment restent."], "coupe")
+    -- Profils prets : une vraie case par profil, un clic l'applique, « Appliqué » puis « Revenir »
+    assert(#ready.figs >= 4 and ready.figs[2].said:find(L[", réduites en grand raid"], 1, true), "legende du raid")
+    ready.figs[2].arts.pret2:Click()
+    assert(Z.presetLast == "RAID" and Z.db.width == Z.PresetValues("RAID").width, "profil pret applique")
+    presetRow:Update()
+    assert(presetRow.said:GetText() == L["Appliqué : %s."]:format(L["Raid"]) and presetRow.undo:GetAlpha() == 1, "Applique")
+    Z.db.width = Z.db.width + 2 presetRow:Update() -- (les tailles changent ailleurs : plus rien n'est dit applique)
+    assert(presetRow.said:GetText() == L["Taille de vos cases inchangée."], "applique apres un changement de taille")
+    Z.db.width = Z.PresetValues("RAID").width
+    presetRow.undo:Click()
+    assert(Z.presetLast == nil and Z.db.width == 86 and presetRow.said:GetText() == L["Taille de vos cases inchangée."], "Revenir")
+    -- Proposition : la vraie phrase, Refuser et Importer ; ignoree sans « Accepter les configurations »
+    Z.SetOptions({ syncEnabled = true, acceptConfigs = true })
+    local prompt = offer.figs[1].arts.proposition
+    assert(prompt.buttons[1]:IsShown() and prompt.text:GetText():find(L["Votre configuration actuelle sera remplacée."] or "remplac", 1, true), "proposition")
+    Z.SetOptions({ acceptConfigs = false })
+    assert(not prompt.buttons[1]:IsShown() and offer.figs[1].said == L["Ignorée : aucune fenêtre ne s'ouvre"], "proposition ignoree")
+    -- Donner et recevoir cote a cote
+    assert(share.import._point[2] > share.export:GetWidth() and share.undo:GetParent() == share, "recevoir a droite")
+    w:Hide()
+  end)
+  for _, k in ipairs(keys) do Z.db[k] = saved[k] end
+  Z.presetUndo, Z.presetLast = nil, nil
+  Z:Refresh()
   assert(ok, err)
 end)
 

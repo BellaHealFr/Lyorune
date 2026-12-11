@@ -363,6 +363,7 @@ function Z:ApplyPreset(id)
 	local undo = {}
 	for _, key in ipairs(PRESET_KEYS) do undo[key] = Z.db[key] end
 	Z.presetUndo = undo
+	Z.presetLast = id -- (« Appliqué : ... » sous les profils prêts)
 	for key, value in pairs(values) do Z.db[key] = value end
 	Z:Refresh()
 	return true
@@ -372,6 +373,7 @@ function Z:UndoPreset()
 	local undo = Z.presetUndo
 	if not undo then return end
 	Z.presetUndo = nil
+	Z.presetLast = nil
 	for key, value in pairs(undo) do Z.db[key] = value end
 	Z:Refresh()
 end
@@ -629,10 +631,12 @@ end
 
 -- Le profil voulu maintenant, ou nil (aucun choix : on garde les réglages du moment)
 -- Ordre : ma spécialisation puis la 1re, d'abord pour le champ de bataille, puis pour la taille du groupe.
-function Z:WantedProfile()
+-- size (et pvp, « BG » ou nil) : pour cette situation au lieu de celle du moment (frise d'une soirée des options)
+function Z:WantedProfile(size, pvp)
 	local group, rules = Z:SpecGroup(), Z.db.autoProfiles
 	local own, first = group > 1 and rules[Z.class .. group], rules[Z.class]
-	for _, size in ipairs({ Z.PvPKind() or false, Z.GroupSize() }) do
+	if not size then size, pvp = Z.GroupSize(), Z.PvPKind() end
+	for _, size in ipairs({ pvp or false, size }) do
 		if size then
 			for _, set in ipairs({ own or false, first or false }) do
 				local name = set and set[size]
