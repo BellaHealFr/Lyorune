@@ -7,11 +7,18 @@ local _, Z = ...
 local ICON = "Interface\\AddOns\\Lyorune\\Media\\Minimap"
 local button
 
+-- Mini-carte ronde : le bouton sur un cercle ; carrée (un addon de carte le dit au jeu par GetMinimapShape, ElvUI
+-- par exemple) : sur le bord du carré, coins compris, pour ne jamais passer sur la carte
 local function Place()
 	local angle = math.rad(Z.db.minimapAngle)
-	local radius = Minimap:GetWidth() / 2 + 6
+	local x, y = math.cos(angle), math.sin(angle)
+	local ok, shape = pcall(GetMinimapShape or function() end)
+	if ok and shape == "SQUARE" then
+		local edge = math.max(math.abs(x), math.abs(y))
+		x, y = x / edge, y / edge
+	end
 	button:ClearAllPoints()
-	button:SetPoint("CENTER", Minimap, "CENTER", math.cos(angle) * radius, math.sin(angle) * radius)
+	button:SetPoint("CENTER", Minimap, "CENTER", x * (Minimap:GetWidth() / 2 + 6), y * (Minimap:GetHeight() / 2 + 6))
 end
 
 -- Appelée à chaque image, mais seulement pendant que le joueur fait glisser le bouton

@@ -7271,44 +7271,17 @@ ILL.PICK_LANG = { height = 14, state = function() return 1 end, draw = function(
 	art.text:SetText(ILL.LANG_SAMPLE[value] or L["Langue du jeu"])
 end }
 
--- Thèmes des fenêtres (maquette .th6) : chaque vignette est une fenêtre aux couleurs du thème (fond, barre latérale,
--- trait d'accent, deux lignes de texte, trait d'or) ; « Ma classe » prend le thème de votre classe (UI.SkinName)
-ILL.PICK_WINDOW = { height = 50, columns = 5, state = function() return Z.class end, draw = function(tile, value) -- (« Ma classe » suit la classe)
+-- Thème des fenêtres en boutons à pastille (choix C de l'auteur, 11/12/2026 : les dix vignettes étaient trop
+-- lourdes) : la pastille prend l'accent du thème ; « Ma classe » suit la classe du personnage
+ILL.PICK_WINDOW = { chips = true, state = function() return Z.class end, draw = function(tile, value)
 	local art = tile.art
-	if not art.bg then
-		art.bg = UI.Tex(art, "ARTWORK")
-		art.bg:SetAllPoints()
-		art.side = UI.Tex(art, "ARTWORK")
-		art.side:SetDrawLayer("ARTWORK", 1)
-		art.side:SetPoint("TOPLEFT")
-		art.side:SetPoint("BOTTOMLEFT")
-		art.lines = {}
-		for i, share in ipairs({ 0.6, 1, 0.8, 0.3 }) do
-			local line = UI.Tex(art, "ARTWORK")
-			line:SetDrawLayer("ARTWORK", 1)
-			line:SetHeight(3)
-			line.share = share
-			art.lines[i] = line
-		end
-		art.edge = UI.Border(art, 1)
-		art.edge:SetColor(0, 0, 0, 1)
+	if not art.dot then
+		art.dot = UI.Tex(art, "ARTWORK")
+		art.dot:SetAllPoints()
 	end
-	local w = math.max(20, tile:GetWidth() - 12)
-	art:SetSize(w, 50)
 	art.theme = UI.SkinName(value)
-	local skin = UI.skins[art.theme]
-	local function Color(t, c, a) t:SetVertexColor(c[1], c[2], c[3], a or 1) end
-	Color(art.bg, skin.bg)
-	Color(art.side, skin.side)
-	local sideW = math.floor(w * 0.24)
-	art.side:SetWidth(sideW)
-	local inner = w - sideW - 12
-	for i, line in ipairs(art.lines) do
-		Color(line, i == 1 and skin.accent or i == 4 and skin.gold or skin.dim, (i == 2 or i == 3) and 0.5 or 1)
-		line:SetWidth(math.max(1, math.floor(inner * line.share)))
-		line:ClearAllPoints()
-		line:SetPoint("TOPLEFT", sideW + 6, -(6 + (i - 1) * 7 + (i == 4 and 2 or 0)))
-	end
+	local c = UI.skins[art.theme].accent
+	art.dot:SetVertexColor(c[1], c[2], c[3], 1)
 end }
 
 -- Animation du logo (maquette MB["logoAnimation:*"]) : une petite barre par choix
