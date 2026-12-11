@@ -3463,21 +3463,35 @@ step("etape 16 : buffs uniques, temps de recharge global", function()
   FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player")
   assert(not bar:IsShown() or bar._barColor[1] == 0.9, "incantation interrompue toujours affichee")
   for _, f in ipairs(later) do f() end later = {}
-  -- C46 : la place des familiers ne compte que si l'un d'eux est affiche
-  local oldHeaders = Z.headers
-  local pet = { IsVisible = function() return false end, GetRight = function() return 260 end }
-  local cell = { petCell = pet }
+  -- C66 : la barre est sous ma case, de sa largeur, dans l'ecart entre deux cases ; pas en bas du groupe
+  local oldHeaders, oldButtons, oldSpacing = Z.headers, Z.buttons, Z.db.spacing
+  local ratio = 1 / UIParent:GetEffectiveScale()
+  local function Near(a, b) return math.abs(a - b) < 0.01 end
   local h = { def = { pos = "pos" }, petRoom = 60,
     IsVisible = function() return true end, GetEffectiveScale = function() return 1 end,
     GetLeft = function() return 100 end, GetRight = function() return 200 end, GetBottom = function() return 50 end,
-    GetAttribute = function(_, k) if k == "child1" then return cell end end }
-  Z.headers = { h }
+    GetAttribute = function() end }
+  local function Cell(unit, bottom, more)
+    local c = { unit = unit, visible = true, GetParent = function() return h end, GetEffectiveScale = function() return 1 end,
+      GetLeft = function() return 100 end, GetRight = function() return 180 end, GetBottom = function() return bottom end }
+    c.IsVisible = function() return c.visible end
+    for k, v in pairs(more or {}) do c[k] = v end
+    return c
+  end
+  local mine = Cell("player", 150)
+  Z.headers, Z.buttons = { h }, { Cell("player", 400, { extra = true }), Cell("party1", 300), mine, Cell("party2", 50) }
   UnitCastingInfo = function() return "Soins", "", 1, NOW * 1000, NOW * 1000 + 2500 end
-  FireEvent("UNIT_SPELLCAST_START", "player")
-  assert(bar._w == 100, "barre plus large que les cadres sans familier (C46)")
-  pet.IsVisible = function() return true end
-  FireEvent("UNIT_SPELLCAST_START", "player")
-  assert(bar._w == 160, "barre sans la place du familier affiche")
+  local function Cast(spacing) Z.db.spacing = spacing FireEvent("UNIT_SPELLCAST_START", "player") end
+  Cast(12)
+  assert(Near(bar._w, 80 * ratio) and Near(bar._point[5], 150 * ratio), "barre pas sous ma case : " .. tostring(bar._point[5]))
+  assert(bar._h == 4, "barre trop haute")
+  Cast(0) -- cases collees : la barre mord sur ma case, pas sur la suivante
+  assert(bar._h == 3 and Near(bar._point[5], 150 * ratio + 3), "barre sur la case suivante")
+  -- ma case cachee : sous les cadres, sans la colonne des familiers (C46)
+  mine.visible = false
+  Cast(12)
+  assert(Near(bar._w, 100 * ratio) and Near(bar._point[5], 50 * ratio), "barre sans ma case")
+  Z.buttons, Z.db.spacing = oldButtons, oldSpacing
   Z.headers = oldHeaders
   UnitCastingInfo = function() end
   FireEvent("UNIT_SPELLCAST_STOP", "player")
@@ -18830,12 +18844,12 @@ step("refonte des options, sous-lot 10f2 : Mes soins, bandes de l'incantation (b
     assert(cast and cds and #cast.figs == 2 and cds.count == 1, "deux bandes de plus")
     -- 1. incantation : rien, puis la barre a l'accent, puis l'anneau fige ; la place de l'anneau est gardee
     local art = cast.figs[1].arts.incantation
-    assert(cast.figs[1].go == "castIndicator" and cast.figs[1].said == L["Rien sous les cadres"], "rien sous les cadres")
+    assert(cast.figs[1].go == "castIndicator" and cast.figs[1].said == L["Ni barre ni anneau"], "ni barre ni anneau")
     assert(not art.bar:IsShown() and not art.ring:IsShown() and #art.frames == 10, "dix petits cadres, ni barre ni anneau")
     local width = art:GetWidth()
     Z.SetOptions({ castIndicator = "BAR" })
     assert(art.bar:IsShown() and not art.ring:IsShown() and art.bar:GetValue() == 0.65, "barre a l'incantation")
-    assert(cast.figs[1].said == L["Barre sous les cadres : votre incantation, en blanc pour la seule recharge globale"], "legende de la barre")
+    assert(cast.figs[1].said == L["Barre sous votre case : votre incantation, en blanc pour la seule recharge globale"], "legende de la barre")
     art.ring.swipe.Pause = function(self) self.paused = true end
     art.ring.swipe.Resume = function(self) self.paused = false self.resumed = true end
     Z.SetOptions({ castIndicator = "RING" })

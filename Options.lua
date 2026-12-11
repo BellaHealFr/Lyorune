@@ -4481,21 +4481,21 @@ ILL.CAST_REST = 0.65 -- l'incantation en cours, aux deux tiers
 ILL.Cast = ILL.Make(function()
 	local db = Z.db
 	local mode = db.castIndicator
-	local caption = mode == "BAR" and "Barre sous les cadres : votre incantation, en blanc pour la seule recharge globale"
-		or mode == "RING" and "Anneau autour du curseur" or "Rien sous les cadres"
+	local caption = mode == "BAR" and "Barre sous votre case : votre incantation, en blanc pour la seule recharge globale"
+		or mode == "RING" and "Anneau autour du curseur" or "Ni barre ni anneau"
 	return {
 		{ kind = "incantation", go = "castIndicator", caption = L[caption], captionW = 250,
 			build = function(parent)
 				local a = CreateFrame("Frame", nil, parent)
 				a.frames, a.fw, a.fh = ILL.Recf(a, 10)
-				a.bar = CreateFrame("StatusBar", nil, a) -- (Cast.lua : 4 pixels, fond noir)
+				a.bar = CreateFrame("StatusBar", nil, a) -- (Cast.lua : sous ma case seule, la 2e, par-dessus l'écart)
+				a.bar:SetFrameLevel(a:GetFrameLevel() + 5)
 				a.bar:SetStatusBarTexture(UI.WHITE)
 				a.bar:SetMinMaxValues(0, 1)
-				a.bar:SetSize(a.fw, 4)
-				a.bar:SetPoint("TOPLEFT", 0, -(a.fh + 4))
+				a.bar:SetSize(ILL.RECF.W, 3)
+				a.bar:SetPoint("TOPLEFT", a.frames[2], "BOTTOMLEFT", 0, 1) -- (mord sur ma case, pas sur la suivante)
 				a.bar.bg = UI.Tex(a.bar, "BACKGROUND", 0, 0, 0, 0.55)
-				a.bar.bg:SetPoint("TOPLEFT", -1, 1)
-				a.bar.bg:SetPoint("BOTTOMRIGHT", 1, -1)
+				a.bar.bg:SetAllPoints()
 				a.ring = CreateFrame("Frame", nil, a) -- (Cast.lua : l'anneau, fond noir, balayage à l'accent)
 				a.ring:SetSize(34, 34)
 				a.ring:SetPoint("LEFT", a, "TOPLEFT", a.fw + 8, -a.fh / 2) -- (à mi-hauteur des cadres : tout dans le dessin)
@@ -8671,7 +8671,7 @@ local function Chapters()
 			{ "Incantation", {
 				-- (maquette : la bande, les trois vignettes, puis le trait)
 				{ "custom", ILL.Cast },
-				{ "seg", "castIndicator", "Recharge globale et incantation", pick = MINI.CastPick, nil, "Une fine barre sous les cadres, ou un anneau autour du curseur, qui suit le temps de recharge global (blanc) et votre incantation en cours (couleur d'accent) : vous savez quand le prochain soin peut partir, même en combat." },
+				{ "seg", "castIndicator", "Recharge globale et incantation", pick = MINI.CastPick, nil, "Une fine barre sous votre case, ou un anneau autour du curseur, qui suit le temps de recharge global (blanc) et votre incantation en cours (couleur d'accent) : vous savez quand le prochain soin peut partir, même en combat." },
 				{ "check", "channelMark", "Trait de canalisation", "Quand vous canalisez un soin sur un joueur (Pénitence), un trait à la couleur d'accent se vide en haut de sa case au rythme de la canalisation : vous voyez qui reçoit le soin et quand il finit, même en combat. Jamais pour un soin sans cible (Tranquillité).", desc = "Pénitence : un trait se vide sur la case soignée." },
 			} },
 			{ "Recharges et totems", tab = "Recharges et totems", {

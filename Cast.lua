@@ -1,6 +1,6 @@
 -- Lyorune (c) 2026 BellaDroode. Tous droits réservés, voir LICENSE.
 -- Lyorune - Cast.lua : temps de recharge global et incantation en cours (réglage « castIndicator »).
--- Au choix : une fine barre sous les cadres, ou un anneau autour du curseur. Rien n'est créé tant que le réglage
+-- Au choix : une fine barre sous ma case, ou un anneau autour du curseur. Rien n'est créé tant que le réglage
 -- reste sur « Aucun ». Pas de boucle permanente : les événements de mes sorts allument l'indicateur, il suit le
 -- temps (et le curseur pour l'anneau) seulement pendant qu'il est affiché, une seconde et demie le plus souvent.
 -- Incantation : couleur d'accent ; temps de recharge global seul : blanc doux.
@@ -13,7 +13,7 @@ local issecret = Z.IsSecret
 
 local GCD_SPELL = 61304
 local RING = "Interface\\AddOns\\Lyorune\\Media\\Anneau"
-local BAR_HEIGHT, RING_SIZE = 4, 40
+local BAR_MIN, BAR_MAX, RING_SIZE = 3, 4, 40 -- hauteur de la barre : l'écart entre deux cases, dans ces bornes
 local GCD_COLOR = { 0.9, 0.92, 0.95 }
 
 local events, bar, ring
@@ -26,7 +26,7 @@ local function Mode()
 end
 
 ----------------------------------------------------------------------------------------------------
--- La barre : sous les cadres de groupe, de leur largeur
+-- La barre : sous ma case, de sa largeur (C66)
 ----------------------------------------------------------------------------------------------------
 local function BarUpdate(self)
 	if startAt then self:SetValue(math.min(GetTime(), endAt)) end
@@ -37,52 +37,60 @@ local function BuildBar()
 	bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
 	Z.Unsnap(bar:GetStatusBarTexture()) -- avance d'un mouvement continu (Frames.lua)
 	bar:SetFrameStrata("MEDIUM")
+	bar:SetFrameLevel(100) -- au-dessus des cases : écart entre elles plus petit que la barre
 	bar.bg = UI.Tex(bar, "BACKGROUND", 0, 0, 0, 0.55)
-	bar.bg:SetPoint("TOPLEFT", -1, 1)
-	bar.bg:SetPoint("BOTTOMRIGHT", 1, -1)
+	bar.bg:SetAllPoints()
 	bar:Hide()
 end
 
--- Bord droit d'un cadre, familiers collés à droite compris quand l'un d'eux est affiché (C46 : la place réservée
--- aux familiers ne compte pas s'il n'y en a aucun)
-local function RightEdge(h, r)
-	if not (h.petRoom and h.petRoom > 0) then return r end
-	local i, cell = 1, h:GetAttribute("child1")
-	while cell do
-		local pet = cell.petCell
-		if pet and pet:IsVisible() then
-			local pr = pet:GetRight()
-			if pr and not issecret(pr) and pr > r then r = pr end
+-- Ma case : celle du faux groupe en mode test, sinon celle des cadres de groupe ; nil si elle n'est pas montrée
+local function MyCell()
+	if Z.previewActive then return Z.PreviewMyCell() end
+	for _, b in ipairs(Z.buttons or {}) do
+		if Z.MainCell(b) then
+			local me = b.unit == "player" or UnitIsUnit(b.unit, "player")
+			if not issecret(me) and me then return b end
 		end
-		i = i + 1
-		cell = h:GetAttribute("child" .. i)
 	end
-	return r
 end
 
--- Bas, gauche et droite des cadres de groupe affichés (cadre principal et cadres de raid)
+-- Bords d'un cadre en unités de l'interface, et son échelle ; rien si le jeu les cache ou ne les connaît pas
+local function Edges(frame)
+	local l, r, b = frame:GetLeft(), frame:GetRight(), frame:GetBottom()
+	if issecret(l) or issecret(r) or issecret(b) or not (l and r and b) or r <= l then return end
+	local ratio = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+	return l * ratio, r * ratio, b * ratio, ratio
+end
+
+-- Dans l'écart sous ma case : ni la case suivante ni « Mes recharges » (posée après cet écart) ne sont couvertes.
+-- Ma case cachée (réglage) : sous les cadres affichés, sans la colonne des familiers.
 local function PlaceBar()
-	local uiScale = UIParent:GetEffectiveScale()
-	local left, right, bottom
-	for _, h in ipairs(Z.headers or {}) do
-		if h.def and h.def.pos == "pos" and h:IsVisible() then
-			local l, r, b = h:GetLeft(), h:GetRight(), h:GetBottom()
-			if l and r and b and not issecret(l) and not issecret(r) and not issecret(b) and r > l then
-				local ratio = h:GetEffectiveScale() / uiScale
-				l, r, b = l * ratio, RightEdge(h, r) * ratio, b * ratio
-				left = left and math.min(left, l) or l
-				right = right and math.max(right, r) or r
-				bottom = bottom and math.min(bottom, b) or b
+	local cell = MyCell()
+	local left, right, bottom, ratio
+	if cell and cell:IsVisible() then left, right, bottom, ratio = Edges(cell) end
+	if not left then
+		for _, h in ipairs(Z.headers or {}) do
+			if h.def and h.def.pos == "pos" and h:IsVisible() then
+				local l, r, b, scale = Edges(h)
+				if l then
+					left = left and math.min(left, l) or l
+					right = right and math.max(right, r) or r
+					bottom = bottom and math.min(bottom, b) or b
+					ratio = scale
+				end
 			end
 		end
 	end
 	bar:ClearAllPoints()
 	if left then
-		bar:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, bottom - 3)
-		bar:SetSize(right - left, BAR_HEIGHT)
+		local gap = Z.db.spacing * ratio
+		local height = math.max(BAR_MIN, math.min(BAR_MAX, gap))
+		-- écart trop petit : la barre mord sur le bas de ma case, jamais sur la suivante
+		bar:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, bottom + math.max(0, height - gap))
+		bar:SetSize(right - left, height)
 	else -- aucun cadre visible : sous la place des cadres
 		bar:SetPoint("TOPLEFT", Z.anchor or UIParent, "BOTTOMLEFT", 0, -3)
-		bar:SetSize(Z.CellSize and Z.CellSize() or 86, BAR_HEIGHT)
+		bar:SetSize(Z.CellSize and Z.CellSize() or 86, BAR_MAX)
 	end
 end
 

@@ -872,6 +872,7 @@ local function MainCell(b)
 	local header = b:GetParent()
 	return b.unit and not b.extra and not b.isPet and b:IsVisible() and header and header.def and header.def.pos == "pos"
 end
+Z.MainCell = MainCell -- pour la barre d'incantation (Cast.lua)
 
 -- Les cases sous lesquelles la pile se pose : celles du faux groupe pendant le mode test (C57 : les vraies y sont
 -- cachées, la pile tombait au point de départ des cadres, sur la case du Joueur 1), sinon les vraies.
