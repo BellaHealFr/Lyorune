@@ -2566,7 +2566,7 @@ local function HeaderAttributes(h, width, height, petWidth, petHeight, grid, per
 	h:SetAttribute("z-ping", db.pingCells or nil) -- cases créées plus tard, même en combat (CONFIG_SNIPPET)
 	-- Familiers : la place de leur colonne à droite de chaque joueur du cadre « Groupe »
 	local petRoom = def.key == "main" and db.pets ~= "OFF" and Z.PetGap() + petWidth or 0
-	h.petRoom = petRoom -- au-delà du bord droit du cadre (fond de groupe, barre sous les cadres)
+	h.petRoom = petRoom -- au-delà du bord droit du cadre (fond de groupe)
 	if db.horizontal then
 		h:SetAttribute("point", "LEFT")
 		h:SetAttribute("xOffset", db.spacing + petRoom)
