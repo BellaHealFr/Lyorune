@@ -16742,7 +16742,12 @@ step("refonte des options, lot 6a : Classique, metal fin du jeu, en-tete de touj
     assert(on.layers.gameTabOnM._coords[3] == 1 and on.layers.gameTabOnM._coords[4] == 0.25, "onglet retourne")
     assert(off.layers.gameTabR._atlas == "uiframe-tab-right" and off.layers.gameTabR._h < on.layers.gameTabOnR._h, "onglet ferme plus bas")
     assert(off.layers.gameTabLight2:IsShown() and off.layers.gameTabLight2._layer == "HIGHLIGHT" and not (on.layers.gameTabLight2 and on.layers.gameTabLight2:IsShown()), "reflet de l'onglet ferme")
-    assert(on.gameLook and not on.under:IsShown() and on.label._color[1] == UI.gold[1], "onglet actif : nom en or, sans soulignement")
+    -- Comme le jeu (maquette 10m) : le choisi en blanc, les autres en or, écart de 18 pixels, trait d'or à 25 %
+    assert(on.gameLook and not on.under:IsShown() and on.label._color[1] == UI.text[1], "onglet actif : nom en blanc, sans soulignement")
+    assert(off.label._color[1] == UI.gold[1] and off.label._color[2] == UI.gold[2], "onglet ferme : nom en or")
+    local first, second = look.tabs[1], look.tabs[2]
+    assert(second._points.TOPLEFT[2] == first._points.TOPLEFT[2] + first:GetWidth() + 18, "onglets du Classique a 18 pixels")
+    assert(look.tabLine._color[1] == UI.gold[1] and look.tabLine._color[4] == 0.25, "trait d'or sous les onglets")
     -- Retour au Moderne : tout reprend sa place de toujours
     Z.db.windowTheme = "MODERN" Z:Refresh()
     assert(not w.metal:IsShown() and not small.metal:IsShown() and w.title:GetParent() == w, "Moderne : sans cadre de metal")
@@ -16811,7 +16816,12 @@ step("refonte des options, lot 6b : MMORPG, cadre a diamants du jeu, pages du li
     local chapter = Z:OptionsTabs()[1].button
     assert(not UI.Inked(chapter.label) and Same(w.title._color, UI.accent), "barre laterale et titre hors encre")
     local on = look.tabs[look.tab]
-    assert(on.inkStop and Same(on.label._color, UI.gold), "onglet a image : nom en or du theme")
+    -- Onglets de partie en texte souligné sur le parchemin (maquette s27 et 10m) : l'encre rouge pour le choisi, le
+    -- gris d'encre pour les autres, à 18 pixels
+    local off = look.tabs[look.tab == 1 and 2 or 1]
+    assert(not on.inkStop and on.pageTab and on.under:IsShown() and Same(on.label._color, UI.ink.accent), "onglet de page : encre rouge, souligne")
+    assert(Same(off.label._color, UI.ink.dim) and not off.under:IsShown(), "onglet de page ferme : gris d'encre")
+    assert(look.tabs[2]._points.TOPLEFT[2] == look.tabs[1]._points.TOPLEFT[2] + look.tabs[1]:GetWidth() + 18, "onglets de page a 18 pixels")
     assert(not UI.Inked(stage.border) and Same(stage.border[1]._color, UI.line), "scene de la case temoin hors encre")
     -- Champ et case sur le parchemin : creux clair au trait d'encre, coche en rune rouge sombre
     assert(not (edit.layers and edit.layers.field and edit.layers.field:IsShown()) and edit.border:IsShown() and Same(edit.bg._color, ink.panel), "champ clair")
@@ -17073,6 +17083,7 @@ step("refonte des options, lot 8 : Noel, foret enneigee, metal du jeu, guirlande
       ["shop-bg-environment-snow"] = { width = 1612, height = 914, file = 5150, leftTexCoord = 0, rightTexCoord = 0.8, topTexCoord = 0.1, bottomTexCoord = 0.6 },
       ["perks-theme-winterveil-tl-top"] = { width = 801, height = 161, file = 5151, leftTexCoord = 0, rightTexCoord = 0.5, topTexCoord = 0, bottomTexCoord = 0.25 },
       ["perks-theme-winterveil-tp-bottombig"] = { width = 527, height = 171, file = 5152, leftTexCoord = 0.5, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 0.5 },
+      ["perks-theme-winterveil-tp-topbig"] = { width = 527, height = 108, file = 5153, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0.5, bottomTexCoord = 1 },
     }
     rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return (atlases[name]) or MOCK_ATLASES[name] end })
     Z:ToggleOptions("Apparence")
@@ -17080,8 +17091,22 @@ step("refonte des options, lot 8 : Noel, foret enneigee, metal du jeu, guirlande
     local side, col = w.side, w.witness
     w:SetSize(1080, 708)
     Z.db.highContrast, Z.db.windowTheme = false, "WINTER" Z:Refresh()
-    -- Cadre de métal du Classique : logo dans l'anneau, titre et croix du jeu dans la barre ; ni fond ni runes d'angle
-    assert(w.metalShown and w.metal.layout == "ButtonFrameTemplateNoPortrait" and not w.disc and w.logo._w == 26 and w.logoHost:GetFrameLevel() > w.metal:GetFrameLevel() and w.close.cross and w.close.gameLook, "Noel : metal du jeu")
+    -- Cadre de métal du jeu, sa barre vide ; maquette 10m : logo, titre, recherche, profil et croix simple sur la ligne
+    -- d'en-tête de toujours, descendue de 19 pixels sous la barre et la guirlande, le corps de la fenêtre avec elle
+    assert(w.metalShown and w.metal.layout == "ButtonFrameTemplateNoPortrait" and not w.disc and w.logo._w == 26 and w.logoHost:GetFrameLevel() > w.metal:GetFrameLevel(), "Noel : metal du jeu")
+    assert(not w.close.cross and w.close._points.TOPRIGHT[3] == -12 - 19 and w.title:GetParent() == w, "Noel : croix simple sur la ligne d'en-tete")
+    assert(w.title._points.TOPLEFT[4] == 48 and w.title._points.TOPLEFT[5] == -16 - 19 and w.logo._points.TOPLEFT[5] == -11 - 19, "Noel : logo et titre descendus")
+    assert(w.search._points.TOPRIGHT[3] == -13 - 19 and side._points.TOPLEFT[3] == -58 - 19 and col._points.TOPRIGHT[3] == -58 - 19, "Noel : ligne d'en-tete et corps descendus")
+    local look = w.Select("Apparence")
+    assert(look.head._points.TOPLEFT[3] == -58 - 19 - 10, "Noel : page descendue")
+    assert(look.tabs[1].pageTab and look.tabs[1].under:IsShown() == (look.tab == 1) and look.tabs[look.tab].label._color[1] == UI.gold[1] and look.tabs[look.tab].label._color[3] == UI.gold[3], "Noel : onglets soulignes, le choisi en or")
+    assert(w.news.snow:IsShown() and w.news.snow._atlas == "perks-theme-winterveil-tp-topbig" and w.news.snow._points.TOPLEFT[3] == 9, "Noel : congere sur Nouveautes")
+    -- Nouveautés : le même en-tête (logo, titre, croix simple descendus, guirlande d'un bord à l'autre), le corps avec
+    Z:ShowNews()
+    local news = LyoruneNews
+    assert(news.logo._w == 26 and news.logo._points.TOPLEFT[5] == -11 - 19 and news.title._points.TOPLEFT[4] == 48 and news.title._points.TOPLEFT[5] == -16 - 19, "Noel : en-tete des nouveautes descendu")
+    assert(not news.close.cross and news.garland:IsShown() and news.garland._points.TOPLEFT[2] == 22 and news.plate._points.TOPLEFT[3] == -46 - 19, "Noel : nouveautes, guirlande et corps")
+    news:Hide()
     assert(not w._backdrop and not w.ornate:IsShown() and not (w.layers and w.layers.frame and w.layers.frame:IsShown()), "Noel : ni fond dessine ni runes")
     -- Forêt sous le voile uni et sous la barre, recadrée sans déformation dans la partie gardée de l'atlas
     local scene = w.scene
@@ -17099,7 +17124,7 @@ step("refonte des options, lot 8 : Noel, foret enneigee, metal du jeu, guirlande
     -- Guirlande : sous la barre, de l'anneau du logo jusqu'avant Nouveautés, morceaux entiers et à peine étirés
     local g = w.garland
     assert(g and g:IsShown() and g:GetFrameLevel() > w.metal:GetFrameLevel() and g:GetFrameLevel() < w.crown:GetFrameLevel(), "guirlande sur la barre, sous le titre")
-    assert(g._points.TOPLEFT[2] == 60 and g._points.TOPRIGHT[2] == -w.garlandRight and w.garlandRight > 226 + 230, "guirlande avant Nouveautes")
+    assert(g._points.TOPLEFT[2] == 22 and g._points.TOPRIGHT[2] == -22, "guirlande d'un bord a l'autre, au-dessus de la ligne d'en-tete")
     g._w = 900 g:Run("OnSizeChanged")
     local shown, piece = 0, g.pieces[1]
     for _, t in ipairs(g.pieces) do if t:IsShown() then shown = shown + 1 end end

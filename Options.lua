@@ -30,7 +30,6 @@ local L = Z.L
 local WIDTH, HEIGHT = 1080, 708
 local SIDE = 212            -- largeur de la barre latérale
 local HEAD = 58             -- en-tête : logo, titre, recherche
-local HEAD_DROP = 10        -- ligne de la recherche descendue sous la barre de titre du cadre de métal (Classique)
 local SEARCH_RIGHT = 226     -- recherche de l'en-tête, à cette distance du bord droit
 local FOOT = 34             -- bas de la fenêtre : inscription runique, Enregistrer et Annuler
 local ROW = 520             -- largeur d'une ligne de réglage
@@ -9098,32 +9097,35 @@ end
 
 local ShowTab, FollowTab -- onglets d'un chapitre (plus bas)
 
--- Onglets du chapitre, sous sa phrase, sur une ou plusieurs rangées selon la longueur des noms : une partie qui
--- porte « tab = nom » ouvre un onglet, les suivantes le partagent. Un chapitre sans onglet tient sur un écran : pas de
--- rangée d'onglets. Renvoie la hauteur prise.
+-- Onglets du chapitre, sous sa phrase, sur une ou plusieurs rangées selon la longueur des noms et l'écart du thème
+-- (UI.TabGap) : une partie qui porte « tab = nom » ouvre un onglet, les suivantes le partagent. Un chapitre sans
+-- onglet tient sur un écran : pas de rangée d'onglets. Replacés à chaque thème (PlacePages) ; renvoie la hauteur prise.
 -- page.tabOf[s] : l'onglet qui mène à la partie s (1 pour une partie d'avant le premier onglet, ou sans onglet).
-local function PartTabs(page, chapter, y)
+local TABS_Y = -54
+local function LayTabs(page)
+	if #page.tabs == 0 then return 0 end
+	local x, rows, gap = 0, 1, UI.TabGap()
+	for _, tab in ipairs(page.tabs) do
+		local width = tab:GetWidth()
+		if x > 0 and x + width > PAGE_W then x, rows = 0, rows + 1 end
+		tab:SetPoint("TOPLEFT", x, TABS_Y - (rows - 1) * TAB_H)
+		x = x + width + gap
+	end
+	page.tabLine:SetPoint("TOPLEFT", 0, TABS_Y - rows * TAB_H + 1)
+	page.tabLine:SetPoint("TOPRIGHT", 0, TABS_Y - rows * TAB_H + 1)
+	return rows * TAB_H
+end
+local function PartTabs(page, chapter)
 	page.tabs, page.tabOf = {}, {}
-	local x, rows = 0, 1
 	for s, section in ipairs(chapter.sections) do
 		page.tabOf[s] = math.max(#page.tabs, 1)
 		if section.tab then
 			local t = #page.tabs + 1
-			local tab = UI.Tab(page.head, L[section.tab], function() ShowTab(page, t) end)
-			local width = tab:GetWidth()
-			if x > 0 and x + width > PAGE_W then x, rows = 0, rows + 1 end
-			tab:SetPoint("TOPLEFT", x, y - (rows - 1) * TAB_H)
-			x = x + width + 4
-			page.tabs[t] = tab
+			page.tabs[t] = UI.Tab(page.head, L[section.tab], function() ShowTab(page, t) end)
 			page.tabOf[s] = t
 		end
 	end
-	if #page.tabs == 0 then return 0 end
-	page.tabLine = UI.Paint(UI.Tex(page.head, "ARTWORK"), "line") -- un trait sous les onglets
-	page.tabLine:SetHeight(1)
-	page.tabLine:SetPoint("TOPLEFT", 0, y - rows * TAB_H + 1)
-	page.tabLine:SetPoint("TOPRIGHT", 0, y - rows * TAB_H + 1)
-	return rows * TAB_H
+	if #page.tabs > 0 then page.tabLine = UI.TabLine(page.head) end -- un trait sous les onglets
 end
 
 -- Page d'un chapitre, construite à sa première ouverture. En haut, fixe : la rune du chapitre, son nom, sa phrase,
@@ -9134,8 +9136,22 @@ end
 local function Foot()
 	return FOOT + UI.FootLift()
 end
+-- Haut du corps de la fenêtre (barre latérale, page, case témoin) : sous l'en-tête, descendu avec lui sous la barre
+-- de titre et la guirlande de Noël
+local function Top()
+	return HEAD + UI.HeadDrop(window)
+end
 local function PlaceScroll(scroll)
 	scroll:SetPoint("BOTTOMRIGHT", -WITNESS - 8, Foot() + UI.PageMargin("bottom"))
+end
+-- En-tête d'une page (rune, nom, phrase, puis ses onglets, replacés selon le thème) et la partie qui défile dessous,
+-- sous l'en-tête de la fenêtre ; refait à chaque thème (PlacePages)
+local function PlacePage(page)
+	local y, height = Top(), -TABS_Y + LayTabs(page) + 8
+	page.head:SetHeight(height)
+	page.head:SetPoint("TOPLEFT", SIDE + 28, -y - 10)
+	page.scroll:SetPoint("TOPLEFT", SIDE + 28, -y - 10 - height)
+	PlaceScroll(page.scroll)
 end
 
 -- Ordre des lignes d'une partie : tout est visible (retour d'essai du 05/12/2026 : les onglets suffisent) ; les
@@ -9154,10 +9170,9 @@ local function BuildChapter(index)
 	if chapter.page then return chapter.page end
 	-- En-tête et partie ouverte s'écrivent à l'encre sur la page de parchemin du MMORPG (UI.InkZone)
 	local head = UI.InkZone(CreateFrame("Frame", nil, window))
-	head:SetPoint("TOPLEFT", SIDE + 28, -HEAD - 10)
 	head:SetWidth(PAGE_W)
-	local scroll = UI.Scroll(window, true)
-	PlaceScroll(scroll) -- la case témoin occupe la droite ; en bas, la place des ornements de la page de parchemin
+	local scroll = UI.Scroll(window, true) -- placés par PlacePage, plus bas : la case témoin occupe la droite ; en
+	-- bas, la place des ornements de la page de parchemin
 	-- Toute la page, de l'en-tête au bas de la partie ouverte (la visite guidée l'encadre)
 	local area = CreateFrame("Frame", nil, window)
 	area:SetPoint("TOPLEFT", head)
@@ -9179,9 +9194,8 @@ local function BuildChapter(index)
 	page.intro = UI.Label(head, 12, nil, "dim")
 	page.intro:SetPoint("TOPLEFT", 46, -30)
 	page.intro:SetText(L[chapter.intro])
-	local height = 54 + PartTabs(page, chapter, -54) + 8
-	head:SetHeight(height)
-	scroll:SetPoint("TOPLEFT", SIDE + 28, -HEAD - 10 - height)
+	PartTabs(page, chapter)
+	PlacePage(page)
 	page.tabY, page.tabTitle, page.titles = {}, {}, {}
 	if page.tabs[1] then UI.SetTab(page.tabs[1], true) end
 	scroll.OnScrolled = function() FollowTab(page) end -- l'onglet s'allume en suivant la lecture
@@ -9506,7 +9520,7 @@ end
 
 local function BuildWitness()
 	local col = UI.InkZone(CreateFrame("Frame", nil, window)) -- à l'encre sur la page droite du MMORPG
-	col:SetPoint("TOPRIGHT", -10, -HEAD)
+	col:SetPoint("TOPRIGHT", -10, -Top())
 	col:SetWidth(WITNESS - 10)
 	col.bg = UI.Paint(UI.Tex(col, "BACKGROUND"), "side", "sideAlpha")
 	col.bg:SetAllPoints()
@@ -9934,7 +9948,7 @@ end
 local FAMILY_H = 20
 local function PlaceSide(height)
 	local foot = Foot()
-	local step = math.min(36, math.floor((height - HEAD - foot - 16 - #window.families * FAMILY_H) / #chapters))
+	local step = math.min(36, math.floor((height - Top() - foot - 16 - #window.families * FAMILY_H) / #chapters))
 	local y = -4
 	for _, chapter in ipairs(chapters) do
 		local family = chapter.familyLabel
@@ -9946,7 +9960,7 @@ local function PlaceSide(height)
 		chapter.button:SetPoint("TOPLEFT", 5, y)
 		y = y - step
 	end
-	UI.FigureRoom(window.side.figure, height - HEAD - foot + y) -- place sous le dernier chapitre
+	UI.FigureRoom(window.side.figure, height - Top() - foot + y) -- place sous le dernier chapitre
 end
 local function Stretch(screen)
 	local height = Z.OptionsHeight(screen)
@@ -9959,8 +9973,11 @@ end
 -- de la page gauche. Le pied monte au-dessus du bord du bas d'un cadre épais (retour d'essai du 05/12 : en MMORPG,
 -- le métal couvrait les runes et touchait les boutons). Refait à chaque thème (sans pages : la place de toujours).
 local function PlacePages()
-	local col, top, foot = window.witness, UI.PageMargin("top"), Foot()
+	local col, top, foot, y = window.witness, UI.PageMargin("top"), Foot(), Top()
+	window.side:SetPoint("TOPLEFT", 10, -y)
 	window.side:SetPoint("BOTTOMLEFT", 10, foot)
+	col:SetPoint("TOPRIGHT", -10, -y)
+	window.plate:SetPoint("TOPLEFT", SIDE + 10, -y - 2)
 	col:SetPoint("BOTTOMRIGHT", -10, foot)
 	window.plate:SetPoint("BOTTOMRIGHT", -WITNESS - 2, foot + 4)
 	window.foot:SetPoint("BOTTOMLEFT", 10, foot)
@@ -9972,7 +9989,7 @@ local function PlacePages()
 	col.intro:SetPoint("TOPLEFT", 15, -32 - top)
 	col.stage:SetPoint("TOPLEFT", 15, -52 - top)
 	for _, chapter in ipairs(chapters) do
-		if chapter.page then PlaceScroll(chapter.page.scroll) end
+		if chapter.page then PlacePage(chapter.page) end
 	end
 end
 
@@ -10003,7 +10020,7 @@ local function Build()
 	window.side = side
 	-- Plaque de lecture sous la page du chapitre : la matière du thème l'entoure, on lit sur un fond calme
 	window.plate = UI.ReadingPlate(window)
-	window.plate:SetPoint("TOPLEFT", SIDE + 10, -HEAD - 2)
+	window.plate:SetPoint("TOPLEFT", SIDE + 10, -Top() - 2)
 	-- MMORPG : la page gauche du livre de sorts du jeu par-dessus (cachée dans les autres thèmes)
 	window.pageArt = UI.PageArt(window, "left")
 	window.pageArt:SetAllPoints(window.plate)
@@ -10032,9 +10049,9 @@ local function Build()
 	local logo = window:CreateTexture(nil, "ARTWORK")
 	logo:SetTexture("Interface\\AddOns\\Lyorune\\Media\\Logo")
 	window.logo, window.breath = logo, UI.Breathe(logo, 0.85, 12) -- souffle doux et lent : 12 s par respiration
-	-- Place du logo, du titre à sa droite et de la ligne d'en-tête (descendue de HEAD_DROP sous la barre du cadre de
-	-- métal, en Classique) : UI.Decorate, refait à chaque thème
-	window.titleX, window.headDrop = 48, HEAD_DROP
+	-- Place du logo, du titre à sa droite et de la ligne d'en-tête (descendue sous la barre du cadre de métal et sa
+	-- guirlande, en Noël) : UI.Decorate, refait à chaque thème
+	window.titleX, window.headDrop = 48, UI.HEAD_DROP
 	UI.Decorate(window)
 	window:HookScript("OnShow", function()
 		if not UI.Calm() then window.breath:Play() end
@@ -10060,9 +10077,8 @@ local function Build()
 	-- d'or le nombre de versions sorties depuis la dernière lecture
 	local news = UI.Button(window, L["Nouveautés"], 110, 22, function() Z:ShowNews() end)
 	news:SetPoint("RIGHT", window.search, "LEFT", -8, 0)
-	-- Noël : la guirlande s'arrête avant Nouveautés (rien ne s'écrit sur elle)
-	window.garlandRight = SEARCH_RIGHT + window.search:GetWidth() + 8 + news:GetWidth() + 12
-	UI.Garland(window)
+	-- Noël : une congère de neige posée sur Nouveautés (maquette 10m)
+	news.snow = UI.Snowdrift(news)
 	-- Comme la maquette : « Nouveautés », puis la rune d'or ᛟ et le chiffre d'or, centrés ensemble (UpdateNews)
 	news.label:SetJustifyH("LEFT")
 	news.label:ClearAllPoints()
@@ -10149,7 +10165,7 @@ local function Build()
 		window.keys = true
 		window.search.Hint(window.search) -- le rappel « Ctrl F » paraît une fois le raccourci branché
 	end
-	-- Ligne d'en-tête (recherche, Nouveautés qui la suit, profil) : sous la barre du cadre de métal en Classique
+	-- Ligne d'en-tête (recherche, Nouveautés qui la suit, profil) : sous la barre du cadre de métal en Noël
 	local function PlaceHeader()
 		local y = -13 - UI.HeadDrop(window)
 		window.search:SetPoint("TOPRIGHT", -SEARCH_RIGHT, y)
