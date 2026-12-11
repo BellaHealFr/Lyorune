@@ -351,6 +351,14 @@ function Z:SetLanguage()
 	Z.NameBindings()
 end
 
+-- Les textes des autres langues quittent la mémoire (la traduction anglaise compte plusieurs milliers de textes) :
+-- la langue choisie dans les options s'applique au prochain /reload, qui recharge tout.
+function Z.FreeTranslations()
+	for name, texts in pairs(Z.translations) do
+		if texts ~= activeTranslation then Z.translations[name] = nil end
+	end
+end
+
 -- Raccourcis du jeu (Bindings.xml, chargé tout seul par le jeu) : Échap, Options, Raccourcis, AddOns, Lyorune.
 -- Aucune touche n'est posée au départ : le joueur choisit les siennes. Le jeu lit ces noms quand il affiche la liste.
 Z.bindingNames = {
@@ -674,6 +682,7 @@ Z:On("ADDON_LOADED", function(name)
 	Z.db = LyoruneDB
 	Z.LoadCharProfile(LyoruneDB, Z.char) -- profil en cours propre au personnage (C64, Share.lua)
 	Z:SetLanguage()
+	Z.FreeTranslations()
 	Z.UI.ApplySkin()
 end)
 

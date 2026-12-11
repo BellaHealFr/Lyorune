@@ -1083,6 +1083,7 @@ end
 
 local function UpdateAll(b)
 	if not b.unit or not UnitExists(b.unit) then return end
+	if not b.segments and not Z.CompleteCell(b) then return end -- (case d'avance d'un cadre caché : rien à dessiner)
 	UpdateName(b)
 	UpdateState(b)
 	UpdateHealth(b)
@@ -1164,6 +1165,7 @@ local function OnAttributeChanged(b, name, value)
 	b.powerType, b.powerToken = nil, nil -- la ressource du joueur d'avant : UpdateRole repose la sienne
 	b.lowMana:Hide()
 	if value and (not b.owner or b:IsShown()) then -- un familier collé caché n'écoute rien (PetShown)
+		if not b.segments then Z.CompleteCell(b) end
 		for event in pairs(unitEvents) do b:RegisterUnitEvent(event, value) end
 		-- nouveau joueur : ses barres d'emblée, sans glisser depuis celles du joueur d'avant. Le jeu cache souvent la
 		-- case pendant ce changement : le saut se fait alors à son affichage (ShownAgain).
@@ -1179,6 +1181,7 @@ end
 -- caché). Montrer et cacher une case sont confiés au jeu ; ces abonnements, eux, sont permis en combat.
 local function PetShown(b)
 	if b.unit then
+		if not b.segments then Z.CompleteCell(b) end
 		for event in pairs(unitEvents) do b:RegisterUnitEvent(event, b.unit) end
 	end
 end
@@ -1363,7 +1366,8 @@ end
 
 local SQUARE_HOMES = { "role", "class", "center", "lowMana" } -- icônes carrées à leur taille d'origine
 -- rows : Z.AuraRows() déjà calculé pour toutes les cases de la taille des joueurs (Z:Refresh, mode test), sinon nil
-local function Style(b, rows)
+-- partsOnly : la case vient de recevoir ses parties (Z.CompleteCell) ; ses auras, déjà habillées, ne changent pas
+local function Style(b, rows, partsOnly)
 	local theme = Z:Theme()
 	local texture = UI.BarTexture()
 	local width, height
@@ -1520,6 +1524,7 @@ local function Style(b, rows)
 	local marker = Z.ElementSize("marker", icon)
 	b.marker:SetSize(marker, marker)
 
+	if partsOnly then return end
 	Z.HideAuras(b)
 	Z.AnchorPrivateAuras(b)
 	Z.StyleAuraBoxes(b)
@@ -1594,7 +1599,34 @@ local function SmallText(parent)
 	return switch, text
 end
 
-function Z.BuildVisuals(b)
+-- Une case complète compte une centaine d'éléments, que le jeu ne rend jamais. Les fausses cases des options naissent
+-- donc légères : fond, vie, mana, textes, icônes de rôle et de classe, bordure ; une vraie case aussi, tant qu'elle n'a
+-- pas eu de joueur (Z.CompleteCell). Tant qu'un dessin n'a pas besoin du reste, chaque partie qui manque est ABSENT, un
+-- objet muet qui accepte tout sans rien dessiner : Style (plus haut) et Fill (Preview.lua) restent les mêmes pour toutes
+-- les cases, sans aucune règle en double.
+do
+local ABSENT = {}
+for _, name in ipairs({ "SetPoint", "ClearAllPoints", "SetAllPoints", "SetSize", "SetWidth", "SetHeight", "Show", "Hide", "SetShown",
+	"SetAlpha", "SetDrawLayer", "SetStatusBarTexture", "SetStatusBarColor", "SetMinMaxValues", "SetValue", "SetTexture",
+	"SetColorTexture", "SetVertexColor", "SetGradient", "SetText", "SetFont", "SetTextColor", "SetColor", "SetRounded",
+	"SetThickness", "Stop", "SetAlphaFromBoolean" }) do
+	ABSENT[name] = function() end
+end
+ABSENT.GetStatusBarTexture = function() return ABSENT end
+ABSENT.GetWidth = function() return 0 end
+ABSENT.GetHeight, ABSENT.GetAlpha, ABSENT.GetValue = ABSENT.GetWidth, ABSENT.GetWidth, ABSENT.GetWidth
+ABSENT.IsShown = function() return false end
+ABSENT.fill = ABSENT -- (b.dispel.fill)
+local PARTS = { "incoming", "incomingOthers", "hot", "hotNext", "pending", "overheal", "overhealMore", "castFill", "landing",
+	"landingFlash", "healAbsorb", "absorb", "stripes", "overAbsorb", "absorbSwitch", "absorbText", "incomingSwitch", "incomingText",
+	"hover", "leader", "marker", "center", "lowMana", "threat", "threatBar", "threatGlowDown", "threatGlowUp", "dispel", "selected", "assign" }
+local function LightParts(b)
+	for _, key in ipairs(PARTS) do b[key] = ABSENT end
+	b.pendingEdges, b.lostBars, b.lostHots, b.lostMores = {}, {}, {}, {}
+end
+
+-- light : une case sans ses segments ni ses signes (Z.CellNeeds les ajoute au besoin)
+function Z.BuildVisuals(b, light)
 	b.bg = UI.Tex(b, "BACKGROUND", 0.07, 0.07, 0.09, 1)
 	b.bg:SetAllPoints()
 	b.bgRound = UI.RoundTex(b, "BACKGROUND") -- le même fond, aux angles arrondis (réglage)
@@ -1607,6 +1639,82 @@ function Z.BuildVisuals(b)
 	hp:SetClipsChildren(true)
 	b.hp = hp
 
+	-- Mana (soigneurs ou tous, selon l'option) : sous la barre de vie
+	local power = CreateFrame("StatusBar", nil, b)
+	power:SetPoint("TOPLEFT", hp, "BOTTOMLEFT", 0, -1)
+	power:SetPoint("TOPRIGHT", hp, "BOTTOMRIGHT", 0, -1)
+	power:SetHeight(3)
+	power:SetStatusBarColor(0.25, 0.50, 1)
+	power:Hide()
+	b.power = power
+	b.powerShown = false
+	-- Pourcentage de mana, écrit au milieu de la barre (réglage)
+	b.powerText = power:CreateFontString(nil, "OVERLAY")
+	b.powerText:SetFont(STANDARD_TEXT_FONT, 8, "OUTLINE")
+	b.powerText:SetPoint("CENTER", power, "CENTER", 0, 0)
+	b.powerText:Hide()
+
+	-- Tout ce qui se pose par-dessus les barres
+	local over = CreateFrame("Frame", nil, b)
+	over:SetAllPoints()
+	over:SetFrameLevel(hp:GetFrameLevel() + 3)
+	b.over = over
+
+	b.dim = UI.Tex(over, "BACKGROUND", 0, 0, 0, 1) -- voile sombre : réglage de luminosité
+	b.dim:SetAllPoints(hp)
+	b.shade = over:CreateTexture(nil, "BACKGROUND", nil, 1) -- léger dégradé pour le relief
+	b.shade:SetTexture(UI.WHITE)
+	b.shade:SetAllPoints(hp)
+
+	-- Vie basse : la vie restante en rouge, posée sur le remplissage de la barre de vie (le jeu la tient à la taille
+	-- de la vie : aucun calcul sur une valeur secrète), opacité calculée par le jeu, en combat seulement (UpdateLow)
+	local low = { fill = b.hp:CreateTexture(nil, "ARTWORK", nil, LAYER.low) }
+	low.fill:SetColorTexture(LOW_COLOR[1], LOW_COLOR[2], LOW_COLOR[3], 1)
+	low.fill:SetAllPoints(b.hp:GetStatusBarTexture())
+	Unsnap(low.fill)
+	low.fill:SetAlpha(0)
+	low.fill:Hide()
+	b.low = low
+
+	-- Premier plan : nom, vie et signes restent lisibles au-dessus des icônes d'auras
+	-- (conteneurs du jeu jusqu'au niveau +4, auras privées des boss au niveau +6)
+	local top = CreateFrame("Frame", nil, over)
+	top:SetAllPoints()
+	top:SetFrameLevel(over:GetFrameLevel() + 5)
+	b.top = top
+
+	b.name = UI.Text(top, 11)
+	b.name:SetPoint("CENTER", hp, "CENTER", 0, 3)
+	b.name:SetWordWrap(false)
+
+	b.text = UI.Text(top, 10)
+	b.text:SetPoint("BOTTOM", hp, "BOTTOM", 0, 4)
+	b.text:SetWordWrap(false)
+
+	b.role = top:CreateTexture(nil, "ARTWORK")
+	b.role:SetPoint("TOPRIGHT", -2, -2)
+
+	b.class = top:CreateTexture(nil, "ARTWORK") -- icône de classe (réglage showClassIcon)
+	b.class:SetPoint("LEFT", 3, 0)
+	b.class:Hide()
+
+	b.border = UI.Border(over, 1) -- thème (toujours) ; les autres bordures : Z.CellSigns
+
+	b.hots, b.hotBars, b.debuffs, b.defensives = {}, {}, {}, {}
+	if light then
+		LightParts(b)
+	else
+		Z.CellSegments(b)
+		Z.CellSigns(b)
+	end
+end
+end
+
+-- Segments de la barre de vie et petits chiffres : soins en route, mes soins sur la durée, part perdue, voile et éclat
+-- de mon soin, absorption de soins, bouclier
+function Z.CellSegments(b)
+	b.segments = true
+	local hp, power, top = b.hp, b.power, b.top
 	-- Soins en route (les miens et ceux des autres), à la suite de la vie
 	local incoming = CreateFrame("StatusBar", nil, hp)
 	incoming:SetPoint("TOPLEFT", hp:GetStatusBarTexture(), "TOPRIGHT")
@@ -1732,15 +1840,6 @@ function Z.BuildVisuals(b)
 	overAbsorb:Hide()
 	b.overAbsorb = overAbsorb
 
-	-- Mana (soigneurs ou tous, selon l'option) : sous la barre de vie
-	local power = CreateFrame("StatusBar", nil, b)
-	power:SetPoint("TOPLEFT", hp, "BOTTOMLEFT", 0, -1)
-	power:SetPoint("TOPRIGHT", hp, "BOTTOMRIGHT", 0, -1)
-	power:SetHeight(3)
-	power:SetStatusBarColor(0.25, 0.50, 1)
-	power:Hide()
-	b.power = power
-	b.powerShown = false
 	-- La part perdue continue sur la mana et l'espace au-dessus (toute la hauteur de la case) : coupée au même bout
 	-- de la vie, cachée avec la barre de mana
 	local lowArea = CreateFrame("Frame", nil, power)
@@ -1752,63 +1851,20 @@ function Z.BuildVisuals(b)
 	local powerTextHolder = CreateFrame("Frame", nil, power)
 	powerTextHolder:SetAllPoints()
 	powerTextHolder:SetFrameLevel(b.lostHots[#b.lostHots]:GetFrameLevel() + 1) -- (au-dessus de son trait)
-	-- Pourcentage de mana, écrit au milieu de la barre (réglage)
-	b.powerText = powerTextHolder:CreateFontString(nil, "OVERLAY")
-	b.powerText:SetFont(STANDARD_TEXT_FONT, 8, "OUTLINE")
-	b.powerText:SetPoint("CENTER", power, "CENTER", 0, 0)
-	b.powerText:Hide()
-
-	-- Tout ce qui se pose par-dessus les barres
-	local over = CreateFrame("Frame", nil, b)
-	over:SetAllPoints()
-	over:SetFrameLevel(hp:GetFrameLevel() + 3)
-	b.over = over
-
-	b.dim = UI.Tex(over, "BACKGROUND", 0, 0, 0, 1) -- voile sombre : réglage de luminosité
-	b.dim:SetAllPoints(hp)
-	b.shade = over:CreateTexture(nil, "BACKGROUND", nil, 1) -- léger dégradé pour le relief
-	b.shade:SetTexture(UI.WHITE)
-	b.shade:SetAllPoints(hp)
-
-	b.hover = UI.Tex(over, "BORDER", 1, 1, 1, 0.10)
-	b.hover:SetAllPoints()
-	b.hover:Hide()
-
-	-- Vie basse : la vie restante en rouge, posée sur le remplissage de la barre de vie (le jeu la tient à la taille
-	-- de la vie : aucun calcul sur une valeur secrète), opacité calculée par le jeu, en combat seulement (UpdateLow)
-	local low = { fill = b.hp:CreateTexture(nil, "ARTWORK", nil, LAYER.low) }
-	low.fill:SetColorTexture(LOW_COLOR[1], LOW_COLOR[2], LOW_COLOR[3], 1)
-	low.fill:SetAllPoints(b.hp:GetStatusBarTexture())
-	Unsnap(low.fill)
-	low.fill:SetAlpha(0)
-	low.fill:Hide()
-	b.low = low
-
-	-- Premier plan : nom, vie et signes restent lisibles au-dessus des icônes d'auras
-	-- (conteneurs du jeu jusqu'au niveau +4, auras privées des boss au niveau +6)
-	local top = CreateFrame("Frame", nil, over)
-	top:SetAllPoints()
-	top:SetFrameLevel(over:GetFrameLevel() + 5)
-	b.top = top
-
-	b.name = UI.Text(top, 11)
-	b.name:SetPoint("CENTER", hp, "CENTER", 0, 3)
-	b.name:SetWordWrap(false)
-
-	b.text = UI.Text(top, 10)
-	b.text:SetPoint("BOTTOM", hp, "BOTTOM", 0, 4)
-	b.text:SetWordWrap(false)
+	b.powerText:SetParent(powerTextHolder)
 
 	-- Petits chiffres du bouclier et des soins en route (SetSmallText)
 	b.absorbSwitch, b.absorbText = SmallText(top)
 	b.incomingSwitch, b.incomingText = SmallText(top)
+end
 
-	b.role = top:CreateTexture(nil, "ARTWORK")
-	b.role:SetPoint("TOPRIGHT", -2, -2)
-
-	b.class = top:CreateTexture(nil, "ARTWORK") -- icône de classe (réglage showClassIcon)
-	b.class:SetPoint("LEFT", 3, 0)
-	b.class:Hide()
+-- Signes d'une case : survol, chef, marqueur, icône centrale, mana basse, menace, dissipation, cible, répartition
+function Z.CellSigns(b)
+	b.signs = true
+	local hp, over, top = b.hp, b.over, b.top
+	b.hover = UI.Tex(over, "BORDER", 1, 1, 1, 0.10)
+	b.hover:SetAllPoints()
+	b.hover:Hide()
 
 	b.leader = top:CreateTexture(nil, "OVERLAY") -- chef de groupe ou assistant
 	b.leader:SetPoint("TOPLEFT", 2, -2)
@@ -1829,8 +1885,7 @@ function Z.BuildVisuals(b)
 	b.lowMana:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	b.lowMana:Hide()
 
-	-- Bordures : thème (toujours), rouge (menace), couleur du type (dissipation possible), blanche (ma cible)
-	b.border = UI.Border(over, 1)
+	-- Bordures : rouge (menace), couleur du type (dissipation possible), blanche (ma cible)
 	b.threat = UI.Border(over, 1, 1)
 	b.threat:SetColor(1, 0.15, 0.15, 1)
 	b.threat:Hide()
@@ -1870,8 +1925,22 @@ function Z.BuildVisuals(b)
 	b.assign:SetPoint("TOPLEFT", hp, "TOPLEFT")
 	b.assign:SetPoint("BOTTOMLEFT", hp, "BOTTOMLEFT")
 	b.assign:Hide()
+end
 
-	b.hots, b.hotBars, b.debuffs, b.defensives = {}, {}, {}, {}
+-- Une vraie case préparée d'avance (PrepareCells : un raid entier) naît légère elle aussi, et reçoit le reste à son
+-- premier joueur (rend vrai). Permis en combat : rien de sécurisé n'est touché, et les auras de la case ne sont pas replacées.
+-- preparing : le jeu prête un joueur aux cases d'un cadre caché le temps de les créer, il leur est repris aussitôt.
+function Z.CompleteCell(b)
+	if Z.preparing then return false end
+	Z.CellNeeds(b, true, true)
+	Z.StyleButton(b, b.rows, true)
+	return true
+end
+
+-- Ajoute à une case légère ce que son prochain dessin montre (Preview.lua) : jamais retiré ensuite
+function Z.CellNeeds(b, segments, signs)
+	if segments and not b.segments then Z.CellSegments(b) end
+	if signs and not b.signs then Z.CellSigns(b) end
 end
 
 -- Dissipation possible : contour et voile de la couleur du type (shown = false : rien).
@@ -2096,7 +2165,7 @@ local function InitButton(h, name)
 	if not b or b.hp then return end
 	buttons[#buttons + 1] = b
 	if h and h.def and h.def.key == "pets" then b.isPet = true end -- colonne des familiers du raid
-	Z.BuildVisuals(b)
+	Z.BuildVisuals(b, true) -- complétée à son premier joueur (Z.CompleteCell)
 
 	b:SetScript("OnEvent", OnEvent)
 	b:HookScript("OnAttributeChanged", OnAttributeChanged)
@@ -2534,12 +2603,15 @@ end
 local function PrepareCells(h, count)
 	if count < 1 or InCombatLockdown() or h:GetAttribute("child" .. count) then return end
 	local hidden = not h:IsShown()
+	Z.preparing = hidden -- (ces cases restent légères : Z.CompleteCell)
 	local ok, err = pcall(function()
 		h:SetAttribute("startingIndex", 1 - count) -- cadre visible : le jeu crée les cases tout de suite
 		if hidden then h:Show() end -- cadre caché : il les crée en s'affichant
 	end)
-	h:SetAttribute("startingIndex", 1) -- toujours, même après une erreur : sinon le cadre resterait vide
-	if hidden then
+	local back, why = pcall(function()
+		-- toujours, même après une erreur : sinon le cadre resterait vide (le jeu range alors les joueurs du groupe)
+		h:SetAttribute("startingIndex", 1)
+		if not hidden then return end
 		h:Hide()
 		-- cadre caché : ses cases gardaient les joueurs du groupe et écoutaient leurs événements pour rien ;
 		-- le jeu leur redonne un joueur quand le cadre apparaît
@@ -2549,10 +2621,41 @@ local function PrepareCells(h, count)
 			index = index + 1
 			child = h:GetAttribute("child" .. index)
 		end
-	end
-	if not ok then error(err, 0) end
+	end)
+	Z.preparing = nil -- (même après une erreur : sinon plus aucune case ne se compléterait)
+	if not (ok and back) then error(not ok and err or why, 0) end
 	return not hidden
 end
+
+-- Cadres montrés en combat seulement : leurs cases reçoivent leur premier joueur dans l'image où le combat commence.
+-- Elles sont complétées d'avance, hors combat, une par image, dans la limite du groupe ; les autres attendent leur joueur.
+function Z.ReadyCells()
+	if Z.readying or db.visibility ~= "COMBAT" or Z.framesHidden then return end
+	local raid, members = IsInRaid(), math.max(1, GetNumGroupMembers() or 0)
+	local function Next()
+		for _, h in ipairs(Z.headers) do
+			local key = h.def.key
+			local count = math.min(h.cellsAhead or 0, members)
+			if key == "main" and raid or (h.def.raid or key == "pets") and not raid then count = 0 end
+			if key == "tanks" then count = math.min(count, 5) end
+			for i = 1, count do
+				local b = h:GetAttribute("child" .. i)
+				if b and b.hp and not b.segments then return b end
+			end
+		end
+	end
+	local function Step()
+		Z.readying = nil
+		local b = not InCombatLockdown() and Next()
+		if not b or not Z.CompleteCell(b) then return end
+		Z.readying = true
+		C_Timer.After(0, Step)
+	end
+	Z.readying = true
+	C_Timer.After(0, Step)
+end
+Z:OnRosterSettled(function() Z.ReadyCells() end)
+Z:On("PLAYER_REGEN_ENABLED", function() Z.ReadyCells() end)
 
 -- Disposition de tous les cadres (C17). Un cadre de groupe du jeu replace toutes ses cases à chaque réglage
 -- changé tant qu'il est visible : avec une vingtaine de réglages par cadre et 40 joueurs, l'interface gelait, et un
@@ -2637,9 +2740,10 @@ local function ApplyLayout()
 
 		if enabled and def.raid then lastRaid = h end
 		local replaced = false
-		if enabled and not def.extra then
+		h.cellsAhead = enabled and not def.extra and CellsNeeded(def, grid, roles) or nil
+		if h.cellsAhead then
 			Z:Try("cases d'avance du cadre " .. tostring(def.key), function()
-				replaced = PrepareCells(h, CellsNeeded(def, grid, roles))
+				replaced = PrepareCells(h, h.cellsAhead)
 			end)
 		end
 		if enabled then
@@ -2657,6 +2761,7 @@ local function ApplyLayout()
 		h:SetScale(db.scale / 100) -- échelle générale : cases, icônes et étiquette grandissent ensemble
 	end
 	UpdateHandles()
+	Z.ReadyCells()
 	if Z.FitAllRanks then Z:FitAllRanks() end -- variante « Sur un tank » : un cadre a pu changer de rôle (Clicks.lua)
 end
 

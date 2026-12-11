@@ -1041,11 +1041,32 @@ local function Fill(cell, index, sample, pose)
 end
 
 -- Une fausse case hors du mode test (case témoin des options) : même habillage, simple cadre, jamais de bouton
--- protégé, aucune valeur lue sur un vrai joueur
+-- protégé, aucune valeur lue sur un vrai joueur. Elle naît légère (Frames.lua) : chaque dessin ajoute ce qu'il montre
 function Z.FakeCell(parent)
 	local cell = CreateFrame("Frame", nil, parent)
-	Z.BuildVisuals(cell)
+	Z.BuildVisuals(cell, true)
 	return cell
+end
+
+-- Ce qu'un dessin montre au-delà d'une case légère : les segments de la barre de vie, puis les signes (mêmes
+-- conditions que Fill ; un test compare les deux). Case témoin et mode test ouvert : tout.
+local function Needs(cell, index, sample, pose)
+	if sample or (live and not pose) then return true, true end
+	local db = Z.db
+	if not pose then -- faux joueur à l'état fixe d'exemple
+		local health = cell.fakeHealth or HEALTH[(index - 1) % #HEALTH + 1]
+		local groups, players = Z.AssignChoice()
+		return health > 0 and (index % 5 == 2 or index % 2 == 0 and health < 90),
+			index % 5 == 1 or index % 5 == 2 or index % 6 == 3 or next(groups) ~= nil or next(players) ~= nil
+	end
+	local segments = pose.mine > 0 or pose.others > 0 or pose.shield > 0 or pose.healAbsorb > 0 or pose.hotLeft or pose.pending or pose.veil
+	local target = pose.target
+	if target == nil then target = index == 2 end
+	local signs = target or pose.marker or pose.assigned or pose.center or pose.los or pose.range == 2 or pose.dispel or pose.dispelKind
+		or pose.arrived or pose.rezCast or pose.offer or pose.summon or (pose.threat or 0) > 0
+		or pose.mana and pose.mana <= (tonumber(db.lowManaHealers) or 0)
+		or db.showLeader and (index == 1 or size > 5 and index % 5 == 1)
+	return segments, signs
 end
 
 -- Dessine une fausse case à la taille des vraies, avec l'état du faux joueur index. Renvoie sa largeur, sa hauteur
@@ -1054,6 +1075,7 @@ end
 function Z.DrawFakeCell(cell, index, sample, width, height, rows, pose)
 	if not width then width, height = Z.CellSize() end
 	cell:SetSize(width, height)
+	if not (cell.segments and cell.signs) then Z.CellNeeds(cell, Needs(cell, index, sample, pose)) end
 	Z.StyleButton(cell, rows)
 	return width, height, Fill(cell, index, sample, pose)
 end

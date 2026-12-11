@@ -26,7 +26,7 @@ local letters = {
 	c = 6, q = 6, v = 2, x = 6,
 }
 
-local strip
+local strip, building -- building : sa construction attend l'image suivante
 
 -- Découpe le texte en runes : « th » et « ng » n'en font qu'une, une espace vaut false
 local function Spell(text)
@@ -115,6 +115,7 @@ end
 local function Start(self)
 	Quiet(self)
 	if UI.Calm() then return end
+	if not self.writes[1] then self.Animate() end
 	for _, rune in ipairs(self.base) do rune:SetAlpha(0) end
 	PlayAll(self.writes, true)
 	PlayAll(self.waves, true)
@@ -164,7 +165,25 @@ local function Build(window)
 			glow:SetBlendMode("ADD")
 			glow:SetAlpha(0)
 			strip.base[i], strip.glows[i], strip.halos[i] = base, glow, halo
+		end
+	end
 
+	-- 5. Thème MMORPG : trois étincelles montent pendant le passage de la lueur
+	for n, at in ipairs({ math.floor(count * 0.2), math.floor(count * 0.55), math.floor(count * 0.85) }) do
+		local spark = strip:CreateTexture(nil, "OVERLAY")
+		spark:SetTexture(UI.WHITE)
+		spark:SetSize(2, 2)
+		spark:SetBlendMode("ADD")
+		spark:SetPoint("CENTER", strip, "LEFT", positions[at] + SIZE / 2 + (n - 2), SIZE / 2)
+		spark:SetAlpha(0)
+		spark.at = at
+		strip.sparks[n] = spark
+	end
+	-- Les animations (près de 700 éléments) ne sont faites qu'à leur premier départ, celles du survol au premier survol ;
+	-- jamais en animations réduites
+	function strip.Animate()
+		for i, base in ipairs(strip.base) do
+			local glow, halo = strip.glows[i], strip.halos[i]
 			-- 1. Écriture à l'ouverture : chaque rune apparaît comme gravée
 			local write = base:CreateAnimationGroup()
 			write:SetToFinalAlpha(true)
@@ -183,24 +202,19 @@ local function Build(window)
 			local rest = (count - i) * WAVE + PAUSE
 			strip.waves[#strip.waves + 1] = Wave(glow, 1, i * WAVE, rest, 1)
 			strip.waves[#strip.waves + 1] = Wave(halo, 0.7, i * WAVE, rest)
-
+		end
+		for _, spark in ipairs(strip.sparks) do
+			strip.waves[#strip.waves + 1] = Wave(spark, 1, spark.at * WAVE, (count - spark.at) * WAVE + PAUSE, 9)
+		end
+	end
+	function strip.AnimateHover()
+		for i, glow in ipairs(strip.glows) do
+			local halo = strip.halos[i]
 			-- 4. Survol : toutes les runes s'allument, du centre vers les bords
 			local spread = math.abs(i - center) / center * SPREAD
 			strip.hovers[#strip.hovers + 1] = Light(glow, 1, spread)
 			strip.hovers[#strip.hovers + 1] = Light(halo, 0.8, spread)
 		end
-	end
-
-	-- 5. Thème MMORPG : trois étincelles montent pendant le passage de la lueur
-	for n, at in ipairs({ math.floor(count * 0.2), math.floor(count * 0.55), math.floor(count * 0.85) }) do
-		local spark = strip:CreateTexture(nil, "OVERLAY")
-		spark:SetTexture(UI.WHITE)
-		spark:SetSize(2, 2)
-		spark:SetBlendMode("ADD")
-		spark:SetPoint("CENTER", strip, "LEFT", positions[at] + SIZE / 2 + (n - 2), SIZE / 2)
-		spark:SetAlpha(0)
-		strip.waves[#strip.waves + 1] = Wave(spark, 1, at * WAVE, (count - at) * WAVE + PAUSE, 9)
-		strip.sparks[n] = spark
 	end
 
 	strip:SetScript("OnShow", Start)
@@ -213,6 +227,7 @@ local function Build(window)
 			for n, glow in ipairs(self.glows) do glow:SetAlpha(1) self.halos[n]:SetAlpha(0.8) end
 			Tooltip(self)
 		else
+			if not self.hovers[1] then self.AnimateHover() end
 			PlayAll(self.hovers, true)
 			-- La traduction apparaît une fois la vague passée
 			C_Timer.After(SPREAD + 0.15, function()
@@ -243,7 +258,18 @@ end
 -- ici, pour construire l'inscription rallumée après avoir été coupée à la première ouverture)
 function Z:RefreshRunes(window)
 	window = window or Z.OptionsWindow and Z:OptionsWindow()
-	if window and Z.db.showRunes and not strip then Build(window) end
+	if window and Z.db.showRunes and not strip and not building then
+		-- à l'image suivante : la première ouverture de la fenêtre crée déjà beaucoup d'éléments
+		building = true
+		C_Timer.After(0, function()
+			building = nil
+			if strip or not Z.db.showRunes then return end
+			Z:Try("inscription runique", Build, window)
+			if not strip then return end
+			Z:RefreshRunes(window)
+			if strip:IsVisible() then Start(strip) end
+		end)
+	end
 	-- Logo de l'en-tête et inscription suivent « Animations réduites » sans attendre la prochaine ouverture.
 	-- Fenêtre fermée : rien à faire, son ouverture relance tout (OnShow) et sa fermeture a tout arrêté.
 	local options = window
