@@ -482,11 +482,13 @@ function UI.Style(widget, kind)
 end
 
 -- Police des titres de rubrique. Seul un refus explicite (false) ramène la police par défaut.
-local function HeadFont(fs)
+-- size : une autre taille que celle du thème (la lettre de l'auteur, page des amis)
+local function HeadFont(fs, size)
 	local skin = UI.skin
 	local file = (skin.headFont == "STANDARD" or UI.Kit() == "FLAT") and STANDARD_TEXT_FONT or skin.headFont
-	if fs:SetFont(file, skin.headSize, "") == false then fs:SetFont(STANDARD_TEXT_FONT, 13, "") end
+	if fs:SetFont(file, size or skin.headSize, "") == false then fs:SetFont(STANDARD_TEXT_FONT, size or 13, "") end
 end
+UI.HeadFont = HeadFont
 
 function UI.styles.heading(fs)
 	HeadFont(fs)

@@ -10923,7 +10923,7 @@ step("1.44.1 : C15, buffs manquants en champ de bataille (lecture refusee, nom s
 end)
 
 step("1.45.0 : Les amis de Lyorune (chiffres, carnet, mot de l'auteur, mur de remerciements)", function()
-  local old = { helpful = C_Spell.IsSpellHelpful, class = Z.class, notebook = Z.db.notebook, about = Z.about }
+  local old = { helpful = C_Spell.IsSpellHelpful, class = Z.class, notebook = Z.db.notebook, about = Z.about, exit = Z.db.tallyExit }
   local ok, err = pcall(function()
     Z.class = "PRIEST" Z:BuildData()
     Z.db.notebook = true Z:RefreshAlerts()
@@ -10947,45 +10947,62 @@ step("1.45.0 : Les amis de Lyorune (chiffres, carnet, mot de l'auteur, mur de re
     SlashCmdList.LYORUNE("")
     local w = Z:OptionsWindow()
     local page = w.Select("Les amis de Lyorune")
-    local numbers, notebook, wall = OptionPart("updates"), OptionPart("tallyRows"), OptionPart("thanks")
-    assert(numbers and notebook and wall, "page des amis incomplete")
+    local numbers, notebook, wall, letter = OptionPart("link"), OptionPart("tally"), OptionPart("wall"), OptionPart("paragraphs")
+    assert(numbers and notebook and wall and letter, "page des amis incomplete")
     numbers:Update()
-    assert(numbers.updates.value:GetText() == tostring(#Z.changes), "mises a jour : " .. numbers.updates.value:GetText())
-    assert(numbers.downloads.value:GetText() == "1 545" and numbers.discord.value:GetText() == "40", "chiffres : " .. numbers.downloads.value:GetText())
-    assert(numbers.when:GetText():find("23/11/2026", 1, true), "date des chiffres")
+    -- (10l) les chiffres sur une ligne sobre, chacun a l'accent ; la date en jour et mois
+    local line = numbers.line:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+    assert(line == ("%s mises à jour  ·  1 545 téléchargements  ·  40 sur le Discord"):format(Z.Grouped(#Z.changes)), "chiffres : " .. line)
+    assert(numbers.when:GetText():find("23 novembre", 1, true), "date des chiffres : " .. numbers.when:GetText())
     assert(numbers.link:GetText() == "discord.gg/uRaEPTGePu", "lien du Discord")
     numbers.link:SetText("efface") numbers.link:Run("OnTextChanged")
     assert(numbers.link:GetText() == "discord.gg/uRaEPTGePu", "lien du Discord modifiable")
-    w.Reveal(notebook) -- onglet « Votre carnet »
+    w.Reveal(notebook) -- onglet « Carnet et merci »
     notebook:Update()
-    assert(notebook.tallyRows.heals:GetText() == "3" and notebook.tallyRows.buffs:GetText() == "2", "carnet affiche")
+    -- (10l) le carnet dessine : le tableau, puis la ligne du bilan
+    local tally = notebook.figs[1].arts.carnet
+    assert(tally.tallyRows.heals:GetText() == "3" and tally.tallyRows.buffs:GetText() == "2", "carnet affiche")
+    assert(notebook.figs[1].said:find("pour ce personnage", 1, true), "depuis quand")
     FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast-live", 2061)
-    assert(notebook.tallyRows.heals:GetText() == "4", "carnet ouvert : le chiffre ne suit pas")
-    notebook.reset:Run("OnClick", "LeftButton")
+    assert(tally.tallyRows.heals:GetText() == "4", "carnet ouvert : le chiffre ne suit pas")
+    local reset = OptionPart("reset").reset
+    reset:Run("OnClick", "LeftButton")
     assert(Z.Tally().heals == 4, "carnet efface au premier clic")
-    notebook.reset.armed = true notebook.reset:Run("OnClick", "LeftButton")
-    assert(Z.Tally().heals == 0 and notebook.tallyRows.heals:GetText() == "0", "carnet remis a zero")
+    reset.armed = true reset:Run("OnClick", "LeftButton")
+    assert(Z.Tally().heals == 0 and tally.tallyRows.heals:GetText() == "0", "carnet remis a zero")
     wall:Update()
-    assert(wall.thanks:GetText() == "Votre nom ici ?", "mur vide")
+    local art = wall.figs[1].arts.mur
+    assert(art.you.name:GetText() == "Votre nom ici ?" and art.you.about:GetText() == "Discord ou GitHub" and art.you:IsShown(), "mur vide")
+    assert(#art.you.dashes > 8, "invitation en pointilles")
     Z.about.names = { "Joueur 1", { name = "Joueur 2", class = "DRUID", mode = "Soins, JcJ" } } -- (noms factices du test)
     wall:Update()
-    local text = wall.thanks:GetText()
-    assert(text:find("Joueur 1", 1, true) and text:find("Joueur 2", 1, true), "mur des noms")
-    assert(text:find("|cff%x%x%x%x%x%xJoueur 2|r") and text:find("Druide, Soins, JcJ", 1, true), "classe et mode : " .. text)
-    -- interrupteur du carnet : la page ouverte le dit aussitot
-    Z.db.notebook = false Z:RefreshAlerts()
-    assert(notebook.since:GetText():find("Carnet éteint", 1, true), "carnet eteint : page pas a jour")
-    Z.db.notebook = true Z:RefreshAlerts()
-    assert(notebook.since:GetText():find("En tout depuis le", 1, true), "carnet rallume : page pas a jour")
+    assert(art.plaques[1].name:GetText() == "Joueur 1" and art.plaques[2].name:GetText() == "Joueur 2", "mur des noms")
+    local r, g, b = Z.ClassColor("DRUID")
+    local color = art.plaques[2].name._color
+    assert(color[1] == r and color[2] == g and color[3] == b, "nom a la couleur de sa classe")
+    assert(art.plaques[2].about:GetText() == "Druide, Soins, JcJ", "classe et mode : " .. art.plaques[2].about:GetText())
+    -- (10l) un mot : trois paragraphes entiers, chacun traduit
+    assert(#letter.paragraphs == 3, "trois paragraphes")
+    -- interrupteur du carnet : la page ouverte le dit aussitot ; la ligne du bilan suit sa case
+    Z.db.tallyExit = true
+    Z.SetOptions({ notebook = false })
+    local said = notebook.figs[2].arts.bilan.text
+    assert(said:GetText() == "Carnet fermé : rien n'est compté." and tally:GetAlpha() < 0.5, "carnet eteint : page pas a jour")
+    Z.SetOptions({ notebook = true })
+    assert(said:GetText():find("Gnomeregan (42 min) : 212 soins, 3 résurrections, 41 buffs. Bilan du jour : 380 soins", 1, true)
+      and tally:GetAlpha() == 1, "carnet rallume : " .. said:GetText())
     for _, key in ipairs({ "mises à jour", "téléchargements", "sur le Discord", "Soins lancés", "Buffs posés",
-      "Discord de Lyorune (Ctrl+C) :", "Chiffres du %s (GitHub et CurseForge), mis à jour à chaque version de Lyorune.",
-      "En tout depuis le %s, aujourd'hui depuis votre connexion, pour ce personnage. Tous vos sorts réussis comptent : cases, barres, macros et touches.",
-      "Carnet éteint : plus rien n'est compté, vos chiffres sont gardés.", "Votre nom ici ?" }) do
+      "Discord de Lyorune (Ctrl+C)", "Chiffres du %s, mis à jour à chaque version de Lyorune.", "%s novembre", "1er", "%s %s",
+      "Depuis le %s pour ce personnage ; aujourd'hui depuis votre connexion", "Carnet fermé : rien n'est compté.",
+      "En sortant d'un donjon : rien dans la discussion.", "Votre nom ici ?", "Discord ou GitHub", "[%d. %s] [%s] : %s",
+      "Soigner, c'est le plus beau rôle de Warcraft. C'est voir une barre de vie plonger et la relever d'un geste, tenir tout un raid debout quand le boss frappe fort, sentir le groupe avancer parce que vous êtes là.",
+      "J'aime ce jeu de tout mon cœur, et j'ai créé Lyorune pour que chaque soigneur vive ces instants pleinement, les yeux sur ses alliés et non sur ses cadres.",
+      "Merci à vous qui le faites vivre, qui proposez des idées et signalez les bugs : chaque version vous doit un peu. Bons soins, et que la Lumière, la nature ou les esprits guident vos mains !" }) do
       assert(Z.translations.enUS[key], "sans traduction anglaise : " .. key)
     end
     w:Hide()
   end)
-  C_Spell.IsSpellHelpful, Z.class, Z.db.notebook, Z.about = old.helpful, old.class, old.notebook, old.about
+  C_Spell.IsSpellHelpful, Z.class, Z.db.notebook, Z.about, Z.db.tallyExit = old.helpful, old.class, old.notebook, old.about, old.exit
   Z:BuildData() Z:RefreshAlerts()
   assert(ok, err)
 end)
@@ -11795,9 +11812,10 @@ step("1.47.0 : Me montrer, nouveautes pas encore vues, bilan du donjon et de la 
     INSTANCE, INSTANCE_TYPE = false, "none" FireEvent("PLAYER_ENTERING_WORLD", false, false)
     assert(#PRINTED == n + 1, "bilan donne a tort")
     -- la page des amis : colonne Aujourd'hui
-    local notebook = OptionPart("tonightRows")
+    local notebook = OptionPart("tally")
     notebook:Update()
-    assert(notebook.tonightRows.heals:GetText() == "3" and notebook.tonightRows.res:GetText() == "1", "colonne Aujourd'hui")
+    local rows = notebook.figs[1].arts.carnet.tonightRows
+    assert(rows.heals:GetText() == "3" and rows.res:GetText() == "1", "colonne Aujourd'hui")
     -- nouveautes pas encore vues : une rune d'or sur les versions sorties depuis la derniere lecture
     Z.db.newsSeen = "1.46.4"
     text = Z:NewsText()
@@ -12263,15 +12281,18 @@ step("1.50.0 : canal des soigneurs (eteint au depart, rejoint, nom de secours, q
   SlashCmdList.LYORUNE("")
   local w = Z:OptionsWindow()
   w.Select("Les amis de Lyorune")
-  local box = OptionPart("rules")
-  assert(box and box.where, "partie du canal absente")
+  local box = OptionPart("channels")
+  assert(box and OptionPart("rules"), "partie du canal absente")
   box:Update()
-  local text = box.where:GetText()
-  assert(text:find("/4 LyoruneFR", 1, true) and text:find("LyoruneEN2", 1, true), "page : " .. text)
+  -- (10l) la discussion de chaque canal rejoint, a son vrai numero et son vrai nom
+  local said = box.figs[1].arts.canal.text
+  local text = said:GetText()
+  assert(text:find("[4. LyoruneFR] [Elwen]", 1, true) and text:find("LyoruneEN2] [Holyfox]", 1, true), "page : " .. text)
+  assert(box.figs[1].said:find("/4 Bonjour", 1, true), "ecrire avec son numero")
   -- un autre addon renumerote les canaux : la page ouverte suit
   CHANNELS.lyorunefr = 12
   FireEvent("CHANNEL_UI_UPDATE")
-  assert(box.where:GetText():find("/12 LyoruneFR", 1, true), "renumerotation : " .. box.where:GetText())
+  assert(said:GetText():find("[12. LyoruneFR]", 1, true), "renumerotation : " .. said:GetText())
   CHANNELS.lyorunefr = 4
   -- case decochee : Lyorune quitte le sien, jamais un canal rejoint a la main
   db.channelEN = false Z:RefreshAlerts()
@@ -12304,7 +12325,7 @@ step("1.50.0 : canal des soigneurs (eteint au depart, rejoint, nom de secours, q
   assert(char.channels.EN == "LyoruneEN2", "nouvel essai apres dix canaux")
   db.channelEN = false Z:RefreshAlerts()
   box:Update()
-  assert(box.where:GetText() == "Aucun canal rejoint pour l'instant.", "page : " .. box.where:GetText())
+  assert(said:GetText() == "Aucun canal rejoint pour l'instant." and box.figs[1].said:find("comme /join", 1, true), "page : " .. said:GetText())
   -- trois noms verrouilles : un message, aucun essai de plus
   for _, name in ipairs({ "LyoruneFR", "LyoruneFR2", "LyoruneFR3" }) do LOCKED_CHANNELS[name] = true end
   db.channelFR = true Z:RefreshAlerts()
@@ -12319,7 +12340,7 @@ step("1.50.0 : canal des soigneurs (eteint au depart, rejoint, nom de secours, q
   Z:RefreshAlerts()
   assert(char.channels.FR == "LyoruneFR", "pas de nouvel essai apres un jour")
   for _, key in ipairs({ "Ouverts à tous, quelle que soit la langue de votre jeu : le français, l'anglais ou les deux, à votre choix. Le jeu sépare l'Alliance et la Horde : chaque faction a son canal.",
-    "Pour y écrire : %s.", "Aucun canal rejoint pour l'instant.", "%s rejoint : écrivez /%d suivi de votre message.",
+    "Vous y écrivez avec son numéro : /%d %s", "Règles du canal", "Aucun canal rejoint pour l'instant.", "%s rejoint : écrivez /%d suivi de votre message.",
     "%s est verrouillé par un autre joueur : Lyorune passe à %s.",
     "%s : le jeu n'a pas ouvert le canal. Vous avez peut-être déjà dix canaux : quittez-en un, puis recochez la case.", "Vous avez quitté %s : la case « %s » est décochée.",
     "%s : les trois noms du canal sont verrouillés par d'autres joueurs. Lyorune réessaiera demain." }) do
@@ -19215,6 +19236,65 @@ step("refonte des options, sous-lot 10k2b : General et aide, onglet Aide : nouve
   local back = {}
   for _, k in ipairs(keys) do back[k] = saved[k] end
   Z.SetOptions(back)
+  assert(ok, err)
+end)
+
+step("refonte des options, sous-lot 10l : Les amis de Lyorune, chiffres sur une ligne, canal dessine comme la discussion, carnet et bilan dessines, lettre en trois paragraphes, mur en plaques", function()
+  local L = Z.L
+  local saved = { notebook = Z.db.notebook, tallyExit = Z.db.tallyExit, about = Z.about }
+  local ok, err = pcall(function()
+    Z.about = { date = "2025-03-02", github = 1, curseforge = 2, discord = 3, names = {} }
+    Z.SetOptions({ notebook = true, tallyExit = false })
+    Z:ToggleOptions("Les amis de Lyorune")
+    local w = Z:OptionsWindow()
+    w.Select("Les amis de Lyorune")
+    -- chiffres : une autre annee se dit
+    local numbers = OptionPart("link")
+    numbers:Update()
+    assert(numbers.when:GetText():find("2 mars 2025", 1, true), "date d'une autre annee : " .. numbers.when:GetText())
+    Z.about.date = "2025-03-01" numbers:Update()
+    assert(numbers.when:GetText():find("1er mars 2025", 1, true), "premier du mois : " .. numbers.when:GetText())
+    -- canal : rien de rejoint, la ligne grise et ce que fait une case
+    local channel = OptionPart("channels")
+    assert(channel.figs[1].go == "channelFR", "le dessin du canal mene a sa case")
+    -- (relecture) seul le canal anglais rejoint : ses lignes, « Hello », et le clic mene a sa case
+    local numbersOf = Z.ChannelNumbers
+    Z.ChannelNumbers = function() return { EN = { name = "LyoruneEN", number = 6 } } end
+    channel:Update()
+    Z.ChannelNumbers = numbersOf
+    assert(channel.figs[1].go == "channelEN" and channel.figs[1].said:find("/6 Hello", 1, true), "seul canal anglais")
+    channel:Update()
+    -- carnet : bilan coupe, la ligne le dit ; les deux dessins menent a leur reglage
+    local tally = OptionPart("tally")
+    tally:Update()
+    assert(tally.figs[1].go == "notebook" and tally.figs[2].go == "tallyExit", "dessins du carnet")
+    assert(tally.figs[2].arts.bilan.text:GetText() == L["En sortant d'un donjon : rien dans la discussion."], "bilan coupe")
+    Z.SetOptions({ tallyExit = true })
+    assert(tally.figs[2].arts.bilan.text:GetText():find("Gnomeregan", 1, true), "bilan allume : la page ne suit pas")
+    -- lettre : trois paragraphes entiers, traduits, la signature et son sceau
+    local letter = OptionPart("paragraphs")
+    for i, p in ipairs(letter.paragraphs) do
+      assert(Z.translations.enUS[p:GetText()], "paragraphe " .. i .. " sans traduction")
+      assert(not p:GetText():find("...", 1, true), "paragraphe coupe")
+    end
+    assert(letter.sign:GetText() == "BellaDroode" and letter.seal.rune and letter.quote:GetText() == "«", "signature et guillemet")
+    -- mur : l'invitation seule en pointilles, puis une plaque par nom
+    local wall = OptionPart("wall")
+    wall:Update()
+    local art = wall.figs[1].arts.mur
+    assert(art.you:IsShown() and not (art.plaques[1] and art.plaques[1]:IsShown()), "mur sans nom")
+    Z.about.names = { { name = "Ami", class = "PRIEST", mode = "Soins" } } -- (nom factice du test)
+    wall:Update()
+    assert(art.plaques[1]:IsShown() and art.plaques[1].about:GetText() == "Prêtre, Soins", "plaque d'un ami : " .. art.plaques[1].about:GetText())
+    for _, key in ipairs({ "%s mars", "Discord de Lyorune", "Règles du canal", "Les règles du canal des soigneurs.",
+      "Cochez une langue : Lyorune rejoint le canal du jeu, comme /join", "En sortant d'un donjon ou d'un raid, vivant",
+      "Le mot de BellaDroode, qui a créé Lyorune." }) do
+      assert(Z.translations.enUS[key], "sans traduction anglaise : " .. key)
+    end
+    w:Hide()
+  end)
+  Z.about = saved.about
+  Z.SetOptions({ notebook = saved.notebook, tallyExit = saved.tallyExit })
   assert(ok, err)
 end)
 
