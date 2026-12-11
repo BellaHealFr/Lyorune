@@ -6,6 +6,27 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.66.0] - 2026-12-12
+
+### Ajouté
+
+- Fenêtre d'options redessinée : chaque chapitre tient sur une page, une ligne par réglage, et des onglets qui suivent votre lecture.
+- Options : la plupart des parties s'ouvrent sur une image qui suit vos réglages (vos vrais soins, soins en route, portée, recharges, alertes) ; un clic sur un dessin mène à son réglage.
+- Accueil : votre cadre de raid en miniature et vos raccourcis dessinés sur une souris et un clavier, avec l'icône de chaque sort. (Options › Accueil)
+- Apparence : formes, thèmes, couleurs et textes se choisissent sur des vignettes de vraies cases. (Options › Apparence)
+
+### Amélioré
+
+- Barre d'incantation : juste sous votre case, au lieu du bas du groupe. (Options › Mes soins)
+- Vie basse : la vie restante passe au rouge, au lieu d'un liseré qu'on confondait avec la menace. (Options › Vie et portée)
+- Secondes sur vos soins, règle des 5 secondes et « Mes recharges » : allumées au départ pour les nouveaux joueurs et les nouveaux profils.
+- Thèmes des fenêtres en petits boutons, en-têtes animés en MMORPG, Noël et thèmes de classe. (Options › Général et aide)
+
+### Corrigé
+
+- Mode test : chaque soin sur la durée n'est montré qu'une fois, et l'enchantement d'arme manquant du chaman apparaît.
+- Bouton de la mini-carte : il suit le bord d'une mini-carte carrée (ElvUI). (Options › Général et aide)
+
 ## [1.65.4] - 2026-12-06
 
 ### Corrigé
@@ -1276,6 +1297,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.66.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.4...v1.66.0
 [1.65.4]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.3...v1.65.4
 [1.65.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.2...v1.65.3
 [1.65.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.1...v1.65.2
