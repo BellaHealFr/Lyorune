@@ -16100,7 +16100,7 @@ step("etape 48, lot C3b : themes du druide et du chaman, images, polices, degrad
       local headFile = (skin.headFont == "STANDARD" or flat) and STANDARD_TEXT_FONT or skin.headFont
       assert(heading._font == headFile and heading._size == skin.headSize, theme .. " : police des titres")
       local mmo = not flat and skin.kit == "MMO" and skin.sideFont ~= "STANDARD"
-      assert(chapter.label._font == (mmo and skin.headFont or STANDARD_TEXT_FONT) and chapter.label._size == (mmo and 14 or 13), theme .. " : police des chapitres")
+      assert(chapter.label._font == (mmo and skin.headFont or STANDARD_TEXT_FONT) and chapter.label._size == 13, theme .. " : police des chapitres (meme taille partout)")
       -- Dégradé de la barre latérale : par-dessus son fond, la couleur en bas, transparent en haut ; créé une fois
       local f = not flat and skin.sideFade
       layer = layer or side.fade
