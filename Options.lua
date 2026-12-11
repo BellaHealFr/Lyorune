@@ -2772,70 +2772,6 @@ local function ResetBox(page, width)
 end
 
 ----------------------------------------------------------------------------------------------------
--- Lire une case et commandes (chapitre Général et aide)
-----------------------------------------------------------------------------------------------------
-local LEGEND = {
-	{ { 0.45, 1.00, 0.60 }, "Vert clair au bout de la barre : soins en route" },
-	{ { 0.55, 0.85, 1.00 }, "Bande claire en bas : bouclier d'absorption" },
-	{ { 0.25, 0.50, 1.00 }, "Barre bleue sous la vie : mana" },
-	{ { 1.00, 0.15, 0.15 }, "Bordure rouge : le joueur est attaqué" },
-	{ { 1.00, 1.00, 1.00 }, "Bordure blanche : votre cible" },
-	{ { 0.20, 0.60, 1.00 }, "Cadre bleu : magie que vous pouvez dissiper" },
-	{ { 0.65, 0.20, 1.00 }, "Cadre violet : malédiction" },
-	{ { 0.75, 0.50, 0.10 }, "Cadre brun : maladie" },
-	{ { 0.10, 0.85, 0.20 }, "Cadre vert : poison" },
-	{ { 0.35, 0.35, 0.38 }, "Case estompée : joueur hors de portée" },
-}
-
-local function Legend(page, width)
-	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, #LEGEND * 21)
-	for i, entry in ipairs(LEGEND) do
-		local square = UI.Tex(box, "ARTWORK", entry[1][1], entry[1][2], entry[1][3])
-		square:SetSize(12, 12)
-		square:SetPoint("TOPLEFT", 2, -4 - (i - 1) * 21)
-		local text = UI.Text(box, 12)
-		text:SetPoint("LEFT", square, "RIGHT", 10, 0)
-		text:SetText(L[entry[2]])
-	end
-	Register(page, L["Lire une case"], box)
-	return box
-end
-
--- Les commandes prennent la couleur d'accent du thème de fenêtre
-local COMMANDS = {
-	{ "", "ouvrir cette fenêtre" }, { " test", "mode test (faux groupe)" }, { " tuto", "relancer le tutoriel" },
-	{ " assistant", "assistant de départ" }, { " verrou", "verrouiller ou libérer la position" },
-	{ " epingler", "épingler ou retirer le joueur survolé" }, { " porteur", "le joueur survolé reçoit mes buffs uniques" },
-	{ " pourmoi", "ajouter ou retirer le joueur survolé de mes joueurs" }, { " repartir", "répartir les soigneurs (chef ou assistant)" },
-	{ " cadres", "afficher ou masquer les cadres" }, { " sorts", "quels sorts Lyorune propose, et pourquoi un sort manque" }, { " buffs", "buffs lisibles ici, ou cachés par le jeu" }, { " groupe", "qui a Lyorune dans le groupe" }, { " annuler", "annuler le dernier import" },
-	{ " mesure", "mesurer les performances" }, { " bug", "signaler un bug" }, { " diag", "compatibilité avec le jeu" },
-}
-
-local function CommandList(page, width)
-	local box = CreateFrame("Frame", nil, page)
-	box:SetSize(width, 20)
-	local list = UI.Label(box, 12)
-	list:SetPoint("TOPLEFT")
-	list:SetWidth(width)
-	list:SetJustifyH("LEFT")
-	list:SetSpacing(4)
-	box.list = list
-	box.Update = function()
-		local c, lines = "|cff" .. UI.Hex("accent", list), {}
-		for i, command in ipairs(COMMANDS) do lines[i] = c .. "/lyorune" .. command[1] .. "|r  " .. L[command[2]] end
-		-- les raccourcis du jeu (Bindings.xml) : où les trouver, aucune touche n'étant posée au départ
-		lines[#lines + 1] = "\n" .. L["Touches au choix dans les raccourcis du jeu (Échap, Options, Raccourcis, AddOns, Lyorune) : ouvrir les options, afficher ou masquer les cadres, poser le prochain buff manquant, mode test. Aucune touche au départ."]
-		list:SetText(table.concat(lines, "\n"))
-		Fit(box, math.ceil(list:GetStringHeight()) + 2)
-	end
-	UI.OnSkin(box.Update)
-	box:Update()
-	Register(page, L["Commandes"], box)
-	return box
-end
-
-----------------------------------------------------------------------------------------------------
 -- Accueil : le profil en cours, les réglages changés, de quoi bien commencer
 ----------------------------------------------------------------------------------------------------
 -- Chaque réglage décrit dans les chapitres : fonction(ligne, numéro du chapitre, chapitre)
@@ -7144,12 +7080,15 @@ function ILL.BuildSay(f)
 	c.text:SetWidth(ILL.SAY.W - 16)
 	return c
 end
-function ILL.SayFig(kind, go, text, muted)
-	return { kind = kind, go = go, br = true, build = ILL.BuildSay, captionW = ILL.SAY.W, paint = function(c)
+-- (width : une ligne plus étroite, à côté d'un autre dessin, sans passer à la ligne de la bande)
+function ILL.SayFig(kind, go, text, muted, width)
+	local w = width or ILL.SAY.W
+	return { kind = kind, go = go, br = not width, build = ILL.BuildSay, captionW = w, paint = function(c)
+		c.text:SetWidth(w - 16)
 		c.text:SetText(text)
 		if muted then c.text:SetTextColor(ILL.SAY.NONE[1], ILL.SAY.NONE[2], ILL.SAY.NONE[3])
 		else c.text:SetTextColor(1, 1, 1) end
-		c:SetSize(ILL.SAY.W, math.ceil(c.text:GetStringHeight()) + 12)
+		c:SetSize(w, math.ceil(c.text:GetStringHeight()) + 12)
 	end }
 end
 ILL.LYO = "|cff33dd88Lyorune|r : " -- (comme Z:Print)
@@ -7908,6 +7847,172 @@ local function PerfMeasure(page, width)
 	return box
 end
 
+-- Aide (maquette illHelp) : ce qui arrive après une mise à jour (la fenêtre des nouveautés, ou le compteur d'or de
+-- l'en-tête, Z:NewsUnread) et quand Lyorune rencontre une erreur (le vrai message de Log.lua, ou rien)
+ILL.HELP = { NEWS_W = 190, SAY_W = 290, TITLE = { 0.902, 0.753, 0.416 }, DIM = { 0.702, 0.702, 0.702 } }
+function ILL.BuildNews(f)
+	local H = ILL.HELP
+	local c = CreateFrame("Frame", nil, f)
+	c.bg = UI.Tex(c, "BACKGROUND", 0, 0, 0, 0.5)
+	c.bg:SetAllPoints()
+	c.edge = UI.Border(c, 1)
+	c.edge:SetColor(UI.BAND.LINE[1], UI.BAND.LINE[2], UI.BAND.LINE[3], 1)
+	c.title = UI.Text(c, 10.5) -- la fenêtre qui s'ouvre : son titre en or, ce qu'elle fait en gris
+	c.title:SetPoint("TOPLEFT", 8, -7)
+	c.title:SetWidth(H.NEWS_W - 16)
+	c.title:SetJustifyH("LEFT")
+	c.title:SetTextColor(H.TITLE[1], H.TITLE[2], H.TITLE[3])
+	c.sub = UI.Text(c, 10.5)
+	c.sub:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -3)
+	c.sub:SetWidth(H.NEWS_W - 16)
+	c.sub:SetJustifyH("LEFT")
+	c.sub:SetTextColor(H.DIM[1], H.DIM[2], H.DIM[3])
+	c.button = UI.Text(c, 10.5) -- le bouton de l'en-tête : son nom, et le chiffre sur une pastille d'or
+	c.button:SetPoint("LEFT", 8, 0)
+	c.button:SetText(L["Nouveautés"])
+	c.pill = UI.RoundTex(c, "ARTWORK")
+	c.pill:SetVertexColor(H.TITLE[1], H.TITLE[2], H.TITLE[3], 1)
+	c.pill:SetPoint("RIGHT", -8, 0)
+	c.count = UI.Text(c, 10)
+	c.count:SetTextColor(0, 0, 0)
+	c.count:SetPoint("CENTER", c.pill)
+	return c
+end
+function ILL.PaintNews(c)
+	local open = Z.db.showNews and true or false
+	c.title:SetShown(open)
+	c.sub:SetShown(open)
+	c.button:SetShown(not open)
+	c.pill:SetShown(not open)
+	c.count:SetShown(not open)
+	if open then
+		c.title:SetText(L["Nouveautés de Lyorune %s"]:format(Z.version))
+		c.sub:SetText(L["s'ouvre une fois après la mise à jour"])
+		c:SetSize(ILL.HELP.NEWS_W, math.ceil(c.title:GetStringHeight() + c.sub:GetStringHeight()) + 17)
+	else
+		-- (après une mise à jour, une version au moins attend : le chiffre d'or n'est jamais 0 sur ce dessin)
+		local unread = math.max(1, Z:NewsUnread())
+		c.count:SetText(unread > 99 and "99+" or tostring(unread))
+		c.pill:SetSize(math.max(16, math.ceil(c.count:GetStringWidth()) + 10), 13)
+		c:SetSize(ILL.HELP.NEWS_W, 26)
+	end
+end
+ILL.Help = ILL.Make(function()
+	local db = Z.db
+	local figs = {
+		{ kind = "nouveautes", go = "showNews", build = ILL.BuildNews, paint = ILL.PaintNews, captionW = ILL.HELP.NEWS_W,
+			caption = L[db.showNews and "Après une mise à jour, la fenêtre des nouveautés s'ouvre une fois"
+				or "Rien ne s'ouvre : le compteur d'or attend dans l'en-tête"] },
+	}
+	local say = ILL.SayFig("erreur", "errorNotice", db.errorNotice and ILL.LYO .. L["Lyorune a rencontré un problème. Tapez |cff33dd88/lyorune bug|r pour le signaler."]
+		or L["Aucun message : l'erreur reste dans le journal d'erreurs."], not db.errorNotice, ILL.HELP.SAY_W)
+	say.caption = L[db.errorNotice and "Une seule fois par session, jamais de fenêtre" or "Prévenir d'une erreur : coupé"]
+	figs[2] = say
+	return figs
+end, { "showNews", "errorNotice", function() return Z:NewsUnread() end })
+-- (nouveautés lues, page ouverte : le chiffre d'or suit celui de l'en-tête ; window.UpdateNews, Z.RefreshHelpNews)
+function ILL.HelpBand(page, width)
+	local band = ILL.Help(page, width)
+	Z.RefreshHelpNews = function() if band:IsVisible() then band.Changed() end end
+	return band
+end
+
+-- Lire une case (maquette illRead) : chaque couleur sur une vraie case, telle que vos réglages la dessinent (ce que
+-- le réglage cache le dit) ; un clic mène au réglage. Noms de la maquette, cinq par rangée.
+ILL.READ = { W = 86, H = 32, CLASSES = { "WARRIOR", "MAGE", "PRIEST", "ROGUE", "HUNTER" } }
+ILL.READ_THREAT = { BAR = "barre rouge en haut", BORDER = "bordure rouge", BOTH = "barre et bordure rouges", OFF = "menace cachée" }
+ILL.READ_DISPEL = { { "Magic", "Magie", "cadre bleu, à dissiper" }, { "Curse", "Malédiction", "cadre violet" },
+	{ "Disease", "Maladie", "cadre brun" }, { "Poison", "Poison", "cadre vert" } }
+ILL.Read = ILL.Make(function()
+	local db, R = Z.db, ILL.READ
+	-- (vie des cases : ni rouge de vie basse ni estompée par la bonne santé, quels que soient ces seuils)
+	local hp = 70
+	if db.lowHealth then hp = math.max(hp, db.lowHealthAt + 12) end
+	if db.healthyFade then hp = math.min(hp, db.healthyFadeAt - 1) end
+	local list = {
+		{ "Soins en route", { mine = 16 }, "showIncoming", db.showIncoming and "vert clair au bout de la barre" or "soins en route cachés" },
+		{ "Bouclier", { shield = 18 }, db.showAbsorb and "absorbStyle" or "showAbsorb",
+			not db.showAbsorb and "bouclier caché" or db.absorbStyle == "FOLLOW" and "bouclier à la suite de la vie" or "bande claire en bas" },
+		-- (un soigneur qui a de la mana : sa barre se montre aussi avec « Soigneurs », Preview.lua)
+		{ "Mana", { mana = 62, role = "HEALER" }, "manaBars", db.manaBars == "OFF" and "barre de mana cachée" or "barre bleue sous la vie" },
+		{ "Attaqué", { threat = 3 }, "threatShow", ILL.READ_THREAT[db.threatShow] or ILL.READ_THREAT.BAR },
+		{ "Votre cible", { target = true }, nil, "bordure blanche" },
+	}
+	for _, kind in ipairs(ILL.READ_DISPEL) do
+		list[#list + 1] = { kind[2], { dispelKind = kind[1] }, "showDispel", db.showDispel and kind[3] or "cadre de dissipation coupé" }
+	end
+	list[#list + 1] = { "Hors de portée", { range = 1 }, "rangeAlpha", "case estompée" }
+	local figs = {}
+	for i, entry in ipairs(list) do
+		local pose = entry[2]
+		pose.class, pose.name = R.CLASSES[(i - 1) % #R.CLASSES + 1], L[entry[1]]
+		pose.health = hp
+		figs[i] = { index = 3, w = R.W, h = R.H, pose = Z.FakePose(pose), go = entry[3], caption = L[entry[4]], captionW = R.W,
+			br = i == 6 }
+	end
+	return figs
+end, { "showIncoming", "incomingSplit", "showAbsorb", "absorbStyle", "manaBars", "threatShow", "threatGlow", "showDispel", "dispelIcon" })
+-- (la recherche trouve la partie et ses couleurs, comme l'ancienne légende)
+ILL.READ_HELP = "Chaque couleur d'une case sur une vraie case : soins en route, bouclier, mana, menace, votre cible, magie, malédiction, maladie, poison, hors de portée. Un clic mène au réglage."
+function ILL.ReadBand(page, width)
+	local band = ILL.Read(page, width)
+	Register(page, L["Lire une case"], band, L[ILL.READ_HELP])
+	return band
+end
+
+-- Commandes (maquette .cm6) : sur deux colonnes, la commande à l'accent de la fenêtre ; dessous, où poser les touches
+local COMMANDS = {
+	{ "", "ouvrir cette fenêtre" }, { " test", "mode test (faux groupe)" }, { " tuto", "relancer le tutoriel" },
+	{ " assistant", "assistant de départ" }, { " verrou", "verrouiller ou libérer la position" },
+	{ " epingler", "épingler ou retirer le joueur survolé" }, { " porteur", "le joueur survolé reçoit mes buffs uniques" },
+	{ " pourmoi", "ajouter ou retirer le joueur survolé de mes joueurs" }, { " repartir", "répartir les soigneurs" },
+	{ " cadres", "afficher ou masquer les cadres" }, { " sorts", "quels sorts Lyorune propose" }, { " buffs", "buffs lisibles ici, ou cachés par le jeu" },
+	{ " groupe", "qui a Lyorune dans le groupe" }, { " annuler", "annuler le dernier import" },
+	{ " mesure", "mesurer les performances" }, { " bug", "signaler un bug" }, { " diag", "compatibilité avec le jeu" },
+}
+-- (ce que la liste courte de la maquette ne dit plus passe dans l'aide, rien ne se perd)
+local COMMANDS_HELP = "À taper dans la discussion. /lyorune repartir : chef ou assistant du groupe. /lyorune sorts dit aussi pourquoi un sort manque."
+local function CommandList(page, width)
+	local box = CreateFrame("Frame", nil, page)
+	box:SetSize(width, 20)
+	local half = math.floor((width - 18) / 2)
+	box.columns = {}
+	for i = 1, 2 do
+		local list = UI.Label(box, 12)
+		list:SetPoint("TOPLEFT", (i - 1) * (half + 18), 0)
+		list:SetWidth(half)
+		list:SetJustifyH("LEFT")
+		list:SetSpacing(4)
+		box.columns[i] = list
+	end
+	box.keys = UI.Label(box, 12)
+	box.keys:SetWidth(width)
+	box.keys:SetJustifyH("LEFT")
+	box.keys:SetSpacing(4)
+	-- les raccourcis du jeu (Bindings.xml) : où les trouver, aucune touche n'étant posée au départ
+	box.keys:SetText(L["Touches au choix dans les raccourcis du jeu (Échap, Options, Raccourcis, AddOns, Lyorune) : ouvrir les options, afficher ou masquer les cadres, poser le prochain buff manquant, mode test. Aucune touche au départ."])
+	box.Update = function()
+		local c, first = "|cff" .. UI.Hex("accent", box.columns[1]), math.floor(#COMMANDS / 2) -- (maquette : /lyorune repartir ouvre la 2e colonne)
+		local lines = { {}, {} }
+		for i, command in ipairs(COMMANDS) do
+			local col = lines[i <= first and 1 or 2]
+			col[#col + 1] = c .. "/lyorune" .. command[1] .. "|r " .. L[command[2]]
+		end
+		local tall = 0
+		for i, list in ipairs(box.columns) do
+			list:SetText(table.concat(lines[i], "\n"))
+			tall = math.max(tall, math.ceil(list:GetStringHeight()))
+		end
+		box.keys:SetPoint("TOPLEFT", 0, -(tall + 12)) -- (même ancre : le jeu la déplace)
+		Fit(box, tall + 12 + math.ceil(box.keys:GetStringHeight()) + 2)
+	end
+	UI.OnSkin(box.Update)
+	box:Update()
+	Explain(box, L["Commandes"], COMMANDS_HELP)
+	Register(page, L["Commandes"], box, L[COMMANDS_HELP])
+	return box
+end
+
 -- Petites barres des vignettes de choix (maquette : .pick .mb et MB) : fond sombre, trait noir, la vie à la couleur
 -- de sa classe puis les segments du choix, en part de la barre : { début, largeur, couleur, hauteur (bande) }.
 -- Couleurs de la maquette : mon soin, celui d'un autre soigneur (plus pâle), tous ensemble, bouclier.
@@ -8495,15 +8600,16 @@ local function Chapters()
 				{ "custom", PerfMeasure },
 			} },
 			{ "Aide", tab = "Aide", {
-				{ "check", "showNews", "Montrer les nouveautés après une mise à jour" },
+				{ "custom", ILL.HelpBand }, -- (maquette : la fenêtre des nouveautés et le message d'erreur, puis les deux cases et les boutons)
+				{ "check", "showNews", "Montrer les nouveautés après une mise à jour", short = "Nouveautés après une mise à jour", "Après une mise à jour de Lyorune, la fenêtre des nouveautés s'ouvre une fois, quelques secondes après votre arrivée en jeu. Décoché : rien ne s'ouvre ; le chiffre d'or du bouton Nouveautés, en haut de cette fenêtre, compte les versions à lire (aussi : Maj + clic sur le bouton de la mini-carte, /lyorune nouveautes).", desc = "La fenêtre des nouveautés s'ouvre une fois après une mise à jour." },
+				{ "check", "errorNotice", "Me prévenir quand Lyorune rencontre une erreur", short = "Prévenir d'une erreur", "Un seul message discret par session, jamais de fenêtre. Décoché : aucun message ; l'erreur reste dans le journal d'erreurs.", desc = "Un seul message discret par session, jamais de fenêtre." },
 				{ "buttons", {
-					{ "button", "Signaler un bug", function() Z:ShowBug() end, "Trois questions, et un rapport prêt à copier. Fonctionne aussi pour un défaut d'affichage." },
-					{ "button", "Journal d'erreurs", function() Z:ShowLog() end, "Le journal note chaque erreur avec son contexte. Copiez-le pour obtenir de l'aide." },
+					{ "button", "Signaler un bug", function() Z:ShowBug() end, "Trois questions, et un rapport prêt à copier, aussi pour un défaut d'affichage. Aussi : /lyorune bug." },
+					{ "button", "Journal d'erreurs", function() Z:ShowLog() end, "Chaque erreur avec son contexte, à copier pour obtenir de l'aide." },
 				} },
-				{ "check", "errorNotice", "Me prévenir quand Lyorune rencontre une erreur", desc = "Un seul message discret par session, jamais de fenêtre.", fine = true },
 			} },
 			{ "Lire une case", {
-				{ "custom", Legend },
+				{ "custom", ILL.ReadBand }, -- (maquette : chaque couleur sur une vraie case, cinq par rangée)
 			} },
 			{ "Commandes", {
 				{ "custom", CommandList },
@@ -9744,6 +9850,7 @@ local function Build()
 	window.UpdateNews = function()
 		local unread = Z:NewsUnread()
 		news.count:SetText(unread > 0 and tostring(unread) or "")
+		if Z.RefreshHelpNews then Z.RefreshHelpNews() end -- (le dessin de l'onglet Aide, page ouverte)
 		news.rune:SetShown(unread > 0)
 		local width = news.label:GetStringWidth() + (unread > 0 and news.gap + news.count:GetStringWidth() or 0)
 		news.label:SetPoint("LEFT", math.max(6, math.floor((news:GetWidth() - width) / 2)), 0)
