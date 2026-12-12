@@ -360,14 +360,6 @@ local function Open(button)
 	return button ~= nil and Call(button, "CanBeAccessedInContext") == true
 end
 
--- Mes buffs uniques à leur place quand la barre de mana paraît ou part : seulement ceux que le jeu laisse toucher
-function Z.PlaceUniques(b)
-	for key, button in pairs(b.slots) do
-		local index = key:match("^unique(%d+)$")
-		if index and Open(button) then PlaceUnique(b, button, tonumber(index)) end
-	end
-end
-
 local function Silent(button)
 	Call(button, "EnableMouse", false) -- les clics vont à la case (clic-soin), jamais aux icônes
 	Call(button, "SetMouseClickEnabled", false)
@@ -523,6 +515,24 @@ local function PlaceUnique(b, button, index)
 	Call(button, "SetPoint", "BOTTOMLEFT", b.over, "BOTTOMLEFT", inset + x + dir * (index - 1) * (size + 2),
 		inset + (b.powerShown and Z.PowerHeight() + 1 or 0) + y)
 end
+
+-- Mes buffs uniques à leur place quand la barre de mana paraît ou part. Ceux que le jeu ne laisse pas toucher (en
+-- combat) attendent sa fin.
+local late = {}
+function Z.PlaceUniques(b)
+	for index = 1, b.slots and #(Z.uniqueChecks or {}) or 0 do
+		local button = b.slots["unique" .. index]
+		if Open(button) then PlaceUnique(b, button, index)
+		elseif button then late[b] = true end
+	end
+end
+
+Z:On("PLAYER_REGEN_ENABLED", function()
+	if not next(late) then return end
+	local cells = late
+	late = {}
+	for b in pairs(cells) do Z:Try("buffs uniques", Z.PlaceUniques, b) end
+end)
 
 local function DressCorner(b, point)
 	return function(button)

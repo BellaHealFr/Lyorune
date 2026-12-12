@@ -9453,6 +9453,18 @@ step("33 ter (C33) : buff unique en temps reel sur son porteur (place du jeu ave
     assert(watched and not Z.HasUniquePlace(c, 1), "case sans place du jeu : buff unique ni suivi ni ecarte")
     c.slots.unique1 = place
     NOW = NOW + 1 Z.QueueAuras(c) RunUpdates()
+    -- la barre de mana parait ou part : le bouton du jeu suit son repere ; en combat, des la fin du combat
+    local real, points = place.SetPoint, {}
+    place.SetPoint = function(self, ...) points[#points + 1] = select(5, ...) return real(self, ...) end
+    local shown = c.powerShown
+    c.powerShown = false Z.PlaceUniques(c)
+    c.powerShown = true Z.PlaceUniques(c)
+    assert(#points == 2 and points[2] - points[1] == Z.PowerHeight() + 1, "buff unique : ne suit pas la barre de mana")
+    COMBAT = true c.powerShown = false Z.PlaceUniques(c)
+    assert(#points == 2, "buff unique touche en combat")
+    COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
+    assert(#points > 2 and points[#points] == (c.powerShown and points[2] or points[1]), "buff unique pas remis a la fin du combat")
+    c.powerShown, place.SetPoint = shown, nil
     -- un autre joueur que le porteur : aucun repere en premiere place
     local realBearer = Z.UniqueBearer
     Z.UniqueBearer = function() return "party4" end
@@ -17015,6 +17027,31 @@ step("icones a 16 pixels : taille de depart et grand raid, jamais sur la barre d
         end
       end
     end
+    -- tailles gardees d'une ancienne version : le nom lisible en Bandeau, deux affaiblissements et deux soins en Carre
+    for _, who in ipairs({ "PRIEST", "DRUID", "SHAMAN", "PALADIN" }) do
+      for _, old in ipairs({ { "BANNER", 130, 24 }, { "BANNER", 154, 24 }, { "BANNER", 170, 24 }, { "BANNER", 212, 30 },
+        { "SQUARE", 48, 48 }, { "SQUARE", 54, 54 }, { "SQUARE", 60, 60 }, { "SQUARE", 68, 68 }, { "SQUARE", 76, 76 }, { "TILE", 86, 42 }, { "BAR", 124, 30 } }) do
+        for _, count in ipairs({ 5, 25, 40 }) do
+          Z.class, MEMBERS = who, count
+          Z:BuildData() Z:ApplyShape(old[1]) db.width, db.height, db.autoShrink = old[2], old[3], true Z:Refresh()
+          local rows, where = Z.AuraRows(), table.concat({ who, old[1], old[2], count }, " ")
+          if old[1] == "BANNER" then assert(rows.homes.name.w >= 24, where .. " : nom de " .. rows.homes.name.w) end
+          if old[1] == "SQUARE" then
+            assert(Z.DebuffSlots(rows) >= 2, where .. " : un seul affaiblissement")
+            assert(old[2] < 54 or Z.HotCount(rows) >= math.min(2, Z.HotCount()), where .. " : un seul soin")
+          end
+          assert(rows.hots.size >= 9 and #Z.PlacementOverlaps() == 0, where .. " : icones de " .. rows.hots.size .. " ou recouvrement")
+        end
+      end
+    end
+    -- affaiblissements agrandis dans l'editeur : le nom n'est pas pousse sur la rangee d'en face ni sur le role
+    Z.class, MEMBERS = "PRIEST", 5
+    Z:BuildData() Z:ApplyShape("TILE") db.width, db.height = 86, 42
+    db.placement = { TILE = { debuffs = { 0, 0, 130 } } } Z:Refresh()
+    for _, pair in ipairs(Z.PlacementOverlaps()) do
+      assert(pair[1] == "debuffs" or pair[2] == "debuffs", "Tuile agrandie : " .. pair[1] .. " sur " .. pair[2])
+    end
+    db.placement = {}
     -- reglages courants : « Angles arrondis » en Bandeau, « Vie et total » en Tuile
     MEMBERS = 5 db.corners = "ROUND" Z:ApplyShape("BANNER")
     assert(Z.AuraRows().hots.size == 16, "Bandeau arrondi : " .. Z.AuraRows().hots.size)
@@ -20832,6 +20869,22 @@ _site = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_site)
 def _lua(v):
     return ('true' if v else 'false') if isinstance(v, bool) else (repr(v) if isinstance(v, (int, float)) else '"%s"' % v)
 _profils = json.loads(read(os.path.join(addon, 'site', 'src', 'profils.json')))['profils']
+# Les tailles écrites dans la galerie, en français et en anglais, sont celles du code de chaque profil.
+def _galeries(noeud):
+    if isinstance(noeud, dict):
+        if 'donjon' in noeud and 'reglages' in (noeud['donjon'] if isinstance(noeud['donjon'], dict) else {}):
+            yield noeud
+        for valeur in noeud.values():
+            yield from _galeries(valeur)
+for _langue, _case, _texte in (('fr', 'Tuile de {width} sur {height}', 'Texte de {fontSize}, espacement de {spacing}'),
+                               ('en', '{width} by {height} Tile frames', 'Text size {fontSize}, spacing {spacing}')):
+    _trouvees = list(_galeries(json.loads(read(os.path.join(addon, 'site', 'src', 'textes', _langue + '.json')))))
+    assert len(_trouvees) == 1, 'site : galerie de profils introuvable (' + _langue + ')'
+    for _p in _profils:
+        if 'width' in _p['reglages']:
+            for _modele in (_case, _texte):
+                _ligne = _modele.format(**_p['reglages'])
+                assert _ligne in _trouvees[0][_p['id']]['reglages'], 'site ' + _langue + ', ' + _p['id'] + ' : « ' + _ligne + ' » attendu'
 rt.execute('SITE_PROFILS = {' + ','.join(
     '{ id = "%s", code = "%s", attendu = { %s } }' % (p['id'], _site.code_partage(p['reglages']),
     ', '.join('%s = %s' % (k, _lua(v)) for k, v in p['reglages'].items())) for p in _profils) + '}')

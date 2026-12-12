@@ -262,17 +262,12 @@ function Z.HotSlots(rows)
 	return Z.HotCount(rows) + TailCount(rows)
 end
 
--- Une rangée de n icônes de taille « size », qui doit tenir dans « line » pixels de large : elle passe à la
--- ligne si elle peut (2 lignes au plus), sinon elle rapetisse. Rend la taille, les icônes par ligne, les lignes.
+-- Une rangée de n icônes de taille « size », qui doit tenir dans « line » pixels de large : trop longue, elle
+-- rapetisse. Rend la taille, les icônes par ligne, les lignes (une).
 -- (Barre, Bandeau ; Tuile et Carré ont leurs bandes : FitBand)
-local function Fit(n, size, line, maxH, canWrap)
-	size = math.max(MIN_ICON, math.min(size, maxH))
-	local perLine = math.floor((line + GAP) / (size + GAP)) -- (0 : même une seule icône rapetisse)
-	if n <= perLine then return size, n, 1 end
-	if canWrap and math.ceil(n / perLine) <= 2 then return size, perLine, 2 end
-	local each = math.ceil(n / (canWrap and 2 or 1))
-	local small = math.max(MIN_ICON, math.floor((line + GAP) / each - GAP))
-	return math.min(size, small), each, math.ceil(n / each)
+local function Fit(n, size, line, maxH)
+	local most = math.floor((line + GAP) / math.max(1, n) - GAP)
+	return math.max(MIN_ICON, math.min(size, maxH, most)), n, 1
 end
 
 -- Tuile et Carré (C34) : une rangée qui tient dans sa bande (hauteur « cap ») et dans « line » pixels de large.
@@ -326,7 +321,9 @@ end
 -- La vie (point H) : sous le nom en Tuile et Carré, au bout de la ligne en Barre et Bandeau ; « Vie et total »
 -- trop large pour sa place (ou sans deuxième ligne en Barre et Bandeau) : le pourcentage à la place.
 -- trial : case essayée pour la réduction en grand raid (Z.RowPixels) ; Z.CellSize attend ce calcul, jamais l'inverse
-local function Build(W, H, trial)
+-- floor : la plus petite icône voulue (FLOOR) ; most : places de la rangée du Bandeau au plus, à cette taille (nil : sa
+-- largeur seule) ; gone : ce que la case a déjà retiré à une plus grande taille d'icônes (Carré)
+local function Lay(W, H, trial, floor, most, gone)
 	local db, theme = Z.db, Z:Theme()
 	local shape = Z:Shape()
 	local rules = shape.auras or Z.shapes.TILE.auras
@@ -340,7 +337,7 @@ local function Build(W, H, trial)
 	local font = db.fontSize + (theme.fontBonus or 0)
 	local nameL, textL = math.ceil(font * Z.LETTERS), math.ceil((font - 1) * Z.LETTERS)
 	local textOn = db.text ~= "NONE"
-	local want = math.max(FLOOR, math.floor(H * rules.size + 0.5))
+	local want = most and floor or math.max(floor, math.floor(H * rules.size + 0.5))
 	local inline = rules.inline
 	local canWrap = rules.wrap and not inline and Z.CanWrapAuras()
 	local roleOn, buffOn = db.showRole and true or false, db.missingBuffs and true or false
@@ -377,10 +374,10 @@ local function Build(W, H, trial)
 	-- Bandes (Tuile, Carré) : en haut et en bas, autour du milieu (lettres du nom et de la vie), un pixel d'écart de
 	-- chaque côté du milieu. La même hauteur ; si mes soins passent à la ligne (Carré), celle du haut prend d'abord
 	-- la place de deux lignes.
-	local bands, corner
+	local bands, corner, need
 	local nameY, textY = 0, 0
 	if not inline then
-		local need = oneLine and nameL or nameL + (textOn and textL + 1 or 0)
+		need = oneLine and nameL or nameL + (textOn and textL + 1 or 0)
 		local total = H - 2 - foot - need - 2
 		if textOn and not oneLine and total == 2 * want - 1 then total = total + 1 end -- (un pixel d'écart cédé plutôt que des icônes plus petites)
 		local top = math.floor(total / 2)
@@ -506,11 +503,11 @@ local function Build(W, H, trial)
 		end
 		if inline then
 			local high = (alone and maxAlone) or maxH
-			s, perLine, lines = Fit(count, wanted, room, high, canWrap)
+			s, perLine, lines = Fit(count, wanted, room, high)
 			if probe then return s >= wanted and size or math.min(size, math.floor(s / scale + 0.5)) end
 			-- Ce qui l'empêcherait de grandir encore (message de l'éditeur), vu à la plus grande taille permise : un
 			-- obstacle qui raccourcit sa ligne, l'autre rangée qui partage la hauteur, sinon la case
-			local most = Fit(count, high, room, high, canWrap)
+			local most = Fit(count, high, room, high)
 			if obstacle and most < high then blocker = obstacle
 			elseif not alone and (oneRow or most >= high) then blocker = key == "hots" and "DEBUFFS" or "HOTS" end
 		else
@@ -552,7 +549,7 @@ local function Build(W, H, trial)
 			{ "buff", "debuffs", buffOn },
 		}
 		for _, step in ipairs(steps) do
-			if step[3] and Short(step[2]) then
+			if step[3] and (gone and gone[step[1]] or Short(step[2])) then
 				rows.retreat[step[1]] = true
 				if step[1] == "class" then classOn = false TopRight() end
 			end
@@ -562,7 +559,7 @@ local function Build(W, H, trial)
 	-- taille en montre moins : les soins des autres partent d'abord, puis mes soins en trop ; pour les
 	-- affaiblissements, les autres d'abord, ceux à dissiper en dernier (Z.DebuffPlaces). Réglage « Petite case :
 	-- retirer le moins utile » décoché : tout reste, les rangées rapetissent comme avant (le choix du joueur).
-	local floorSize = math.min(FLOOR, size)
+	local floorSize = math.min(floor, size)
 	-- (une rangée réduite dans l'éditeur de placement en garde davantage : le choix du joueur passe avant)
 	local function Capacity(key, spec, point, alone)
 		local room = Line(spec, point)
@@ -583,6 +580,7 @@ local function Build(W, H, trial)
 		-- Bandeau : une seule place pour tous. Partent les soins des autres, le 2e affaiblissement que je ne dissipe
 		-- pas, mes soins en trop, puis les autres affaiblissements (ceux à dissiper en dernier)
 		local cap = math.max(1, math.floor((math.floor(W * rules.hotLine) + GAP) / (floorSize + GAP)))
+		cap = math.min(cap, most or cap)
 		local debuffs = debuffsOn and Z.DebuffSlots(rows) or 0
 		if debuffsOn and (hotsOn and Z.HotSlots(rows) - Z.OtherHotCount(rows) or 0) + debuffs > cap
 			and select(3, Z.DebuffPlaces()) > 1 then
@@ -731,6 +729,13 @@ local function Build(W, H, trial)
 		local bottom = 1 + math.max(debuffsOn and rows.debuffs.height or 0, buffOn and buffW or 0,
 			defOn and rows.defensives.height or 0)
 		local midY = math.floor((bottom - top) / 2 + 0.5)
+		-- Une rangée agrandie dans l'éditeur ne laisse plus la place du nom : il reste à l'écart de la rangée d'en face,
+		-- et l'éditeur signale la rangée agrandie
+		local lack, centerMid = need - (hpH - top - bottom), midY
+		if lack > 0 then
+			local up, down = debuffsOn and Z.ElementScale("debuffs") > 1, hotsOn and Z.ElementScale("hots") > 1
+			if up ~= down then midY = midY + (up and -1 or 1) * math.ceil(lack / 2) end
+		end
 		rows.lowTop = foot + (debuffsOn and rows.debuffs.height or 0) -- haut des affaiblissements (boisson, Auras.lua)
 		if oneLine then
 			homes.name = Home("LEFT", "HP", "LEFT", 4 - inset, midY, math.max(font, W - 8 - digits - 4), font + 2)
@@ -740,7 +745,7 @@ local function Build(W, H, trial)
 			homes.text = Home("CENTER", "HP", "CENTER", 0, midY + textY, W - 8, font + 1)
 		end
 		-- (le centre garde sa place avec et sans mana : celle de la case qui a sa barre de mana)
-		centerY = math.floor(inset + powerH + hpH / 2 + midY - H / 2)
+		centerY = math.floor(inset + powerH + hpH / 2 + centerMid - H / 2)
 		alertCap = math.max(MIN_ICON, hpH - top - bottom - 2)
 	end
 
@@ -748,8 +753,8 @@ local function Build(W, H, trial)
 	-- taille, jamais plus hauts que le milieu (Tuile, Carré). Barre et Bandeau : ils reculent avant les rangées, sur la
 	-- place du nom et de la vie, sans aller sur le buff, le rôle ni la classe (à côté de lui, ou plus bas s'il y a plus de place).
 	local alert = Cap(icon + 8, alertCap)
+	local stop = W - 2 -- Barre, Bandeau : bord gauche des rangées montrées
 	if inline then
-		local stop = W - 2
 		if hotsOn then stop = math.min(stop, RowLeft(rows.hots) - GAP) end
 		if debuffsOn then stop = math.min(stop, RowLeft(rows.debuffs) - GAP) end
 		local free = stop - (buffOn and buff[2] + GAP or inset)
@@ -766,7 +771,7 @@ local function Build(W, H, trial)
 	homes.big = Home("CENTER", "CELL", "CENTER", centerX, centerY, Size("big", alert))
 	homes.center = Home("CENTER", "CELL", "CENTER", centerX, centerY, Size("center", alert))
 	local s = math.max(MIN_ICON, math.floor(alert * Z.ElementScale("controls") + 0.5))
-	s = Fit(1, s, W - 4, inline and math.max(MIN_ICON, hpH - 2) or H - 4, false)
+	s = Fit(1, s, W - 4, inline and math.max(MIN_ICON, hpH - 2) or H - 4)
 	rows.controls = { point = "CENTER", relative = "CELL", x = centerX, y = centerY, size = s, perLine = 1,
 		lines = 1, dirX = 1, dirY = -1, flow = "TOPLEFT", width = s, height = s }
 
@@ -790,7 +795,7 @@ local function Build(W, H, trial)
 			y = homes.name.y
 			high = math.min(2 * (hpH / 2 - reach - 1 - y), 2 * (y - homes.text.y - textL / 2 - 1))
 		end
-		s = Fit(n, defWanted, math.max(MIN_ICON, defLine), math.max(MIN_ICON, math.floor(high)), false)
+		s = Fit(n, defWanted, math.max(MIN_ICON, defLine), math.max(MIN_ICON, math.floor(high)))
 		rows.defensives = { point = "RIGHT", relative = "HP", x = x, y = y, size = s, perLine = n,
 			lines = 1, dirX = -1, dirY = -1, flow = "TOPRIGHT", width = n * (s + GAP) - GAP, height = s }
 		-- Point F (décision de l'auteur, 07/12/2026) : le nom s'arrête avant les gros défensifs (place gardée tant que
@@ -824,13 +829,10 @@ local function Build(W, H, trial)
 	-- et la vie restent écrits dessous). rows.privateX : leur recul depuis le centre de la case (place « Centre »).
 	rows.privateX, rows.privateY = 0, centerY
 	if inline then
-		local left, right = math.max(inset + homes.name.x, buffOn and buff[2] + GAP or 0), W - 2
-		for key, on in pairs({ hots = hotsOn, debuffs = debuffsOn }) do
-			if on then right = math.min(right, RowLeft(rows[key]) - GAP) end
-		end
-		local fit = math.floor((right - left + GAP) / slots - GAP)
+		local left = math.max(inset + homes.name.x, buffOn and buff[2] + GAP or 0)
+		local fit = math.floor((stop - left + GAP) / slots - GAP)
 		private = math.max(MIN_ICON, math.min(private, fit, hpH - 2))
-		rows.privateX = math.floor((left + right) / 2 - W / 2)
+		rows.privateX = math.floor((left + stop) / 2 - W / 2)
 	else
 		private = math.max(MIN_ICON, math.min(private, math.floor((W - 4 + GAP) / slots - GAP)))
 	end
@@ -852,6 +854,38 @@ local function Build(W, H, trial)
 			perLine = cols, lines = lines, w = w, h = h, size = h, width = cols * (w + GAP) - GAP, height = lines * (h + GAP) - GAP }
 		if oneRow then -- Bandeau : le bloc de barres au milieu de la barre de vie
 			rows.bars.point, rows.bars.y = "TOPRIGHT", -math.floor((hpH - rows.bars.height) / 2)
+		end
+	end
+	return rows
+end
+
+-- Case trop petite pour FLOOR (tailles gardées d'une ancienne version) : l'essentiel passe avant la taille des icônes.
+-- Bandeau : moins de places (2 au moins), puis des icônes plus petites, tant que le nom n'a pas NAME_LEAST pixels.
+-- Carré : des icônes plus petites pour garder deux affaiblissements et deux de mes soins ; si les quatre n'y tiennent
+-- pas, les affaiblissements d'abord ; sinon la case reste telle quelle. SMALL : la plus petite taille essayée.
+local NAME_LEAST, SMALL = 24, 9
+local function Build(W, H, trial)
+	local db, rules = Z.db, Z:Shape().auras or Z.shapes.TILE.auras
+	local rows = Lay(W, H, trial, FLOOR)
+	if not db.smallRetreat then return rows end
+	if rules.inline == "LINE" then
+		local most = (db.showHots and Z.HotSlots(rows) or 0) + (db.showDebuffs and Z.DebuffSlots(rows) or 0)
+		local floor = FLOOR
+		while rows.homes.name.w < NAME_LEAST and floor >= SMALL do
+			rows = Lay(W, H, trial, floor, most)
+			if most > 2 then most = most - 1 else floor = floor - 1 end
+		end
+	elseif rules.wrap then
+		local function Kept(r) -- 2 : tout (ou tous ceux du réglage s'il y en a moins) ; 1 : les affaiblissements seuls
+			if db.showDebuffs and Z.DebuffSlots(r) < math.min(2, Z.DebuffSlots()) then return 0 end
+			return (db.showHots and Z.HotCount(r) < math.min(2, Z.HotCount())) and 1 or 2
+		end
+		local best, gone = Kept(rows), rows.retreat
+		for floor = FLOOR - 1, SMALL, -1 do
+			if best == 2 then break end
+			local tried = Lay(W, H, trial, floor, nil, gone)
+			local kept = Kept(tried)
+			if kept > best then best, rows = kept, tried end
 		end
 	end
 	return rows

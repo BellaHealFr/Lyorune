@@ -747,7 +747,6 @@ local function LayoutBars(b)
 	b.hp:ClearAllPoints()
 	b.hp:SetPoint("TOPLEFT", inset, -inset)
 	b.hp:SetPoint("BOTTOMRIGHT", -inset, inset + (b.powerShown and Z.PowerHeight() + 1 or 0))
-	if b.slots then Z.PlaceUniques(b) end -- mes buffs uniques suivent la barre de mana (Containers.lua)
 end
 
 -- Rôle : icône, et barre de ressource pour les soigneurs (ou tous) selon l'option. Appelé aussi quand la
@@ -796,6 +795,7 @@ local function UpdateRole(b)
 		b.powerShown = wanted
 		b.power:SetShown(wanted)
 		LayoutBars(b)
+		Z.PlaceUniques(b) -- mes buffs uniques suivent la barre de mana (Containers.lua)
 	end
 	-- Mana basse d'un soigneur (seulement si le jeu a UnitPowerPercent : jamais de comparaison de la mana)
 	local drop = (hasMana and (tonumber(db.lowManaHealers) or 0) > 0 and role == "HEALER" and UnitPowerPercent ~= nil) or false
@@ -1166,6 +1166,7 @@ local function OnAttributeChanged(b, name, value)
 		b.powerShown = false
 		b.power:Hide()
 		LayoutBars(b)
+		Z.PlaceUniques(b)
 	end
 	b.powerListen, b.lowManaShown = false, false -- événements retirés ci-dessus : UpdateRole les reprendra
 	b.drinkShown = nil -- le rôle du joueur d'avant : UpdateRole repose celui du nouveau
