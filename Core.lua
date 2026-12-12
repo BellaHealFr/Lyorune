@@ -341,7 +341,7 @@ Z.notInProfile = {
 	buffPanel = true, combatKey = true, buffPlace = true, castIndicator = true, buffWatch = true, buffRenew = true, buffGroupAt = true,
 	cooldownPanel = true, cooldownShow = true, cooldownIgnored = true, groupCooldowns = true, cooldownShare = true, totemPanel = true,
 	buffGroups = true, blessingPick = true, blessingSync = true,
-	placement = true, -- propre à chaque personnage (1.49.0)
+	placement = true, -- propre à chaque personnage (1.49.0) ; un profil en garde une copie à part (places, Share.lua)
 }
 
 -- Position des cadres : gardée pour chaque personnage (LyoruneCharDB). Un personnage neuf part d'ici.
