@@ -8,6 +8,18 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.67.0", date = "2026-12-12",
+		added = {
+		},
+		improved = {
+			"Plus léger à la connexion : la fenêtre d'options, les nouveautés, l'assistant et la visite guidée ne se chargent qu'à leur première ouverture. Tant que vous ne les ouvrez pas, elles ne prennent pas de mémoire.",
+			"Lyorune a maintenant deux dossiers, « Lyorune » et « Lyorune_Options » : gardez les deux. Après cette mise à jour, quittez le jeu et relancez-le.",
+			"Options ouvertes pour la première fois en plein combat : un message vous prévient, et elles s'ouvrent toutes seules à la fin du combat. Ensuite, elles s'ouvrent aussi en combat.",
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.66.0", date = "2026-12-12",
 		added = {
 			"Fenêtre d'options redessinée : chaque chapitre tient sur une page, une ligne par réglage, et des onglets qui suivent votre lecture.",

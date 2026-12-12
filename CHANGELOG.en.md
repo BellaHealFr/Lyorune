@@ -6,6 +6,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.67.0] - 2026-12-12
+
+### Improved
+
+- Lighter at login: the options window, the news, the setup assistant and the guided tour load only the first time you open them. Until then, they take no memory.
+- Lyorune now has two folders, "Lyorune" and "Lyorune_Options": keep both. After this update, quit the game and start it again.
+- Options opened for the first time in the middle of a fight: a message tells you, and they open by themselves when combat ends. After that, they open in combat too.
+
 ## [1.66.0] - 2026-12-12
 
 ### Added
@@ -1297,6 +1305,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.67.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.66.0...v1.67.0
 [1.66.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.4...v1.66.0
 [1.65.4]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.3...v1.65.4
 [1.65.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.2...v1.65.3

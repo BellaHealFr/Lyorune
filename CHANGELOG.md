@@ -6,6 +6,14 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.67.0] - 2026-12-12
+
+### Amélioré
+
+- Plus léger à la connexion : la fenêtre d'options, les nouveautés, l'assistant et la visite guidée ne se chargent qu'à leur première ouverture. Tant que vous ne les ouvrez pas, elles ne prennent pas de mémoire.
+- Lyorune a maintenant deux dossiers, « Lyorune » et « Lyorune_Options » : gardez les deux. Après cette mise à jour, quittez le jeu et relancez-le.
+- Options ouvertes pour la première fois en plein combat : un message vous prévient, et elles s'ouvrent toutes seules à la fin du combat. Ensuite, elles s'ouvrent aussi en combat.
+
 ## [1.66.0] - 2026-12-12
 
 ### Ajouté
@@ -1297,6 +1305,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.67.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.66.0...v1.67.0
 [1.66.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.4...v1.66.0
 [1.65.4]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.3...v1.65.4
 [1.65.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.2...v1.65.3
