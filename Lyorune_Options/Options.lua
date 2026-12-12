@@ -5153,7 +5153,7 @@ end
 ILL.Debuffs = ILL.Make(function()
 	local db, T = Z.db, ILL.TIP
 	local worn, dispellable = ILL.Worn()
-	local row = db.showDebuffs and Z.DebuffOrder(worn, dispellable, Z.ShowsLockouts(), {}) or {}
+	local row = db.showDebuffs and Z.DebuffOrder(worn, dispellable, Z.ShowsLockouts(), {}, Z.AuraRows()) or {}
 	local inRow = {}
 	for _, aura in ipairs(row) do inRow[aura] = true end
 	local caption
@@ -8661,7 +8661,7 @@ local function Chapters()
 			{ "Dissipation", tab = "Dissipation et icônes", {
 				{ "custom", ILL.Dispel },
 				{ "check", "showDispel", "Cadre coloré quand je peux dissiper", short = "Cadre coloré si je peux dissiper", "Bleu magie, violet malédiction, vert poison, brun maladie, autour de la case. Le liseré de chaque icône d'affaiblissement prend aussi la couleur de son type : deux types différents se voient ensemble.", desc = "Bleu magie, violet malédiction, vert poison, brun maladie." },
-				{ "check", "dispelIcon", "Icône du type à dissiper", "Goutte de magie, crâne de malédiction, fiole de poison... : l'image du type de l'affaiblissement que vous pouvez dissiper, posée par le jeu sur la case, même en combat. Utile si les couleurs se distinguent mal. Sa place et sa taille se règlent dans le placement des éléments.", desc = "L'image du type, en plus de la couleur." },
+				{ "check", "dispelIcon", "Icône du type à dissiper", "Goutte de magie, crâne de malédiction, fiole de poison... : un petit badge posé par le jeu sur le coin de chaque affaiblissement que vous pouvez dissiper, même en combat. Il suit son icône, rien à placer. Utile si les couleurs se distinguent mal.", desc = "Le badge du type, en plus de la couleur." },
 				{ "check", "soundDispel", "Son quand je peux dissiper un affaiblissement", short = "Son si je peux dissiper", "Un son court quand un joueur reçoit un affaiblissement que vous pouvez retirer (au plus un toutes les 2 secondes). Il part avec le cadre coloré : sans lui, pas de son.", dep = { "showDispel", true } },
 			} },
 			{ "Icônes des affaiblissements", master = "showDebuffs", {
@@ -8674,7 +8674,7 @@ local function Chapters()
 				ShownList("Toujours montrés", "Montrés dans les trois modes (en « Tous », parmi les autres si « Nombre d'affaiblissements » vaut moins de 3), même s'ils ne se dissipent pas, en combat aussi, sans son ni contour. Au départ : Âme affaiblie et Longanimité, pour savoir qu'un bouclier ou une bulle ne peut pas être relancé. Le bouton ouvre la liste : cochez ceux à montrer, elle propose aussi ceux déjà vus sur votre groupe. Tapez un nom ou un numéro pour filtrer la liste ; Entrée, ou Maj-clic sur un sort, pour en ajouter un."),
 				ListBox("ignoredNames", "À ignorer", "Affaiblissements à ne jamais afficher, sauf s'ils sont dans « À mettre en avant » ou cochés dans « Toujours montrés ». Un nom, un numéro, ou Maj-clic sur un sort. Un nom en gris ne peut pas être écarté : survolez-le.", nil, nil, IgnoredStatus),
 				{ "seg", "auraTooltips", "Infos des icônes", pick = MINI.DebuffPick("auraTooltips"), nil, "Passez la souris sur une icône d'une case : la petite infobulle du jeu dit ce que fait l'aura et son temps restant, même en combat. Le clic et vos touches au survol partent toujours sur la case : le clic-soin reste intact. Toujours : en combat aussi. Hors combat : jamais pendant un combat. Non : les icônes restent muettes. La grande icône des affaiblissements importants (boss, votre liste) l'a sur sa seule image. Essayez sur la case témoin.", desc = "Survolez une icône : ce que fait l'aura." },
-				{ "seg", "auraTooltipsWhich", "Icônes avec une infobulle", pick = MINI.DebuffPick("auraTooltipsWhich"), nil, "Affaiblissements seulement : les affaiblissements, le contrôle subi, le sort que vous ne pouvez pas relancer et l'image du type à dissiper ; vos soins sur la durée, les défensifs, la boisson, vos buffs et les coins restent muets. Toutes : chaque icône d'aura de la case a son infobulle (les repères gris des buffs à reposer restent muets).", desc = "Les affaiblissements seulement, ou toutes.", dep = { "auraTooltips", "!NO" } },
+				{ "seg", "auraTooltipsWhich", "Icônes avec une infobulle", pick = MINI.DebuffPick("auraTooltipsWhich"), nil, "Affaiblissements seulement : les affaiblissements, le contrôle subi et le sort que vous ne pouvez pas relancer ; vos soins sur la durée, les défensifs, la boisson, vos buffs et les coins restent muets. Toutes : chaque icône d'aura de la case a son infobulle (les repères gris des buffs à reposer restent muets).", desc = "Les affaiblissements seulement, ou toutes.", dep = { "auraTooltips", "!NO" } },
 			} },
 			{ "Importants", tab = "Importants et auras des boss", {
 				{ "custom", ILL.Important },
@@ -8688,7 +8688,7 @@ local function Chapters()
 				{ "check", "privateAuras", "Afficher les auras privées", "Certains affaiblissements de boss sont cachés aux addons : le jeu les dessine lui-même sur la case, à la place choisie ici (deux au plus).", desc = "Le jeu les dessine lui-même sur la case." },
 				{ "custom", ILL.Private, dep = { "privateAuras", true } },
 				{ "seg", "privateAuraPoint", "Place des auras privées", short = "Place", pick = MINI.DebuffPick("privateAuraPoint"), dep = { "privateAuras", true } },
-				{ "step", "privateAuraSize", "Taille des auras privées", short = "Taille", dep = { "privateAuras", true } },
+				{ "step", "privateAuraSize", "Taille des auras privées", "Taille au plus des icônes des auras privées des boss. Sur une petite case, elles rapetissent pour rester dans la place libre au centre.", short = "Taille", dep = { "privateAuras", true } },
 			} },
 		} },
 		{ name = "Disposition", family = "Voir", rune = 5, old = { "Cadres" }, intro = "Où et comment les cases sont rangées à l'écran.", sections = {
@@ -8782,7 +8782,7 @@ local function Chapters()
 				{ "check", "showDpsRole", "Icône des DPS aussi", "L'épée des DPS sur leur case, à la place de l'icône de rôle. Éteinte : seuls les tanks et les soigneurs ont une icône, les cases restent plus lisibles.", desc = "L'épée des DPS, à côté des tanks et des soigneurs.", dep = { "showRole", true } },
 				{ "check", "talentRole", "Rôle du druide d'après ses talents", "Sur WoW Forever, le jeu change le rôle d'un druide selon sa forme (ours : tank, félin : DPS) et ne le remet pas en forme normale. Cochée : un druide Restauration reste soigneur, un druide Équilibre reste DPS, quelle que soit sa forme (un druide Farouche garde le rôle du jeu). Le vôtre est lu dans vos talents ; celui des autres druides arrive par la synchronisation, s'ils ont Lyorune. Sert à l'icône, à la mana des soigneurs, aux buffs et à la répartition. Le rangement « par rôle » reste celui du jeu. /lyorune role dit ce que Lyorune sait.", desc = "Un druide Restauration reste soigneur, même en félin ou en ours." },
 				{ "check", "showClassIcon", "Icône de classe", "Une petite icône de la classe du joueur sur sa case : après l'icône de rôle en Barre et en Bandeau, au bord gauche de la ligne du nom en Tuile et en Carré. Sa place et sa taille se règlent dans l'éditeur de placement.", desc = "La classe de chaque joueur, en image." },
-				{ "check", "showMarker", "Marqueur de raid" },
+				{ "check", "showMarker", "Marqueur de raid", "Le marqueur de raid (crâne, étoile...) au centre de la case, sous les alertes : une alerte le cache le temps qu'elle dure." },
 				{ "check", "showLeader", "Chef de groupe et assistants", short = "Chef et assistants", desc = "Une couronne sur la case du chef, un petit drapeau sur celles des assistants en raid." },
 				{ "check", "showDefensives", "Gros défensifs des joueurs", "Mur protecteur, Bouclier divin, Bénédiction de protection, Écorce, Évasion, Bloc de glace... : posés par n'importe qui, avec un liseré bleu, même en combat. Deux au plus, au bord droit de la case (juste avant le chiffre de vie en Barre et en Bandeau). Un de vos sorts de la liste quitte alors la rangée de vos soins.", desc = "Mur protecteur, Bouclier divin, Écorce... : posés par n'importe qui." },
 			} },

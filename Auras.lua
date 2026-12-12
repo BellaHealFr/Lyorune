@@ -101,55 +101,37 @@ function Z.EdgeCurve()
 end
 
 ----------------------------------------------------------------------------------------------------
--- Icône du type à dissiper (1.43.0) : goutte de magie, crâne de malédiction... pour ce que je peux dissiper.
--- Sur les vraies cases, le jeu la dessine lui-même (Containers.lua, style « Icon »), même en combat. Ici : les
--- fausses cases, et l'ancien affichage quand le type se lit.
+-- Type à dissiper (1.43.0, badge depuis la refonte des icônes, point B) : goutte de magie, crâne de
+-- malédiction... en petit badge sur le coin haut gauche de l'icône d'un affaiblissement que je peux dissiper, comme
+-- la barre de buffs du jeu. Sur les vraies cases, le jeu le dessine lui-même sur chaque icône de ce groupe
+-- (Containers.lua, style « Icon »), même en combat. Ici : les fausses cases, et l'ancien affichage quand le type se
+-- lit.
 ----------------------------------------------------------------------------------------------------
 Z.DISPEL_ATLAS = { Magic = "RaidFrame-Icon-DebuffMagic", Curse = "RaidFrame-Icon-DebuffCurse",
 	Disease = "RaidFrame-Icon-DebuffDisease", Poison = "RaidFrame-Icon-DebuffPoison" }
 
--- Place d'origine, sans le décalage de l'éditeur : celle de Z.AuraRows (Themes.lua), commune aux vraies cases,
--- aux conteneurs du jeu et à l'éditeur. Tuile, Carré : au début de la ligne du nom, après l'icône de classe
--- allumée ; Barre, Bandeau : sur la barre de vie, entre l'icône de classe et le nom.
--- Rend le cadre ("HP" ou "CELL"), x et y (point « LEFT ») et la taille.
-function Z.DispelTypeHome(b)
-	local home = ((b and b.rows) or Z.AuraRows()).homes.dispelType
-	return home.relative, home.x, home.y, home.w
+-- Taille du badge pour une icône de « size » pixels : un peu plus de la moitié, dans l'icône (jamais sur la voisine)
+function Z.BadgeFor(size)
+	return math.max(4, math.floor(size * 0.55 + 0.5))
 end
 
--- Place réelle : l'origine plus le décalage de l'éditeur. Rend le cadre, x, y et la taille.
-function Z.DispelTypePlace(b)
-	local dx, dy = Z.Offset("dispelType")
-	local relative, x, y, size = Z.DispelTypeHome(b)
-	return relative, x + dx, y + dy, size
-end
-
-function Z.DispelTypeIcon(b)
-	local icon = b.dispelTypeIcon
-	if not icon then
-		icon = CreateFrame("Frame", nil, b.over)
-		icon:SetFrameLevel(b.over:GetFrameLevel() + 4)
-		icon.texture = icon:CreateTexture(nil, "OVERLAY")
-		icon.texture:SetAllPoints()
-		b.dispelTypeIcon = icon
-	end
-	local relative, x, y, size = Z.DispelTypePlace(b)
-	icon:SetSize(size, size)
-	icon:ClearAllPoints()
-	icon:SetPoint("LEFT", relative == "HP" and b.hp or b.over, "LEFT", x, y)
-	return icon
-end
-
--- Montre l'icône du type « kind » (Magic, Curse, Disease, Poison) ; cachée sans type lisible
-function Z.ShowDispelType(b, kind)
+-- Badge du type « kind » (Magic, Curse, Disease, Poison) sur une icône d'affaiblissement ; caché sans type lisible
+function Z.DispelBadge(icon, kind)
 	local atlas = kind ~= nil and not issecret(kind) and Z.DISPEL_ATLAS[kind]
-	if atlas then
-		local icon = Z.DispelTypeIcon(b)
-		icon.texture:SetAtlas(atlas)
-		icon:Show()
-	elseif b.dispelTypeIcon then
-		b.dispelTypeIcon:Hide()
+	if not atlas then
+		if icon.badge then icon.badge:Hide() end
+		return
 	end
+	local badge = icon.badge
+	if not badge then
+		badge = icon.border:CreateTexture(nil, "OVERLAY") -- au-dessus du cercle de durée, comme le décompte
+		badge:SetPoint("TOPLEFT", icon, "TOPLEFT", 0, 0)
+		icon.badge = badge
+	end
+	local size = Z.BadgeFor(icon:GetWidth())
+	badge:SetSize(size, size)
+	badge:SetAtlas(atlas)
+	badge:Show()
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -274,7 +256,9 @@ function Z.FadeHots(b)
 end
 
 -- Barre fine numéro « index » : elle se vide avec la durée restante du soin
-local function GetBar(b, index, x, y)
+-- Barre fine numéro « index » de mes soins (style « Barres ») : dans la zone des icônes de mes soins, côte à côte
+-- (Z.AuraRows, rows.bars : point F), plus le décalage de l'éditeur
+local function GetBar(b, index, row, dx, dy)
 	local bar = b.hotBars[index]
 	if not bar then
 		bar = CreateFrame("StatusBar", nil, b.over)
@@ -285,9 +269,8 @@ local function GetBar(b, index, x, y)
 		bar:SetStatusBarColor(color[1], color[2], color[3])
 		b.hotBars[index] = bar
 	end
-	bar:SetSize(math.floor(Z.CellSize() * 0.45), 3)
-	bar:ClearAllPoints()
-	bar:SetPoint("TOPLEFT", b.over, "TOPLEFT", x or 3, (y or 0) - 3 - (index - 1) * 4)
+	bar:SetSize(row.w, row.h)
+	Z.RowSpot(b, bar, row, index, dx, dy)
 	return bar
 end
 
@@ -362,18 +345,24 @@ Z.CornerSquare = GetCorner -- aussi pour les fausses cases (mode test, case tém
 -- Les vraies cases, le mode test et la case d'exemple de l'éditeur passent tous par ici.
 ----------------------------------------------------------------------------------------------------
 -- Icône numéro « index » d'une rangée de Z.AuraRows (Themes.lua) : elle passe à la ligne après row.perLine icônes
+-- Place de l'élément numéro « index » d'une rangée de Z.AuraRows (icônes, ou barres fines : row.w × row.h), plus
+-- le décalage de l'éditeur : un seul calcul pour les deux
+function Z.RowSpot(b, region, row, index, dx, dy)
+	local w, h = row.w or row.size, row.h or row.size
+	local column, line = (index - 1) % row.perLine, math.floor((index - 1) / row.perLine)
+	region:ClearAllPoints()
+	region:SetPoint(row.point, row.relative == "HP" and b.hp or b.over, row.point,
+		row.x + dx + row.dirX * column * (w + 2), row.y + dy + row.dirY * line * (h + 2))
+end
+
 local function RowIcon(b, list, index, row, dx, dy)
 	local icon = list[index]
 	if not icon then
 		icon = NewIcon(b)
 		list[index] = icon
 	end
-	local size = row.size
-	local column, line = (index - 1) % row.perLine, math.floor((index - 1) / row.perLine)
-	icon:SetSize(size, size)
-	icon:ClearAllPoints()
-	icon:SetPoint(row.point, row.relative == "HP" and b.hp or b.over, row.point,
-		row.x + dx + row.dirX * column * (size + 2), row.y + dy + row.dirY * line * (size + 2))
+	icon:SetSize(row.size, row.size)
+	Z.RowSpot(b, icon, row, index, dx, dy)
 	return icon
 end
 
@@ -387,7 +376,7 @@ end
 
 function Z.HotBar(b, index)
 	local dx, dy = Z.Offset("hots")
-	return GetBar(b, index, 3 + Z.CornerShift(b, "TOPLEFT") + dx, dy)
+	return GetBar(b, index, (b.rows or Z.AuraRows()).bars, dx, dy)
 end
 
 function Z.DebuffIcon(b, index)
@@ -396,16 +385,16 @@ function Z.DebuffIcon(b, index)
 end
 
 -- Boisson d'un soigneur : à côté de son icône de mana basse, à la même taille et avec le même décalage (éditeur
--- de placement). Tuile, Carré : en dessous (à gauche si la case est trop basse) ; Barre, Bandeau : à droite, vers
--- l'intérieur (à gauche si elle est poussée trop à droite). Rend x, y, la taille, le point, le cadre ("HP" ou
--- "CELL") et le point du cadre.
+-- de placement). Tuile, Carré (coin haut gauche) : en dessous (à droite si la case est trop basse) ; Barre,
+-- Bandeau : à droite, vers l'intérieur (à gauche si elle est poussée trop à droite). Rend x, y, la taille, le
+-- point, le cadre ("HP" ou "CELL") et le point du cadre.
 function Z.DrinkPlace(b)
 	local dx, dy = Z.Offset("lowMana")
 	local home = ((b and b.rows) or Z.AuraRows()).homes.lowMana
 	local W, H = Z.CellSize()
 	local size, x, y = home.w, home.x + dx, home.y + dy
-	if home.point == "TOPRIGHT" then
-		if 2 - y + 2 * size + 2 > H then x = x - size - 2 else y = y - size - 2 end
+	if home.point == "TOPLEFT" then
+		if 2 - y + 2 * size + 2 > H then x = x + size + 2 else y = y - size - 2 end
 	else
 		x = x + size + 2
 		if x + size > W - 4 then x = x - 2 * (size + 2) end
@@ -446,10 +435,13 @@ function Z.DefensiveIcon(b, index)
 	return icon
 end
 
+-- Contrôle et affaiblissement important : au centre, l'un sur l'autre (point C), le contrôle par-dessus, comme les
+-- conteneurs du jeu (Containers.lua) ; l'icône centrale reste dessous (Frames.lua)
 function Z.ControlIcon(b)
 	local dx, dy = Z.Offset("controls")
 	b.controlList = b.controlList or {}
 	b.controlIcon = RowIcon(b, b.controlList, 1, (b.rows or Z.AuraRows()).controls, dx, dy)
+	b.controlIcon:SetFrameLevel(b.over:GetFrameLevel() + 5)
 	b.controlIcon.border:SetColor(Z.CONTROL_EDGE[1], Z.CONTROL_EDGE[2], Z.CONTROL_EDGE[3], 1)
 	return b.controlIcon
 end
@@ -458,23 +450,38 @@ function Z.BigIcon(b)
 	local dx, dy = Z.Offset("big")
 	b.bigList = b.bigList or {}
 	local home = (b.rows or Z.AuraRows()).homes.big
-	b.bigIcon = GetIcon(b, b.bigList, 1, "LEFT", home.x + dx, home.y + dy, 1, home.w)
+	b.bigIcon = GetIcon(b, b.bigList, 1, home.point, home.x + dx, home.y + dy, 1, home.w)
+	b.bigIcon:SetFrameLevel(b.over:GetFrameLevel() + 4)
 	return b.bigIcon
 end
 
--- Place du buff à reposer : coin bas gauche, après le carré de coin (x, y, taille), puis vers la droite
+-- Place de mes buffs (x, y du coin bas gauche du premier, taille, sens) : Tuile et Carré, en bas à droite juste
+-- avant les gros défensifs, puis vers la gauche ; Barre et Bandeau, en bas à gauche après le carré de coin, puis
+-- vers la droite (Z.AuraRows, homes.buff)
 function Z.BuffMarkPlace(b)
 	local dx, dy = Z.Offset("buff")
-	return 2 + Z.CornerShift(b, "BOTTOMLEFT") + dx, 2 + dy, (b.rows or Z.AuraRows()).buffW
+	local rows = b.rows or Z.AuraRows()
+	local home = rows.homes.buff
+	return home.x + dx, home.y + dy, rows.buffW, rows.buffDir
 end
 
 -- Icône numéro « index » des buffs à reposer (gris à bord rouge)
 function Z.BuffIcon(b, index)
-	local x, y, size = Z.BuffMarkPlace(b)
+	local x, y, size, dir = Z.BuffMarkPlace(b)
 	b.buffList = b.buffList or {}
-	local icon = GetIcon(b, b.buffList, index or 1, "BOTTOMLEFT", x, y, 1, size)
+	local icon = GetIcon(b, b.buffList, index or 1, "BOTTOMLEFT", x, y, dir, size)
 	b.buffIcon = b.buffList[1]
 	return icon
+end
+
+-- Buffs à reposer qui ont encore leur place après « uniques » buffs uniques : la zone de mes buffs, jamais sur les
+-- affaiblissements ni sous le nom (point F, rows.buffFit) ; petite case qui manque de place : un seul (point E).
+-- Vraies cases, mode test, case témoin et case d'exemple de l'éditeur.
+function Z.BuffRoom(b, uniques)
+	local rows = b.rows or Z.AuraRows()
+	local room = math.max(0, (rows.buffFit or 1) - uniques)
+	if Z.Retreated(rows, "buff") then room = math.min(room, 1) end
+	return room
 end
 
 function Z.HideBuffIcons(b, from)
@@ -607,7 +614,6 @@ function Z.HideAuras(b)
 	if b.bigIcon then b.bigIcon:Hide() end
 	Z.HideBuffIcons(b)
 	if b.drinkIcon then b.drinkIcon:Hide() end
-	if b.dispelTypeIcon then b.dispelTypeIcon:Hide() end
 	if b.glow then b.glow:Hide() end
 end
 
@@ -646,18 +652,22 @@ local PRIVATE_OFFSETS = { CENTER = { 0, 0 }, TOP = { 0, -2 }, BOTTOM = { 0, 2 },
 -- Le cadre qui reçoit les auras privées : place choisie dans les options, plus le décalage de l'éditeur
 function Z.PrivateHolder(b)
 	local db = Z.db
-	local size, point = db.privateAuraSize, db.privateAuraPoint
+	-- (taille au plus : bornée à la place libre au centre, point F)
+	local rows = b.rows or Z.AuraRows()
+	local size, point = rows.privateSize, db.privateAuraPoint
 	local offset = PRIVATE_OFFSETS[point] or PRIVATE_OFFSETS.CENTER
+	-- (Barre, Bandeau : « Centre » est le milieu de la place du nom, avant les rangées : rows.privateX)
+	local shift = (offset == PRIVATE_OFFSETS.CENTER and rows.privateX) or 0
 	local dx, dy = Z.Offset("private")
 	local holder = b.privateHolder
 	if not holder then
 		holder = CreateFrame("Frame", nil, b.over)
-		holder:SetFrameLevel(b.over:GetFrameLevel() + 6) -- au-dessus des icônes et des textes de la case
+		holder:SetFrameLevel(b.over:GetFrameLevel() + 7) -- au-dessus des icônes et des textes de la case
 		b.privateHolder = holder
 	end
 	holder:SetSize(PRIVATE_SLOTS * (size + 2) - 2, size)
 	holder:ClearAllPoints()
-	holder:SetPoint(point, b.over, point, offset[1] + dx, offset[2] + dy)
+	holder:SetPoint(point, b.over, point, offset[1] + shift + dx, offset[2] + dy)
 	return holder, size
 end
 Z.PRIVATE_SLOTS = PRIVATE_SLOTS
@@ -810,10 +820,10 @@ local function Taken(aura)
 	local id = aura.auraInstanceID
 	return id and not issecret(id) and taken[id]
 end
-function Z.DebuffOrder(harmful, dispellable, lockouts, out)
+function Z.DebuffOrder(harmful, dispellable, lockouts, out, rows)
 	wipe(out)
 	wipe(taken)
-	local listedMax, _, othersMax = Z.DebuffPlaces()
+	local listedMax, _, othersMax = Z.DebuffPlaces(rows) -- (rows : la case, qui peut en garder moins)
 	local listedShown, shownRow = 0, Z.ShownPlace() > 0
 	for i = 1, #harmful do
 		if listedShown >= listedMax then break end
@@ -1240,7 +1250,7 @@ local function UpdateWithReading(b)
 		if name ~= "" then cornerOf[name] = point end
 	end
 	local wantCorners = next(cornerOf) ~= nil
-	local mine = Z.HotCount()
+	local mine = Z.HotCount(b.rows)
 	if not enemy and ((db.showHots and (next(Z.trackedNames) or next(db.extraTracked))) or wantCorners) then
 		local list = Auras(unit, "HELPFUL|PLAYER", 16)
 		if list then
@@ -1274,7 +1284,7 @@ local function UpdateWithReading(b)
 		shown = Tail(b, unit, bars, shown, harmful, Z.LOCKOUT_COUNT, IsLockout, Z.LOCKOUT_BAR, DressLockout)
 	end
 	-- Soins sur la durée des autres soigneurs : au bout de la rangée, bordure grise
-	local otherCount = not enemy and Z.OtherHotCount() or 0
+	local otherCount = not enemy and Z.OtherHotCount(b.rows) or 0
 	local others = otherCount > 0 and Auras(unit, Z.OTHER_HOTS, 40) -- en raid, bien des buffs avant le leur
 	if others then
 		shown = Tail(b, unit, bars, shown, others, otherCount, IsOtherHot, Z.OTHER_HOT_BAR, DressOtherHot)
@@ -1290,7 +1300,7 @@ local function UpdateWithReading(b)
 	-- 2. Affaiblissements que je peux dissiper moi-même (réglage « dispelCount ») : le filtre RAID du jeu ; mes
 	-- propres sorts seulement si le jeu refuse le filtre (une liste vide veut dire « rien à dissiper » : un
 	-- affaiblissement Magie que personne ne retire ne doit pas sonner)
-	local dispelMax = Z.DispelCount()
+	local dispelMax = select(2, Z.DebuffPlaces(b.rows)) -- (une petite case peut en garder moins : Z.DebuffPlaces)
 	local dispellable = {}
 	local mine = not enemy and Auras(unit, Z.DISPEL_MINE, dispelMax)
 	for _, aura in ipairs(mine or {}) do
@@ -1313,16 +1323,21 @@ local function UpdateWithReading(b)
 	else
 		Z.ShowDispel(b, false)
 	end
-	-- Icône du type (ancien affichage : seulement quand le type se lit, hors combat)
-	Z.ShowDispelType(b, db.dispelIcon and toDispel and toDispel.dispelName or nil)
 
 	-- 3. Icônes d'affaiblissements : ceux à dissiper en premier, puis les autres (comme les conteneurs du jeu :
 	-- une place pour le premier à dissiper, « debuffCount - 1 » pour les autres)
 	-- Ceux de ma liste « À mettre en avant » d'abord (deux au plus), quel que soit le mode
 	shown = 0
 	if db.showDebuffs and harmful then
-		local order = Z.DebuffOrder(harmful, dispellable, lockouts, debuffOrder)
-		for i = 1, #order do ShowDebuff(Z.DebuffIcon(b, i), unit, order[i]) end
+		local order = Z.DebuffOrder(harmful, dispellable, lockouts, debuffOrder, b.rows)
+		-- badge du type sur ceux que je peux dissiper (ancien affichage : seulement quand le type se lit, hors combat)
+		local mine = {}
+		for _, aura in ipairs(dispellable) do mine[aura] = true end
+		for i = 1, #order do
+			local icon = Z.DebuffIcon(b, i)
+			ShowDebuff(icon, unit, order[i])
+			Z.DispelBadge(icon, (mine[order[i]] and db.dispelIcon) and order[i].dispelName or nil)
+		end
 		shown = #order
 	end
 	for i = shown + 1, #b.debuffs do b.debuffs[i]:Hide() end
@@ -1351,7 +1366,7 @@ local function UpdateWithReading(b)
 	shown = 0
 	local helpful = not enemy and db.showDefensives and next(Z.defensiveIds or {}) and Auras(unit, "HELPFUL", 40)
 	for i = 1, helpful and #helpful or 0 do
-		if shown >= Z.DEFENSIVE_COUNT then break end
+		if shown >= Z.DefensiveCount() then break end
 		if IsDefensive(helpful[i]) then
 			shown = shown + 1
 			ShowAura(Z.DefensiveIcon(b, shown), unit, helpful[i])
@@ -1587,10 +1602,13 @@ UpdateBuffs = function(b, unit, enemy)
 	local shown = places
 	local due = Due(b, unit, enemy)
 	if due then
-		-- jamais au-delà du bord droit de la case : autant d'icônes que sa largeur en laisse
-		local x, _, size = Z.BuffMarkPlace(b)
+		-- jamais au-delà du bord de la case vers lequel ils vont : autant d'icônes que sa largeur en laisse
+		local x, _, size, dir = Z.BuffMarkPlace(b)
 		local width = b.GetWidth and b:GetWidth() or 0
-		local fit = (issecret(width) or width <= 0) and math.huge or math.max(1, math.floor((width - x) / (size + 2)))
+		local fit = dir < 0 and math.max(1, math.floor(x / (size + 2)) + 1)
+			or (issecret(width) or width <= 0) and math.huge or math.max(1, math.floor((width - x) / (size + 2)))
+		-- la place de leur zone (point F), un seul sur une petite case qui manque de place (point E)
+		fit = math.min(fit, shown + Z.BuffRoom(b, shown))
 		for _, entry in ipairs(due) do
 			if shown >= fit then break end
 			shown = shown + 1

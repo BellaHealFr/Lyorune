@@ -108,6 +108,7 @@ Z.defaults = {
 	showClassIcon = false,     -- icône de classe sur la case (éteinte au départ), placée par l'éditeur de placement
 	showMarker = true,         -- marqueur de raid
 	showLeader = true,         -- couronne du chef de groupe, drapeau des assistants en raid
+	smallRetreat = true,       -- petite case (Tuile, Carré) qui manque de place : retire le moins utile (point E, Themes.lua)
 	pingCells = true,          -- la touche « signal » du jeu marque le joueur de la case survolée
 	showDispel = true,         -- cadre coloré de dissipation, et liseré de chaque icône d'affaiblissement à la couleur de son type
 	dispelIcon = true,         -- icône du type à dissiper (goutte de magie, crâne de malédiction...), dessinée par le jeu
@@ -584,6 +585,19 @@ local function Migrate(db)
 	-- 1.49.0 : nouvelles places d'origine des éléments de la case (C34). Les éléments déplacés ou agrandis gardent
 	-- leur place à l'écran, une seule fois, à la connexion (Z.MigratePlacement, Placement.lua : il faut les cases).
 	if last and last < 14900 and now >= 14900 then Z.placementPending = true end
+	-- 1.66.0 (refonte des icônes, point F, décision de l'auteur du 07/12/2026) : le marqueur de raid passe au centre
+	-- de la case ; son ancien décalage partait du haut. Effacé une seule fois, pour chaque personnage et chaque forme ;
+	-- sa taille reste.
+	if last and last < 16600 and now >= 16600 then
+		local function Center(placement)
+			for _, elements in pairs(type(placement) == "table" and placement or {}) do
+				local at = type(elements) == "table" and elements.marker
+				if type(at) == "table" then elements.marker = at[3] and { 0, 0, at[3] } or nil end
+			end
+		end
+		Center(db.placement)
+		for _, placement in pairs(type(db.placements) == "table" and db.placements or {}) do Center(placement) end
+	end
 	-- 1.50.2 : les buffs manquants (panneau et repères des cases) reviennent cochés, une seule fois (demande de
 	-- l'auteur : décochés sans le vouloir, ils semblaient ne plus marcher en instance). Un choix fait ensuite est gardé.
 	if last and last < 15002 and now >= 15002 then

@@ -5,7 +5,8 @@
 	<ScopedModifier useForbiddenObjectTable="true">
 		<AuraContainer name="LyoruneAuraBox" inherits="CustomAuraContainerTemplate" virtual="true" />
 
-		<!-- Icône d'aura : liseré noir, image, voile de fin de soin, cercle de durée, charges -->
+		<!-- Icône d'aura : liseré noir, image, voile de fin de soin, cercle de durée, charges, badge du type à
+		     dissiper (vide sauf sur un affaiblissement que je peux dissiper : le jeu y pose l'image du type) -->
 		<AuraButton name="LyoruneAuraIcon" inherits="CustomAuraButtonTemplate" virtual="true">
 			<Layers>
 				<Layer level="BACKGROUND">
@@ -38,6 +39,12 @@
 									<Anchor point="BOTTOMRIGHT" x="2" y="-2" />
 								</Anchors>
 							</FontString>
+							<Texture parentKey="Badge">
+								<Size x="6" y="6" />
+								<Anchors>
+									<Anchor point="TOPLEFT" />
+								</Anchors>
+							</Texture>
 						</Layer>
 					</Layers>
 				</Frame>
@@ -127,15 +134,6 @@
 		<!-- Infobulle de l'affaiblissement important : bouton sans image, posé sur la grande icône seule (le grand
 		     bouton couvre toute la case et reste muet) ; le jeu y ouvre l'infobulle de la même aura -->
 		<AuraButton name="LyoruneAuraTip" inherits="CustomAuraButtonTemplate" virtual="true" />
-
-		<!-- Type à dissiper : le jeu y pose l'image du type (goutte de magie, crâne de malédiction...) -->
-		<AuraButton name="LyoruneAuraType" inherits="CustomAuraButtonTemplate" virtual="true">
-			<Layers>
-				<Layer level="OVERLAY">
-					<Texture parentKey="Type" setAllPoints="true" />
-				</Layer>
-			</Layers>
-		</AuraButton>
 
 		<!-- Affaiblissement important : le bouton couvre la case ; grande icône à gauche, contour doré qui pulse -->
 		<AuraButton name="LyoruneAuraBig" inherits="CustomAuraButtonTemplate" virtual="true">
