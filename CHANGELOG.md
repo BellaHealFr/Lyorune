@@ -72,7 +72,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 ### Ajouté
 
-- ▸ Thèmes de classe pour les fenêtres : druide, prêtre, paladin, chaman, ou selon votre classe. (Options › Général et aide)
+- Thèmes de classe pour les fenêtres : druide, prêtre, paladin, chaman, ou selon votre classe. (Options › Général et aide)
 
 ## [1.64.0] - 2026-12-03
 

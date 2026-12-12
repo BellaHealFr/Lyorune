@@ -72,7 +72,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 ### Added
 
-- ▸ Class themes for the windows: druid, priest, paladin, shaman, or your own class. (Options › General and help)
+- Class themes for the windows: druid, priest, paladin, shaman, or your own class. (Options › General and help)
 
 ## [1.64.0] - 2026-12-03
 
