@@ -11952,9 +11952,20 @@ step("C26 : familiers en colonne a part, en face de leur maitre, plus petits ; c
   assert(pet:GetWidth() == math.floor(width * 0.8 + 0.5), "taille reglable")
   Z.db.petSize = 60
   Z.db.horizontal = true Z:Refresh()
-  assert(Z.header:GetAttribute("xOffset") == Z.db.spacing + Z.PetGap() + pw, "en lignes : place a droite de chacun")
+  -- C76 : en lignes, le familier va sous son maitre ; les joueurs restent cote a cote, sans trou
+  assert(Z.header:GetAttribute("xOffset") == Z.db.spacing, "en lignes : joueurs ecartes par les familiers")
+  assert(Z.header:GetAttribute("columnSpacing") == Z.db.spacing + Z.PetGap() + ph, "en lignes : place gardee entre deux rangees")
+  p = pet._points.TOP
+  assert(p and p[2] == owner and p[3] == "BOTTOM" and p[5] == -Z.PetGap() and not pet._points.LEFT, "en lignes : sous son maitre")
+  assert(Z.header:GetAttribute("z-petbelow") == true and Z.header.petRoom == 0 and Z.header.petDrop == ph + Z.PetGap(), "code securise et fond de groupe")
+  Z:TogglePreview(5)
+  local low, cells5 = Z:PreviewPets()[4], Z:PreviewCells(5)
+  assert(low:IsShown() and low._points.TOP and low._points.TOP[3] == "BOTTOM", "mode test : sous son maitre")
+  assert(cells5[2]._points.TOPLEFT[4] == width + Z.db.spacing, "mode test : joueurs cote a cote")
+  Z:TogglePreview(5)
   assert(LyoruneRaid1:GetAttribute("xOffset") == Z.db.spacing, "les groupes du raid gardent leur pas")
-  Z.db.horizontal = false
+  Z.db.horizontal = false Z:Refresh()
+  assert(pet._points.LEFT and not pet._points.TOP and Z.header:GetAttribute("z-petbelow") == nil and Z.header.petDrop == 0, "retour en colonnes")
   -- Portée : la case du familier garde la sienne (opacité générale comprise), pas celle de son maître
   pet:Hide() pet:SetAttribute("unit", "partypet1")
   assert(not pet._events.UNIT_HEALTH, "cache : n'ecoute rien")
@@ -15852,6 +15863,42 @@ step("C57 : pile sous le faux groupe en mode test, pas sur le Joueur 1", functio
     cell.GetLeft, cell.GetRight, cell.GetTop, cell.GetBottom, cell.GetEffectiveScale = nil, nil, nil, nil, nil
   end)
   if Z.previewActive then Z:TogglePreview() end
+  assert(ok, err)
+end)
+
+step("C76 : groupes en lignes, la pile sous les cadres passe sous la rangee des familiers", function()
+  local saved = { pets = Z.db.pets, horizontal = Z.db.horizontal, groupPanel = Z.db.groupPanel }
+  local ok, err = pcall(function()
+    Z.db.pets, Z.db.groupPanel = "PARTY", false
+    local frame = CreateFrame("Frame", nil, UIParent)
+    frame:SetSize(40, 20)
+    local function Bottom(rows, pets, count) -- ou la pile se pose, en pixels de l'ecran
+      Z.db.horizontal, Z.db.pets = rows, pets
+      Z:Refresh()
+      Z:TogglePreview(count)
+      local cell = Z:PreviewCells(count)[1]
+      cell.GetLeft = function() return 100 end cell.GetRight = function() return 200 end
+      cell.GetTop = function() return 900 end cell.GetBottom = function() return 800 end
+      cell.GetEffectiveScale = function() return 1 end
+      local y
+      frame.SetPoint = function(_, _, _, _, _, dy) y = dy end
+      Z.PlaceUnderCells(frame)
+      frame.SetPoint = nil
+      assert(frame.where == "BELOW")
+      cell.GetLeft, cell.GetRight, cell.GetTop, cell.GetBottom, cell.GetEffectiveScale = nil, nil, nil, nil, nil
+      Z:TogglePreview(count)
+      return y
+    end
+    local _, ph = Z.PetSize()
+    local low = Z.PetGap() + ph
+    local base = Bottom(true, "OFF", 5)
+    assert(math.abs(base - Bottom(true, "PARTY", 5) - low / frame:GetEffectiveScale()) < 1 or math.abs(base - Bottom(true, "PARTY", 5) - low) < 1, "pile sous les familiers")
+    assert(Bottom(false, "PARTY", 5) == base, "en colonnes : rien ne change")
+    assert(Bottom(true, "RAID", 10) == Bottom(true, "OFF", 10), "en raid : familiers a droite, rien dessous")
+  end)
+  if Z.previewActive then Z:TogglePreview() end
+  for key, value in pairs(saved) do Z.db[key] = value end
+  Z:Refresh()
   assert(ok, err)
 end)
 
