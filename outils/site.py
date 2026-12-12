@@ -241,15 +241,20 @@ def bloc_demo(t, c):
 def bloc_video(t, c):
     v = t['video']
     if os.path.exists(os.path.join(SRC, 'medias', 'jeu.mp4')):
-        media = (f'<video controls preload="none" playsinline width="1059" height="696" '
+        media = (f'<video controls preload="none" playsinline width="1053" height="692" '
                  f'poster="{c["racine"]}images/captures/options.png"><source src="{c["racine"]}medias/jeu.mp4" '
                  f'type="video/mp4"></video>')
     else:
         media = (f'<img src="{c["racine"]}images/captures/options.png?v={c["build"]}" alt="{attr(v["alt"])}" '
-                 f'width="1059" height="696" loading="lazy">')
+                 f'width="1053" height="692" loading="lazy">')
+    def vue(fichier, cle, largeur, hauteur):
+        return (f'<figure><img src="{c["racine"]}images/captures/{fichier}?v={c["build"]}" alt="{attr(v[cle + "_alt"])}" '
+                f'width="{largeur}" height="{hauteur}" loading="lazy"><figcaption>{v[cle]}</figcaption></figure>')
     return f'''<section class="video conteneur" aria-labelledby="titre-video">
   <h2 id="titre-video">{v['titre']}</h2>
   <figure>{media}<figcaption>{v['legende']}</figcaption></figure>
+  <div class="vues">{vue('options-moderne.png', 'moderne', 1061, 694)}{vue('options-mmorpg.png', 'mmorpg', 1054, 686)}</div>
+  {vue('themes-en.jpg', 'themes', 2688, 1512)}
 </section>'''
 
 
@@ -429,6 +434,8 @@ def bloc_presse(t, c):
     fichiers = [
         ('images/logo.png', p['logo']), ('images/captures/banniere.jpg', p['banniere']),
         ('images/captures/cases.jpg', p['cases']), ('images/captures/options.png', p['options']),
+        ('images/captures/options-moderne.png', p['moderne']), ('images/captures/options-mmorpg.png', p['mmorpg']),
+        ('images/captures/themes-en.jpg', p['themes']),
         ('images/piliers.png', p['piliers']), ('images/runes.png', p['runes']),
         ('presse/presentation.txt', p['textes']),
     ]
@@ -595,7 +602,8 @@ def presse(sortie, textes):
     with zipfile.ZipFile(archive, 'w', zipfile.ZIP_DEFLATED) as z:
         z.write(os.path.join(sortie, 'presse', 'presentation.txt'), 'presentation.txt')
         for f in ('logo.png', 'piliers.png', 'runes.png', 'captures/banniere.jpg', 'captures/cases.jpg',
-                  'captures/options.png'):
+                  'captures/options.png', 'captures/options-moderne.png', 'captures/options-mmorpg.png',
+                  'captures/themes-en.jpg'):
             z.write(os.path.join(sortie, 'images', f), f.replace('captures/', ''))
 
 

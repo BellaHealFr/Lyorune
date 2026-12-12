@@ -75,7 +75,13 @@
   },
   "video": {
     "titre": "In game",
-    "legende": "The options window: on the right, the preview cell follows every setting live, above the test mode's fake group.",
+    "legende": "The options window in the Classic theme (shown here in French): on the right, the preview cell follows every setting live, above the test mode's fake group.",
+    "moderne": "The Modern theme.",
+    "moderne_alt": "Lyorune's options window in the Modern theme",
+    "mmorpg": "The MMORPG theme.",
+    "mmorpg_alt": "Lyorune's options window in the MMORPG theme",
+    "themes": "Window themes: Modern, Classic, MMORPG, one per class and Christmas.",
+    "themes_alt": "Three Lyorune options windows side by side, in the Modern, Classic and MMORPG themes, and the list of themes",
     "alt": "Lyorune in game: the options window, its preview cell and a fake group in test mode"
   },
   "coup": {
@@ -240,6 +246,9 @@
     "banniere": "Banner (JPG)",
     "cases": "The frames (JPG)",
     "options": "The options window (PNG)",
+    "moderne": "The options, Modern theme (PNG)",
+    "mmorpg": "The options, MMORPG theme (PNG)",
+    "themes": "The window themes (JPG)",
     "piliers": "The four pillars (PNG)",
     "runes": "The runic inscription (PNG)",
     "textes": "Short and long descriptions, English and French (TXT)",

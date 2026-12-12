@@ -75,7 +75,13 @@
   },
   "video": {
     "titre": "En jeu",
-    "legende": "La fenêtre d'options (ici en anglais) : à droite, la case témoin suit chaque réglage en direct, au-dessus du faux groupe du mode test.",
+    "legende": "La fenêtre d'options en thème Classique : à droite, la case témoin suit chaque réglage en direct, au-dessus du faux groupe du mode test.",
+    "moderne": "Le thème Moderne.",
+    "moderne_alt": "La fenêtre d'options de Lyorune en thème Moderne",
+    "mmorpg": "Le thème MMORPG.",
+    "mmorpg_alt": "La fenêtre d'options de Lyorune en thème MMORPG",
+    "themes": "Les thèmes des fenêtres : Moderne, Classique, MMORPG, un par classe et Noël.",
+    "themes_alt": "Trois fenêtres d'options de Lyorune côte à côte, en thèmes Moderne, Classique et MMORPG, et la liste des thèmes",
     "alt": "Lyorune en jeu : la fenêtre d'options, sa case témoin et un faux groupe en mode test"
   },
   "coup": {
@@ -240,6 +246,9 @@
     "banniere": "Bannière (JPG)",
     "cases": "Les cases (JPG)",
     "options": "La fenêtre d'options (PNG)",
+    "moderne": "Les options, thème Moderne (PNG)",
+    "mmorpg": "Les options, thème MMORPG (PNG)",
+    "themes": "Les thèmes des fenêtres, en anglais (JPG)",
     "piliers": "Les quatre piliers (PNG)",
     "runes": "L'inscription runique (PNG)",
     "textes": "Textes de présentation, français et anglais (TXT)",

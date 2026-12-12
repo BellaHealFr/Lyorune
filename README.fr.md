@@ -53,13 +53,19 @@ Simple à régler, léger en combat, agréable à regarder. Je l'ai fait pour to
 
 **[Toutes les fonctionnalités en détail](docs/FONCTIONNALITES.md)**
 
+<p align="center"><img src="docs/images/captures/themes-en.jpg" alt="Les thèmes des fenêtres de Lyorune : Moderne, Classique, MMORPG, thèmes de classe et Noël" width="100%"></p>
+
 <!-- captures:debut -->
 ## En images
 
 <table>
 <tr>
 <td width="50%" align="center"><img src="docs/images/captures/cases.jpg" alt="Les cases de Lyorune : vie, mana, soins et rôle d'un coup d'œil"><br><em>Les cases de Lyorune : vie, mana, soins et rôle d'un coup d'œil</em></td>
-<td width="50%" align="center"><img src="docs/images/captures/options.png" alt="Les options : chaque réglage a sa case à cocher"><br><em>Les options : chaque réglage a sa case à cocher</em></td>
+<td width="50%" align="center"><img src="docs/images/captures/options.png" alt="Les options en thème Classique : chaque réglage a sa case à cocher"><br><em>Les options en thème Classique : chaque réglage a sa case à cocher</em></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/images/captures/options-moderne.png" alt="Les options en thème Moderne"><br><em>Les options en thème Moderne</em></td>
+<td width="50%" align="center"><img src="docs/images/captures/options-mmorpg.png" alt="Les options en thème MMORPG"><br><em>Les options en thème MMORPG</em></td>
 </tr>
 </table>
 <!-- captures:fin -->

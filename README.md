@@ -60,13 +60,19 @@ Easy to set up, light in combat, pleasant to look at. I made it for everyone who
 
 **[All features in detail](docs/FEATURES.en.md)**
 
+<p align="center"><img src="docs/images/captures/themes-en.jpg" alt="Lyorune window themes: Modern, Classic, MMORPG, class themes and Christmas" width="100%"></p>
+
 <!-- captures:debut -->
 ## Screenshots
 
 <table>
 <tr>
 <td width="50%" align="center"><img src="docs/images/captures/cases.jpg" alt="Lyorune frames: health, mana, heals and role at a glance"><br><em>Lyorune frames: health, mana, heals and role at a glance</em></td>
-<td width="50%" align="center"><img src="docs/images/captures/options.png" alt="The options: every setting has its checkbox"><br><em>The options: every setting has its checkbox</em></td>
+<td width="50%" align="center"><img src="docs/images/captures/options.png" alt="The options in the Classic theme: every setting has its checkbox"><br><em>The options in the Classic theme: every setting has its checkbox</em></td>
+</tr>
+<tr>
+<td width="50%" align="center"><img src="docs/images/captures/options-moderne.png" alt="The options in the Modern theme"><br><em>The options in the Modern theme</em></td>
+<td width="50%" align="center"><img src="docs/images/captures/options-mmorpg.png" alt="The options in the MMORPG theme"><br><em>The options in the MMORPG theme</em></td>
 </tr>
 </table>
 <!-- captures:fin -->

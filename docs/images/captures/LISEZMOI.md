@@ -11,7 +11,10 @@ ce que l'addon ne fait pas.
 |---|---|
 | `banniere.jpg` | image d'en-tête des README et du site (placée à la main) |
 | `cases.jpg` | les cases : vie, mana, soins et rôle |
-| `options.png` | la fenêtre d'options |
+| `options.png` | la fenêtre d'options, thème Classique |
+| `options-moderne.png` | la fenêtre d'options, thème Moderne |
+| `options-mmorpg.png` | la fenêtre d'options, thème MMORPG |
+| `themes-en.jpg` | les thèmes des fenêtres, en anglais, avec ces trois captures (placée à la main avant la galerie des README) |
 
 ## À faire
 
