@@ -191,7 +191,7 @@
     "intro": "Trois étapes, et un tutoriel d'une minute vous accueille en jeu.",
     "etapes": [
       "Téléchargez la dernière version sur <a href=\"https://www.curseforge.com/wow/addons/lyorune-healing\">CurseForge</a>, sur <a href=\"https://addons.wago.io/addons/lyorune\">Wago</a>, sur <a href=\"https://www.wowinterface.com/downloads/info27323-Lyorune.html\">WoWInterface</a> ou sur la page <a href=\"https://github.com/BellaHealFr/Lyorune/releases/latest\">Releases</a> de GitHub, les quatre seules sources officielles.",
-      "Décompressez l'archive dans <code>World of Warcraft\\_forever_\\Interface\\AddOns\\</code>. Vous devez obtenir un dossier <code>Lyorune</code>. Avec l'application CurseForge ou Wago, rien à faire : elle s'en charge.",
+      "Décompressez l'archive dans <code>World of Warcraft\\_forever_\\Interface\\AddOns\\</code>. Vous devez obtenir deux dossiers, <code>Lyorune</code> et <code>Lyorune_Options</code> : gardez les deux. Avec l'application CurseForge ou Wago, rien à faire : elle s'en charge.",
       "Lancez le jeu. Pas de groupe sous la main ? Tapez <code>/lyorune test</code> pour essayer vos clics sur un faux groupe."
     ],
     "commandes_titre": "Commandes",

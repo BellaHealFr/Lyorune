@@ -4,6 +4,10 @@ manual-changelog:
   filename: RELEASE.md
   markup-type: markdown
 
+# Les options sont un second addon, chargé au premier besoin : son dossier sort à côté de Lyorune dans l'archive
+move-folders:
+  Lyorune/Lyorune_Options: Lyorune_Options
+
 ignore:
   - tests
   - outils

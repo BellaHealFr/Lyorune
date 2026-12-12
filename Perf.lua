@@ -37,6 +37,14 @@ local function Memory(name)
 	return ok and Number(value) or nil
 end
 
+-- Lyorune a deux dossiers (Loader.lua) : une valeur du second s'ajoute à celle du premier, dès qu'il est chargé
+local function Both(name, join, read, metric)
+	local value = read(name, metric)
+	if name ~= ADDON or not value or not Loaded(Z.optionsFolder) then return value end
+	return join(value, read(Z.optionsFolder, metric) or 0)
+end
+local function Sum(a, b) return a + b end
+
 -- Le profileur du jeu (temps réel de chaque addon) : nil s'il manque ou s'il est désactivé
 local function Profiler()
 	local profiler = C_AddOnProfiler
@@ -118,10 +126,10 @@ function Z:Measure()
 		if Loaded(name) then
 			addons[#addons + 1] = {
 				name = name,
-				memory = Memory(name),
-				average = read and read(name, "SessionAverageTime"),
-				recent = read and read(name, "RecentAverageTime"),
-				peak = read and read(name, "PeakTime"),
+				memory = Both(name, Sum, Memory),
+				average = read and Both(name, Sum, read, "SessionAverageTime"),
+				recent = read and Both(name, Sum, read, "RecentAverageTime"),
+				peak = read and Both(name, math.max, read, "PeakTime"),
 			}
 		end
 	end

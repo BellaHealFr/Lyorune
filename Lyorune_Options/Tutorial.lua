@@ -2,7 +2,7 @@
 -- Lyorune - Tutorial.lua : visite guidée, lancée au premier démarrage puis à la demande (/lyorune tuto).
 -- Chaque étape a un titre, un texte, et peut encadrer un élément de l'écran.
 
-local _, Z = ...
+local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 local UI = Z.UI
 local issecret = Z.IsSecret
 

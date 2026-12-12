@@ -1,0 +1,20 @@
+## Interface: 16001
+## Title: Lyorune |cff33dd88(Options)|r
+## Notes: La fenêtre d'options de Lyorune, ses nouveautés, son assistant et sa visite guidée. Se charge toute seule à la première ouverture : laissez ce dossier à côté de « Lyorune ».
+## Notes-enUS: Lyorune's options window, its news, its setup assistant and its guided tour. Loads by itself the first time you open it: keep this folder next to "Lyorune".
+## Author: BellaDroode
+## X-License: Tous droits réservés (voir LICENSE)
+## X-Website: https://github.com/BellaHealFr/Lyorune
+## Version: 1.66.0
+## IconTexture: Interface\AddOns\Lyorune\Media\Logo
+## Category-frFR: Portraits d'unités
+## Category-enUS: Unit Frames
+## Group: Lyorune
+## Dependencies: Lyorune
+## LoadOnDemand: 1
+
+Changes.lua
+Options.lua
+Runes.lua
+Wizard.lua
+Tutorial.lua

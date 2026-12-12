@@ -275,12 +275,13 @@ def compare(old, new):
 # ---------------------------------------------------------------- Lyorune
 
 def lyorune_files():
-    """Fichiers chargés par le jeu : ceux de Lyorune.toc (et Bindings.xml)."""
+    """Fichiers chargés par le jeu : ceux des deux .toc (et Bindings.xml)."""
     files = []
-    for line in interface.read('Lyorune.toc').splitlines():
-        line = line.strip()
-        if line and not line.startswith('#'):
-            files.append(line.replace('\\', '/'))
+    for toc in ('Lyorune.toc', interface.TOC_OPTIONS):
+        for line in interface.read(toc).splitlines():
+            line = line.strip()
+            if line and not line.startswith('#'):
+                files.append(toc[:toc.rfind('/') + 1] + line.replace('\\', '/'))
     if os.path.isfile(os.path.join(ROOT, 'Bindings.xml')):
         files.append('Bindings.xml')
     code = {}

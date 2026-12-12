@@ -57,6 +57,10 @@ Lyorune n'a probablement pas pu se charger. Envoyez quand même le signalement :
 première case, et recopiez le message d'erreur affiché par le jeu s'il y en a un. Vérifiez aussi que le dossier s'appelle
 bien `Interface\AddOns\Lyorune`.
 
+**Les options ne s'ouvrent pas, un message parle de « Lyorune_Options ».**
+La fenêtre d'options est dans un second dossier, `Interface\AddOns\Lyorune_Options`, à côté de `Lyorune`. Quittez le jeu et
+relancez-le : il ne voit un dossier neuf qu'au lancement. S'il manque encore, réinstallez Lyorune avec ses deux dossiers.
+
 **Je ne sais pas si c'est un bug ou un réglage.**
 Regardez d'abord le [guide du joueur](TUTORIEL.md). Dans le doute, signalez-le : une question n'est jamais de trop.
 

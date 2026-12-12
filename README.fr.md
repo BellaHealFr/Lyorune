@@ -82,10 +82,10 @@ Simple à régler, léger en combat, agréable à regarder. Je l'ai fait pour to
 ## Installation
 
 1. Téléchargez la dernière version sur la page [Releases](https://github.com/BellaHealFr/Lyorune/releases/latest), sur [CurseForge](https://www.curseforge.com/wow/addons/lyorune-healing) (projet « Lyorune Healing »), sur [Wago](https://addons.wago.io/addons/lyorune) ou sur [WoWInterface](https://www.wowinterface.com/downloads/info27323-Lyorune.html), tous mis à jour en même temps. Ce sont les quatre seules sources officielles (voir [SECURITY.md](SECURITY.md)). Avec l'application CurseForge ou Wago, les mises à jour s'installent toutes seules. Lyorune peut aussi être installé et mis à jour avec un gestionnaire d'addons comme WowUp ; les quatre pages officielles restent les sources de référence.
-2. Décompressez l'archive dans `World of Warcraft\_forever_\Interface\AddOns\`. Vous devez obtenir un dossier `Lyorune`.
+2. Décompressez l'archive dans `World of Warcraft\_forever_\Interface\AddOns\`. Vous devez obtenir deux dossiers côte à côte, `Lyorune` et `Lyorune_Options` (la fenêtre d'options, chargée seulement quand vous l'ouvrez) : gardez les deux.
 3. Lancez le jeu. Un tutoriel d'une minute s'ouvre à la première connexion, et c'est parti.
 
-Pour mettre à jour, remplacez le dossier `Lyorune` par celui de la nouvelle version. Vos réglages sont conservés.
+Pour mettre à jour, quittez le jeu et remplacez les deux dossiers par ceux de la nouvelle version. Vos réglages sont conservés.
 
 ## Prise en main
 

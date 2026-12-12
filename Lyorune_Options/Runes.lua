@@ -9,7 +9,7 @@
 -- texture), et un groupe ne fait jamais deux fondus dans le même temps.
 -- « Animations réduites » : runes fixes, lueur au survol seulement.
 
-local _, Z = ...
+local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 local UI = Z.UI
 local TEXT = "whomsoever takes up this blade shall wield power eternal"
 local SIZE, STEP, SPACE = 12, 10, 7 -- taille d'une rune, avance par rune, largeur d'une espace
