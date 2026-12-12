@@ -455,20 +455,15 @@ end
 -- un cadre d'infobulle propre à Lyorune, réduit (jamais l'infobulle du jeu retouchée). Le clic reste à la case,
 -- le mouvement de la souris lui est rendu. what : numéro d'un sort, ou nom déjà traduit ; nil : pas d'infobulle.
 -- harmful : un affaiblissement (les autres icônes n'ont l'infobulle qu'avec « Toutes », réglage « auraTooltipsWhich », comme sur les vraies cases).
-local TIP_SCALE = 0.8
-local tip
 local function TipEnter(icon)
 	if not icon.zTip or (Z.db.auraTooltips == "OOC" and InCombatLockdown()) then return end
-	if not tip then
-		tip = CreateFrame("GameTooltip", "LyoruneIconTooltip", UIParent, "GameTooltipTemplate")
-		tip:SetScale(TIP_SCALE)
-	end
+	local tip = Z.IconTip() -- (Auras.lua)
 	tip:SetOwner(icon, "ANCHOR_TOP")
 	if type(icon.zTip) == "number" then tip:SetSpellByID(icon.zTip) else tip:SetText(icon.zTip, 1, 1, 1) end
 	tip:AddLine(Z.L["Exemple : sur une vraie case, l'infobulle du jeu dit ce que fait l'aura et son temps restant."], 0.8, 0.8, 0.8, true)
 	tip:Show()
 end
-local function TipLeave() if tip then tip:Hide() end end
+local function TipLeave() Z.IconTip():Hide() end
 
 local tipOff -- fausse case du mode test qui porte sa couche de clics (posé par Fill)
 local function Tip(icon, what, harmful)

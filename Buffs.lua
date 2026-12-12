@@ -664,7 +664,13 @@ function Z.BuffRows()
 		elseif Recent(entry.unit, entry.spell) then -- je viens de le lui lancer : l'aura arrive
 		elseif Aside(entry.unit, entry.spell) then -- le jeu l'a refusé sur lui (C30)
 		elseif isMe then mine[#mine + 1] = entry
-		elseif entry.away or Away(entry.unit, entry.spell) then far[#far + 1] = entry else near[#near + 1] = entry end
+		elseif entry.away then far[#far + 1] = entry -- (déjà surveillé plus haut)
+		else
+			-- surveillé aussi (C67) : il s'approche ou s'éloigne, la liste se remet dans l'ordre (UpdateRange)
+			local away = Away(entry.unit, entry.spell) and true or false
+			watched[#watched + 1] = { entry.unit, entry.spell, away }
+			if away then far[#far + 1] = entry else near[#near + 1] = entry end
+		end
 	end
 	for _, entry in ipairs(near) do mine[#mine + 1] = entry end
 	for _, entry in ipairs(far) do mine[#mine + 1] = entry end
@@ -1227,11 +1233,12 @@ function Z:UpdateBuffPanel()
 	end
 end
 
--- Plusieurs cases qui changent dans la même seconde : une seule mise à jour du panneau
+-- Plusieurs cases qui changent presque ensemble : une seule mise à jour du panneau, un dixième de seconde après la
+-- première (C67 ; mode performance : trois dixièmes)
 function Z:QueueBuffPanel()
 	if queued then return end
 	queued = true
-	C_Timer.After(0.3, function() Z:Try("panneau des buffs", Z.UpdateBuffPanel, Z) end)
+	C_Timer.After(Z.db.perfMode and 0.3 or 0.1, function() Z:Try("panneau des buffs", Z.UpdateBuffPanel, Z) end)
 end
 
 function Z:BuffPanel()
