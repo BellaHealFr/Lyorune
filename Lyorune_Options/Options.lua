@@ -3183,11 +3183,11 @@ function HOME.RaidFrame(page, width)
 			local n = #block.list
 			-- place d'un familier en face de son maître : seulement dans un bloc où quelqu'un en a un (retour en jeu,
 			-- 07/12 : réservée partout, elle écartait les blocs et réduisait la miniature jusqu'à la rendre illisible)
-			local petRoom = 0
-			if partyPets then for _, m in ipairs(block.list) do if m.pet then petRoom = petGap + petW break end end end
+			local petRoom, petDrop = 0, 0
+			if partyPets then for _, m in ipairs(block.list) do if m.pet then petRoom, petDrop = Z.PetRoom() break end end end
 			local columns, slots = math.ceil(n / perColumn), math.min(n, perColumn)
 			local bw = rows and slots * (w + sp + petRoom) - sp or columns * (w + sp + petRoom) - sp
-			local bh = rows and columns * (h + sp) - sp or slots * (h + sp) - sp
+			local bh = rows and columns * (h + sp + petDrop) - sp or slots * (h + sp) - sp
 			if labelH > 0 then
 				labelUsed = labelUsed + 1
 				local label = self.labels[labelUsed] or UI.Text(self.holder, 10)
@@ -3205,7 +3205,7 @@ function HOME.RaidFrame(page, width)
 				self.cells[used] = cell
 				local col, slot = math.floor((k - 1) / perColumn), (k - 1) % perColumn
 				local cx = rows and slot * (w + sp + petRoom) or col * (w + sp + petRoom)
-				local cy = rows and col * (h + sp) or slot * (h + sp)
+				local cy = rows and col * (h + sp + petDrop) or slot * (h + sp)
 				local health = HOME.RAID_HEALTH[(m.index - 1) % #HOME.RAID_HEALTH + 1]
 				-- buff de groupe manquant sur un joueur de dégâts blessé, s'il le concerne (buff de mana : classe à mana)
 				local missing = buff and not m.me and m.role == "DAMAGER" and health < 90
@@ -3257,7 +3257,7 @@ function HOME.RaidFrame(page, width)
 			pet:ClearAllPoints()
 			if party then
 				pet.name:SetText(L["Familier"])
-				pet:SetPoint("LEFT", cell, "RIGHT", petGap, 0)
+				Z.PlacePet(pet, cell)
 			else
 				pet.name:SetText(m.name) -- en raid : le nom du maître, comme le mode test
 				local column, line = math.floor((k - 1) / perColumn), (k - 1) % perColumn
@@ -8720,7 +8720,7 @@ local function Chapters()
 				{ "check", "showPinned", "Cadre des joueurs épinglés", "Un petit cadre « Épinglés » avec les joueurs de la liste ci-dessous, par exemple un 2e tank. Pour épingler : survolez sa case et tapez /lyorune epingler.", desc = "Pour épingler : survolez une case et tapez /lyorune epingler." },
 				ListBox("pinned", "Joueurs épinglés", "Montrés dans le cadre « Épinglés ». Tapez un nom puis Entrée.", Z.CleanPinName, { dep = { "showPinned", true } }),
 				{ "button", "Épingler ma cible", PinTarget, "Aussi : survolez une case et tapez /lyorune epingler (une macro sur une touche, par exemple).", dep = { "showPinned", true } },
-				{ "seg", "pets", "Familiers", pick = MINI.DispoPick("pets"), nil, "En groupe : les familiers forment une colonne à part, à droite du groupe, chacun en face de son maître, aux couleurs de son maître en plus pâle. En raid aussi : une colonne « Familiers » à droite des groupes, rangée dans l'ordre des groupes, chaque case portant le nom du maître. Un familier apparaît dès qu'il est appelé, même en combat.", desc = "En groupe : en face de leur maître. En raid : une colonne à droite des groupes." },
+				{ "seg", "pets", "Familiers", pick = MINI.DispoPick("pets"), nil, "En groupe : les familiers forment une colonne à part, à droite du groupe, chacun en face de son maître (dessous quand les groupes sont en lignes), aux couleurs de son maître en plus pâle. En raid aussi : une colonne « Familiers » à droite des groupes, rangée dans l'ordre des groupes, chaque case portant le nom du maître. Un familier apparaît dès qu'il est appelé, même en combat.", desc = "En groupe : en face de leur maître. En raid : une colonne à droite des groupes." },
 				{ "step", "petSize", "Taille des familiers (%)", "Taille de leurs cases, par rapport à celle d'un joueur.", short = "Taille de leurs cases", dep = { "pets", "!OFF" } },
 			} },
 			{ "Rangement", tab = "Rangement et position", {

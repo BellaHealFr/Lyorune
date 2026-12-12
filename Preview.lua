@@ -27,6 +27,7 @@ local NAMES = { "Kungen", false, "Tigole", "Kalgan", "Athene", "Pikaboo", "Leero
 	"Zarhym", "Preach", "Bashiok", "Hansol", "Sodapoppin", "Nethaera", "Maximum", "Sco", "Gingi", "Lylirra",
 	"Naowh", "Scripe", "Kaivax", "Esfand", "Holinka", "Celestalon", "Payo", "Towelliee", "Samwise", "Crendor", "Taliesin" }
 local PET_CLASSES = { HUNTER = true, WARLOCK = true }
+Z.PET_CLASSES = PET_CLASSES -- (Buffs.lua, PetDrop)
 
 -- Le faux joueur index tient-il le rôle de tank (le premier de chaque groupe de cinq) ?
 -- Icône claire de la rangée des soins, sans cercle ni nombre (la place a pu porter l'Âme affaiblie, assombrie)
@@ -1168,7 +1169,8 @@ local function Layout()
 	local petWidth, petHeight = Z.PetSize()
 	local gapToPets = Z.PetGap()
 	local petsShown = db.pets == "RAID" or (party and db.pets == "PARTY")
-	local petRoom = (party and db.pets ~= "OFF") and gapToPets + petWidth or 0
+	local petRoom, petDrop = 0, 0
+	if party then petRoom, petDrop = Z.PetRoom() end
 	local owners = {}
 	local pass = {} -- rangées d'icônes : un seul calcul pour toutes les fausses cases (Z.PassRows, comme Z:Refresh)
 	wipe(cellOf)
@@ -1179,13 +1181,13 @@ local function Layout()
 			local group, slot = math.floor((place - 1) / perColumn), (place - 1) % perColumn
 			local x, y
 			if db.horizontal then
-				x, y = slot * (width + db.spacing + petRoom), -group * (height + db.spacing + apart)
+				x, y = slot * (width + db.spacing), -group * (height + db.spacing + apart + petDrop)
 			else
 				x, y = group * (width + db.spacing + apart + petRoom), -slot * (height + db.spacing)
 			end
 			cell:ClearAllPoints()
 			cell:SetPoint("TOPLEFT", container, "TOPLEFT", x, y)
-			cell.petRoom = petRoom -- le fond de groupe compte la colonne des familiers (Z.StylePanel)
+			cell.petRoom, cell.petDrop = petRoom, petDrop -- le fond de groupe compte les familiers (Z.StylePanel)
 			Z.DrawFakeCell(cell, order[place], false, width, height, Z.PassRows(pass))
 			cellOf[order[place]] = cell
 			cell.zIndex = order[place] -- (la couche de clics retrouve le faux joueur de sa case)
@@ -1212,7 +1214,7 @@ local function Layout()
 		pet:ClearAllPoints()
 		if party then
 			pet.name:SetText(Z.L["Familier"])
-			pet:SetPoint("LEFT", cell, "RIGHT", gapToPets, 0)
+			Z.PlacePet(pet, cell)
 		else
 			pet.name:SetText(NameOf(index)) -- en raid : le nom du maître
 			local column, line = math.floor((k - 1) / perColumn), (k - 1) % perColumn -- comme le vrai cadre
@@ -1239,8 +1241,8 @@ local function Layout()
 			container.box = container.box or CreateFrame("Frame", nil, container)
 			container.box:ClearAllPoints()
 			container.box:SetPoint("TOPLEFT", container, "TOPLEFT")
-			container.box:SetSize(columns * width + (columns - 1) * db.spacing, rows * height + (rows - 1) * db.spacing)
-			container.box.petRoom = petRoom
+			container.box:SetSize(columns * width + (columns - 1) * (db.spacing + petRoom), rows * height + (rows - 1) * (db.spacing + petDrop))
+			container.box.petRoom, container.box.petDrop = petRoom, petDrop
 			first, last = container.box, container.box
 		end
 		local panel = container.panels[group]

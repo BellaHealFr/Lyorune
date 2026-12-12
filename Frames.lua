@@ -260,6 +260,20 @@ function Z.PetSize()
 end
 -- Écart entre les joueurs et la colonne de leurs familiers : un vrai espace, plus large qu'entre deux cases
 function Z.PetGap() return db.spacing + 8 end
+-- Place gardée aux familiers collés à leur maître (groupe de cinq) : à droite de chaque joueur, ou dessous quand les
+-- groupes sont en lignes (C76 : à droite, elle écartait tous les joueurs). Rend la largeur, puis la hauteur.
+function Z.PetRoom()
+	if db.pets == "OFF" then return 0, 0 end
+	local width, height = Z.PetSize()
+	if db.horizontal then return 0, Z.PetGap() + height end
+	return Z.PetGap() + width, 0
+end
+-- Pose un familier contre son maître, après un vrai espace (aussi dans CONFIG_SNIPPET, pour une case créée en combat)
+function Z.PlacePet(pet, owner)
+	pet:ClearAllPoints()
+	if db.horizontal then pet:SetPoint("TOP", owner, "BOTTOM", 0, -Z.PetGap())
+	else pet:SetPoint("LEFT", owner, "RIGHT", Z.PetGap(), 0) end
+end
 
 -- Taille des icônes de la case (rôle, marqueur, grande icône...) : 30 % de sa hauteur, 10 pixels au moins.
 -- Les rangées de mes soins et des affaiblissements ont leur propre taille, selon la forme (Z.AuraRows).
@@ -2020,7 +2034,8 @@ function Z.StylePanel(panel, first, last)
 	local theme, rounded = Z:Theme(), db.corners == "ROUND"
 	panel:ClearAllPoints()
 	panel:SetPoint("TOPLEFT", first, "TOPLEFT", -PANEL_OUTSET, PANEL_OUTSET)
-	panel:SetPoint("BOTTOMRIGHT", last or first, "BOTTOMRIGHT", PANEL_OUTSET + ((last or first).petRoom or 0), -PANEL_OUTSET)
+	local corner = last or first
+	panel:SetPoint("BOTTOMRIGHT", corner, "BOTTOMRIGHT", PANEL_OUTSET + (corner.petRoom or 0), -PANEL_OUTSET - (corner.petDrop or 0))
 	local r, g, bl = theme.bg[1], theme.bg[2], theme.bg[3]
 	panel.bg:SetVertexColor(r, g, bl, 0.75)
 	panel.bgRound:SetVertexColor(r, g, bl, 0.75)
@@ -2287,7 +2302,7 @@ local CONFIG_SNIPPET = [[-- Lyorune
 	self:SetAttribute("*type2", "togglemenu")
 	self:SetAttribute("toggleForVehicle", true)
 	self:SetAttribute("ping-receiver", header:GetAttribute("z-ping"))
-	local pet -- case du familier collée à droite (cadre « Groupe », Pets.xml)
+	local pet -- case du familier collée à droite, ou dessous en lignes (cadre « Groupe », Pets.xml)
 	local kids = newtable(self:GetChildren())
 	for i = 1, #kids do
 		if kids[i]:GetAttribute("z-pet") then pet = kids[i] end
@@ -2296,7 +2311,11 @@ local CONFIG_SNIPPET = [[-- Lyorune
 		pet:SetWidth(header:GetAttribute("z-petwidth") or 30)
 		pet:SetHeight(header:GetAttribute("z-petheight") or 16)
 		pet:ClearAllPoints()
-		pet:SetPoint("LEFT", self, "RIGHT", header:GetAttribute("z-petgap") or 0, 0)
+		if header:GetAttribute("z-petbelow") then
+			pet:SetPoint("TOP", self, "BOTTOM", 0, -(header:GetAttribute("z-petgap") or 0))
+		else
+			pet:SetPoint("LEFT", self, "RIGHT", header:GetAttribute("z-petgap") or 0, 0)
+		end
 		pet:SetAttribute("*type1", "target")
 		pet:SetAttribute("*type2", "togglemenu")
 	end
@@ -2559,6 +2578,7 @@ local function HeaderAttributes(h, width, height, petWidth, petHeight, grid, per
 	h:SetAttribute("z-petwidth", petWidth) -- case du familier en face de son maître (cadre « Groupe », CONFIG_SNIPPET)
 	h:SetAttribute("z-petheight", petHeight)
 	h:SetAttribute("z-petgap", Z.PetGap())
+	h:SetAttribute("z-petbelow", db.horizontal or nil)
 	-- « Groupe » ne montre jamais plus de 5 joueurs : pas de colonnes en trop, donc pas de cases en trop
 	h:SetAttribute("maxColumns", math.ceil((def.key == "main" and 5 or 40) / perColumn))
 	if def.key == "main" then
@@ -2607,16 +2627,17 @@ local function HeaderAttributes(h, width, height, petWidth, petHeight, grid, per
 		ApplySort(h)
 	end
 	h:SetAttribute("z-ping", db.pingCells or nil) -- cases créées plus tard, même en combat (CONFIG_SNIPPET)
-	-- Familiers : la place de leur colonne à droite de chaque joueur du cadre « Groupe »
-	local petRoom = def.key == "main" and db.pets ~= "OFF" and Z.PetGap() + petWidth or 0
-	h.petRoom = petRoom -- au-delà du bord droit du cadre (fond de groupe)
+	-- Familiers : leur place à droite de chaque joueur du cadre « Groupe », ou dessous en lignes
+	local petRoom, petDrop = 0, 0
+	if def.key == "main" then petRoom, petDrop = Z.PetRoom() end
+	h.petRoom, h.petDrop = petRoom, petDrop -- au-delà du bord du cadre (fond de groupe)
 	if db.horizontal then
 		h:SetAttribute("point", "LEFT")
-		h:SetAttribute("xOffset", db.spacing + petRoom)
+		h:SetAttribute("xOffset", db.spacing)
 		h:SetAttribute("yOffset", 0)
 		h:SetAttribute("columnAnchorPoint", "TOP")
 		-- colonne des familiers du raid : chaque rangée à la hauteur d'une ligne de joueurs
-		h:SetAttribute("columnSpacing", db.spacing + (pets and height - petHeight or 0))
+		h:SetAttribute("columnSpacing", db.spacing + petDrop + (pets and height - petHeight or 0))
 	else
 		h:SetAttribute("point", "TOP")
 		h:SetAttribute("xOffset", 0)
@@ -2713,9 +2734,8 @@ local function ApplyLayout()
 		if b.isPet then b:SetSize(petWidth, petHeight) else b:SetSize(width, height) end
 		-- (pas sur un familier collé : son modèle n'est pas du type « signal » du jeu)
 		if PING_TEMPLATE ~= "" and not b.owner then b:SetAttribute("ping-receiver", db.pingCells or nil) end
-		if b.owner then -- familier collé à droite de son maître (C26)
-			b:ClearAllPoints()
-			b:SetPoint("LEFT", b.owner, "RIGHT", Z.PetGap(), 0) -- en face de son maître, après un vrai espace
+		if b.owner then -- familier collé à son maître (C26)
+			Z.PlacePet(b, b.owner)
 			WatchPet(b)
 		end
 	end

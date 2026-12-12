@@ -1009,7 +1009,29 @@ local function StyleTile(tile, entry, others)
 	return w, h
 end
 
--- Bord des cases des cadres du groupe (pas les tanks, familiers, épinglés ni la cible), en pixels de l'écran
+-- Groupes en lignes : les familiers sont sous leur maître (C76), la pile passe dessous. Leur place compte dès qu'un
+-- joueur du groupe est d'une classe à familier, montré ou non : un familier appelé en combat ne couvre rien.
+local function PetDrop()
+	local _, drop = Z.PetRoom()
+	local raid
+	if Z.previewActive then raid = Z:PreviewSize() > 5 else raid = IsInRaid() end
+	if drop == 0 or raid then return 0 end
+	if Z.db.groupPanel then return drop end -- le fond de groupe compte toujours cette place
+	if Z.previewActive then
+		for _, pet in pairs(Z:PreviewPets()) do if pet:IsShown() then return drop end end
+		return 0
+	end
+	for _, b in ipairs(Z.buttons) do
+		if b.petCell and MainCell(b) then
+			local _, class = UnitClass(b.unit)
+			if b.petCell:IsVisible() or not issecret(class) and class and Z.PET_CLASSES[class] then return drop end
+		end
+	end
+	return 0
+end
+
+-- Bord des cases des cadres du groupe (pas les tanks, familiers, épinglés ni la cible), en pixels de l'écran ; en
+-- bas, la rangée des familiers comprise
 local function MainCells()
 	local left, bottom, top, right, scale
 	local cells, counted = StackCells()
@@ -1027,6 +1049,7 @@ local function MainCells()
 			end
 		end
 	end
+	if bottom then bottom = bottom - PetDrop() * scale end
 	return left, bottom, top, scale, right
 end
 
