@@ -10924,6 +10924,29 @@ step("C67 : buffs relus quand un coequipier sort de combat, se releve ou revient
     local found
     for _, row in ipairs(Z.BuffRows()) do if row.unit == other.unit then found = true end end
     assert(found, "sorti de combat : pas propose")
+    -- C70 : buff pose, vu par la case, puis enleve aussitot : propose de nouveau sans attendre la fin des 4 secondes
+    do
+      Z:UpdateBuffPanel()
+      local e, oldName = LyoruneNextBuff.entry, C_Spell.GetSpellName
+      local function Proposed()
+        for _, r in ipairs(Z.BuffRows()) do if r.unit == e.unit and r.spell == e.spell then return true end end
+        return false
+      end
+      local function Read() FireEvent("UNIT_AURA", e.unit) RunUpdates() end
+      C_Spell.GetSpellName = function(id) if id == 999999 then return e.spell end return oldName(id) end
+      LyoruneNextBuff:Run("PreClick", "LeftButton")
+      FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 999999)
+      assert(not Proposed(), "C70 : propose avant que l'aura arrive")
+      Read() -- une relecture avant l'arrivee de l'aura ne leve rien (sinon le sort partirait deux fois)
+      assert(not Proposed(), "C70 : mise de cote levee sans le buff")
+      AURAS = { HELPFUL = { { name = e.spell, spellId = 999998, expirationTime = NOW + 1800, duration = 1800, auraInstanceID = 70 } } }
+      Read()
+      assert(not Proposed(), "C70 : propose alors que le buff est la")
+      AURAS = {}
+      Read()
+      assert(Proposed(), "C70 : buff enleve, toujours mis de cote")
+      C_Spell.GetSpellName = oldName
+    end
     -- il y entre : plus propose, sans attendre autre chose
     fights, queued = true, 0
     FireEvent("UNIT_FLAGS", other.unit)
