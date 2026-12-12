@@ -17,13 +17,16 @@ DOSSIER = os.path.join(ROOT, 'docs', 'images', 'captures')
 LARGEUR_MAX = 1600
 
 # (nom du fichier sans extension, légende française, légende anglaise)
+# themes-en.jpg (thèmes des fenêtres) est placée à la main juste avant la galerie.
 # banniere.jpg, dans le même dossier, est l'image d'en-tête : placée à la main en haut des deux pages et du site.
 CAPTURES = [
     ('cases', 'Les cases de Lyorune : vie, mana, soins et rôle d\'un coup d\'œil', 'Lyorune frames: health, mana, heals and role at a glance'),
     ('groupe', 'En donjon : tout le groupe sous les yeux', 'In a dungeon: the whole group at a glance'),
     ('raid', 'En raid : 25 ou 40 joueurs, toujours lisibles', 'In a raid: 25 or 40 players, still readable'),
     ('dissipation', 'Une case se colore : vous pouvez dissiper', 'A frame lights up: you can dispel'),
-    ('options', 'Les options : chaque réglage a sa case à cocher', 'The options: every setting has its checkbox'),
+    ('options', 'Les options en thème Classique : chaque réglage a sa case à cocher', 'The options in the Classic theme: every setting has its checkbox'),
+    ('options-moderne', 'Les options en thème Moderne', 'The options in the Modern theme'),
+    ('options-mmorpg', 'Les options en thème MMORPG', 'The options in the MMORPG theme'),
     ('clics', 'Vos sorts sur vos clics, en choisissant leur icône', 'Your spells on your clicks, picked by icon'),
     ('themes', 'Cinq thèmes pour accorder Lyorune à votre interface', 'Five themes to match your interface'),
     ('minicarte', 'Le bouton de la mini-carte', 'The minimap button'),
