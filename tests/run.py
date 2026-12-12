@@ -2607,6 +2607,64 @@ step("C64 : profil en cours propre a chaque personnage", function()
   FireEvent("ADDON_LOADED", "Lyorune")
 end)
 
+step("C75 : un transfert (profil ou code) garde la taille des cases, la place et la taille des elements", function()
+  local db = Z.db
+  local saved, places = {}, CopyTable(db.placement)
+  for key, value in pairs(db) do if type(value) ~= "table" then saved[key] = value end end
+  local profiles, backup = db.profiles, db.importBackup
+  local ok, err = pcall(function()
+    local want = { BAR = { hots = { -3, 2, 110 }, role = { 4, 4 } }, TILE = { debuffs = { 1, 2, 90 } } }
+    local function Mine() -- l'autre personnage : d'autres reglages, d'autres placements
+      db.shape, db.width, db.height, db.scale, db.fontSize = "TILE", 90, 50, 100, 11
+      wipe(db.placement)
+      db.placement.BAR, db.placement.SQUARE = { name = { 1, 1 } }, { text = { 5, 5 } }
+      Z:Refresh()
+    end
+    local function Theirs()
+      db.shape, db.width, db.height, db.scale, db.fontSize = "BAR", 170, 60, 120, 13
+      wipe(db.placement)
+      for shape, elements in pairs(want) do db.placement[shape] = CopyTable(elements) end
+      Z:Refresh()
+    end
+    local function Check(how)
+      assert(db.shape == "BAR" and db.width == 170 and db.height == 60 and db.scale == 120 and db.fontSize == 13, how .. " : taille perdue")
+      assert(Z.buttons[1]:GetWidth() == 170 and Z.header:GetScale() == 1.2, how .. " : case pas a la taille " .. tostring(Z.buttons[1]:GetWidth()))
+      assert(Z.UI.Same(db.placement, want), how .. " : placements")
+    end
+    db.profiles, db.activeProfile, db.autoProfile = {}, "", false
+    -- le code de partage : tout arrive, rien des placements d'avant ne reste ; l'annulation les rend
+    Theirs() local code = Z:Export()
+    Mine() assert(Z:Import(code)) Check("code")
+    assert(Z:UndoImport() and db.width == 90 and db.placement.SQUARE.text[1] == 5 and db.placement.BAR.name, "annulation")
+    -- un profil charge a la main : pareil, et la copie du profil n'est pas liee a mes placements
+    Theirs() assert(Z:SaveProfile("A")) db.activeProfile = ""
+    Mine() assert(Z:SaveProfile("B") and Z:LoadProfile("A")) Check("profil")
+    db.placement.BAR.hots[1] = 9
+    assert(db.profiles.A.places.BAR.hots[1] == -3, "profil lie aux placements du personnage")
+    assert(Z:LoadProfile("B") and db.placement.SQUARE.text[1] == 5 and not db.placement.TILE, "retour : mes placements")
+    -- change tout seul : la taille suit, mes placements restent
+    assert(Z:LoadProfile("A", true) and db.width == 170 and db.placement.SQUARE.text[1] == 5, "changement automatique")
+    -- profil d'avant, sans placements : ceux du personnage du meme nom, sinon les miens restent
+    db.placements = db.placements or {}
+    db.placements["Autre Perso"] = want
+    db.profiles["Autre Perso"], db.profiles.Vieux = { width = 170 }, { width = 100 }
+    Mine() assert(Z:LoadProfile("Vieux") and db.width == 100 and db.placement.SQUARE, "profil ancien")
+    assert(Z:LoadProfile("Autre Perso") and Z.UI.Same(db.placement, want), "profil au nom d'un personnage")
+    -- copier une partie : les placements vont avec Apparence, pas avec une autre
+    Mine() db.activeProfile = "B"
+    db.profiles.A.places = CopyTable(want)
+    assert(Z:CopyProfileParts("A", "B", { Disposition = true }) and db.placement.SQUARE, "autre partie : placements gardes")
+    assert(Z:CopyProfileParts("A", "B", { Apparence = true })) assert(Z.UI.Same(db.placement, want), "Apparence copiee")
+  end)
+  if db.placements then db.placements["Autre Perso"] = nil end
+  for key, value in pairs(saved) do db[key] = value end
+  db.profiles, db.importBackup = profiles, backup
+  wipe(db.placement)
+  for shape, elements in pairs(places) do db.placement[shape] = elements end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("etape 8 : profils automatiques, cible et focalisation", function()
   local width, shape, clicks = Z.db.width, Z.db.shape, CopyTable(Z:GetClicks())
   Z.db.profiles, Z.db.autoProfiles, Z.db.activeProfile = {}, {}, ""

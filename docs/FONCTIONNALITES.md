@@ -167,7 +167,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Quatre formes de case aux icônes rangées à leur mesure.
 - Icônes placées par défaut sans jamais se couvrir.
 - Chaque élément de la case placé, agrandi, affiché ou masqué à votre idée (sa place profite alors aux autres).
-- Placements propres à chaque personnage et copiables de l'un à l'autre.
+- Placements propres à chaque personnage, copiables de l'un à l'autre et repris avec un profil ou un code de partage.
 - Rangement par groupe ou par rôle.
 - Cadre séparé pour les tanks.
 - Familiers en face de leur maître.

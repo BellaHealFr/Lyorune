@@ -274,6 +274,9 @@ function Z:Import(code)
 	for class in pairs(clicks) do Z.db.clickVariants[class] = variants[class] or {} end
 	for class in pairs(hovers) do Z.db.clickVariants[class] = variants[class] or {} end
 	for list, names in pairs(lists) do Z.db[list] = names end
+	-- un code d'aujourd'hui dit tous les placements : un élément laissé à sa place d'origine chez l'autre y revient
+	-- aussi ici (C75 ; avant, mes propres déplacements restaient mêlés aux siens)
+	if placesVersion then wipe(Z.db.placement) end
 	for shape, elements in pairs(places) do Z.db.placement[shape] = elements end
 	-- code d'avant la 1.49.0 : ses décalages partent des anciennes places d'origine
 	if next(places) and (placesVersion or 1) < PLACES_VERSION then Z.MigratePlacement(nil, places) end
@@ -409,7 +412,16 @@ local function Snapshot()
 			copy[key] = type(value) == "table" and CopyTable(value) or value
 		end
 	end
+	copy.places = CopyTable(Z.db.placement) -- lus seulement par LoadProfile et CopyProfileParts (C75)
 	return copy
+end
+
+-- Placements d'un profil (C75). Profil d'avant la 1.67.3, sans eux : ceux du personnage dont il porte le nom
+-- (Z:MakeCharProfile), sinon nil, et les miens ne changent pas.
+local function ProfilePlaces(name)
+	local places = Z.db.profiles[name].places
+	if places == nil and name ~= Z.CharKey() then places = (Z.db.placements or {})[name] end
+	return type(places) == "table" and places or nil
 end
 
 -- Une valeur d'un profil enregistré, contrôlée comme un réglage reçu : un profil d'une version plus ancienne ne
@@ -467,12 +479,16 @@ local function ApplyProfile(db, profile)
 end
 
 -- Charge un profil. Le profil en cours garde d'abord ce qui a été réglé pendant qu'il était actif.
-function Z:LoadProfile(name)
+-- Chargé à la main, il apporte aussi ses placements (C75, décision de l'auteur du 12/12/2026) ; changé tout seul
+-- (auto : taille du groupe, champ de bataille), les placements du personnage ne bougent pas.
+function Z:LoadProfile(name, auto)
 	local profile = Z.db.profiles[name]
 	if not profile then return false end
 	local active = Z.db.activeProfile
 	if active ~= name and Z.db.profiles[active] then Z.db.profiles[active] = Snapshot() end
+	local places = not auto and ProfilePlaces(name)
 	ApplyProfile(Z.db, profile)
+	if places then Z.TakePlacements(places) end
 	Z.db.activeProfile = name
 	Z:Refresh()
 	return true
@@ -564,6 +580,11 @@ function Z:CopyProfileParts(from, to, parts)
 			count = count + 1
 		end
 	end
+	-- les placements vont avec Apparence, où ils se règlent (C75)
+	local places = parts.Apparence and (from == active and source.places or ProfilePlaces(from))
+	if places then
+		if to == active then Z.TakePlacements(places) else profiles[to].places = CopyTable(places) end
+	end
 	if to == active then Z:Refresh() end
 	return true, (L["%d réglages copiés de « %s » vers « %s »."]):format(count, from, to)
 end
@@ -653,7 +674,7 @@ function Z:CheckAutoProfile()
 	if not name or name == Z.db.activeProfile then return end
 	Z:Safe("profile", function()
 		local wanted = Z:WantedProfile() -- le groupe a pu changer encore pendant le combat
-		if wanted and wanted ~= Z.db.activeProfile and Z:LoadProfile(wanted) then
+		if wanted and wanted ~= Z.db.activeProfile and Z:LoadProfile(wanted, true) then
 			Z:Print((Z.L["profil « %s » appliqué (%s)."]):format(wanted, Z.SituationLabel(Z.Situation())))
 			if Z.RefreshProfiles then Z.RefreshProfiles() end
 		end

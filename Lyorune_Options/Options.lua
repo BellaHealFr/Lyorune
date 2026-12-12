@@ -2409,7 +2409,7 @@ local function ProfileBox(page, width)
 	end)
 	load:SetPoint("TOPLEFT")
 	load.label:SetJustifyH("CENTER")
-	Explain(load, L["Charger"], "Applique le profil choisi. Le profil en cours est enregistré tout seul avant d'en changer.")
+	Explain(load, L["Charger"], "Applique le profil choisi, avec la place et la taille de ses éléments, même s'il vient d'un autre personnage. Le profil en cours est enregistré tout seul avant d'en changer.")
 	box.load = load
 	local delete = ArmedButton(actions, "Supprimer", "Confirmer", 100, function()
 		if not selected then return end

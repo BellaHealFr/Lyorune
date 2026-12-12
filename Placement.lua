@@ -455,7 +455,8 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Placements propres à chaque personnage (1.49.0) : LyoruneDB.placements["Nom-Royaume"], dans le fichier du compte
 -- pour pouvoir copier ceux d'un autre personnage. Z.db.placement est celui du personnage connecté (Core.lua,
--- LoadPlacements) ; il ne suit pas les profils (Z.notInProfile). Le code de partage reste celui de ce personnage.
+-- LoadPlacements) ; un profil chargé à la main ou un code reçu le remplace (C75, Share.lua), un profil changé tout
+-- seul jamais.
 ----------------------------------------------------------------------------------------------------
 -- Les autres personnages qui ont au moins un élément placé, dans l'ordre alphabétique (sans mon ancienne clé, C49 :
 -- ses placements sont déjà les miens)
@@ -473,13 +474,19 @@ function Z.CopyPlacements(name)
 	local all = LyoruneDB and LyoruneDB.placements
 	local from = type(all) == "table" and all[name]
 	if name == Z.CharKey() or type(from) ~= "table" then return false end
+	Z.TakePlacements(from)
+	return true
+end
+
+-- Mes placements (toutes les formes) remplacés par une copie de ceux-ci : un autre personnage, ou un profil chargé à
+-- la main (Share.lua)
+function Z.TakePlacements(from)
 	local mine = Z.db.placement
 	wipe(mine)
 	for shape, elements in pairs(from) do
 		if Z.shapes[shape] and type(elements) == "table" then mine[shape] = CopyTable(elements) end
 	end
 	cache = nil
-	return true
 end
 
 ----------------------------------------------------------------------------------------------------
