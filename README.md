@@ -108,7 +108,7 @@ No group at hand? Type `/lyorune test`: a fake group appears, with its wounded p
 |---|---|
 | `/lyorune` | Open the options |
 | `/lyorune test` | Show or hide the fake group |
-| `/lyorune test 5` | The fake group with 5 players (or 10, 25, 40) |
+| `/lyorune test 5` | The fake group with 5 players (or 10, 20, 40) |
 | `/lyorune tuto` | Restart the tutorial |
 | `/lyorune lock` | Lock or unlock the frames' position |
 | `/lyorune bug` | Report a problem |
@@ -137,7 +137,7 @@ Outside dungeons and raids, the game does not let an addon write in /say on its 
 They never move in combat. Out of combat, `/lyorune lock` unlocks them (or set "Moving the frames", Layout chapter), then drag the "Group" label. `/lyorune reset` moves them back to the centre of the screen.
 
 **The game slows down in a big raid.**
-Turn on "Performance mode" (General and help chapter, Performance part): range is then checked only once per second, and nothing disappears from your cells. `/lyorune measure`, out of combat, shows the time Lyorune takes for 5, 25 and 40 players.
+Turn on "Performance mode" (General and help chapter, Performance part): range is then checked only once per second, and nothing disappears from your cells. `/lyorune measure`, out of combat, shows the time Lyorune takes for 5, 20 and 40 players.
 
 ## Something wrong? Tell me
 

@@ -1,7 +1,7 @@
 -- Lyorune (c) 2026 BellaDroode. Tous droits réservés, voir LICENSE.
 -- Lyorune - Perf.lua : /lyorune mesure. Combien coûte Lyorune, sur cet ordinateur ?
 --
--- 1. Le vrai code des cases tourne sur un faux groupe de 5, 25 et 40 joueurs (les cases du mode test, aucun
+-- 1. Le vrai code des cases tourne sur un faux groupe de 5, 20 et 40 joueurs (les cases du mode test, aucun
 --    cadre de plus), chronométré. On en tire le coût d'un combat de raid chargé.
 -- 2. La mémoire de Lyorune et celle des autres addons de soin chargés, et leur temps réel par image quand le
 --    profileur du jeu est actif : la comparaison se fait dans les mêmes conditions, sur la même partie.
@@ -10,7 +10,7 @@
 
 local ADDON, Z = ...
 
-local SIZES = { 5, 25, 40 }
+local SIZES = { 5, 20, 40 }
 local ROUNDS = 10 -- chaque mise à jour est répétée pour une mesure stable
 -- Combat de raid chargé : nombre de changements par joueur et par seconde (hypothèse plutôt haute)
 local RATES = { health = 4, prediction = 3, auras = 3, power = 2 }

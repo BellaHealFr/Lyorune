@@ -56,7 +56,7 @@ Z.translations.enUS = {
 	-- Cadres
 	["Taille des cases"] = "Cell size", ["Largeur"] = "Width", ["Hauteur"] = "Height", ["Espacement"] = "Spacing",
 	["Réduire les cases en grand raid"] = "Shrink cells in large raids",
-	["Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 25 de 15 %, jamais sous les tailles minimales. Barre et Bandeau en largeur seulement, le Carré ne change pas."] = "Cells shrink by 8% above 10 players and by 15% above 25, never below the minimum sizes. Bar and Strip only in width; Square does not change.",
+	["Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 20 de 15 %, jamais sous les tailles minimales. Barre et Bandeau en largeur seulement, le Carré ne change pas."] = "Cells shrink by 8% above 10 players and by 15% above 20, never below the minimum sizes. Bar and Strip only in width; Square does not change.",
 	["Rangement"] = "Sorting", ["Rangement des joueurs"] = "Player sorting", ["Ordre des rôles"] = "Role order",
 	["Utilisé quand le rangement est « Par rôle »."] = "Used when sorting is set to \"By role\".",
 	["Sens des groupes"] = "Group direction", ["Position"] = "Position",
@@ -566,8 +566,8 @@ Z.translations.enUS = {
 	["Le |cff33dd88mode test|r affiche un faux groupe qui vit comme un vrai : "
 			.. "joueurs blessés, soins en route, dissipation, vie basse. Cliquez une case : votre vrai sort part sur vous, "
 			.. "et la case réagit (soin, buff, résurrection de Leeroy).\n\n"
-			.. "Ouvrez-le avec |cff33dd88/lyorune test|r, ou avec « 5 », « 10 », « 25 » ou « 40 » sous la case témoin des options. Glissez son bandeau pour le déplacer ; un second clic sur le même nombre, ou le bouton |cff33dd88Fermer|r au bout du bandeau, le quitte ; il se ferme aussi tout seul en combat."] =
-		"|cff33dd88Test mode|r shows a fake group that lives like a real one: wounded players, incoming heals, dispels, low health. Click a cell: your real spell is cast on you, and the cell reacts (heal, buff, Leeroy's resurrection).\n\nOpen it with |cff33dd88/lyorune test|r, or with \"5\", \"10\", \"25\" or \"40\" under the preview cell of the options. Drag its banner to move it; a second click on the same number, or the |cff33dd88Close|r button at the end of the banner, leaves it; it also closes by itself in combat.",
+			.. "Ouvrez-le avec |cff33dd88/lyorune test|r, ou avec « 5 », « 10 », « 20 » ou « 40 » sous la case témoin des options. Glissez son bandeau pour le déplacer ; un second clic sur le même nombre, ou le bouton |cff33dd88Fermer|r au bout du bandeau, le quitte ; il se ferme aussi tout seul en combat."] =
+		"|cff33dd88Test mode|r shows a fake group that lives like a real one: wounded players, incoming heals, dispels, low health. Click a cell: your real spell is cast on you, and the cell reacts (heal, buff, Leeroy's resurrection).\n\nOpen it with |cff33dd88/lyorune test|r, or with \"5\", \"10\", \"20\" or \"40\" under the preview cell of the options. Drag its banner to move it; a second click on the same number, or the |cff33dd88Close|r button at the end of the banner, leaves it; it also closes by itself in combat.",
 	["Tout se règle ici et s'enregistre tout seul. Rien n'est obligatoire : chaque élément a sa case à cocher.\n\n"
 			.. "À gauche, les |cff33dd88chapitres|r, rangés en cinq familles (Commencer, Soigner, Voir, Groupe, Partager) ; un chiffre d'or compte vos réglages changés.\n\n"
 			.. "Son habillage se choisit dans Général et aide, sur des vignettes : Moderne, Classique, MMORPG, Noël ou celui de votre classe. Sa partie Aide apprend à lire une case, sur de vraies cases."] =
@@ -577,8 +577,8 @@ Z.translations.enUS = {
 			.. "ou « Annuler mes changements », en bas à gauche. En bas à droite, « Enregistrer mes réglages » les garde sous un nom."] =
 		"The whole chapter fits on one page, each part under its title; its |cff33dd88tabs|r, below its name, scroll to them and follow your reading (the open one is underlined). The box at the end of a title turns its part's feature on or off; the settings that depend on it turn grey, and a setting that belongs to one choice only (Role order, with \"By role\" sorting) only appears with it. At the top of a part, a |cff33dd88strip|r of fake cells shows what its settings change; its bars glide when you change one, with \"Animated bars\". A choice you can see is picked as thumbnails, small cells drawn with that choice. A number is set on a rail: its |cffffd140golden line|r marks the default value. Names are short there, the search keeps the full name; hover a setting and its explanation shows in \"What it does\".\n\nTo go back: the |cffffd140golden rune|r of a changed setting, \"Reset this page\" next to the chapter name, or \"Undo my changes\", at the bottom left. At the bottom right, \"Save my settings\" keeps them under a name.",
 	["La |cff33dd88case témoin|r suit chaque réglage en direct, avec un faux groupe dessous ; « Rejouer » relance son éclat de soin.\n\n"
-			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test. Tout en bas, |cff33dd88À quoi ça sert|r explique le réglage que vous survolez."] =
-		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it; \"Replay\" plays its healing burst again.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"25\" and \"40\" buttons open test mode. At the very bottom, |cff33dd88What it does|r explains the setting under your mouse.",
+			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 20 » et « 40 » ouvrent le mode test. Tout en bas, |cff33dd88À quoi ça sert|r explique le réglage que vous survolez."] =
+		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it; \"Replay\" plays its healing burst again.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"20\" and \"40\" buttons open test mode. At the very bottom, |cff33dd88What it does|r explains the setting under your mouse.",
 	["Un réglage introuvable ? Tapez un mot dans la |cff33dd88recherche|r (|cff33dd88Ctrl F|r) : un réglage, avec sa valeur, ou un chapitre ; un clic vous y mène. Votre |cff33dd88profil|r, en haut à droite, mène à Profils et partage : une vignette par profil, avec la forme et la taille de ses cases.\n\n"
 			.. "L'|cff33dd88Accueil|r, en haut de la barre, montre votre |cff33dd88cadre de raid|r en miniature (un clic sur sa légende, un repère ou une case mène au réglage), vos |cff33dd88raccourcis|r dessinés (un clic sur l'un mène à sa ligne), vos réglages changés et la dernière version, et relance ce tutoriel. "
 			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : |cff33dd88Me montrer dans|r mène au chapitre de chacune. "
@@ -807,7 +807,7 @@ Z.translations.enUS = {
 	["%s joueurs"] = "%s players",
 	["champ de bataille"] = "battleground",
 	["10 joueurs"] = "10 players",
-	["25 joueurs"] = "25 players",
+	["20 joueurs"] = "20 players",
 	["40 joueurs"] = "40 players",
 	["Champ de bataille"] = "Battleground",
 	["selon la taille"] = "by size",
@@ -835,7 +835,7 @@ Z.translations.enUS = {
 	["Performances"] = "Performance", ["Mode performance"] = "Performance mode",
 	["Pour les grands raids ou un ordinateur modeste : portée vérifiée une fois par seconde au lieu de deux, icônes des soins et des affaiblissements regroupées (un dixième de seconde de retard au plus). Rien ne disparaît. Peut être gardé dans un profil de raid."] = "For large raids or a modest computer: range checked once a second instead of twice, heal and debuff icons grouped together (a tenth of a second late at most). Nothing disappears. Can be kept in a raid profile.",
 	["Mesurer les performances"] = "Measure performance", ["mesurer les performances"] = "measure performance",
-	["Fait tourner Lyorune sur un faux groupe de 5, 25 et 40 joueurs, et compare sa mémoire et son temps aux autres addons de soin chargés. Hors combat. Aussi : /lyorune mesure."] = "Runs Lyorune on a fake group of 5, 25 and 40 players, and compares its memory and time with the other healing addons loaded. Out of combat. Also: /lyorune measure.",
+	["Fait tourner Lyorune sur un faux groupe de 5, 20 et 40 joueurs, et compare sa mémoire et son temps aux autres addons de soin chargés. Hors combat. Aussi : /lyorune mesure."] = "Runs Lyorune on a fake group of 5, 20 and 40 players, and compares its memory and time with the other healing addons loaded. Out of combat. Also: /lyorune measure.",
 	["la mesure n'est pas disponible en combat."] = "measuring is not available in combat.",
 	["ce client ne permet pas de chronométrer le code."] = "this client cannot time the code.",
 	["Performances de Lyorune"] = "Lyorune performance",
@@ -877,7 +877,7 @@ Z.translations.enUS = {
 	["Tous les affaiblissements et la mana de chacun."] = "Every debuff and everyone's mana.",
 	["Les affaiblissements que vous pouvez dissiper et la mana des soigneurs."] = "The debuffs you can dispel and the healers' mana.",
 	["Dans quel groupe jouez-vous le plus souvent ?"] = "Which group do you play in most often?",
-	["Seul, ou en groupe de 5"] = "Solo, or in a group of 5", ["En raid de 10 à 25"] = "In a raid of 10 to 25", ["En raid de 40"] = "In a raid of 40",
+	["Seul, ou en groupe de 5"] = "Solo, or in a group of 5", ["En raid de 10 à 20"] = "In a raid of 10 to 20", ["En raid de 40"] = "In a raid of 40",
 	["Les cases rétrécissent quand le raid grandit."] = "Cells shrink as the raid grows.",
 	["Quelle forme de case préférez-vous ?"] = "Which cell shape do you prefer?",
 	["Panneau des buffs manquants (onglet Soins) : hors combat, une petite fenêtre liste les joueurs sans votre buff de groupe ; un clic le leur lance, sans les cibler, et un groupe entier sans buff n'a qu'une ligne pour la version de groupe (#27)."] = "Missing buffs panel (Heals tab): out of combat, a small window lists the players without your group buff; one click casts it on them, without targeting them, and a whole group without it gets a single line for the group version (#27).",
@@ -1779,7 +1779,7 @@ Z.translations.enUS = {
 	["Hauteur de la barre de mana, en pixels."] = "Height of the mana bar, in pixels.",
 	["%d × %d, texte %d"] = "%d × %d, text %d",
 	["Taille réelle : %d × %d, espacement %d"] = "Real size: %d × %d, spacing %d",
-	["11 à 25 joueurs : %d × %d"] = "11 to 25 players: %d × %d", ["26 à 40 joueurs : %d × %d"] = "26 to 40 players: %d × %d",
+	["11 à 20 joueurs : %d × %d"] = "11 to 20 players: %d × %d", ["21 à 40 joueurs : %d × %d"] = "21 to 40 players: %d × %d",
 	["Le %s ne rétrécit pas"] = "The %s does not shrink",
 	["À portée : %d %%"] = "In range: %d %%", ["Hors de portée : %d %%"] = "Out of range: %d %%", ["Luminosité %d %%"] = "Brightness %d %%",
 	["%s : pas de barre"] = "%s: no bar", ["%s soigneur : mana"] = "%s healer: mana",
@@ -1843,7 +1843,7 @@ Z.translations.enUS = {
 	["Le chapitre Alertes les dessine, avec la courbe de vos annonces."] = "The Alerts chapter draws them, with the curve of your announcements.",
 	["En groupe, une annonce avec le nom du joueur quand vous lancez une résurrection sur lui."] = "In a group, an announcement with the player's name when you cast a resurrection on them.",
 	["Donjon à 5"] = "5-player dungeon",
-	["Raid de 25"] = "25-player raid",
+	["Raid de 20"] = "20-player raid",
 	[" : %d × %d, espacement %d"] = ": %d × %d, spacing %d",
 	["%s vous propose sa configuration..."] = "%s offers you their configuration...",
 	["%s, %d × %d"] = "%s, %d × %d",
@@ -1912,7 +1912,7 @@ Z.translations.enUS = {
 	["%d mises à jour"] = "%d updates",
 	["Mode performance : portée une fois par seconde, icônes regroupées (un dixième de seconde de retard au plus). Rien ne disparaît."] = "Performance mode: range once per second, icons grouped (a tenth of a second late at most). Nothing disappears.",
 	["Normal : portée deux fois par seconde, icônes mises à jour à chaque changement"] = "Normal: range twice per second, icons updated at every change",
-	["Hors combat : un faux groupe de 5, 25 et 40 joueurs, comparé aux autres addons de soin chargés."] = "Out of combat: a fake group of 5, 25 and 40 players, compared with the other healing addons loaded.",
+	["Hors combat : un faux groupe de 5, 20 et 40 joueurs, comparé aux autres addons de soin chargés."] = "Out of combat: a fake group of 5, 20 and 40 players, compared with the other healing addons loaded.",
 	["Langue de Lyorune (après /reload)"] = "Lyorune language (after /reload)",
 	["Thème des fenêtres (pas des cases) : un clic habille cette fenêtre"] = "Window theme (not the cells): a click dresses this window",
 	["Inscription runique en bas"] = "Runic inscription at the bottom",
