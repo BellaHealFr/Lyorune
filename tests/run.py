@@ -17044,6 +17044,89 @@ step("icones a 16 pixels : taille de depart et grand raid, jamais sur la barre d
         end
       end
     end
+    -- relecture du 12/12/2026 : en grand raid, le nom n'est jamais ecrase pour gagner de la largeur
+    for _, case in ipairs({ { "BAR", 130, 50 }, { "BAR", 150, 50, true }, { "BANNER", 134, 24, true }, { "BANNER", 154, 24, true } }) do
+      for _, who in ipairs({ "PRIEST", "DRUID" }) do
+        for _, count in ipairs({ 25, 40 }) do
+          Z.class, MEMBERS = who, 5
+          Z:BuildData() Z:ApplyShape(case[1]) db.width, db.height, db.autoShrink, db.showClassIcon = case[2], case[3], true, case[4] or false
+          Z:Refresh()
+          local full = Z.AuraRows().homes.name.w
+          MEMBERS = count Z:Refresh()
+          local name = Z.AuraRows().homes.name.w
+          assert(name >= math.min(24, full), table.concat({ who, case[1], case[2], count }, " ") .. " : nom de " .. name .. " (" .. full .. " a 5)")
+        end
+      end
+    end
+    db.showClassIcon = false
+    -- Tuile de depart, un element agrandi : la reduction en raid ne cree aucun recouvrement que la case entiere n'a pas
+    for _, key in ipairs({ "defensives", "buff", "role" }) do
+      for _, size in ipairs({ 120, 150 }) do
+        for _, count in ipairs({ 5, 25, 40 }) do
+          Z.class, MEMBERS = "PALADIN", count
+          Z:BuildData() Z:ApplyShape("TILE") db.placement = { TILE = { [key] = { 0, 0, size } } } Z:Refresh()
+          local found = Z.PlacementOverlaps()
+          assert(#found == 0, key .. " a " .. size .. " %, " .. count .. " joueurs : " .. (found[1] and found[1][1] .. " sur " .. found[1][2] or ""))
+        end
+      end
+    end
+    -- la meme chose avec « Vie et total » et la mana basse agrandie : rien de plus qu'a 5 joueurs
+    for _, case in ipairs({ { 140, 70, "CURRENT", "defensives", 120 }, { 140, 70, "CURRENT", "role", 120 }, { 120, 60, "DEFICIT", "lowMana", 130 } }) do
+      local few = 0
+      for _, count in ipairs({ 5, 25, 40 }) do
+        Z.class, MEMBERS = "PRIEST", count
+        Z:BuildData() Z:ApplyShape("TILE") db.width, db.height, db.text, db.lowManaHealers = case[1], case[2], case[3], 30
+        db.placement = { TILE = { [case[4]] = { 0, 0, case[5] } } } Z:Refresh()
+        local words = 0
+        for _, pair in ipairs(Z.PlacementOverlaps()) do
+          if pair[1] == "name" or pair[2] == "name" or pair[1] == "text" or pair[2] == "text" then words = words + 1 end
+        end
+        if count == 5 then few = words end
+        assert(words <= few, case[4] .. " agrandi, " .. count .. " joueurs : le nom ou la vie couvert")
+      end
+    end
+    db.text = "DEFICIT"
+    db.placement = {}
+    -- Tuile : les alertes du centre a 16 pixels au moins, le marqueur reste dans la place libre
+    for _, size in ipairs({ { 120, 60 }, { 86, 42 } }) do
+      for _, count in ipairs({ 5, 40 }) do
+        MEMBERS = count Z:ApplyShape("TILE") db.width, db.height = size[1], size[2] Z:Refresh()
+        local rows = Z.AuraRows()
+        assert(rows.homes.big.w >= 16 and rows.homes.center.w >= 16 and rows.controls.size >= 16, "alerte de " .. rows.homes.big.w)
+        assert(#Z.PlacementOverlaps() == 0, "alerte de 16 pixels signalee comme un recouvrement")
+        local rects = Z.PlacementRects(true)
+        if rects.marker then assert(rects.marker[4] <= rects.hots[3] + 1 and rects.marker[3] >= rects.debuffs[4] - 1, "marqueur sur une rangee") end
+      end
+    end
+    MEMBERS = 5
+    -- Carre, des sorts dans les coins du bas : deux affaiblissements, jamais des icones de 5 pixels
+    Z.class = "DRUID" Z:BuildData()
+    for _, side in ipairs({ 64, 68, 72 }) do
+      db.cornerSpells = { DRUID = { BOTTOMLEFT = "X", BOTTOMRIGHT = "X" } }
+      Z:ApplyShape("SQUARE") db.width, db.height = side, side Z:Refresh()
+      local rows = Z.AuraRows()
+      assert(Z.DebuffSlots(rows) >= 2 and rows.debuffs.size >= 8, "Carre " .. side .. " : " .. Z.DebuffSlots(rows) .. " de " .. rows.debuffs.size)
+    end
+    db.cornerSpells = {}
+    -- Bandeau, nom masque : rien a proteger, les icones gardent 16 pixels
+    Z.class = "PRIEST" Z:BuildData() Z:ApplyShape("BANNER") db.width, db.showName = 130, false Z:Refresh()
+    assert(Z.AuraRows().hots.size == 16 and Z.AuraRows().defensives.size == 16, "nom masque : icones de " .. Z.AuraRows().hots.size .. ", defensif de " .. Z.AuraRows().defensives.size)
+    for _, width in ipairs({ 112, 118, 130, 154 }) do
+      for _, count in ipairs({ 5, 25, 40 }) do
+        MEMBERS = count db.width, db.autoShrink = width, true Z:Refresh()
+        local found, outside = Z.PlacementOverlaps()
+        assert(#found == 0 and #outside == 0, "nom masque, " .. width .. ", " .. count .. " joueurs : " .. (found[1] and found[1][1] .. " sur " .. found[1][2] or "hors de la case"))
+      end
+    end
+    MEMBERS = 5
+    db.showName = true
+    -- Bandeau, mes buffs agrandis : ni sur le role, ni hors de la case
+    for _, size in ipairs({ 110, 120 }) do
+      Z:ApplyShape("BANNER") db.placement = { BANNER = { buff = { 0, 0, size } } } Z:Refresh()
+      local found, outside = Z.PlacementOverlaps()
+      assert(#found == 0 and #outside == 0, "buff a " .. size .. " % sur le role ou hors de la case")
+    end
+    db.placement = {}
     -- affaiblissements agrandis dans l'editeur : le nom n'est pas pousse sur la rangee d'en face ni sur le role
     Z.class, MEMBERS = "PRIEST", 5
     Z:BuildData() Z:ApplyShape("TILE") db.width, db.height = 86, 42

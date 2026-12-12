@@ -301,7 +301,7 @@ Where the frames go is set in the **Layout** chapter, the cell size in the **Loo
 - **When to show them**: "Show the frames" offers "Always" or "In combat only". "Always" keeps the frames on screen, in and out of combat, including when you quest alone (with "My own frame when solo" on). Even without your frame, the missing buffs panel offers your own buffs when you play solo. "In combat only" makes them appear when a fight starts and disappear when it ends. The labels show along with the frames.
 - **A frame stays empty?** Type `/lyorune diag`: Lyorune writes the state of each frame in the chat. Copy those lines into your report (`/lyorune bug`).
 - **The game's frames**: Lyorune never touches the game's frames. In a raid, to keep only Lyorune: eye-shaped "Hide Groups" button in the raid manager, on the left of the screen. In a party, the game cannot hide its frames: move them in Edit Mode (Esc, Edit Mode).
-- **Large raids**: "Shrink cells in large raids" (Look chapter, Cell size part) makes the frames smaller above 10 players (8%), then above 25 (15%), never to the point of taking icons below 16 pixels. Bar and Strip only lose width, so their icons and text stay readable; Square does not change. When the group changes in combat, the size follows when the fight ends.
+- **Large raids**: "Shrink cells in large raids" (Look chapter, Cell size part) makes the frames smaller above 10 players (8%), then above 25 (15%), never to the point of taking icons below 16 pixels or crushing the name. Bar and Strip only lose width, so their icons and text stay readable; Square does not change. When the group changes in combat, the size follows when the fight ends.
 
 ## 7. Trying without a group: test mode
 

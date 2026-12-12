@@ -168,7 +168,7 @@ end
 
 -- Taille d'un élément carré : sa taille d'origine (base) fois sa taille dans l'éditeur, jamais plus grande que
 -- la case. Les rangées de soins et d'affaiblissements ont leur propre calcul (Z.AuraRows, Themes.lua).
--- W, H : la case essayée par le calcul de la réduction (Z.RowPixels), sinon celle des joueurs.
+-- W, H : la case essayée par le calcul de la réduction (Z.ReadableShrink), sinon celle des joueurs.
 function Z.ElementSize(key, base, W, H)
 	if not W then W, H = Z.CellSize() end
 	return math.max(1, math.min(math.floor(base * Z.ElementScale(key) + 0.5), W, H))
@@ -241,7 +241,7 @@ local function Origins(power, roleRect, rows)
 	local db, theme = Z.db, Z:Theme()
 	local W, H = Z.CellSize()
 	local inset = UI.Inset(theme.borderSize, db.corners == "ROUND")
-	local hp = { inset, W - inset, inset + (power and Z.PowerHeight() + 1 or 0), H - inset }
+	local hp = { inset, W - inset, Z.HealthFoot(inset, power), H - inset }
 	local cell = { 0, W, 0, H }
 	rows = rows or Z.AuraRows() -- rangées d'icônes et textes sur une ligne, selon la forme (Themes.lua)
 	local o = {}
@@ -416,11 +416,19 @@ end
 -- Recouvrements voulus : le centre (contrôle, affaiblissement important, icône centrale, marqueur de raid et auras
 -- privées l'un sur l'autre, le nom et la vie écrits par-dessus : points C et G), la mana basse sur l'icône de rôle
 -- (elle la remplace), le chef en badge sur le coin de l'icône de rôle ou de la mana basse (Barre, Bandeau). En Barre
--- et Bandeau, ce qui est au centre peut passer sur les gros défensifs (décision de l'auteur, 07/12/2026).
+-- et Bandeau, ce qui est au centre peut passer sur les gros défensifs (décision de l'auteur, 07/12/2026). En Tuile
+-- trop basse (rows.alertOver), les alertes du centre gardent 16 pixels et mordent sur les rangées (12/12/2026), tant
+-- qu'elles ne sont ni déplacées ni agrandies dans l'éditeur.
 ----------------------------------------------------------------------------------------------------
 local WORDS = { name = true, text = true }
 local STACK = { big = true, center = true, controls = true, marker = true, private = true }
-local function Allowed(a, b)
+local ALERTS = { big = true, center = true, controls = true }
+local function AtHome(key)
+	local x, y = Z.Offset(key)
+	return x == 0 and y == 0 and Z.ElementScale(key) <= 1
+end
+local function Allowed(a, b, rows)
+	if rows.alertOver and ((ALERTS[a] and AtHome(a)) or (ALERTS[b] and AtHome(b))) then return true end
 	if (STACK[a] or WORDS[a]) and (STACK[b] or WORDS[b]) and not (WORDS[a] and WORDS[b]) then return true end
 	local pair = a < b and a .. "+" .. b or b .. "+" .. a
 	if pair == "lowMana+role" then return true end
@@ -494,7 +502,7 @@ function Z.PlacementOverlaps()
 			if out and not seen[a] then seen[a] = true outside[#outside + 1] = a end
 			for j = i + 1, #keys do
 				local b = keys[j]
-				if not seen[a .. "+" .. b] and not Allowed(a, b) and Covers(r, rects[b]) then
+				if not seen[a .. "+" .. b] and not Allowed(a, b, rows) and Covers(r, rects[b]) then
 					seen[a .. "+" .. b] = true
 					pairs_[#pairs_ + 1] = { a, b }
 				end

@@ -238,7 +238,7 @@ end
 -- car la hauteur porte la ligne du texte et les rangées d'icônes ; "BOTH" (Tuile) les deux, proportions gardées ;
 -- sans « shrink » (Carré, déjà la plus petite), rien. Jamais sous les tailles minimales des réglages (Z.limits), ni
 -- au point de faire passer les icônes sous 16 pixels (Z.READABLE), ou sous leur taille dans la case entière si elle
--- est plus petite (Z.ReadableShrink, Themes.lua).
+-- est plus petite, ni d'écraser le nom (Z.ReadableShrink, Themes.lua).
 function Z.CellSize(members)
 	local factor, width, height = ShrinkFactor(members), db.width, db.height
 	local how = factor < 1 and Z:Shape().shrink
@@ -584,11 +584,17 @@ end
 -- Hauteur réelle de la barre de mana : 8 pixels au moins quand le pourcentage y est écrit, pour qu'il se lise.
 -- Elle prend sa place dans la case : la barre de vie en garde toujours au moins MIN_HEALTH pixels.
 local PERCENT_HEIGHT, MIN_HEALTH = 8, 10
--- cellHeight : hauteur de case essayée par le calcul de la réduction (Z.RowPixels), sinon celle des cases
+-- cellHeight : hauteur de case essayée par le calcul de la réduction (Z.ReadableShrink), sinon celle des cases
 function Z.PowerHeight(cellHeight)
 	local height = db.manaPercent and math.max(db.powerHeight, PERCENT_HEIGHT) or db.powerHeight
 	if not cellHeight then cellHeight = select(2, Z.CellSize()) end
 	return math.max(2, math.min(height, cellHeight - MIN_HEALTH))
+end
+
+-- Bas de la barre de vie dans la case : la marge du thème, plus la barre de mana si elle est montrée (power). Lu par
+-- la case, ses buffs uniques (Containers.lua) et l'éditeur de placement.
+function Z.HealthFoot(inset, power)
+	return inset + (power and Z.PowerHeight() + 1 or 0)
 end
 
 local function UpdatePower(b)
@@ -746,7 +752,7 @@ local function LayoutBars(b)
 	local inset = UI.Inset(Z:Theme().borderSize, db.corners == "ROUND")
 	b.hp:ClearAllPoints()
 	b.hp:SetPoint("TOPLEFT", inset, -inset)
-	b.hp:SetPoint("BOTTOMRIGHT", -inset, inset + (b.powerShown and Z.PowerHeight() + 1 or 0))
+	b.hp:SetPoint("BOTTOMRIGHT", -inset, Z.HealthFoot(inset, b.powerShown))
 end
 
 -- Rôle : icône, et barre de ressource pour les soigneurs (ou tous) selon l'option. Appelé aussi quand la

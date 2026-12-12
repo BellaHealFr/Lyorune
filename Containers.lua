@@ -513,7 +513,7 @@ local function PlaceUnique(b, button, index)
 	Call(button, "ClearAllPoints")
 	local inset = Z.UI.Inset(Z:Theme().borderSize, Z.db.corners == "ROUND") -- (le coin de la barre de vie)
 	Call(button, "SetPoint", "BOTTOMLEFT", b.over, "BOTTOMLEFT", inset + x + dir * (index - 1) * (size + 2),
-		inset + (b.powerShown and Z.PowerHeight() + 1 or 0) + y)
+		Z.HealthFoot(inset, b.powerShown) + y)
 end
 
 -- Mes buffs uniques à leur place quand la barre de mana paraît ou part. Ceux que le jeu ne laisse pas toucher (en
