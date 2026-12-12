@@ -101,7 +101,7 @@ Pas de groupe sous la main ? Tapez `/lyorune test` : un faux groupe apparaît, a
 |---|---|
 | `/lyorune` | Ouvrir les options |
 | `/lyorune test` | Afficher ou masquer le faux groupe |
-| `/lyorune test 5` | Le faux groupe à 5 joueurs (ou 10, 25, 40) |
+| `/lyorune test 5` | Le faux groupe à 5 joueurs (ou 10, 20, 40) |
 | `/lyorune tuto` | Relancer le tutoriel |
 | `/lyorune verrou` | Verrouiller ou libérer la position des cadres |
 | `/lyorune bug` | Signaler un problème |
@@ -130,7 +130,7 @@ Hors des donjons et des raids, le jeu interdit à un addon d'écrire en /dire to
 Ils ne se déplacent jamais en combat. Hors combat, `/lyorune verrou` les libère (ou réglez « Déplacement des cadres », chapitre Disposition), puis faites glisser l'étiquette « Groupe ». `/lyorune reset` les remet au centre de l'écran.
 
 **Le jeu ralentit en grand raid.**
-Allumez « Mode performance » (chapitre Général et aide, partie Performances) : la portée n'est plus revue qu'une fois par seconde, et rien ne disparaît de vos cases. `/lyorune mesure`, hors combat, montre le temps pris par Lyorune pour 5, 25 et 40 joueurs.
+Allumez « Mode performance » (chapitre Général et aide, partie Performances) : la portée n'est plus revue qu'une fois par seconde, et rien ne disparaît de vos cases. `/lyorune mesure`, hors combat, montre le temps pris par Lyorune pour 5, 20 et 40 joueurs.
 
 ## Un souci ? Dites-le-moi
 
