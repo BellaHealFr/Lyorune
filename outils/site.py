@@ -253,7 +253,7 @@ def bloc_video(t, c):
     return f'''<section class="video conteneur" aria-labelledby="titre-video">
   <h2 id="titre-video">{v['titre']}</h2>
   <figure>{media}<figcaption>{v['legende']}</figcaption></figure>
-  <div class="vues">{vue('options-moderne.png', 'moderne', 1061, 694)}{vue('options-mmorpg.png', 'mmorpg', 1054, 686)}</div>
+  <div class="vues">{vue('options-moderne.png', 'moderne', 1059, 697)}{vue('options-mmorpg.png', 'mmorpg', 1054, 686)}</div>
   {vue('themes-en.jpg', 'themes', 2688, 1512)}
 </section>'''
 
