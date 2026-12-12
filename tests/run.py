@@ -4703,6 +4703,19 @@ step("refonte 1.26.0, lot 4b : case temoin, faux groupe, boutons du mode test", 
   local want = Z.db.color == "CLASS" and r or 0.38
   assert(math.abs(cell.hp._barColor[1] - want) < 0.001, "la case temoin suit la ligne de reglage")
 
+  -- Trait d'or : expliqué au survol, seulement quand il se voit
+  local groups, players, mark = Z.db.assignGroups, Z.db.assignPlayers, Z.db.assignMark
+  Z.db.assignGroups, Z.db.assignPlayers, Z.db.assignMark = {}, {}, true Z:Refresh()
+  assert(not cell.assign:IsShown() and not col.stage.gold:IsShown(), "rien de choisi : ni trait ni explication")
+  Z.db.assignGroups = { true } Z:Refresh()
+  assert(cell.assign:IsShown() and col.stage.gold:IsShown(), "groupe 1 : trait et explication")
+  col.stage.gold:Run("OnEnter")
+  assert(col.help.name:GetText() == "Trait d'or : un de vos joueurs" and col.help.text:GetText():find("groupe 1.", 1, true), "explication du trait d'or")
+  col.stage.gold:Run("OnLeave")
+  Z.db.assignMark = false Z:Refresh()
+  assert(not col.stage.gold:IsShown(), "trait coupe : plus d'explication")
+  Z.db.assignGroups, Z.db.assignPlayers, Z.db.assignMark = groups, players, mark Z:Refresh()
+
   -- Boutons du mode test : un clic ouvre, un second clic sur le même nombre ferme
   local tens = col.test.segments[2]
   assert(tens.value == 10, "bouton 10")
