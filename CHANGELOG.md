@@ -6,6 +6,19 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.67.2] - 2026-12-12
+
+### Corrigé
+
+- Buffs manquants : proposés dès qu'un coéquipier sort de combat, se relève ou revient près de vous, les joueurs à portée d'abord. (Options › Buffs et répartition)
+- Un buff enlevé juste après avoir été posé est proposé de nouveau tout de suite. (Options › Buffs et répartition)
+- Après un /reload ou un écran de chargement, les buffs manquants s'affichent bien, enchantement d'arme du chaman compris. (Options › Buffs et répartition)
+- Avec « Icônes avec une infobulle » sur « Toutes », les buffs à reposer ont aussi la leur ; une icône apparue en combat retrouve la sienne à la fin du combat. (Options › Affaiblissements)
+- Tailles de raid de WoW Forever : 10, 20 et 40 joueurs, plus de 25. Un profil choisi pour 25 joueurs passe à 20. (Options › Profils et partage)
+- Icônes des affaiblissements : dans l'exemple, l'infobulle n'est plus coupée et des ronds remplacent les rectangles devant les noms. (Options › Affaiblissements)
+- Fenêtre « Performances » : les noms d'addons longs ne se chevauchent plus. (Options › Général et aide)
+- Thèmes de classe : l'emblème est centré sur l'angle de la case témoin. (Options › Général et aide)
+
 ## [1.67.1] - 2026-12-12
 
 ### Amélioré
@@ -1311,6 +1324,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.67.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.1...v1.67.2
 [1.67.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.0...v1.67.1
 [1.67.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.66.0...v1.67.0
 [1.66.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.4...v1.66.0

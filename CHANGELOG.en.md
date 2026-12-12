@@ -6,6 +6,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.67.2] - 2026-12-12
+
+### Fixed
+
+- Missing buffs: offered as soon as a teammate leaves combat, is resurrected or comes back near you, players in range first. (Options › Buffs and assignments)
+- A buff removed right after being cast is offered again at once. (Options › Buffs and assignments)
+- After a /reload or a loading screen, missing buffs show up properly, including the shaman's weapon enchant. (Options › Buffs and assignments)
+- With "Icons with a tooltip" set to "All", buffs to recast have one too; an icon that appeared in combat gets its tooltip back when combat ends. (Options › Debuffs)
+- WoW Forever raid sizes: 10, 20 and 40 players, no more 25. A profile chosen for 25 players moves to 20. (Options › Profiles and sharing)
+- Debuff icons: in the example, the tooltip is no longer cut off and dots replace the rectangles before the names. (Options › Debuffs)
+- Performance window: long addon names no longer overlap. (Options › General and help)
+- Class themes: the emblem is centred on the corner of the preview cell. (Options › General and help)
+
 ## [1.67.1] - 2026-12-12
 
 ### Improved
@@ -1311,6 +1324,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.67.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.1...v1.67.2
 [1.67.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.0...v1.67.1
 [1.67.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.66.0...v1.67.0
 [1.66.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.4...v1.66.0
