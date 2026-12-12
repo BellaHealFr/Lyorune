@@ -588,13 +588,21 @@ local weaponTip -- infobulle de l'arme lue (WeaponLeft) : { left = secondes ou f
 local weaponWatcher = CreateFrame("Frame")
 pcall(weaponWatcher.RegisterEvent, weaponWatcher, "WEAPON_ENCHANT_CHANGED")
 pcall(weaponWatcher.RegisterUnitEvent, weaponWatcher, "UNIT_INVENTORY_CHANGED", "player")
-weaponWatcher:SetScript("OnEvent", function()
+local function WeaponChanged()
 	weaponTip = nil -- l'infobulle de l'arme sera relue (WeaponLeft)
-	if not (Z.weaponIds and next(Z.weaponIds) and Z.buttons) then return end
 	for _, b in ipairs(Z.buttons) do
 		local me = b.unit and UnitIsUnit(b.unit, "player")
 		if not issecret(me) and me then Z.QueueAuras(b) end
 	end
+	Z.QueueAuras(Z.hiddenSelf) -- (seul, sans ma case)
+end
+local weaponAgain = false -- une seconde lecture, une demi-seconde après : le jeu peut prévenir avant d'être à jour
+weaponWatcher:SetScript("OnEvent", function()
+	if not (Z.weaponIds and next(Z.weaponIds) and Z.buttons) then return end
+	WeaponChanged()
+	if weaponAgain then return end
+	weaponAgain = true
+	C_Timer.After(0.5, function() weaponAgain = false Z:Try("arme", WeaponChanged) end)
 end)
 
 -- Cache toutes les icônes d'une case (changement de style ou de taille)
@@ -948,13 +956,26 @@ end
 local function FromMe(unit, aura) return Z.AuraFromMe(unit, aura) ~= false end
 
 -- Mon enchantement d'arme principale : secondes restantes (0 : aucun ; inconnu : toujours là). Sans arme en main
--- principale, rien à enchanter. Sur Forever, le jeu peut répondre « aucun » avec Croque-roc posé (C30) : l'infobulle
--- de l'arme a le dernier mot, lue seulement dans ce cas et gardée jusqu'au prochain changement d'arme.
+-- principale, rien à enchanter. GetWeaponEnchantInfo répond « aucun » sur Forever avec Croque-roc posé (C30) ;
+-- C_PaperDollInfo.GetTemporaryEnchantmentInfo le voit (C71 ; documentation du build 71139) et passe en premier. Sans
+-- elle : l'infobulle de l'arme a le dernier mot, gardée jusqu'au prochain changement d'arme.
 local function WeaponLeft()
-	if not GetWeaponEnchantInfo then return math.huge end
+	local temporary = C_PaperDollInfo and C_PaperDollInfo.GetTemporaryEnchantmentInfo
+	if not (temporary or GetWeaponEnchantInfo) then return math.huge end
 	if GetInventoryItemID then
 		local item = GetInventoryItemID("player", 16)
 		if not issecret(item) and not item then return math.huge end
+	end
+	if temporary then
+		local ok, info = pcall(temporary, 16)
+		if ok then
+			if issecret(info) then return math.huge end
+			if not info then return 0 end
+			local left = info.remainingTimeMs
+			if issecret(left) or type(left) ~= "number" or left <= 0 then return math.huge end -- (là, fin inconnue)
+			return left / 1000
+		end
+		if not GetWeaponEnchantInfo then return math.huge end
 	end
 	local has, expiration = GetWeaponEnchantInfo()
 	if issecret(has) or issecret(expiration) then return math.huge end

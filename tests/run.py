@@ -11008,6 +11008,68 @@ step("C67 : buffs relus quand un coequipier sort de combat, se releve ou revient
   assert(ok, err)
 end)
 
+step("C71 : apres un /reload, le buff d'arme du chaman est propose ; arme lue directement, sorts connus apres les cases", function()
+  local old = { isUnit = UnitIsUnit, after = C_Timer.After, class = Z.class, known = C_SpellBook.IsSpellKnown, doll = C_PaperDollInfo, name = C_Spell.GetSpellName,
+    item = rawget(_G, "GetInventoryItemID"), panel = Z.db.buffPanel, renew = Z.db.buffRenew }
+  local ok, err = xpcall(function()
+    local timers, item, left, knows = {}, nil, nil, true
+    C_Timer.After = function(s, f) timers[#timers + 1] = { s, f } end
+    local function Wait(limit)
+      local now = timers timers = {}
+      for _, t in ipairs(now) do if t[1] <= limit then t[2]() else timers[#timers + 1] = t end end
+      RunUpdates()
+    end
+    local me = Z.buttons[1]
+    UnitIsUnit = function(a, b) return a == b or (b == "player" and a == me.unit) or (a == "player" and b == me.unit) end
+    C_SpellBook.IsSpellKnown = function(id) return knows and id == 8017 end
+    C_Spell.GetSpellName = function(id) if id == 8017 then return "Arme Croque-roc" end return old.name(id) end
+    C_PaperDollInfo = { GetTemporaryEnchantmentInfo = function(slot)
+      assert(slot == 16, "main principale")
+      if left then return { enchantID = 29, remainingTimeMs = left * 1000, chargesRemaining = 0 } end
+    end }
+    rawset(_G, "GetInventoryItemID", function() return item end)
+    COMBAT, AURAS, Z.db.buffPanel, Z.db.buffRenew = false, {}, true, 60
+    local function Offered()
+      for _, m in ipairs(me.missingBuffs or {}) do if m.check.weapon then return true end end
+      return false
+    end
+    -- au chargement, l'arme en main n'est pas encore connue ; aucun evenement ne suit
+    Z.class = "SHAMAN" Z:BuildData()
+    assert(#Z.buffChecks == 1 and Z.buffChecks[1].weapon, "Croque-roc pas surveille")
+    FireEvent("PLAYER_ENTERING_WORLD") RunUpdates()
+    assert(not Offered(), "sans arme connue : propose")
+    item = 1234
+    Wait(1)
+    assert(Offered(), "une seconde apres le chargement : toujours pas propose")
+    -- enchantement pose : plus propose ; enleve : propose tout de suite
+    left = 3600 FireEvent("WEAPON_ENCHANT_CHANGED") RunUpdates()
+    assert(not Offered() and Z.WeaponLeft() == 3600, "enchantement pose : encore propose")
+    left = nil FireEvent("WEAPON_ENCHANT_CHANGED") RunUpdates()
+    assert(Offered(), "enchantement enleve : pas propose")
+    -- le jeu previent avant d'etre a jour : relu une demi-seconde apres
+    left = 3600 FireEvent("WEAPON_ENCHANT_CHANGED") RunUpdates() Wait(0.5)
+    FireEvent("WEAPON_ENCHANT_CHANGED") RunUpdates()
+    left = nil Wait(0.5)
+    assert(Offered(), "evenement en avance : pas relu")
+    left = MakeSecret()
+    C_PaperDollInfo.GetTemporaryEnchantmentInfo = function() return { remainingTimeMs = left } end
+    assert(Z.WeaponLeft() == math.huge, "temps secret : compte comme absent")
+    C_PaperDollInfo.GetTemporaryEnchantmentInfo = function() end
+    -- sorts connus apres les cases : la liste arrive, les cases se relisent
+    knows = false Z:BuildData() Z.RecheckAllBuffs() RunUpdates()
+    assert(not Offered(), "sort inconnu : propose")
+    knows = true
+    FireEvent("SPELLS_CHANGED") Wait(0)
+    assert(Offered(), "sort connu ensuite : pas propose")
+  end, debug.traceback)
+  UnitIsUnit, C_Timer.After, C_SpellBook.IsSpellKnown, C_PaperDollInfo = old.isUnit, old.after, old.known, old.doll
+  C_Spell.GetSpellName = old.name
+  rawset(_G, "GetInventoryItemID", old.item)
+  Z.db.buffPanel, Z.db.buffRenew, Z.class, AURAS = old.panel, old.renew, old.class, {}
+  Z:BuildData() Z:Refresh() RunUpdates()
+  assert(ok, err)
+end)
+
 step("1.44.1 : C15, buffs manquants en champ de bataille (lecture refusee, nom secret, joueur en combat, /lyorune buffs detaille)", function()
   local old = { isUnit = UnitIsUnit, after = C_Timer.After, secrets = C_Secrets, name = UnitName,
     fight = UnitAffectingCombat, instance = INSTANCE, kind = INSTANCE_TYPE, class = Z.class,
