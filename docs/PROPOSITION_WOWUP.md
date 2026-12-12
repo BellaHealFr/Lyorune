@@ -64,7 +64,7 @@ Proposition : ne rien changer. À reconsidérer seulement si l'équipe de WowUp 
 | `1-banniere.jpg` | 1536 × 1024 | 555 Ko |
 | `2-cases.jpg` | 1492 × 1054 | 375 Ko |
 | `3-options.png` | 1053 × 692 | 602 Ko |
-| `4-themes.jpg` | 2688 × 1512 | 669 Ko |
+| `4-themes.jpg` | 2688 × 1512 | 686 Ko |
 
 Formats courants, dimensions nettes, poids raisonnable. Le dossier est exclu de l'archive de l'addon (`.pkgmeta`).
 Les nouvelles captures prévues (voir `docs/images/captures/LISEZMOI.md`) pourront y être copiées.
