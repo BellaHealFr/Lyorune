@@ -8,6 +8,16 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.67.1", date = "2026-12-12",
+		added = {
+		},
+		improved = {
+			"Case témoin : passez la souris sur le trait d'or, au bord gauche, « À quoi ça sert » dit pour quel groupe ou quel joueur il est là, et où le changer. (Options › Buffs et répartition)",
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.67.0", date = "2026-12-12",
 		added = {
 		},
