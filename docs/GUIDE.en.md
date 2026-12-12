@@ -404,7 +404,7 @@ In a raid, each healer often looks after a few groups or a tank. "My players" pa
 
 - **My raid groups**: click the numbers (1 to 8). They only count in a raid.
 - **My chosen players**: a tank, a player to watch. Type their name then Enter, or hover their cell and type `/lyorune mine` (a 2nd time to remove them). In a group of five, only these players count.
-- **Gold line on my players** (on by default): a gold line on the left edge of their cell. Nothing shows until you have chosen something.
+- **Gold line on my players** (on by default): a gold line on the left edge of their cell. Nothing shows until you have chosen something. The preview cell wears it too: hover it, and "What it does" tells you for which group or player.
 - **Fade the others a little** (off by default): the players you do not look after become a little more transparent. Your own cell stays sharp, and range keeps fading those who are far away.
 
 Everything works without any message, even if you are the only one with Lyorune. For the leader to assign everyone at once, see "Leader's assignments" in chapter 12.

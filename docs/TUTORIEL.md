@@ -403,7 +403,7 @@ En raid, chaque soigneur s'occupe souvent de quelques groupes ou d'un tank. Part
 
 - **Mes groupes de raid** : cliquez sur les numéros (1 à 8). Ils ne comptent qu'en raid.
 - **Mes joueurs choisis** : un tank, un joueur à surveiller. Tapez son nom puis Entrée, ou survolez sa case et tapez `/lyorune pourmoi` (une 2e fois pour le retirer). En groupe de cinq, seuls ces joueurs comptent.
-- **Trait d'or sur mes joueurs** (allumé au départ) : un trait doré au bord gauche de leur case. Rien ne s'affiche tant que vous n'avez rien choisi.
+- **Trait d'or sur mes joueurs** (allumé au départ) : un trait doré au bord gauche de leur case. Rien ne s'affiche tant que vous n'avez rien choisi. La case témoin le porte aussi : passez la souris dessus, « À quoi ça sert » dit pour quel groupe ou quel joueur.
 - **Estomper un peu les autres** (éteint au départ) : les joueurs dont vous ne vous occupez pas deviennent un peu plus transparents. Votre propre case reste nette, et la portée continue d'estomper ceux qui sont loin.
 
 Tout marche sans aucun message, même si vous êtes le seul à avoir Lyorune. Pour que le chef répartisse tout le monde d'un coup, voir « Répartition du chef » au chapitre 12.
