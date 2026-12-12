@@ -715,13 +715,13 @@ local function Fill(cell, index, sample)
 			end
 		end
 		if state then -- mode test : chaque soin posé à sa place de la liste de mes sorts suivis, il s'écoule puis s'efface
-			local most = Z.HotCount()
+			local most = Z.HotCount(cell.rows)
 			for n = 1, #spells do
 				local name = Z.SpellName(spells[n])
 				if state.hots[n] and shown < most and not (name and away[name]) then ShowHot(spells[n], state.hots[n]) end
 			end
 		else
-			local most = Z.HotCount()
+			local most = Z.HotCount(cell.rows)
 			local want = math.min(sample and most or 2, most, #row)
 			for n = 1, want do ShowHot(row[n]) end
 		end

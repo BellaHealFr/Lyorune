@@ -384,7 +384,8 @@ Z.defensives = {
 Z.DEFENSIVE_COUNT = 2 -- gros défensifs montrés au plus sur une case (Barre, Bandeau)
 -- Tuile et Carré : un seul, au coin bas droit (refonte des icônes, point C), les affaiblissements gardent leur place
 function Z.DefensiveCount()
-	return Z:Shape().inline and Z.DEFENSIVE_COUNT or 1
+	local shape = Z:Shape()
+	return shape.defensives or (shape.inline and Z.DEFENSIVE_COUNT or 1)
 end
 
 -- Affaiblissements qui m'empêchent de relancer un de mes sorts sur ce joueur, posés par n'importe qui : leur

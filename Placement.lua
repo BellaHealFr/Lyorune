@@ -175,7 +175,10 @@ end
 
 -- Taille d'origine de la couronne du chef : un petit badge sur une ligne (Barre, Bandeau), sinon une icône
 function Z.BadgeSize(icon)
-	return Z:Shape().inline and math.max(8, math.floor(icon * 0.7)) or icon - 2
+	local shape = Z:Shape()
+	if not shape.badge then return icon - 2 end
+	-- Carré : un badge plus petit, pour laisser trois de mes soins à côté du rôle
+	return shape.inline and math.max(8, math.floor(icon * 0.7)) or 8
 end
 
 -- Grande icône d'affaiblissement (vraies cases, conteneurs du jeu, éditeur) : place d'origine de Z.AuraRows
@@ -220,7 +223,7 @@ end
 -- Chef de groupe accroché à l'icône de rôle posée en roleRect : petit badge sur son coin (Barre, Bandeau), descendu
 -- de dy pour rester dans la case, sinon à sa droite. badge : sa taille (Z.AuraRows, leaderW), dy : rows.leaderDY.
 local function LeaderSpec(roleRect, badge, dy)
-	if Z:Shape().inline then
+	if Z:Shape().badge then
 		local x, y = Spot(roleRect, "TOPRIGHT", 0, dy or 0)
 		return { "CENTER", x, y, badge, badge }
 	end
@@ -268,7 +271,8 @@ local function Origins(power, roleRect, rows)
 	local size, point = rows.privateSize, db.privateAuraPoint
 	local spot = Z.PRIVATE_OFFSETS[point] or Z.PRIVATE_OFFSETS.CENTER
 	if not Z.PRIVATE_OFFSETS[point] then point = "CENTER" end
-	Put("private", point, cell, point, spot[1], spot[2], Z.PRIVATE_SLOTS * (size + ICON_GAP) - ICON_GAP, size)
+	local shift = point == "CENTER" and rows.privateX or 0 -- (Barre, Bandeau : au milieu de la place du nom)
+	Put("private", point, cell, point, spot[1] + shift, spot[2], Z.PRIVATE_SLOTS * (size + ICON_GAP) - ICON_GAP, size)
 	return o
 end
 Z.PlacementOrigins = Origins -- pour les tests (passage à la 1.49.0)
@@ -417,8 +421,8 @@ local function Allowed(a, b)
 	if (STACK[a] or WORDS[a]) and (STACK[b] or WORDS[b]) and not (WORDS[a] and WORDS[b]) then return true end
 	local pair = a < b and a .. "+" .. b or b .. "+" .. a
 	if pair == "lowMana+role" then return true end
+	if Z:Shape().badge and (pair == "leader+role" or pair == "leader+lowMana") then return true end
 	if not Z:Shape().inline then return false end
-	if pair == "leader+role" or pair == "leader+lowMana" then return true end
 	return (STACK[a] and b == "defensives") or (STACK[b] and a == "defensives") or false
 end
 
@@ -888,7 +892,7 @@ local function Draw()
 	-- soigneurs, bordées de gris
 	local lockout = Z.ShowsLockouts() and C_Spell.GetSpellTexture(next(Z.lockoutIds))
 	-- (une petite case retire ce qui ne tient pas : point E, Themes.lua)
-	local slots, mine = Z.HotSlots(cell.rows), Z.HotCount()
+	local slots, mine = Z.HotSlots(cell.rows), Z.HotCount(cell.rows)
 	local otherFrom = slots - Z.OtherHotCount(cell.rows)
 	for index = 1, slots do
 		local other = index > otherFrom

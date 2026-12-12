@@ -645,8 +645,11 @@ local PRIVATE_OFFSETS = { CENTER = { 0, 0 }, TOP = { 0, -2 }, BOTTOM = { 0, 2 },
 function Z.PrivateHolder(b)
 	local db = Z.db
 	-- (taille au plus : bornée à la place libre au centre, point F)
-	local size, point = (b.rows or Z.AuraRows()).privateSize, db.privateAuraPoint
+	local rows = b.rows or Z.AuraRows()
+	local size, point = rows.privateSize, db.privateAuraPoint
 	local offset = PRIVATE_OFFSETS[point] or PRIVATE_OFFSETS.CENTER
+	-- (Barre, Bandeau : « Centre » est le milieu de la place du nom, avant les rangées : rows.privateX)
+	local shift = (offset == PRIVATE_OFFSETS.CENTER and rows.privateX) or 0
 	local dx, dy = Z.Offset("private")
 	local holder = b.privateHolder
 	if not holder then
@@ -656,7 +659,7 @@ function Z.PrivateHolder(b)
 	end
 	holder:SetSize(PRIVATE_SLOTS * (size + 2) - 2, size)
 	holder:ClearAllPoints()
-	holder:SetPoint(point, b.over, point, offset[1] + dx, offset[2] + dy)
+	holder:SetPoint(point, b.over, point, offset[1] + shift + dx, offset[2] + dy)
 	return holder, size
 end
 Z.PRIVATE_SLOTS = PRIVATE_SLOTS
@@ -1195,7 +1198,7 @@ local function UpdateWithReading(b)
 		if name ~= "" then cornerOf[name] = point end
 	end
 	local wantCorners = next(cornerOf) ~= nil
-	local mine = Z.HotCount()
+	local mine = Z.HotCount(b.rows)
 	if not enemy and ((db.showHots and (next(Z.trackedNames) or next(db.extraTracked))) or wantCorners) then
 		local list = Auras(unit, "HELPFUL|PLAYER", 16)
 		if list then
@@ -1245,7 +1248,7 @@ local function UpdateWithReading(b)
 	-- 2. Affaiblissements que je peux dissiper moi-même (réglage « dispelCount ») : le filtre RAID du jeu ; mes
 	-- propres sorts seulement si le jeu refuse le filtre (une liste vide veut dire « rien à dissiper » : un
 	-- affaiblissement Magie que personne ne retire ne doit pas sonner)
-	local dispelMax = Z.DispelCount()
+	local dispelMax = select(2, Z.DebuffPlaces(b.rows)) -- (une petite case peut en garder moins : Z.DebuffPlaces)
 	local dispellable = {}
 	local mine = not enemy and Auras(unit, Z.DISPEL_MINE, dispelMax)
 	for _, aura in ipairs(mine or {}) do

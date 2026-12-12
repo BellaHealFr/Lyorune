@@ -667,8 +667,8 @@ local function Plan(b)
 	end
 
 	if db.showHots and not Empty(hots) then
-		Group("hots", "hots", "HELPFUL|PLAYER", { includeSpellIDs = hots }, Z.HotCount(), 1, "LyoruneAuraIcon", "mine")
-		Group("bars", "bars", "HELPFUL|PLAYER", { includeSpellIDs = hots }, Z.HotCount(), 1, "LyoruneAuraBar", "bar")
+		Group("hots", "hots", "HELPFUL|PLAYER", { includeSpellIDs = hots }, Z.HotCount(rows), 1, "LyoruneAuraIcon", "mine")
+		Group("bars", "bars", "HELPFUL|PLAYER", { includeSpellIDs = hots }, Z.HotCount(rows), 1, "LyoruneAuraBar", "bar")
 	end
 	-- Âme affaiblie (posée par n'importe qui) : après mes soins, dans la même rangée, assombrie. Numéro caché par le
 	-- jeu (C50) : reconnue à ce qu'elle est, dans tous les modes (sa place est comptée dans la rangée ; en « Tous »,

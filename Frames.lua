@@ -1287,7 +1287,7 @@ end
 -- sur une icône de rôle affichée (tank, soigneur, DPS), il revient à droite d'elle, à la même hauteur. Revu quand
 -- le rôle change.
 local function PlaceLeader(b)
-	if Z:Shape().inline then
+	if Z:Shape().badge then
 		return Place(b.leader, "leader", "CENTER", b.role, "TOPRIGHT", 0, b.rows and b.rows.leaderDY or 0) -- (dans la case : point F)
 	end
 	local dx, dy = Z.Offset("leader")
@@ -1321,8 +1321,9 @@ local function PlaceTexts(b)
 	PlaceHome(b, b.name, "name", homes.name)
 	-- Barre, Bandeau : le chiffre de vie recule devant ceux du bouclier et des soins
 	PlaceHome(b, b.text, "text", homes.text, -recul)
-	b.name:SetJustifyH(inline and "LEFT" or "CENTER")
-	b.text:SetJustifyH(inline and "RIGHT" or "CENTER")
+	local oneLine = b.rows.oneLine -- Tuile : le nom à gauche, la vie à droite, sur la même ligne
+	b.name:SetJustifyH((inline or oneLine) and "LEFT" or "CENTER")
+	b.text:SetJustifyH((inline or oneLine) and "RIGHT" or "CENTER")
 	-- Largeurs gardées en nombres : celle d'un texte secret (vie d'un vrai joueur) est secrète à la lecture (C59)
 	b.nameW = Z.TextWidth("name")
 	-- vie sur deux lignes (Barre, Bandeau) : les petits chiffres la raccourcissent, son début ne bouge pas
