@@ -9839,11 +9839,30 @@ local function BuildWitness()
 		GameTooltip:Show()
 	end
 
+	-- Trait d'or de la case témoin (demande de l'auteur, 12/12/2026) : son survol dit dans « À quoi ça sert » ce
+	-- qu'il marque, pour quel choix, et où le changer. Zone plus large que le trait, fin ; là seulement s'il se voit.
+	local gold = CreateFrame("Frame", nil, stage)
+	gold:SetFrameLevel(stage:GetFrameLevel() + 30) -- au-dessus de la case
+	gold:SetPoint("TOPLEFT", stage.cell, "TOPLEFT", -8, 0)
+	gold:SetPoint("BOTTOMLEFT", stage.cell, "BOTTOMLEFT", -8, 0)
+	gold:SetWidth(24)
+	gold:EnableMouse(true)
+	gold:SetScript("OnEnter", function(self)
+		local groups, players, shared = Z.AssignChoice()
+		local mine = Z.AssignDescribe(groups, players)
+		col.Explain(self, L["Trait d'or : un de vos joueurs"],
+			(shared and L["Répartition reçue de %s, vous soignez : %s."]:format(shared.by, mine) or L["Vous avez choisi : %s."]:format(mine))
+			.. " " .. L["En jeu, ce trait marque leurs cases ; un groupe ne compte qu'en raid. Réglage : Buffs et répartition, « Mes joueurs »."])
+	end)
+	gold:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	stage.gold = gold
+
 	col.Update = function()
 		local db = Z.db
 		local width, height = Z.CellSize()
 		stage.cell:SetScale(math.min(1.9, (STAGE_W - 24) / width, (STAGE_H - 24) / height))
 		local _, _, hots = Z.DrawFakeCell(stage.cell, 2, true, width, height)
+		stage.gold:SetShown(stage.cell.assign:IsShown())
 		stage.holder:SetAlpha(db.frameAlpha / 100)
 		col.legend:SetText(WitnessLegend(hots))
 		local mini = math.min(1, 74 / width, 34 / height)
