@@ -379,9 +379,25 @@ function Z.HotBar(b, index)
 	return GetBar(b, index, (b.rows or Z.AuraRows()).bars, dx, dy)
 end
 
-function Z.DebuffIcon(b, index)
+-- mine : un affaiblissement que je peux dissiper, plus grand que les autres (réglage « dispelBig », row.big) : il pousse
+-- les suivants sur sa ligne, et la ligne du dessus. Les icônes d'une rangée se posent dans l'ordre, de la première à la dernière.
+function Z.DebuffIcon(b, index, mine)
 	local dx, dy = Z.Offset("debuffs")
-	return RowIcon(b, b.debuffs, index, (b.rows or Z.AuraRows()).debuffs, dx, dy)
+	local row = (b.rows or Z.AuraRows()).debuffs
+	if row.big then
+		local line = math.floor((index - 1) / row.perLine)
+		local raised = false
+		for i = 1, index - 1 do
+			if b.debuffs[i] and b.debuffs[i].zBig then
+				if math.floor((i - 1) / row.perLine) == line then dx = dx + row.dirX * row.extra else raised = true end
+			end
+		end
+		if raised then dy = dy + row.dirY * row.extra end
+	end
+	local icon = RowIcon(b, b.debuffs, index, row, dx, dy)
+	icon.zBig = row.big and mine and true or nil
+	if icon.zBig then icon:SetSize(row.big, row.big) end
+	return icon
 end
 
 -- Boisson d'un soigneur : à côté de son icône de mana basse, à la même taille et avec le même décalage (éditeur
@@ -1365,7 +1381,7 @@ local function UpdateWithReading(b)
 		local mine = {}
 		for _, aura in ipairs(dispellable) do mine[aura] = true end
 		for i = 1, #order do
-			local icon = Z.DebuffIcon(b, i)
+			local icon = Z.DebuffIcon(b, i, mine[order[i]])
 			ShowDebuff(icon, unit, order[i])
 			Z.DispelBadge(icon, (mine[order[i]] and db.dispelIcon) and order[i].dispelName or nil)
 		end

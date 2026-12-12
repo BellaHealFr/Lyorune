@@ -5123,7 +5123,7 @@ ILL.Dispel = ILL.Make(function()
 			pose = Z.FakePose({ class = cell[2], health = 64, dispelKind = mine and kind or nil, debuffs = { debuff } }) }
 	end
 	return figs, 12
-end, { "showDispel", "dispelIcon", "soundDispel", "showDebuffs", "debuffCountdown", ILL.DebuffLists })
+end, { "showDispel", "dispelIcon", "soundDispel", "showDebuffs", "debuffCountdown", "dispelBig", ILL.DebuffLists })
 
 -- Secondes en mots (« 12 s », « 9:40 »), comme l'infobulle
 function ILL.Seconds(left)
@@ -5252,7 +5252,7 @@ ILL.Debuffs = ILL.Make(function()
 	}
 	return { cell, list }, 22
 end, { "showDebuffs", "debuffMode", "dispelCount", "debuffCount", "debuffCountdown", "auraTooltips", "showDispel",
-	"showHots", "showLockouts", ILL.DebuffLists })
+	"showHots", "showLockouts", "dispelBig", ILL.DebuffLists })
 
 -- Importants (maquette : illImportant ; 10g2) : un affaiblissement de boss sur une case, le contrôle subi sur l'autre,
 -- dessinés par les règles des vraies cases (Preview.lua, pose bigAura, glow, controlAura). La grande icône se pose au
@@ -8687,6 +8687,7 @@ local function Chapters()
 				{ "step", "dispelCount", "Affaiblissements à dissiper", short = "À dissiper, montrés d'abord", desc = "Montrés avant les autres, le plus important d'abord.", dep = { "showDebuffs", true } },
 				{ "step", "debuffCount", "Nombre d'affaiblissements", "Les places de la rangée : celles à dissiper comptent pour une, les autres affaiblissements prennent le reste (3 : deux places pour eux). Sans effet en « Ceux que je dissipe ».", dep = { { "showDebuffs", true }, { "debuffMode", "!DISPEL" } } },
 				{ "check", "debuffCountdown", "Secondes restantes", "Sur les icônes d'affaiblissements, celle du contrôle subi et la grande icône des affaiblissements importants : les secondes restantes, écrites par le jeu, même en combat. Vous voyez s'il faut dissiper ou attendre la fin.", desc = "Dissiper tout de suite, ou attendre la fin ?" },
+				{ "check", "dispelBig", "Affaiblissement à dissiper plus grand", "Les affaiblissements que vous pouvez dissiper sont un quart plus grands que les autres icônes (20 pixels quand elles font 16), même en combat : vous les repérez d'un coup d'œil. Quand la place manque, ils grandissent moins, sans jamais couvrir le nom ni retirer une icône.", desc = "Un quart de plus que les autres icônes.", dep = { "showDebuffs", true } },
 				ShownList("Toujours montrés", "Montrés dans les trois modes (en « Tous », parmi les autres si « Nombre d'affaiblissements » vaut moins de 3), même s'ils ne se dissipent pas, en combat aussi, sans son ni contour. Au départ : Âme affaiblie et Longanimité, pour savoir qu'un bouclier ou une bulle ne peut pas être relancé. Le bouton ouvre la liste : cochez ceux à montrer, elle propose aussi ceux déjà vus sur votre groupe. Tapez un nom ou un numéro pour filtrer la liste ; Entrée, ou Maj-clic sur un sort, pour en ajouter un."),
 				ListBox("ignoredNames", "À ignorer", "Affaiblissements à ne jamais afficher, sauf s'ils sont dans « À mettre en avant » ou cochés dans « Toujours montrés ». Un nom, un numéro, ou Maj-clic sur un sort. Un nom en gris ne peut pas être écarté : survolez-le.", nil, nil, IgnoredStatus),
 				{ "seg", "auraTooltips", "Infos des icônes", pick = MINI.DebuffPick("auraTooltips"), nil, "Passez la souris sur une icône d'une case : la petite infobulle du jeu dit ce que fait l'aura et son temps restant, même en combat. Le clic et vos touches au survol partent toujours sur la case : le clic-soin reste intact. Toujours : en combat aussi. Hors combat : jamais pendant un combat. Non : les icônes restent muettes. La grande icône des affaiblissements importants (boss, votre liste) l'a sur sa seule image. Essayez sur la case témoin.", desc = "Survolez une icône : ce que fait l'aura." },

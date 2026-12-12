@@ -1444,6 +1444,9 @@ Z.translations.enUS = {
 	["Icône de classe"] = "Class icon",
 	["Icône des DPS aussi"] = "DPS icon too",
 	-- Refonte des icônes, point E
+	["Affaiblissement à dissiper plus grand"] = "Larger debuffs to dispel",
+	["Un quart de plus que les autres icônes."] = "A quarter larger than the other icons.",
+	["Les affaiblissements que vous pouvez dissiper sont un quart plus grands que les autres icônes (20 pixels quand elles font 16), même en combat : vous les repérez d'un coup d'œil. Quand la place manque, ils grandissent moins, sans jamais couvrir le nom ni retirer une icône."] = "The debuffs you can dispel are a quarter larger than the other icons (20 pixels when those are 16), in combat too: you spot them at a glance. When room runs short they grow less, and never cover the name or drop an icon.",
 	["Petite case : retirer le moins utile"] = "Small cell: drop the least useful",
 	["Quand la place manque (petite case, grand raid, beaucoup d'icônes réglées), les icônes restent à 16 pixels tant que possible et le moins utile part : les soins des autres soigneurs, l'icône de classe, le 2e affaiblissement que vous ne dissipez pas, vos buffs à reposer sauf le premier, puis vos soins en trop. Ce que vous dissipez part en dernier. Éteint : rien n'est retiré, les icônes rapetissent."] = "When room runs out (small cell, large raid, many icons set), icons stay at 16 pixels whenever possible and the least useful goes: other healers' heals over time, the class icon, the 2nd debuff you do not dispel, your buffs to recast except the first, then your extra heals. What you dispel goes last. Off: nothing is dropped, icons shrink.",
 	["Des icônes lisibles : le moins utile part d'abord."] = "Readable icons: the least useful goes first.",

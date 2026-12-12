@@ -3899,7 +3899,7 @@ step("1.24.1 : icones d'auras dessinees par le jeu (conteneurs), en combat, hors
     -- (en Carré, des soins à 16 pixels au moins, sur deux lignes s'il le faut, la longueur de ligne passée au jeu)
     assert(rows.hots.lines <= 2 and rows.hots.size >= 16 and b.boxes.hots.maxLine == rows.hots.perLine * (rows.hots.size + 2),
       "Carre : longueur de la rangee de soins : " .. tostring(b.boxes.hots.maxLine))
-    assert(b.boxes.hots.groups.hots.size == rows.hots.size and b.boxes.debuffs.groups.dispellable.size == rows.debuffs.size
+    assert(b.boxes.hots.groups.hots.size == rows.hots.size and b.boxes.debuffs.groups.dispellable.size == (rows.debuffs.big or rows.debuffs.size)
       and (not b.boxes.debuffs.groups.others or b.boxes.debuffs.groups.others.size == rows.debuffs.size), -- (Carré : 2 places, à dissiper)
       "taille des icones donnee au jeu")
     kept = b.boxes.hots
@@ -7390,7 +7390,7 @@ step("etape 23, lot 1 : jusqu'a 3 affaiblissements a dissiper par case (conteneu
       local rows, W, H = Z.AuraRows(), Z.CellSize()
       local row = rows.debuffs
       -- (moins de places quand une petite case retire le 2e affaiblissement que je ne dissipe pas : point E)
-      assert(row.perLine * row.lines >= Z.DebuffSlots(rows), shape .. " : rangee trop courte")
+      assert(row.perLine * row.lines + (row.over or 0) >= Z.DebuffSlots(rows), shape .. " : rangee trop courte")
       assert(row.width <= W and row.height <= H, shape .. " : rangee hors de la case")
     end
     Z:ApplyShape("TILE")
@@ -7664,6 +7664,7 @@ step("etape 23, lot 2 : sorts externes, Ame affaiblie au bout de mes soins (donn
     local x, y, size, point = Z.DrinkPlace()
     local low = Z.AuraRows().homes.lowMana
     assert(drink.size == size and size == low.w and ((point == "TOPLEFT" and x == low.x and y == low.y - size - 2)
+      or (point == "TOPLEFT" and x == low.x + size + 2 and y == low.y) -- (a droite si elle irait sur les affaiblissements)
       or (point == "LEFT" and x == low.x + size + 2 and y == low.y)), "boisson pas a cote de la mana basse")
     UnitGroupRolesAssigned = function() return "DAMAGER" end
     Z:Refresh() RunUpdates()
@@ -10768,7 +10769,7 @@ step("1.43.0 : secondes des affaiblissements, Longanimite au bout des soins du p
     assert(not slots.dispelType, "place fixe du type encore creee")
     local rows = Z.AuraRows()
     assert(badges.dispellable and badges.dispellable.filter == Z.DISPEL_MINE and badges.dispellable.style == 3
-      and badges.dispellable.size == Z.BadgeFor(rows.debuffs.size), "badge du type absent ou mauvais style")
+      and badges.dispellable.size == Z.BadgeFor(rows.debuffs.big or rows.debuffs.size), "badge du type absent ou mauvais style")
     assert(not badges.others and not badges.hots and not badges.defensives, "badge sur une icone que je ne dissipe pas")
     assert(edges.dispellable == 1 and edges.others == 1, "lisere du type absent")
     assert(numbers.dispellable and numbers.others and numbers.lockouts and numbers.boss, "secondes absentes")
@@ -12446,6 +12447,7 @@ step("C34 lot 2 : anciens placements gardes au pixel pres, placements par person
         db.shape = shape
         for _, key in ipairs(Z.shapeKeys) do db[key] = Z.shapes[shape][key] end
         db.autoShrink, db.showClassIcon, db.dispelIcon, db.showLeader = false, true, true, true
+        db.dispelBig = false -- (une seule taille dans la rangee, comme avant la 1.49.0)
         db.showRole, db.missingBuffs, db.manaBars, db.hotStyle, db.bossDebuffs = true, true, "ALL", "ICONS", true
         db.placement = { [shape] = variant == "moved" and CopyTable(saved) or { hots = { 0, 0, 130 }, debuffs = { 0, 0, 120 } } }
         Z.ForgetPlacementRanges()
@@ -17313,7 +17315,7 @@ step("icones a 16 pixels : taille de depart et grand raid, jamais sur la barre d
             assert(Z.DebuffSlots(rows) >= 2, where .. " : un seul affaiblissement")
             assert(Z.HotCount(rows) >= math.min(2, Z.HotCount()), where .. " : un seul soin")
           end
-          assert(rows.hots.size >= 9 and #Z.PlacementOverlaps() == 0, where .. " : icones de " .. rows.hots.size .. " ou recouvrement")
+          assert(rows.hots.size >= 9 and #Z.PlacementOverlaps() == 0, where .. " : icones de " .. rows.hots.size .. " ou recouvrement " .. table.concat(Z.PlacementOverlaps()[1] or {}, " sur "))
         end
       end
     end
@@ -17421,6 +17423,27 @@ step("icones a 16 pixels : taille de depart et grand raid, jamais sur la barre d
       assert(pair[1] == "debuffs" or pair[2] == "debuffs", "Tuile agrandie : " .. pair[1] .. " sur " .. pair[2])
     end
     db.placement = {}
+    -- dissipation agrandie (reglage « dispelBig ») : 20 pixels aux tailles de depart (19 en Bandeau, la hauteur de la
+    -- barre de vie), les autres icones ne changent pas, et l'interrupteur la coupe
+    MEMBERS = 5
+    for id, big in pairs({ BAR = 20, TILE = 20, SQUARE = 20, BANNER = 19 }) do
+      Z:ApplyShape(id) Z:Refresh()
+      local r = Z.AuraRows()
+      assert(r.debuffs.size == 16 and r.hots.size == 16 and r.debuffs.big == big, id .. " : a dissiper de " .. tostring(r.debuffs.big))
+      assert(#Z.PlacementOverlaps() == 0, id .. " : dissipation agrandie, recouvrement")
+      -- posees dans l'ordre, sans se toucher ; la petite apres les grandes garde sa taille
+      local b = { over = CreateFrame("Frame"), hp = CreateFrame("Frame"), debuffs = {}, rows = r }
+      local one, two, three = Z.DebuffIcon(b, 1, true), Z.DebuffIcon(b, 2, true), Z.DebuffIcon(b, 3)
+      assert(one:GetWidth() == big and two:GetWidth() == big and three:GetWidth() == 16, id .. " : tailles posees")
+      assert(math.abs(two._point[4] - one._point[4]) == big + 2, id .. " : ecart entre les deux grandes")
+      local over = id == "SQUARE"
+      assert(over and three._point[4] == one._point[4] and three._point[5] == one._point[5] + big + 2
+        or not over and math.abs(three._point[4] - two._point[4]) == big + 2, id .. " : la petite apres les grandes")
+      local slots = Z.DebuffSlots(r)
+      db.dispelBig = false Z:Refresh()
+      assert(Z.AuraRows().debuffs.big == nil and Z.DebuffSlots(Z.AuraRows()) == slots, id .. " : interrupteur")
+      db.dispelBig = true
+    end
     -- reglages courants : « Angles arrondis » en Bandeau, « Vie et total » en Tuile
     MEMBERS = 5 db.corners = "ROUND" Z:ApplyShape("BANNER")
     assert(Z.AuraRows().hots.size == 16, "Bandeau arrondi : " .. Z.AuraRows().hots.size)

@@ -683,7 +683,7 @@ local function Plan(b)
 	local drinkSize = select(3, Z.DrinkPlace(b))
 	local look = table.concat({ tostring(db.debuffCountdown), tostring(db.lockoutCountdown), bigX, bigY, Z.BigIconSize(b),
 		rows.homes.big.x, rows.homes.big.y, Z.CornerSize(b), rows.bars.w, rows.bars.h, drinkSize,
-		rows.hots.size, rows.hots.point, rows.debuffs.size, rows.debuffs.point, rows.defensives.size, rows.controls.size,
+		rows.hots.size, rows.hots.point, rows.debuffs.size, rows.debuffs.point, tostring(rows.debuffs.big), rows.defensives.size, rows.controls.size,
 		tostring(db.hotSwipe), tostring(db.hotCountdown), tostring(db.hotFade), tostring(db.hotCharges),
 		tostring(db.bossDebuffs), tostring(db.importantGlow), tostring(db.auraTooltips),
 		tostring(db.auraTooltipsWhich) }, ",")
@@ -754,8 +754,9 @@ local function Plan(b)
 		end
 		-- groupe de tête absent : ses places reviennent aux autres (la rangée garde sa longueur)
 		if not made and others > 0 then others = others + listed end
+		-- (plus grands que les autres, réglage « dispelBig » : chaque groupe donne au jeu la taille de ses icônes)
 		Group("debuffs", "dispellable", Z.DISPEL_MINE, { excludeSpellIDs = rowExcluded }, dispel, 2,
-			"LyoruneAuraIcon", "debuff")
+			"LyoruneAuraIcon", "debuff", rows.debuffs.big)
 		if others > 0 then
 			local candidates = { excludeSpellIDs = rowExcluded }
 			if db.debuffMode == "USEFUL" then
@@ -892,7 +893,7 @@ end
 -- row.w : largeur d'un élément plus large que haut (barres fines de mes soins, rows.bars), sinon row.size.
 local function PlaceRow(b, box, row, dx, dy)
 	local DIR = AnchorUtil.FlowDirection
-	local line = row.perLine * ((row.w or row.size) + SPACING)
+	local line = row.perLine * ((row.w or row.size) + SPACING) + (row.bigs or 0) * (row.extra or 0)
 	Call(box, "ClearAllPoints")
 	Call(box, "SetPoint", row.point, row.relative == "HP" and b.hp or b.over, row.point, row.x + dx, row.y + dy)
 	Call(box, "SetSize", row.point == "CENTER" and row.width or line, row.height)
@@ -943,7 +944,7 @@ local function Place(b)
 	for key, row in pairs({ listedRow = rows.debuffs, dispellable = rows.debuffs, others = rows.debuffs, defensives = rows.defensives,
 		controls = rows.controls, lockouts = rows.hots, otherHots = rows.hots }) do
 		for _, button in ipairs(b.boxButtons[key] or {}) do
-			if Open(button) then StyleIcon(button, false, row.size, Numbers(key)) end
+			if Open(button) then StyleIcon(button, false, key == "dispellable" and row.big or row.size, Numbers(key)) end
 		end
 	end
 	for _, key in ipairs({ "bars", "lockbars", "otherBars" }) do

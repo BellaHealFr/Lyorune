@@ -423,11 +423,13 @@ end
 local WORDS = { name = true, text = true }
 local STACK = { big = true, center = true, controls = true, marker = true, private = true }
 local ALERTS = { big = true, center = true, controls = true }
+local ROW_PART = { debuffs = "debuffs", debuffsBig = "debuffs", debuffsOver = "debuffs" } -- morceaux d'une même rangée
 local function AtHome(key)
 	local x, y = Z.Offset(key)
 	return x == 0 and y == 0 and Z.ElementScale(key) <= 1
 end
 local function Allowed(a, b, rows)
+	if ROW_PART[a] and ROW_PART[b] then return true end
 	if rows.alertOver and ((ALERTS[a] and AtHome(a)) or (ALERTS[b] and AtHome(b))) then return true end
 	if (STACK[a] or WORDS[a]) and (STACK[b] or WORDS[b]) and not (WORDS[a] and WORDS[b]) then return true end
 	local pair = a < b and a .. "+" .. b or b .. "+" .. a
@@ -467,6 +469,16 @@ function Z.PlacementRects(power, rows)
 				if rows.buffDir < 0 then x = x - w + spec[4] end
 			end
 			rects[key] = Box(point, x, y, w, h)
+			-- Tuile, Carré : seuls ceux que je dissipe montent plus haut que la rangée, et pas sur toute sa largeur
+			local row = key == "debuffs" and rows.debuffs
+			if row and row.big and row.lines == 1 and not Z:Shape().inline then
+				local places = math.min(row.perLine, (Z.DebuffPlaces(rows)) + row.bigs)
+				rects.debuffsBig = Box(point, x, y, places * (row.size + ICON_GAP) - ICON_GAP + row.bigs * row.extra, row.big)
+				rects[key] = Box(point, x, y, w, row.size)
+				if row.over then -- (Carré : la dernière icône passée au-dessus)
+					rects.debuffsOver = Box(point, x, y + row.big + ICON_GAP, row.over * (row.overSize + ICON_GAP) - ICON_GAP, row.overSize)
+				end
+			end
 		end
 	end
 	local W, H = Z.CellSize()
@@ -499,12 +511,14 @@ function Z.PlacementOverlaps()
 		for i, a in ipairs(keys) do
 			local r = rects[a]
 			local out = r[1] < -EDGE or r[2] > W + EDGE or r[3] < -EDGE or r[4] > H + EDGE
-			if out and not seen[a] then seen[a] = true outside[#outside + 1] = a end
+			local whole = ROW_PART[a] or a
+			if out and not seen[whole] then seen[whole] = true outside[#outside + 1] = whole end
 			for j = i + 1, #keys do
 				local b = keys[j]
-				if not seen[a .. "+" .. b] and not Allowed(a, b, rows) and Covers(r, rects[b]) then
-					seen[a .. "+" .. b] = true
-					pairs_[#pairs_ + 1] = { a, b }
+				local one, two = ROW_PART[a] or a, ROW_PART[b] or b
+				if not seen[one .. "+" .. two] and not Allowed(a, b, rows) and Covers(r, rects[b]) then
+					seen[one .. "+" .. two] = true
+					pairs_[#pairs_ + 1] = { one, two }
 				end
 			end
 		end
@@ -676,13 +690,14 @@ function Z.MigratePlacement(placement, only)
 	local db = Z.db
 	placement = placement or db.placement
 	if type(placement) ~= "table" then return end
-	local keep = { shape = db.shape, autoShrink = db.autoShrink, placement = db.placement }
+	local keep = { shape = db.shape, autoShrink = db.autoShrink, placement = db.placement, dispelBig = db.dispelBig }
 	for _, key in ipairs(Z.shapeKeys) do keep[key] = db[key] end
 	local shapes = {}
 	for shape, elements in pairs(placement) do
 		if Z.shapes[shape] and type(elements) == "table" and (not only or only[shape]) then shapes[#shapes + 1] = shape end
 	end
 	db.autoShrink, db.placement = false, placement
+	db.dispelBig = false -- (la rangée à une seule taille, comme celle d'avant)
 	for _, shape in ipairs(shapes) do
 		db.shape = shape
 		for _, key in ipairs(Z.shapeKeys) do db[key] = shape == keep.shape and keep[key] or Z.shapes[shape][key] end
@@ -942,7 +957,7 @@ local function Draw()
 	end
 	-- le premier à dissiper porte le badge de son type (point B)
 	for index = 1, Z.DebuffSlots(cell.rows) do
-		local icon = Z.DebuffIcon(cell, index)
+		local icon = Z.DebuffIcon(cell, index, index <= select(2, Z.DebuffPlaces(cell.rows)))
 		SampleIcon(icon, SAMPLE_ICONS.debuffs[(index - 1) % #SAMPLE_ICONS.debuffs + 1])
 		Z.DispelBadge(icon, (index == 1 and Z.db.dispelIcon) and "Magic" or nil)
 	end

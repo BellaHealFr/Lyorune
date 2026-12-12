@@ -886,14 +886,14 @@ local function Fill(cell, index, sample, pose)
 	local debuffed = sample or dispel or (state and state.debuff ~= nil) or (not state and index % 7 == 5)
 	if pose and pose.debuffs then -- bande : la rangée posée, déjà triée (Z.DebuffOrder), chacune figée à sa part
 		for i, debuff in ipairs(db.showDebuffs and not dead and pose.debuffs or NONE) do
-			local icon = Z.DebuffIcon(cell, i)
+			local mine = debuff.dispelName and Z.canDispel and Z.canDispel[debuff.dispelName]
+			local icon = Z.DebuffIcon(cell, i, mine)
 			Tip(icon, debuff.name or L["Affaiblissement"], true)
 			PlainIcon(icon, debuff.texture)
 			-- liseré à la couleur de son type, que je le dissipe ou non (Auras.lua, ShowDebuff), noir sans type
 			local edge = db.showDispel and debuff.dispelName and Z.DISPEL_RGB[debuff.dispelName] or BLACK
 			icon.border:SetColor(edge[1], edge[2], edge[3], 1)
 			-- badge du type, sur ceux que je dissipe (point B)
-			local mine = debuff.dispelName and Z.canDispel and Z.canDispel[debuff.dispelName]
 			Z.DispelBadge(icon, (mine and db.dispelIcon) and debuff.dispelName or nil)
 			icon.cooldown:SetCooldown(now - (debuff.duration - debuff.left), debuff.duration)
 			icon.cooldown:SetDrawSwipe(true) -- (comme les vraies : le cercle des affaiblissements se voit toujours)
@@ -904,11 +904,11 @@ local function Fill(cell, index, sample, pose)
 		-- case témoin : toute la rangée réglée, ceux à dissiper d'abord (comme la case d'exemple du placement)
 		local slots = Z.DebuffSlots(cell.rows)
 		for i = 1, sample and slots or math.min(slots, state and state.debuffs or 1) do
-			local icon = Z.DebuffIcon(cell, i)
+			local mine = toDispel and ((not sample and not state) or i <= Z.DispelCount())
+			local icon = Z.DebuffIcon(cell, i, mine)
 			Tip(icon, L["Affaiblissement"], true)
 			icon.texture:SetTexture(DEBUFF_TEXTURES[(i - 1) % #DEBUFF_TEXTURES + 1])
 			-- liseré à la couleur du type quand ils sont à dissiper, noir sinon ; badge du type (point B)
-			local mine = toDispel and ((not sample and not state) or i <= Z.DispelCount())
 			local edge = (dispel and mine) and dispel or BLACK
 			icon.border:SetColor(edge[1], edge[2], edge[3], 1)
 			Z.DispelBadge(icon, (mine and db.dispelIcon) and (posedKind or DISPEL_KINDS[kind]) or nil)

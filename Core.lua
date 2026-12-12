@@ -134,6 +134,7 @@ Z.defaults = {
 	auraTooltips = "ALWAYS",  -- infobulle du jeu au survol d'une icône d'aura (Toujours, Hors combat, Non), clic-soin intact (Containers.lua)
 	auraTooltipsWhich = "DEBUFFS", -- icônes qui ont cette infobulle : affaiblissements seulement, ou toutes (Containers.lua)
 	debuffCount = 2,           -- nombre d'icônes d'affaiblissements par case (celui à dissiper d'abord, puis les autres)
+	dispelBig = true,          -- affaiblissements que je peux dissiper un quart plus grands que les autres icônes
 	dispelCount = 2,           -- affaiblissements que je peux dissiper montrés avant les autres (le plus important d'abord)
 	bossDebuffs = true,        -- affaiblissement important en grand
 	showControls = true,       -- joueur sous contrôle (étourdi, apeuré, métamorphosé) : l'icône au centre de sa case
