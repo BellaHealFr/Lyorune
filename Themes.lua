@@ -101,16 +101,18 @@ end
 --   badge      : le chef est un petit badge sur le coin de l'icône de rôle (sinon à sa droite)
 --   defensives : gros défensifs montrés au plus (Z.DefensiveCount)
 --   oneLine    : le nom et la vie sur la même ligne (Tuile : les bandes d'icônes y gagnent leur hauteur)
+-- « min » : case la plus petite de la forme (décision de l'auteur, 12/12/2026), au-dessus de Z.limits : en dessous,
+-- les éléments se couvrent. Lu par Z.MinLimit (Core.lua).
 Z.shapes = {
 	BAR    = { width = 150, height = 50, fontSize = 11, powerHeight = 3, inline = true, shrink = "WIDTH", badge = true,
 		defensives = 1,
 		auras = { size = 0.32, hots = "TOPRIGHT", debuffs = "BOTTOMRIGHT", hotLine = 0.48, debuffLine = 0.48, inline = "EDGES" } },
 	TILE   = { width = 120, height = 60, fontSize = 11, powerHeight = 4, shrink = "BOTH",
 		auras = { size = 0.26, hots = "TOPRIGHT", debuffs = "BOTTOMLEFT", hotLine = "ROLE", debuffLine = "BUFF", oneLine = true } },
-	SQUARE = { width = 92,  height = 92, fontSize = 10, powerHeight = 4, badge = true,
+	SQUARE = { width = 92,  height = 92, fontSize = 10, powerHeight = 4, badge = true, min = { width = 60, height = 60 },
 		auras = { size = 0.175, hots = "TOPRIGHT", debuffs = "BOTTOMLEFT", hotLine = "ROLE", debuffLine = "BUFF", wrap = true } },
 	BANNER = { width = 220, height = 24, fontSize = 10, powerHeight = 2, inline = true, shrink = "WIDTH", badge = true,
-		defensives = 1,
+		defensives = 1, min = { width = 112 },
 		auras = { size = 0.67, hots = "RIGHT", debuffs = "RIGHT", hotLine = 0.5, debuffLine = 0.5, inline = "LINE" } },
 }
 Z.shapeKeys = { "width", "height", "fontSize", "powerHeight" } -- les réglages qu'une forme décide
@@ -612,6 +614,10 @@ local function Lay(W, H, trial, floor, most, gone, tiny)
 	Row("debuffs", rules.debuffs, rules.debuffLine, debuffSlots, inline and not hotsOn)
 	-- le buff à la même taille (jamais plus grand : il borne déjà la rangée des affaiblissements)
 	buffW = math.min(buffW, Size("buff", size))
+	-- Barre, Bandeau : agrandis dans l'éditeur, mes buffs s'arrêtent à la hauteur libre sous l'icône de rôle
+	if inline and roleOn and Z.ElementScale("buff") > 1 then
+		buffW = math.max(math.min(buffW, size, Cap(icon, math.max(MIN_ICON, hpH - 2 - roleW))), math.min(buffW, math.floor(hpH / 2 + roleY - roleW / 2 + inset)))
+	end
 	rows.buffW = buffW
 	-- Barre, Bandeau : une place pour mes buffs à reposer, plus une par buff unique suivi (Bouclier de terre...), le
 	-- nom commençant après elles (décision de l'auteur, 07/12/2026 : le buff unique ne prend jamais

@@ -275,6 +275,7 @@ function Z:Import(code)
 	for class in pairs(hovers) do Z.db.clickVariants[class] = variants[class] or {} end
 	for list, names in pairs(lists) do Z.db[list] = names end
 	for shape, elements in pairs(places) do Z.db.placement[shape] = elements end
+	Z.RaiseCell() -- la taille reçue convient peut-être à une autre forme (les décalages se calculent dessus)
 	-- code d'avant la 1.49.0 : ses décalages partent des anciennes places d'origine
 	if next(places) and (placesVersion or 1) < PLACES_VERSION then Z.MigratePlacement(nil, places) end
 	Z:Refresh()
@@ -315,8 +316,9 @@ end
 -- Un profil garde la forme choisie (Barre, Tuile, Carré, Bandeau) et la met à l'échelle : largeur, hauteur, texte
 -- et barre de mana de la forme d'origine, fois le même facteur. Les proportions restent celles de la forme, donc
 -- le placement d'origine des icônes et du nom (Z.AuraRows, Themes.lua) reste le même, en plus grand ou plus petit.
--- Le facteur est réduit s'il le faut pour rester dans Z.limits sans déformer la case ; plus petites, la Barre et le
--- Bandeau ne perdent qu'en largeur (comme en grand raid, Z.CellSize). Rien d'autre ne change
+-- Le facteur est borné s'il le faut pour rester dans Z.limits, au moins la case la plus petite de la forme
+-- (Z.MinLimit), sans déformer la case ; plus petites, la Barre et le Bandeau ne perdent qu'en largeur (comme en
+-- grand raid, Z.CellSize). Rien d'autre ne change
 -- (texte de vie, soins, rangement, clics). « Revenir » rétablit les tailles d'avant le dernier clic.
 ----------------------------------------------------------------------------------------------------
 Z.presets = {
@@ -338,18 +340,19 @@ function Z.PresetValues(id, shapeId)
 	local preset, shape = Preset(id), Z.shapes[shapeId or Z.db.shape] or Z.shapes.TILE
 	if not preset then return nil end
 	local lim = Z.limits
+	local function Min(key) return Z.MinLimit(key, shapeId) end
 	local k = preset[3].scale
 	k = math.min(k, lim.width[2] / shape.width, lim.height[2] / shape.height)
-	k = math.max(k, lim.width[1] / shape.width, lim.height[1] / shape.height)
+	k = math.max(k, Min("width") / shape.width, Min("height") / shape.height)
 	local function Clamp(key, value)
 		local r = lim[key]
 		value = math.floor(value / r[3] + 0.5) * r[3]
-		return math.max(r[1], math.min(r[2], value))
+		return math.max(Min(key), math.min(r[2], value))
 	end
 	-- Plus petite qu'à l'origine, une forme qui ne rétrécit qu'en largeur en grand raid (Barre, Bandeau : la hauteur
 	-- porte le texte et les icônes) fait de même ici
 	local kW, kH = k, k
-	if preset[3].scale < 1 and shape.shrink == "WIDTH" then kW, kH = math.max(preset[3].scale, lim.width[1] / shape.width), 1 end
+	if preset[3].scale < 1 and shape.shrink == "WIDTH" then kW, kH = math.max(preset[3].scale, Min("width") / shape.width), 1 end
 	-- Plus grande, déjà à la largeur permise (Bandeau) : la hauteur grandit quand même, sinon « Donjon » et « Grand et
 	-- lisible » donneraient la même case
 	if preset[3].scale > 1 and shape.shrink == "WIDTH" then kH = math.min(preset[3].scale, lim.height[2] / shape.height) end

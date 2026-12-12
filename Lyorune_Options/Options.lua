@@ -308,7 +308,10 @@ local function BuildItem(page, item, width, master)
 		-- L'unité s'écrit dans le champ de la valeur : le nom la perd (« Seuil de vie basse (%) »), pas la recherche
 		if limit.unit then shown = shown:gsub("%s*%b()$", "") end
 		local get, set = Option(item[2])
-		widget = UI.Stepper(page, shown, limit[1], limit[2], limit[3], get, set, limit.unit and L[limit.unit])
+		-- (largeur et hauteur : le minimum suit la forme des cases)
+		local key = item[2]
+		local min = (key == "width" or key == "height") and function() return Z.MinLimit(key) end or limit[1]
+		widget = UI.Stepper(page, shown, min, limit[2], limit[3], get, set, limit.unit and L[limit.unit])
 	elseif kind == "cycle" then
 		widget = (item.menu and UI.Dropdown or UI.Cycle)(page, shown, TranslatedChoices(item[4] or Z.choices[item[2]]), Option(item[2]))
 	elseif kind == "button" then
@@ -2290,7 +2293,8 @@ end
 function ILL.ProfileLook(profile)
 	local id = Z.shapes[profile.shape] and profile.shape or "TILE"
 	local shape = Z.shapes[id]
-	return id, tonumber(profile.width) or shape.width, tonumber(profile.height) or shape.height
+	return id, math.max(tonumber(profile.width) or shape.width, Z.MinLimit("width", id)),
+		math.max(tonumber(profile.height) or shape.height, Z.MinLimit("height", id))
 end
 
 function ILL.ProfileTile(parent, width, onClick)
@@ -8740,7 +8744,7 @@ local function Chapters()
 				{ "step", "scale", "Échelle générale (%)", "Agrandit ou réduit tous les cadres de Lyorune d'un coup." },
 				{ "step", "spacing", "Espacement", "Écart entre deux cases, en pixels." },
 				{ "check", "autoShrink", "Réduire les cases en grand raid", desc = "Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 25 de 15 %, jamais au point de faire passer les icônes sous 16 pixels ni d'écraser le nom (avec « Petite case : retirer le moins utile », la case rétrécit et garde moins d'icônes). Barre et Bandeau en largeur seulement, le Carré ne change pas. Un groupe qui change en plein combat : la taille suit à la fin du combat." },
-				{ "check", "smallRetreat", "Petite case : retirer le moins utile", "Quand la place manque (petite case, grand raid, beaucoup d'icônes réglées), les icônes gardent 16 pixels et le moins utile part : les soins des autres soigneurs, l'icône de classe, le 2e affaiblissement que vous ne dissipez pas, vos buffs à reposer sauf le premier, puis vos soins en trop. Ce que vous dissipez part en dernier. Éteint : rien n'est retiré, les icônes rapetissent.", desc = "Des icônes lisibles : le moins utile part d'abord." },
+				{ "check", "smallRetreat", "Petite case : retirer le moins utile", "Quand la place manque (petite case, grand raid, beaucoup d'icônes réglées), les icônes restent à 16 pixels tant que possible et le moins utile part : les soins des autres soigneurs, l'icône de classe, le 2e affaiblissement que vous ne dissipez pas, vos buffs à reposer sauf le premier, puis vos soins en trop. Ce que vous dissipez part en dernier. Éteint : rien n'est retiré, les icônes rapetissent.", desc = "Des icônes lisibles : le moins utile part d'abord." },
 			} },
 			{ "Couleurs", tab = "Couleurs et transparence", {
 				{ "custom", ILL.Colors },

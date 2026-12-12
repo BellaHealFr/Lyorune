@@ -236,17 +236,16 @@ end
 
 -- La réduction suit la forme (Z.shapes, Themes.lua, « shrink ») : "WIDTH" (Barre, Bandeau) seulement en largeur,
 -- car la hauteur porte la ligne du texte et les rangées d'icônes ; "BOTH" (Tuile) les deux, proportions gardées ;
--- sans « shrink » (Carré, déjà la plus petite), rien. Jamais sous les tailles minimales des réglages (Z.limits), ni
+-- sans « shrink » (Carré, déjà la plus petite), rien. Jamais sous les tailles minimales de la forme (Z.MinLimit), ni
 -- au point de faire passer les icônes sous 16 pixels (Z.READABLE), ou sous leur taille dans la case entière si elle
 -- est plus petite, ni d'écraser le nom (Z.ReadableShrink, Themes.lua).
 function Z.CellSize(members)
 	local factor, width, height = ShrinkFactor(members), db.width, db.height
 	local how = factor < 1 and Z:Shape().shrink
 	if not how then return width, height end
-	local lim = Z.limits
-	local k = math.max(factor, lim.width[1] / width)
+	local k = math.max(factor, Z.MinLimit("width") / width)
 	if how == "BOTH" then
-		k = Z.ReadableShrink(math.max(k, lim.height[1] / height), how, width, height)
+		k = Z.ReadableShrink(math.max(k, Z.MinLimit("height") / height), how, width, height)
 		return math.floor(width * k + 0.5), math.floor(height * k + 0.5)
 	end
 	k = Z.ReadableShrink(k, how, width, height)
@@ -2985,6 +2984,7 @@ function Z:Refresh()
 	Z.rowCountCache = nil -- sorts de la rangée de mes soins recomptés (Containers.lua)
 	-- Thème des fenêtres en premier : il ne dépend pas des cases, une erreur plus bas ne doit pas l'empêcher
 	if Z.UI.SkinChanged() then Z:Try("thème des fenêtres", Z.UI.ApplySkin) end
+	Z.RaiseCell() -- jamais sous la taille minimale de la forme (Core.lua)
 	Z.ForgetPlacementRanges() -- bornes du placement : la taille, la forme ou le thème ont pu changer
 	smoothing = db.smooth and SMOOTH or nil
 	rangeAlpha = db.rangeAlpha / 100
@@ -3018,6 +3018,7 @@ end
 
 function Z:CreateFrames()
 	db = Z.db
+	Z.RaiseCell() -- taille gardée d'une ancienne version : avant les cases et le passage des placements
 	smoothing = db.smooth and SMOOTH or nil
 	rangeAlpha = db.rangeAlpha / 100
 	BuildCurves()

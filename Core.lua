@@ -249,6 +249,20 @@ Z.limits = {
 	buffRenew = { 0, 900, 15, unit = "s" }, buffGroupAt = { 2, 5, 1, unit = "joueurs" },
 }
 
+-- Le plus petit nombre permis pour un réglage : celui de la forme (Z.shapes, « min », Themes.lua), sinon Z.limits.
+-- shapeId : une autre forme que celle choisie.
+function Z.MinLimit(key, shapeId)
+	local shape = Z.shapes[shapeId or Z.db.shape]
+	return shape and shape.min and shape.min[key] or Z.limits[key][1]
+end
+
+-- Case plus petite que sa forme ne le permet (ancienne version, import, profil, changement de forme) : remontée
+function Z.RaiseCell()
+	local db = Z.db
+	db.width = math.max(db.width, Z.MinLimit("width"))
+	db.height = math.max(db.height, Z.MinLimit("height"))
+end
+
 Z.choices = {
 	layout = { { "GROUP", "Par groupe" }, { "ROLE", "Par rôle" }, { "GRID", "Grille" } },
 	sortOrder = { { "INDEX", "Ordre du groupe" }, { "NAME", "Par nom" }, { "CLASS", "Par classe, puis nom" } },
