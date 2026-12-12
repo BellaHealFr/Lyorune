@@ -217,7 +217,7 @@ end
 
 local function Blocked(kind)
 	return function(addon, action)
-		if addon == ADDON then
+		if addon == ADDON or addon == Z.optionsFolder then
 			Z:Log(kind, tostring(action), debugstack(2, 15, 0))
 		end
 	end

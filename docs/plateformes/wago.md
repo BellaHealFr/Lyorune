@@ -108,7 +108,7 @@ Vous jouez une autre classe ? Vous pouvez aussi placer vos propres sorts, et le 
 
 ## Prêt en une minute
 
-1. Installez avec l'application CurseForge ou Wago (mises à jour automatiques), ou décompressez dans `World of Warcraft\_forever_\Interface\AddOns\`.
+1. Installez avec l'application CurseForge ou Wago (mises à jour automatiques), ou décompressez dans `World of Warcraft\_forever_\Interface\AddOns\` (deux dossiers, `Lyorune` et `Lyorune_Options` : gardez les deux).
 2. Connectez-vous : un tutoriel d'une minute vous accueille.
 3. Pas de groupe sous la main ? Tapez `/lyorune test`.
 
@@ -247,7 +247,7 @@ Playing another class? You can bind your own spells too, and mages get Remove Le
 
 ## Get started in one minute
 
-1. Install with the CurseForge or Wago app (updates are automatic), or unzip into `World of Warcraft\_forever_\Interface\AddOns\`.
+1. Install with the CurseForge or Wago app (updates are automatic), or unzip into `World of Warcraft\_forever_\Interface\AddOns\` (two folders, `Lyorune` and `Lyorune_Options`: keep both).
 2. Log in: a one-minute tutorial welcomes you.
 3. No group at hand? Type `/lyorune test`.
 

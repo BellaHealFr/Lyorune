@@ -3823,4 +3823,51 @@ function UI.Windows()
 	return windows
 end
 
+-- Bouton à confirmer : un premier clic l'arme (texte rouge pendant 4 secondes), le second agit.
+-- Chaque armement a son numéro : un délai ne désarme que le sien (armé, confirmé puis réarmé avant la fin des
+-- 4 secondes, le bouton reste armé ses 4 secondes).
+-- link : rôle de couleur d'un lien de texte (UI.Link, largeur suivant le texte) à la place d'un bouton ; text : la
+-- clé du texte, ou une fonction qui le donne déjà traduit (« Annuler mes changements (3) ») ; button.Refresh() le
+-- réécrit quand il n'attend pas de confirmation
+function Z.ArmedButton(parent, text, armed, width, onConfirm, link)
+	local button
+	local function Text() return type(text) == "function" and text() or Z.L[text] end
+	local function Write(value)
+		if button.isLink then button:Write(value) else button.label:SetText(value) end
+	end
+	local function Click(self)
+		self.arming = (self.arming or 0) + 1
+		if not self.armed then
+			self.armed = true
+			Write("|cffff5555" .. Z.L[armed] .. "|r")
+			local mine = self.arming
+			C_Timer.After(4, function()
+				if button.arming ~= mine then return end -- confirmé ou réarmé depuis
+				button.armed = false
+				Write(Text())
+			end)
+			return
+		end
+		self.armed = false
+		Write(Text())
+		onConfirm()
+	end
+	if link then
+		button = UI.Link(parent, Text(), link, Click)
+	else
+		button = UI.Button(parent, Text(), width, 24, Click)
+		button.label:SetJustifyH("CENTER")
+	end
+	-- Désarme tout de suite (la chose visée a changé : une autre macro choisie)
+	function button.Disarm()
+		button.arming = (button.arming or 0) + 1
+		button.armed = false
+		Write(Text())
+	end
+	function button.Refresh()
+		if not button.armed then Write(Text()) end
+	end
+	return button
+end
+
 UI.ApplySkin() -- palette de départ (Moderne) ; reprise avec les réglages du joueur au chargement

@@ -124,7 +124,7 @@ Playing another class? You can bind your own spells too, and mages get Remove Le
 [size=4][b]Get started in one minute[/b][/size]
 
 [list=1]
-[*]Install with the CurseForge or Wago app (updates are automatic), or unzip into [b]World of Warcraft\_forever_\Interface\AddOns\[/b].
+[*]Install with the CurseForge or Wago app (updates are automatic), or unzip into [b]World of Warcraft\_forever_\Interface\AddOns\[/b] (two folders, Lyorune and Lyorune_Options: keep both).
 [*]Log in: a one-minute tutorial welcomes you.
 [*]No group at hand? Type [b]/lyorune test[/b].
 [/list]

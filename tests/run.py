@@ -15,8 +15,8 @@ import re
 rt.globals().TOC_VERSION = re.search(r'## Version: (\S+)', read(os.path.join(addon, 'Lyorune.toc'))).group(1)
 rt.execute(read(os.path.join(here, 'mock.lua')))
 
-rt.globals().RUNES_LUA = read(os.path.join(addon, 'Runes.lua')) # rechargé à part (inscription pas encore construite)
-rt.globals().OPTIONS_LUA = read(os.path.join(addon, 'Options.lua')) # fenêtre d'options reconstruite pour chaque classe (sous-lot 10a)
+rt.globals().RUNES_LUA = read(os.path.join(addon, 'Lyorune_Options', 'Runes.lua')) # rechargé à part (inscription pas encore construite)
+rt.globals().OPTIONS_LUA = read(os.path.join(addon, 'Lyorune_Options', 'Options.lua')) # fenêtre d'options reconstruite pour chaque classe (sous-lot 10a)
 rt.globals().BINDINGS_XML = read(os.path.join(addon, 'Bindings.xml')) # raccourcis du jeu (étape 22, lot 4)
 # Structure cible des pages d'options, lue dans la maquette (refonte-options/outils-maquette/structure.py, sous-lot 10a)
 import json
@@ -31,7 +31,10 @@ rt.execute('STRUCTURE_V4 = ' + _lit(json.loads(read(os.path.join(here, 'structur
 # Les 66 noms courts de la maquette (refonte-options/outils-maquette/inventaire.py --noms-json, sous-lot 10a3)
 rt.execute('SHORT_NAMES = ' + _lit(json.loads(read(os.path.join(here, 'noms-courts.json')))))
 rt.execute('BEFORE = {} for k in pairs(_G) do BEFORE[k] = true end')
-files = [l.strip().replace('\\', '/') for l in read(os.path.join(addon, 'Lyorune.toc')).splitlines() if l.strip().endswith('.lua')]
+def lua_files(toc): # les .lua d'un .toc, avec leur dossier
+    return [toc[:toc.rfind('/') + 1] + l.strip().replace('\\', '/') for l in read(os.path.join(addon, toc)).splitlines() if l.strip().endswith('.lua')]
+core_files, option_files = lua_files('Lyorune.toc'), lua_files('Lyorune_Options/Lyorune_Options.toc')
+files = core_files + option_files # les essais tournent options chargées ; le chargement à la demande est essayé à part, à la fin
 rt.execute('NS = {}')
 load = rt.eval('function(src, name) local f, err = loadstring(src, name) if not f then error(err) end f("Lyorune", NS) end')
 for f in files:
@@ -20147,12 +20150,30 @@ for line in rt.eval('PRINTED').values():
     if line.startswith(('OK', 'ERREUR', 'globales')):
         print(' ', line)
 
+# Chargement à la demande (Loader.lua) : un client neuf, l'addon seul, puis Lyorune_Options au premier besoin
+def a_la_demande():
+    rt2 = lua51.LuaRuntime(encoding='utf-8', unpack_returned_tuples=True)
+    rt2.globals().TOC_VERSION = rt.globals().TOC_VERSION
+    rt2.execute(read(os.path.join(here, 'mock.lua')))
+    rt2.execute('NS = {} OPTIONS = {}')
+    load2 = rt2.eval('function(src, name) assert(loadstring(src, name))("Lyorune", NS) end')
+    for f in core_files:
+        load2(read(os.path.join(addon, f)), '@' + f)
+    add = rt2.eval('function(src, name) OPTIONS[#OPTIONS + 1] = { src, name } end')
+    for f in option_files:
+        add(read(os.path.join(addon, f)), '@' + f)
+    rt2.execute(read(os.path.join(here, 'a-la-demande.lua')))
+    for line in rt2.eval('PRINTED').values():
+        if line.startswith(('OK', 'ERREUR')):
+            print(' ', line)
+    return rt2.eval('FAILED')
+found = ['chargement a la demande'] if a_la_demande() else []
+
 # Fonctions du jeu qu'un addon de soin n'a aucune raison d'appeler : exécuter du texte, toucher à l'or, au courrier,
 # aux échanges, à la guilde ou aux objets. Leur présence dans le code est une erreur, même dans un commentaire.
 FORBIDDEN = ['loadstring', 'RunScript', 'setfenv', 'getfenv', 'SendMail', 'SetSendMailMoney', 'PickupPlayerMoney',
              'SetTradeMoney', 'AcceptTrade', 'InitiateTrade', 'GuildDisband', 'GuildLeave', 'GuildUninvite', 'GuildPromote',
              'DeleteCursorItem', 'PlaceAuctionBid', 'BuyMerchantItem', 'BNSendWhisper', 'SendSystemMessage']
-found = []
 for f in files + ['Locales/' + name for name in os.listdir(os.path.join(addon, 'Locales'))]:
     text = read(os.path.join(addon, f))
     for word in FORBIDDEN:
@@ -20209,6 +20230,9 @@ _verifie(_itf.interface_of('1.60.1') == 16001 and _itf.interface_of('2.0.0.1') =
          'calcul de l\'interface')
 _verifie(_itf.parse_repli(read(os.path.join(addon, 'outils', 'interface.txt'))) ==
          _itf.toc_interface(read(os.path.join(addon, 'Lyorune.toc'))), 'outils/interface.txt suit Lyorune.toc')
+_toc_options = read(os.path.join(addon, 'Lyorune_Options', 'Lyorune_Options.toc'))
+_verifie(_itf.toc_interface(_toc_options) == _itf.toc_interface(read(os.path.join(addon, 'Lyorune.toc'))), 'les deux .toc ont le meme numero')
+_verifie('## Version: %s\n' % rt.globals().TOC_VERSION in _toc_options, 'les deux .toc ont la meme version')
 _verifie(_itf.decide(16001, 16001, 16001, 16001)[0] == 'rien', 'meme numero (build seul change)')
 _verifie(_itf.decide(16001, 16100, 16100, None)[:2] == ('maj', 16100), 'nouveau numero')
 _verifie(_itf.decide(16001, 16100, 16001, None)[0] == 'ecart', 'sources en desaccord')
@@ -20356,11 +20380,11 @@ def sans_commentaires(s):
 
 # Rangement des options (1.56.0) : un message, une infobulle ou la visite qui cite « chapitre X » nomme un chapitre
 # qui existe dans la barre latérale. Les anciennes nouveautés (Changes.lua) gardent les noms de leur époque.
-chapitres = set(re.findall(r'\{ name = "([^"]+)", family = "[^"]+", rune =', read(os.path.join(addon, 'Options.lua'))))
+chapitres = set(re.findall(r'\{ name = "([^"]+)", family = "[^"]+", rune =', read(os.path.join(addon, 'Lyorune_Options', 'Options.lua'))))
 mauvais = []
 nettoyes = {f: sans_commentaires(read(os.path.join(addon, f))) for f in files}
 for f in files:
-    if f.startswith('Locales') or f == 'Changes.lua':
+    if f.startswith('Locales') or f.endswith('/Changes.lua'):
         continue
     for cite in re.findall(r'[Cc]hapitre ([A-ZÉ][^.,;:)»\n]*)', nettoyes[f]):
         if not any(cite.startswith(nom) for nom in chapitres):
@@ -20373,6 +20397,20 @@ code = '\n'.join(nettoyes[f] for f in files)
 ecrits = set(re.findall(r'function\s+Z[.:](\w+)', code)) | set(re.findall(r'\bZ\.(\w+)\s*=', code))
 revue = ['Z:%s() appelée mais absente' % n for n in sorted(set(re.findall(r'\bZ[.:](\w+)\s*\(', code)) - ecrits)]
 revue += ['Z.%s lu mais jamais écrit' % n for n in sorted(set(re.findall(r'\bZ\.(\w+)', code)) - ecrits - {'db', 'char'})]
+# Options à part : ce que l'addon emploie et que seul Lyorune_Options écrit est absent tant que rien n'est ouvert. Il faut
+# une porte (DOORS, Loader.lua), une fonction demandée avant l'appel sur la même ligne, ou une fenêtre ouverte des options.
+def ecrits_par(liste):
+    texte = '\n'.join(nettoyes[f] for f in liste)
+    return set(re.findall(r'function\s+Z[.:](\w+)', texte)) | set(re.findall(r'\bZ\.(\w+)\s*=[^=]', texte))
+portes = set(re.findall(r'"(\w+)"', re.search(r'local DOORS = \{([^}]*)\}', read(os.path.join(addon, 'Loader.lua'))).group(1)))
+# éditeur de placement et Mes macros : des boutons des options seulement ; les deux autres sont gardées une ligne plus haut
+DEPUIS_LES_OPTIONS = {'SetOptions', 'OpenPicker', 'StopTutorial', 'OptionChapter'}
+reserves = ecrits_par(option_files) - ecrits_par(core_files)
+for f in core_files:
+    for n, ligne in enumerate(nettoyes[f].split('\n'), 1):
+        for nom in re.findall(r'\bZ[.:](\w+)\s*\(', ligne):
+            if nom in reserves - portes - DEPUIS_LES_OPTIONS and not re.search(r'\bZ\.%s\b(?!\s*\()' % nom, ligne):
+                revue.append('%s employe sans garde, options pas chargees : %s:%d' % (nom, f, n))
 def cles(nom):
     core = sans_commentaires(read(os.path.join(addon, 'Core.lua')))
     debut = core.index(nom + ' = {') + len(nom) + 4
@@ -20422,11 +20460,12 @@ for cle in re.findall(r'\[\s*"((?:[^"\\]|\\.)*)"\s*\]\s*=', sans_commentaires(re
 # chaque .xml est bien formé, chaque modèle Lyorune cité par le code existe dans un .xml
 import glob, xml.dom.minidom
 toc_tout = [l.strip().replace('\\', '/') for l in read(os.path.join(addon, 'Lyorune.toc')).splitlines() if l.strip() and not l.startswith('#')]
+toc_tout += option_files
 for f in toc_tout:
     if not os.path.exists(os.path.join(addon, f)):
         revue.append('fichier du .toc absent : %s' % f)
 fichiers_xml = glob.glob(os.path.join(addon, '*.xml'))
-for chemin in glob.glob(os.path.join(addon, '*.lua')) + fichiers_xml + glob.glob(os.path.join(addon, 'Locales', '*.lua')):
+for chemin in glob.glob(os.path.join(addon, '*.lua')) + glob.glob(os.path.join(addon, 'Lyorune_Options', '*.lua')) + fichiers_xml + glob.glob(os.path.join(addon, 'Locales', '*.lua')):
     f = os.path.relpath(chemin, addon).replace('\\', '/')
     if f not in toc_tout and f != 'Bindings.xml':
         revue.append('fichier absent du .toc : %s' % f)

@@ -9,7 +9,7 @@ Lyorune est dans [PROPOSITION_WOWUP.md](PROPOSITION_WOWUP.md).
 2. Onglet **Get Addons**, puis **Install from URL** (installer depuis une adresse).
 3. Coller `https://github.com/BellaHealFr/Lyorune` et valider.
 4. WowUp doit trouver la dernière release et son archive dont le nom finit par `-forever`
-   (par exemple `Lyorune-v1.51.0-forever.zip`), puis installer le dossier `Lyorune`.
+   (par exemple `Lyorune-v1.51.0-forever.zip`), puis installer les dossiers `Lyorune` et `Lyorune_Options`.
 5. Vérifier dans **My Addons** : nom Lyorune, auteur BellaDroode, bonne version. En jeu, `/lyorune` ouvre les
    options.
 
@@ -37,7 +37,7 @@ charge par le Hub pour Lyorune.
 > Bonjour ! Je suis BellaDroode, l'auteur de **Lyorune**, des cadres de soin pour **WoW Forever** (interface 16001).
 > Dépôt : https://github.com/BellaHealFr/Lyorune
 > Chaque version est une release GitHub étiquetée (par exemple `v1.51.0`) avec une archive `Lyorune-vX.Y.Z-forever.zip`
-> (dossier `Lyorune/` à la racine) et le `release.json` de l'outil d'empaquetage (`flavor: forever`).
+> (dossiers `Lyorune/` et `Lyorune_Options/` à la racine) et le `release.json` de l'outil d'empaquetage (`flavor: forever`).
 > Les topics, l'image de partage et le dossier `.previews` sont en place.
 > Pourriez-vous l'ajouter au Hub, ou me dire ce qui manque ? Et le Hub prend-il bien en charge le client WoW Forever
 > pour cet addon ? Merci !

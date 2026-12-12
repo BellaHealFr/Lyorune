@@ -23,7 +23,7 @@
 -- Au bas de la fenêtre, de chaque côté de l'inscription runique : « Enregistrer mes réglages » et « Annuler mes
 -- changements » (retour à l'ouverture de la fenêtre).
 
-local _, Z = ...
+local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 local UI = Z.UI
 local L = Z.L
 
@@ -78,21 +78,7 @@ local function Option(key)
 	end
 end
 
--- Texte de la recherche : minuscules, accents retirés. Lua ne change que les lettres sans accent : sans cela,
--- « échelle » ne trouve pas « Échelle », et un mot tapé sans accent (« reglage ») ne trouve rien.
--- Le texte tapé et l'index passent tous deux par ici.
-local PLAIN = {}
-for to, from in pairs({ a = "àâäáãÀÂÄÁÃ", e = "éèêëÉÈÊË", i = "îïíìÎÏÍÌ", o = "ôöóòõÔÖÓÒÕ", u = "ùûüúÙÛÜÚ",
-	c = "çÇ", n = "ñÑ", y = "ÿŸ", oe = "œŒ", ae = "æÆ" }) do
-	for letter in from:gmatch("[\192-\255][\128-\191]*") do PLAIN[letter] = to end
-end
-
--- Les accents d'abord : selon la langue du système, lower() peut changer les octets d'une lettre accentuée
-local function Plain(text)
-	local plain = (text or ""):gsub("[\192-\255][\128-\191]*", PLAIN)
-	return plain:lower()
-end
-Z.SearchText = Plain
+local Plain = Z.SearchText -- minuscules, sans accents (Core.lua)
 
 -- Un réglage retrouvable par la recherche. page : la page du chapitre ;
 -- more : ses explications (phrase visible et infobulle), cherchées aussi.
@@ -2194,53 +2180,7 @@ local function Result(box, y, width)
 	return result
 end
 
--- Bouton à confirmer : un premier clic l'arme (texte rouge pendant 4 secondes), le second agit.
--- Chaque armement a son numéro : un délai ne désarme que le sien (armé, confirmé puis réarmé avant la fin des
--- 4 secondes, le bouton reste armé ses 4 secondes). Donné aussi aux autres fenêtres (Z.ArmedButton).
--- link : rôle de couleur d'un lien de texte (UI.Link, largeur suivant le texte) à la place d'un bouton ; text : la
--- clé du texte, ou une fonction qui le donne déjà traduit (« Annuler mes changements (3) ») ; button.Refresh() le
--- réécrit quand il n'attend pas de confirmation
-local function ArmedButton(parent, text, armed, width, onConfirm, link)
-	local button
-	local function Text() return type(text) == "function" and text() or L[text] end
-	local function Write(value)
-		if button.isLink then button:Write(value) else button.label:SetText(value) end
-	end
-	local function Click(self)
-		self.arming = (self.arming or 0) + 1
-		if not self.armed then
-			self.armed = true
-			Write(BAD .. L[armed] .. "|r")
-			local mine = self.arming
-			C_Timer.After(4, function()
-				if button.arming ~= mine then return end -- confirmé ou réarmé depuis
-				button.armed = false
-				Write(Text())
-			end)
-			return
-		end
-		self.armed = false
-		Write(Text())
-		onConfirm()
-	end
-	if link then
-		button = UI.Link(parent, Text(), link, Click)
-	else
-		button = UI.Button(parent, Text(), width, 24, Click)
-		button.label:SetJustifyH("CENTER")
-	end
-	-- Désarme tout de suite (la chose visée a changé : une autre macro choisie)
-	function button.Disarm()
-		button.arming = (button.arming or 0) + 1
-		button.armed = false
-		Write(Text())
-	end
-	function button.Refresh()
-		if not button.armed then Write(Text()) end
-	end
-	return button
-end
-Z.ArmedButton = ArmedButton
+local ArmedButton = Z.ArmedButton -- bouton à confirmer par un second clic (UI.lua)
 
 -- Fenêtre « Copier une partie » (#44) : de quel profil, vers lequel, et quelles parties (un chapitre chacune)
 local copyWindow
