@@ -3,7 +3,7 @@
 -- forme des cases), puis la visite guidée. Relancé à la demande (/lyorune assistant, onglet Aide).
 -- Chaque réponse ne touche que quelques réglages, tous retouchables ensuite dans les options.
 
-local _, Z = ...
+local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 local UI = Z.UI
 
 local WIDTH = 360

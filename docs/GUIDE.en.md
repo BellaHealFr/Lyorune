@@ -12,6 +12,8 @@ On the very first launch, a **setup assistant** asks three questions before the 
 
 Type `/lyorune` (or click Lyorune's button on the edge of the minimap). The window has three columns.
 
+The options window lives in its own folder, `Lyorune_Options`, loaded only when you open it: until you need it, it takes no memory. If you open it for the first time in the middle of a fight, it waits for the end of combat, then opens by itself; after that, it opens in combat too.
+
 **On the left, the sidebar**: thirteen chapters, each with its own rune, sorted into five families whose discreet name comes before them: Get started, Heal, Display, Group, Share. One click opens a chapter. At each login, the window opens on Home; during the session, it reopens the chapter you used last. A golden number, at the end of each chapter, counts the settings you chose yourself that differ from the default: Lyorune never changes anything by itself.
 
 | Family | Chapter | What you set there |

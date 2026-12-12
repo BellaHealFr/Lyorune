@@ -39,7 +39,8 @@ REPLI = 'outils/interface.txt'
 ECART = "Interface de WoW Forever : sources en désaccord"
 REVOIR = "Interface de WoW Forever : publication à revoir"
 # Fichiers où le numéro est le réglage lui-même (réécrits) ou une simple valeur de test (laissée telle quelle)
-REECRITS = ('Lyorune.toc', 'Log.lua', REPLI)
+TOC_OPTIONS = 'Lyorune_Options/Lyorune_Options.toc'
+REECRITS = ('Lyorune.toc', TOC_OPTIONS, 'Log.lua', REPLI)
 IGNORES = ('tests/mock.lua',)
 
 
@@ -144,15 +145,15 @@ def fetch(url):
 
 
 def apply(texts, old, new):
-    """Nouveaux textes des trois fichiers réécrits (dictionnaire chemin -> texte). Dans le .toc, seul l'ancien numéro
+    """Nouveaux textes des fichiers réécrits (dictionnaire chemin -> texte). Dans chaque .toc, seul l'ancien numéro
     de Forever change : les autres numéros de la ligne « ## Interface: », s'il y en a, restent."""
-    toc = re.sub(r'^## Interface:[^\r\n]*', lambda m: re.sub(r'\b%d\b' % old, str(new), m.group(0)),
-                 texts['Lyorune.toc'], count=1, flags=re.M)
+    tocs = {path: re.sub(r'^## Interface:[^\r\n]*', lambda m: re.sub(r'\b%d\b' % old, str(new), m.group(0)),
+                         text, count=1, flags=re.M) for path, text in texts.items() if path.endswith('.toc')}
     log = re.sub(r'^Z\.testedInterface = \d+', 'Z.testedInterface = %d' % new, texts['Log.lua'], count=1, flags=re.M)
     repli = re.sub(r'^([ \t]*)\d{5,6}\b', r'\g<1>%d' % new, texts[REPLI], count=1, flags=re.M)  # le premier, quel qu'il soit
     if repli == texts[REPLI]:
         repli = texts[REPLI].rstrip('\n') + '\n%d\n' % new
-    return {'Lyorune.toc': toc, 'Log.lua': log, REPLI: repli}
+    return {**tocs, 'Log.lua': log, REPLI: repli}
 
 
 def mentions(old):

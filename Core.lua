@@ -390,6 +390,21 @@ function Z.Decimal(value, digits)
 	return Z.decimalPoint and text or (text:gsub("%.", ","))
 end
 
+-- Texte de la recherche : minuscules, accents retirés. Lua ne change que les lettres sans accent : sans cela,
+-- « échelle » ne trouve pas « Échelle », et un mot tapé sans accent (« reglage ») ne trouve rien.
+-- Le texte tapé et l'index passent tous deux par ici (options, orthographe d'un sort du grimoire).
+local PLAIN = {}
+for to, from in pairs({ a = "àâäáãÀÂÄÁÃ", e = "éèêëÉÈÊË", i = "îïíìÎÏÍÌ", o = "ôöóòõÔÖÓÒÕ", u = "ùûüúÙÛÜÚ",
+	c = "çÇ", n = "ñÑ", y = "ÿŸ", oe = "œŒ", ae = "æÆ" }) do
+	for letter in from:gmatch("[\192-\255][\128-\191]*") do PLAIN[letter] = to end
+end
+
+-- Les accents d'abord : selon la langue du système, lower() peut changer les octets d'une lettre accentuée
+function Z.SearchText(text)
+	local plain = (text or ""):gsub("[\192-\255][\128-\191]*", PLAIN)
+	return plain:lower()
+end
+
 function Z:Print(msg)
 	print("|cff33dd88Lyorune|r : " .. tostring(msg))
 end

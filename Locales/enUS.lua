@@ -1920,4 +1920,8 @@ Z.translations.enUS = {
 	["Thèmes des fenêtres en petits boutons, en-têtes animés en MMORPG, Noël et thèmes de classe. (Options › Général et aide)"] = "Window themes as small buttons, animated headers in MMORPG, Christmas and the class themes. (Options › General and help)",
 	["Mode test : chaque soin sur la durée n'est montré qu'une fois, et l'enchantement d'arme manquant du chaman apparaît."] = "Test mode: each heal over time shows only once, and the shaman's missing weapon enchant appears.",
 	["Bouton de la mini-carte : il suit le bord d'une mini-carte carrée (ElvUI). (Options › Général et aide)"] = "Minimap button: it follows the edge of a square minimap (ElvUI). (Options › General and help)",
+	["cette fenêtre n'a pas encore été ouverte : elle s'ouvrira à la fin du combat."] = "this window has not been opened yet: it will open when combat ends.",
+	["le dossier « Lyorune_Options » manque ou n'est pas reconnu. Quittez le jeu et relancez-le ; s'il manque encore, réinstallez Lyorune avec ses deux dossiers."] = "the \"Lyorune_Options\" folder is missing or not recognized. Quit the game and start it again; if it is still missing, reinstall Lyorune with both of its folders.",
+	["les dossiers « Lyorune » et « Lyorune_Options » n'ont pas la même version. Quittez le jeu et relancez-le, ou réinstallez les deux."] = "the \"Lyorune\" and \"Lyorune_Options\" folders are not the same version. Quit the game and start it again, or reinstall both.",
+	["les options n'ont pas pu se charger. Tapez /lyorune bug pour le signaler."] = "the options could not load. Type /lyorune bug to report it.",
 }
