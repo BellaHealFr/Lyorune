@@ -112,7 +112,7 @@ Z.shapes = {
 	SQUARE = { width = 92,  height = 92, fontSize = 10, powerHeight = 4, badge = true, min = { width = 60, height = 60 },
 		auras = { size = 0.175, hots = "TOPRIGHT", debuffs = "BOTTOMLEFT", hotLine = "ROLE", debuffLine = "BUFF", wrap = true } },
 	BANNER = { width = 220, height = 24, fontSize = 10, powerHeight = 2, inline = true, shrink = "WIDTH", badge = true,
-		defensives = 1, min = { width = 112 },
+		defensives = 1, min = { width = 122 },
 		auras = { size = 0.67, hots = "RIGHT", debuffs = "RIGHT", hotLine = 0.5, debuffLine = 0.5, inline = "LINE" } },
 }
 Z.shapeKeys = { "width", "height", "fontSize", "powerHeight" } -- les réglages qu'une forme décide

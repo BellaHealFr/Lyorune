@@ -15295,7 +15295,7 @@ step("tailles minimales par forme : reglages, raid, import, profil, curseur", fu
     end
     db.placement = {}
     -- une case trop petite remonte ; Barre et Tuile gardent les limites d'avant
-    for _, case in ipairs({ { "BANNER", 112, 24 }, { "SQUARE", 60, 60 }, { "BAR", 50, 24 }, { "TILE", 50, 24 } }) do
+    for _, case in ipairs({ { "BANNER", 122, 24 }, { "SQUARE", 60, 60 }, { "BAR", 50, 24 }, { "TILE", 50, 24 } }) do
       Z:ApplyShape(case[1]) db.width, db.height = 50, 24 Z:Refresh()
       Size(case[2], case[3], case[1])
       assert(Z.MinLimit("width", case[1]) == case[2] and Z.MinLimit("height", case[1]) == case[3], case[1] .. " : minimum")
@@ -15305,9 +15305,9 @@ step("tailles minimales par forme : reglages, raid, import, profil, curseur", fu
     -- la reduction en grand raid ne descend pas en dessous
     for _, count in ipairs({ 25, 40 }) do
       MEMBERS = count
-      for _, width in ipairs({ 112, 114, 120, 130 }) do
+      for _, width in ipairs({ 122, 124, 126, 130 }) do
         Z:ApplyShape("BANNER") db.width, db.autoShrink = width, true Z:Refresh()
-        assert((Z.CellSize()) >= 112, "Bandeau de " .. width .. " a " .. count .. " : " .. Z.CellSize())
+        assert((Z.CellSize()) >= 122, "Bandeau de " .. width .. " a " .. count .. " : " .. Z.CellSize())
       end
     end
     MEMBERS = 5
@@ -15317,7 +15317,7 @@ step("tailles minimales par forme : reglages, raid, import, profil, curseur", fu
     Size(60, 60, "import")
     -- profil d'une ancienne version, et l'image de sa vignette
     db.profiles = { Vieux = { shape = "BANNER", width = 90, height = 24 } }
-    assert(Z:LoadProfile("Vieux")) Size(112, 24, "profil")
+    assert(Z:LoadProfile("Vieux")) Size(122, 24, "profil")
     -- profils prets : jamais sous le minimum
     for _, preset in ipairs(Z.presets) do
       for _, choice in ipairs(Z.choices.shape) do
@@ -15332,9 +15332,9 @@ step("tailles minimales par forme : reglages, raid, import, profil, curseur", fu
     s:SetMark(120)
     assert(s.ValueAt(0) == 50 and s.Snap(10) == 50, "curseur en Barre")
     Z:ApplyShape("BANNER") s:Update()
-    assert(s.ValueAt(0) == 112 and s.Snap(10) == 112 and s.ValueAt(1000) == 240, "curseur en Bandeau : " .. s.ValueAt(0))
-    db.width = 112 Z:Refresh() s:Update() s.minus:Run("OnClick")
-    Size(112, 24, "fleche du curseur au minimum")
+    assert(s.ValueAt(0) == 122 and s.Snap(10) == 122 and s.ValueAt(1000) == 240, "curseur en Bandeau : " .. s.ValueAt(0))
+    db.width = 122 Z:Refresh() s:Update() s.minus:Run("OnClick")
+    Size(122, 24, "fleche du curseur au minimum")
   end)
   MEMBERS = old.members
   db.shape, db.autoShrink, db.profiles, db.activeProfile = old.shape, old.autoShrink, old.profiles, old.active
@@ -17089,13 +17089,13 @@ step("icones a 16 pixels : taille de depart et grand raid, jamais sur la barre d
     end
     -- tailles gardees d'une ancienne version : le nom lisible en Bandeau, deux affaiblissements et deux soins en Carre
     for _, who in ipairs({ "PRIEST", "DRUID", "SHAMAN", "PALADIN" }) do
-      for _, old in ipairs({ { "BANNER", 112, 24 }, { "BANNER", 130, 24 }, { "BANNER", 154, 24 }, { "BANNER", 170, 24 }, { "BANNER", 212, 30 },
+      for _, old in ipairs({ { "BANNER", 122, 24 }, { "BANNER", 130, 24 }, { "BANNER", 154, 24 }, { "BANNER", 170, 24 }, { "BANNER", 212, 30 },
         { "SQUARE", 60, 60 }, { "SQUARE", 68, 68 }, { "SQUARE", 76, 76 }, { "TILE", 86, 42 }, { "BAR", 124, 30 } }) do
         for _, count in ipairs({ 5, 25, 40 }) do
           Z.class, MEMBERS = who, count
           Z:BuildData() Z:ApplyShape(old[1]) db.width, db.height, db.autoShrink = old[2], old[3], true Z:Refresh()
           local rows, where = Z.AuraRows(), table.concat({ who, old[1], old[2], count }, " ")
-          if old[1] == "BANNER" then assert(rows.homes.name.w >= (old[2] == 112 and 14 or 24), where .. " : nom de " .. rows.homes.name.w) end
+          if old[1] == "BANNER" then assert(rows.homes.name.w >= 24, where .. " : nom de " .. rows.homes.name.w) end
           if old[1] == "SQUARE" then
             assert(Z.DebuffSlots(rows) >= 2, where .. " : un seul affaiblissement")
             assert(Z.HotCount(rows) >= math.min(2, Z.HotCount()), where .. " : un seul soin")
@@ -17171,7 +17171,7 @@ step("icones a 16 pixels : taille de depart et grand raid, jamais sur la barre d
     -- Bandeau, nom masque : rien a proteger, les icones gardent 16 pixels
     Z.class = "PRIEST" Z:BuildData() Z:ApplyShape("BANNER") db.width, db.showName = 130, false Z:Refresh()
     assert(Z.AuraRows().hots.size == 16 and Z.AuraRows().defensives.size == 16, "nom masque : icones de " .. Z.AuraRows().hots.size .. ", defensif de " .. Z.AuraRows().defensives.size)
-    for _, width in ipairs({ 112, 118, 130, 154 }) do
+    for _, width in ipairs({ 122, 126, 130, 154 }) do
       for _, count in ipairs({ 5, 25, 40 }) do
         MEMBERS = count db.width, db.autoShrink = width, true Z:Refresh()
         local found, outside = Z.PlacementOverlaps()
