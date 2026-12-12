@@ -28,14 +28,15 @@ local cooldownAt       -- fin de recharge d'un buff unique déjà attendue (Uniq
 -- Buff que je viens de lancer : ce joueur n'est plus proposé pour ce buff pendant quelques secondes, le temps que
 -- le jeu pose l'aura et que sa case la relise (sinon la touche, pressée de nouveau, le relancerait sur lui). Le
 -- clic note le joueur et le sort ; seul le sort réussi (UNIT_SPELLCAST_SUCCEEDED) l'écarte : un sort raté, hors
--- de portée ou interrompu n'écarte personne.
+-- de portée ou interrompu n'écarte personne. Dès que sa case a vu le buff posé, c'est fini (Z.BuffArrived, C70) :
+-- enlevé aussitôt après, il est proposé de nouveau sans attendre. Ce délai ne sert que si l'aura ne vient pas.
 local RECENT = 4
-local recent = {} -- recent["unité|sort"] = fin de la mise de côté
+local recent = {} -- recent["unité|sort"] = { untilAt, unit, spell }
 local tried       -- le dernier clic : { unit, spell, at }
 
 local function Recent(unit, spell)
-	local untilAt = unit and spell and recent[unit .. "|" .. spell]
-	return untilAt ~= nil and untilAt > GetTime()
+	local entry = unit and spell and recent[unit .. "|" .. spell]
+	return entry ~= nil and entry.untilAt > GetTime()
 end
 
 -- Clic sur un bouton de buff (case du bloc, ligne de la fenêtre, touche), noté AVANT l'action du jeu (PreClick) :
@@ -198,7 +199,7 @@ castWatch:SetScript("OnEvent", function(_, event, a, b, c, d)
 	end
 	if name ~= tried.spell then return end
 	if tried.fake then return ServeFake(name) end -- ligne du faux groupe (mode test) : reçu, rien à mettre de côté
-	recent[tried.unit .. "|" .. tried.key] = GetTime() + RECENT
+	recent[tried.unit .. "|" .. tried.key] = { untilAt = GetTime() + RECENT, unit = tried.unit, spell = tried.key }
 	tried = nil
 	Z:QueueBuffPanel()
 	C_Timer.After(RECENT + 0.1, function() Z:QueueBuffPanel() end) -- l'aura n'est pas venue : de nouveau proposé
@@ -388,6 +389,27 @@ end
 -- Ce nom est-il dans une liste « nom,nom » ? (nom entier : jamais une partie d'un autre)
 local function HasName(list, name)
 	return list ~= nil and ("," .. list .. ","):find("," .. name .. ",", 1, true) ~= nil
+end
+
+-- Ce sort manque-t-il encore à ce joueur, d'après la lecture de sa case ? read : ses buffs viennent d'être lus
+local function StillMissing(b, spell, read)
+	for _, check in ipairs(Z.uniqueChecks or {}) do
+		if check.spell == spell then return not HasName(b.myUniques, check.name) end
+	end
+	if not read then return true end
+	for _, missing in ipairs(b.missingBuffs or {}) do
+		if missing.spell == spell or missing.check.groupSpell == spell then return true end
+	end
+	return false
+end
+
+-- La case vient de relire ses buffs (Auras.lua) : un buff que je viens de lancer et qui est bien posé n'est plus mis
+-- de côté (C70). Un joueur mort ou en combat ne prouve rien : le délai reste.
+function Z.BuffArrived(b, read)
+	if not next(recent) or InCombatLockdown() or b.status or b.extra then return end
+	for key, entry in pairs(recent) do
+		if entry.unit == b.unit and not Fighting(b.unit) and not StillMissing(b, entry.spell, read) then recent[key] = nil end
+	end
 end
 
 -- Une ligne de buff unique pour son porteur, si elle est à proposer
