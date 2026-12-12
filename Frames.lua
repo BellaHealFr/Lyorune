@@ -2406,7 +2406,7 @@ function Z.MakeDragHandle(handle, pos, title)
 		if Z.QueueBuffPanel then Z:QueueBuffPanel() end -- les buffs manquants collés aux cadres suivent
 	end)
 	handle:SetScript("OnMouseUp", function(_, button)
-		if button == "RightButton" then Z:ToggleOptions() end
+		if button == "RightButton" and db.labelOptions then Z:ToggleOptions() end
 	end)
 	handle:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -2416,7 +2416,7 @@ function Z.MakeDragHandle(handle, pos, title)
 		elseif MODIFIERS[db.lockMode] then
 			GameTooltip:AddLine(L["Maintenir %s et glisser : déplacer les cadres"]:format(L[MODIFIER_NAMES[db.lockMode]]), 1, 1, 1)
 		end
-		GameTooltip:AddLine(L["Clic droit : options"], 1, 1, 1)
+		if db.labelOptions then GameTooltip:AddLine(L["Clic droit : options"], 1, 1, 1) end
 		GameTooltip:Show()
 	end)
 	handle:SetScript("OnLeave", function() GameTooltip:Hide() end)

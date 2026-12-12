@@ -61,6 +61,8 @@ Z.translations.enUS = {
 	["Utilisé quand le rangement est « Par rôle »."] = "Used when sorting is set to \"By role\".",
 	["Sens des groupes"] = "Group direction", ["Position"] = "Position",
 	["Déplacement des cadres"] = "Moving the frames",
+	["Clic droit sur l'étiquette : ouvrir les options"] = "Right-click the label: open the options",
+	["Clic droit sur l'étiquette « Groupe » (ou sur le bandeau du mode test). Décoché, il ne fait plus rien : aucun risque d'ouvrir les réglages par accident ; vos clics sur les cases ne changent pas, et les options s'ouvrent toujours par la mini-carte ou /lyorune. « Verrouillé » : l'étiquette ne réagit à aucun clic."] = "Right-click the \"Group\" label (or the test mode banner). Unchecked, it does nothing: no risk of opening the settings by accident; your clicks on the cells stay the same, and the options still open from the minimap or /lyorune. \"Locked\": the label ignores every click.",
 	["Libre : glisser une étiquette « Groupe ». Verrouillé : rien ne bouge. Avec Alt, Ctrl ou Maj : maintenir la touche puis glisser. Jamais en combat."] = "Free: drag a \"Group\" label. Locked: nothing moves. With Alt, Ctrl or Shift: hold the key, then drag. Never in combat.",
 	["Libre"] = "Free", ["Verrouillé"] = "Locked", ["Avec Alt"] = "With Alt", ["Avec Ctrl"] = "With Ctrl", ["Avec Maj"] = "With Shift",
 	["Numéro de groupe au-dessus des cases"] = "Group number above the cells",

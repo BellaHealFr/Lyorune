@@ -8736,6 +8736,7 @@ local function Chapters()
 			} },
 			{ "Position", {
 				{ "cycle", "lockMode", "Déplacement des cadres", nil, "Libre : glisser une étiquette « Groupe ». Verrouillé : rien ne bouge. Avec Alt, Ctrl ou Maj : maintenir la touche puis glisser. Jamais en combat.", desc = "Jamais en combat." },
+				{ "check", "labelOptions", "Clic droit sur l'étiquette : ouvrir les options", "Clic droit sur l'étiquette « Groupe » (ou sur le bandeau du mode test). Décoché, il ne fait plus rien : aucun risque d'ouvrir les réglages par accident ; vos clics sur les cases ne changent pas, et les options s'ouvrent toujours par la mini-carte ou /lyorune. « Verrouillé » : l'étiquette ne réagit à aucun clic.", full = true, dep = { "lockMode", "!LOCKED" } },
 				{ "button", "Remettre les cadres au centre", function() SlashCmdList.LYORUNE("reset") end, "Tous les cadres de Lyorune reviennent au centre de l'écran." },
 			} },
 		} },

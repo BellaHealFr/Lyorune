@@ -286,6 +286,7 @@ Where the frames go is set in the **Layout** chapter, the cell size in the **Loo
 
 - **Move**: drag the "Group" label above the frames. In a raid, each group has its own column and number ("Group 1" to "Group 8"), or the role name when sorting by role: any label moves the whole set.
 - **Lock**: "Moving the frames" (Position part) offers "Free", "Locked", or "With Alt", "With Ctrl", "With Shift": the frames then only move while you hold the key. While they are free, a small "unlocked" note shows above them. They can never be moved in combat. "Move frames back to the centre" brings them back to the middle of the screen.
+- **Right-clicking the label**: it opens the options. If you do it by accident, uncheck "Right-click the label: open the options" (Position part). Your clicks on the cells stay the same, and the options still open from the minimap or `/lyorune`.
 - **Each character has its own place**: the position is kept for each character, even after logging out. A new character starts from the default position.
 - **Without labels**: turn off "Group number above". They only come back while you move the frames: with "Free" in "Moving the frames", they therefore stay shown; pick "Locked" or a key (Alt, Ctrl, Shift) to hide them.
 - **Size**: Look chapter, Cell size part, "Width" and "Height"; "Spacing" is further down the same part. A Strip is at least 122 pixels wide and a Square at least 60 by 60: any smaller and the elements would cover each other.

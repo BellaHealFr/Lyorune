@@ -1774,6 +1774,22 @@ step("etape 2 : cadres par groupe, etiquettes, verrou, position par personnage, 
   CTRL = false FireEvent("MODIFIER_STATE_CHANGED")
   assert(not raid3.handle:IsShown())
   Z.db.showGroupLabels = true Z.db.lockMode = "FREE" Z:Refresh()
+  -- clic droit sur l'etiquette : ouvre les options, sauf si le joueur l'a coupe (l'infobulle n'en parle alors plus)
+  local toggle, opened, addLine, said = Z.ToggleOptions, 0, GameTooltip.AddLine, {}
+  Z.ToggleOptions = function() opened = opened + 1 end
+  GameTooltip.AddLine = function(_, text) said[#said + 1] = text end
+  local function Says()
+    said = {}
+    raid3.handle:Run("OnEnter") raid3.handle:Run("OnLeave")
+    return table.concat(said, "|"):find(Z.L["Clic droit : options"], 1, true) ~= nil
+  end
+  assert(Z.defaults.labelOptions == true, "le clic droit reste allume au depart")
+  raid3.handle:Run("OnMouseUp", "LeftButton") assert(opened == 0)
+  raid3.handle:Run("OnMouseUp", "RightButton") assert(opened == 1 and Says(), "clic droit : options")
+  Z.db.labelOptions = false
+  raid3.handle:Run("OnMouseUp", "RightButton") assert(opened == 1 and not Says(), "clic droit coupe")
+  Z.db.labelOptions = true
+  Z.ToggleOptions, GameTooltip.AddLine = toggle, addLine
   -- la position est rangee dans la sauvegarde du personnage
   assert(LyoruneCharDB.pos == Z.char.pos and Z.char.pos[1] == "CENTER" and LyoruneDB.pos == nil)
   SlashCmdList.LYORUNE("verrou") assert(Z.db.lockMode == "LOCKED")
