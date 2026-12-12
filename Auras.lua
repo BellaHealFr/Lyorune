@@ -1122,7 +1122,7 @@ local function FindMissingBuffs(b, unit)
 			end
 			if choice or not check.blessing then -- (aucune bénédiction à poser : rien à reposer non plus)
 				watch[#watch + 1] = { check = check, names = check.names, own = own, at = now + left,
-					icon = choice and choice.icon or check.icon }
+					spell = choice and choice.name or check.spell, icon = choice and choice.icon or check.icon }
 			end
 			if left <= 0 then
 				local spell = choice and choice.name or check.spell
@@ -1481,7 +1481,8 @@ local function WatchUniques(b, watch, unit, uniques, others)
 			-- posé : hors combat, la lecture relit la case sous le seuil ; en combat, la fin retenue si sa durée est sûre
 			local left = -math.huge
 			if Listed(uniques, check.name) then left = Z.BuffMemoryLeft(unit, check.name, true, now, margin, true) or math.huge end
-			watch[#watch + 1] = { check = check, names = { [check.name] = true }, own = true, at = now + left, icon = check.icon }
+			watch[#watch + 1] = { check = check, names = { [check.name] = true }, own = true, at = now + left,
+				spell = check.spell, icon = check.icon }
 		end
 	end
 end
@@ -1545,8 +1546,58 @@ local function UniquePlaces(b, unit, enemy)
 	return used, gray
 end
 
--- Repère gris à bord rouge : un buff à reposer
-local function GrayMark(icon, texture)
+-- Petite infobulle de Lyorune pour ses propres icônes (repères gris, cases d'exemple de Preview.lua) : un cadre à
+-- lui, réduit comme celle que le jeu ouvre sur les vraies icônes (jamais l'infobulle du jeu retouchée)
+local TIP_SCALE = 0.8
+local tip
+function Z.IconTip()
+	if not tip then
+		tip = CreateFrame("GameTooltip", "LyoruneIconTooltip", UIParent, "GameTooltipTemplate")
+		tip:SetScale(TIP_SCALE)
+	end
+	return tip
+end
+
+-- Infobulle d'un repère gris (C68) : le buff à reposer, sa description, et si un seul sort de groupe le pose.
+local function MarkEnter(icon)
+	if not icon.buffSpell or (Z.db.auraTooltips == "OOC" and InCombatLockdown()) then return end
+	local L, frame = Z.L, Z.IconTip()
+	frame:SetOwner(icon, "ANCHOR_TOP")
+	local info = C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(icon.buffSpell)
+	local id = info and info.spellID
+	if id and not issecret(id) then frame:SetSpellByID(id) else frame:SetText(icon.buffSpell, 1, 1, 1) end
+	frame:AddLine(icon.buffGroup and L["Buff à reposer : la version de groupe suffit pour tous."] or L["Buff à reposer sur ce joueur."],
+		1, 0.4, 0.35, true)
+	frame:Show()
+end
+local function MarkLeave(icon)
+	if tip and tip:IsOwned(icon) then tip:Hide() end
+end
+
+-- Souris d'un repère gris : mêmes réglages et même règle que les icônes du jeu (Containers.lua, Hover) : le clic et le
+-- mouvement vont à la case ; propagation refusée, il reste muet. Jamais réglée en combat (C56) : au dessin suivant.
+local function MarkMouse(icon)
+	local wanted = Z.db.auraTooltips ~= "NO" and Z.db.auraTooltipsWhich == "ALL"
+	if icon.markMouse == wanted or InCombatLockdown() then return end
+	icon.markMouse = wanted
+	if not icon.markReady then
+		icon.markReady = true
+		icon:SetScript("OnEnter", MarkEnter)
+		icon:SetScript("OnLeave", MarkLeave)
+		icon:SetScript("OnHide", MarkLeave)
+		icon.markPasses = icon.SetPropagateMouseMotion and pcall(icon.SetPropagateMouseMotion, icon, true) or false
+		if icon.markPasses and icon.GetPropagateMouseMotion then -- (refus sans erreur : vu à la relecture)
+			icon.markPasses = icon:GetPropagateMouseMotion() == true
+		end
+	end
+	icon:SetMouseMotionEnabled(wanted and icon.markPasses)
+	icon:SetMouseClickEnabled(false)
+end
+
+-- Repère gris à bord rouge : un buff à reposer (spell : son nom ; group : posé par la version de groupe)
+local function GrayMark(icon, texture, spell, group)
+	icon.buffSpell, icon.buffGroup = spell, group
+	MarkMouse(icon)
 	icon.texture:SetTexture(texture)
 	icon.texture:SetDesaturated(true)
 	icon.border:SetColor(1, 0.2, 0.2, 1)
@@ -1572,7 +1623,8 @@ UpdateBuffs = function(b, unit, enemy)
 	-- gardé tel quel en combat. Gardé aussi pour un joueur déjà en combat (rien ne se lit sur lui : Z.BuffFighting) ou
 	-- mort (relevé en combat, Due voit sa mort) ; ailleurs, sa lecture le remplace.
 	if not InCombatLockdown() then
-		if Z.BuffFighting and Z.BuffFighting(unit) then
+		b.buffFighting = Z.BuffFighting and Z.BuffFighting(unit) and true or nil -- relu dès qu'il en sort (Frames.lua, C67)
+		if b.buffFighting then
 			b.buffWatch = b.buffWatch or { unit = unit, stale = true } -- (aucune lecture sûre : rien à montrer)
 		elseif watch or not b.status then
 			if watch then WatchUniques(b, watch, unit, uniques, others) end
@@ -1582,7 +1634,7 @@ UpdateBuffs = function(b, unit, enemy)
 	local places, gray = UniquePlaces(b, unit, enemy)
 	for index = 1, places do
 		local icon = Z.BuffIcon(b, index)
-		if gray[index] then GrayMark(icon, gray[index].icon) else icon:Hide() end
+		if gray[index] then GrayMark(icon, gray[index].icon, gray[index].spell) else icon:Hide() end
 	end
 	local shown = places
 	local due = Due(b, unit, enemy)
@@ -1595,7 +1647,8 @@ UpdateBuffs = function(b, unit, enemy)
 			if shown >= fit then break end
 			shown = shown + 1
 			-- un seul sort de groupe le posera (bandeau, ligne « Groupe N ») : son icône, pour le voir sur la case
-			GrayMark(Z.BuffIcon(b, shown), Z.GroupCover and Z.GroupCover(unit, entry.check) or entry.icon)
+			local cover = Z.GroupCover and Z.GroupCover(unit, entry.check)
+			GrayMark(Z.BuffIcon(b, shown), cover or entry.icon, cover and entry.check.groupSpell or entry.spell, cover ~= nil)
 		end
 	end
 	Z.HideBuffIcons(b, shown + 1)

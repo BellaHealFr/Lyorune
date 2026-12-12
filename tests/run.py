@@ -10875,6 +10875,98 @@ step("1.44.0 : JcJ (ligne Match JcJ, pas d'arene) et partage des recharges etein
   assert(ok, err)
 end)
 
+step("C67 : buffs relus quand un coequipier sort de combat, se releve ou revient ; C68 : infobulle des reperes gris", function()
+  local old = { isUnit = UnitIsUnit, fight = UnitAffectingCombat, class = Z.class, visible = UnitIsVisible, info = C_Spell.GetSpellInfo,
+    dead = DEAD, queue = Z.QueueAuras, after = C_Timer.After, create = CreateFrame, which = Z.db.auraTooltipsWhich, tips = Z.db.auraTooltips,
+    owned = GameTooltip.IsOwned }
+  local ok, err = xpcall(function()
+    C_Timer.After = function(s, f) if s < 1 then f() end end
+    local me, other = Z.buttons[1], nil
+    for _, b in ipairs(Z.buttons) do
+      if b ~= me and b.unit and not b.extra and b:IsVisible() and not b.unit:find("pet") then other = other or b end
+    end
+    UnitIsUnit = function(a, b) return a == b or (b == "player" and a == me.unit) end
+    COMBAT, AURAS = false, {}
+    Z.db.missingBuffs, Z.db.buffPanel, Z.db.buffGroupAt, Z.db.buffWatch = true, true, 99, {}
+    Z.class = "PRIEST" Z:BuildData()
+    local fights, queued = true, 0
+    UnitAffectingCombat = function(u) return fights and u == other.unit end
+    Z:Refresh() RunUpdates()
+    Z.QueueAuras = function(b) if b == other then queued = queued + 1 end return old.queue(b) end
+    assert(other.buffFighting, "joueur en combat : pas retenu")
+    -- rien n'a change : UNIT_FLAGS ne relit rien (cet evenement vient souvent)
+    queued = 0
+    FireEvent("UNIT_FLAGS", other.unit)
+    assert(queued == 0, "UNIT_FLAGS sans changement : buffs relus pour rien")
+    -- il sort de combat apres moi : relu tout de suite, et propose
+    fights = false
+    FireEvent("UNIT_FLAGS", other.unit)
+    assert(queued > 0 and not other.buffFighting, "sortie de combat : buffs pas relus")
+    RunUpdates()
+    local found
+    for _, row in ipairs(Z.BuffRows()) do if row.unit == other.unit then found = true end end
+    assert(found, "sorti de combat : pas propose")
+    -- il y entre : plus propose, sans attendre autre chose
+    fights, queued = true, 0
+    FireEvent("UNIT_FLAGS", other.unit)
+    assert(queued > 0 and other.buffFighting, "entree en combat : panneau pas relu")
+    fights = false FireEvent("UNIT_FLAGS", other.unit) RunUpdates()
+    -- releve : ses buffs se relisent, pas seulement le panneau
+    DEAD = true
+    FireEvent("UNIT_FLAGS", other.unit) RunUpdates()
+    assert(other.status and not other.missingBuff, "mort : encore propose")
+    DEAD, queued = false, 0
+    FireEvent("UNIT_FLAGS", other.unit) RunUpdates()
+    assert(queued > 0 and other.missingBuff, "releve : buffs pas relus")
+    -- de retour dans mon champ de vue, « farHint » eteint compris
+    local hint = Z.db.farHint
+    Z.db.farHint = false
+    UnitIsVisible = function(u) return u ~= other.unit end
+    Z.cellUpdates.range(other)
+    queued = 0
+    UnitIsVisible = function() return true end
+    Z.cellUpdates.range(other)
+    Z.db.farHint = hint
+    assert(queued == 1, "de retour : buffs pas relus")
+    -- C68 : repere gris, infobulle avec « Toutes » seulement, clic et mouvement rendus a la case
+    CreateFrame = function(...)
+      local f = old.create(...)
+      function f:SetPropagateMouseMotion(on) self.propagate = on end
+      function f:GetPropagateMouseMotion() return self.propagate == true end
+      function f:SetMouseMotionEnabled(on) self.motion = on end
+      function f:SetMouseClickEnabled(on) self.click = on end
+      return f
+    end
+    other.buffList = nil
+    Z.db.auraTooltips, Z.db.auraTooltipsWhich = "ALWAYS", "ALL"
+    Z:Refresh() RunUpdates()
+    local icon = other.buffList and other.buffList[1]
+    assert(icon and icon:IsShown() and icon.buffSpell, "repere gris absent")
+    assert(icon.motion == true and icon.propagate == true and icon.click == false, "repere gris : souris mal reglee")
+    icon:Run("OnEnter")
+    assert(LyoruneIconTooltip:IsShown(), "repere gris : pas d'infobulle")
+    LyoruneIconTooltip.IsOwned = function(_, owner) return owner == icon end
+    icon:Run("OnLeave")
+    assert(not LyoruneIconTooltip:IsShown(), "repere gris : infobulle restee")
+    Z.db.auraTooltips = "OOC" COMBAT = true
+    icon:Run("OnEnter")
+    COMBAT = false
+    assert(not LyoruneIconTooltip:IsShown(), "Hors combat : infobulle ouverte en combat")
+    Z.db.auraTooltipsWhich = "DEBUFFS" Z:Refresh() RunUpdates()
+    assert(icon.motion == false, "affaiblissements seulement : repere gris pas muet")
+    for _, key in ipairs({ "Buff à reposer sur ce joueur.", "Buff à reposer : la version de groupe suffit pour tous." }) do
+      assert(Z.translations.enUS[key], "sans traduction anglaise : " .. key)
+    end
+  end, debug.traceback)
+  CreateFrame, Z.QueueAuras, C_Timer.After = old.create, old.queue, old.after
+  UnitIsUnit, UnitAffectingCombat, UnitIsVisible, DEAD = old.isUnit, old.fight, old.visible, old.dead
+  Z.db.auraTooltips, Z.db.auraTooltipsWhich, Z.class = old.tips, old.which, old.class
+  if LyoruneIconTooltip then LyoruneIconTooltip.IsOwned = nil end
+  COMBAT, AURAS = false, {}
+  Z:BuildData() Z:Refresh() RunUpdates()
+  assert(ok, err)
+end)
+
 step("1.44.1 : C15, buffs manquants en champ de bataille (lecture refusee, nom secret, joueur en combat, /lyorune buffs detaille)", function()
   local old = { isUnit = UnitIsUnit, after = C_Timer.After, secrets = C_Secrets, name = UnitName,
     fight = UnitAffectingCombat, instance = INSTANCE, kind = INSTANCE_TYPE, class = Z.class,
@@ -13930,7 +14022,7 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
     CreateFrame = function(kind, name, parent, template)
       local f = old.create(kind, name, parent, template)
       if kind ~= "AuraContainer" then return f end
-      function f:AddAuraGroup(key, filter, options) options.initializeFrame(Mouse(key)) end
+      function f:AddAuraGroup(key, filter, options) self.zInit = self.zInit or {} self.zInit[key] = options.initializeFrame options.initializeFrame(Mouse(key)) end
       function f:AddAuraSlot(key, filter, options)
         if refuseTip and key:find("Tip$") then error("deux places sur la meme aura") end
         local button = Mouse(key)
@@ -14017,6 +14109,22 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
     assert(button.motion == false and Z.auraPropagation == false, "refus sans erreur : icone pas muette")
     Z.db.auraTooltips = "ALWAYS" Z:Refresh()
     refuse = true
+    -- C68 : icone creee en plein combat, reglage refuse par le jeu : muette, puis reprise a la fin du combat
+    refuse = false
+    Z.db.auraTooltips = "OOC" Z:Refresh()
+    local init = c.boxes.debuffs.zInit.others
+    local fightNow = InCombatLockdown
+    InCombatLockdown = function() return true end
+    Z.auraPropagation, refuse = true, true
+    local late = Mouse("others")
+    function late:CanBeAccessedInContext() return true end
+    init(late)
+    assert(late.motion == false and Z.auraPropagation == true, "nee en combat : pas muette, ou refus dit a tort")
+    InCombatLockdown, refuse = fightNow, false
+    FireEvent("PLAYER_REGEN_ENABLED")
+    assert(late.motion == true and late.propagate == true and late.click == false, "nee en combat : encore muette apres")
+    Z.db.auraTooltips, refuse, Z.auraPropagation = "ALWAYS", true, false
+    Z:Refresh()
     -- 5. /lyorune diag le dit
     local lines = {}
     Z.Print = function(_, msg) lines[#lines + 1] = msg end

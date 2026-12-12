@@ -486,8 +486,12 @@ local function UpdateState(b)
 		if rezzer then status = rezzer end
 	end
 	-- mort, relevé, déconnecté : le panneau des buffs se relit (un buff à une personne change de porteur)
-	if status ~= b.status and Z.QueueBuffPanel then Z:QueueBuffPanel() end
+	local changed = status ~= b.status
 	b.status = status
+	if changed and Z.QueueBuffPanel then
+		Z:QueueBuffPanel()
+		if Z.QueueAuras then Z.QueueAuras(b) end -- relevé, reconnecté : ses buffs aussi (C67)
+	end
 
 	if status then
 		b.hp:SetStatusBarColor(0.25, 0.25, 0.28)
@@ -616,17 +620,36 @@ end
 --   loin (le jeu ne le voit plus) : case encore plus estompée, empreintes au centre (réglage « farHint »).
 -- Si le jeu rend une réponse secrète, Lyorune s'en tient à l'estompage simple.
 
+-- (la réponse sert aussi à relire ses buffs quand il revient, C67 : demandée même sans « farHint »)
 local function IsFar(unit)
-	if not db.farHint or not UnitIsVisible then return false end
+	if not UnitIsVisible then return false end
 	local visible = UnitIsVisible(unit)
 	if issecret(visible) or not IsConnected(unit) then return false end
 	return not visible
 end
 
 local function SetFar(b, far)
+	if b.away ~= far then
+		-- de retour près de moi : ce que le jeu savait de ses buffs a pu dater (C67)
+		if b.away and not far and Z.QueueAuras then Z.QueueAuras(b) end
+		b.away = far
+	end
+	far = far and db.farHint and true or false
 	if b.far == far then return end
 	b.far = far
 	UpdateCenter(b)
+end
+
+-- Hors de mon combat, un coéquipier sort du sien : ses buffs, cachés jusque-là, se lisent enfin (C67) ; il y entre :
+-- le panneau cesse de le proposer. b.buffFighting : il était en combat à la dernière lecture (Auras.lua). Vu par
+-- UNIT_FLAGS ; le passage de la portée (2 fois par seconde) rattrape une sortie que le jeu n'a pas annoncée.
+local function CheckFighting(b)
+	if InCombatLockdown() or b.extra or b.isPet or not Z.BuffFighting then return end
+	local now = Z.BuffFighting(b.unit) and true or nil
+	if now == b.buffFighting then return end
+	b.buffFighting = now
+	Z.QueueAuras(b)
+	Z:QueueBuffPanel()
 end
 
 -- Le joueur d'un autre soigneur (réglage assignFade, UpdateAssign) : toute la case un peu plus estompée, la
@@ -667,11 +690,11 @@ local function UpdateRange(b)
 	if b.owner then k = k * db.frameAlpha / 100 end -- familier collé : sa propre portée, pas celle de son maître
 	local me = UnitIsUnit(b.unit, "player")
 	if not issecret(me) and me then SetFar(b, false) return b:SetAlpha(1) end -- je suis toujours à portée de moi-même
-	if IsFar(b.unit) then
-		SetFar(b, true)
+	local far = IsFar(b.unit)
+	SetFar(b, far)
+	if far and db.farHint then
 		return b:SetAlpha(math.max(0.1, rangeAlpha * 0.5) * k)
 	end
-	SetFar(b, false)
 	local inRange, checked
 	if not b.isPet then inRange, checked = UnitInRange(b.unit) end
 	-- Familier, ou case Cible ou focalisation hors du groupe (PNJ d'escorte, joueur inconnu) : le jeu ne donne pas
@@ -1125,7 +1148,7 @@ local unitEvents = {
 	end,
 	UNIT_CONNECTION = UpdateAll,
 	UNIT_NAME_UPDATE = UpdateName,
-	UNIT_FLAGS = UpdateState,
+	UNIT_FLAGS = function(b) UpdateState(b) CheckFighting(b) end,
 	UNIT_THREAT_SITUATION_UPDATE = UpdateThreat,
 	INCOMING_RESURRECT_CHANGED = UpdateCenter,
 	UNIT_DISPLAYPOWER = UpdateRole, -- forme du druide : énergie, rage ou mana
@@ -3245,6 +3268,7 @@ function Z:CreateFrames()
 	local everyCell = ForVisible(function(b)
 		if b.unit == "targettarget" then UpdateAll(b) end
 		UpdateRange(b)
+		if b.buffFighting then CheckFighting(b) end -- (rien à demander au jeu pour les autres cases)
 		if fighting then UpdateLow(b) end -- vie basse : jamais bloquée si le jeu tarde à envoyer un changement de vie (C32)
 		if db.hotFade then Z.FadeHots(b) end
 	end)
