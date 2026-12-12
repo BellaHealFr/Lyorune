@@ -6,6 +6,12 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.67.1] - 2026-12-12
+
+### Amélioré
+
+- Case témoin : passez la souris sur le trait d'or, au bord gauche, « À quoi ça sert » dit pour quel groupe ou quel joueur il est là, et où le changer. (Options › Buffs et répartition)
+
 ## [1.67.0] - 2026-12-12
 
 ### Amélioré
@@ -1305,6 +1311,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.67.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.0...v1.67.1
 [1.67.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.66.0...v1.67.0
 [1.66.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.4...v1.66.0
 [1.65.4]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.3...v1.65.4

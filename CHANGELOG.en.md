@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.67.1] - 2026-12-12
+
+### Improved
+
+- Preview cell: hover the gold line on the left edge, and "What it does" tells you which group or player it stands for, and where to change it. (Options › Buffs and assignments)
+
 ## [1.67.0] - 2026-12-12
 
 ### Improved
@@ -1305,6 +1311,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.67.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.0...v1.67.1
 [1.67.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.66.0...v1.67.0
 [1.66.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.4...v1.66.0
 [1.65.4]: https://github.com/BellaHealFr/Lyorune/compare/v1.65.3...v1.65.4
