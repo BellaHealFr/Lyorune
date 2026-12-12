@@ -108,7 +108,7 @@ Z.defaults = {
 	showName = true,           -- nom du joueur sur la case
 	showRole = true,           -- icône de rôle
 	showDpsRole = false,       -- icône de rôle aussi pour les DPS (C25, éteinte au départ)
-	talentRole = true,         -- rôle du druide d'après ses talents, pas d'après sa forme (C43, Roles.lua)
+	talentRole = true,         -- rôle du druide d'après ses talents, pas d'après sa forme (C43) ; autres classes : si le jeu n'en donne aucun
 	showClassIcon = false,     -- icône de classe sur la case (éteinte au départ), placée par l'éditeur de placement
 	showMarker = true,         -- marqueur de raid
 	showLeader = true,         -- couronne du chef de groupe, drapeau des assistants en raid
@@ -760,6 +760,7 @@ end)
 local spellsQueued = false
 local function ReadSpells()
 	spellsQueued = false
+	if Z.ReadTalents then Z.ReadTalents(true) end -- ma spécialisation d'abord : jamais un buff de l'ancienne (Roles.lua)
 	Z:BuildData()
 	if Z.RecheckAllBuffs then Z.RecheckAllBuffs() end -- un buff appris, ou connu après les cases (C71) : proposé aussitôt
 	Z:ApplyClicks()
@@ -771,6 +772,7 @@ local function SpellsChanged()
 	spellsQueued = true
 	C_Timer.After(0, RunSpells)
 end
+Z.QueueSpells = SpellsChanged -- ma spécialisation a changé (Roles.lua) : le même passage
 for _, event in ipairs({ "SPELLS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "PLAYER_TALENT_UPDATE" }) do
 	Z:On(event, SpellsChanged)
 end

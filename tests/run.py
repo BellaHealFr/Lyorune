@@ -13118,6 +13118,120 @@ step("C43 et C44 : role du druide d'apres ses talents (forme ignoree, synchronis
   assert(ok, err)
 end)
 
+step("buffs par role, lot 1 : ma specialisation lue vite, le role du jeu avant mes talents (hors druide), un seul passage", function()
+  local old = { class = UnitClass, roles = UnitGroupRolesAssigned, ct = rawget(_G, "C_ClassTalents"), tr = rawget(_G, "C_Traits"),
+    after = C_Timer.After, opt = Z.db.talentRole, grouped = GROUPED, build = Z.BuildData, print = Z.Print, now = NOW }
+  local game, class, trees, spent = "NONE", "SHAMAN", { 11326, 11363, 11362 }, {}
+  local later, builds, clock = {}, 0, 0
+  local function Event(name) FireEvent(name or "ACTIVE_COMBAT_CONFIG_CHANGED", 7) end
+  -- joue les minuteries prevues jusqu'a ce delai, dans l'ordre, comme si le temps passait
+  local function Pass(limit)
+    while true do
+      local best
+      for i, t in ipairs(later) do if t.at <= limit and (not best or t.at < later[best].at) then best = i end end
+      if not best then return end
+      local t = table.remove(later, best)
+      clock = t.at t.f()
+    end
+  end
+  local ok, err = pcall(function()
+    rawset(_G, "UnitClass", function() return "Classe", class end)
+    rawset(_G, "UnitGroupRolesAssigned", function() return game end)
+    rawset(_G, "C_ClassTalents", { GetActiveConfigID = function() return 7 end })
+    rawset(_G, "C_Traits", {
+      GetConfigInfo = function() return { treeIDs = { 42 } } end,
+      GetGroupDisplayInfoByTreeID = function()
+        local list = {}
+        for i, id in ipairs(trees) do list[i] = { groupID = id, displayName = "Arbre " .. id, icon = 1000 + id } end
+        return list
+      end,
+      GetGroupCurrencyInfo = function(_, ids) return { { currencyInfos = { { spent = spent[ids[1]] or 0 } } } } end,
+    })
+    Z.db.talentRole = true
+    -- les 27 arbres : la specialisation, son role, son nom et son icone ; sans role du jeu, c'est ce role qui est montre
+    local expected = {
+      WARRIOR = { { 11650, 11657, 11670 }, { "DAMAGER", "DAMAGER", "TANK" } }, PALADIN = { { 11486, 11541, 11559 }, { "HEALER", "TANK", "DAMAGER" } },
+      HUNTER = { { 11372, 11371, 11370 }, { "DAMAGER", "DAMAGER", "DAMAGER" } }, ROGUE = { { 11580, 11573, 11572 }, { "DAMAGER", "DAMAGER", "DAMAGER" } },
+      PRIEST = { { 11608, 11615, 11622 }, { "HEALER", "HEALER", "DAMAGER" } }, SHAMAN = { { 11326, 11363, 11362 }, { "DAMAGER", "DAMAGER", "HEALER" } },
+      MAGE = { { 11582, 11594, 11601 }, { "DAMAGER", "DAMAGER", "DAMAGER" } }, WARLOCK = { { 11629, 11636, 11637 }, { "DAMAGER", "DAMAGER", "DAMAGER" } },
+      DRUID = { { 11328, 11347, 11340 }, { "DAMAGER", false, "HEALER" } },
+    }
+    for name, info in pairs(expected) do
+      class, trees = name, info[1]
+      for place, id in ipairs(trees) do
+        spent = { [id] = 31 } Event()
+        local spec, role, title, icon = Z.MySpec()
+        assert(spec == id and role == (info[2][place] or nil) and title == "Arbre " .. id and icon == 1000 + id, name .. " " .. place)
+        assert(Z.MyTalentTree() == place and Z.UnitRole("player") == (info[2][place] or "NONE"), "role montre : " .. name .. " " .. place)
+      end
+    end
+    -- guerrier Armes inscrit comme tank : tank partout ; sa specialisation ne change pas
+    class, trees, spent, game = "WARRIOR", expected.WARRIOR[1], { [11650] = 31 }, "TANK" Event()
+    assert(Z.UnitRole("player") == "TANK" and select(2, Z.MySpec()) == "DAMAGER", "guerrier Armes inscrit tank")
+    -- role du jeu secret : jamais devine ; reglage eteint : le role du jeu
+    game = MakeSecret() assert(Z.UnitRole("player") == nil, "role secret remplace")
+    game, Z.db.talentRole = "NONE", false assert(Z.UnitRole("player") == "NONE", "reglage eteint") Z.db.talentRole = true
+    -- rien d'annonce au groupe hors druide (les anciennes versions le croiraient sur parole)
+    GROUPED = true local n = #ADDON_SENT
+    class, trees, spent = "SHAMAN", expected.SHAMAN[1], { [11362] = 40 } Event()
+    for i = n + 1, #ADDON_SENT do assert(not ADDON_SENT[i].text:find("^T:"), "role annonce hors druide") end
+    -- la commande dit l'arbre, le role et la source
+    local said
+    Z.Print = function(_, text) said = text end
+    Z:RoleCommand() assert(said:find("Arbre 11362 (11362), 40 points", 1, true) and said:find("d'après vos talents", 1, true), said)
+    game = "DAMAGER" Z:RoleCommand() assert(said:find("d'après le jeu", 1, true), said)
+    spent = { [11362] = MakeSecret() } Z:RoleCommand() assert(said:find("illisible", 1, true), said)
+    game, spent, Z.Print = "NONE", { [11362] = 40 }, old.print
+
+    -- delais : minuteries jouees a la main
+    Z.BuildData = function(...) builds = builds + 1 return old.build(...) end
+    clock = 0
+    C_Timer.After = function(delay, f) later[#later + 1] = { at = clock + delay, f = f } end
+    -- changement de specialisation, SPELLS_CHANGED en premier : la nouvelle est connue avant de relire les buffs
+    spent = { [11363] = 40 }
+    local seen
+    Z.BuildData = function(...) builds = builds + 1 seen = Z.MySpec() return old.build(...) end
+    Event("SPELLS_CHANGED") Event() Event("TRAIT_CONFIG_UPDATED") Event("PLAYER_TALENT_UPDATE")
+    Pass(0) assert(seen == 11363 and builds == 1, "buffs relus avec l'ancienne specialisation")
+    Pass(5) assert(builds == 1 and #later == 0, "buffs relus plusieurs fois : " .. builds)
+    -- talents seuls : moins d'une demi-seconde, un seul passage
+    clock, builds, spent = 0, 0, { [11362] = 40 } Event()
+    Pass(0.5) assert(Z.MySpec() == 11362 and seen == 11362 and builds == 1, "changement trop lent")
+    Pass(5) assert(builds == 1, "passage de trop")
+    -- points en retard : zero point n'est pas cru tout de suite, la relecture trouve le bon arbre
+    clock, builds, spent = 0, 0, {} Event()
+    Pass(0.5) assert(Z.MySpec() == 11362 and builds == 0, "zero point cru trop vite")
+    spent = { [11326] = 40 }
+    Pass(5) assert(Z.MySpec() == 11326 and builds == 1, "points en retard perdus")
+    -- encore les anciens points a la premiere lecture : la relecture corrige
+    clock, builds = 0, 0 Event() Pass(0.5) spent = { [11363] = 40 }
+    Pass(5) assert(Z.MySpec() == 11363 and builds == 1, "anciens points gardes")
+    -- talents vraiment remis a zero : plus de specialisation
+    clock, spent = 0, {} Event() Pass(5) assert(Z.MySpec() == nil and Z.UnitRole("player") == "NONE", "points remis a zero")
+    -- en combat : rien n'est lu, meme par un changement de sorts ; lu a la sortie
+    clock, spent = 0, { [11362] = 40 } COMBAT = true Event() Event("SPELLS_CHANGED") Pass(5) assert(Z.MySpec() == nil, "lu en combat")
+    COMBAT = false clock = 0 FireEvent("PLAYER_REGEN_ENABLED") Pass(0.5) assert(Z.MySpec() == 11362, "pas lu apres le combat") Pass(5)
+    -- premiere annonce d'un druide encore prevue : un changement entre-temps ne l'envoie pas deux fois
+    class, trees, game, NOW = "DRUID", expected.DRUID[1], "DAMAGER", NOW + 100
+    clock, spent = 0, { [11328] = 40 } n = #ADDON_SENT
+    Z.AnnounceTalentRole(true) Event() Pass(5)
+    local count = 0
+    for i = n + 1, #ADDON_SENT do if ADDON_SENT[i].text:find("^T:") then count = count + 1 end end
+    assert(count == 1 and ADDON_SENT[#ADDON_SENT].text == "T:D", "annonce du druide en double : " .. count)
+    class, trees, game = "SHAMAN", expected.SHAMAN[1], "NONE"
+    clock, spent = 0, { [11362] = 40 } Event() Pass(5)
+    -- illisible : la specialisation connue reste
+    clock, spent = 0, { [11362] = MakeSecret() } Event() Pass(5) assert(Z.MySpec() == 11362, "illisible : specialisation perdue")
+  end)
+  COMBAT = false
+  C_Timer.After, Z.BuildData, Z.Print = old.after, old.build, old.print
+  rawset(_G, "UnitClass", old.class) rawset(_G, "UnitGroupRolesAssigned", old.roles)
+  rawset(_G, "C_ClassTalents", old.ct) rawset(_G, "C_Traits", old.tr)
+  Z.db.talentRole, GROUPED, NOW = old.opt, old.grouped, old.now
+  Z:BuildData() Z:Refresh()
+  assert(ok, err)
+end)
+
 step("36 lot 1 : /lyorune soins decrit les soins sans rien changer, et une incantation une seule fois", function()
   local Z = NS
   local old = { after = C_Timer.After, secrets = C_Secrets }

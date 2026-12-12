@@ -262,13 +262,26 @@ Z.classRes = {
 	DRUID = { 1237950, combat = 20484 },
 }
 
--- Rôle tiré des talents (C43, Roles.lua) : groupe de talents le plus rempli (numéro C_Traits du jeu) -> rôle.
--- Sur Forever, le jeu change le rôle du druide selon sa forme et ne le remet pas en forme normale.
--- Un groupe absent (Combat farouche : ours tank ou félin DPS) garde le rôle donné par le jeu, qui suit la forme.
--- Une classe absente garde toujours le rôle du jeu. Ajouter une classe : une ligne de plus.
-Z.talentRoles = {
-	DRUID = { [11328] = "DAMAGER", [11340] = "HEALER" }, -- Équilibre, Restauration
+-- Rôle de chaque arbre de talents (numéro de groupe C_Traits du jeu ; Roles.lua). Mon arbre le plus rempli est ma
+-- spécialisation (Z.MySpec). Numéros vérifiés hors jeu (bibliothèque de spécialisations d'un addon porté sur Forever).
+-- Arbre absent : pas de rôle fixe (11347, Combat farouche : ours tank ou félin DPS), le rôle du jeu reste.
+-- Ajouter une classe : ses arbres ici ; son nom et son icône viennent du jeu.
+Z.talentTrees = {
+	[11650] = "DAMAGER", [11657] = "DAMAGER", [11670] = "TANK",    -- guerrier : Armes, Fureur, Protection
+	[11486] = "HEALER",  [11541] = "TANK",    [11559] = "DAMAGER", -- paladin : Sacré, Protection, Vindicte
+	[11372] = "DAMAGER", [11371] = "DAMAGER", [11370] = "DAMAGER", -- chasseur : Maîtrise des bêtes, Précision, Survie
+	[11580] = "DAMAGER", [11573] = "DAMAGER", [11572] = "DAMAGER", -- voleur : Assassinat, Combat, Finesse
+	[11608] = "HEALER",  [11615] = "HEALER",  [11622] = "DAMAGER", -- prêtre : Discipline, Sacré, Ombre
+	[11326] = "DAMAGER", [11363] = "DAMAGER", [11362] = "HEALER",  -- chaman : Élémentaire, Amélioration, Restauration
+	[11582] = "DAMAGER", [11594] = "DAMAGER", [11601] = "DAMAGER", -- mage : Arcanes, Feu, Givre
+	[11629] = "DAMAGER", [11636] = "DAMAGER", [11637] = "DAMAGER", -- démoniste : Affliction, Démonologie, Destruction
+	[11328] = "DAMAGER", [11340] = "HEALER",                       -- druide : Équilibre, Restauration
 }
+
+-- Classes dont les talents passent avant le rôle donné par le jeu (C43) : sur Forever, le jeu change le rôle du druide
+-- selon sa forme et ne le remet pas en forme normale. Pour les autres, le rôle du jeu passe d'abord (un guerrier
+-- Armes inscrit comme tank reste tank) ; leurs talents servent quand le jeu ne donne aucun rôle.
+Z.talentRoles = { DRUID = true }
 
 -- Ressource de la classe quand ce n'est pas la mana : numéro et nom du jeu (Enum.PowerType). Sert au mode test,
 -- et sur les vraies cases quand le jeu garde la ressource secrète et qu'aucune n'est encore connue.
