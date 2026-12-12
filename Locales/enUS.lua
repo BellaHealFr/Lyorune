@@ -661,6 +661,8 @@ Z.translations.enUS = {
 	["compatibilité : fonctions manquantes : %s"] = "compatibility: missing functions: %s",
 	["%d erreur(s) dans le journal (/lyorune erreurs)."] = "%d error(s) in the log (/lyorune erreurs).",
 	-- Infobulles des icônes (étape 38)
+	["Buff à reposer sur ce joueur."] = "Buff to cast again on this player.",
+	["Buff à reposer : la version de groupe suffit pour tous."] = "Buff to cast again: the group version covers everyone.",
 	["infobulles des icônes : acceptées par le jeu, le clic et les touches au survol passent à la case."] = "icon tooltips: accepted by the game, clicks and hover keys go through to the cell.",
 	["infobulles des icônes : refusées par le jeu, les icônes restent muettes (clic-soin et touches au survol intacts)."] = "icon tooltips: refused by the game, the icons stay silent (click-casting and hover keys untouched).",
 	["infobulles des icônes : aucune icône encore posée sur une case."] = "icon tooltips: no icon placed on a cell yet.",

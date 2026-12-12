@@ -358,8 +358,12 @@ end
 -- Z.auraPropagation : nil (aucune icône encore réglée), true (acceptée) ou false (refusée), dit par /lyorune diag.
 -- harmful : un affaiblissement (rangée des affaiblissements, contrôle subi, sort que je ne peux pas relancer, image
 -- du type à dissiper) ; les autres icônes n'ont l'infobulle qu'avec « Toutes » (réglage « auraTooltipsWhich »).
+-- Icône née en plein combat : le jeu peut y refuser ce réglage ; elle est reprise à la fin du combat (C68), au lieu
+-- de rester muette jusqu'à la reconstruction de la case.
+local mute = setmetatable({}, { __mode = "k" }) -- mute[bouton] = harmful, à reprendre hors combat
 local function Hover(button, harmful)
 	Silent(button)
+	mute[button] = nil
 	local mode = Z.db.auraTooltips
 	if mode ~= "ALWAYS" and mode ~= "OOC" then return end
 	if not harmful and Z.db.auraTooltipsWhich ~= "ALL" then return end
@@ -372,13 +376,19 @@ local function Hover(button, harmful)
 		accepted = ok and on == true
 	end
 	if not accepted then
-		Z.auraPropagation = false
+		if InCombatLockdown() then mute[button] = harmful or false else Z.auraPropagation = false end
 		return
 	end
 	Z.auraPropagation = Z.auraPropagation ~= false -- un refus déjà vu reste dit (/lyorune diag)
 	Call(button, "SetMouseMotionEnabled", true)
 	Call(button, "SetHideTooltipInCombat", mode == "OOC")
 end
+
+Z:On("PLAYER_REGEN_ENABLED", function()
+	for button, harmful in pairs(mute) do
+		if Open(button) then Z:Try("infobulles des icônes", Hover, button, harmful) end -- (sinon, au prochain combat fini)
+	end
+end)
 
 -- Secondes restantes d'un groupe d'icônes qui n'est pas celui de mes soins (1.43.0) : affaiblissements et contrôle
 -- subi (« debuffCountdown »), sort que je ne peux pas relancer (« lockoutCountdown ») ; jamais les gros défensifs
