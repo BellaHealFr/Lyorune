@@ -1077,10 +1077,7 @@ local function BuffWatchList(page, width)
 	end
 	local function Toggle(row, context)
 		return function() return Z.BuffWatched(row.entry, context) end, function(value)
-			local chosen = Z.db.buffWatch[row.entry.id] or {}
-			chosen[context] = value
-			if value == (row.entry[context] ~= false) then chosen[context] = nil end -- retour au départ
-			Z.db.buffWatch[row.entry.id] = next(chosen) and chosen or nil
+			Z.SetBuffWatched(row.entry, context, value) -- pour ma spécialisation du moment
 			Z:Refresh()
 			if AfterChange then AfterChange() end
 		end

@@ -13232,6 +13232,74 @@ step("buffs par role, lot 1 : ma specialisation lue vite, le role du jeu avant m
   assert(ok, err)
 end)
 
+step("buffs par role, lot 2 : mes choix retenus pour chaque specialisation, anciens choix gardes", function()
+  local old = { class = UnitClass, zclass = Z.class, ct = rawget(_G, "C_ClassTalents"), tr = rawget(_G, "C_Traits"), name = Z.SpellName,
+    knows = Z.Knows, watch = Z.db.buffWatch, last = Z.char.lastChoice, spec = Z.char.specChoice, refresh = Z.Refresh, pages = Z.RefreshOptionPages }
+  local spent, refreshed, pages = {}, 0, 0
+  local names = { [8024] = "Arme Langue de feu", [8017] = "Arme Croque-roc", [8232] = "Arme Furie-des-vents", [8033] = "Arme de givre",
+    [324] = "Bouclier de foudre", [408510] = "Bouclier d'eau", [408514] = "Bouclier de terre" }
+  local function Spec(id) spent = id and { [id] = 40 } or {} FireEvent("ACTIVE_COMBAT_CONFIG_CHANGED", 7) end
+  local function Weapon()
+    for _, check in ipairs(Z.buffChecks) do if check.weapon then return Z.LastChoice(check).id end end
+  end
+  local function Cast(id) FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", id) end
+  local ok, err = pcall(function()
+    rawset(_G, "UnitClass", function() return "Chaman", "SHAMAN" end)
+    rawset(_G, "C_ClassTalents", { GetActiveConfigID = function() return 7 end })
+    rawset(_G, "C_Traits", {
+      GetConfigInfo = function() return { treeIDs = { 42 } } end,
+      GetGroupDisplayInfoByTreeID = function() return { { groupID = 11326 }, { groupID = 11363 }, { groupID = 11362 } } end,
+      GetGroupCurrencyInfo = function(_, ids) return { { currencyInfos = { { spent = spent[ids[1]] or 0 } } } } end,
+    })
+    Z.SpellName = function(id) return names[id] or old.name(id) end
+    Z.Knows = function(id) return names[id] ~= nil or old.knows(id) end
+    Z.class, Z.char.specChoice, Z.char.lastChoice = "SHAMAN", nil, { [8024] = 8017 }
+    Z.db.buffWatch = { [408510] = { pvp = false } }
+    Spec(nil)
+    assert(Z.MySpec() == nil, "encore une specialisation") Z:BuildData()
+    assert(Weapon() == 8017 and Z.char.lastChoice, "sans specialisation : ancien choix commun")
+    -- premiere specialisation connue : l'ancien choix est le sien, l'autre repart du depart
+    Spec(11362)
+    assert(Weapon() == 8017 and Z.char.lastChoice == nil and Z.char.specChoice[11362][8024] == 8017, "ancien choix perdu")
+    Spec(11363) assert(Weapon() == 8024, "choix d'une specialisation montre dans l'autre")
+    Cast(8232) assert(Weapon() == 8232, "dernier lance non retenu")
+    Spec(11362) assert(Weapon() == 8017, "retour : choix de Restauration perdu")
+    Spec(11363) assert(Weapon() == 8232, "retour : choix d'Amelioration perdu")
+    -- lance sans specialisation connue : c'est le plus recent, il passe avant
+    Spec(nil) Cast(8033) assert(Weapon() == 8033, "sans specialisation")
+    Spec(11363) assert(Weapon() == 8033 and Z.char.lastChoice == nil, "plus recent ignore")
+
+    -- « Mes buffs » : l'ancien choix commun vaut partout, un nouveau pour ma specialisation seulement
+    local water, earth = { id = 408510 }, { id = 408514, pve = false }
+    assert(not Z.BuffWatched(water, "pvp") and Z.BuffWatched(water, "pve"), "ancien choix commun perdu")
+    Z.SetBuffWatched(water, "pve", false) Z.SetBuffWatched(water, "pvp", true) Z.SetBuffWatched(earth, "pve", true)
+    assert(not Z.BuffWatched(water, "pve") and Z.BuffWatched(water, "pvp") and Z.BuffWatched(earth, "pve"), "choix non pris")
+    Z.Refresh = function(...) refreshed = refreshed + 1 return old.refresh(...) end
+    Z.RefreshOptionPages = function() pages = pages + 1 end
+    Spec(11362) assert(refreshed == 1 and pages == 1, "cases ou options pas refaites une seule fois : " .. refreshed .. " " .. pages)
+    assert(Z.BuffWatched(water, "pve") and not Z.BuffWatched(water, "pvp") and not Z.BuffWatched(earth, "pve"), "choix d'une autre specialisation")
+    FireEvent("SPELLS_CHANGED") assert(refreshed == 1 and pages == 1, "cases refaites sans changement de specialisation")
+    Spec(11363) assert(not Z.BuffWatched(water, "pve") and Z.BuffWatched(earth, "pve"), "choix perdus au retour")
+    -- egal a ce qui vaudrait sans lui : efface, l'ancien choix commun reste
+    Z.SetBuffWatched(water, "pve", true) Z.SetBuffWatched(water, "pvp", false) Z.SetBuffWatched(earth, "pve", false)
+    assert(Z.db.buffWatch[408510].pvp == false and Z.db.buffWatch[408510][11363] == nil and Z.db.buffWatch[408514] == nil, "choix inutile garde")
+    -- valeurs abimees dans la sauvegarde : le depart, sans erreur
+    Z.db.buffWatch = { [408510] = true, [408514] = { [11363] = 3 } }
+    assert(Z.BuffWatched(water, "pve") and not Z.BuffWatched(earth, "pve"), "sauvegarde abimee")
+    Z.SetBuffWatched(water, "pve", false) Z.SetBuffWatched(earth, "pve", true)
+    assert(not Z.BuffWatched(water, "pve") and Z.BuffWatched(earth, "pve"), "choix sur une sauvegarde abimee")
+    -- remise a zero : tous les choix de « Mes buffs », pour toutes les specialisations
+    assert(type(Z.defaults.buffWatch) == "table" and next(Z.defaults.buffWatch) == nil and not Z.private.buffWatch, "remise a zero")
+  end)
+  Z.Refresh, Z.RefreshOptionPages = old.refresh, old.pages
+  Spec(nil)
+  Z.SpellName, Z.Knows, Z.class = old.name, old.knows, old.zclass
+  Z.db.buffWatch, Z.char.lastChoice, Z.char.specChoice = old.watch, old.last, old.spec
+  rawset(_G, "UnitClass", old.class) rawset(_G, "C_ClassTalents", old.ct) rawset(_G, "C_Traits", old.tr)
+  Z:BuildData() Z:Refresh()
+  assert(ok, err)
+end)
+
 step("36 lot 1 : /lyorune soins decrit les soins sans rien changer, et une incantation une seule fois", function()
   local Z = NS
   local old = { after = C_Timer.After, secrets = C_Secrets }

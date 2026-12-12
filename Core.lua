@@ -145,7 +145,7 @@ Z.defaults = {
 	buffPanel = true,          -- panneau des buffs manquants, cliquable (hors combat, Buffs.lua), buffs uniques compris
 	combatKey = true,          -- en combat, la touche du prochain buff relance mon buff unique sur son porteur (Buffs.lua)
 	buffPlace = "FRAMES",      -- où : collé sous les cadres, à la forme des cases (départ), ou fenêtre posée où l'on veut
-	buffWatch = {},            -- « Mes buffs » : buffWatch[numéro du buff] = { pve = bool, pvp = bool } ; absent : le départ de Data.lua
+	buffWatch = {},            -- « Mes buffs » : buffWatch[numéro du buff] = { pve = bool, pvp = bool, [arbre de talents] = { pve, pvp } } ; absent : le départ de Data.lua
 	buffRenew = 75,            -- proposer à nouveau un buff qui finit dans moins de N secondes (0 : seulement s'il manque)
 	buffGroupAt = 3,           -- joueurs sans le buff à partir desquels la version de groupe (tout le raid) est proposée
 	buffGroups = {},           -- groupes de raid que je buffe : buffGroups[3] = false écarte le groupe 3 ; vide : tous (BuffAssign.lua)
@@ -337,7 +337,8 @@ Z.charDefaults = {
 	channels = {},                     -- canaux des soigneurs rejoints par Lyorune sur ce personnage : { FR = "LyoruneFR" }
 	buffTarget = {},                   -- buffTarget.name : le joueur de /lyorune porteur (tous mes buffs uniques) ;
 	                                   -- buffTarget.byId[numéro] = { mode = "TANK"/"ME"/"NAME", name } : choix par buff (Buffs.lua)
-	-- lastChoice (sans valeur au départ) : lastChoice[ligne de buff] = dernier enchantement d'arme ou aura lancé (Data.lua)
+	-- specChoice (sans valeur au départ) : specChoice[arbre de talents][ligne de buff] = dernier enchantement d'arme ou
+	--                                aura lancé dans cette spécialisation (Data.lua) ; lastChoice[ligne] : sans spécialisation
 }
 
 ----------------------------------------------------------------------------------------------------
@@ -758,10 +759,17 @@ end)
 -- et repose ses clics, sans /reload (à la fin du combat si besoin). Un changement de spécialisation envoie ces
 -- quatre événements d'un coup, et SPELLS_CHANGED plusieurs fois : un seul passage, à l'image suivante.
 local spellsQueued = false
+local shownSpec -- la spécialisation des cases à l'écran
 local function ReadSpells()
 	spellsQueued = false
 	if Z.ReadTalents then Z.ReadTalents(true) end -- ma spécialisation d'abord : jamais un buff de l'ancienne (Roles.lua)
 	Z:BuildData()
+	local spec = Z.MySpec()
+	if spec ~= shownSpec then -- « Mes buffs » dépend d'elle : repères des cases et options ouvertes suivent
+		shownSpec = spec
+		Z:Refresh()
+		if Z.RefreshOptionPages then Z.RefreshOptionPages() end
+	end
 	if Z.RecheckAllBuffs then Z.RecheckAllBuffs() end -- un buff appris, ou connu après les cases (C71) : proposé aussitôt
 	Z:ApplyClicks()
 	Z:QueueNewSpells()

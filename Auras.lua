@@ -572,10 +572,7 @@ local function OnMyCast(spellID)
 	if not name or issecret(name) then return end
 	-- enchantement d'arme ou aura lancé, quel que soit son rang : c'est lui que le panneau des buffs proposera ensuite
 	local choice = Z.choiceNames and Z.choiceNames[name]
-	if choice and Z.char then
-		Z.char.lastChoice = Z.char.lastChoice or {}
-		Z.char.lastChoice[choice.line] = choice.id
-	end
+	if choice then Z.NoteChoice(choice.line, choice.id) end
 	if Wanted(name) then
 		lastCast, lastCastTime = name, GetTime()
 	end

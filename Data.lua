@@ -540,12 +540,36 @@ function Z.GroupSpell(check)
 	return check.groupSpell
 end
 
--- Ce buff est-il dans ma liste (« Mes buffs », options) pour ce lieu ? Mon choix, sinon le départ de Data.lua
+-- Ce buff est-il dans ma liste (« Mes buffs », options) pour ce lieu ? Mon choix pour ma spécialisation du moment
+-- (buffWatch[buff][numéro d'arbre]), sinon mon choix commun (fait sans spécialisation, ou avant que les choix en
+-- dépendent), sinon le départ de Data.lua
+local function CommonWatched(check, context, chosen)
+	if chosen and chosen[context] ~= nil then return chosen[context] end
+	return check[context] ~= false
+end
 function Z.BuffWatched(check, context)
 	context = context or Z.BuffContext()
 	local chosen = Z.db.buffWatch[check.id]
-	if type(chosen) == "table" and chosen[context] ~= nil then return chosen[context] end
-	return check[context] ~= false
+	if type(chosen) ~= "table" then chosen = nil end
+	local mine = chosen and chosen[Z.MySpec() or 0]
+	if type(mine) == "table" and mine[context] ~= nil then return mine[context] end
+	return CommonWatched(check, context, chosen)
+end
+
+-- Coche ou décoche un buff pour ma spécialisation du moment (sans spécialisation : le choix commun). Un choix égal à
+-- ce qui vaudrait sans lui est effacé.
+function Z.SetBuffWatched(check, context, value)
+	local all, spec = Z.db.buffWatch, Z.MySpec()
+	local chosen = type(all[check.id]) == "table" and all[check.id] or {}
+	local base, list = check[context] ~= false, chosen
+	if spec then
+		base = CommonWatched(check, context, chosen)
+		list = type(chosen[spec]) == "table" and chosen[spec] or {}
+	end
+	list[context] = value
+	if value == base then list[context] = nil end
+	if spec then chosen[spec] = next(list) and list or nil end
+	all[check.id] = next(chosen) and chosen or nil
 end
 
 -- Ce buff est-il suivi d'une façon ou d'une autre : sa version simple ou sa version de groupe cochée. Les deux se
@@ -568,9 +592,35 @@ end
 
 -- Bénédiction à poser sur ce joueur : Z.BlessingFor, dans BuffAssign.lua (grille, entente entre paladins)
 
--- Enchantement d'arme ou aura à poser : le dernier que j'ai lancé (Z.char.lastChoice), sinon le premier connu
+-- Enchantement d'arme ou aura lancés : le dernier de chaque ligne est retenu pour ma spécialisation du moment
+-- (Z.char.specChoice[numéro d'arbre]) ; sans spécialisation connue, dans Z.char.lastChoice.
+function Z.NoteChoice(line, id)
+	local char, spec = Z.char, Z.MySpec()
+	if not char then return end
+	if not spec then
+		char.lastChoice = char.lastChoice or {}
+		char.lastChoice[line] = id
+		return
+	end
+	char.specChoice = char.specChoice or {}
+	char.specChoice[spec] = char.specChoice[spec] or {}
+	char.specChoice[spec][line] = id
+end
+
+-- Les choix retenus sans spécialisation (ou avant que les choix en dépendent) vont à celle du moment, dès qu'elle est
+-- connue : ils sont toujours plus récents que les siens
+local function AdoptChoices()
+	local last = Z.char and Z.char.lastChoice
+	if not last or not Z.MySpec() then return end
+	for line, id in pairs(last) do Z.NoteChoice(line, id) end
+	Z.char.lastChoice = nil
+end
+
+-- Enchantement d'arme ou aura à poser : le dernier que j'ai lancé dans cette spécialisation, sinon le premier connu
 function Z.LastChoice(check)
-	local last = Z.char and Z.char.lastChoice and Z.char.lastChoice[check.id]
+	local char, spec = Z.char or {}, Z.MySpec()
+	local mine = spec and char.specChoice and char.specChoice[spec]
+	local last = mine and mine[check.id] or char.lastChoice and char.lastChoice[check.id]
 	for _, choice in ipairs(check.choices) do
 		if choice.id == last then return choice end
 	end
@@ -579,6 +629,7 @@ end
 
 -- Reconstruit les tables rapides utilisées en combat. Appelé au démarrage et quand les sorts changent.
 function Z:BuildData()
+	AdoptChoices()
 	Z.canDispel = {}
 	for dispelType, ids in pairs(Z.dispelSpells[Z.class] or {}) do
 		for _, id in ipairs(ids) do
@@ -595,7 +646,7 @@ function Z:BuildData()
 	Z.shownCache = nil -- les rangs des affaiblissements « Toujours montrés » suivent les sorts (Themes.lua)
 	Z.buffChecks = {}
 	Z.weaponIds = {} -- enchantements d'arme : ma case se relit quand l'arme change (Auras.lua)
-	Z.choiceNames = {} -- nom d'une arme ou d'une aura lancée -> sa ligne de buff et son numéro (Z.char.lastChoice)
+	Z.choiceNames = {} -- nom d'une arme ou d'une aura lancée -> sa ligne de buff et son numéro (Z.NoteChoice)
 	Z.buffGeneration = (Z.buffGeneration or 0) + 1 -- les cases savent que leurs buffs manquants sont à relire
 	for _, entry in ipairs(Z.raidBuffs[Z.class] or {}) do
 		local check = Z.BuffCheck(entry)
