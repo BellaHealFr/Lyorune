@@ -1619,6 +1619,7 @@ UpdateBuffs = function(b, unit, enemy)
 		uniques, renew, others = FindMyUniques(b, unit)
 	end
 	local changed = StoreBuffs(b, list, key, uniques, renew, others)
+	if Z.BuffArrived then Z.BuffArrived(b, watch ~= nil) end
 	if changed then Z:QueueBuffPanel() end
 	-- gardé tel quel en combat. Gardé aussi pour un joueur déjà en combat (rien ne se lit sur lui : Z.BuffFighting) ou
 	-- mort (relevé en combat, Due voit sa mort) ; ailleurs, sa lecture le remplace.
@@ -1745,14 +1746,15 @@ end
 function Z.UpdateHiddenSelf()
 	reading = nil -- (une mise à jour de case arrêtée par une erreur ne prête pas ses listes)
 	local b = hiddenSelf
-	local list, key, uniques, renew, others
+	local list, key, watch, uniques, renew, others
 	if Z.db and Z.SelfHidden() then
 		local dead = UnitIsDeadOrGhost("player")
 		b.status = (not issecret(dead) and dead) and "dead" or nil
-		list, key = FindMissingBuffs(b, "player")
+		list, key, watch = FindMissingBuffs(b, "player")
 		uniques, renew, others = FindMyUniques(b, "player")
 	end
 	local changed = StoreBuffs(b, list, key, uniques, renew, others)
+	if Z.BuffArrived then Z.BuffArrived(b, watch ~= nil) end
 	if changed then Z:QueueBuffPanel() end
 end
 
