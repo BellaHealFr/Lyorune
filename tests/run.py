@@ -2952,10 +2952,38 @@ step("etape 10 : panneau des buffs manquants, assistant de depart", function()
   assert(not panel:IsShown(), "panneau visible en combat")
   COMBAT = false FireEvent("PLAYER_REGEN_ENABLED") RunUpdates()
   assert(panel:IsShown(), "panneau absent apres le combat")
-  -- la croix le ferme jusqu'a la fin du prochain combat
+  -- la croix ecarte ce qui manque maintenant, jusqu'a la fin du prochain combat
   panel.close:Run("OnClick") panel:Hide()
   Z:Refresh() RunUpdates()
   assert(not panel:IsShown(), "panneau revenu apres la croix")
+  -- C77 : un buff repose puis perdu de nouveau rouvre la fenetre, sans attendre un combat
+  AURAS["HELPFUL"] = { { name = "Mot de pouvoir : Robustesse", icon = 9, auraInstanceID = 31 } }
+  Z:Refresh() RunUpdates()
+  assert(not panel:IsShown(), "C77 : fenetre ouverte sans buff manquant")
+  AURAS = {} Z:Refresh() RunUpdates()
+  assert(panel:IsShown(), "C77 : buff perdu apres la croix, fenetre absente")
+  -- C77 : un joueur de plus sans le buff la rouvre aussi ; celui qui etait ecarte, non
+  do
+    local other
+    for _, b in ipairs(Z.buttons) do if b.missingBuff and not b.extra and b:IsVisible() then other = b end end
+    local list, first = other.missingBuffs, other.missingBuff
+    other.missingBuffs, other.missingBuff = nil, nil
+    Z:UpdateBuffPanel()
+    panel.close:Run("OnClick") panel:Hide()
+    Z:UpdateBuffPanel()
+    assert(not panel:IsShown(), "C77 : fenetre revenue sans nouveau manque")
+    other.missingBuffs, other.missingBuff = list, first
+    Z:UpdateBuffPanel()
+    assert(panel:IsShown(), "C77 : nouveau joueur sans buff, fenetre absente")
+    -- changer l'emplacement puis revenir la rend aussi
+    panel.close:Run("OnClick") panel:Hide()
+    Z:UpdateBuffPanel() assert(not panel:IsShown())
+    Z.db.buffPlace = "FRAMES" Z:UpdateBuffPanel()
+    Z.db.buffPlace = "FREE" Z:UpdateBuffPanel()
+    assert(panel:IsShown(), "C77 : emplacement rechoisi, fenetre absente")
+    panel.close:Run("OnClick") panel:Hide()
+    Z:UpdateBuffPanel() assert(not panel:IsShown())
+  end
   FireEvent("PLAYER_REGEN_ENABLED") RunUpdates()
   assert(panel:IsShown())
   -- interrupteurs : le panneau sans l'icone, puis rien du tout
