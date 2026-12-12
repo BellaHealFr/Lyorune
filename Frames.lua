@@ -3091,7 +3091,18 @@ function Z:CreateFrames()
 			Z:Refresh()
 		end
 	end)
-	Z:On("PLAYER_ENTERING_WORLD", updateAll)
+	-- À la connexion, après un /reload ou un chargement, tout n'est pas prêt à la première lecture (arme en main, sorts,
+	-- état des joueurs) et rien ne le dit toujours ensuite : tout est relu deux fois, puis plus rien (C71).
+	local function ReadAgain()
+		updateAll()
+		if Z.QueueBuffPanel then Z:QueueBuffPanel() end
+	end
+	Z:On("PLAYER_ENTERING_WORLD", function()
+		updateAll()
+		for _, seconds in ipairs({ 1, 4 }) do
+			C_Timer.After(seconds, function() Z:Try("relecture après un chargement", ReadAgain) end)
+		end
+	end)
 	Z:On("PLAYER_ROLES_ASSIGNED", ForVisible(UpdateRole))
 	Z.RefreshRoles = ForVisible(UpdateRole) -- rôle tiré des talents, le mien ou annoncé par un druide (Roles.lua)
 	Z:On("PARTY_LEADER_CHANGED", ForVisible(UpdateLeader))

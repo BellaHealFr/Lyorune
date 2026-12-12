@@ -761,6 +761,7 @@ local spellsQueued = false
 local function ReadSpells()
 	spellsQueued = false
 	Z:BuildData()
+	if Z.RecheckAllBuffs then Z.RecheckAllBuffs() end -- un buff appris, ou connu après les cases (C71) : proposé aussitôt
 	Z:ApplyClicks()
 	Z:QueueNewSpells()
 end
