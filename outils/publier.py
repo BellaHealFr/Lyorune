@@ -3,7 +3,7 @@
 #
 #   python outils/publier.py 1.4.0 --nouveau "Une fonction." --ameliore "Un réglage." --corrige "Un bug (#12)."
 #       1. lance les tests (arrêt si un test échoue)
-#       2. met le numéro de version dans Lyorune.toc et Core.lua
+#       2. met le numéro de version dans les deux .toc et Core.lua
 #       3. ajoute la version en tête de Changes.lua, rangée en trois rubriques (affichées en jeu)
 #       4. régénère CHANGELOG.md à partir de Changes.lua
 #       5. crée dist/Lyorune-1.4.0.zip, prêt à diffuser
@@ -37,6 +37,11 @@ RUBRIQUES = [('added', '--nouveau', 'Ajouté'), ('improved', '--ameliore', 'Amé
 RUBRIQUES_EN = {'added': 'Added', 'improved': 'Improved', 'fixed': 'Fixed'}
 
 
+CHANGES = 'Lyorune_Options/Changes.lua'
+# Les deux dossiers de l'addon : l'addon, puis ses options, chargées au premier besoin (Loader.lua)
+TOCS = ('Lyorune.toc', 'Lyorune_Options/Lyorune_Options.toc')
+
+
 def read(name):
     return io.open(os.path.join(ROOT, name), encoding='utf-8').read()
 
@@ -68,7 +73,7 @@ def lua_string(text):
 
 def changes():
     """Lit Changes.lua : liste de (version, date, {rubrique: [notes]}), la plus récente en premier."""
-    text = read('Changes.lua')
+    text = read(CHANGES)
     body = text[text.index('Z.changes = {'):]
     entries = []
     for entry in re.finditer(r'version = "([^"]+)", date = "([^"]+)",(.*?)\n\t\},\n', body, re.S):
@@ -104,17 +109,18 @@ def set_version(version, notes):
         sys.exit('Numéro de version attendu sous la forme 1.4.0')
     if numero(version) <= numero(current_version()):
         sys.exit('La version %s doit être supérieure à la version actuelle (%s).' % (version, current_version()))
-    write('Lyorune.toc', re.sub(r'## Version: \S+', '## Version: ' + version, read('Lyorune.toc')))
+    for toc in TOCS:
+        write(toc, re.sub(r'## Version: \S+', '## Version: ' + version, read(toc)))
     write('Core.lua', re.sub(r'(GetAddOnMetadata\(ADDON, "Version"\)\) or ")[^"]+', r'\g<1>' + version, read('Core.lua')))
     block = '\t{\n\t\tversion = "%s", date = "%s",\n' % (version, datetime.date.today().isoformat())
     for key, _, _ in RUBRIQUES:
         block += '\t\t%s = {\n%s\t\t},\n' % (key, ''.join('\t\t\t%s,\n' % lua_string(note) for note in notes[key]))
     block += '\t},\n'
-    text = read('Changes.lua')
+    text = read(CHANGES)
     marker = 'Z.changes = {\n'
     if marker not in text:
         sys.exit('Changes.lua : la ligne « Z.changes = { » est introuvable.')
-    write('Changes.lua', text.replace(marker, marker + block, 1))
+    write(CHANGES, text.replace(marker, marker + block, 1))
 
 
 DISCORD_INVITE = 'uRaEPTGePu'
@@ -269,13 +275,13 @@ def write_release_notes(version):
     for entry_version, date, notes in changes():
         if entry_version == version.lstrip('v'):
             lines = ['# Lyorune %s' % entry_version, ''] + annonce(entry_version) + section(notes)
-            lines += ["**Installation** : téléchargez l'archive `.zip` ci-dessous et décompressez-la dans `World of Warcraft\\_forever_\\Interface\\AddOns\\`.",
+            lines += ["**Installation** : téléchargez l'archive `.zip` ci-dessous et décompressez-la dans `World of Warcraft\\_forever_\\Interface\\AddOns\\` : deux dossiers, `Lyorune` et `Lyorune_Options`, à garder ensemble. Quittez le jeu et relancez-le.",
                       '', 'Un bug ? [Comment le signaler](%s/blob/main/docs/SIGNALER_UN_BUG.md)' % DEPOT,
                       '', 'Journal complet : [CHANGELOG.md](%s/blob/main/CHANGELOG.md)' % DEPOT, '']
             english = traductions()
             if all(note in english for key, _, _ in RUBRIQUES for note in notes[key]):
                 lines += ['---', '', '# Lyorune %s (English)' % entry_version, ''] + annonce(entry_version, '.en') + section(notes, english)
-                lines += ['**Installation**: download the `.zip` archive below and unzip it into `World of Warcraft\\_forever_\\Interface\\AddOns\\`.',
+                lines += ['**Installation**: download the `.zip` archive below and unzip it into `World of Warcraft\\_forever_\\Interface\\AddOns\\`: two folders, `Lyorune` and `Lyorune_Options`, to keep together. Quit the game and start it again.',
                           '', 'A bug? [How to report it](%s/blob/main/docs/SIGNALER_UN_BUG.md#reporting-a-bug-english)' % DEPOT,
                           '', 'Full changelog: [CHANGELOG.en.md](%s/blob/main/CHANGELOG.en.md)' % DEPOT, '']
             write('RELEASE.md', '\n'.join(lines))
@@ -285,15 +291,22 @@ def write_release_notes(version):
 
 
 def addon_files():
-    # Exactement les fichiers chargés par le jeu : le .toc, ce qu'il cite, les images du dossier Media, et la licence
-    # (Bindings.xml n'est pas cité dans le .toc : le jeu le charge tout seul)
-    files = ['Lyorune.toc', 'LICENSE', 'Bindings.xml']
+    # Exactement les fichiers chargés par le jeu : les .toc, ce qu'ils citent, les images du dossier Media, et la
+    # licence (Bindings.xml n'est pas cité dans le .toc : le jeu le charge tout seul)
+    files = ['LICENSE', 'Bindings.xml']
     files += ['Media/' + name for name in sorted(os.listdir(os.path.join(ROOT, 'Media'))) if name.endswith('.tga')]
-    for line in read('Lyorune.toc').splitlines():
-        line = line.strip()
-        if line.endswith(('.lua', '.xml')) and not line.startswith('#'):
-            files.append(line.replace('\\', '/'))
+    for toc in TOCS:
+        files.append(toc)
+        for line in read(toc).splitlines():
+            line = line.strip()
+            if line.endswith(('.lua', '.xml')) and not line.startswith('#'):
+                files.append(toc[:toc.rfind('/') + 1] + line.replace('\\', '/'))
     return files
+
+
+def in_zip(name):
+    """Place d'un fichier du dépôt dans l'archive : deux dossiers côte à côte, Lyorune et Lyorune_Options."""
+    return name if name.startswith('Lyorune_Options/') else 'Lyorune/' + name
 
 
 def make_zip(version):
@@ -301,14 +314,15 @@ def make_zip(version):
     path = os.path.join(ROOT, 'dist', 'Lyorune-%s.zip' % version)
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as archive:
         for name in addon_files():
-            archive.write(os.path.join(ROOT, name), 'Lyorune/' + name)
+            archive.write(os.path.join(ROOT, name), in_zip(name))
     check_zip(path)
     return path
 
 
 def check_zip(path):
     """Relit l'archive avant diffusion : exactement les fichiers de l'addon, rien de caché, rien de privé."""
-    attendus = sorted('Lyorune/' + name for name in addon_files())
+    sources = {in_zip(name): name for name in addon_files()}
+    attendus = sorted(sources)
     problemes = []
     with zipfile.ZipFile(path) as archive:
         noms = sorted(archive.namelist())
@@ -320,7 +334,7 @@ def check_zip(path):
             if not name.endswith(('.lua', '.xml', '.toc', 'LICENSE')):
                 continue
             texte = archive.read(name).decode('utf-8', 'replace')
-            if archive.read(name) != io.open(os.path.join(ROOT, name[len('Lyorune/'):]), 'rb').read():
+            if name in sources and archive.read(name) != io.open(os.path.join(ROOT, sources[name]), 'rb').read():
                 problemes.append('contenu différent du dépôt : ' + name)
             # un chemin de mon ordinateur, ou un tiret cadratin
             for motif in (r'[A-Za-z]:\\Users\\', r'(?<![A-Za-z])[A-Za-z]:/', chr(0x2014)):

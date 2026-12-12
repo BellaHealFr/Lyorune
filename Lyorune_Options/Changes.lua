@@ -4,7 +4,7 @@
 -- et régénère CHANGELOG.md à partir de lui. La version la plus récente est en premier.
 -- Trois rubriques par version : added (nouveau), improved (amélioré), fixed (corrigé).
 
-local _, Z = ...
+local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{

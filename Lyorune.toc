@@ -20,7 +20,6 @@
 Core.lua
 Locales\enUS.lua
 Log.lua
-Changes.lua
 About.lua
 Data.lua
 UI.lua
@@ -54,8 +53,5 @@ Preview.lua
 Perf.lua
 Placement.lua
 PlacementOld.lua
-Options.lua
-Runes.lua
 Minimap.lua
-Wizard.lua
-Tutorial.lua
+Loader.lua
