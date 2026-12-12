@@ -22,7 +22,10 @@ local WIDTH = 230
 local panel, more
 local rows = {}
 local queued = false
-local closed = false   -- fermé par la croix : revient à la fin du prochain combat
+-- Fenêtre fermée par la croix : les absences écartées à ce moment-là, { [clé] = true } ; nil : pas fermée. Une absence
+-- qui n'y est pas la rouvre, comme la fin d'un combat. Un buff revu posé en sort (Z.BuffArrived) : perdu de nouveau,
+-- il rouvre la fenêtre (C77).
+local dismissed
 local cooldownAt       -- fin de recharge d'un buff unique déjà attendue (UniqueRows)
 
 -- Buff que je viens de lancer : ce joueur n'est plus proposé pour ce buff pendant quelques secondes, le temps que
@@ -403,10 +406,28 @@ local function StillMissing(b, spell, read)
 	return false
 end
 
+-- Clés des absences écartées par la croix : un buff de groupe par joueur, un buff unique quel que soit son porteur
+local function MissKey(name, check) return name .. "|" .. check.id end
+local function UniqueKey(check) return "*|" .. check.name end
+
+-- Les absences écartées par la croix que cette lecture montre posées : oubliées (C77)
+local function ForgetArrived(b, read)
+	for _, check in ipairs(Z.uniqueChecks or {}) do
+		if HasName(b.myUniques, check.name) then dismissed[UniqueKey(check)] = nil end
+	end
+	if not read then return end
+	local name, still = ShownName(b.unit), {}
+	for _, missing in ipairs(b.missingBuffs or {}) do still[missing.check.id] = true end
+	for _, check in ipairs(Z.buffChecks) do
+		if not still[check.id] then dismissed[MissKey(name, check)] = nil end
+	end
+end
+
 -- La case vient de relire ses buffs (Auras.lua) : un buff que je viens de lancer et qui est bien posé n'est plus mis
--- de côté (C70). Un joueur mort ou en combat ne prouve rien : le délai reste.
+-- de côté (C70), ni écarté par la croix (C77). Un joueur mort ou en combat ne prouve rien : rien ne change.
 function Z.BuffArrived(b, read)
-	if not next(recent) or InCombatLockdown() or b.status or b.extra then return end
+	if not (dismissed or next(recent)) or InCombatLockdown() or not b.unit or b.status or b.extra then return end
+	if dismissed and not Fighting(b.unit) then ForgetArrived(b, read) end
 	for key, entry in pairs(recent) do
 		if entry.unit == b.unit and not Fighting(b.unit) and not StillMissing(b, entry.spell, read) then recent[key] = nil end
 	end
@@ -778,12 +799,42 @@ local function SavePosition(self)
 	Z.char.buffPos = { point, math.floor(x + 0.5), math.floor(y + 0.5), relative }
 end
 
+-- La croix : tout ce qui manque maintenant est écarté, même ce que la fenêtre ne montre pas (au-delà de dix lignes,
+-- buff refusé à l'instant par le jeu)
+local shownList = {} -- la dernière liste montrée par la fenêtre
+local function Dismiss()
+	dismissed = {}
+	for _, entry in ipairs(Missing()) do dismissed[MissKey(entry.name, entry.check)] = true end
+	for _, entry in ipairs(shownList) do
+		if entry.sample then dismissed.sample = true
+		elseif entry.why then dismissed[UniqueKey(entry.check)] = true end
+	end
+end
+
+-- Cette liste propose-t-elle une absence que la croix n'a pas écartée ?
+local function HasNews(list)
+	local proposed = {}
+	for _, entry in ipairs(list) do
+		if entry.sample then return not dismissed.sample end
+		if entry.why then
+			if not dismissed[UniqueKey(entry.check)] then return true end
+		else
+			proposed[entry.check] = true
+		end
+	end
+	if not next(proposed) then return false end
+	for _, entry in ipairs(Missing()) do -- joueur par joueur : une ligne de groupe en compte plusieurs
+		if proposed[entry.check] and not dismissed[MissKey(entry.name, entry.check)] then return true end
+	end
+	return false
+end
+
 local function Build()
 	panel = UI.Window("LyoruneBuffs", Z.L["Buffs manquants"], WIDTH, 80)
 	panel:SetFrameStrata("MEDIUM")
 	panel:SetScript("OnDragStop", SavePosition)
 	panel.close:SetScript("OnClick", function()
-		closed = true
+		Dismiss()
 		panel:Close()
 	end)
 	more = UI.Label(panel, 11, nil, "dim")
@@ -1203,7 +1254,15 @@ end
 
 -- Fenêtre « où vous voulez » : une ligne par entrée (10 au plus), « et N autres »
 local function ShowWindow(list)
-	if closed then list = {} end
+	if dismissed and #list > 0 then
+		if HasNews(list) then
+			dismissed = nil
+			if panel then panel.outro:Stop() end -- fondu de la croix en cours : il cacherait la fenêtre rouverte
+		else
+			list = {}
+		end
+	end
+	shownList = list
 	if #list == 0 then
 		if panel then panel:Hide() end
 		return
@@ -1267,8 +1326,10 @@ function Z:UpdateBuffPanel()
 	if #list == 0 and Z.db.buffPanel then list = SampleList() end
 	if Z.db.buffPlace == "FREE" then
 		if block then block:Hide() end
+		if not Z.db.buffPanel then dismissed = nil end -- éteint puis rallumé : la fenêtre revient
 		ShowWindow(list)
 	else
+		dismissed = nil
 		if panel then panel:Hide() end
 		if #list == 0 then
 			if block then block:Hide() end
@@ -1302,7 +1363,7 @@ Z:On("PLAYER_REGEN_DISABLED", function()
 	if block then block:Hide() end
 end)
 Z:On("PLAYER_REGEN_ENABLED", function()
-	closed = false
+	dismissed = nil
 	Z:QueueBuffPanel()
 end)
 Z:OnRosterSettled(function() Z:QueueBuffPanel() end)
