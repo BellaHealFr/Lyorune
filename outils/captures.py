@@ -22,7 +22,7 @@ LARGEUR_MAX = 1600
 CAPTURES = [
     ('cases', 'Les cases de Lyorune : vie, mana, soins et rôle d\'un coup d\'œil', 'Lyorune frames: health, mana, heals and role at a glance'),
     ('groupe', 'En donjon : tout le groupe sous les yeux', 'In a dungeon: the whole group at a glance'),
-    ('raid', 'En raid : 25 ou 40 joueurs, toujours lisibles', 'In a raid: 25 or 40 players, still readable'),
+    ('raid', 'En raid : 20 ou 40 joueurs, toujours lisibles', 'In a raid: 20 or 40 players, still readable'),
     ('dissipation', 'Une case se colore : vous pouvez dissiper', 'A frame lights up: you can dispel'),
     ('options', 'Les options en thème Classique : chaque réglage a sa case à cocher', 'The options in the Classic theme: every setting has its checkbox'),
     ('options-moderne', 'Les options en thème Moderne', 'The options in the Modern theme'),

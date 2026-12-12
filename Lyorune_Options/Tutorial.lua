@@ -257,7 +257,7 @@ local steps = {
 		text = "Le |cff33dd88mode test|r affiche un faux groupe qui vit comme un vrai : "
 			.. "joueurs blessés, soins en route, dissipation, vie basse. Cliquez une case : votre vrai sort part sur vous, "
 			.. "et la case réagit (soin, buff, résurrection de Leeroy).\n\n"
-			.. "Ouvrez-le avec |cff33dd88/lyorune test|r, ou avec « 5 », « 10 », « 25 » ou « 40 » sous la case témoin des options. Glissez son bandeau pour le déplacer ; un second clic sur le même nombre, ou le bouton |cff33dd88Fermer|r au bout du bandeau, le quitte ; il se ferme aussi tout seul en combat.",
+			.. "Ouvrez-le avec |cff33dd88/lyorune test|r, ou avec « 5 », « 10 », « 20 » ou « 40 » sous la case témoin des options. Glissez son bandeau pour le déplacer ; un second clic sur le même nombre, ou le bouton |cff33dd88Fermer|r au bout du bandeau, le quitte ; il se ferme aussi tout seul en combat.",
 		target = Cell,
 		around = Block,
 		preview = 10, -- ouvert pour la carte s'il ne l'est pas, puis refermé ; ouvert par le joueur avant, il reste
@@ -283,7 +283,7 @@ local steps = {
 	{
 		title = "La case témoin",
 		text = "La |cff33dd88case témoin|r suit chaque réglage en direct, avec un faux groupe dessous ; « Rejouer » relance son éclat de soin.\n\n"
-			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 25 » et « 40 » ouvrent le mode test. Tout en bas, |cff33dd88À quoi ça sert|r explique le réglage que vous survolez.",
+			.. "Juste sous la case, |cff33dd88Placer les éléments de la case...|r ; les boutons « 5 », « 10 », « 20 » et « 40 » ouvrent le mode test. Tout en bas, |cff33dd88À quoi ça sert|r explique le réglage que vous survolez.",
 		window = "Disposition",
 		target = function() return Z:OptionsWindow().witness end,
 	},

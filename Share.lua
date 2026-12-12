@@ -383,7 +383,7 @@ end
 -- annonces n'en font pas partie (Z.notInProfile, Core.lua) : ils restent les mêmes quel que soit le profil.
 -- Le profil en cours est enregistré tout seul avant d'en changer et à la déconnexion : ce que l'on règle pendant
 -- qu'il est actif lui appartient.
--- Profils automatiques : pour 5, 10, 25 et 40 joueurs et en champ de bataille (#44), le profil voulu, pour
+-- Profils automatiques : pour 5, 10, 20 et 40 joueurs et en champ de bataille (#44), le profil voulu, pour
 -- chaque spécialisation. La seconde spécialisation reprend le choix de la première quand rien n'est choisi
 -- pour elle ; en champ de bataille sans choix, la règle de la taille du groupe s'applique. Le changement
 -- se fait sans /reload, à la fin du combat si besoin.
@@ -392,7 +392,7 @@ end
 -- (Z.TabOfSetting, Options.lua) : un nouveau réglage suit tout seul son chapitre.
 ----------------------------------------------------------------------------------------------------
 local MAX_PROFILES, MAX_NAME = 20, 24
-Z.profileSizes = { "5", "10", "25", "40", "BG" }
+Z.profileSizes = { "5", "10", "20", "40", "BG" }
 Z.profileParts = { "Disposition", "Apparence", "Vie et portée", "Mes soins", "Affaiblissements", "Joueurs",
 	"Buffs et répartition", "Alertes" }
 
@@ -580,11 +580,11 @@ function Z:DeleteProfile(name)
 	return true
 end
 
--- Taille du groupe, en palier : « 5 » seul ou en groupe, puis « 10 », « 25 » ou « 40 » selon le raid
+-- Taille du groupe, en palier : « 5 » seul ou en groupe, puis « 10 », « 20 » ou « 40 » selon le raid
 function Z.GroupSize()
 	if not IsInRaid() then return "5" end
 	local members = GetNumGroupMembers()
-	return members <= 10 and "10" or members <= 25 and "25" or "40"
+	return members <= 10 and "10" or members <= 20 and "20" or "40"
 end
 
 -- Combat entre joueurs : « BG » en champ de bataille, sinon nil. WoW Forever n'a pas d'arène JcJ (1.44.0, choix
@@ -615,7 +615,7 @@ function Z.Situation()
 	return Z.PvPKind() or Z.GroupSize()
 end
 
--- Nom lisible d'une situation : « 25 joueurs », « champ de bataille »
+-- Nom lisible d'une situation : « 20 joueurs », « champ de bataille »
 function Z.SituationLabel(size)
 	local L = Z.L
 	if size == "BG" then return L["champ de bataille"] end

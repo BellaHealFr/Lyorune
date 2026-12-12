@@ -1,5 +1,5 @@
 -- Lyorune (c) 2026 BellaDroode. Tous droits réservés, voir LICENSE.
--- Lyorune - Preview.lua : le mode test. Affiche un faux groupe (5, 10, 25 ou 40 joueurs) pour régler
+-- Lyorune - Preview.lua : le mode test. Affiche un faux groupe (5, 10, 20 ou 40 joueurs) pour régler
 -- l'apparence sans être en groupe. Les fausses cases utilisent exactement le même habillage que les vraies.
 -- Le mode test se ferme tout seul à l'entrée en combat.
 
@@ -1676,7 +1676,7 @@ function Z:PreviewPets()
 	return petCells
 end
 
--- Z:TogglePreview() ouvre ou ferme. Z:TogglePreview(25) ouvre avec 25 faux joueurs.
+-- Z:TogglePreview() ouvre ou ferme. Z:TogglePreview(20) ouvre avec 20 faux joueurs.
 -- clean (/lyorune test video) : sans bandeau ni bouton Fermer, pour filmer ; déjà ouvert, cache le bandeau.
 -- Il se ferme comme d'habitude (même commande, /lyorune test, raccourci, mini-carte, combat).
 function Z:TogglePreview(wanted, clean)

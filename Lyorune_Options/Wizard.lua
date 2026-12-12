@@ -167,7 +167,7 @@ local function Build()
 		} },
 		{ "size", "Dans quel groupe jouez-vous le plus souvent ?", {
 			{ "SMALL", "Seul, ou en groupe de 5" },
-			{ "MEDIUM", "En raid de 10 à 25" },
+			{ "MEDIUM", "En raid de 10 à 20" },
 			{ "LARGE", "En raid de 40", "Les cases rétrécissent quand le raid grandit." },
 		} },
 	}

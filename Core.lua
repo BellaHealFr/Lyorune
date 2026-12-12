@@ -35,6 +35,10 @@ Z.IsSecret = issecretvalue
 --   Z.choices  : pour un choix, la liste { valeur, "libellé" }
 -- La fenêtre d'options, le partage et la réinitialisation s'appuient sur ces tables.
 ----------------------------------------------------------------------------------------------------
+-- Tailles de groupe de WoW Forever (C69) : donjon 5, raids 10, 20 et 40 (Blizzard, décembre 2026), aucune de 25.
+-- Mode test, miniature de l'Accueil et commande /lyorune test ; paliers des profils : Z.GroupSize (Share.lua).
+Z.groupSizes = { 5, 10, 20, 40 }
+
 Z.defaults = {
 	-- Cadres
 	width = 86, height = 42, spacing = 3,
@@ -218,7 +222,7 @@ Z.defaults = {
 	profiles = {},             -- profiles["Raid"] = { width = 80, ... } : seulement les réglages d'apparence
 	activeProfile = "",        -- profil en cours ("" : aucun), enregistré tout seul avant d'en changer
 	autoProfile = false,       -- changer de profil tout seul selon la taille du groupe et la spécialisation
-	autoProfiles = {},         -- par classe et spécialisation : autoProfiles.PRIEST["25"] = "Raid" (PRIEST2 : 2e spécialisation)
+	autoProfiles = {},         -- par classe et spécialisation : autoProfiles.PRIEST["20"] = "Raid" (PRIEST2 : 2e spécialisation)
 
 	-- Divers
 	language = "AUTO",
@@ -607,7 +611,12 @@ local function Migrate(db)
 	-- 1.44.0 : plus de profil « Arène » (WoW Forever n'a pas d'arène JcJ) : ses anciennes règles s'effacent
 	if type(db.autoProfiles) == "table" then
 		for _, rules in pairs(db.autoProfiles) do
-			if type(rules) == "table" then rules.ARENA = nil end
+			if type(rules) == "table" then
+				rules.ARENA = nil
+				-- C69 : WoW Forever a des raids de 20, pas de 25. Le profil choisi pour 25 passe à 20.
+				if rules["20"] == nil then rules["20"] = rules["25"] end
+				rules["25"] = nil
+			end
 		end
 	end
 end
@@ -837,11 +846,14 @@ function Z.Command(msg)
 		if ok and Z.RefreshOptionPages then Z.RefreshOptionPages() end -- options ouvertes : les réglages suivent
 		Z:Print(message)
 	elseif msg == "test" or msg:find("^test ") then
-		-- /lyorune test [video] [5|10|25|40] : la taille du faux groupe, et « video » sans bandeau, pour filmer
+		-- /lyorune test [video] [5|10|20|40] : la taille du faux groupe, et « video » sans bandeau, pour filmer
 		local rest = raw:sub(6)
 		local video = rest:find("^%s*[Vv]id") ~= nil
 		local wanted = tonumber(rest:match("(%d+)%s*$"))
-		if wanted and wanted ~= 5 and wanted ~= 10 and wanted ~= 25 and wanted ~= 40 then wanted = nil end
+		if wanted == 25 then wanted = 20 end -- l'ancienne taille (C69), pour les macros déjà faites
+		local known
+		for _, size in ipairs(Z.groupSizes) do known = known or size == wanted end
+		if not known then wanted = nil end
 		Z:TogglePreview(wanted, video or nil)
 	elseif msg == "cadres" or msg == "frames" then
 		Z:ToggleFramesShown()

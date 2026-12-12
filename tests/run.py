@@ -548,7 +548,7 @@ step("combat : report des changements", function()
 end)
 
 step("mode test", function()
-  Z:TogglePreview(25)
+  Z:TogglePreview(20)
   assert(Z.previewActive and LyorunePreview:IsShown() and not Z.header:IsShown(), "mode test")
   for _, style in ipairs({ "BARS", "ICONS" }) do Z.db.hotStyle = style Z.db.horizontal = not Z.db.horizontal Z:Refresh() end
   Z:TogglePreview(40) assert(Z.previewActive and Z:PreviewSize() == 40)
@@ -624,7 +624,7 @@ step("mode test pour filmer : /lyorune test video, sans bandeau", function()
   SlashCmdList.LYORUNE("test video 5")
   assert(Z.previewActive and Z:PreviewSize() == 5 and LyorunePreview.banner:GetAlpha() == 0, "video a 5 joueurs")
   SlashCmdList.LYORUNE("test 25")
-  assert(Z.previewActive and Z:PreviewSize() == 25 and LyorunePreview.banner:GetAlpha() == 1, "25 joueurs, bandeau revenu")
+  assert(Z.previewActive and Z:PreviewSize() == 20 and LyorunePreview.banner:GetAlpha() == 1, "20 joueurs, bandeau revenu")
   SlashCmdList.LYORUNE("test 7")
   assert(not Z.previewActive, "taille inconnue : la commande ferme comme /lyorune test")
   Z:TogglePreview(10) Z:TogglePreview()
@@ -914,10 +914,10 @@ step("mode test vivant : relecture (Longanimite, soigneur sans mana, refus, reto
   local old = { class = Z.class, random = math.random }
   -- Longanimite apres la Benediction de protection du paladin
   Z.class = "PALADIN" Z:BuildData()
-  Z:TogglePreview(25)
+  Z:TogglePreview(20)
   local live = Z:PreviewLive()
   local function cellOf(index)
-    for _, c in ipairs(Z:PreviewCells(25)) do if c:IsShown() and c.zIndex == index then return c end end
+    for _, c in ipairs(Z:PreviewCells(20)) do if c:IsShown() and c.zIndex == index then return c end end
   end
   -- seuls les autres soigneurs d'une classe a mana la depensent et boivent (moi, place 2, jamais ; C60 : les
   -- soigneurs du faux groupe sont tous d'une classe qui soigne)
@@ -2640,10 +2640,10 @@ step("etape 8 : profils automatiques, cible et focalisation", function()
   -- profils automatiques : par taille de groupe
   assert(Z.GroupSize() == "5")
   RAID = true
-  for _, case in ipairs({ { 8, "10" }, { 10, "10" }, { 11, "25" }, { 25, "25" }, { 26, "40" } }) do
+  for _, case in ipairs({ { 8, "10" }, { 10, "10" }, { 11, "20" }, { 20, "20" }, { 21, "40" }, { 25, "40" } }) do
     MEMBERS = case[1] assert(Z.GroupSize() == case[2], "palier " .. case[1])
   end
-  Z:ProfileRules(1)["5"], Z:ProfileRules(1)["25"] = "Donjon", "Raid"
+  Z:ProfileRules(1)["5"], Z:ProfileRules(1)["20"] = "Donjon", "Raid"
   MEMBERS = 20 FireEvent("GROUP_ROSTER_UPDATE")
   assert(Z.db.activeProfile == "Donjon", "interrupteur coupe : rien ne change")
   Z.db.autoProfile = true
@@ -2668,7 +2668,7 @@ step("etape 8 : profils automatiques, cible et focalisation", function()
   assert(Z.db.activeProfile == "Donjon")
   -- suppression : plus aucune regle vers un profil disparu
   Z:DeleteProfile("Raid")
-  assert(Z.db.autoProfiles.PRIEST["25"] == nil and Z.db.autoProfiles.PRIEST2["5"] == nil, "regles nettoyees")
+  assert(Z.db.autoProfiles.PRIEST["20"] == nil and Z.db.autoProfiles.PRIEST2["5"] == nil, "regles nettoyees")
   -- deconnexion : le profil en cours garde les derniers reglages
   Z.db.width = 96 FireEvent("PLAYER_LOGOUT")
   assert(Z.db.profiles.Donjon.width == 96)
@@ -3570,7 +3570,7 @@ step("etape 17 : copie d'une partie d'un profil, champ de bataille et arene", fu
   INSTANCE_TYPE = "pvp" assert(Z.Situation() == "BG")
   -- 1.44.0 : pas d'arene sur WoW Forever, une arene compterait comme un champ de bataille
   INSTANCE_TYPE = "arena" assert(Z.Situation() == "BG" and Z.PvPKind() == "BG")
-  assert(Z.SituationLabel("BG") == "champ de bataille" and Z.SituationLabel("25") == "25 joueurs")
+  assert(Z.SituationLabel("BG") == "champ de bataille" and Z.SituationLabel("20") == "20 joueurs")
   INSTANCE_TYPE = "none"
   Z.db.autoProfile = true
   Z:ProfileRules(1)["5"] = "Raid"
@@ -3652,7 +3652,14 @@ step("revue 1.23.1 : le mode test a 40 montre des cases reduites comme un vrai r
   Z.db.width, Z.db.autoShrink = 100, true
   Z:TogglePreview(40)
   assert(Z.previewActive and Z.CellSize() == 85, "40 faux joueurs : 85 % (C62) et non " .. tostring(Z.CellSize()))
-  Z:TogglePreview(25) assert(Z.CellSize() == 92, "25 faux joueurs : 92 % (C62)")
+  Z:TogglePreview(20) assert(Z.CellSize() == 92, "20 faux joueurs : 92 % (C62)")
+  do -- C69 : un raid de 20 montre 20 cases, groupes 1 a 4
+    local shown, groups = 0, {}
+    for _, c in ipairs(Z:PreviewCells(20)) do
+      if c:IsShown() then shown = shown + 1 groups[math.floor((c.zIndex - 1) / 5) + 1] = true end
+    end
+    assert(shown == 20 and #groups == 4, "mode test a 20 : " .. shown .. " cases, " .. #groups .. " groupes")
+  end
   Z:TogglePreview(5) assert(Z.CellSize() == 100, "5 faux joueurs : taille normale")
   Z:TogglePreview()
   assert(not Z.previewActive and Z.CellSize() == (GetNumGroupMembers() > 10 and 92 or 100), "hors mode test : le vrai groupe")
@@ -10837,11 +10844,22 @@ step("1.44.0 : JcJ (ligne Match JcJ, pas d'arene) et partage des recharges etein
   assert(Z.defaults.cooldownShare == false, "partage eteint au depart")
   local savedDB, savedChar, version = LyoruneDB, LyoruneCharDB, Z.version
   local fine, why = pcall(function()
-    local db = { lastVersion = "1.43.1", cooldownShare = true, autoProfiles = { PRIEST = { ["5"] = "Raid", ARENA = "Arene" } } }
+    local db = { lastVersion = "1.43.1", cooldownShare = true, autoProfiles = { PRIEST = { ["5"] = "Raid", ARENA = "Arene", ["25"] = "Grand" },
+      PRIEST2 = { ["20"] = "Vingt", ["25"] = "Grand" } } }
     LyoruneDB = db
     Z.version = "1.44.0" FireEvent("ADDON_LOADED", "Lyorune")
     assert(db.cooldownShare == false, "1.43.1 : partage pas remis au defaut")
     assert(db.autoProfiles.PRIEST.ARENA == nil and db.autoProfiles.PRIEST["5"] == "Raid", "regle Arene effacee, les autres gardees")
+    -- C69 : raids de 20 sur WoW Forever, pas de 25 : le choix du joueur passe a 20, sans remplacer un choix deja fait
+    assert(db.autoProfiles.PRIEST["20"] == "Grand" and db.autoProfiles.PRIEST["25"] == nil, "regle 25 reprise en 20")
+    assert(db.autoProfiles.PRIEST2["20"] == "Vingt" and db.autoProfiles.PRIEST2["25"] == nil, "choix pour 20 garde")
+    do
+      local toggle, asked = Z.TogglePreview, {}
+      Z.TogglePreview = function(_, size) asked[#asked + 1] = size or 0 end
+      for _, text in ipairs({ "test 20", "test 25", "test 15", "test 40" }) do Z.Command(text) end
+      Z.TogglePreview = toggle
+      assert(table.concat(asked, " ") == "20 20 0 40", "tailles de /lyorune test : " .. table.concat(asked, " "))
+    end
     db.lastVersion, db.cooldownShare = "1.44.0", true FireEvent("ADDON_LOADED", "Lyorune")
     assert(db.cooldownShare == true, "choix du joueur ecrase apres la 1.44.0")
     db = { lastVersion = "1.41.0", cooldownShare = true } LyoruneDB = db FireEvent("ADDON_LOADED", "Lyorune")
@@ -11309,7 +11327,7 @@ step("C17 : raid de 40 qui change, cadres replaces une fois, cases toujours plac
     Z.Refresh = function(...) refreshes = refreshes + 1 return old.refresh(...) end
     local start = os.clock()
     for n = 1, 20 do
-      MEMBERS = 40 - n -- le raid fond : la taille des cases change deux fois (paliers 25 et 10)
+      MEMBERS = 40 - n -- le raid fond : la taille des cases change deux fois (paliers 20 et 10)
       FireEvent("GROUP_ROSTER_UPDATE")
     end
     for _, delay in ipairs({ 0, 1 }) do -- l'image suivante, puis le calme
@@ -18204,8 +18222,8 @@ step("refonte des options, sous-lot 10d1 : Accueil (profil sur une ligne, cadre 
   Z.db.layout, Z.db.horizontal, Z.db.showGroupLabels, Z.db.manaBars, Z.db.missingBuffs = "GROUP", false, true, "HEALERS", true
   Z.buffChecks = { { icon = "Interface\\Icons\\Spell_Nature_Regeneration", names = {} } }
   local testSize = Z:PreviewSize()
-  for _, n in ipairs({ 5, 10, 25, 40 }) do
-    local b = raid.seg.segments[({ [5] = 1, [10] = 2, [25] = 3, [40] = 4 })[n]]
+  for _, n in ipairs({ 5, 10, 20, 40 }) do
+    local b = raid.seg.segments[({ [5] = 1, [10] = 2, [20] = 3, [40] = 4 })[n]]
     b:Run("OnClick", "LeftButton")
     -- retour en jeu (07/12) : le choix se voit (comme « Mode test »), et le mode test ne bouge pas
     assert(b.selected and not Z.previewActive and Z:PreviewSize() == testSize, "Seul, montrer : choix marque, mode test intact (" .. n .. ")")
@@ -18235,9 +18253,9 @@ step("refonte des options, sous-lot 10d1 : Accueil (profil sur une ligne, cadre 
   assert(Z.previewActive and Z:PreviewSize() == 10, "mode test ouvert a 10")
   raid.seg.segments[3]:Run("OnClick", "LeftButton")
   assert(Z.previewActive and Z:PreviewSize() == 10, "mode test intact depuis l'Accueil")
-  local shown25 = 0
-  for _, cell in ipairs(raid.cells) do if cell:IsShown() then shown25 = shown25 + 1 end end
-  assert(shown25 == 25, "la miniature seule passe a 25")
+  local shown20 = 0
+  for _, cell in ipairs(raid.cells) do if cell:IsShown() then shown20 = shown20 + 1 end end
+  assert(shown20 == 20, "la miniature seule passe a 20")
   Z:TogglePreview()
   assert(not Z.previewActive, "mode test ferme")
   -- Rangement par rôle, en lignes, sans étiquettes : trois blocs dans l'ordre des rôles, repère 2 sur la case
@@ -19319,7 +19337,7 @@ step("refonte des options, sous-lot 10i : Apparence, cases a leur vraie taille e
     assert(size.scale == 1, "la premiere rangee garde sa taille reelle")
     assert(size.figs[1].said == L["Taille réelle : %d × %d, espacement %d"]:format(120, 48, 5), size.figs[1].said)
     local rw, rh = Z.CellSize(40)
-    assert(size.count == 3 and size.figs[3].said == L["26 à 40 joueurs : %d × %d"]:format(math.floor(rw * 1.2 + 0.5), math.floor(rh * 1.2 + 0.5)), "reduites en grand raid, a l'ecran")
+    assert(size.count == 3 and size.figs[3].said == L["21 à 40 joueurs : %d × %d"]:format(math.floor(rw * 1.2 + 0.5), math.floor(rh * 1.2 + 0.5)), "reduites en grand raid, a l'ecran")
     Z.SetOptions({ shape = "SQUARE" })
     assert(size.count == 2 and size.figs[2].said == L["Le %s ne rétrécit pas"]:format(L["Carré"]), "le Carre ne retrecit pas")
     Z.SetOptions({ autoShrink = false })
@@ -19747,7 +19765,7 @@ step("refonte des options, sous-lot 10k1 : Profils et partage, vignettes des pro
   local ok, err = pcall(function()
     Z.db.profiles = { Petit = { shape = "SQUARE", width = 60, height = 60 }, Raid = { shape = "BAR", width = 150, height = 30 } }
     Z.db.activeProfile = "Petit"
-    Z.db.autoProfiles = { [Z.class] = { ["5"] = "Petit", ["25"] = "Raid" } }
+    Z.db.autoProfiles = { [Z.class] = { ["5"] = "Petit", ["20"] = "Raid" } }
     Z.db.autoProfile, Z.db.shape, Z.db.width = true, "TILE", 86 -- (les cases du moment ne sont pas celles des profils)
     Z:ToggleOptions("Profils et partage")
     local w = Z:OptionsWindow()
@@ -19773,7 +19791,7 @@ step("refonte des options, sous-lot 10k1 : Profils et partage, vignettes des pro
     local evening = auto.figs[1].arts.soiree
     assert(evening.steps[1].name:GetText() == "Petit" and evening.steps[3].name:GetText() == "Raid" and evening.steps[4].name:GetText() == "Raid", "profils de la soiree")
     evening.steps[3]:Click()
-    assert(auto.figs[2].arts.message.text:GetText() == "|cff33dd88Lyorune|r : " .. L["profil « %s » appliqué (%s)."]:format("Raid", Z.SituationLabel("25")), "raid : profil applique")
+    assert(auto.figs[2].arts.message.text:GetText() == "|cff33dd88Lyorune|r : " .. L["profil « %s » appliqué (%s)."]:format("Raid", Z.SituationLabel("20")), "raid : profil applique")
     evening.steps[2]:Click()
     assert(auto.figs[2].arts.message.text:GetText() == L["Rien ne change : ce profil est déjà en cours."], "donjon : rien ne change")
     Z.SetOptions({ autoProfile = false })

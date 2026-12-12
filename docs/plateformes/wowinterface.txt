@@ -117,7 +117,7 @@ Playing another class? You can bind your own spells too, and mages get Remove Le
 
 [list]
 [*]Lyorune reacts only when a player changes. The only regular check is range, twice a second (once a second in Performance mode).
-[*]Type [b]/lyorune measure[/b] out of combat: Lyorune shows the exact time it takes on [b]your[/b] computer for 5, 25 and 40 players.
+[*]Type [b]/lyorune measure[/b] out of combat: Lyorune shows the exact time it takes on [b]your[/b] computer for 5, 20 and 40 players.
 [*]WoW Forever hides some information from addons during combat. Lyorune plays by these rules and tells you when they apply: a buff dispelled mid-fight shows at the end of the fight, and frames never move in combat.
 [/list]
 

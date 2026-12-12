@@ -231,7 +231,7 @@ end
 local function ShrinkFactor(members)
 	if not db.autoShrink then return 1 end
 	members = members or (Z.previewActive and Z:PreviewSize() or GetNumGroupMembers())
-	return members > 25 and 0.85 or members > 10 and 0.92 or 1
+	return members > 20 and 0.85 or members > 10 and 0.92 or 1
 end
 
 -- La réduction suit la forme (Z.shapes, Themes.lua, « shrink ») : "WIDTH" (Barre, Bandeau) seulement en largeur,

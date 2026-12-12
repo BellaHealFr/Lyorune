@@ -108,7 +108,7 @@ LINE.HELP = {
 	NOTEBOOK = { "Demande un second clic pour confirmer." },
 	AUTHOR = { "Le mot de BellaDroode, qui a créé Lyorune." },
 	BEARER = { "Qui reçoit ce buff : le tank du groupe, vous, ou un joueur nommé (tapez son nom, ou Ma cible). Le joueur nommé absent, mort ou déconnecté : le tank le reçoit ; sans tank, vous." },
-	PERF = { "Fait tourner Lyorune sur un faux groupe de 5, 25 et 40 joueurs, et compare sa mémoire et son temps aux autres addons de soin chargés. Hors combat. Aussi : /lyorune mesure." },
+	PERF = { "Fait tourner Lyorune sur un faux groupe de 5, 20 et 40 joueurs, et compare sa mémoire et son temps aux autres addons de soin chargés. Hors combat. Aussi : /lyorune mesure." },
 }
 function LINE.Help(name)
 	local parts = {}
@@ -2265,7 +2265,7 @@ ILL.PROFILE = { NAME_W = 130, PER_ROW = 4, GAP = 8, PAD = 8, ART_H = 44, H = 94,
 	HELP = "Vos réglages d'apparence enregistrés sous un nom : chaque vignette montre la forme et la taille de ses cases. Un clic choisit un profil, Charger l'applique. Clics, macros, listes et annonces n'en font pas partie : ils restent les mêmes quel que soit le profil." }
 
 -- Cases d'une vignette de profil : 10 pour un profil choisi pour un raid (profils automatiques de ma classe), 8 pour
--- un champ de bataille, 5 sinon (maquette : Raid 25, 10 cases ; Champ de bataille, 8)
+-- un champ de bataille, 5 sinon (maquette : raid, 10 cases ; Champ de bataille, 8)
 function ILL.ProfileCells(name)
 	local raid, pvp = false, false
 	for _, set in ipairs({ Z.class, Z.class .. 2 }) do
@@ -2504,7 +2504,7 @@ end
 
 -- Profils automatiques : une ligne par situation (taille du groupe, champ de bataille), une colonne par
 -- spécialisation. Clic : profil suivant, clic droit : précédent.
-local SIZE_LABELS = { ["5"] = "Seul, 5", ["10"] = "10 joueurs", ["25"] = "25 joueurs", ["40"] = "40 joueurs", BG = "Champ de bataille" }
+local SIZE_LABELS = { ["5"] = "Seul, 5", ["10"] = "10 joueurs", ["20"] = "20 joueurs", ["40"] = "40 joueurs", BG = "Champ de bataille" }
 
 local function ProfileGrid(page, width)
 	local grid = CreateFrame("Frame", nil, page)
@@ -2863,14 +2863,14 @@ end
 -- Votre cadre de raid (maquette : illRaid) : votre groupe en miniature, rangé comme le mode test du jeu (faux
 -- joueurs de Preview.lua, mêmes classes, rôles et noms), avec la forme, la taille (réduite en grand raid comme les
 -- vraies cases), le rangement et la barre de mana de vos réglages. En groupe : la taille de votre vrai groupe ; seul :
--- « Seul, montrer : 5, 10, 25, 40 », la même valeur que « Mode test » sous la case témoin (Z:SetPreviewSize).
+-- « Seul, montrer : 5, 10, 20, 40 », la même valeur que « Mode test » sous la case témoin (Z:SetPreviewSize).
 -- Jamais de vraie unité lue : des fausses cases (Z.FakeCell) dans un état posé (Z.FakePose). Repères d'or 1 à 4 sur
 -- la miniature, et leur légende : chaque ligne mène à son réglage (Z:GoToOption), rien ne se règle ici.
 -- Trop grand pour la page : réduit à la même échelle (jusqu'à 0,3) ; au-delà de 10 joueurs ou en lignes, la légende
 -- passe dessous, sur deux colonnes. Redessiné à l'ouverture de l'Accueil et quand la taille montrée change.
 ----------------------------------------------------------------------------------------------------
 HOME.RAID = { PAD = 12, LABEL_H = 14, LEGEND_W = 200, LINE_H = 30, GAP = 18, MIN_SCALE = 0.3, MARK = 14,
-	TEXT = { 0.886, 0.890, 0.898 }, GOLD = { 0.910, 0.722, 0.310 }, SIZES = { 5, 10, 25, 40 } }
+	TEXT = { 0.886, 0.890, 0.898 }, GOLD = { 0.910, 0.722, 0.310 }, SIZES = Z.groupSizes }
 -- valeur en or, puis « · chapitre » en gris (palette fixe des bandes), écrites une fois
 HOME.RAID.VALUE = ("|cff%02x%02x%02x%%s|r|cff%02x%02x%02x · %%s|r"):format(HOME.RAID.GOLD[1] * 255, HOME.RAID.GOLD[2] * 255,
 	HOME.RAID.GOLD[3] * 255, UI.BAND.MUTE[1] * 255, UI.BAND.MUTE[2] * 255, UI.BAND.MUTE[3] * 255)
@@ -3071,7 +3071,7 @@ end
 function HOME.RaidFrame(page, width)
 	local box = CreateFrame("Frame", nil, page)
 	box:SetSize(width, 200)
-	-- « Seul, montrer : 5 10 25 40 » : une petite rangée de choix, le choisi marqué comme dans « Mode test » sous la
+	-- « Seul, montrer : 5 10 20 40 » : une petite rangée de choix, le choisi marqué comme dans « Mode test » sous la
 	-- case témoin (fond d'accent, bouton du jeu ou plaque dorée selon le thème : retour en jeu du 07/12, le trait
 	-- d'or seul disparaissait sous la plaque des boutons du thème Druide), même valeur que « Mode test »
 	box.size = CreateFrame("Frame", nil, box)
@@ -5878,12 +5878,12 @@ ILL.Size = ILL.Make(function()
 	local figs = { ILL.CellsFig("taille", Group(db.width, db.height), "width", L["Taille réelle : %d × %d, espacement %d"]:format(
 		Px(db.width), Px(db.height), Px(db.spacing)), db.spacing * k, false, 250) }
 	if db.autoShrink then
-		if Z:Shape().shrink then -- (Z.CellSize : les mêmes seuils que les vraies cases, 11 à 25 puis 26 à 40 joueurs)
-			for _, raid in ipairs({ { 25, "11 à 25 joueurs : %d × %d" }, { 40, "26 à 40 joueurs : %d × %d" } }) do
+		if Z:Shape().shrink then -- (Z.CellSize : les mêmes seuils que les vraies cases, 11 à 20 puis 21 à 40 joueurs)
+			for _, raid in ipairs({ { 20, "11 à 20 joueurs : %d × %d" }, { 40, "21 à 40 joueurs : %d × %d" } }) do
 				local w, h = Z.CellSize(raid[1])
 				local fig = ILL.CellsFig("raid" .. raid[1], { { class = "MAGE", w = w * k, h = h * k, k = k } }, "autoShrink",
 					L[raid[2]]:format(Px(w), Px(h)))
-				fig.br = raid[1] == 25 -- (une seconde rangée : la première garde sa taille réelle, sans réduction)
+				fig.br = raid[1] == 20 -- (une seconde rangée : la première garde sa taille réelle, sans réduction)
 				figs[#figs + 1] = fig
 			end
 		else
@@ -6925,7 +6925,7 @@ end
 -- Une soirée (maquette .tl6) : une colonne par étape, reliées par un trait ; l'étape choisie a son rond en or
 ILL.AUTO = { STEP_W = 112, DOT = 13, LINE = { 0.227, 0.235, 0.259 }, DOT_BG = { 0.165, 0.173, 0.192 },
 	DOT_EDGE = { 0.42, 0.435, 0.471 }, ON = { 1, 0.82, 0 }, WORD = { 0.784, 0.784, 0.784 }, NAME = { 0.941, 0.941, 0.941 },
-	STEPS = { { "Seul", "5" }, { "Donjon à 5", "5" }, { "Raid de 25", "25" }, { "Champ de bataille", "25", "BG" } } }
+	STEPS = { { "Seul", "5" }, { "Donjon à 5", "5" }, { "Raid de 20", "20" }, { "Champ de bataille", "20", "BG" } } }
 ILL.autoStep = 1
 -- Le profil en cours à chaque étape : celui d'avant, ou celui que vos règles donnent à cette situation
 function ILL.AutoSteps()
@@ -7621,7 +7621,7 @@ local function PerfMeasure(page, width)
 	Explain(button, label, help)
 	Register(page, label, button, L[help])
 	box.button = button
-	box.note = Note(box, "Hors combat : un faux groupe de 5, 25 et 40 joueurs, comparé aux autres addons de soin chargés.", 0, -2,
+	box.note = Note(box, "Hors combat : un faux groupe de 5, 20 et 40 joueurs, comparé aux autres addons de soin chargés.", 0, -2,
 		width - button:GetWidth() - 12)
 	box:SetSize(width, math.max(26, math.ceil(box.note:GetStringHeight()) + 4))
 	return box
@@ -7821,7 +7821,7 @@ end
 -- Canal des soigneurs (maquette illChannel) : la discussion telle qu'elle paraît dans chaque canal rejoint (vrai
 -- numéro et vrai nom, couleur des canaux du jeu), deux exemples par canal ; rien de rejoint : la ligne en gris
 ILL.CHANNEL = { MUTED_W = 250, COLOR = { 1, 0.753, 0.753 }, -- (couleur des canaux du jeu si ChatTypeInfo ne la donne pas)
-	SAID = { FR = { { "Elwen", "Bonsoir ! Une astuce pour tenir la mana en raid de 25 ?" }, { "Bella", "Boire entre deux packs, et la règle des 5 secondes !" } },
+	SAID = { FR = { { "Elwen", "Bonsoir ! Une astuce pour tenir la mana en raid de 20 ?" }, { "Bella", "Boire entre deux packs, et la règle des 5 secondes !" } },
 		EN = { { "Holyfox", "Any tips for a new Restoration druid?" } } }, -- (ce qu'on lit dans le canal, dans sa langue)
 	HELLO = { FR = "Bonjour", EN = "Hello" } }
 -- Les canaux rejoints, français puis anglais : { lang, number, name }
@@ -8736,7 +8736,7 @@ local function Chapters()
 				{ "step", "height", "Hauteur", "Hauteur d'une case, en pixels, à l'échelle 100 %." },
 				{ "step", "scale", "Échelle générale (%)", "Agrandit ou réduit tous les cadres de Lyorune d'un coup." },
 				{ "step", "spacing", "Espacement", "Écart entre deux cases, en pixels." },
-				{ "check", "autoShrink", "Réduire les cases en grand raid", desc = "Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 25 de 15 %, jamais sous les tailles minimales. Barre et Bandeau en largeur seulement, le Carré ne change pas.", full = true },
+				{ "check", "autoShrink", "Réduire les cases en grand raid", desc = "Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 20 de 15 %, jamais sous les tailles minimales. Barre et Bandeau en largeur seulement, le Carré ne change pas.", full = true },
 			} },
 			{ "Couleurs", tab = "Couleurs et transparence", {
 				{ "custom", ILL.Colors },
@@ -9624,7 +9624,7 @@ end
 -- (Z:RefreshShapes), seulement quand la fenêtre est ouverte.
 ----------------------------------------------------------------------------------------------------
 local STAGE_W, STAGE_H = 250, 140 -- fond de la case témoin
-local TEST_SIZES = { 5, 10, 25, 40 }
+local TEST_SIZES = Z.groupSizes
 local TEST_HINT = "Pose un faux groupe à l'écran, à la vraie taille, pour régler l'apparence en vrai."
 
 -- Ce que montre la case témoin, en une phrase
