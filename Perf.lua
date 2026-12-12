@@ -175,7 +175,8 @@ local function Percent(value)
 end
 
 local COLUMNS_GROUP = { { 16, 120 }, { 140, 170 }, { 314, 130 }, { 448, 96 } }
-local COLUMNS_ADDON = { { 16, 140 }, { 160, 110 }, { 274, 130 }, { 408, 136 } }
+-- (la première assez large pour « Autre addon de cadres de soin 1 » sur une ligne)
+local COLUMNS_ADDON = { { 16, 214 }, { 232, 76 }, { 310, 132 }, { 444, 100 } }
 local ADDON_ROWS = 1 + #OTHERS
 
 local window
@@ -187,6 +188,7 @@ local function Row(parent, columns, y, role)
 		text:SetPoint("TOPLEFT", column[1], y)
 		text:SetWidth(column[2])
 		text:SetJustifyH(i == 1 and "LEFT" or "RIGHT")
+		text:SetWordWrap(false) -- une seule ligne : un nom long ne déborde jamais sur la ligne suivante
 		row[i] = text
 	end
 	return row

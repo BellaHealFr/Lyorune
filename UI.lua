@@ -1135,10 +1135,11 @@ end
 -- thème d'une autre classe) : fondu et léger grossissement en 0,6 s avec les effets magiques, fixe sinon. Caché hors
 -- thème de classe, et si le jeu n'a pas l'icône de la classe.
 local EMBLEM = 26 -- l'icône (6 de moins) remplit le creux de l'anneau, qui la cercle
-local SIGIL = 60  -- blason d'or de la classe (son dessin en occupe un peu plus de la moitié, le reste est transparent)
--- Blason posé à cheval sur le haut de la case, son dessin (environ 34) aligné sur le bord droit : centré sur le coin,
--- il débordait de 17 à droite, jusque sous le cadre épais de la fenêtre (retour d'essai du 05/12)
-local SIGIL_X, SIGIL_Y = -18, 4
+-- Blason d'or de la classe, centré sur l'angle haut droit du cadre (C74). Son dessin, centré dans l'image, en occupe
+-- 62 % au plus (mesuré sur les quatre blasons du jeu) : 27 sur 44, la place libre avant le cadre épais de la fenêtre
+-- (12 à droite de la case). À 60, centré, il passait dessous (retour d'essai du 05/12).
+local SIGIL = 44
+local SIGIL_X, SIGIL_Y = -1, 0 -- l'angle du trait des cadres de classe (un pixel dans la case), dessin recentré en hauteur
 -- Blason d'or du thème en vigueur (sigil), s'il existe dans le jeu ; aucun en contraste élevé
 local function Sigil()
 	return UI.Kit() ~= "FLAT" and GameAtlas(UI.skin.sigil) or nil

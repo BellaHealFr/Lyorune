@@ -3133,6 +3133,8 @@ step("etape 12 : mode performance, mesure des performances", function()
   SlashCmdList.LYORUNE("mesure")
   local w = Z:MeasureWindow()
   assert(w and w:IsShown(), "fenetre")
+  -- C73 : un nom d'addon long reste sur sa ligne
+  for _, row in ipairs(w.addons) do assert(row[1]._w >= 200, "colonne des addons trop etroite") end
   assert(w.groups[3][1]:GetText() == "40 joueurs", tostring(w.groups[3][1]:GetText()))
   assert(w.addons[1][1]:GetText():find("Lyorune", 1, true) and w.addons[3][1]:GetText() == "", "lignes des addons")
   assert(PRINTED[#PRINTED]:find("mesure faite", 1, true), "resume dans le chat")
@@ -17537,13 +17539,14 @@ step("refonte des options, lot 9b : pied releve au-dessus du metal a diamants, f
     -- Retour au Classique : la place de toujours
     Z.db.windowTheme = "CLASSIC" Z:Refresh()
     Foot(0)
-    -- Blason d'or : à cheval sur le haut de la case, son dessin (34) dans la largeur de la case
+    -- Blason d'or (C74) : centre sur l'angle haut droit, son dessin (62 % de l'image) avant le cadre de la fenetre (12)
     rawset(_G, "C_Texture", { GetAtlasInfo = function(name) return (name:find("^talents%-animations%-class%-") and { width = 120, height = 120, file = 7, leftTexCoord = 0, rightTexCoord = 1, topTexCoord = 0, bottomTexCoord = 1 }) or MOCK_ATLASES[name] end })
     Z.db.windowTheme = "DRUID" Z:Refresh() UI.ApplySkin()
     local emblem = col.stage.emblem
     local p = emblem._points.CENTER
     assert(emblem.sigil:IsShown() and p[2] == col.stage and p[3] == "TOPRIGHT", "blason au coin de la case")
-    assert(p[4] + 17 <= 0 and p[5] > 0, "dessin du blason dans la largeur de la case, a cheval sur son haut")
+    assert(math.abs(p[4]) <= 1 and math.abs(p[5]) <= 1, "blason centre sur l'angle")
+    assert(p[4] + emblem.sigil:GetWidth() * 0.31 <= 13, "dessin du blason sous le cadre de la fenetre")
     Z.db.windowTheme = "MODERN" Z:Refresh()
   end)
   rawset(_G, "C_Texture", saved.texture)
@@ -19208,6 +19211,16 @@ step("refonte des options, sous-lot 10g1 : Affaiblissements, quatre types (ce qu
     Z.SetOptions({ debuffMode = "ALL", dispelCount = 2, debuffCount = 3, auraTooltips = "OOC" })
     local art = icons.figs[1].arts.debuffCell
     assert(art.tip:IsShown() and art.tip.when:GetText():find(L["Hors combat seulement"], 1, true), "infobulle hors combat")
+    -- C72 : l'infobulle part du bord gauche de la case (jamais coupee par la page) ; ronds dessines, pas ecrits
+    local point, anchor, x
+    art.tip.SetPoint = function(_, p, to, _, left) point, anchor, x = p, to, left end
+    icons:Update()
+    art.tip.SetPoint = nil
+    assert(point == "BOTTOMLEFT" and anchor == art and x == -6, "infobulle hors de la page")
+    local worn = icons.figs[2].arts.debuffWorn
+    for i, line in ipairs(worn.lines) do
+      assert(line.dot:IsShown() == line:IsShown() and not line:GetText():find("●", 1, true) and not line:GetText():find("○", 1, true), "rond de la ligne " .. i)
+    end
     Z.SetOptions({ auraTooltips = "NO" })
     assert(not art.tip:IsShown(), "pas d'infobulle")
     assert(icons.figs[1].said:find("sur 8", 1, true) or icons.figs[1].said:find("out of 8", 1, true), "legende : " .. icons.figs[1].said)

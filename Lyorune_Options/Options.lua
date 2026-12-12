@@ -5183,13 +5183,11 @@ ILL.Debuffs = ILL.Make(function()
 			art.tip.when:SetText(L[db.auraTooltips == "OOC" and "Hors combat seulement" or "Même en combat"] .. " · |cffffd100"
 				.. ILL.Seconds(row[1].left) .. "|r")
 			art.tip:SetSize(math.max(art.tip.name:GetStringWidth(), art.tip.when:GetStringWidth()) + 16, 36)
-			-- au-dessus de la case, à l'aplomb de l'icône, et devant (les icônes sont au bas de la case : posée
-			-- juste au-dessus d'elles, l'infobulle tombait au milieu de la case, derrière elle)
-			local cellTop, iconTop = art.cell:GetTop(), first:GetTop()
-			local rise = (cellTop and iconTop) and math.max(0, cellTop - iconTop) * scale or 0
+			-- au-dessus de la case et devant, depuis son bord gauche (maquette) : accrochée à l'icône, plus large
+			-- qu'elle, l'infobulle partait vers la gauche et sortait de la page
 			art.tip:SetFrameLevel(first:GetFrameLevel() + 5)
 			art.tip:ClearAllPoints()
-			art.tip:SetPoint("BOTTOMRIGHT", first, "TOPRIGHT", 6, rise + 3)
+			art.tip:SetPoint("BOTTOMLEFT", art, "BOTTOMLEFT", -6, cellH * scale + 3)
 			art.pointer:ClearAllPoints()
 			art.pointer:SetPoint("TOPLEFT", first, "CENTER", 0, 0)
 		end,
@@ -5212,8 +5210,11 @@ ILL.Debuffs = ILL.Make(function()
 				local line = art.lines[i]
 				if not line then
 					line = UI.Text(art, 10.5)
-					line:SetPoint("TOPLEFT", art.head, "BOTTOMLEFT", 0, -2 - (i - 1) * 15)
+					line:SetPoint("TOPLEFT", art.head, "BOTTOMLEFT", 12, -2 - (i - 1) * 15)
 					line:SetTextColor(0.80, 0.81, 0.83)
+					-- le rond plein ou vide, dessiné : les polices du jeu n'ont pas ces signes (rectangles à l'écran)
+					line.dot = ILL.Round(art, 7)
+					line.dot:SetPoint("RIGHT", line, "LEFT", -5, 0)
 					art.lines[i] = line
 				end
 				local what
@@ -5225,12 +5226,20 @@ ILL.Debuffs = ILL.Make(function()
 				elseif aura.duration > 300 then
 					what = L["plus de 5 min"]
 				end
-				line:SetText((inRow[aura] and "● " or "○ ") .. aura.name .. (what and "  " .. what or ""))
+				line:SetText(aura.name .. (what and "  " .. what or ""))
 				line:SetAlpha(inRow[aura] and 1 or 0.4)
 				line:Show()
-				widest = math.max(widest, line:GetStringWidth())
+				-- (pâli par sa couleur : avec une transparence, le bord se verrait à travers le rond vide)
+				local edge, fill = inRow[aura] and 0.81 or 0.36, inRow[aura] and 0.81 or 0.03
+				line.dot.edge:SetColorTexture(edge, edge, edge, 1)
+				line.dot.fill:SetColorTexture(fill, fill, fill, 1)
+				line.dot:Show()
+				widest = math.max(widest, 12 + line:GetStringWidth())
 			end
-			for i = #worn + 1, #art.lines do art.lines[i]:Hide() end
+			for i = #worn + 1, #art.lines do
+				art.lines[i]:Hide()
+				art.lines[i].dot:Hide()
+			end
 			art:SetSize(math.max(200, math.ceil(widest)), 17 + #worn * 15)
 		end,
 	}

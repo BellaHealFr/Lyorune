@@ -94,7 +94,7 @@ Z.changes = {
 	{
 		version = "1.65.0", date = "2026-12-04",
 		added = {
-			"▸ Thèmes de classe pour les fenêtres : druide, prêtre, paladin, chaman, ou selon votre classe. (Options › Général et aide)",
+			"Thèmes de classe pour les fenêtres : druide, prêtre, paladin, chaman, ou selon votre classe. (Options › Général et aide)",
 		},
 		improved = {
 		},
