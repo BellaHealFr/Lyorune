@@ -168,8 +168,9 @@ end
 
 -- Taille d'un élément carré : sa taille d'origine (base) fois sa taille dans l'éditeur, jamais plus grande que
 -- la case. Les rangées de soins et d'affaiblissements ont leur propre calcul (Z.AuraRows, Themes.lua).
-function Z.ElementSize(key, base)
-	local W, H = Z.CellSize()
+-- W, H : la case essayée par le calcul de la réduction (Z.RowPixels), sinon celle des joueurs.
+function Z.ElementSize(key, base, W, H)
+	if not W then W, H = Z.CellSize() end
 	return math.max(1, math.min(math.floor(base * Z.ElementScale(key) + 0.5), W, H))
 end
 
@@ -271,8 +272,9 @@ local function Origins(power, roleRect, rows)
 	local size, point = rows.privateSize, db.privateAuraPoint
 	local spot = Z.PRIVATE_OFFSETS[point] or Z.PRIVATE_OFFSETS.CENTER
 	if not Z.PRIVATE_OFFSETS[point] then point = "CENTER" end
+	local rise = point == "CENTER" and rows.privateY or 0
 	local shift = point == "CENTER" and rows.privateX or 0 -- (Barre, Bandeau : au milieu de la place du nom)
-	Put("private", point, cell, point, spot[1] + shift, spot[2], Z.PRIVATE_SLOTS * (size + ICON_GAP) - ICON_GAP, size)
+	Put("private", point, cell, point, spot[1] + shift, spot[2] + rise, Z.PRIVATE_SLOTS * (size + ICON_GAP) - ICON_GAP, size)
 	return o
 end
 Z.PlacementOrigins = Origins -- pour les tests (passage à la 1.49.0)
@@ -370,6 +372,7 @@ end
 -- À appeler quand un réglage change (Z:Refresh le fait)
 function Z.ForgetPlacementRanges()
 	cache = nil
+	Z.ForgetShrink()
 end
 
 -- Met de côté les bornes calculées et en pose d'autres (nil : à recalculer) ; rend celles d'avant. Une forme
@@ -579,8 +582,8 @@ end
 -- les autres (choisir une forme les reprend), sans le rétrécissement des grands groupes, avec la barre de mana si
 -- elle est affichée. Un élément jamais touché prend sa nouvelle place d'origine.
 ----------------------------------------------------------------------------------------------------
-local MIGRATED_SIZES = { "role", "leader", "buff", "class", "lowMana", "big", "center",
-	"hots", "debuffs", "defensives", "controls" }
+local MIGRATED_SIZES = { "role", "leader", "buff", "class", "lowMana",
+	"hots", "debuffs", "defensives", "big", "center", "controls" }
 
 -- Mesure d'un élément sur la case (éditeur, passage à la 1.49.0) : taille d'une icône des rangées, sinon sa
 -- largeur ; la couronne du chef à sa vraie taille (bornée par le coin)
@@ -631,12 +634,21 @@ local function MigrateShape(shape)
 	old = Z.OldPlacementOrigins(power, Moved(old.role, Shown(old.role, "role")))
 	local before = {}
 	for key in pairs(keys) do before[key] = { Shown(old[key], key) } end
-	-- Tailles : deux tours, car la taille d'un élément peut changer la place des autres (le rôle borne mes soins)
-	for _ = 1, 2 do
+	-- Tailles : quatre tours au plus, car la taille d'un élément peut changer la place des autres (le rôle borne mes
+	-- soins) ; le tour le plus proche des tailles d'avant est gardé
+	local best, least
+	for _ = 1, 4 do
 		for _, key in ipairs(MIGRATED_SIZES) do
 			if keys[key] and Z.CanSize(key) then MatchSize(key, old.rowSize[key] or old[key][4]) end
 		end
+		local gap = 0
+		for key in pairs(keys) do
+			if Z.CanSize(key) then gap = gap + math.abs(Measure(key) - (old.rowSize[key] or old[key][4])) end
+		end
+		if not least or gap < least then best, least = CopyTable(db.placement[shape] or {}), gap end -- (absente : tout à 100 %, sans décalage)
+		if gap == 0 then break end
 	end
+	db.placement[shape] = next(best) and best or nil
 	-- Décalages : le point d'accroche d'aujourd'hui posé là où il était à l'écran
 	local function Follow(key, new)
 		local x, y = Spot(Moved(old[key], before[key][1], before[key][2]), new[key][1])

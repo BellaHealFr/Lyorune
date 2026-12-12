@@ -360,6 +360,14 @@ local function Open(button)
 	return button ~= nil and Call(button, "CanBeAccessedInContext") == true
 end
 
+-- Mes buffs uniques à leur place quand la barre de mana paraît ou part : seulement ceux que le jeu laisse toucher
+function Z.PlaceUniques(b)
+	for key, button in pairs(b.slots) do
+		local index = key:match("^unique(%d+)$")
+		if index and Open(button) then PlaceUnique(b, button, tonumber(index)) end
+	end
+end
+
 local function Silent(button)
 	Call(button, "EnableMouse", false) -- les clics vont à la case (clic-soin), jamais aux icônes
 	Call(button, "SetMouseClickEnabled", false)
@@ -505,12 +513,15 @@ local function PlaceTip(b, button)
 end
 
 -- Buff unique numéro « index » (C33) : exactement sur la place de son repère gris (Z.BuffIcon), qu'il recouvre
--- entièrement (liseré noir compris) tant qu'il est là
+-- entièrement (liseré noir compris) tant qu'il est là. Accroché à la case, jamais à la barre de vie : un bouton
+-- protégé accroché à elle empêcherait de la replacer en combat (LayoutBars, Frames.lua).
 local function PlaceUnique(b, button, index)
 	local x, y, size, dir = Z.BuffMarkPlace(b)
 	Call(button, "SetSize", size, size)
 	Call(button, "ClearAllPoints")
-	Call(button, "SetPoint", "BOTTOMLEFT", b.over, "BOTTOMLEFT", x + dir * (index - 1) * (size + 2), y)
+	local inset = Z.UI.Inset(Z:Theme().borderSize, Z.db.corners == "ROUND") -- (le coin de la barre de vie)
+	Call(button, "SetPoint", "BOTTOMLEFT", b.over, "BOTTOMLEFT", inset + x + dir * (index - 1) * (size + 2),
+		inset + (b.powerShown and Z.PowerHeight() + 1 or 0) + y)
 end
 
 local function DressCorner(b, point)

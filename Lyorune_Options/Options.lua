@@ -2869,7 +2869,7 @@ end
 -- Trop grand pour la page : réduit à la même échelle (jusqu'à 0,3) ; au-delà de 10 joueurs ou en lignes, la légende
 -- passe dessous, sur deux colonnes. Redessiné à l'ouverture de l'Accueil et quand la taille montrée change.
 ----------------------------------------------------------------------------------------------------
-HOME.RAID = { PAD = 12, LABEL_H = 14, LEGEND_W = 200, LINE_H = 30, GAP = 18, MIN_SCALE = 0.3, MARK = 14,
+HOME.RAID = { PAD = 12, LABEL_H = 14, LEGEND_W = 200, LINE_H = 30, GAP = 18, MIN_SCALE = 0.2, MARK = 14,
 	TEXT = { 0.886, 0.890, 0.898 }, GOLD = { 0.910, 0.722, 0.310 }, SIZES = { 5, 10, 25, 40 } }
 -- valeur en or, puis « · chapitre » en gris (palette fixe des bandes), écrites une fois
 HOME.RAID.VALUE = ("|cff%02x%02x%02x%%s|r|cff%02x%02x%02x · %%s|r"):format(HOME.RAID.GOLD[1] * 255, HOME.RAID.GOLD[2] * 255,
@@ -4310,7 +4310,9 @@ ILL.CORNER_KEYS = { unpack(ILL.HOT_KEYS) } -- (copie : ILL.Make ajoute ILL.COMMO
 ILL.Hots = ILL.Make(function()
 	local db, P = Z.db, Z.FakePose
 	-- 1. mes soins : autant que la rangée en montre, ceux d'un coin dans leur coin, le dernier presque fini
-	local hots, shown, row = Z.PoseHots(Z.HotCount(), ILL.HOT_RESTS, ILL.HOT_LAST, ILL.HOT_CHARGES)
+	-- (autant que la case dessinée en garde : « Petite case : retirer le moins utile »)
+	local rows = Z.AuraRows()
+	local hots, shown, row = Z.PoseHots(Z.HotCount(rows), ILL.HOT_RESTS, ILL.HOT_LAST, ILL.HOT_CHARGES)
 	local corners, cornered = ILL.PoseCorners()
 	local mine
 	if not db.showHots then
@@ -4334,8 +4336,9 @@ ILL.Hots = ILL.Make(function()
 	local lock = not lockName and L["Votre classe n'a pas de sort bloqué"]
 		or Z.ShowsLockouts() and L["%s : assombri au bout de vos soins"]:format(lockName) or L["Sort bloqué caché"]
 	-- 3. les soins des autres soigneurs, bordés de gris, au bout de la rangée
-	local others = Z.OtherHotCount()
-	local other = others == 0 and L["Les soins des autres cachés"]
+	local others = Z.OtherHotCount(rows)
+	local other = others == 0 and Z.OtherHotCount() > 0 and L["Les soins des autres n'ont pas la place sur cette case"]
+		or others == 0 and L["Les soins des autres cachés"]
 		or shown == 0 and L["Les soins des autres soigneurs, bordés de gris"] -- (aucun des miens avant eux)
 		or others == 1 and L["Puis celui d'un autre soigneur, bordé de gris"] or L["Puis ceux des autres soigneurs, bordés de gris"]
 	return {
@@ -5276,7 +5279,7 @@ ILL.Private = ILL.Make(function()
 	end
 	return {
 		{ index = ILL.PLACES[3], w = 150, h = 54, go = "privateAuraPoint",
-			caption = L["Deux au plus, dessinées par le jeu : %s, %d px"]:format(place, db.privateAuraSize),
+			caption = L["Deux au plus, dessinées par le jeu : %s, %d px"]:format(place, Z.AuraRows().privateSize), -- (la taille dessinée : bornée à la place libre)
 			pose = Z.FakePose({ class = "WARLOCK", health = 66, private = ILL.PRIVATE }) },
 	}
 end, { "privateAuras", "privateAuraPoint", "privateAuraSize" })
@@ -8736,7 +8739,8 @@ local function Chapters()
 				{ "step", "height", "Hauteur", "Hauteur d'une case, en pixels, à l'échelle 100 %." },
 				{ "step", "scale", "Échelle générale (%)", "Agrandit ou réduit tous les cadres de Lyorune d'un coup." },
 				{ "step", "spacing", "Espacement", "Écart entre deux cases, en pixels." },
-				{ "check", "autoShrink", "Réduire les cases en grand raid", desc = "Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 25 de 15 %, jamais sous les tailles minimales. Barre et Bandeau en largeur seulement, le Carré ne change pas.", full = true },
+				{ "check", "autoShrink", "Réduire les cases en grand raid", desc = "Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 25 de 15 %, jamais au point de faire passer les icônes sous 16 pixels (avec « Petite case : retirer le moins utile », la case rétrécit et garde moins d'icônes). Barre et Bandeau en largeur seulement, le Carré ne change pas. Un groupe qui change en plein combat : la taille suit à la fin du combat." },
+				{ "check", "smallRetreat", "Petite case : retirer le moins utile", "Quand la place manque (petite case, grand raid, beaucoup d'icônes réglées), les icônes gardent 16 pixels et le moins utile part : les soins des autres soigneurs, l'icône de classe, le 2e affaiblissement que vous ne dissipez pas, vos buffs à reposer sauf le premier, puis vos soins en trop. Ce que vous dissipez part en dernier. Éteint : rien n'est retiré, les icônes rapetissent.", desc = "Des icônes lisibles : le moins utile part d'abord." },
 			} },
 			{ "Couleurs", tab = "Couleurs et transparence", {
 				{ "custom", ILL.Colors },
@@ -8763,7 +8767,7 @@ local function Chapters()
 			{ "Texte", tab = "Texte et mana", {
 				{ "custom", ILL.Text },
 				{ "check", "showName", "Nom du joueur", full = true },
-				{ "seg", "text", "Texte de vie", pick = ILL.PICK_TEXT },
+				{ "seg", "text", "Texte de vie", nil, "Au bout de la ligne du nom en Tuile et Bandeau, sous le nom en Barre et Carré. « Vie et total » demande sa propre ligne : quand la case est trop étroite (Carré) ou trop basse pour deux lignes (Barre, Bandeau), le pourcentage s'écrit à la place, le nom garde toute sa place.", pick = ILL.PICK_TEXT },
 				{ "step", "fontSize", "Taille du texte", "Taille du nom et du texte de vie." },
 			} },
 			{ "Barre de mana", {

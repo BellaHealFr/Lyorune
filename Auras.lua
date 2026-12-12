@@ -181,7 +181,7 @@ local function NewIcon(b)
 end
 
 -- Icône numéro « index » d'une rangée, créée à la demande. direction : 1 vers la droite, -1 vers la gauche
-local function GetIcon(b, list, index, point, x, y, direction, size)
+local function GetIcon(b, list, index, point, x, y, direction, size, frame)
 	local icon = list[index]
 	if not icon then
 		icon = NewIcon(b)
@@ -189,7 +189,7 @@ local function GetIcon(b, list, index, point, x, y, direction, size)
 	end
 	icon:SetSize(size, size)
 	icon:ClearAllPoints()
-	icon:SetPoint(point, b.over, point, x + direction * (index - 1) * (size + 2), y)
+	icon:SetPoint(point, frame or b.over, point, x + direction * (index - 1) * (size + 2), y)
 	return icon
 end
 
@@ -385,18 +385,27 @@ function Z.DebuffIcon(b, index)
 end
 
 -- Boisson d'un soigneur : à côté de son icône de mana basse, à la même taille et avec le même décalage (éditeur
--- de placement). Tuile, Carré (coin haut gauche) : en dessous (à droite si la case est trop basse) ; Barre,
--- Bandeau : à droite, vers l'intérieur (à gauche si elle est poussée trop à droite). Rend x, y, la taille, le
+-- de placement). Tuile, Carré (coin haut gauche) : en dessous (à droite si elle irait sur les affaiblissements) ; Barre,
+-- Bandeau : à droite, vers l'intérieur (en dessous ou au-dessus si elle irait sur les gros défensifs d'une case très
+-- haute ; à gauche si elle est poussée trop à droite). Rend x, y, la taille, le
 -- point, le cadre ("HP" ou "CELL") et le point du cadre.
 function Z.DrinkPlace(b)
 	local dx, dy = Z.Offset("lowMana")
-	local home = ((b and b.rows) or Z.AuraRows()).homes.lowMana
+	local rows = (b and b.rows) or Z.AuraRows()
+	local home, def = rows.homes.lowMana, rows.defensives
 	local W, H = Z.CellSize()
 	local size, x, y = home.w, home.x + dx, home.y + dy
 	if home.point == "TOPLEFT" then
-		if 2 - y + 2 * size + 2 > H then x = x + size + 2 else y = y - size - 2 end
+		if H + y - 2 * size - 2 < rows.lowTop then x = x + size + 2 else y = y - size - 2 end
 	else
-		x = x + size + 2
+		local crowded = Z.db.showDefensives and x + 2 * size + 4 > W + def.x - def.width
+		if crowded and H / 2 + y - 1.5 * size - 8 > rows.buffW then
+			y = y - size - 2
+		elseif crowded and H / 2 + y + 1.5 * size + 4 < H then
+			y = y + size + 2
+		else
+			x = x + size + 2
+		end
 		if x + size > W - 4 then x = x - 2 * (size + 2) end
 	end
 	return x, y, size, home.point, home.relative, home.relPoint
@@ -465,11 +474,11 @@ function Z.BuffMarkPlace(b)
 	return home.x + dx, home.y + dy, rows.buffW, rows.buffDir
 end
 
--- Icône numéro « index » des buffs à reposer (gris à bord rouge)
+-- Icône numéro « index » des buffs à reposer (gris à bord rouge), sur la barre de vie : au-dessus de la mana
 function Z.BuffIcon(b, index)
 	local x, y, size, dir = Z.BuffMarkPlace(b)
 	b.buffList = b.buffList or {}
-	local icon = GetIcon(b, b.buffList, index or 1, "BOTTOMLEFT", x, y, dir, size)
+	local icon = GetIcon(b, b.buffList, index or 1, "BOTTOMLEFT", x, y, dir, size, b.hp)
 	b.buffIcon = b.buffList[1]
 	return icon
 end
@@ -657,7 +666,8 @@ function Z.PrivateHolder(b)
 	local size, point = rows.privateSize, db.privateAuraPoint
 	local offset = PRIVATE_OFFSETS[point] or PRIVATE_OFFSETS.CENTER
 	-- (Barre, Bandeau : « Centre » est le milieu de la place du nom, avant les rangées : rows.privateX)
-	local shift = (offset == PRIVATE_OFFSETS.CENTER and rows.privateX) or 0
+	local centered = offset == PRIVATE_OFFSETS.CENTER
+	local shift, rise = centered and rows.privateX or 0, centered and rows.privateY or 0
 	local dx, dy = Z.Offset("private")
 	local holder = b.privateHolder
 	if not holder then
@@ -667,7 +677,7 @@ function Z.PrivateHolder(b)
 	end
 	holder:SetSize(PRIVATE_SLOTS * (size + 2) - 2, size)
 	holder:ClearAllPoints()
-	holder:SetPoint(point, b.over, point, offset[1] + shift + dx, offset[2] + dy)
+	holder:SetPoint(point, b.over, point, offset[1] + shift + dx, offset[2] + rise + dy)
 	return holder, size
 end
 Z.PRIVATE_SLOTS = PRIVATE_SLOTS

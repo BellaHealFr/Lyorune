@@ -350,6 +350,9 @@ function Z.PresetValues(id, shapeId)
 	-- porte le texte et les icônes) fait de même ici
 	local kW, kH = k, k
 	if preset[3].scale < 1 and shape.shrink == "WIDTH" then kW, kH = math.max(preset[3].scale, lim.width[1] / shape.width), 1 end
+	-- Plus grande, déjà à la largeur permise (Bandeau) : la hauteur grandit quand même, sinon « Donjon » et « Grand et
+	-- lisible » donneraient la même case
+	if preset[3].scale > 1 and shape.shrink == "WIDTH" then kH = math.min(preset[3].scale, lim.height[2] / shape.height) end
 	return {
 		width = Clamp("width", shape.width * kW), height = Clamp("height", shape.height * kH),
 		fontSize = Clamp("fontSize", shape.fontSize * kH), powerHeight = Clamp("powerHeight", shape.powerHeight * kH),
