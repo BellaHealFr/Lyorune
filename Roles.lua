@@ -33,7 +33,6 @@ local mySpec, specRole        -- mon arbre le plus rempli (groupe C_Traits), et 
 local specName, specIcon      -- son nom et son icône, donnés par le jeu
 local myRole                  -- le même rôle, seulement s'il passe avant celui du jeu (Z.talentRoles) : annoncé au groupe
 local myTree                  -- place de mon arbre le plus rempli (1 à 3), toutes classes : peinture des thèmes de classe
-local myKey                   -- la clé de mon nom (Comm.lua), gardée une fois connue
 local ready = false           -- mes talents ont été lus au moins une fois : rien n'est annoncé avant
 local others, otherCount = {}, 0 -- clé du nom -> rôle annoncé (false : aucun rôle tiré des talents)
 local specs, specCount = {}, 0 -- clé du nom -> spécialisation annoncée par un autre addon : { tree = numéro d'arbre,
@@ -144,14 +143,10 @@ local function Read(sure, fromSpells)
 	local role = spec and Z.talentTrees[spec] or nil
 	local first = not ready
 	ready = true
-	local before = TalentsFirst() and role or nil
-	if role ~= specRole or before ~= myRole then
-		specRole, myRole = role, before
-		Refresh()
-	end
+	specRole, myRole = role, TalentsFirst() and role or nil
 	-- Première lecture : le groupe apprend mon rôle ; ensuite, seulement s'il change
 	Announce(first)
-	-- Ma spécialisation a changé : mes buffs, la touche et les repères suivent, en un seul passage
+	-- Ma spécialisation a changé : mon rôle, mes buffs, la touche et les repères suivent, en un seul passage
 	if specChanged and not fromSpells and Z.QueueSpells then Z.QueueSpells() end
 	-- Peinture du thème « Ma classe » : après le rôle, une erreur d'affichage ne l'empêche jamais
 	if treeChanged and UI and UI.Repaint and Z.db and Z.db.windowTheme == "CLASS" then Z:Try("peinture des talents", UI.Repaint) end
@@ -245,8 +240,7 @@ local function KeyOf(unit)
 	local name = Z.CommKey and GetUnitName(unit, true)
 	if not name or issecret(name) then return nil end
 	local key = Z.CommKey(name)
-	myKey = myKey or Z.CommKey(UnitName("player"))
-	return key, key == myKey
+	return key, key == Z.CommMyKey()
 end
 
 -- La spécialisation connue de ce joueur (numéro d'arbre), ou nil : la mienne, ou celle annoncée par son addon

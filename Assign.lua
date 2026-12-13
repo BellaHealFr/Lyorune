@@ -32,7 +32,7 @@ local lastSend = -SEND_GAP
 local window
 
 local function Key(name) return Z.CommKey(name) end
-local function MyKey() return Key(UnitName("player")) end
+local function MyKey() return Z.CommMyKey() end
 local function Short(name) return Z.CommShort(name) end
 
 ----------------------------------------------------------------------------------------------------
@@ -200,7 +200,7 @@ local function Encode(prefix, healer)
 	return text
 end
 
-local NAME = "^[^%s:,/=%-]+%-[^%s:,/=%-]+$" -- « Nom-Royaume », sans espace ni séparateur
+local NAME = "^[^%s:,/=%-]+%-[^%s:,/=%-]*$" -- « Nom-Royaume », sans espace ni séparateur (royaume vide sur WoW Forever)
 
 local function Decode(body)
 	local name, numbers, list = body:match("^([^=]+)=(%d*)/(.*)$")

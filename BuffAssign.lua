@@ -40,7 +40,7 @@ local lastSend = -SEND_GAP
 local window
 
 local function Key(name) return Z.CommKey(name) end
-local function MyKey() return Key(UnitName("player")) end
+local function MyKey() return Z.CommMyKey() end
 local function Short(name) return Z.CommShort(name) end
 
 -- Les buffs suivis changent pour tout le monde : chaque case relit les siens, le bloc et les repères suivent
@@ -53,7 +53,14 @@ local function Recheck()
 	if Z.QueueBuffPanel then Z:QueueBuffPanel() end
 end
 Z.RecheckAllBuffs = Recheck
-Z:On("PLAYER_ROLES_ASSIGNED", Recheck) -- un rôle change : buffs de tank, bénédictions, porteur d'un buff unique
+
+-- Un rôle change : relus seulement si un de mes buffs en dépend (buff de tank, bénédictions, porteur d'un buff unique)
+Z:On("PLAYER_ROLES_ASSIGNED", function()
+	if #(Z.uniqueChecks or {}) > 0 then return Recheck() end
+	for _, check in ipairs(Z.buffChecks or {}) do
+		if check.tank or check.blessing then return Recheck() end
+	end
+end)
 
 ----------------------------------------------------------------------------------------------------
 -- Ma part de la répartition des buffs
@@ -171,13 +178,16 @@ end
 
 -- Un autre paladin du groupe a-t-il annoncé cette bénédiction pour cette ligne, avec une priorité plus haute que
 -- la mienne ? (À égalité : le premier nom dans l'ordre alphabétique la garde.)
-local function Claimed(slot, id, mine, myRank)
+-- start : départ propre à la spécialisation de ce joueur. Une annonce « départ » parle de la ligne de sa classe : pour
+-- lui, elle vaut la première de ce départ, celle que l'autre paladin pose vraiment.
+local function Claimed(slot, id, mine, myRank, start)
 	if not slot or not Z.db.blessingSync or not Z.db.syncEnabled or not next(claims) then return false end
 	local me = MyKey()
 	local ours = (mine == id) and RANK[myRank] or 0
 	for key, claim in pairs(claims) do
 		local theirs = claim.slots[slot]
-		if theirs and theirs.id == id then
+		local claimed = theirs and (start and theirs.rank == "d" and theirs.id ~= 0 and start[1] or theirs.id)
+		if claimed == id then
 			local rank = RANK[theirs.rank] or 1
 			if rank > ours or (rank == ours and key < me) then return true end
 		end
@@ -191,10 +201,12 @@ function Z.BlessingFor(check, unit, taken)
 	local slot = Z.BlessingSlot(unit)
 	local mana = Z.UsesMana(unit)
 	-- (tank ou soigneur du groupe : la ligne de son rôle, quels que soient ses talents)
-	local line, rank = Line(check, slot, mana, slot ~= "TANK" and slot ~= "HEALER" and Z.UnitSpec(unit) or nil)
+	local tree = slot ~= "TANK" and slot ~= "HEALER" and Z.UnitSpec(unit) or nil
+	local line, rank = Line(check, slot, mana, tree)
+	local start = tree and Z.blessingForTree[tree]
 	local first = line[1] and line[1].id
 	for _, choice in ipairs(line) do
-		if not (taken and taken[choice.name]) and not Claimed(slot, choice.id, first, rank) then return choice end
+		if not (taken and taken[choice.name]) and not Claimed(slot, choice.id, first, rank, start) then return choice end
 	end
 end
 
@@ -286,7 +298,7 @@ end
 ----------------------------------------------------------------------------------------------------
 -- 5. Répartition des buffs (chef ou assistant)
 ----------------------------------------------------------------------------------------------------
-local NAME = "^[^%s:,/=%-]+%-[^%s:,/=%-]+$" -- « Nom-Royaume », sans espace ni séparateur
+local NAME = "^[^%s:,/=%-]+%-[^%s:,/=%-]*$" -- « Nom-Royaume », sans espace ni séparateur (royaume vide sur WoW Forever)
 
 local function Encode(prefix, buffer)
 	local numbers = {}

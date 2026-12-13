@@ -219,12 +219,17 @@ local function InGroup(sender)
 	return GroupUnit(Key(sender)) ~= nil
 end
 
--- Ma clé : mon nom et mon royaume ne changent pas pendant la session, elle est gardée une fois connue
-local myKey
+-- Ma clé, tirée du même nom que celui des autres unités (GetUnitName) : sur WoW Forever, UnitName("player") rend le
+-- nom de famille à part, et la clé du prénom seul ne ressemblait ni à celle de mes cases ni à celle de mes messages.
+-- Gardée tant que ce nom ne change pas (juste après la connexion, le nom de famille ou le royaume peut manquer).
+local myName, myKey
 local function MyKey()
-	myKey = myKey or Key(UnitName("player"))
+	local name = GetUnitName("player", true)
+	if not name or issecret(name) then name = myName or UnitName("player") end
+	if name ~= myName or not myKey:find("-", 1, true) then myName, myKey = name, Key(name) end
 	return myKey
 end
+Z.CommMyKey = MyKey -- (aussi pour Assign.lua, BuffAssign.lua, GroupCooldowns.lua et Roles.lua)
 
 -- Débit : un expéditeur qui envoie trop de messages est ignoré un moment. La table ne grossit pas sans fin.
 local function Flooding(sender, now)
@@ -398,7 +403,7 @@ local function OnResEvent(event, a, b, c)
 		if not spell or not (Z.resNames and Z.resNames[spell]) then return end
 		local me, target = UnitName("player"), TargetName(a)
 		myRes = { guid = b }
-		StartRes(target, Key(me), Short(me))
+		StartRes(target, MyKey(), Short(me))
 		if Announce() then SendGroup("R:" .. Key(target)) end -- sans espace (royaume composé) : refusé sinon
 	elseif myRes and not issecret(a) and a == myRes.guid then -- a : identifiant du sort qui s'arrête ou réussit
 		local success = event == "UNIT_SPELLCAST_SUCCEEDED"
@@ -532,8 +537,8 @@ local function OnRes(arg, sender)
 	if not Z.db.resSync or not InGroup(sender) then return end
 	local from = Key(sender)
 	if arg == "-" or arg == "+" then return EndRes(from, arg == "+") end
-	-- « Nom-Royaume », sans espace ni deux-points, d'une longueur raisonnable
-	if #arg > 60 or not arg:match("^[^%s:%-]+%-[^%s:%-]+$") then return end
+	-- « Nom-Royaume » (royaume vide sur WoW Forever), sans espace ni deux-points, d'une longueur raisonnable
+	if #arg > 60 or not arg:match("^[^%s:%-]+%-[^%s:%-]*$") then return end
 	StartRes(arg, from, Short(sender))
 end
 

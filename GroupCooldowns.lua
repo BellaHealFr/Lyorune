@@ -193,7 +193,7 @@ local function Showing()
 	return Z.db and Z.db.groupCooldowns and Z.db.syncEnabled and IsInGroup()
 end
 
-local function MyKey() return Z.CommKey(UnitName("player")) end
+local function MyKey() return Z.CommMyKey() end
 
 -- Classe d'un membre du groupe, par sa clé (couleur du nom)
 local function ClassOf(key)

@@ -13358,6 +13358,98 @@ step("buffs par role, lot 4 : specialisation des autres joueurs annoncee par leu
   assert(ok, err)
 end)
 
+step("noms de WoW Forever : je me reconnais (role, messages, repartitions), et entente entre paladins pour un Vindicte", function()
+  local old = { class = UnitClass, roles = UnitGroupRolesAssigned, uname = UnitName, full = GetUnitName, realm = GetNormalizedRealmName,
+    ct = rawget(_G, "C_ClassTalents"), tr = rawget(_G, "C_Traits"), spell = C_Spell.GetSpellName, known = C_SpellBook.IsSpellKnown,
+    zclass = Z.class, after = C_Timer.After, grouped = GROUPED, raid = RAID, now = NOW, leader = LEADER, print = Z.Print,
+    role = Z.db.talentRole, sync = Z.db.syncEnabled, pick = Z.db.blessingPick, bsync = Z.db.blessingSync, accept = Z.db.assignAccept,
+    a = Z.char.assignShared, b = Z.char.buffShared }
+  local full = { player = "Bella Droode", party1 = "Ana Lune", party2 = "Zoe Brume", party3 = "Cible Nord" }
+  local class, spent = "PALADIN", { [11559] = 40 }
+  local ok, err = pcall(function()
+    local function Msg(text, sender, prefix) NOW = NOW + 1 FireEvent("CHAT_MSG_ADDON", prefix or "Lyorune", text, "PARTY", sender) end
+    rawset(_G, "UnitName", function(u) if full[u] then return full[u]:match("^(%S+) (%S+)$") end return old.uname(u) end)
+    rawset(_G, "GetUnitName", function(u, realm) return full[u] or old.full(u, realm) end)
+    rawset(_G, "GetNormalizedRealmName", function() return "" end)
+    rawset(_G, "UnitClass", function(u) if full[u] then return class, class end return old.class(u) end)
+    rawset(_G, "UnitGroupRolesAssigned", function() return "NONE" end)
+    rawset(_G, "C_ClassTalents", { GetActiveConfigID = function() return 7 end })
+    rawset(_G, "C_Traits", {
+      GetConfigInfo = function() return { treeIDs = { 42 } } end,
+      GetGroupDisplayInfoByTreeID = function()
+        local list = {} for tree in pairs(Z.classTrees[class]) do list[#list + 1] = { groupID = tree } end return list
+      end,
+      GetGroupCurrencyInfo = function(_, ids) return { { currencyInfos = { { spent = spent[ids[1]] or 0 } } } } end,
+    })
+    local extra = { [19740] = "Bénédiction de puissance", [19742] = "Bénédiction de sagesse", [20217] = "Bénédiction des rois" }
+    C_Spell.GetSpellName = function(id) return extra[id] or old.spell(id) end
+    C_SpellBook.IsSpellKnown = function(id) return extra[id] ~= nil or old.known(id) end
+    GROUPED, RAID, Z.class = true, false, class
+    Z.db.talentRole, Z.db.syncEnabled, Z.db.blessingSync, Z.db.assignAccept, Z.db.blessingPick = true, true, true, true, {}
+    Z.char.assignShared, Z.char.buffShared = nil, nil
+    FireEvent("ACTIVE_COMBAT_CONFIG_CHANGED", 7)
+    Z:BuildData()
+
+    -- mes talents servent a mon role, hors druide aussi
+    assert(Z.CommMyKey() == "BellaDroode-", "ma cle : " .. tostring(Z.CommMyKey()))
+    assert(Z.MySpec() == 11559 and Z.UnitSpec("player") == 11559 and Z.UnitRole("player") == "DAMAGER", "je ne me reconnais pas")
+    -- connexion : nom de famille pas encore connu, puis connu
+    full.player = nil
+    rawset(_G, "UnitName", function(u) if u == "player" then return "Bella" end return full[u] and full[u]:match("^%S+") or old.uname(u) end)
+    assert(Z.CommMyKey() == "Bella-", "nom court") full.player = "Bella Droode"
+    assert(Z.CommMyKey() == "BellaDroode-" and Z.UnitRole("player") == "DAMAGER", "nom court garde")
+    -- mes messages me reviennent : ignores
+    Msg("T:H", "Bella Droode") Msg("11486,x", "Bella Droode", "LibSpec")
+    assert(Z.UnitRole("player") == "DAMAGER" and Z.UnitSpec("player") == 11559, "mon propre message pris pour celui d'un autre")
+
+    -- repartitions : noms sans royaume acceptes, ma part reconnue
+    LEADER = "party1"
+    Z.Print = function() end
+    Msg("A:51:1:1:BellaDroode-=/CibleNord-", "Ana Lune")
+    local _, players, shared = Z.AssignChoice()
+    assert(shared and players["CibleNord-"] and Z.AssignState("party3") == true, "ma part de soins ignoree")
+    Msg("B:52:1:1:BellaDroode-=/20217", "Ana Lune")
+    assert(Z.char.buffShared and Z.BlessingAnnounceText():find("PALADIN=20217f", 1, true), "ma part de buffs ignoree")
+    Z.char.assignShared, Z.char.buffShared = nil, nil
+    Msg("R:CibleNord-", "Ana Lune") assert(not Z.db.resSync or Z.ResBy("party3") == "Ana Lune", "resurrection sans royaume ignoree") Msg("R:-", "Ana Lune")
+    Z.Print = old.print
+
+    -- entente : une annonce « depart » pour les paladins vaut Puissance pour un Vindicte
+    local check for _, c in ipairs(Z.buffChecks) do if c.blessing then check = c end end
+    local function Blessing(...)
+      local taken = {} for _, id in ipairs({ ... }) do taken[extra[id]] = true end
+      local choice = Z.BlessingFor(check, "party3", taken) return choice and choice.id
+    end
+    assert(Blessing() == 19742, "paladin inconnu") -- (Sagesse, le depart de sa classe)
+    Msg("11559,x", "Cible Nord", "LibSpec") assert(Blessing() == 19740, "Vindicte seul")
+    Msg("P:PALADIN=19742d", "Zoe Brume") assert(Blessing() == 19740, "je passe avant Zoe")
+    Msg("P:PALADIN=19742d", "Ana Lune") assert(Blessing() == 20217, "Puissance en double avec Ana : " .. tostring(Blessing()))
+    assert(Blessing(19740, 20217) == 19742, "troisieme benediction jamais proposee : " .. tostring(Blessing(19740, 20217)))
+    Msg("P:PALADIN=19742p", "Ana Lune") assert(Blessing() == 19740 and Blessing(19740, 20217) == nil, "choix d'Ana ignore")
+    Msg("11486,x", "Cible Nord", "LibSpec") assert(Blessing() == 19742, "Sacre : la ligne des soigneurs, pas celle des paladins")
+    Msg("P:-", "Ana Lune") Msg("P:-", "Zoe Brume")
+
+    -- un role change : buffs relus pour un paladin, jamais pour un guerrier (rien chez lui n'en depend)
+    local before = Z.buffGeneration
+    FireEvent("PLAYER_ROLES_ASSIGNED") assert(Z.buffGeneration ~= before, "paladin non relu")
+    local checks, unique = Z.buffChecks, Z.uniqueChecks
+    Z.buffChecks, Z.uniqueChecks, before = { { id = 6673, self = true } }, {}, Z.buffGeneration
+    FireEvent("PLAYER_ROLES_ASSIGNED") assert(Z.buffGeneration == before, "relecture inutile")
+    Z.uniqueChecks, Z.buffChecks = unique, checks
+  end)
+  C_Timer.After, Z.Print, LEADER = old.after, old.print, old.leader
+  rawset(_G, "UnitName", old.uname) rawset(_G, "GetUnitName", old.full) rawset(_G, "GetNormalizedRealmName", old.realm)
+  rawset(_G, "UnitClass", old.class) rawset(_G, "UnitGroupRolesAssigned", old.roles)
+  rawset(_G, "C_ClassTalents", old.ct) rawset(_G, "C_Traits", old.tr)
+  C_Spell.GetSpellName, C_SpellBook.IsSpellKnown = old.spell, old.known
+  FireEvent("GROUP_ROSTER_UPDATE")
+  Z.class, GROUPED, RAID, NOW = old.zclass, old.grouped, old.raid, old.now
+  Z.db.talentRole, Z.db.syncEnabled, Z.db.blessingPick, Z.db.blessingSync, Z.db.assignAccept = old.role, old.sync, old.pick, old.bsync, old.accept
+  Z.char.assignShared, Z.char.buffShared = old.a, old.b
+  Z:BuildData() Z:Refresh() RunUpdates()
+  assert(ok, err)
+end)
+
 step("buffs par role, lot 2 : mes choix retenus pour chaque specialisation, anciens choix gardes", function()
   local old = { class = UnitClass, zclass = Z.class, ct = rawget(_G, "C_ClassTalents"), tr = rawget(_G, "C_Traits"), name = Z.SpellName,
     knows = Z.Knows, watch = Z.db.buffWatch, last = Z.char.lastChoice, spec = Z.char.specChoice, refresh = Z.Refresh, pages = Z.RefreshOptionPages }
@@ -15689,7 +15781,7 @@ step("audit lot 9 : mes messages revenus du raid, fenetre large, brouillon garde
     assert(Z.char.assignShared and Z.char.assignShared.id == "91", "repartition du chef refusee")
     Msg("V:" .. Z.version, "Chef")
     local reads = 0
-    GetUnitName = function(u) reads = reads + 1 return getName(u) end
+    GetUnitName = function(u) if u ~= "player" then reads = reads + 1 end return getName(u) end -- (mon nom : une lecture, a part)
     Msg("A:95:1:2:Joueur-player=4/", "Chef") -- première part seulement : rien n'est appliqué
     assert(reads == 2, "O026 : tout le groupe lu pour un expediteur (" .. reads .. ")")
     reads = 0
