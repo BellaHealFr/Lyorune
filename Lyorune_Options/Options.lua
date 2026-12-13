@@ -1416,12 +1416,11 @@ local VARIANT_TIPS = {
 -- Le nom de la ligne de spécialisation : le nom de la spécialisation s'il est connu, sinon son numéro
 function CLICK_ROW.SpecText()
 	if not Z.db.clicksPerSpec then return L["Raccourcis de toutes mes spécialisations"] end
-	-- (le jeu peut rendre le nom de la classe à la place : vu en jeu sur un chaman, « Vos raccourcis : Chaman » ;
-	-- les raccourcis suivent le groupe de talents, Z:SpecGroup : sans vrai nom, son numéro)
-	local name = Z:SpecName()
-	if name == "?" or name:find("^n° ") or name == UnitClass("player") then
-		return L["Raccourcis de la spécialisation %d"]:format(Z:SpecGroup())
-	end
+	-- (les raccourcis suivent le groupe de talents, Z:SpecGroup : sans nom, son numéro ; le second le dit toujours, les
+	-- deux groupes peuvent avoir la même spécialisation)
+	local name, group = Z:SpecName(), Z:SpecGroup()
+	if name == "?" or name:find("^n° ") then return L["Raccourcis de la spécialisation %d"]:format(group) end
+	if group > 1 then name = name .. " (" .. group .. ")" end
 	return L["%s : raccourcis de cette spécialisation"]:format(name)
 end
 
@@ -2948,7 +2947,7 @@ function HOME.RaidMembers(count, grouped)
 			local unit = raid and "raid" .. i or (i == 1 and "player" or "party" .. (i - 1))
 			local petUnit = raid and "raidpet" .. i or (i == 1 and "pet" or "partypet" .. (i - 1))
 			if UnitExists(unit) then
-				m.unit, m.me = unit, HOME.Readable(UnitIsUnit(unit, "player")) or false
+				m.unit, m.me = unit, Z.IsMe(unit) or false
 				m.name = HOME.Readable(GetUnitName(unit, false)) or m.name
 				m.class = HOME.Readable(select(2, UnitClass(unit))) or m.class
 				m.role = Z.UnitRole(unit) or m.role
@@ -8824,7 +8823,7 @@ local function Chapters()
 				{ "custom", ILL.Role },
 				{ "check", "showRole", "Icône de rôle (tank, soigneur)" },
 				{ "check", "showDpsRole", "Icône des DPS aussi", "L'épée des DPS sur leur case, à la place de l'icône de rôle. Éteinte : seuls les tanks et les soigneurs ont une icône, les cases restent plus lisibles.", desc = "L'épée des DPS, à côté des tanks et des soigneurs.", dep = { "showRole", true } },
-				{ "check", "talentRole", "Rôle d'après les talents", "Druide : le jeu change son rôle selon sa forme (ours : tank, félin : DPS) et ne le remet pas en forme normale. Cochée, un druide Restauration reste soigneur et un druide Équilibre reste DPS, quelle que soit sa forme (un druide Farouche garde le rôle du jeu). Autres classes : le rôle donné par le jeu passe d'abord ; s'il n'en donne aucun, celui des talents le remplace. Les vôtres sont lus directement ; ceux des autres joueurs arrivent par la synchronisation, si un de leurs addons les annonce. Sert à l'icône, à la mana des soigneurs, aux buffs et à la répartition. Le rangement « par rôle » reste celui du jeu. /lyorune role dit ce que Lyorune sait.", desc = "Le druide garde son rôle en félin ou en ours ; les autres classes, quand le jeu n'en donne aucun." },
+				{ "check", "talentRole", "Rôle d'après les talents", "Druide : le jeu change son rôle selon sa forme (ours : tank, félin : DPS) et ne le remet pas en forme normale. Cochée, un druide Restauration reste soigneur et un druide Équilibre reste DPS, quelle que soit sa forme (un druide Farouche garde le rôle du jeu). Autres classes : le rôle donné par le jeu passe d'abord ; s'il n'en donne aucun, celui des talents le remplace. Toutes classes : sans rôle du jeu, le tank principal désigné dans le raid est tank, même décoché. Les vôtres sont lus directement ; ceux des autres joueurs arrivent par la synchronisation, si un de leurs addons les annonce. Sert à l'icône, à la mana des soigneurs, aux buffs et à la répartition. Le rangement « par rôle » reste celui du jeu. /lyorune role dit ce que Lyorune sait.", desc = "Le druide garde son rôle en félin ou en ours ; les autres classes, quand le jeu n'en donne aucun." },
 				{ "check", "showClassIcon", "Icône de classe", "Une petite icône de la classe du joueur sur sa case : après l'icône de rôle en Barre et en Bandeau, au bord gauche de la ligne du nom en Tuile et en Carré. Sa place et sa taille se règlent dans l'éditeur de placement.", desc = "La classe de chaque joueur, en image." },
 				{ "check", "showMarker", "Marqueur de raid" },
 				{ "check", "showLeader", "Chef de groupe et assistants", short = "Chef et assistants", desc = "Une couronne sur la case du chef, un petit drapeau sur celles des assistants en raid." },

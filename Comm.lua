@@ -231,6 +231,32 @@ local function MyKey()
 end
 Z.CommMyKey = MyKey -- (aussi pour Assign.lua, BuffAssign.lua, GroupCooldowns.lua et Roles.lua)
 
+-- La clé du nom de cette unité, ou nil : nom secret, ou familier (il peut porter le nom d'un joueur)
+local function UnitKey(unit)
+	if unit == "player" then return MyKey() end
+	local name = not unit:find("pet", 1, true) and GetUnitName(unit, true)
+	if name and not issecret(name) then return Key(name) end
+end
+
+-- Ces deux unités sont-elles le même joueur ? UnitIsUnit peut répondre une valeur secrète en instance : le même mot
+-- d'unité d'abord, puis l'identifiant, puis UnitIsUnit, puis le nom, chacun seulement s'il se lit. Vrai, faux, ou nil
+-- quand rien ne se lit.
+function Z.SameUnit(a, b)
+	if not a or not b then return false end
+	if a == b then return true end
+	local okA, guidA = pcall(UnitGUID, a)
+	local okB, guidB = pcall(UnitGUID, b)
+	if okA and okB and not issecret(guidA) and not issecret(guidB) and guidA and guidB then return guidA == guidB end
+	local same = UnitIsUnit(a, b)
+	if not issecret(same) and same ~= nil then return same and true or false end -- (nil : mots d'unité que le jeu ne compare pas)
+	local keyA = UnitKey(a)
+	local keyB = keyA and UnitKey(b)
+	if keyB then return keyA == keyB end
+	return nil
+end
+-- Est-ce moi ? La seule façon de le demander dans Lyorune
+function Z.IsMe(unit) return Z.SameUnit(unit, "player") end
+
 -- Débit : un expéditeur qui envoie trop de messages est ignoré un moment. La table ne grossit pas sans fin.
 local function Flooding(sender, now)
 	local t = traffic[sender]

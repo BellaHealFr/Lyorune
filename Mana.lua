@@ -201,8 +201,7 @@ end
 local function StartRule()
 	for _, b in ipairs(Z.buttons or {}) do
 		if b.unit and b.over and b:IsVisible() then
-			local me = UnitIsUnit(b.unit, "player")
-			if not issecret(me) and me then Drain(b) end
+			if Z.IsMe(b.unit) then Drain(b) end
 		end
 	end
 	local fake = Z.PreviewMyCell and Z.PreviewMyCell()

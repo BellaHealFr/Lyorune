@@ -3,7 +3,8 @@
 -- Deux notions séparées :
 --   - ma spécialisation (Z.MySpec) : mon arbre de talents le plus rempli, toutes classes ; elle choisit mes buffs ;
 --   - le rôle montré (Z.UnitRole) : celui du groupe. Hors druide, le rôle donné par le jeu passe avant mes talents,
---     qui servent seulement quand le jeu ne donne aucun rôle.
+--     qui servent seulement quand le jeu ne donne aucun rôle. En raid, un joueur sans rôle désigné tank principal par
+--     le chef de raid est tank, quels que soient ses talents ; GROUP_ROSTER_UPDATE, déjà suivi, prévient du changement.
 -- Sur WoW Forever, le jeu change le rôle du druide selon sa forme (ours : tank, félin : DPS) et la forme
 -- normale ne le remet pas : un druide Restauration resté « DPS » après un passage en félin. Lyorune prend donc,
 -- pour les classes de Z.talentRoles (Data.lua), le rôle de l'arbre de talents le plus rempli :
@@ -253,11 +254,13 @@ function Z.UnitSpec(unit)
 end
 
 -- Le rôle montré pour ce joueur : « TANK », « HEALER », « DAMAGER », « NONE », ou nil si le jeu le garde secret.
+-- Sans rôle du jeu : le tank principal désigné dans le raid, avant tout talent.
 -- Druide : ses talents (les miens, annoncés par Lyorune, ou par un autre addon), puis le jeu.
 -- Autre classe : le jeu, puis les talents s'il ne donne aucun rôle.
 function Z.UnitRole(unit)
 	local game = UnitGroupRolesAssigned(unit)
 	if issecret(game) then game = nil end
+	if game == "NONE" and Z.IsMainTank(unit) then return "TANK" end
 	if not Z.db.talentRole or (not specRole and otherCount == 0 and specCount == 0) then return game end
 	local _, class = UnitClass(unit)
 	-- Le cas courant : le jeu donne un rôle, et il passe avant les talents de cette classe. Aucun nom à lire.
@@ -286,9 +289,10 @@ function Z:RoleCommand()
 		tree = group and ("%s (%d), %s"):format(Text(group.displayName) or "?", group.groupID, (L["%d points"]):format(spent)) or L["aucun point"]
 	end
 	local shown = Z.UnitRole("player")
+	local mainTank = game == "NONE" and Z.IsMainTank("player")
 	local fromTalents = Z.db.talentRole and specRole and shown == specRole and (myRole or game == "NONE")
 	Z:Print((L["talents : %s ; rôle de ces talents : %s ; rôle donné par le jeu : %s ; rôle montré : %s (%s)."]):format(
-		tree, words[specRole or "NONE"], words[game] or "?", words[shown] or "?", fromTalents and L["d'après vos talents"] or L["d'après le jeu"]))
+		tree, words[specRole or "NONE"], words[game] or "?", words[shown] or "?", mainTank and L["tank principal du raid"] or fromTalents and L["d'après vos talents"] or L["d'après le jeu"]))
 	-- les autres joueurs dont l'addon a annoncé la spécialisation : le rôle que Lyorune montre pour eux
 	if specCount == 0 or not Z.db.syncEnabled or not Z.CommGroupUnit then return end
 	local list = {}

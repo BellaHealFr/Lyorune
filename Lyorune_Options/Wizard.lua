@@ -27,22 +27,12 @@ Z.wizardSizes = {
 }
 
 -- Rôle proposé d'emblée : celui de mes talents (Roles.lua) ; arbre sans rôle fixe (Combat farouche) : celui du groupe,
--- sinon dégâts. Sans aucun talent : celui que donne le jeu, sinon soigneur pour une classe de soin.
+-- sinon dégâts. Sans aucun talent : soigneur pour une classe de soin, sinon dégâts.
 local function GuessRole()
 	local tree, mine = Z.MySpec()
 	if tree then
 		mine = mine or Z.UnitRole("player")
 		return mine and Z.wizardRoles[mine] and mine or "DAMAGER"
-	end
-	local info = C_SpecializationInfo
-	local getSpec = info and info.GetSpecialization or GetSpecialization
-	local getRole = info and info.GetSpecializationRole or GetSpecializationRole
-	if getSpec and getRole then
-		local ok, role = pcall(function()
-			local spec = getSpec()
-			return spec and getRole(spec)
-		end)
-		if ok and role and Z.wizardRoles[role] then return role end
 	end
 	return Z.classRes[Z.class] and "HEALER" or "DAMAGER" -- les classes qui relèvent les morts sont celles qui soignent
 end

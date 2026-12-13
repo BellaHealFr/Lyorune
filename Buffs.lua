@@ -285,8 +285,7 @@ Z:On("SPELLS_CHANGED", function() wipe(reach) end)
 
 local function Away(unit, spell)
 	if not unit then return false end
-	local me = UnitIsUnit(unit, "player")
-	if not issecret(me) and me then return false end
+	if Z.IsMe(unit) then return false end
 	-- hors de vue (une centaine de mètres) : le jeu ne peut pas le cibler, le sort partirait sur moi
 	local visible = UnitIsVisible and UnitIsVisible(unit)
 	if not issecret(visible) and visible == false then return true end
@@ -308,8 +307,7 @@ end
 -- Là où le jeu cache les buffs de tous (match JcJ), la mémoire décide, combat ou non : personne n'est écarté (C15).
 local function Fighting(unit)
 	if Z.AurasHidden() then return false end
-	local me = UnitIsUnit(unit, "player")
-	if not issecret(me) and me then return false end
+	if Z.IsMe(unit) then return false end
 	local fighting = UnitAffectingCombat and UnitAffectingCombat(unit)
 	return not issecret(fighting) and fighting or false
 end
@@ -500,13 +498,11 @@ function Z.UniqueBearer(check)
 		if unit and not b.extra and not unit:find("pet", 1, true) and not b.status then
 			local name = Z.UnitPinName(unit)
 			if name then
-				local isMe = UnitIsUnit(unit, "player")
-				if issecret(isMe) then isMe = false end
 				local role = Z.UnitRole(unit) -- (C43)
 				count = count + 1
 				local m = bearerMembers[count] or {}
 				bearerMembers[count] = m
-				m.unit, m.name, m.me, m.tank = unit, name, isMe, not issecret(role) and role == "TANK"
+				m.unit, m.name, m.me, m.tank = unit, name, Z.IsMe(unit), not issecret(role) and role == "TANK"
 			end
 		end
 	end
@@ -536,8 +532,7 @@ local function UniqueRows(result)
 				members[name] = members[name] or player
 				local role = Z.UnitRole(unit) -- (C43)
 				if not issecret(role) and role == "TANK" then tank = tank or player end
-				local isMe = UnitIsUnit(unit, "player")
-				if not issecret(isMe) and isMe then me = me or player end
+				if Z.IsMe(unit) then me = me or player end
 			end
 		end
 	end
@@ -705,12 +700,10 @@ function Z.BuffRows()
 	-- un buff qui me manque passe en tête (C30) : rien à viser, il part toujours, même en raid où ma case est loin
 	local mine, near, far = {}, {}, {}
 	for _, entry in ipairs(result) do
-		local isMe = not entry.count and UnitIsUnit(entry.unit, "player")
-		if issecret(isMe) then isMe = false end
 		if FakeOf(entry) then mine[#mine + 1] = entry -- (mode test : tout est « moi »)
 		elseif Recent(entry.unit, entry.spell) then -- je viens de le lui lancer : l'aura arrive
 		elseif Aside(entry.unit, entry.spell) then -- le jeu l'a refusé sur lui (C30)
-		elseif isMe then mine[#mine + 1] = entry
+		elseif not entry.count and Z.IsMe(entry.unit) then mine[#mine + 1] = entry
 		elseif entry.away then far[#far + 1] = entry -- (déjà surveillé plus haut)
 		else
 			-- surveillé aussi (C67) : il s'approche ou s'éloigne, la liste se remet dans l'ordre (UpdateRange)
@@ -1047,8 +1040,7 @@ local function StyleTile(tile, entry, others)
 	if entry.count then
 		who = GroupLabel(entry)
 	elseif entry.unit and not entry.sample and not entry.fake then
-		local me = UnitIsUnit(entry.unit, "player")
-		if me and not issecret(me) then who = L["Vous"] end
+		if Z.IsMe(entry.unit) then who = L["Vous"] end
 	end
 	tile.label:SetText(who or "")
 	tile.label:SetTextColor(r, g, b)

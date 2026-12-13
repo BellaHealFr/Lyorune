@@ -702,8 +702,7 @@ end
 local function UpdateRange(b)
 	local k = b.assignDim or 1
 	if b.owner then k = k * db.frameAlpha / 100 end -- familier collé : sa propre portée, pas celle de son maître
-	local me = UnitIsUnit(b.unit, "player")
-	if not issecret(me) and me then SetFar(b, false) return b:SetAlpha(1) end -- je suis toujours à portée de moi-même
+	if Z.IsMe(b.unit) then SetFar(b, false) return b:SetAlpha(1) end -- je suis toujours à portée de moi-même
 	local far = IsFar(b.unit)
 	SetFar(b, far)
 	if far and db.farHint then

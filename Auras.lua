@@ -588,8 +588,7 @@ pcall(weaponWatcher.RegisterEvent, weaponWatcher, "WEAPON_ENCHANT_CHANGED")
 pcall(weaponWatcher.RegisterUnitEvent, weaponWatcher, "UNIT_INVENTORY_CHANGED", "player")
 local function QueueMe()
 	for _, b in ipairs(Z.buttons or {}) do
-		local me = b.unit and UnitIsUnit(b.unit, "player")
-		if not issecret(me) and me then Z.QueueAuras(b) end
+		if Z.IsMe(b.unit) then Z.QueueAuras(b) end
 	end
 	Z.QueueAuras(Z.hiddenSelf) -- (seul, sans ma case)
 end
@@ -965,8 +964,8 @@ end
 function Z.AuraFromMe(unit, aura)
 	local source = aura.sourceUnit
 	if source and not issecret(source) then
-		local same = UnitIsUnit(source, "player")
-		if not issecret(same) then return same and true or false end
+		local same = Z.IsMe(source)
+		if same ~= nil then return same end
 	end
 	local id = aura.auraInstanceID
 	if IsFilteredOut and id and not issecret(id) then
@@ -1096,8 +1095,7 @@ local function FindMissingBuffs(b, unit)
 	local trusted = not refused and #list > 0
 	if not refused then b.buffRead = secret and "secret" or restricted and "restricted" or "ok" end -- pour /lyorune buffs
 	if not hidden then Z.NoteBuffs(unit, list, Z.buffNames, false) end
-	local me = UnitIsUnit(unit, "player")
-	if issecret(me) then me = false end
+	local me = Z.IsMe(unit)
 	local missing, key, soonest = {}, Z.buffGeneration .. "|", math.huge
 	local okGuid, guid = pcall(UnitGUID, unit)
 	if not okGuid or issecret(guid) then guid = nil end
@@ -1524,8 +1522,8 @@ local function WatchUniques(b, watch, unit, uniques, others)
 	for index, check in ipairs(Z.uniqueChecks or {}) do
 		-- en temps réel (C33), la place du jeu le montre et son repère gris attend dessous (UniquePlaces)
 		local bearer = not Z.HasUniquePlace(b, index) and Z.BuffWatched(check) and Bearer(check)
-		local same = bearer and UnitIsUnit(unit, bearer)
-		if same and not issecret(same) and not Listed(others, check.name) and not PlacedElsewhere(unit, check.name) then
+		local same = bearer and Z.SameUnit(unit, bearer)
+		if same and not Listed(others, check.name) and not PlacedElsewhere(unit, check.name) then
 			-- posé : hors combat, la lecture relit la case sous le seuil ; en combat, la fin retenue si sa durée est sûre
 			local left = -math.huge
 			if Listed(uniques, check.name) then left = Z.BuffMemoryLeft(unit, check.name, true, now, margin, true) or math.huge end
@@ -1586,8 +1584,8 @@ local function UniquePlaces(b, unit, enemy)
 	for index, check in ipairs(Z.uniqueChecks) do
 		if Z.HasUniquePlace(b, index) then
 			local bearer = not b.extra and not b.status and Z.BuffWatched(check) and Bearer(check)
-			local same = bearer and UnitIsUnit(unit, bearer)
-			if same and not issecret(same) and not Listed(b.otherUniques, check.name) and not PlacedElsewhere(unit, check.name) then
+			local same = bearer and Z.SameUnit(unit, bearer)
+			if same and not Listed(b.otherUniques, check.name) and not PlacedElsewhere(unit, check.name) then
 				if gray == NO_GRAY then gray = {} end
 				gray[index], used = check, index
 			elseif Listed(b.myUniques, check.name) then
@@ -1786,7 +1784,7 @@ local hiddenSelf = { unit = "player", hiddenSelf = true }
 Z.hiddenSelf = hiddenSelf
 
 -- Seul, sans ma case ? En groupe, ma case est toujours là (le jeu la montre dans le groupe et le raid) ; seul,
--- elle porte l'unité « player ». Aucune valeur secrète lue (UnitIsUnit peut l'être en instance).
+-- elle porte l'unité « player ». Aucune valeur secrète lue.
 function Z.SelfHidden()
 	if IsInGroup() then return false end
 	for _, b in ipairs(Z.buttons or {}) do
@@ -1841,9 +1839,7 @@ end
 local function Diagnose(Add)
 	local b
 	for _, button in ipairs(Z.buttons) do
-		-- « est-ce moi ? » peut être secret en instance : la case est alors sautée, pas le diagnostic
-		local me = button.unit and UnitIsUnit(button.unit, "player")
-		if not issecret(me) and me then b = button break end
+		if Z.IsMe(button.unit) then b = button break end
 	end
 	b = b or Z.buttons[1]
 	Add("combat " .. tostring(InCombatLockdown()) .. ", auras lisibles " .. tostring(Readable()))

@@ -155,14 +155,12 @@ function Z:InstanceState()
 	return ok and text or "?"
 end
 
--- Spécialisation du joueur, si le jeu sait la donner
+-- Nom de ma spécialisation, d'après mes talents (Z.MySpec, Roles.lua) : sur Forever, GetSpecialization rend toujours 1.
+-- « ? » sans aucun talent, ou avant leur première lecture.
 function Z:SpecName()
-	local ok, name = pcall(function()
-		local index = C_SpecializationInfo.GetSpecialization()
-		local _, specName = C_SpecializationInfo.GetSpecializationInfo(index)
-		return specName or ("n° " .. tostring(index))
-	end)
-	return ok and name and tostring(name) or "?"
+	if not Z.MySpec then return "?" end -- (erreur pendant le chargement, avant Roles.lua)
+	local tree, _, name = Z.MySpec()
+	return name or tree and ("n° " .. tree) or "?"
 end
 
 -- Rapport complet, lisible par un humain

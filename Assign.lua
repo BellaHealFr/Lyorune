@@ -86,17 +86,29 @@ local function MayShare(unit)
 end
 Z.AssignMayShare = MayShare
 
--- Groupe de raid d'une unité, ou nil (pas en raid, ou réponse secrète)
-local function UnitGroup(unit)
+-- Place d'une unité dans la liste du raid, ou nil (pas en raid, ou réponse secrète)
+local function RosterIndex(unit)
 	if not IsInRaid() or not GetRaidRosterInfo then return nil end
 	local index = tonumber(unit:match("^raid(%d+)$"))
 	if not index and UnitInRaid then index = UnitInRaid(unit) end
-	if not index or issecret(index) then return nil end
-	local group = select(3, GetRaidRosterInfo(index))
+	return not issecret(index) and index or nil
+end
+
+-- Groupe de raid d'une unité, ou nil
+local function UnitGroup(unit)
+	local index = RosterIndex(unit)
+	local group = index and select(3, GetRaidRosterInfo(index))
 	if issecret(group) then return nil end
 	return tonumber(group)
 end
 Z.UnitRaidGroup = UnitGroup
+
+-- Tank principal désigné dans la fenêtre de raid ? Réponse secrète : non.
+function Z.IsMainTank(unit)
+	local index = not unit:find("pet", 1, true) and RosterIndex(unit)
+	local duty = index and select(10, GetRaidRosterInfo(index))
+	return not issecret(duty) and duty == "MAINTANK"
+end
 
 local function InList(players, key)
 	for name in pairs(players) do

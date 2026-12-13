@@ -95,7 +95,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Portée en trois paliers.
 - Chef de groupe (jamais sur l'icône de rôle).
 - Icônes de classe et des DPS au choix.
-- Rôle d'après les talents : le druide garde le sien quelle que soit sa forme (Restauration : soigneur, Équilibre : DPS), partagé avec les autres joueurs qui ont Lyorune ; les autres classes, quand le jeu ne donne aucun rôle ; `/lyorune role` dit ce que Lyorune sait.
+- Rôle d'après les talents : le druide garde le sien quelle que soit sa forme (Restauration : soigneur, Équilibre : DPS), partagé avec les autres joueurs qui ont Lyorune ; les autres classes, quand le jeu ne donne aucun rôle ; le tank principal désigné dans le raid compte comme tank ; `/lyorune role` dit ce que Lyorune sait.
 
 ### Incantation et recharges
 

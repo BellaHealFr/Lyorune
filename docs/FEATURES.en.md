@@ -93,7 +93,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - Range in three levels.
 - Group leader (never on top of the role icon).
 - Class and DPS icons if you wish.
-- Role from talents: druids keep theirs whatever their form (Restoration: healer, Balance: DPS), shared with other players who use Lyorune; other classes, when the game gives none; `/lyorune role` tells what Lyorune knows.
+- Role from talents: druids keep theirs whatever their form (Restoration: healer, Balance: DPS), shared with other players who use Lyorune; other classes, when the game gives none; the main tank set in the raid counts as a tank; `/lyorune role` tells what Lyorune knows.
 
 ### Casting and cooldowns
 

@@ -2895,6 +2895,7 @@ end)
 step("etape 10 : panneau des buffs manquants, assistant de depart", function()
   local saved = {} for k, v in pairs(Z.db) do saved[k] = v end
   Z.db.buffPlace = "FREE" -- 1.34.0 : la fenetre (ou vous voulez) ; le bloc colle aux cadres a son etape
+  Z.db.buffWatch = { [6346] = { pve = false, pvp = false } } -- (le buff unique, propose sur moi sans tank, a son etape)
   -- #27 : le buff et sa version de groupe, lus dans le grimoire
   local check = Z.buffChecks[1]
   assert(check.spell == "Mot de pouvoir : Robustesse" and check.groupSpell == "Prière de robustesse", "sorts du buff")
@@ -3505,9 +3506,9 @@ step("etape 16 : buffs uniques, temps de recharge global", function()
   -- joueur choisi absent du groupe : le tank
   Z.char.buffTarget.name = "Absent" assert(UniqueRow().unit == tank.unit, "porteur absent")
   Z.char.buffTarget.name = nil
-  -- ni tank ni joueur choisi, ou role secret : rien, sans erreur
-  UnitGroupRolesAssigned = function() return "HEALER" end assert(not UniqueRow(), "ligne sans tank")
-  UnitGroupRolesAssigned = function() return MakeSecret() end assert(not UniqueRow(), "role secret")
+  -- ni tank ni joueur choisi, ou role secret : moi, sans erreur
+  UnitGroupRolesAssigned = function() return "HEALER" end row = UniqueRow() assert(row and row.unit == "player" and row.why == "vous", "sans tank : moi")
+  UnitGroupRolesAssigned = function() return MakeSecret() end row = UniqueRow() assert(row and row.unit == "player" and row.why == "vous", "role secret : moi")
   UnitGroupRolesAssigned = oldRole GROUP_NAMES[units[1].unit] = nil
   Z.uniqueBuffs.PRIEST = nil Z:BuildData()
   assert(#Z.uniqueChecks == 0)
@@ -7259,8 +7260,9 @@ step("etape 22, lot 4 : raccourcis du jeu (Bindings.xml, cadres masques, prochai
   assert(not Z.framesHidden and main:IsShown(), "/lyorune cadres ne ramene pas les cadres")
 
   -- 4. Prochain buff manquant : la première ligne du panneau, vidée quand plus rien ne manque et en combat
-  local saved = { buffPanel = Z.db.buffPanel, castOnDown = Z.db.castOnDown, buffPlace = Z.db.buffPlace }
+  local saved = { buffPanel = Z.db.buffPanel, castOnDown = Z.db.castOnDown, buffPlace = Z.db.buffPlace, combatKey = Z.db.combatKey }
   local nextBuff = LyoruneNextBuff
+  Z.db.combatKey = false -- (en combat, la touche relancerait mon buff unique : essaye dans C31)
   Z.db.buffPanel, Z.db.buffPlace = true, "FREE"
   AURAS = {} Z:Refresh() RunUpdates() Z:UpdateBuffPanel()
   local list = Z.BuffRows()
@@ -7474,6 +7476,7 @@ step("etape 23, lot 5 : regle des 5 secondes, un trait qui se vide sur ma case a
     local costs = { [2061] = { { type = 0, cost = 120 } }, [5019] = {} }
     C_Spell.GetSpellPowerCost = function(id) return costs[id] end
     Z.db.fiveSecondRule = true Z:Refresh()
+    if b.fiveLine then b.fiveLine:Hide() end -- (trait d'un sort lance dans une etape d'avant)
     -- un tir de baguette (sans mana) : aucun trait
     FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "guid", 5019)
     assert(not (b.fiveLine and b.fiveLine:IsShown()), "trait apres un sort sans mana")
@@ -9354,7 +9357,7 @@ step("C31 : buff pose jamais montre, de retour en gris quand il faut le reposer 
     assert(key:GetAttribute("type") ~= "macro", "touche du buff unique gardee hors combat")
     -- le groupe change en combat mais le joueur reste le meme (identifiant lisible) : sa case garde ses buffs
     local oldGuid = UnitGUID
-    UnitGUID = function(unit) return "Joueur-" .. tostring(unit) end
+    UnitGUID = function(unit) return "Joueur-" .. (unit == Z.buttons[1].unit and "player" or tostring(unit)) end
     Again()
     FireEvent("PLAYER_REGEN_DISABLED") COMBAT = true RunUpdates()
     FireEvent("GROUP_ROSTER_UPDATE") RunUpdates()
@@ -11526,6 +11529,7 @@ step("C17 : raid de 40 qui change, cadres replaces une fois, cases toujours plac
       FireEvent("GROUP_ROSTER_UPDATE")
     end
     assert(calm >= 1, "travail lourd jamais lance pendant une rafale sans fin")
+    for _, t in ipairs(timers) do if t[2] then t[2]() end end -- (une minuterie oubliee couperait ce signal pour les etapes suivantes)
     NOW = nowWas
     print("      (rafale de 20 changements : " .. ("%.3f"):format(spent) .. " s hors jeu)")
   end)
@@ -13744,6 +13748,136 @@ step("buffs par role, lot 3 : mes buffs pour chaque classe et chaque arbre, cri 
   rawset(_G, "C_ClassTalents", old.ct) rawset(_G, "C_Traits", old.tr) rawset(_G, "GetWeaponEnchantInfo", old.weapon)
   for k, v in pairs(saved) do Z.db[k] = v end
   Z.char.lastChoice, Z.char.specChoice, Z.class, AURAS = old.last, old.spec, old.zclass, {}
+  Z:BuildData() Z:Refresh() RunUpdates()
+  assert(ok, err)
+end)
+
+step("buffs par role, lot 7 : moi reconnu quand UnitIsUnit est secret, nom de ma specialisation, tank principal du raid", function()
+  local saved = {} for k, v in pairs(Z.db) do saved[k] = type(v) == "table" and CopyTable(v) or v end
+  local old = { class = UnitClass, zclass = Z.class, ct = rawget(_G, "C_ClassTalents"), tr = rawget(_G, "C_Traits"), name = C_Spell.GetSpellName,
+    known = C_SpellBook.IsSpellKnown, isUnit = UnitIsUnit, roles = UnitGroupRolesAssigned, last = Z.char.lastChoice, spec = Z.char.specChoice,
+    guid = rawget(_G, "UnitGUID"), full = GetUnitName, target = CopyTable(Z.char.buffTarget or {}), grouped = GROUPED, raid = RAID, info = C_SpecializationInfo,
+    roster = rawget(_G, "GetRaidRosterInfo"), inRaid = rawget(_G, "UnitInRaid"), print = Z.Print, instance = INSTANCE, itype = INSTANCE_TYPE }
+  local me = Z.buttons[1]
+  local class, role, spent, named = "PALADIN", {}, {}, true
+  local function Me(u) return u == "player" or u == me.unit end
+  local function Guid(u) return "G-" .. (Me(u) and "player" or u) end
+  local function Secret() return MakeSecret() end
+  local ok, err = pcall(function()
+    local names = { [25780] = "Fureur vertueuse", [465] = "Aura de dévotion", [7294] = "Aura de vindicte", [19740] = "Bénédiction de puissance",
+      [19742] = "Bénédiction de sagesse", [20217] = "Bénédiction des rois", [408514] = "Bouclier de terre", [408510] = "Bouclier d'eau" }
+    C_Spell.GetSpellName = function(id) return names[id] or old.name(id) end
+    C_SpellBook.IsSpellKnown = function(id) return names[id] ~= nil or old.known(id) end
+    UnitClass = function(u) if Me(u) then return class, class end return old.class(u) end
+    UnitGroupRolesAssigned = function(u) return role[Me(u) and "player" or u] or "NONE" end
+    rawset(_G, "C_ClassTalents", { GetActiveConfigID = function() return 7 end })
+    local trees = {}
+    rawset(_G, "C_Traits", { GetConfigInfo = function() return { treeIDs = { 42 } } end,
+      GetGroupDisplayInfoByTreeID = function() local l = {} for i, id in ipairs(trees) do l[i] = { groupID = id, displayName = named and "Arbre " .. id or nil } end return l end,
+      GetGroupCurrencyInfo = function(_, ids) return { { currencyInfos = { { spent = spent[ids[1]] or 0 } } } } end })
+    C_SpecializationInfo = { GetActiveSpecGroup = function() return 1 end, GetSpecialization = function() return 1 end,
+      GetSpecializationInfo = function() return 102, "Équilibre" end, GetSpecializationRole = function() return "DAMAGER" end }
+    local function Be(name, list, spec)
+      class, trees, spent = name, list, spec and { [spec] = 40 } or {}
+      Z.class = name Z:BuildData()
+      FireEvent("ACTIVE_COMBAT_CONFIG_CHANGED", 7) RunUpdates()
+      Z:BuildData() Z:Refresh() RunUpdates()
+    end
+    local function Mine()
+      Z:Refresh() RunUpdates()
+      local t = {} for _, m in ipairs(me.missingBuffs or {}) do if m.check.self then t[#t + 1] = m.spell end end
+      return table.concat(t, ", ")
+    end
+    local PALADIN, SHAMAN, DRUID = { 11486, 11541, 11559 }, { 11326, 11363, 11362 }, { 11328, 11347, 11340 }
+    INSTANCE, INSTANCE_TYPE, AURAS, GROUPED = true, "party", {}, true
+    Z.db.buffWatch, Z.db.buffRenew, Z.db.missingBuffs, Z.db.buffPanel, Z.db.talentRole = {}, 75, true, true, true
+    Z.char.lastChoice, Z.char.specChoice = nil, nil
+
+    -- A. le meme joueur ? mot d'unite, identifiant, UnitIsUnit, nom, chacun seulement s'il se lit
+    UnitIsUnit, UnitGUID = Secret, Guid
+    assert(Z.IsMe("player") == true and Z.IsMe(me.unit) == true and Z.IsMe("raid39") == false and Z.IsMe(nil) == false, "identifiant")
+    assert(Z.SameUnit("raid38", "raid38") == true and Z.SameUnit("raid38", "raid39") == false)
+    UnitGUID = Secret assert(Z.IsMe("raid39") == false and Z.IsMe("player") == true, "nom d'un autre")
+    GetUnitName = function(u) return Me(u) and "Bella Droode" or old.full(u) end
+    assert(Z.IsMe(me.unit) == true, "mon nom") assert(Z.IsMe("raidpet3") == nil, "familier reconnu par son nom")
+    UnitIsUnit = function() end assert(Z.SameUnit("player", me.unit) == true, "UnitIsUnit sans reponse") UnitIsUnit = Secret
+    GetUnitName = Secret assert(Z.IsMe(me.unit) == nil and Z.IsMe("player") == true, "rien de lisible")
+    UnitIsUnit = function(a) return Me(a) end assert(Z.IsMe(me.unit) == true and Z.IsMe("raid39") == false, "UnitIsUnit lisible")
+    UnitGUID = function() error("unite interdite") end assert(Z.IsMe(me.unit) == true, "identifiant refuse")
+    GetUnitName = old.full
+
+    -- mes buffs sur moi et le porteur « moi », en groupe puis en raid, UnitIsUnit secret
+    UnitIsUnit, UnitGUID = Secret, Guid
+    for _, raid in ipairs({ false, true }) do
+      RAID = raid
+      Be("PALADIN", PALADIN, 11541) assert(Mine() == "Fureur vertueuse, Aura de vindicte", "mes buffs, raid " .. tostring(raid) .. " : " .. Mine())
+      Be("SHAMAN", SHAMAN, 11362) Z.SetBuffBearer(408514, "ME") Z:Refresh() RunUpdates()
+      local check for _, c in ipairs(Z.uniqueChecks) do if c.id == 408514 then check = c end end
+      assert(Z.UniqueBearer(check) == me.unit, "porteur : " .. tostring(Z.UniqueBearer(check)))
+      local row for _, r in ipairs(Z.BuffRows()) do if r.check.id == 408514 then row = r end end
+      assert(row and row.unit == me.unit, "porteur « moi » non propose")
+    end
+    RAID = false
+    -- mon aura : le lanceur reconnu par son identifiant, celle d'un autre ecartee
+    assert(Z.AuraFromMe("raid39", { sourceUnit = me.unit }) == true and Z.AuraFromMe("raid39", { sourceUnit = "raid39" }) == false, "lanceur")
+
+    -- C. le nom vient de mes talents, jamais de GetSpecialization (toujours 1 sur Forever)
+    Be("DRUID", DRUID, 11340) assert(Z:SpecName() == "Arbre 11340", Z:SpecName())
+    named = false Be("DRUID", DRUID, 11340) assert(Z:SpecName() == "n° 11340", Z:SpecName()) named = true
+    local mySpec = Z.MySpec Z.MySpec = nil local early = Z:SpecName() Z.MySpec = mySpec assert(early == "?", "erreur avant Roles.lua")
+    local function Guess()
+      local given, apply = nil, Z.ApplyWizard
+      Z.ApplyWizard = function(_, r) given = r end
+      Z.db.tutorialDone = true Z:StartWizard()
+      for _ = 1, 3 do Z:WizardWindow().next:Run("OnClick") end
+      Z.ApplyWizard = apply
+      return given
+    end
+    -- aucun talent (deux lectures : la seconde fait foi)
+    for name, wanted in pairs({ DRUID = "HEALER", PALADIN = "HEALER", WARRIOR = "DAMAGER" }) do
+      Be(name, DRUID) FireEvent("ACTIVE_COMBAT_CONFIG_CHANGED", 7) RunUpdates()
+      assert(Z.MySpec() == nil and Z:SpecName() == "?", "sans talent : " .. Z:SpecName())
+      local got = Guess() assert(got == wanted, name .. " sans talent : " .. tostring(got))
+    end
+
+    -- B. tank principal : seulement en raid et sans role du jeu
+    local duty = {}
+    rawset(_G, "GetRaidRosterInfo", function(i) return "x", 0, 1, 60, "c", "c", "z", true, false, duty[i] end)
+    rawset(_G, "UnitInRaid", function(u) return u == "player" and 7 or nil end)
+    duty[3] = "MAINTANK" assert(Z.UnitRole("raid3") == "NONE", "hors raid")
+    RAID = true assert(Z.UnitRole("raid3") == "TANK" and Z.UnitRole("raid4") == "NONE" and Z.UnitRole("raidpet3") == "NONE", "designe")
+    Z.db.talentRole = false assert(Z.UnitRole("raid3") == "TANK", "reglage des talents eteint") Z.db.talentRole = true
+    duty[3] = "MAINASSIST" assert(Z.UnitRole("raid3") == "NONE", "assistant principal")
+    duty[3] = MakeSecret() assert(Z.UnitRole("raid3") == "NONE", "reponse secrete")
+    duty[3] = "MAINTANK" role.raid3 = "HEALER" assert(Z.UnitRole("raid3") == "HEALER", "le role du jeu passe avant")
+    -- clic « Sur un tank » : sa version suit aussi (Clicks.lua)
+    local set = Z:ClickSet()
+    local kept, variants = Z.db.clicks[set], Z.db.clickVariants[set]
+    Z.db.clicks[set], Z.db.clickVariants[set] = { ["1"] = "Rénovation" }, { ["1"] = { tank = "Soins rapides" } } Z:ApplyClicks()
+    local cell = { unit = "raid3", GetParent = function() end }
+    local healer = Z.ClickSetOf(cell) role.raid3 = nil local tank = Z.ClickSetOf(cell) duty[3] = nil local none = Z.ClickSetOf(cell) duty[3] = "MAINTANK"
+    Z.db.clicks[set], Z.db.clickVariants[set] = kept, variants Z:ApplyClicks()
+    assert(healer == "base" and tank == "tank" and none == "base", "clic sur un tank : " .. healer .. " " .. tank .. " " .. none)
+    role.raid3 = MakeSecret() assert(Z.UnitRole("raid3") == nil, "role secret") role.raid3 = nil
+    -- moi, paladin Sacre : Fureur vertueuse des que je suis designe, retiree ensuite ; la commande le dit
+    local visible = me.IsVisible me.IsVisible = function() return true end -- (le faux client cache le cadre du groupe en raid)
+    duty = {} Be("PALADIN", PALADIN, 11486) assert(Mine() == "Aura de dévotion", Mine())
+    local function Roster() FireEvent("GROUP_ROSTER_UPDATE") RunUpdates() local t = {} for _, m in ipairs(me.missingBuffs or {}) do if m.check.self then t[#t + 1] = m.spell end end return table.concat(t, ", ") end
+    duty[7], duty[tonumber(me.unit:match("^raid(%d+)$")) or 7] = "MAINTANK", "MAINTANK"
+    assert(Z.UnitRole("player") == "TANK") local got = Roster() assert(got == "Fureur vertueuse, Aura de dévotion", "designe : " .. got)
+    local said Z.Print = function(_, text) said = said or text end Z:RoleCommand() Z.Print = old.print
+    assert(said:find(Z.L["tank principal du raid"], 1, true) and Z.translations.enUS["tank principal du raid"], tostring(said))
+    duty = {} got = Roster() assert(got == "Aura de dévotion", "retire : " .. got)
+    me.IsVisible = visible
+  end)
+  C_Spell.GetSpellName, C_SpellBook.IsSpellKnown, UnitIsUnit, UnitClass = old.name, old.known, old.isUnit, old.class
+  UnitGroupRolesAssigned, GetUnitName, C_SpecializationInfo, Z.Print = old.roles, old.full, old.info, old.print
+  rawset(_G, "UnitGUID", old.guid) rawset(_G, "GetRaidRosterInfo", old.roster) rawset(_G, "UnitInRaid", old.inRaid)
+  spent = {} FireEvent("ACTIVE_COMBAT_CONFIG_CHANGED", 7) -- plus de specialisation pour la suite
+  rawset(_G, "C_ClassTalents", old.ct) rawset(_G, "C_Traits", old.tr)
+  for k, v in pairs(saved) do Z.db[k] = v end
+  Z.char.lastChoice, Z.char.specChoice, Z.char.buffTarget, Z.class, AURAS = old.last, old.spec, old.target, old.zclass, {}
+  GROUPED, RAID, INSTANCE, INSTANCE_TYPE = old.grouped, old.raid, old.instance, old.itype
   Z:BuildData() Z:Refresh() RunUpdates()
   assert(ok, err)
 end)
@@ -19398,10 +19532,12 @@ step("refonte des options, sous-lot 10e1 : Mes raccourcis (dessin, lignes de la 
     Z.SpecName = function() return "?" end
     Z.RefreshClicks()
     assert(page.parts[spec].widget.label:GetText() == L["Raccourcis de la spécialisation %d"]:format(Z:SpecGroup()), "specialisation inconnue")
-    -- le jeu rend le nom de la classe (vu en jeu sur un chaman) : le numéro du groupe de talents
-    Z.SpecName = function() return (UnitClass("player")) end
-    Z.RefreshClicks()
-    assert(page.parts[spec].widget.label:GetText() == L["Raccourcis de la spécialisation %d"]:format(Z:SpecGroup()), "nom de la classe au lieu de la specialisation")
+    -- second groupe de talents : son numéro avec le nom, les deux groupes peuvent avoir la même spécialisation
+    local group = Z.SpecGroup
+    Z.SpecName, Z.SpecGroup = function() return "Restauration" end, function() return 2 end
+    local said = Z.RefreshClicks() or page.parts[spec].widget.label:GetText()
+    Z.SpecGroup = group
+    assert(said == L["%s : raccourcis de cette spécialisation"]:format("Restauration (2)"), "second groupe : " .. tostring(said))
     -- une ligne sans sort : « Sort » à gauche, sans icône
     list[#list + 1] = C("3", "")
     Z.RefreshClicks()
