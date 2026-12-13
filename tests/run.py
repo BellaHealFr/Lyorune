@@ -1509,6 +1509,58 @@ step("profils prets a l'emploi : chaque forme garde sa disposition", function()
   Z:Refresh()
 end)
 
+-- Icônes hors de la case (réglage iconsOutside, Barre et Bandeau) : la case se calcule sans les rangées, elles se
+-- posent à sa droite sur une ligne, de 16 à 24 pixels ; colonnes, familiers et fond de groupe s'écartent d'autant
+step("icones hors de la case : a droite de la case, colonnes et familiers ecartes", function()
+  local saved = {}
+  for _, key in ipairs({ "shape", "width", "height", "fontSize", "powerHeight", "iconsOutside", "horizontal", "pets", "layout",
+    "showHots", "showDebuffs" }) do saved[key] = Z.db[key] end
+  local raid = RAID
+  RAID = false
+  Z.db.pets, Z.db.layout, Z.db.horizontal = "OFF", "GROUP", false
+  assert(Z.defaults.iconsOutside == false, "eteint au depart")
+  Z:ApplyShape("TILE") Z.db.iconsOutside = true Z:Refresh()
+  assert(not Z.IconsOutside() and Z.SideRoom() == 0 and not Z.AuraRows().outside, "tuile : sans effet")
+  assert(Z.header:GetAttribute("columnSpacing") == Z.db.spacing, "tuile : colonnes au pas habituel")
+  for _, id in ipairs({ "BAR", "BANNER" }) do
+    Z:ApplyShape(id)
+    Z.db.iconsOutside = false Z:Refresh()
+    local inside = Z.AuraRows()
+    Z.db.iconsOutside = true Z:Refresh()
+    local W, H = Z.CellSize()
+    local rows = Z.AuraRows()
+    local hots, debuffs = rows.hots, rows.debuffs
+    local s = math.max(16, math.min(24, H - 4))
+    assert(hots.outside and hots.relative == "CELL" and hots.point == "TOPLEFT" and hots.x == W + 5 and hots.size == s
+      and hots.lines == 1, id .. " : soins a droite de la case")
+    assert(debuffs.outside and debuffs.x == hots.x + hots.width + 4 and debuffs.size == s and debuffs.lines == 1, id .. " : affaiblissements apres eux")
+    assert(hots.perLine == Z.HotSlots(rows) and debuffs.perLine == Z.DebuffSlots(rows), id .. " : toutes les places gardees")
+    assert(not debuffs.big or debuffs.big <= H + 4, id .. " : dissipables agrandis, jamais plus de 4 pixels au-dessus de la case")
+    assert(rows.side == debuffs.x + debuffs.width - W and Z.SideRoom() == rows.side, id .. " : largeur ajoutee")
+    assert(rows.homes.name.w >= inside.homes.name.w, id .. " : le nom garde au moins sa place")
+    local _, out = Z.PlacementOverlaps()
+    for _, key in ipairs(out) do assert(key ~= "hots" and key ~= "debuffs", id .. " : pas signalees hors de la case") end
+    assert(Z.header:GetAttribute("columnSpacing") == Z.db.spacing + rows.side and Z.header.petRoom == rows.side, id .. " : colonnes ecartees")
+    Z.db.horizontal = true Z:Refresh()
+    assert(Z.header:GetAttribute("xOffset") == Z.db.spacing + rows.side and Z.header.petRoom == rows.side, id .. " : en lignes")
+    Z.db.horizontal = false
+    -- familiers collés : après les icônes du maître, puis les leurs
+    Z.db.pets = "PARTY" Z:Refresh()
+    local pw, ph = Z.PetSize()
+    assert(Z.header:GetAttribute("z-petgap") == Z.PetGap() + rows.side, id .. " : familier apres les icones")
+    assert(Z.header:GetAttribute("columnSpacing") == Z.db.spacing + Z.PetGap() + rows.side + pw + Z.SideRoom(pw, ph), id .. " : place des familiers")
+    Z.db.pets = "OFF"
+    -- sans soins ni affaiblissements : rien à droite
+    Z.db.showHots, Z.db.showDebuffs = false, false Z:Refresh()
+    assert(Z.SideRoom() == 0 and Z.header:GetAttribute("columnSpacing") == Z.db.spacing, id .. " : rien a droite")
+    Z.db.showHots, Z.db.showDebuffs = saved.showHots, saved.showDebuffs
+  end
+  for key, value in pairs(saved) do Z.db[key] = value end
+  RAID = raid
+  Z.shapeUndo = nil
+  Z:Refresh()
+end)
+
 step("entre joueurs : version et envoi de configuration", function()
   assert(Z.VersionNumber("1.10.2") > Z.VersionNumber("1.9.9") and Z.VersionNumber("abc") == 0)
   local n = #PRINTED

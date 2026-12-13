@@ -260,19 +260,21 @@ function Z.PetSize()
 end
 -- Écart entre les joueurs et la colonne de leurs familiers : un vrai espace, plus large qu'entre deux cases
 function Z.PetGap() return db.spacing + 8 end
+-- Écart entre un joueur et son familier collé à sa droite : après les icônes hors de la case du joueur (Z.SideRoom)
+function Z.PetOffset() return Z.PetGap() + (db.horizontal and 0 or Z.SideRoom()) end
 -- Place gardée aux familiers collés à leur maître (groupe de cinq) : à droite de chaque joueur, ou dessous quand les
 -- groupes sont en lignes (C76 : à droite, elle écartait tous les joueurs). Rend la largeur, puis la hauteur.
 function Z.PetRoom()
 	if db.pets == "OFF" then return 0, 0 end
 	local width, height = Z.PetSize()
 	if db.horizontal then return 0, Z.PetGap() + height end
-	return Z.PetGap() + width, 0
+	return Z.PetOffset() + width + Z.SideRoom(width, height), 0
 end
 -- Pose un familier contre son maître, après un vrai espace (aussi dans CONFIG_SNIPPET, pour une case créée en combat)
 function Z.PlacePet(pet, owner)
 	pet:ClearAllPoints()
 	if db.horizontal then pet:SetPoint("TOP", owner, "BOTTOM", 0, -Z.PetGap())
-	else pet:SetPoint("LEFT", owner, "RIGHT", Z.PetGap(), 0) end
+	else pet:SetPoint("LEFT", owner, "RIGHT", Z.PetOffset(), 0) end
 end
 
 -- Taille des icônes de la case (rôle, marqueur, grande icône...) : 30 % de sa hauteur, 10 pixels au moins.
@@ -2515,7 +2517,7 @@ local function CreateExtraButton(h, i)
 end
 
 local function LayoutExtra(h, width, height)
-	local count = 0
+	local count, step = 0, width + db.spacing + Z.SideRoom() -- (en ligne : après les icônes hors de la case)
 	for i, slot in ipairs(EXTRA_SLOTS) do
 		local b = extraButtons[i]
 		if db[slot.option] then
@@ -2523,7 +2525,7 @@ local function LayoutExtra(h, width, height)
 			b:ClearAllPoints()
 			b:SetSize(width, height)
 			local x, y = 0, 0
-			if db.horizontal then x = count * (width + db.spacing) else y = -count * (height + db.spacing) end
+			if db.horizontal then x = count * step else y = -count * (height + db.spacing) end
 			b:SetPoint("TOPLEFT", h, "TOPLEFT", x, y)
 			RegisterUnitWatch(b)
 			count = count + 1
@@ -2534,7 +2536,7 @@ local function LayoutExtra(h, width, height)
 	end
 	local across = math.max(count, 1)
 	if db.horizontal then
-		h:SetSize(across * width + (across - 1) * db.spacing, height)
+		h:SetSize(across * step - db.spacing - Z.SideRoom(), height)
 	else
 		h:SetSize(width, across * height + (across - 1) * db.spacing)
 	end
@@ -2580,7 +2582,7 @@ local function HeaderAttributes(h, width, height, petWidth, petHeight, grid, per
 	h:SetAttribute("z-height", pets and petHeight or height)
 	h:SetAttribute("z-petwidth", petWidth) -- case du familier en face de son maître (cadre « Groupe », CONFIG_SNIPPET)
 	h:SetAttribute("z-petheight", petHeight)
-	h:SetAttribute("z-petgap", Z.PetGap())
+	h:SetAttribute("z-petgap", Z.PetOffset())
 	h:SetAttribute("z-petbelow", db.horizontal or nil)
 	-- « Groupe » ne montre jamais plus de 5 joueurs : pas de colonnes en trop, donc pas de cases en trop
 	h:SetAttribute("maxColumns", math.ceil((def.key == "main" and 5 or 40) / perColumn))
@@ -2633,10 +2635,13 @@ local function HeaderAttributes(h, width, height, petWidth, petHeight, grid, per
 	-- Familiers : leur place à droite de chaque joueur du cadre « Groupe », ou dessous en lignes
 	local petRoom, petDrop = 0, 0
 	if def.key == "main" then petRoom, petDrop = Z.PetRoom() end
+	-- Icônes hors de la case : à droite de chaque case, les cases voisines s'écartent d'autant
+	local side = pets and Z.SideRoom(petWidth, petHeight) or Z.SideRoom()
+	if petRoom == 0 then petRoom = side end -- (la place des familiers compte déjà celle des icônes)
 	h.petRoom, h.petDrop = petRoom, petDrop -- au-delà du bord du cadre (fond de groupe)
 	if db.horizontal then
 		h:SetAttribute("point", "LEFT")
-		h:SetAttribute("xOffset", db.spacing)
+		h:SetAttribute("xOffset", db.spacing + side)
 		h:SetAttribute("yOffset", 0)
 		h:SetAttribute("columnAnchorPoint", "TOP")
 		-- colonne des familiers du raid : chaque rangée à la hauteur d'une ligne de joueurs
@@ -2743,6 +2748,7 @@ local function ApplyLayout()
 		end
 	end
 	local gap = (db.showGroupLabels or db.lockMode == "FREE") and LABEL_SPACE or 0
+	local side = Z.SideRoom() -- icônes hors de la case, à droite de chaque case
 	local grid = db.layout == "GRID"
 	local perColumn = grid and db.gridSize or 5
 	local roles
@@ -2782,12 +2788,13 @@ local function ApplyLayout()
 		h:ClearAllPoints()
 		local previous = def.raid and raidHeaders[def.raid - 1]
 		local apart = db.spacing + (db.groupPanel and 2 * PANEL_OUTSET or 0) -- deux fonds de groupe ne se touchent pas
+		if not db.horizontal then apart = apart + side end -- (en colonnes : après les icônes hors de la case)
 		local fixed = def.raid and db.keepGroupPlace and db.layout == "GROUP"
 		if def.key == "pets" and db.horizontal then -- à droite de la première ligne de groupes
-			h:SetPoint("TOPLEFT", anchors[def.pos], "BOTTOMLEFT", perColumn * (width + db.spacing) - db.spacing + Z.PetGap(),
+			h:SetPoint("TOPLEFT", anchors[def.pos], "BOTTOMLEFT", perColumn * (width + db.spacing + side) - db.spacing + Z.PetGap(),
 				-gap - math.floor((height - petHeight) / 2))
 		elseif def.key == "pets" and lastRaid then -- au milieu de la première ligne de joueurs
-			h:SetPoint("TOPLEFT", lastRaid, "TOPRIGHT", Z.PetGap(), -math.floor((height - petHeight) / 2))
+			h:SetPoint("TOPLEFT", lastRaid, "TOPRIGHT", Z.PetGap() + side, -math.floor((height - petHeight) / 2))
 		elseif fixed and db.horizontal then
 			h:SetPoint("TOPLEFT", anchors[def.pos], "BOTTOMLEFT", 0, -gap - (def.raid - 1) * (height + apart + gap))
 		elseif fixed then

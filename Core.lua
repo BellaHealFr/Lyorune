@@ -68,6 +68,7 @@ Z.defaults = {
 	assignPlayers = {},        -- joueurs dont je m'occupe (un tank...), par nom : assignPlayers["Nom-Royaume"] = true
 	assignFade = false,        -- (éteint au départ) estomper un peu les autres joueurs
 	autoShrink = false,        -- réduire les cases en grand raid
+	iconsOutside = false,      -- Barre et Bandeau : mes soins et les affaiblissements à droite de la case (Themes.lua, Z.SideRoom)
 	labelOptions = true,       -- clic droit sur une étiquette « Groupe » : ouvrir les options
 	lockMode = "FREE",         -- déplacement des cadres : libre, verrouillé, ou en maintenant Alt, Ctrl ou Maj
 	showGroupLabels = true,    -- « Groupe 1 »... au-dessus de chaque colonne (ou le rôle en rangement par rôle)

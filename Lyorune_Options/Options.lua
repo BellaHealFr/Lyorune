@@ -464,7 +464,11 @@ local function DrawThumb(thumb)
 	local cell = thumb.cell
 	-- (largeur du fond gardée à la construction : le cadre n'a pas encore sa taille avant d'être posé dans la page)
 	local w, h = thumb.boxW or THUMB_W, thumb.boxW and LINE.SHAPE.BOX_H + 14 or THUMB_H
-	cell:SetScale(math.min(1, (w - 20) / shape.width, (h - 22) / shape.height))
+	local side = 0 -- icônes hors de la case (Z.SideRoom) : la vignette compte leur place, la case recule d'autant
+	Z.WithShape(thumb.id, function() side = Z.SideRoom(shape.width, shape.height) end)
+	cell:SetScale(math.min(1, (w - 20) / (shape.width + side), (h - 22) / shape.height))
+	cell:ClearAllPoints()
+	cell:SetPoint("CENTER", thumb.box or thumb, "CENTER", -side / 2, thumb.box and 0 or 6)
 	Z.WithShape(thumb.id, function() Z.DrawFakeCell(cell, 2, true, shape.width, shape.height) end)
 
 	thumb.chosen = db.shape == thumb.id
@@ -488,15 +492,12 @@ local function BuildThumb(parent, id, label, onClick, width)
 		thumb.box = LINE.DarkBox(thumb, LINE.SHAPE.PAD, LINE.SHAPE.PAD, LINE.SHAPE.BOX_H)
 		thumb.boxW = width - 2 * LINE.SHAPE.PAD
 		cell:SetParent(thumb.box)
-		cell:SetPoint("CENTER", thumb.box, "CENTER")
 		local shape = Z.shapes[id]
 		thumb.size = UI.Label(thumb, 10.5, nil, "dim")
 		thumb.size:SetPoint("BOTTOMRIGHT", -6, 5)
 		thumb.size:SetText(L["%d × %d, texte %d"]:format(shape.width, shape.height, shape.fontSize))
-	else
-		cell:SetPoint("CENTER", 0, 6)
 	end
-	thumb.cell = cell
+	thumb.cell = cell -- (posée par DrawThumb)
 
 	thumb:SetScript("OnClick", function(self)
 		PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856)
@@ -3189,6 +3190,7 @@ function HOME.RaidFrame(page, width)
 		local petGap = Z.PetGap()
 		local partyPets = party and db.pets ~= "OFF"
 		local raidPets = not party and db.pets == "RAID"
+		local side, petSide = Z.SideRoom(w, h), Z.SideRoom(petW, petH) -- icônes hors de la case, à droite de chacune
 		local owners, petUsed = {}, 0
 		-- cases à leur place, bloc par bloc (à l'échelle 1, dans le cadre réduit ensuite)
 		local used, labelUsed, x0, y0 = 0, 0, 0, 0
@@ -3206,6 +3208,7 @@ function HOME.RaidFrame(page, width)
 			-- 07/12 : réservée partout, elle écartait les blocs et réduisait la miniature jusqu'à la rendre illisible)
 			local petRoom, petDrop = 0, 0
 			if partyPets then for _, m in ipairs(block.list) do if m.pet then petRoom, petDrop = Z.PetRoom() break end end end
+			if petRoom == 0 then petRoom = side end -- (la place des familiers compte déjà celle des icônes)
 			local columns, slots = math.ceil(n / perColumn), math.min(n, perColumn)
 			local bw = rows and slots * (w + sp + petRoom) - sp or columns * (w + sp + petRoom) - sp
 			local bh = rows and columns * (h + sp + petDrop) - sp or slots * (h + sp) - sp
@@ -3284,10 +3287,10 @@ function HOME.RaidFrame(page, width)
 				local column, line = math.floor((k - 1) / perColumn), (k - 1) % perColumn
 				local px, py
 				if rows then
-					px = fullW + petGap + line * (petW + sp)
+					px = fullW + petGap + line * (petW + sp + petSide)
 					py = labelH + column * (h + sp) + math.floor((h - petH) / 2)
 				else
-					px = fullW + petGap + column * (petW + sp)
+					px = fullW + petGap + column * (petW + sp + petSide)
 					py = labelH + line * (h + sp) + math.floor((h - petH) / 2)
 				end
 				pet:SetPoint("TOPLEFT", self.holder, "TOPLEFT", px, -py)
@@ -3297,7 +3300,7 @@ function HOME.RaidFrame(page, width)
 		for i = petUsed + 1, #self.pets do self.pets[i]:Hide() end
 		if raidPets and #owners > 0 then -- la colonne des familiers élargit le dessin
 			local columns = math.ceil(#owners / perColumn)
-			fullW = fullW + petGap + (rows and math.min(#owners, perColumn) or columns) * (petW + sp) - sp
+			fullW = fullW + petGap + (rows and math.min(#owners, perColumn) or columns) * (petW + sp + petSide) - sp
 		end
 		for i = used + 1, #self.cells do self.cells[i]:Hide() end
 		for i = labelUsed + 1, #self.labels do self.labels[i]:Hide() end
@@ -5197,14 +5200,15 @@ ILL.Debuffs = ILL.Make(function()
 		kind = "debuffCell", build = ILL.DebuffCell, go = "debuffMode", caption = caption, captionW = 220,
 		paint = function(art)
 			local cellW, cellH = Z.CellSize()
-			local scale = math.min(T.W / cellW, T.H / cellH)
+			local side = Z.SideRoom(cellW, cellH) -- (icônes hors de la case comprises)
+			local scale = math.min(T.W / (cellW + side), T.H / cellH)
 			art.cell:SetScale(scale)
 			-- (le cadre et l'image du type : le premier à dissiper, comme une vraie case, icônes cachées ou non)
 			Z.DrawFakeCell(art.cell, 3, false, cellW, cellH, nil, Z.FakePose({ class = "WARRIOR", health = 58, debuffs = row,
 				dispelKind = dispellable[1] and dispellable[1].dispelName }))
 			art.cell:ClearAllPoints()
 			art.cell:SetPoint("BOTTOMLEFT", art, "BOTTOMLEFT", 0, 0)
-			art:SetSize(cellW * scale, cellH * scale + T.ROOM)
+			art:SetSize((cellW + side) * scale, cellH * scale + T.ROOM)
 			-- l'infobulle du jeu au survol de la première icône (réglage « Infos des icônes »)
 			local first = row[1] and art.cell.debuffs and art.cell.debuffs[1]
 			local tip = first and db.auraTooltips ~= "NO"
@@ -5772,13 +5776,14 @@ function ILL.BuildPing(f)
 end
 function ILL.PaintPing(art)
 	local cellW, cellH = Z.CellSize()
-	local scale = math.min(130 / cellW, 44 / cellH)
+	local side = Z.SideRoom(cellW, cellH) -- (icônes hors de la case comprises)
+	local scale = math.min(130 / (cellW + side), 44 / cellH)
 	art.cell:SetScale(scale)
 	Z.DrawFakeCell(art.cell, 3, false, cellW, cellH, nil, Z.FakePose({ class = Z.class, health = 80,
 		name = UnitName("player"), role = "HEALER" }))
 	art.edge:SetShown(Z.db.pingCells)
 	art.pointer:SetShown(Z.db.pingCells)
-	art:SetSize(cellW * scale, cellH * scale)
+	art:SetSize((cellW + side) * scale, cellH * scale)
 end
 ILL.Hover = ILL.FollowClicks(ILL.Make(function()
 	local db = Z.db
@@ -5808,7 +5813,7 @@ ILL.APP = {
 	-- réglages qui changent l'allure d'une case : chaque bande et chaque vignette d'Apparence les suit
 	LOOK = { "shape", "corners", "theme", "texture", "highContrast", "color", "classIntensity", "brightness", "showName",
 		"text", "fontSize", "manaBars", "powerHeight", "manaColor", "manaPercent", "scale", "spacing", "autoShrink",
-		"frameAlpha", "rangeAlpha", "smooth" },
+		"iconsOutside", "frameAlpha", "rangeAlpha", "smooth" },
 	-- (index des faux joueurs : des places de dégâts, ILL.PLACES ; un soigneur reçoit son rôle posé)
 	PLAYERS = { WARRIOR = { 3, 63 }, DRUID = { 4, 100 }, MAGE = { 5, 48 }, PALADIN = { 8, 82 }, ROGUE = { 9, 31 } },
 	COLORS = { "WARRIOR", "DRUID", "MAGE", "PALADIN", "ROGUE" },
@@ -5864,16 +5869,18 @@ function ILL.PaintCells(art, specs, gap, pad)
 		local cell = art.cells[i] or Z.FakeCell(art)
 		art.cells[i] = cell
 		local k, who = s.k or 1, ILL.APP.PLAYERS[s.class] or { 3, 100 }
+		local side = 0 -- icônes hors de la case (Z.SideRoom) : la case suivante s'écarte d'autant
 		ILL.With(s.with, function()
 			Z.DrawFakeCell(cell, who[1], false, s.w / k, s.h / k, nil, Z.FakePose({ class = s.class, health = s.health or who[2],
 				range = s.range, role = s.role, mana = s.mana }))
+			side = Z.SideRoom(s.w / k, s.h / k) * k
 		end)
 		cell:SetScale(k)
 		if s.alpha then cell:SetAlpha(cell:GetAlpha() * s.alpha) end
 		cell:ClearAllPoints()
 		cell:SetPoint("LEFT", art, "LEFT", x / k, 0) -- (décalage compté à l'échelle de la case)
 		cell:Show()
-		x, tall = x + s.w + (gap or ILL.APP.GAP), math.max(tall, s.h)
+		x, tall = x + s.w + side + (gap or ILL.APP.GAP), math.max(tall, s.h)
 	end
 	for i = #specs + 1, #art.cells do art.cells[i]:Hide() end
 	return x - (gap or ILL.APP.GAP) + (pad or 0), tall + 2 * (pad or 0)
@@ -5916,8 +5923,10 @@ ILL.Size = ILL.Make(function()
 		return specs
 	end
 	local function Px(v) return math.floor(v * k + 0.5) end -- (légendes : la taille à l'écran, échelle comprise)
+	local side = Z.SideRoom(db.width, db.height) -- icônes hors de la case : la légende dit l'écart en plus
 	local figs = { ILL.CellsFig("taille", Group(db.width, db.height), "width", L["Taille réelle : %d × %d, espacement %d"]:format(
-		Px(db.width), Px(db.height), Px(db.spacing)), db.spacing * k, false, 250) }
+		Px(db.width), Px(db.height), Px(db.spacing)) .. (side > 0 and L[", hors de la case : colonnes écartées de %d px"]:format(Px(side)) or ""),
+		db.spacing * k, false, 250) }
 	if db.autoShrink then
 		if Z:Shape().shrink then -- (Z.CellSize : les mêmes seuils que les vraies cases, 11 à 20 puis 21 à 40 joueurs)
 			for _, raid in ipairs({ { 20, "11 à 20 joueurs : %d × %d" }, { 40, "21 à 40 joueurs : %d × %d" } }) do
@@ -6381,7 +6390,7 @@ function ILL.PaintBuffColumn(art)
 	else
 		y = y - B.CELL_GAP
 	end
-	art:SetSize(B.CELL_W, y)
+	art:SetSize(B.CELL_W + Z.SideRoom(B.CELL_W, B.CELL_H), y) -- (icônes hors de la case comprises)
 end
 
 -- La fenêtre « où vous voulez » (Buffs.lua, ShowWindow) : son titre, une ligne par buff, hors de portée plus pâle
@@ -6531,8 +6540,9 @@ function ILL.PaintMine(art)
 	local M, G = ILL.MINE, ILL.LAYOUT.GOLD
 	local groups, players = Z.AssignChoice()
 	local any = next(groups) ~= nil or next(players) ~= nil
+	local side = Z.SideRoom(M.CELL_W, M.CELL_H) -- icônes hors de la case : les groupes s'écartent d'autant
 	for g = 1, M.GROUPS do
-		local x = (g - 1) * (M.CELL_W + M.COL_GAP)
+		local x = (g - 1) * (M.CELL_W + side + M.COL_GAP)
 		local label = art.labels[g] or UI.Text(art, 9.5)
 		art.labels[g] = label
 		label:SetTextColor(G[1], G[2], G[3])
@@ -6553,7 +6563,7 @@ function ILL.PaintMine(art)
 			cell:Show()
 		end
 	end
-	art:SetSize(M.GROUPS * M.CELL_W + (M.GROUPS - 1) * M.COL_GAP, M.LABEL_H + M.PER * M.CELL_H + (M.PER - 1) * M.GAP)
+	art:SetSize(M.GROUPS * (M.CELL_W + side) + (M.GROUPS - 1) * M.COL_GAP, M.LABEL_H + M.PER * M.CELL_H + (M.PER - 1) * M.GAP)
 end
 -- La ligne de la discussion : la répartition reçue (vraie), sinon un exemple avec mes groupes
 function ILL.BuildChat(f)
@@ -6883,11 +6893,12 @@ end
 function ILL.PaintMyCell(art)
 	local S, db = ILL.SIGNAL, Z.db
 	local cellW, cellH = Z.CellSize()
-	local k = math.min(S.CELL_W / cellW, S.CELL_H / cellH)
+	local side = Z.SideRoom(cellW, cellH) -- (icônes hors de la case comprises)
+	local k = math.min(S.CELL_W / (cellW + side), S.CELL_H / cellH)
 	art.cell:SetScale(k)
 	Z.DrawFakeCell(art.cell, 2, false, cellW, cellH, nil, Z.FakePose({ class = Z.class or Z.PreviewMember(2), health = 88,
 		role = "HEALER", mana = S.MY_MANA, name = UnitName("player") }))
-	art:SetSize(cellW * k, cellH * k)
+	art:SetSize((cellW + side) * k, cellH * k)
 	local line = Z.FiveSecondLine(art.cell) -- (au-dessus de la barre de mana, sinon au bas de la vie)
 	if not art.loop then
 		art.loop = line:CreateAnimationGroup()
@@ -8795,6 +8806,7 @@ local function Chapters()
 				{ "step", "scale", "Échelle générale (%)", "Agrandit ou réduit tous les cadres de Lyorune d'un coup." },
 				{ "step", "spacing", "Espacement", "Écart entre deux cases, en pixels." },
 				{ "check", "autoShrink", "Réduire les cases en grand raid", desc = "Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 20 de 15 %, jamais au point de faire passer les icônes sous 16 pixels ni d'écraser le nom (avec « Petite case : retirer le moins utile », la case rétrécit et garde moins d'icônes). Barre et Bandeau en largeur seulement, le Carré ne change pas. Un groupe qui change en plein combat : la taille suit à la fin du combat." },
+				{ "check", "iconsOutside", "Icônes hors de la case", "Barre et Bandeau : vos soins et les affaiblissements se placent à droite de la case, sur une ligne, de 16 à 24 pixels selon sa hauteur. La case ne garde que le nom, la vie et ses autres icônes, et peut être plus petite ; les colonnes et les familiers s'écartent pour leur faire la place.", desc = "Barre et Bandeau : les icônes à droite de la case.", dep = { "shape", { "BAR", "BANNER" } } },
 				{ "check", "smallRetreat", "Petite case : retirer le moins utile", "Quand la place manque (petite case, grand raid, beaucoup d'icônes réglées), les icônes restent à 16 pixels tant que possible et le moins utile part : les soins des autres soigneurs, l'icône de classe, le 2e affaiblissement que vous ne dissipez pas, vos buffs à reposer sauf le premier, puis vos soins en trop. Ce que vous dissipez part en dernier. Éteint : rien n'est retiré, les icônes rapetissent.", desc = "Des icônes lisibles : le moins utile part d'abord." },
 			} },
 			{ "Couleurs", tab = "Couleurs et transparence", {
@@ -9919,13 +9931,17 @@ local function BuildWitness()
 	col.Update = function()
 		local db = Z.db
 		local width, height = Z.CellSize()
-		stage.cell:SetScale(math.min(1.9, (STAGE_W - 24) / width, (STAGE_H - 24) / height))
+		-- icônes hors de la case (Z.SideRoom) : comptées dans la place, la case recule d'autant vers la gauche
+		local side = Z.SideRoom(width, height)
+		stage.cell:SetScale(math.min(1.9, (STAGE_W - 24) / (width + side), (STAGE_H - 24) / height))
+		stage.cell:ClearAllPoints()
+		stage.cell:SetPoint("CENTER", -side / 2, 0)
 		local _, _, hots = Z.DrawFakeCell(stage.cell, 2, true, width, height)
 		stage.gold:SetShown(stage.cell.assign:IsShown())
 		stage.holder:SetAlpha(db.frameAlpha / 100)
 		col.legend:SetText(WitnessLegend(hots))
-		local mini = math.min(1, 74 / width, 34 / height)
-		local w, h = width * mini, height * mini
+		local mini = math.min(1, 74 / (width + side), 34 / height)
+		local w, h = (width + side) * mini, height * mini
 		for i, slot in ipairs(group.slots) do
 			local row, place = math.floor((i - 1) / 3), (i - 1) % 3
 			local inRow = row == 0 and 3 or 2
@@ -9933,6 +9949,8 @@ local function BuildWitness()
 			slot:ClearAllPoints()
 			slot:SetPoint("TOPLEFT", (STAGE_W - inRow * w - (inRow - 1) * 3) / 2 + place * (w + 3), -8 - row * (h + 3))
 			slot.cell:SetScale(mini)
+			slot.cell:ClearAllPoints()
+			slot.cell:SetPoint("CENTER", -side / 2, 0)
 			Z.DrawFakeCell(slot.cell, i, false, width, height)
 		end
 		group:SetHeight(16 + 2 * h + 3)

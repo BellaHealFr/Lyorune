@@ -396,7 +396,11 @@ function Z.DebuffIcon(b, index, mine)
 	end
 	local icon = RowIcon(b, b.debuffs, index, row, dx, dy)
 	icon.zBig = row.big and mine and true or nil
-	if icon.zBig then icon:SetSize(row.big, row.big) end
+	if icon.zBig then
+		icon:SetSize(row.big, row.big)
+		-- hors de la case : centrée sur la ligne, comme les petites
+		if row.outside then Z.RowSpot(b, icon, row, index, dx, dy + math.floor(row.extra / 2)) end
+	end
 	return icon
 end
 

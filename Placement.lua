@@ -510,8 +510,10 @@ function Z.PlacementOverlaps()
 		table.sort(keys)
 		for i, a in ipairs(keys) do
 			local r = rects[a]
-			local out = r[1] < -EDGE or r[2] > W + EDGE or r[3] < -EDGE or r[4] > H + EDGE
 			local whole = ROW_PART[a] or a
+			-- (icônes hors de la case, réglage « iconsOutside » : leurs rangées sont à leur place hors de la case)
+			local out = not (rows[whole] and rows[whole].outside)
+				and (r[1] < -EDGE or r[2] > W + EDGE or r[3] < -EDGE or r[4] > H + EDGE)
 			if out and not seen[whole] then seen[whole] = true outside[#outside + 1] = whole end
 			for j = i + 1, #keys do
 				local b = keys[j]

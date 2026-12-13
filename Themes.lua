@@ -121,6 +121,12 @@ function Z:Shape()
 	return Z.shapes[Z.db.shape] or Z.shapes.TILE
 end
 
+-- Icônes hors de la case (réglage « iconsOutside ») : Barre et Bandeau seulement, sans effet en Tuile et en Carré
+function Z.IconsOutside()
+	local rules = Z:Shape().auras
+	return Z.db.iconsOutside and rules and rules.inline and true or false
+end
+
 ----------------------------------------------------------------------------------------------------
 -- Rangées d'icônes de la forme choisie, à la taille de la case : un seul calcul, lu par les vraies cases
 -- (Auras.lua, Containers.lua), le mode test, la case témoin et les bornes de l'éditeur (Placement.lua).
@@ -351,6 +357,11 @@ local function Lay(W, H, trial, floor, most, gone, tiny, extra)
 	local hotsOn = db.showHots and true or false
 	local debuffsOn = db.showDebuffs and true or false
 	local defOn = db.showDefensives and true or false
+	-- Icônes hors de la case (réglage « iconsOutside », Barre et Bandeau) : la case se calcule comme sans mes soins ni
+	-- les affaiblissements, toutes leurs places gardées ; leurs rangées se posent à sa droite (plus bas, Outside)
+	local outside = Z.IconsOutside()
+	local hotsOut, debuffsOut = outside and hotsOn, outside and debuffsOn
+	if outside then hotsOn, debuffsOn = false, false end
 	local powerH = db.manaBars ~= "OFF" and Z.PowerHeight(trial and H) + 1 or 0
 	local hpH = H - 2 * inset - powerH -- la barre de vie la plus basse : celle d'une case avec sa barre de mana
 	local foot = inset + powerH + 1 -- bas des icônes du bas (Tuile, Carré), un pixel au-dessus de la barre de mana
@@ -851,7 +862,9 @@ local function Lay(W, H, trial, floor, most, gone, tiny, extra)
 		lines = 1, dirX = 1, dirY = -1, flow = "TOPLEFT", width = s, height = s }
 
 	if inline then
-		local x, defLine = rows.textX - (oneRow and rows.textW or digits) - GAP, math.floor(W * 0.5)
+		-- (Bandeau sans rangée dans la case, rows.textSpare absent : la vie garde toute la ligne, le défensif se pose
+		-- juste avant son chiffre)
+		local x, defLine = rows.textX - ((oneRow and rows.textSpare) and rows.textW or digits) - GAP, math.floor(W * 0.5)
 		-- sur deux lignes : juste avant les rangées, sur la ligne du nom (plus bas)
 		if rows.twoLines then x = math.min(-2, rows.twoLines - GAP - (W - inset)) end
 		if rows.rowsLeft then x = math.min(-2, rows.rowsLeft - GAP - (W - inset)) end
@@ -923,6 +936,34 @@ local function Lay(W, H, trial, floor, most, gone, tiny, extra)
 			and H / 2 + centerY - private / 2 < foot + rows.debuffs.height + GAP + rows.debuffs.overSize then rows.tight = true end
 	end
 	rows.privateSize = private
+
+	-- Icônes hors de la case (décision de l'auteur, 11/12/2026) : mes soins puis les affaiblissements sur une ligne, à
+	-- 5 pixels du bord droit de la case, de 16 à 24 pixels selon sa hauteur (la taille de l'éditeur s'applique
+	-- ensuite) ; ceux que je dissipe un quart plus grands (« dispelBig »), jamais plus de 4 pixels au-dessus de la
+	-- hauteur de la case. rows.side : la largeur ajoutée à droite de la case (Z.SideRoom), 0 sans ces rangées.
+	rows.side, rows.outside = 0, outside or nil
+	if outside then
+		local s = math.max(FLOOR, math.min(24, H - 4))
+		local x = W + 5
+		local function Out(key, count)
+			local size = math.max(MIN_ICON, math.floor(s * Z.ElementScale(key) + 0.5))
+			local n = math.max(1, count)
+			local width = n * (size + GAP) - GAP
+			rows[key] = { point = "TOPLEFT", relative = "CELL", x = x, y = -math.floor((H - size) / 2), size = size, recess = 0,
+				perLine = n, lines = 1, dirX = 1, dirY = -1, room = width, width = width, height = size, outside = true }
+			return rows[key]
+		end
+		local hots = Out("hots", hotSlots)
+		if hotsOut then x = x + hots.width + 2 * GAP end
+		local row = Out("debuffs", debuffSlots)
+		local grow = db.dispelBig and math.max(0, math.min(math.floor(row.size * 1.25 + 0.5), H + 4) - row.size) or 0
+		if grow > 0 then
+			row.extra, row.big, row.bigs = grow, row.size + grow, math.min(select(2, Z.DebuffPlaces(rows)), row.perLine)
+			row.width = row.width + row.bigs * grow
+		end
+		if debuffsOut then x = x + row.width elseif hotsOut then x = x - 2 * GAP else x = W end
+		rows.side = x - W
+	end
 
 	-- Point F, décision de l'auteur (07/12/2026) : les barres fines de mes soins dans la zone des icônes, côte à côte
 	-- sur 2 colonnes (une seule si le jeu ne passe pas à la ligne), à l'épaisseur qui tient (3 pixels au plus).
@@ -999,7 +1040,7 @@ end
 -- garde son bouton à chaque affaiblissement, un deuxième passé en tête serait resté petit.
 local function BigExtra(rows)
 	local db, rules, row = Z.db, Z:Shape().auras or Z.shapes.TILE.auras, rows.debuffs
-	if not (db.dispelBig and db.showDebuffs) then return 0 end
+	if not (db.dispelBig and db.showDebuffs) or rows.outside then return 0 end -- (hors de la case : Lay les agrandit)
 	local count = math.max(1, math.min(select(2, Z.DebuffPlaces(rows)), row.perLine))
 	local high, wide
 	if rules.inline then
@@ -1041,6 +1082,14 @@ end
 function Z.AuraRows(width, height)
 	local W, H = Z.CellSize()
 	return Build(width or W, height or H)
+end
+
+-- Largeur ajoutée à droite d'une case par les icônes hors de la case (0 sans elles) : les colonnes, les familiers et
+-- le fond de groupe s'écartent d'autant (Frames.lua, Preview.lua, miniatures des options). width, height : une autre
+-- case que celle des joueurs (familier).
+function Z.SideRoom(width, height)
+	if not Z.IconsOutside() then return 0 end
+	return Z.AuraRows(width, height).side or 0
 end
 
 Z.READABLE = FLOOR -- en dessous, une icône se lit mal

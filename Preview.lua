@@ -1171,6 +1171,9 @@ local function Layout()
 	local petsShown = db.pets == "RAID" or (party and db.pets == "PARTY")
 	local petRoom, petDrop = 0, 0
 	if party then petRoom, petDrop = Z.PetRoom() end
+	-- icônes hors de la case (Z.SideRoom) : à droite de chaque case, comptées dans la place des familiers collés
+	local side, petSide = Z.SideRoom(), Z.SideRoom(petWidth, petHeight)
+	if petRoom == 0 then petRoom = side end
 	local owners = {}
 	local pass = {} -- rangées d'icônes : un seul calcul pour toutes les fausses cases (Z.PassRows, comme Z:Refresh)
 	wipe(cellOf)
@@ -1181,7 +1184,7 @@ local function Layout()
 			local group, slot = math.floor((place - 1) / perColumn), (place - 1) % perColumn
 			local x, y
 			if db.horizontal then
-				x, y = slot * (width + db.spacing), -group * (height + db.spacing + apart + petDrop)
+				x, y = slot * (width + db.spacing + petRoom), -group * (height + db.spacing + apart + petDrop)
 			else
 				x, y = group * (width + db.spacing + apart + petRoom), -slot * (height + db.spacing)
 			end
@@ -1220,10 +1223,10 @@ local function Layout()
 			local column, line = math.floor((k - 1) / perColumn), (k - 1) % perColumn -- comme le vrai cadre
 			local x, y
 			if db.horizontal then
-				x = perColumn * (width + db.spacing) - db.spacing + gapToPets + line * (petWidth + db.spacing)
+				x = perColumn * (width + db.spacing + side) - db.spacing + gapToPets + line * (petWidth + db.spacing + petSide)
 				y = -column * (height + db.spacing) - math.floor((height - petHeight) / 2)
 			else
-				x = groups * (width + db.spacing + apart) - db.spacing - apart + gapToPets + column * (petWidth + db.spacing)
+				x = groups * (width + db.spacing + apart + side) - db.spacing - apart + gapToPets + column * (petWidth + db.spacing + petSide)
 				y = -line * (height + db.spacing) - math.floor((height - petHeight) / 2)
 			end
 			pet:SetPoint("TOPLEFT", container, "TOPLEFT", x, y)

@@ -2353,7 +2353,7 @@ function UI.Band(parent, width, draw, keys)
 			end
 			local row = rows[#rows]
 			row.figs[#row.figs + 1] = f
-			local shown, w, h -- la case, ou le dessin de la figure
+			local shown, w, h, dx -- la case, ou le dessin de la figure ; dx : recul de la case (icônes hors de la case)
 			for kind, art in pairs(f.arts) do art:SetShown(kind == fig.kind) end
 			if fig.kind then
 				if f.cell then f.cell:Hide() end
@@ -2366,11 +2366,13 @@ function UI.Band(parent, width, draw, keys)
 				f.cell = f.cell or Z.FakeCell(f)
 				shown = f.cell
 				f.cell:Show()
-				local scale = math.min((fig.w or 140) / cellW, (fig.h or 40) / cellH)
+				-- (icônes hors de la case, Z.SideRoom : la figure compte leur place, la case recule d'autant)
+				local side = Z.SideRoom(cellW, cellH)
+				local scale = math.min((fig.w or 140) / (cellW + side), (fig.h or 40) / cellH)
 				f.cell:SetScale(scale)
 				if fig.pose then fig.pose.glide = glide end
 				Z.DrawFakeCell(f.cell, fig.index or 3, false, cellW, cellH, nil, fig.pose)
-				w, h = cellW * scale, cellH * scale
+				w, h, dx = (cellW + side) * scale, cellH * scale, -side / 2
 			end
 			-- l'aspect de la case a changé (sa légende le dit) : elle paraît en fondu
 			if animate and same and f.said and f.said ~= fig.caption then
@@ -2390,7 +2392,7 @@ function UI.Band(parent, width, draw, keys)
 			f.caption:SetWidth(fw)
 			f:SetSize(fw, h + B.CAPTION_GAP + f.caption:GetStringHeight())
 			shown:ClearAllPoints()
-			shown:SetPoint("TOP", f, "TOP", 0, 0)
+			shown:SetPoint("TOP", f, "TOP", dx or 0, 0)
 			f.caption:ClearAllPoints()
 			f.caption:SetPoint("TOP", f, "TOP", 0, -(h + B.CAPTION_GAP))
 			f.x = x
