@@ -1561,6 +1561,54 @@ step("icones hors de la case : a droite de la case, colonnes et familiers ecarte
   Z:Refresh()
 end)
 
+-- « Lisible sur mon écran » (screenPx) : les 16 pixels comptés à l'écran (768 / hauteur réelle, échelles comprises),
+-- plancher de la réduction en grand raid, taille de lecture et trait vert des curseurs
+step("lisible sur mon ecran : pixels de l'ecran, plancher, lecture et trait vert", function()
+  local saved = {}
+  for _, key in ipairs({ "shape", "width", "height", "fontSize", "powerHeight", "screenPx", "scale", "autoShrink", "hotStyle" }) do saved[key] = Z.db[key] end
+  local physical, uiScale = GetPhysicalScreenSize, UIParent.GetEffectiveScale
+  assert(Z.defaults.screenPx == false, "eteint au depart")
+  Z:ApplyShape("TILE") Z.db.scale = 100 Z:Refresh()
+  assert(Z.ScreenRatio() == 1 and Z.ReadableFloor() == 16 and Z.ShownPx(16) == 16, "eteint : pixels de la case")
+  GetPhysicalScreenSize = function() return 1920, 1080 end
+  UIParent.GetEffectiveScale = function() return 0.64 end
+  Z.db.screenPx = true
+  assert(math.abs(Z.ScreenRatio() - 1080 / 768 * 0.64) < 1e-9, "rapport : 768 / hauteur, echelle du jeu")
+  assert(Z.ShownPx(16) == 14 and Z.ReadableFloor() == 18, "16 px d'interface : 14 a l'ecran ; 18 pour en faire 16")
+  Z.db.scale = 150
+  assert(Z.ReadableFloor() == 12, "echelle de Lyorune comprise")
+  Z.db.scale = 100
+  -- lecture : taille et icônes gardées ; soins en barres, seuls les affaiblissements comptent
+  local px, hots, debuffs, all = Z.IconRead(Z.db.width, Z.db.height)
+  local rows = Z.AuraRows(Z.db.width, Z.db.height)
+  assert(px == Z.ShownPx(math.min(rows.hots.size, rows.debuffs.size)) and hots == Z.HotCount(rows) and debuffs == Z.DebuffSlots(rows), "lecture")
+  assert(all == true, "tuile de depart : tout y est")
+  Z.db.hotStyle = "BARS"
+  assert(Z.IconRead(Z.db.width, Z.db.height) == Z.ShownPx(rows.debuffs.size), "barres : affaiblissements seuls")
+  Z.db.hotStyle = saved.hotStyle
+  -- trait vert : plus petite largeur lisible, plus petite ou égale à la taille de départ éteint
+  Z.db.screenPx = false
+  local edge = Z.ReadableEdge("width")
+  assert(edge and edge <= 120 and edge >= Z.MinLimit("width"), "trait vert : largeur dans les bornes")
+  local p2, _, _, all2 = Z.IconRead(edge, Z.db.height)
+  assert(p2 >= 16 and all2, "trait vert : lisible a cette largeur")
+  if edge - 2 >= Z.MinLimit("width") then
+    local p3, _, _, all3 = Z.IconRead(edge - 2, Z.db.height)
+    assert(p3 < 16 or not all3, "trait vert : la plus petite")
+  end
+  -- plancher de la réduction : plus haut à l'écran réduit, la case rétrécit moins (jamais plus)
+  Z.db.autoShrink = true Z.ForgetShrink()
+  local w1 = Z.CellSize(40)
+  Z.db.screenPx = true Z.ForgetShrink()
+  local w2 = Z.CellSize(40)
+  assert(w2 >= w1, "plancher plus haut : la case reste au moins aussi grande")
+  GetPhysicalScreenSize, UIParent.GetEffectiveScale = physical, uiScale
+  for key, value in pairs(saved) do Z.db[key] = value end
+  Z.shapeUndo = nil
+  Z.ForgetShrink()
+  Z:Refresh()
+end)
+
 step("entre joueurs : version et envoi de configuration", function()
   assert(Z.VersionNumber("1.10.2") > Z.VersionNumber("1.9.9") and Z.VersionNumber("abc") == 0)
   local n = #PRINTED
@@ -21519,7 +21567,9 @@ step("refonte des options, sous-lot 10i : Apparence, cases a leur vraie taille e
     assert(group.cells[1]:GetScale() == 1.2 and math.abs(group.cells[1]:GetWidth() - 100) < 0.01, "taille reelle : " .. group.cells[1]:GetScale() .. " " .. group.cells[1]:GetWidth())
     assert(math.abs(group.cells[2]._point[4] - 104) < 0.01, "espacement entre deux cases")
     assert(size.scale == 1, "la premiere rangee garde sa taille reelle")
-    assert(size.figs[1].said == L["Taille réelle : %d × %d, espacement %d"]:format(120, 48, 5), size.figs[1].said)
+    -- (puis la taille des icônes, pixels de la case : « Lisible sur mon écran » éteint)
+    assert(size.figs[1].said == L["Taille réelle : %d × %d, espacement %d"]:format(120, 48, 5)
+      .. L[", icônes %s"]:format(L["%d px"]:format(Z.IconRead(100, 40))), size.figs[1].said)
     local rw, rh = Z.CellSize(40)
     assert(size.count == 3 and size.figs[3].said == L["21 à 40 joueurs : %d × %d"]:format(math.floor(rw * 1.2 + 0.5), math.floor(rh * 1.2 + 0.5)), "reduites en grand raid, a l'ecran")
     Z.SetOptions({ shape = "SQUARE" })
@@ -21564,7 +21614,7 @@ step("refonte des options, sous-lot 10i : Apparence, cases a leur vraie taille e
     -- Contraste eleve : sa phrase parait, le theme et la texture se grisent
     Z.SetOptions({ highContrast = true })
     local note
-    for _, part in ipairs(page.parts) do if part.item and part.item.only and part.item.only[1] == "highContrast" then note = part end end
+    for _, part in ipairs(page.parts) do if part.item and type(part.item.only) == "table" and part.item.only[1] == "highContrast" then note = part end end
     assert(note and not note.hidden and set.theme.part.dimmed, "contraste eleve : phrase et theme grise")
     Z.SetOptions({ highContrast = false })
     assert(note.hidden and not set.theme.part.dimmed, "phrase cachee sans contraste")

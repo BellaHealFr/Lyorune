@@ -1094,6 +1094,54 @@ end
 
 Z.READABLE = FLOOR -- en dessous, une icône se lit mal
 
+-- « Lisible sur mon écran » (réglage screenPx, éteint au départ) : pixels de l'écran pour un pixel des cases.
+-- Règle du jeu (GetPhysicalScreenSize et UIParent:GetEffectiveScale) : 768 pixels de
+-- l'interface à l'échelle 1 couvrent toute la hauteur de l'écran ; les cases ont en plus l'échelle générale de
+-- Lyorune (Frames.lua, SetScale). Éteint : 1, les 16 pixels se comptent dans la case, comme avant.
+function Z.ScreenRatio()
+	local db = Z.db
+	if not db.screenPx or not GetPhysicalScreenSize or not UIParent then return 1 end
+	local _, high = GetPhysicalScreenSize()
+	if not high or high <= 0 then return 1 end
+	return high / 768 * UIParent:GetEffectiveScale() * db.scale / 100
+end
+-- Une taille de la case (pixels de l'interface) dite comme le joueur la lit : en pixels de l'écran avec screenPx
+function Z.ShownPx(px)
+	return math.floor(px * Z.ScreenRatio() + 0.5)
+end
+-- Plus petite icône lisible, en pixels de la case : 16, ou ce qui fait 16 pixels à l'écran avec screenPx
+function Z.ReadableFloor()
+	return math.max(MIN_ICON, math.ceil(FLOOR / Z.ScreenRatio() - 0.001))
+end
+
+-- Lecture d'une case de width × height (forme du moment, sans réduction) : taille des icônes qui comptent, comme le
+-- joueur la lit (Z.ShownPx), mes soins et les affaiblissements gardés, et vrai si tous ceux réglés y sont. Soins en
+-- barres fines : seuls les affaiblissements comptent (comme Z.ReadableShrink). nil : aucune rangée d'icônes.
+function Z.IconRead(width, height)
+	local db = Z.db
+	local rows = Z.AuraRows(width, height)
+	local hotsOn, debuffsOn = db.showHots and db.hotStyle ~= "BARS", db.showDebuffs
+	if not hotsOn and not debuffsOn then return nil end
+	local size = math.min(hotsOn and rows.hots.size or math.huge, debuffsOn and rows.debuffs.size or math.huge)
+	local hots, debuffs = hotsOn and Z.HotCount(rows) or 0, debuffsOn and Z.DebuffSlots(rows) or 0
+	local all = (not hotsOn or Z.HotSlots(rows) >= Z.HotSlots()) and (not debuffsOn or debuffs >= Z.DebuffSlots())
+	return Z.ShownPx(size), hots, debuffs, all
+end
+
+-- Plus petite largeur (key "width", hauteur gardée) ou hauteur (key "height") où toutes les icônes réglées tiennent
+-- et se lisent (16 pixels, à l'écran avec screenPx) : le trait vert des curseurs et la phrase sous la hauteur des
+-- options. nil : aucune dans les bornes du curseur (ou aucune icône montrée).
+function Z.ReadableEdge(key)
+	local db, limit = Z.db, Z.limits[key]
+	local low = Z.MinLimit(key)
+	for v = low, limit[2], math.max(1, limit[3] or 1) do
+		local px, _, _, all = Z.IconRead(key == "width" and v or db.width, key == "height" and v or db.height)
+		if not px then return nil end
+		if all and px >= FLOOR then return v end
+	end
+	return nil
+end
+
 -- Réduction en grand raid (Z.CellSize) : le facteur k, remonté juste ce qu'il faut pour que la case réduite reste
 -- lisible : icônes à 16 pixels, ou à leur taille dans la case entière si elle est plus petite (décision de l'auteur,
 -- 11/12/2026), nom d'au moins NAME_LEAST pixels, et pas de rangées qui se mettent à couvrir le nom. Un nom déjà plus
@@ -1103,17 +1151,17 @@ local shrunk = {}
 function Z.ForgetShrink() shrunk = {} end
 function Z.ReadableShrink(k, how, width, height)
 	local db = Z.db
-	local shape, asked = db.shape, k
+	local shape, asked, floor = db.shape, k, Z.ReadableFloor() -- (screenPx : 16 pixels à l'écran)
 	for _, e in ipairs(shrunk) do -- (une ou deux entrées : la taille des cases du moment)
-		if e.shape == shape and e.k == k and e.width == width and e.height == height then return e.result end
+		if e.shape == shape and e.k == k and e.width == width and e.height == height and e.floor == floor then return e.result end
 	end
 	if k < 1 then
 		local full = Build(width, height, true)
 		local name = db.showName and math.min(NAME_LEAST, full.homes.name.w) or 0
 		if db.showName and name <= db.fontSize + (Z:Theme().fontBonus or 0) or not db.showName and full.squeezed then k = 1 end
 		-- taille à garder pour chaque rangée (0 : rangée absente ou en barres fines, rien à garder)
-		local hots = db.showHots and db.hotStyle ~= "BARS" and math.min(FLOOR, full.hots.size) or 0
-		local debuffs = db.showDebuffs and math.min(FLOOR, full.debuffs.size) or 0
+		local hots = db.showHots and db.hotStyle ~= "BARS" and math.min(floor, full.hots.size) or 0
+		local debuffs = db.showDebuffs and math.min(floor, full.debuffs.size) or 0
 		local least
 		for key, size in pairs({ hots = hots, debuffs = debuffs }) do
 			if size > 0 then least = math.max(least or 0, math.floor(size / math.max(1, Z.ElementScale(key)))) end
@@ -1127,7 +1175,7 @@ function Z.ReadableShrink(k, how, width, height)
 		end
 		while k < 1 and Small(k) do k = math.min(1, k + 0.01) end
 	end
-	shrunk[#shrunk + 1] = { shape = shape, k = asked, width = width, height = height, result = k }
+	shrunk[#shrunk + 1] = { shape = shape, k = asked, width = width, height = height, floor = floor, result = k }
 	return k
 end
 

@@ -314,6 +314,8 @@ local function BuildItem(page, item, width, master)
 		local key = item[2]
 		local min = (key == "width" or key == "height") and function() return Z.MinLimit(key) end or limit[1]
 		widget = UI.Stepper(page, shown, min, limit[2], limit[3], get, set, limit.unit and L[limit.unit])
+		-- trait vert : la plus petite valeur où toutes les icônes réglées se lisent (Z.ReadableEdge, Themes.lua)
+		if key == "width" or key == "height" then widget.ReadGoal = function() return Z.ReadableEdge(key) end end
 	elseif kind == "cycle" then
 		widget = (item.menu and UI.Dropdown or UI.Cycle)(page, shown, TranslatedChoices(item[4] or Z.choices[item[2]]), Option(item[2]))
 	elseif kind == "button" then
@@ -452,9 +454,92 @@ function LINE.DarkBox(parent, pad, top, height)
 end
 -- Dans la page (maquette .apsh, 10i) : deux colonnes sur toute la largeur, le dessin sur un fond sombre de 62 pixels,
 -- le nom à gauche et la taille d'origine à droite dessous
-LINE.SHAPE = { GAP = 8, PAD = 6, BOX_H = 62, TEXT_H = 14 }
+LINE.SHAPE = { GAP = 8, PAD = 6, BOX_H = 62, TEXT_H = 14, READ_H = 13 }
 LINE.SHAPE.WEIGHT = 3 -- (une case complète et ses icônes : une vignette de forme par image)
 local thumbs = {}
+
+-- Lisibilité des icônes (maquette, fin du plan des icônes : pastilles, trait vert, phrases de « Taille des cases »).
+-- Une taille dite comme le joueur la lit : en pixels de l'écran avec « Lisible sur mon écran » (Z.ShownPx).
+function LINE.PxText(px)
+	return (Z.db.screenPx and L["%d px à l'écran"] or L["%d px"]):format(px)
+end
+-- « 1 soin », « 3 soins » ; « 1 affaiblissement », « 2 affaiblissements »
+function LINE.HotsText(n) return (n == 1 and L["%d soin"] or L["%d soins"]):format(n) end
+function LINE.DebuffsText(n) return (n == 1 and L["%d affaiblissement"] or L["%d affaiblissements"]):format(n) end
+-- Disque vert (16 pixels ou plus) ou orange (plus petit), masque rond du jeu comme les repères de l'Accueil
+function LINE.ReadDot(parent)
+	local dot = parent:CreateTexture(nil, "ARTWORK")
+	dot:SetSize(7, 7)
+	local mask = parent:CreateMaskTexture()
+	mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	mask:SetAllPoints(dot)
+	dot:AddMaskTexture(mask)
+	dot.Set = function(self, px)
+		local c = px >= Z.READABLE and UI.READ_GOOD or UI.READ_LOW
+		self:SetColorTexture(c[1], c[2], c[3], 1)
+	end
+	return dot
+end
+-- Une forme à sa taille d'origine (Z.WithShape) : ses icônes, puis en raid de 40, réduction en grand raid comprise
+-- (comme si elle était cochée) ; mes soins gardés là, et ceux réglés. nil : aucune rangée d'icônes montrée.
+function LINE.ShapeRead(id)
+	local group, raid, kept, wanted
+	Z.WithShape(id, function()
+		local shape = Z.shapes[id]
+		group = Z.IconRead(shape.width, shape.height)
+		Z.db.autoShrink = true -- (Z.WithShape le rend ensuite)
+		raid, kept = Z.IconRead(Z.CellSize(40))
+		wanted = Z.db.showHots and Z.db.hotStyle ~= "BARS" and Z.HotCount() or 0 -- (soins en barres : aucun ne compte)
+	end)
+	return group, raid, kept, wanted
+end
+-- Combien d'icônes restent pour chaque taille de groupe (« Petite case : retirer le moins utile ») : en groupe, en
+-- raid de 20 et de 40 avec la réduction en grand raid, sinon la case telle quelle. nil : rien ne part.
+function LINE.KeptText()
+	local db = Z.db
+	if not db.smallRetreat or not Z.IconRead(db.width, db.height) then return nil end
+	local sizes = (db.autoShrink and Z:Shape().shrink) and { { 5, "En groupe" }, { 20, "raid 20" }, { 40, "raid 40" } }
+		or { { 5, "Cette case" } }
+	local wantHots, wantDebuffs = db.showHots and db.hotStyle ~= "BARS" and Z.HotCount() or 0, db.showDebuffs and Z.DebuffSlots() or 0
+	local parts, lost = {}, false
+	for i, size in ipairs(sizes) do
+		local px, hots, debuffs = Z.IconRead(Z.CellSize(size[1]))
+		lost = lost or hots < wantHots or debuffs < wantDebuffs
+		local text = L["%s : %s et %s"]:format(L[size[2]], LINE.HotsText(hots), LINE.DebuffsText(debuffs))
+		if px < Z.READABLE then text = text .. " (" .. LINE.PxText(px) .. ")" end
+		parts[i] = text
+	end
+	if not lost then return nil end
+	return table.concat(parts, " ; ") .. L[", sur %d et %d réglés."]:format(wantHots, wantDebuffs)
+end
+-- Phrase sous la Hauteur, seulement sous le seuil des 16 pixels : rien n'est bloqué
+function LINE.SmallText()
+	local px = Z.IconRead(Z.db.width, Z.db.height)
+	if not px or px >= Z.READABLE then return nil end
+	return L["Icônes à %s, sous les 16 px lisibles. Pour des cases plus petites : moins de soins affichés, soins en barres ou icônes hors de la case."]:format(LINE.PxText(px))
+end
+-- Ligne de phrase de « Taille des cases » : text() la rend, ou nil (la ligne disparaît, item.only)
+local function ReadNote(text, name, help)
+	return function(page, width)
+		local box = CreateFrame("Frame", nil, page)
+		box:SetSize(width, 20)
+		box.text = UI.Label(box, 11, nil, "dim")
+		box.text:SetPoint("TOPLEFT")
+		box.text:SetWidth(width)
+		box.text:SetJustifyH("LEFT")
+		box.text:SetSpacing(3)
+		box.Update = function(self)
+			self.text:SetText(text() or "")
+			Fit(self, math.ceil(self.text:GetStringHeight()) + 2)
+		end
+		box:SetScript("OnShow", box.Update)
+		box:Update()
+		Register(page, L[name], box, L[help])
+		return box
+	end
+end
+LINE.SmallNote = ReadNote(LINE.SmallText, "Cases trop petites pour les icônes", "Rien n'est bloqué : la taille reste celle que vous choisissez.")
+LINE.KeptNote = ReadNote(LINE.KeptText, "Icônes gardées", "Calculé sur la taille des cases ; vos réglages de Mes soins et Affaiblissements restent le maximum.")
 
 -- La vraie case de la forme, à sa taille d'origine (Z.WithShape, Themes.lua) : même dessin que la case témoin
 -- (Z.DrawFakeCell), avec la disposition d'origine de la forme, vos placements, vos indicateurs, votre thème et
@@ -470,6 +555,18 @@ local function DrawThumb(thumb)
 	cell:ClearAllPoints()
 	cell:SetPoint("CENTER", thumb.box or thumb, "CENTER", -side / 2, thumb.box and 0 or 6)
 	Z.WithShape(thumb.id, function() Z.DrawFakeCell(cell, 2, true, shape.width, shape.height) end)
+	local read = thumb.read
+	if read then -- pastille : icônes en groupe et en raid de 40, vertes à 16 pixels et plus
+		local group, raid, kept, wanted = LINE.ShapeRead(thumb.id)
+		read:SetShown(group ~= nil)
+		if group then
+			read.dot1:Set(group)
+			read.text1:SetText(L["Icônes %s"]:format(LINE.PxText(group)))
+			read.dot2:Set(raid)
+			read.text2:SetText(L["raid 40 : %d px"]:format(raid) .. (db.smallRetreat and kept < wanted
+				and ", " .. LINE.HotsText(kept) or ""))
+		end
+	end
 
 	thumb.chosen = db.shape == thumb.id
 	UI.PickColors(thumb) -- couleurs des vignettes de choix (UI.PickTile)
@@ -494,8 +591,23 @@ local function BuildThumb(parent, id, label, onClick, width)
 		cell:SetParent(thumb.box)
 		local shape = Z.shapes[id]
 		thumb.size = UI.Label(thumb, 10.5, nil, "dim")
-		thumb.size:SetPoint("BOTTOMRIGHT", -6, 5)
+		thumb.size:SetPoint("BOTTOMRIGHT", -6, 5 + LINE.SHAPE.READ_H + 2)
 		thumb.size:SetText(L["%d × %d, texte %d"]:format(shape.width, shape.height, shape.fontSize))
+		thumb.label:SetPoint("BOTTOMLEFT", 6, 4 + LINE.SHAPE.READ_H + 2)
+		thumb:SetHeight(thumb:GetHeight() + LINE.SHAPE.READ_H + 2)
+		-- Pastille (maquette .apdot), sous le nom : écrite par DrawThumb
+		local read = CreateFrame("Frame", nil, thumb)
+		read:SetPoint("BOTTOMLEFT", 6, 4)
+		read:SetSize(width - 12, LINE.SHAPE.READ_H)
+		read.dot1 = LINE.ReadDot(read)
+		read.dot1:SetPoint("LEFT")
+		read.text1 = UI.Label(read, 10.5, nil, "dim")
+		read.text1:SetPoint("LEFT", read.dot1, "RIGHT", 4, 0)
+		read.dot2 = LINE.ReadDot(read)
+		read.dot2:SetPoint("LEFT", read.text1, "RIGHT", 8, 0)
+		read.text2 = UI.Label(read, 10.5, nil, "dim")
+		read.text2:SetPoint("LEFT", read.dot2, "RIGHT", 4, 0)
+		thumb.read = read -- (sans souris : un clic sur elle choisit la forme ; son explication est dans l'infobulle)
 	end
 	thumb.cell = cell -- (posée par DrawThumb)
 
@@ -512,6 +624,10 @@ local function BuildThumb(parent, id, label, onClick, width)
 		GameTooltip:SetText(L[label], UI.accent[1], UI.accent[2], UI.accent[3])
 		GameTooltip:AddLine(L["Cases de %d x %d, texte %d."]:format(shape.width, shape.height, shape.fontSize), 1, 1, 1)
 		GameTooltip:AddLine(L["Chaque valeur se retouche ensuite dans le chapitre Apparence."], 0.6, 0.64, 0.7, true)
+		if self.read and self.read:IsShown() then
+			GameTooltip:AddLine(" ")
+			GameTooltip:AddLine(L["Taille réelle de vos soins et des affaiblissements avec cette forme, en groupe et en raid 40 (cases réduites). Vert : 16 px ou plus, lisible ; orange : plus petit. Soins en barres : seuls les affaiblissements comptent. Avec « Lisible sur mon écran », en pixels de votre écran ; avec « Petite case : retirer le moins utile », le nombre de soins gardés en raid 40."], 0.6, 0.64, 0.7, true)
+		end
 		GameTooltip:Show()
 	end)
 	thumb:SetScript("OnLeave", function(self)
@@ -2822,6 +2938,7 @@ end
 
 -- Un réglage dépendant a-t-il un effet ? dep = { cle, v } : le réglage cle vaut v ("!v" : tout sauf v)
 local function DepOk(dep)
+	if type(dep) == "function" then return dep() and true or false end -- (une phrase qui paraît selon un calcul)
 	if type(dep[1]) == "table" then -- plusieurs conditions : toutes à la fois
 		for _, one in ipairs(dep) do if not DepOk(one) then return false end end
 		return true
@@ -5813,7 +5930,7 @@ ILL.APP = {
 	-- réglages qui changent l'allure d'une case : chaque bande et chaque vignette d'Apparence les suit
 	LOOK = { "shape", "corners", "theme", "texture", "highContrast", "color", "classIntensity", "brightness", "showName",
 		"text", "fontSize", "manaBars", "powerHeight", "manaColor", "manaPercent", "scale", "spacing", "autoShrink",
-		"iconsOutside", "frameAlpha", "rangeAlpha", "smooth" },
+		"iconsOutside", "screenPx", "frameAlpha", "rangeAlpha", "smooth" },
 	-- (index des faux joueurs : des places de dégâts, ILL.PLACES ; un soigneur reçoit son rôle posé)
 	PLAYERS = { WARRIOR = { 3, 63 }, DRUID = { 4, 100 }, MAGE = { 5, 48 }, PALADIN = { 8, 82 }, ROGUE = { 9, 31 } },
 	COLORS = { "WARRIOR", "DRUID", "MAGE", "PALADIN", "ROGUE" },
@@ -5924,8 +6041,10 @@ ILL.Size = ILL.Make(function()
 	end
 	local function Px(v) return math.floor(v * k + 0.5) end -- (légendes : la taille à l'écran, échelle comprise)
 	local side = Z.SideRoom(db.width, db.height) -- icônes hors de la case : la légende dit l'écart en plus
+	local read = Z.IconRead(db.width, db.height) -- (taille des icônes, à l'écran avec « Lisible sur mon écran »)
 	local figs = { ILL.CellsFig("taille", Group(db.width, db.height), "width", L["Taille réelle : %d × %d, espacement %d"]:format(
-		Px(db.width), Px(db.height), Px(db.spacing)) .. (side > 0 and L[", hors de la case : colonnes écartées de %d px"]:format(Px(side)) or ""),
+		Px(db.width), Px(db.height), Px(db.spacing)) .. (read and L[", icônes %s"]:format(LINE.PxText(read)) or "")
+		.. (side > 0 and L[", hors de la case : colonnes écartées de %d px"]:format(Px(side)) or ""),
 		db.spacing * k, false, 250) }
 	if db.autoShrink then
 		if Z:Shape().shrink then -- (Z.CellSize : les mêmes seuils que les vraies cases, 11 à 20 puis 21 à 40 joueurs)
@@ -5943,7 +6062,11 @@ ILL.Size = ILL.Make(function()
 		end
 	end
 	return figs, 18
-end, ILL.LookKeys(), true)
+end, (function() -- (la légende dit la taille des icônes : elle suit aussi leur nombre et leur affichage)
+	local keys = ILL.LookKeys()
+	for _, key in ipairs({ "showHots", "hotStyle", "hotCount", "showDebuffs", "debuffCount", "smallRetreat" }) do keys[#keys + 1] = key end
+	return keys
+end)(), true)
 
 -- Couleurs : les cinq joueurs d'exemple, à la couleur de leur classe ou de leur vie restante
 ILL.Colors = ILL.Make(function()
@@ -8561,6 +8684,8 @@ do
 		[BuffGroups] = One("Groupes que je buffe", Help("BUFF_GROUPS")),
 		[BlessingGrid] = One("Bénédiction par joueur", Help("BLESSING")),
 		[RulerNote] = One("Mana cachée par le jeu", Help("RULER")),
+		[LINE.SmallNote] = { { "Cases trop petites pour les icônes", "Rien n'est bloqué : la taille reste celle que vous choisissez.", Hidden = function() return LINE.SmallText() == nil end } },
+		[LINE.KeptNote] = { { "Icônes gardées", "Calculé sur la taille des cases ; vos réglages de Mes soins et Affaiblissements restent le maximum.", Hidden = function() return LINE.KeptText() == nil end } },
 		[ProfileBox] = { { "Copier une partie d'un profil" }, { "Enregistrer sous" }, { "Mes profils", ILL.PROFILE.HELP } },
 		[ProfileGrid] = One("Profils automatiques"),
 		[PresetButtons] = One("Profils prêts à l'emploi", ILL.READY.HELP),
@@ -8801,13 +8926,16 @@ local function Chapters()
 			} },
 			{ "Taille des cases", {
 				{ "custom", ILL.Size },
-				{ "step", "width", "Largeur", "Largeur d'une case, en pixels, à l'échelle 100 %." },
-				{ "step", "height", "Hauteur", "Hauteur d'une case, en pixels, à l'échelle 100 %." },
+				{ "step", "width", "Largeur", "Largeur d'une case, en pixels, à l'échelle 100 %. Le trait vert : la plus petite largeur où toutes vos icônes tiennent à 16 px." },
+				{ "step", "height", "Hauteur", "Hauteur d'une case, en pixels, à l'échelle 100 %. Le trait vert : la plus petite hauteur où toutes vos icônes tiennent à 16 px." },
+				{ "custom", LINE.SmallNote, only = function() return LINE.SmallText() ~= nil end },
 				{ "step", "scale", "Échelle générale (%)", "Agrandit ou réduit tous les cadres de Lyorune d'un coup." },
 				{ "step", "spacing", "Espacement", "Écart entre deux cases, en pixels." },
 				{ "check", "autoShrink", "Réduire les cases en grand raid", desc = "Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 20 de 15 %, jamais au point de faire passer les icônes sous 16 pixels ni d'écraser le nom (avec « Petite case : retirer le moins utile », la case rétrécit et garde moins d'icônes). Barre et Bandeau en largeur seulement, le Carré ne change pas. Un groupe qui change en plein combat : la taille suit à la fin du combat." },
 				{ "check", "iconsOutside", "Icônes hors de la case", "Barre et Bandeau : vos soins et les affaiblissements se placent à droite de la case, sur une ligne, de 16 à 24 pixels selon sa hauteur. La case ne garde que le nom, la vie et ses autres icônes, et peut être plus petite ; les colonnes et les familiers s'écartent pour leur faire la place.", desc = "Barre et Bandeau : les icônes à droite de la case.", dep = { "shape", { "BAR", "BANNER" } } },
+				{ "check", "screenPx", "Lisible sur mon écran", "Les 16 px lisibles se comptent en vrais pixels de votre écran, avec l'échelle de l'interface du jeu et celle de Lyorune. Utile sur un grand écran ou avec une petite échelle : les pastilles des formes, le trait vert, les phrases ci-dessus et la réduction en grand raid suivent.", desc = "Les 16 px comptés en pixels de votre écran." },
 				{ "check", "smallRetreat", "Petite case : retirer le moins utile", "Quand la place manque (petite case, grand raid, beaucoup d'icônes réglées), les icônes restent à 16 pixels tant que possible et le moins utile part : les soins des autres soigneurs, l'icône de classe, le 2e affaiblissement que vous ne dissipez pas, vos buffs à reposer sauf le premier, puis vos soins en trop. Ce que vous dissipez part en dernier. Éteint : rien n'est retiré, les icônes rapetissent.", desc = "Des icônes lisibles : le moins utile part d'abord." },
+				{ "custom", LINE.KeptNote, only = function() return LINE.KeptText() ~= nil end },
 			} },
 			{ "Couleurs", tab = "Couleurs et transparence", {
 				{ "custom", ILL.Colors },
@@ -9619,7 +9747,7 @@ local function BuildSearch()
 		entry = real
 		-- réglage propre à un autre choix, caché (Ordre des rôles hors « Par rôle ») : on mène au réglage du choix
 		local own = entry.widget.part
-		if own and own.hidden and own.item.only then
+		if own and own.hidden and type(own.item.only) == "table" then
 			for _, other in ipairs(searchIndex) do
 				if other.key == own.item.only[1] then return Go(other) end
 			end

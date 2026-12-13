@@ -845,6 +845,9 @@ local HEADER = 44 -- hauteur de l'en-tête des fenêtres (titre, recherche, ferm
 -- chapitre ouvert, éclat de la case témoin
 UI.HEAL_GOLD = { 0.96, 0.82, 0.48 }
 UI.HEAL_GREEN = { 0.50, 0.89, 0.63 }
+-- Lisibilité des icônes des cases (Apparence, maquette : #3fb950 et #e3a33a), dans tous les thèmes : vert, 16 pixels
+-- ou plus ; orange, plus petit (pastilles des formes, trait vert des curseurs Largeur et Hauteur)
+UI.READ_GOOD, UI.READ_LOW = { 0.247, 0.725, 0.314 }, { 0.890, 0.639, 0.227 }
 local BEAM = 300 -- longueur du faisceau de l'en-tête
 
 function UI.Magic()
@@ -2512,6 +2515,12 @@ function UI.Stepper(parent, label, min, max, step, get, set, unit)
 	rail.mark:SetTexture(WHITE)
 	rail.mark:SetSize(1, 11)
 	rail.mark:Hide()
+	-- Trait vert (Largeur, Hauteur des cases) : la plus petite valeur où toutes les icônes se lisent (s.ReadGoal)
+	rail.goal = rail:CreateTexture(nil, "OVERLAY", nil, 1)
+	rail.goal:SetTexture(WHITE)
+	rail.goal:SetVertexColor(UI.READ_GOOD[1], UI.READ_GOOD[2], UI.READ_GOOD[3], 1)
+	rail.goal:SetSize(2, 11)
+	rail.goal:Hide()
 	rail.knobEdge = rail:CreateTexture(nil, "OVERLAY", nil, 2) -- liseré noir du repère
 	rail.knobEdge:SetTexture(WHITE)
 	rail.knobEdge:SetVertexColor(0, 0, 0, 1)
@@ -2536,6 +2545,11 @@ function UI.Stepper(parent, label, min, max, step, get, set, unit)
 		if low and low ~= min then -- le rail change d'échelle : le trait d'or suit
 			min = low
 			if self.marked then Place(rail.mark, self.marked) end
+		end
+		if self.ReadGoal then -- (le trait vert suit la forme, l'autre côté de la case et les icônes réglées)
+			local goal = self.ReadGoal()
+			rail.goal:SetShown(goal ~= nil)
+			if goal then Place(rail.goal, goal) end
 		end
 		local value = get()
 		self.value:SetText(self.value:HasFocus() and tostring(value) or self.Text(value))

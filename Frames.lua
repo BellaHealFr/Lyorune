@@ -237,7 +237,7 @@ end
 -- La réduction suit la forme (Z.shapes, Themes.lua, « shrink ») : "WIDTH" (Barre, Bandeau) seulement en largeur,
 -- car la hauteur porte la ligne du texte et les rangées d'icônes ; "BOTH" (Tuile) les deux, proportions gardées ;
 -- sans « shrink » (Carré, déjà la plus petite), rien. Jamais sous les tailles minimales de la forme (Z.MinLimit), ni
--- au point de faire passer les icônes sous 16 pixels (Z.READABLE), ou sous leur taille dans la case entière si elle
+-- au point de faire passer les icônes sous 16 pixels (Z.ReadableFloor : à l'écran avec screenPx), ou sous leur taille dans la case entière si elle
 -- est plus petite, ni d'écraser le nom (Z.ReadableShrink, Themes.lua).
 function Z.CellSize(members)
 	local factor, width, height = ShrinkFactor(members), db.width, db.height
@@ -3199,6 +3199,11 @@ function Z:CreateFrames()
 	Z:On("PLAYER_REGEN_DISABLED", UpdateHandles)
 	Z:On("PLAYER_REGEN_ENABLED", UpdateHandles)
 	Z:On("PLAYER_REGEN_ENABLED", ApplyClickMode) -- cases créées pendant le combat (C10)
+	-- « Lisible sur mon écran » : l'échelle de l'interface ou la taille de l'écran change les 16 pixels à l'écran,
+	-- donc la réduction en grand raid (Z.ReadableFloor, Themes.lua) ; sans le réglage ou sans réduction, rien à refaire
+	local function ScreenChanged() if db.screenPx and db.autoShrink then Z:Refresh() end end
+	Z:On("UI_SCALE_CHANGED", ScreenChanged)
+	Z:On("DISPLAY_SIZE_CHANGED", ScreenChanged)
 	Z:On("MODIFIER_STATE_CHANGED", function()
 		if MODIFIERS[db.lockMode] then UpdateHandles() end
 	end)
