@@ -13,9 +13,9 @@
 local _, Z = ...
 
 Z.about = {
-	date = "2026-12-12",
-	github = 1754,
-	curseforge = 1080,
+	date = "2026-12-13",
+	github = 1765,
+	curseforge = 1098,
 	discord = 16,
 	names = {
 		{ name = "Elesyio", class = "PRIEST", mode = "Soins, JcJ" },

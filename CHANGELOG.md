@@ -6,6 +6,16 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.67.3] - 2026-12-13
+
+### Corrigé
+
+- Les marqueurs de raid (étoile, crâne...) s'affichent de nouveau sur les cases.
+- Interface transférée vers un autre personnage ou un autre joueur, par un profil ou un code : chaque élément garde sa place et sa taille. (Options › Profils et partage)
+- Groupes en lignes avec les familiers : ils se placent sous leur maître et n'écartent plus les joueurs.
+- Fenêtre des buffs manquants fermée par la croix : elle revient dès qu'un autre buff manque, à vous ou à votre groupe. (Options › Buffs et répartition)
+- Placement des éléments : le bouton « Copier les placements de... » ne recouvre plus les cases à cocher du dessous.
+
 ## [1.67.2] - 2026-12-12
 
 ### Corrigé
@@ -1324,6 +1334,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.67.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.2...v1.67.3
 [1.67.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.1...v1.67.2
 [1.67.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.0...v1.67.1
 [1.67.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.66.0...v1.67.0

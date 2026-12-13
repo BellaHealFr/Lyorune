@@ -8,6 +8,20 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.67.3", date = "2026-12-13",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Les marqueurs de raid (étoile, crâne...) s'affichent de nouveau sur les cases.",
+			"Interface transférée vers un autre personnage ou un autre joueur, par un profil ou un code : chaque élément garde sa place et sa taille. (Options › Profils et partage)",
+			"Groupes en lignes avec les familiers : ils se placent sous leur maître et n'écartent plus les joueurs.",
+			"Fenêtre des buffs manquants fermée par la croix : elle revient dès qu'un autre buff manque, à vous ou à votre groupe. (Options › Buffs et répartition)",
+			"Placement des éléments : le bouton « Copier les placements de... » ne recouvre plus les cases à cocher du dessous.",
+		},
+	},
+	{
 		version = "1.67.2", date = "2026-12-12",
 		added = {
 		},
