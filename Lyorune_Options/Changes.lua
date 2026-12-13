@@ -8,6 +8,16 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.68.1", date = "2026-12-13",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Accueil, miniature « Votre cadre de raid » : le repère 4 (« Mes buffs sur les cases ») est de nouveau sur l'icône du buff à reposer, avec le nouveau placement des icônes.",
+		},
+	},
+	{
 		version = "1.68.0", date = "2026-12-13",
 		added = {
 			"Buffs manquants selon votre classe et votre spécialisation : Cri de guerre du guerrier (seulement avec assez de rage), armure du démoniste et du mage, aspects et Aura de précision du chasseur. Arme du chaman, bouclier et aura du paladin sont proposés d'après vos talents ; vos choix sont retenus pour chaque spécialisation. (Options › Buffs et répartition)",
