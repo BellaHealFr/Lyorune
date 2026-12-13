@@ -120,7 +120,7 @@
       { "rune": "d", "titre": "Dissiper sans chercher", "texte": "L'image du type s'ajoute à la couleur, et le liseré de chaque icône prend la couleur de son type. Les « Toujours montrés » gardent Âme affaiblie et Longanimité en vue." },
       { "rune": "r", "titre": "Relever sans changer de touche", "texte": "Sur un joueur mort, votre clic de soin lance votre résurrection." },
       { "rune": "h", "titre": "Répartir entre soigneurs", "texte": "/lyorune repartir : le chef confie des joueurs à chaque soigneur, et un trait doré marque les vôtres chez tous ceux qui ont Lyorune. Les buffs se répartissent aussi." },
-      { "rune": "b", "titre": "Buffs manquants", "texte": "Hors combat, le prochain buff à poser s'affiche dans un bandeau fin sous vos cadres, et un clic le pose. Sur chaque case, seulement vos buffs à reposer, en gris." },
+      { "rune": "b", "titre": "Buffs manquants", "texte": "Hors combat, le prochain buff à poser s'affiche dans un bandeau fin sous vos cadres, et un clic le pose. Ils suivent votre classe et votre spécialisation. Sur chaque case, seulement vos buffs à reposer, en gris." },
       { "rune": "a", "titre": "Annonces", "texte": "Mana faible, mana remontée, résurrection, avec vos propres textes. Elles partent même quand le jeu cache la mana." },
       { "rune": "k", "titre": "Raccourcis du jeu", "texte": "Dans les raccourcis du jeu, des touches au choix ouvrent les options, masquent les cadres, posent le prochain buff ou lancent le mode test." },
       { "rune": "y", "titre": "Macros sur vos barres", "texte": "Vos macros s'écrivent une fois, puis se posent sur un clic ou se glissent dans une barre de sorts du jeu." },

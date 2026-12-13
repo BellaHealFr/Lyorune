@@ -95,7 +95,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Portée en trois paliers.
 - Chef de groupe (jamais sur l'icône de rôle).
 - Icônes de classe et des DPS au choix.
-- Rôle du druide d'après ses talents, pas d'après sa forme (Restauration : soigneur, Équilibre : DPS), partagé avec les autres joueurs qui ont Lyorune ; `/lyorune role` dit ce que Lyorune sait.
+- Rôle d'après les talents : le druide garde le sien quelle que soit sa forme (Restauration : soigneur, Équilibre : DPS), partagé avec les autres joueurs qui ont Lyorune ; les autres classes, quand le jeu ne donne aucun rôle ; `/lyorune role` dit ce que Lyorune sait.
 
 ### Incantation et recharges
 
@@ -107,9 +107,12 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 
 ### Buffs manquants
 
-- Hors combat, un panneau lance tous vos buffs manquants (prêtre, paladin, chaman, druide : bénédictions, Feu
-  intérieur, boucliers et arme du chaman, Bouclier de terre du tank, montré en temps réel avec ses charges et en gris
+- Hors combat, un panneau lance tous vos buffs manquants, pour toutes les classes sauf le voleur (bénédictions, Feu
+  intérieur, boucliers et arme du chaman, armures du mage et du démoniste, Cri de guerre, aspects du chasseur, Bouclier de
+  terre du tank, montré en temps réel avec ses charges et en gris
   dès qu'il tombe, même en combat), avec votre liste de buffs pour le JcE et une autre pour le JcJ.
+- Ils suivent votre spécialisation, lue dans vos talents : bouclier, arme ou aura de départ, dernier lancé retenu et
+  cases à cocher pour chacune, changés aussitôt avec elle, sans /reload.
 - Et sur chaque case seulement vos buffs à reposer, en gris, la même rangée partout, hors combat, en combat, en donjon
   et en champ de bataille (un buff posé ne se montre pas ; il revient s'il manque ou finit bientôt, 75 secondes avant
   sa fin au départ).

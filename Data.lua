@@ -619,13 +619,18 @@ local function Tanking()
 	return role == "TANK" or Z.UnitRole("player") == "TANK"
 end
 
+-- Ce buff sert-il à mon rôle ? Non pour un buff de tank sans être tank, ni pour une ligne sans rien à proposer dans ma
+-- spécialisation (Z.LastChoice).
+function Z.BuffForMe(check)
+	if check.tank and not Tanking() then return false end
+	return not check.choices or check.blessing or Z.LastChoice(check) ~= nil
+end
+
 -- Ce buff est-il suivi d'une façon ou d'une autre : sa version simple ou sa version de groupe cochée. Les deux se
 -- cochent séparément : simple seule = une ligne par joueur ; groupe seule = des lignes « Groupe N » seulement.
--- Jamais un buff qui ne sert pas à mon rôle, ni une ligne sans rien à proposer dans ma spécialisation (Z.LastChoice).
+-- Jamais un buff qui ne sert pas à mon rôle.
 function Z.BuffFollowed(check)
-	if check.tank and not Tanking() then return false end
-	if check.choices and not check.blessing and not Z.LastChoice(check) then return false end
-	return Z.BuffWatched(check) or Z.GroupWanted(check)
+	return Z.BuffForMe(check) and (Z.BuffWatched(check) or Z.GroupWanted(check))
 end
 
 -- Ce buff peut-il être lancé maintenant ? Seulement pour ceux qui le demandent (usable : Cri de guerre, sa rage).

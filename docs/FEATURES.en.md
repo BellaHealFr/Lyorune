@@ -93,7 +93,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - Range in three levels.
 - Group leader (never on top of the role icon).
 - Class and DPS icons if you wish.
-- Druid role from talents, not from their form (Restoration: healer, Balance: DPS), shared with other players who use Lyorune; `/lyorune role` tells what Lyorune knows.
+- Role from talents: druids keep theirs whatever their form (Restoration: healer, Balance: DPS), shared with other players who use Lyorune; other classes, when the game gives none; `/lyorune role` tells what Lyorune knows.
 
 ### Casting and cooldowns
 
@@ -105,9 +105,11 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 
 ### Missing buffs
 
-- Out of combat, a panel casts all your missing buffs (priest, paladin, shaman, druid: blessings, Inner Fire, shaman
-  shields and weapon, the tank's Earth Shield, shown in real time with its charges and in grey as soon as it drops,
+- Out of combat, a panel casts all your missing buffs, for every class but the rogue (blessings, Inner Fire, shaman
+  shields and weapon, mage and warlock armors, Battle Shout, hunter aspects, the tank's Earth Shield, shown in real time with its charges and in grey as soon as it drops,
   even in combat), with your list of buffs for PvE and another for PvP.
+- They follow your specialization, read from your talents: default shield, weapon or aura, last one cast and checkboxes
+  kept for each, changed along with it at once, without /reload.
 - And on each cell only your buffs to cast again, in grey, the same row everywhere, out of combat, in combat, in
   dungeons and in battlegrounds (a buff that is up is not shown; it comes back when missing or ending soon, 75 seconds
   before it ends by default).

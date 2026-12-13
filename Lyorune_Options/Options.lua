@@ -94,11 +94,13 @@ end
 LINE.HELP = {
 	GROUPS = { "Les groupes dont vous vous occupez. Ils ne comptent qu'en raid ; en groupe de cinq, seuls les joueurs choisis. Utile même si vous êtes seul à avoir Lyorune." },
 	WATCH = { "Les buffs de votre classe à surveiller : une liste pour les donjons, raids et le monde (JcE), une autre pour les champs de bataille (JcJ).",
+		"Les cases valent pour votre spécialisation du moment : chacune garde les siennes, et Lyorune suit dès que vous en changez.",
 		"La version simple et la version de groupe se cochent séparément.",
 		"En champ de bataille, le jeu cache les buffs : Lyorune retient ceux que vous lancez (/lyorune buffs).",
 		"Un buff à poser sur une seule personne se règle juste en dessous : le tank, vous, ou un joueur choisi (son nom, ou votre cible)." },
 	BUFF_GROUPS = { "En raid, les buffs manquants ne sont proposés que pour ces groupes, sauf ceux dont la version de groupe touche tout le raid (Prière de robustesse, Don du fauve...). Tous au départ. Vos propres buffs restent toujours proposés." },
 	BLESSING = { "Paladin : la bénédiction à poser à chaque type de joueur (tanks, soigneurs, puis chaque classe).",
+		"Au départ, un paladin Vindicte dont la spécialisation est connue reçoit d'abord Puissance ; votre choix dans la grille passe avant.",
 		"Une bénédiction déjà posée par un autre paladin n'est jamais reprise : la suivante est proposée." },
 	ALERT = { "Le texte de l'annonce, 120 lettres au plus. {mana} devient votre pourcentage de mana, {nom} le joueur relevé. Tester l'envoie tout de suite." },
 	RULER = { "Sur WoW Forever, le jeu cache votre mana. Lyorune prend un de vos sorts qui coûte à peu près le seuil : quand il manque de mana, votre mana est sous le seuil. Le sort change avec le seuil et votre classe." },
@@ -1017,7 +1019,10 @@ end
 
 -- « Mes buffs » : une ligne par buff de ma classe (Data.lua), deux cases : JcE (donjons, raids, monde) et JcJ
 -- (champ de bataille, arène). Écrit Z.db.buffWatch[numéro] ; un choix égal au départ de Data.lua est effacé.
+-- Sous le titre, la spécialisation pour laquelle les cases valent (Z.MySpec) ; sans spécialisation connue, rien.
 local WATCH_ROW = 24
+local WATCH_TOP = 28  -- haut de la première ligne
+local WATCH_SPEC = 18 -- hauteur de la ligne « Pour : Restauration »
 local WATCH_GAP = 60 -- écart entre les colonnes JcE et JcJ
 -- Bord droit d'une case à cocher dans sa ligne : +4 met le bord droit de la case contre celui de la ligne, comme
 -- la case des interrupteurs au-dessus (même résultat dans les trois thèmes : la case est collée à gauche du bouton)
@@ -1028,6 +1033,14 @@ local function BuffWatchList(page, width)
 	box.label = UI.Label(box, 12)
 	box.label:SetPoint("TOPLEFT", 0, -5)
 	box.label:SetText(L["Mes buffs surveillés"])
+	box.specIcon = box:CreateTexture(nil, "ARTWORK")
+	box.specIcon:SetSize(14, 14)
+	box.specIcon:SetPoint("TOPLEFT", 2, -25)
+	box.specIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	box.spec = UI.Label(box, 11, nil, "dim")
+	box.spec:SetWidth(width - 2 * WATCH_GAP - 24) -- (s'arrête avant les titres des colonnes)
+	box.spec:SetJustifyH("LEFT")
+	box.spec:SetWordWrap(false)
 	box.columns = {}
 	for i, text in ipairs({ "JcE", "JcJ" }) do
 		local column = UI.Label(box, 11, nil, "dim")
@@ -1055,7 +1068,7 @@ local function BuffWatchList(page, width)
 			else
 				for i = 2, #(entry.last or {}) do name = name .. L[" ou "] .. (Z.SpellName(entry.last[i]) or "#" .. entry.last[i]) end
 				for _, id in ipairs(entry.any or {}) do name = name .. L[" ou "] .. (Z.SpellName(id) or "#" .. id) end
-				if entry.self then name = name .. "  |cffb3b3b3(" .. L["sur vous"] .. ")|r" end
+				if entry.self then name = name .. "  |cffb3b3b3(" .. L[entry.tank and "sur vous, en tank" or "sur vous"] .. ")|r" end
 			end
 			local passive = not (entry.blessing or entry.weapon or entry.aura or entry.last) and Z.IsPassive(ids[1])
 			if (known or not entry.racial) and not passive then -- sort de race d'une autre race, sort passif : rien à régler
@@ -1157,7 +1170,17 @@ local function BuffWatchList(page, width)
 	end
 	box.Update = function(self)
 		local entries = Entries()
-		local y = 28
+		local _, _, spec, icon = Z.MySpec()
+		local named = spec ~= nil and #entries > 0
+		self.spec:SetShown(named)
+		self.specIcon:SetShown(named and icon ~= nil)
+		if named then
+			self.spec:SetText(L["Pour : %s"]:format(spec))
+			self.spec:ClearAllPoints()
+			self.spec:SetPoint("TOPLEFT", icon and 22 or 2, -26)
+			if icon then self.specIcon:SetTexture(icon) end
+		end
+		local y = WATCH_TOP + (named and WATCH_SPEC or 0)
 		for i, entry in ipairs(entries) do
 			local row = self.lines[i]
 			if not row then
@@ -1202,7 +1225,7 @@ local function BuffWatchList(page, width)
 			if first then column:SetPoint("BOTTOM", first.checks[c].box, "TOP", 0, 6) end -- centré sur ses cases
 			column:SetShown(#entries > 0)
 		end
-		Fit(self, math.max(y, 28 + WATCH_ROW))
+		Fit(self, math.max(y, WATCH_TOP + WATCH_ROW))
 	end
 	box:SetScript("OnShow", box.Update)
 	box:Update()
@@ -5606,7 +5629,7 @@ ILL.Role = ILL.Make(function()
 	local tank = Z.PreviewMember(1) -- (le faux joueur 1 : le tank, chef du groupe)
 	figs[1] = { index = 1, w = 130, h = 44, go = "showRole", pose = P({ class = tank, health = 72, role = "TANK", marker = true,
 		defensive = true }), caption = L["Tank, chef du groupe, marqué d'une étoile, sous Mur protecteur"] }
-	-- le rôle par les talents : seulement pour une classe qui en a (Z.talentRoles, aujourd'hui le druide)
+	-- le rôle par les talents : montré sur un druide, la classe où il passe avant celui du jeu (Z.talentRoles)
 	if Z.talentRoles.DRUID then
 		figs[#figs + 1] = { index = 4, w = 130, h = 44, go = "talentRole", pose = P({ class = "DRUID", health = 88,
 			role = db.talentRole and "HEALER" or "DAMAGER" }),
@@ -6104,12 +6127,14 @@ ILL.BUFF = { MISSING = { 1, 4, 5 }, RENEW = 3, RENEW_AT = 60, FAR = 6, CELL_W = 
 	WIN_W = 170, ROW_H = 18, FAR_ALPHA = 0.55, CHAT_W = 420, CHAT = { 0.784, 0.784, 0.784 } }
 
 -- Le buff de ma classe montré par les bandes : le premier que je pose sur les autres, sinon le premier (sur moi), et
--- mon buff unique (nil s'il n'y en a pas)
+-- mon buff unique (nil s'il n'y en a pas). Jamais un buff qui ne sert pas à mon rôle (Z.BuffForMe).
 function ILL.MyBuff()
 	local first
 	for _, check in ipairs(Z.buffChecks or {}) do
-		if not (check.self or check.weapon or check.aura) then first = check break end
-		first = first or check
+		if Z.BuffForMe(check) then
+			if not (check.self or check.weapon or check.aura) then first = check break end
+			first = first or check
+		end
 	end
 	-- (le buff unique : le premier coché, comme la touche de combat ; sinon le premier)
 	local unique = (Z.uniqueChecks or {})[1]
@@ -6152,11 +6177,12 @@ function ILL.Bearer(unique)
 	return { index = picked.index, name = picked.name, class = picked.class, me = picked.me }
 end
 
--- État de mes buffs que les bandes montrent (listes cochées, porteur, touche du prochain buff) : en un texte
+-- État de mes buffs que les bandes montrent (listes cochées, ce que ma spécialisation propose, porteur, touche du
+-- prochain buff) : en un texte
 function ILL.BuffState()
 	local parts = {}
 	for _, check in ipairs(Z.buffChecks or {}) do
-		parts[#parts + 1] = tostring(Z.BuffWatched(check)) .. tostring(Z.GroupWanted(check))
+		parts[#parts + 1] = tostring(Z.BuffWatched(check)) .. tostring(Z.GroupWanted(check)) .. tostring(Z.BuffForMe(check)) .. tostring(check.spell)
 	end
 	for _, check in ipairs(Z.uniqueChecks or {}) do parts[#parts + 1] = table.concat({ Z.BuffBearer(check.id) }, ":") end
 	for _, slot in ipairs(Z.blessingSlots) do parts[#parts + 1] = tostring(Z.BlessingPick(slot)) end
@@ -6187,8 +6213,10 @@ ILL.BuffCells = ILL.Make(function()
 		local texture = Mark(who)
 		figs[#figs + 1] = { index = who, w = 100, h = 42, go = "missingBuffs", pose = P({ class = Z.PreviewMember(who), health = 72,
 			buffMarks = watched and { { texture = texture } } or nil }),
-			caption = L[watched and "Il lui manque votre buff : gris à bord rouge" or "Rien sur les cases"] }
-		figs[#figs + 1] = { index = 3, w = 100, h = 42, go = "missingBuffs", pose = P({ class = Z.PreviewMember(3), health = 90 }),
+			caption = L[not watched and "Rien sur les cases" or who == 1 and "Il lui manque votre buff : gris à bord rouge"
+				or check.usable and "Ce buff vous manque et vous pouvez le lancer : gris à bord rouge" or "Ce buff vous manque : gris à bord rouge"] }
+		local clean = who == 2 and 2 or 3
+		figs[#figs + 1] = { index = clean, w = 100, h = 42, go = "missingBuffs", pose = P({ class = Z.PreviewMember(clean), health = 90 }),
 			caption = L["Buff posé : rien, la case reste propre"] }
 	end
 	if unique then
@@ -6443,6 +6471,10 @@ ILL.BuffPanel = ILL.Make(function()
 		end
 	end
 	local combat
+	if not check and not unique then -- (voleur : rien à poser, aucune touche à choisir)
+		return { { index = 3, w = 100, h = 42, go = "buffPanel", pose = Z.FakePose({ class = Z.PreviewMember(3), health = 90 }),
+			caption = L["Votre classe n'a aucun buff à surveiller"] } }
+	end
 	if not unique then combat = L["En combat, la touche ne relance rien : votre classe n'a pas de buff unique"]
 	elseif db.combatKey and Z.BuffWatched(unique) then combat = L["En combat, la touche du prochain buff relance %s sur %s"]:format(unique.name, ILL.Bearer(unique).name)
 	else combat = L["En combat, la touche du prochain buff ne relance rien"] end
@@ -6452,7 +6484,11 @@ ILL.BuffPanel = ILL.Make(function()
 	return figs, 18
 end, { "buffPanel", "buffPlace", "buffGroupAt", "buffRenew", "combatKey", "missingBuffs", "theme", ILL.BuffState })
 
--- Réglages sans effet pour ma classe (grisés, item.idle) : aucune version de groupe connue ; pas de bénédiction
+-- Réglages sans effet pour ma classe (grisés, item.idle) : pas de buff unique ; aucune version de groupe connue ; pas
+-- de bénédiction
+function ILL.NoUnique()
+	return #(Z.uniqueChecks or {}) == 0
+end
 function ILL.NoGroupBuff()
 	for _, check in ipairs(Z.buffChecks or {}) do if check.groupSpell then return false end end
 	return true
@@ -8497,7 +8533,7 @@ do
 		[ShapePicker] = { { "Forme des cases", key = "shape" } },
 		[ILL.Presets] = presets,
 		[BuffWatchList] = { { "Mes buffs surveillés", Help("WATCH") },
-			{ "Qui reçoit mon buff unique", Help("BEARER"), Hidden = function() return #(Z.uniqueChecks or {}) == 0 end } },
+			{ "Qui reçoit mon buff unique", Help("BEARER"), Hidden = ILL.NoUnique } },
 		[AssignGroups] = One("Mes groupes de raid", Help("GROUPS")),
 		[BuffGroups] = One("Groupes que je buffe", Help("BUFF_GROUPS")),
 		[BlessingGrid] = One("Bénédiction par joueur", Help("BLESSING")),
@@ -8788,7 +8824,7 @@ local function Chapters()
 				{ "custom", ILL.Role },
 				{ "check", "showRole", "Icône de rôle (tank, soigneur)" },
 				{ "check", "showDpsRole", "Icône des DPS aussi", "L'épée des DPS sur leur case, à la place de l'icône de rôle. Éteinte : seuls les tanks et les soigneurs ont une icône, les cases restent plus lisibles.", desc = "L'épée des DPS, à côté des tanks et des soigneurs.", dep = { "showRole", true } },
-				{ "check", "talentRole", "Rôle du druide d'après ses talents", "Sur WoW Forever, le jeu change le rôle d'un druide selon sa forme (ours : tank, félin : DPS) et ne le remet pas en forme normale. Cochée : un druide Restauration reste soigneur, un druide Équilibre reste DPS, quelle que soit sa forme (un druide Farouche garde le rôle du jeu). Le vôtre est lu dans vos talents ; celui des autres druides arrive par la synchronisation, s'ils ont Lyorune. Sert à l'icône, à la mana des soigneurs, aux buffs et à la répartition. Le rangement « par rôle » reste celui du jeu. /lyorune role dit ce que Lyorune sait.", desc = "Un druide Restauration reste soigneur, même en félin ou en ours." },
+				{ "check", "talentRole", "Rôle d'après les talents", "Druide : le jeu change son rôle selon sa forme (ours : tank, félin : DPS) et ne le remet pas en forme normale. Cochée, un druide Restauration reste soigneur et un druide Équilibre reste DPS, quelle que soit sa forme (un druide Farouche garde le rôle du jeu). Autres classes : le rôle donné par le jeu passe d'abord ; s'il n'en donne aucun, celui des talents le remplace. Les vôtres sont lus directement ; ceux des autres joueurs arrivent par la synchronisation, si un de leurs addons les annonce. Sert à l'icône, à la mana des soigneurs, aux buffs et à la répartition. Le rangement « par rôle » reste celui du jeu. /lyorune role dit ce que Lyorune sait.", desc = "Le druide garde son rôle en félin ou en ours ; les autres classes, quand le jeu n'en donne aucun." },
 				{ "check", "showClassIcon", "Icône de classe", "Une petite icône de la classe du joueur sur sa case : après l'icône de rôle en Barre et en Bandeau, au bord gauche de la ligne du nom en Tuile et en Carré. Sa place et sa taille se règlent dans l'éditeur de placement.", desc = "La classe de chaque joueur, en image." },
 				{ "check", "showMarker", "Marqueur de raid" },
 				{ "check", "showLeader", "Chef de groupe et assistants", short = "Chef et assistants", desc = "Une couronne sur la case du chef, un petit drapeau sur celles des assistants en raid." },
@@ -8822,7 +8858,7 @@ local function Chapters()
 			{ "Mes buffs sur les cases", tab = "Mes buffs", master = "missingBuffs", {
 				{ "check", "missingBuffs", "Mes buffs sur la case", "En bas à gauche de la case, seulement vos buffs à reposer sur ce joueur, gris à bord rouge : absent, perdu, ou bientôt fini. Un buff posé ne se montre pas, la case reste propre. Le même affichage hors combat, en combat et en champ de bataille.", desc = "Gris à bord rouge : à reposer. Un buff posé ne se montre pas." },
 				{ "custom", ILL.BuffCells },
-				{ "check", "uniqueLive", "Buffs uniques en temps réel", short = "Buff unique en temps réel", "Bouclier de terre, Gardien de peur, Épines, Serment de lumière : sur le joueur qui le porte, votre buff unique se montre en couleur avec ses charges, dessiné par le jeu, même en combat. Dessous attend son repère gris à bord rouge : dès que le buff tombe (charges épuisées, dissipé, fini), le repère apparaît, sans délai. Il quitte alors la rangée de vos soins.", desc = "En couleur avec ses charges ; gris dès qu'il tombe, même en combat.", dep = { "missingBuffs", true } },
+				{ "check", "uniqueLive", "Buffs uniques en temps réel", short = "Buff unique en temps réel", "Bouclier de terre, Gardien de peur, Épines, Serment de lumière : sur le joueur qui le porte, votre buff unique se montre en couleur avec ses charges, dessiné par le jeu, même en combat. Dessous attend son repère gris à bord rouge : dès que le buff tombe (charges épuisées, dissipé, fini), le repère apparaît, sans délai. Il quitte alors la rangée de vos soins.", desc = "En couleur avec ses charges ; gris dès qu'il tombe, même en combat.", dep = { "missingBuffs", true }, idle = ILL.NoUnique },
 				{ "check", "combatBuffs", "En combat", "En combat (et contre un boss), le jeu cache les buffs : Lyorune garde ce qu'il a lu avant le combat et vos sorts réussis. Un buff revient en gris quand il finit bientôt, ou à la mort du joueur. Un buff dissipé en combat se voit à la fin du combat. Éteint : rien sur les cases en combat.", desc = "Gris à bord rouge : à reposer, d'après ce que Lyorune retient.", dep = { "missingBuffs", true } },
 				{ "check", "pvpBuffs", "En champ de bataille", "Même chose en combat pendant un match. Hors combat, les buffs à reposer restent toujours montrés (lus ou retenus). Éteint : rien sur les cases en combat pendant un match.", desc = "Vos buffs à reposer, en combat pendant un match.", dep = { "missingBuffs", true } },
 			} },
@@ -8832,7 +8868,7 @@ local function Chapters()
 				{ "seg", "buffPlace", "Emplacement des buffs manquants", pick = MINI.DispoPick("buffPlace"), nil, "Avec les cadres : un bandeau fin sous le dernier groupe (le joueur, puis « +N autres » ou le sort), qui passe au buff suivant après chaque sort. Où vous voulez : une petite fenêtre à déplacer." },
 				{ "step", "buffGroupAt", "Sort de groupe dès (joueurs sans le buff)", "Nombre de joueurs sans le buff, à portée du sort, à partir duquel une seule ligne « Tout le raid » lance la version de groupe (Prière de robustesse, Don du fauve...), qui touche tout le raid. Leurs cases montrent alors l'icône de cette version. Un joueur trop loin ne compte pas : il garde sa propre ligne.", idle = ILL.NoGroupBuff, desc = "Ex. : à 3, trois joueurs sans Marque du fauve donnent une seule ligne qui lance Don du fauve." },
 				{ "step", "buffRenew", "Proposer à nouveau sous (secondes)", "Un buff qui finit dans moins de secondes que ce nombre est proposé comme s'il manquait, en gris sur la case : pratique avant un boss. Jamais avant le dernier quart d'un buff court. 0 : seulement quand il manque.", desc = "Au départ : 75 secondes avant la fin. 0 : seulement quand le buff manque." },
-				{ "check", "combatKey", "En combat, la touche relance mon buff unique", short = "Touche de combat : mon buff unique", "En combat, la touche du prochain buff manquant relance votre buff unique (Bouclier de terre, Gardien de peur...) sur son porteur, choisi dans Mes buffs. Préparée juste avant le combat, par le nom du joueur : elle ne part jamais sur quelqu'un d'autre.", full = true, dep = { "buffPanel", true } },
+				{ "check", "combatKey", "En combat, la touche relance mon buff unique", short = "Touche de combat : mon buff unique", "En combat, la touche du prochain buff manquant relance votre buff unique (Bouclier de terre, Gardien de peur...) sur son porteur, choisi dans Mes buffs. Préparée juste avant le combat, par le nom du joueur : elle ne part jamais sur quelqu'un d'autre.", full = true, dep = { "buffPanel", true }, idle = ILL.NoUnique },
 				{ "custom", BuffWatchList },
 			} },
 			{ "Mes joueurs", tab = "Répartition", {

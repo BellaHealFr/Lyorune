@@ -120,7 +120,7 @@
       { "rune": "d", "titre": "Dispel without searching", "texte": "The debuff type's symbol is added to the colour, and each icon's border takes the colour of its type. The \"Always shown\" list keeps Weakened Soul and Forbearance in sight." },
       { "rune": "r", "titre": "Resurrect with the same click", "texte": "On a dead player, your heal click casts your resurrection spell." },
       { "rune": "h", "titre": "Healer assignments", "texte": "/lyorune assign: the leader assigns players to each healer, and a gold line marks yours for everyone who has Lyorune. Buffs can be assigned the same way." },
-      { "rune": "b", "titre": "Missing buffs", "texte": "Out of combat, the next buff to cast shows in a thin strip under your frames, and one click casts it. On each frame, only your own buffs to cast again, in grey." },
+      { "rune": "b", "titre": "Missing buffs", "texte": "Out of combat, the next buff to cast shows in a thin strip under your frames, and one click casts it. They follow your class and specialization. On each frame, only your own buffs to cast again, in grey." },
       { "rune": "a", "titre": "Announcements", "texte": "Low mana, mana restored, resurrection, in your own words. They go out even while the game hides mana." },
       { "rune": "k", "titre": "Game key bindings", "texte": "In the game's key bindings, keys of your choice open the options, hide the frames, cast the next buff or start test mode." },
       { "rune": "y", "titre": "Macros on your bars", "texte": "Write a macro once, then put it on a click or drag it onto one of the game's action bars." },

@@ -13101,7 +13101,7 @@ step("C43 et C44 : role du druide d'apres ses talents (forme ignoree, synchronis
     rawset(_G, "UnitGroupRolesAssigned", function() return "TANK" end)
     assert(Z.UnitRole("player") == "TANK" and #ADDON_SENT == n, "pretre : role du jeu")
     Z:RoleCommand()
-    assert(Z.translations.enUS["Rôle du druide d'après ses talents"] and Z.translations.enUS["aucun"], "sans traduction anglaise")
+    assert(Z.translations.enUS["Rôle d'après les talents"] and Z.translations.enUS["aucun"], "sans traduction anglaise")
     -- C44 : une couche dont la visibilite est secrete est decrite, sans erreur
     local layer = CreateFrame("Frame"):CreateTexture()
     b.GetSize, b.IsVisible = function() return 100, 40 end, function() return true end -- (le faux client n'a ni taille ni affichage)
@@ -13579,6 +13579,68 @@ step("buffs par role, lot 3 : mes buffs pour chaque classe et chaque arbre, cri 
       assert(not all:find("#", 1, true), "sort sans nom : " .. all)
       Z:ToggleOptions()
     end
+
+    -- lot 5 : « Pour : ... » dans « Mes buffs », dessins de la page selon la classe, reglages sans effet grises
+    local L = Z.L
+    local function Page() Z:ToggleOptions("Buffs et répartition") return Z:OptionsWindow().Select("Buffs et répartition") end
+    local titles = { [11362] = "Restauration", [11363] = "Amélioration" }
+    C_Traits.GetGroupDisplayInfoByTreeID = function()
+      local l = {} for i, id in ipairs(trees) do l[i] = { groupID = id, displayName = titles[id], icon = titles[id] and id } end return l
+    end
+    Be("SHAMAN", T.SHAMAN, 11362)
+    local page, box = Page(), Z.buffWatchBox
+    assert(box.spec:IsShown() and box.spec:GetText() == L["Pour : %s"]:format("Restauration") and box.specIcon:IsShown(), "Pour : Restauration absent")
+    class, spent = "SHAMAN", { [11363] = 40 } FireEvent("ACTIVE_COMBAT_CONFIG_CHANGED", 7) RunUpdates()
+    assert(box.spec:GetText() == L["Pour : %s"]:format("Amélioration"), "page ouverte : specialisation pas suivie : " .. tostring(box.spec:GetText()))
+    spent = {} FireEvent("ACTIVE_COMBAT_CONFIG_CHANGED", 7) RunUpdates()
+    assert(Z.MySpec() == nil and not box.spec:IsShown() and not box.specIcon:IsShown(), "sans specialisation : ligne montree")
+    Z:ToggleOptions()
+    -- guerrier : son cri sur sa propre case, jamais sur celle d'un autre ; rien d'unique : deux reglages grises
+    Be("WARRIOR", T.WARRIOR, 11650) page = Page()
+    local cells, panel = page.bands[1], page.bands[2]
+    cells:Update() panel:Update()
+    assert(cells.figs[1].said == L["Ce buff vous manque et vous pouvez le lancer : gris à bord rouge"] and cells.figs[1].cell.buffList[1]:IsShown(), "guerrier : " .. tostring(cells.figs[1].said))
+    local settings = page.content.settings
+    assert(settings.uniqueLive.part.dimmed and settings.combatKey.part.dimmed, "guerrier : buff unique pas grise")
+    Z:ToggleOptions()
+    -- demoniste : son armure, sans condition
+    Be("WARLOCK", T.WARLOCK, 11629) page = Page() page.bands[1]:Update()
+    assert(page.bands[1].figs[1].said == L["Ce buff vous manque : gris à bord rouge"], "demoniste : " .. tostring(page.bands[1].figs[1].said))
+    Z:ToggleOptions()
+    -- voleur : aucun buff, les deux images le disent
+    Be("ROGUE", T.ROGUE, 11580) page = Page()
+    for i = 1, 2 do page.bands[i]:Update()
+      assert(page.bands[i].count == 1 and page.bands[i].figs[1].said == L["Votre classe n'a aucun buff à surveiller"], "voleur, image " .. i .. " : " .. tostring(page.bands[i].figs[1].said))
+    end
+    assert(not Z.buffWatchBox.spec:IsShown(), "voleur : specialisation sans aucune case")
+    Z:ToggleOptions()
+    -- paladin : la Fureur vertueuse dit pour qui elle est
+    Be("PALADIN", T.PALADIN, 11486) Page()
+    local said = {} for _, row in ipairs(Z.buffWatchBox.lines) do if row:IsShown() then said[#said + 1] = row.name:GetText() end end
+    assert(table.concat(said, "|"):find("Fureur vertueuse  |cffb3b3b3(" .. L["sur vous, en tank"] .. ")", 1, true), "fureur vertueuse : " .. table.concat(said, "|"))
+    Z:ToggleOptions()
+
+    -- assistant de depart : le role propose vient des talents ; Combat farouche : celui du groupe, sinon degats
+    local done, seen = Z.db.wizardDone, Z.db.tutorialDone
+    Z.db.tutorialDone = true
+    local function Guess()
+      local given
+      local apply = Z.ApplyWizard
+      Z.ApplyWizard = function(_, r) given = r end
+      Z:StartWizard()
+      local w = Z:WizardWindow()
+      for _ = 1, 3 do w.next:Run("OnClick") end
+      Z.ApplyWizard = apply
+      return given
+    end
+    for _, case in ipairs({ { "PALADIN", 11486, "HEALER" }, { "PALADIN", 11541, "TANK" }, { "PALADIN", 11559, "DAMAGER" }, { "PRIEST", 11622, "DAMAGER" },
+      { "WARRIOR", 11670, "TANK" }, { "SHAMAN", 11363, "DAMAGER" }, { "DRUID", 11340, "HEALER" }, { "DRUID", 11347, "DAMAGER" },
+      { "DRUID", 11347, "TANK", "TANK" }, { "WARRIOR", 11650, "DAMAGER", "TANK" } }) do
+      role = case[4] or "NONE" Be(case[1], T[case[1]], case[2])
+      local got = Guess() assert(got == case[3], "assistant, " .. case[1] .. " " .. case[2] .. " : " .. tostring(got))
+    end
+    role = "NONE"
+    Z.db.wizardDone, Z.db.tutorialDone = done, seen
   end)
   C_Spell.GetSpellName, C_SpellBook.IsSpellKnown, UnitIsUnit, UnitClass = old.name, old.known, old.isUnit, old.class
   UnitGroupRolesAssigned, C_Spell.IsSpellUsable, NOW, INSTANCE, INSTANCE_TYPE = old.roles, old.usable, old.now, old.instance, old.itype
