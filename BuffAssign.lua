@@ -138,8 +138,8 @@ end
 
 -- Toutes les bénédictions que je connais pour cette ligne, dans l'ordre : imposée par le chef, choisie, départ,
 -- puis les autres (sauf Sagesse à un joueur sans mana). Renvoie la liste et la priorité de la première (RANK).
--- Liste vide : « aucune » choisie.
-local function Line(check, slot, mana)
+-- Liste vide : « aucune » choisie. tree : spécialisation du joueur si elle est connue (départ propre, Z.blessingForTree).
+local function Line(check, slot, mana, tree)
 	local part = MyPart()
 	local forced = part and part.blessing ~= 0 and part.blessing or nil
 	local pick = Z.BlessingPick(slot)
@@ -147,7 +147,7 @@ local function Line(check, slot, mana)
 	local order, rank = {}, forced and "f" or (pick and "p") or "d"
 	if forced then order[1] = forced end
 	if pick and pick ~= 0 then order[#order + 1] = pick end
-	for _, id in ipairs(DefaultLine(slot, mana)) do order[#order + 1] = id end
+	for _, id in ipairs(tree and Z.blessingForTree[tree] or DefaultLine(slot, mana)) do order[#order + 1] = id end
 	for _, choice in ipairs(check.choices) do order[#order + 1] = choice.id end
 	local line, seen = {}, {}
 	for _, id in ipairs(order) do
@@ -190,7 +190,8 @@ end
 function Z.BlessingFor(check, unit, taken)
 	local slot = Z.BlessingSlot(unit)
 	local mana = Z.UsesMana(unit)
-	local line, rank = Line(check, slot, mana)
+	-- (tank ou soigneur du groupe : la ligne de son rôle, quels que soient ses talents)
+	local line, rank = Line(check, slot, mana, slot ~= "TANK" and slot ~= "HEALER" and Z.UnitSpec(unit) or nil)
 	local first = line[1] and line[1].id
 	for _, choice in ipairs(line) do
 		if not (taken and taken[choice.name]) and not Claimed(slot, choice.id, first, rank) then return choice end

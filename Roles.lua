@@ -8,9 +8,13 @@
 -- normale ne le remet pas : un druide Restauration resté « DPS » après un passage en félin. Lyorune prend donc,
 -- pour les classes de Z.talentRoles (Data.lua), le rôle de l'arbre de talents le plus rempli :
 --   - le mien est lu dans mes talents, relu quand ils changent (jamais en combat : le jeu l'interdit) ;
---   - celui des autres arrive par un message invisible (Comm.lua), seulement s'ils ont Lyorune.
+--   - celui des autres arrive par un message invisible (Comm.lua), s'ils ont Lyorune.
+-- Pour toutes les classes, d'autres addons de groupe s'annoncent leur spécialisation (préfixe « LibSpec ») : Lyorune la
+-- lit, sans jamais rien envoyer sur ce préfixe. Elle sert quand le jeu ne donne aucun rôle à ce joueur ; pour un druide
+-- sans Lyorune, elle passe avant le rôle du jeu, comme son propre message l'aurait fait.
 -- Arbre sans rôle fixe (Combat farouche) ou rien de connu : le rôle donné par le jeu.
 -- Message (préfixe « Lyorune ») : T:H soigneur, T:D DPS, T:T tank, T:- aucun rôle tiré des talents.
+-- Message (préfixe « LibSpec ») : « numéro d'arbre,talents » ; Combat farouche : « 11347,talents,TANK » ou « ,DAMAGER ».
 
 local _, Z = ...
 local UI = Z.UI
@@ -22,6 +26,7 @@ local FROM_LETTER = { H = "HEALER", D = "DAMAGER", T = "TANK" }
 local MAX_ENTRIES = 80        -- jamais plus de rôles reçus en mémoire
 local GATHER = 3              -- annonces demandées en rafale (arrivée dans un raid) : une seule, 3 secondes après
 local RETRY = 10              -- annonce freinée hors combat : un nouvel essai 10 secondes après
+local GROUPED_REFRESH = 0.2   -- spécialisations reçues en rafale : cases et buffs relus une seule fois
 local SOON, AGAIN = 0.1, 1    -- talents changés : lus presque aussitôt, puis relus (points arrivés en retard)
 
 local mySpec, specRole        -- mon arbre le plus rempli (groupe C_Traits), et son rôle (Z.talentTrees), toutes classes
@@ -31,6 +36,9 @@ local myTree                  -- place de mon arbre le plus rempli (1 à 3), tou
 local myKey                   -- la clé de mon nom (Comm.lua), gardée une fois connue
 local ready = false           -- mes talents ont été lus au moins une fois : rien n'est annoncé avant
 local others, otherCount = {}, 0 -- clé du nom -> rôle annoncé (false : aucun rôle tiré des talents)
+local specs, specCount = {}, 0 -- clé du nom -> spécialisation annoncée par un autre addon : { tree = numéro d'arbre,
+                              --   role = son rôle (false : pas de rôle fixe), said = rôle du message (Combat farouche),
+                              --   first = sa classe fait passer les talents avant le jeu (Z.talentRoles) }
 local sentRole = false        -- dernier rôle annoncé au groupe (false : rien encore)
 local pending = false         -- annonce ratée (combat de boss, envoi freiné) : refaite plus tard
 local gatherAt, retryAt = -60, -60 -- heure de la dernière annonce groupée, du dernier nouvel essai
@@ -173,8 +181,11 @@ end)
 -- Groupe stable : les rôles des joueurs partis sont oubliés (un druide qui revient en ayant changé de talents
 -- ou sans Lyorune ne garde pas l'ancien), et une annonce ratée est refaite
 Z:OnRosterSettled(function()
-	if otherCount > 0 and Z.CommGroupKeys then
+	if (otherCount > 0 or specCount > 0) and Z.CommGroupKeys then
 		local present = Z.CommGroupKeys()
+		for key in pairs(specs) do
+			if not present[key] then specs[key], specCount = nil, specCount - 1 end
+		end
 		for key in pairs(others) do
 			if not present[key] then others[key], otherCount = nil, otherCount - 1 end
 		end
@@ -196,18 +207,77 @@ function Z.TalentRoleReceive(letter, sender)
 	Refresh()
 end
 
+-- Spécialisation annoncée par l'addon d'un autre joueur (Comm.lua a vérifié le préfixe, le canal, le débit et que
+-- l'expéditeur est cette unité du groupe). Arbre inconnu, d'une autre classe, ou message mal formé : ignoré.
+-- À l'arrivée dans un raid, tout le monde répond en même temps : les cases et les buffs sont relus une seule fois, et
+-- seulement si quelque chose change pour un joueur.
+local refreshQueued = false
+function Z.SpecReceive(text, sender, unit)
+	if #text > 255 then return end
+	local number, rest = text:match("^(%d+),(.*)$")
+	local tree = number and #number <= 6 and tonumber(number)
+	local role = tree and Z.talentTrees[tree]
+	if role == nil or not tree then return end
+	local _, class = UnitClass(unit)
+	if not class or issecret(class) or not Z.classTrees[class] or Z.classTrees[class][tree] == nil then return end
+	local said
+	if role == false then -- pas de rôle fixe : celui du message, absent dans les anciennes versions
+		said = rest:match("^[^,]*,(.*)$")
+		if said and said ~= "TANK" and said ~= "DAMAGER" then return end
+	end
+	local key = Z.CommKey(sender)
+	local old = specs[key]
+	if old and old.tree == tree and old.said == said then return end
+	local before = Z.UnitRole(unit)
+	if not old then
+		if specCount >= MAX_ENTRIES then wipe(specs) specCount = 0 end
+		specCount = specCount + 1
+	end
+	specs[key] = { tree = tree, role = role, said = said, first = Z.talentRoles[class] == true }
+	if Z.UnitRole(unit) == before and not Z.blessingForTree[tree] and not (old and Z.blessingForTree[old.tree]) then return end
+	if refreshQueued then return end
+	refreshQueued = true
+	C_Timer.After(GROUPED_REFRESH, function() refreshQueued = false Z:Try("rôles du groupe", Refresh) end)
+end
+
+-- La clé du nom de ce joueur, ou nil (nom secret) ; vrai si c'est moi
+local function KeyOf(unit)
+	local name = Z.CommKey and GetUnitName(unit, true)
+	if not name or issecret(name) then return nil end
+	local key = Z.CommKey(name)
+	myKey = myKey or Z.CommKey(UnitName("player"))
+	return key, key == myKey
+end
+
+-- La spécialisation connue de ce joueur (numéro d'arbre), ou nil : la mienne, ou celle annoncée par son addon
+function Z.UnitSpec(unit)
+	if not Z.db.talentRole or (not mySpec and specCount == 0) then return nil end
+	local key, mine = KeyOf(unit)
+	if mine then return mySpec end
+	local spec = key and Z.db.syncEnabled and specs[key]
+	return spec and spec.tree or nil
+end
+
 -- Le rôle montré pour ce joueur : « TANK », « HEALER », « DAMAGER », « NONE », ou nil si le jeu le garde secret.
--- Le mien : druide, mes talents puis le jeu ; autre classe, le jeu, puis mes talents s'il ne donne aucun rôle.
+-- Druide : ses talents (les miens, annoncés par Lyorune, ou par un autre addon), puis le jeu.
+-- Autre classe : le jeu, puis les talents s'il ne donne aucun rôle.
 function Z.UnitRole(unit)
 	local game = UnitGroupRolesAssigned(unit)
 	if issecret(game) then game = nil end
-	if not Z.db.talentRole or (not specRole and otherCount == 0) or not Z.CommKey then return game end
-	local name = GetUnitName(unit, true)
-	if not name or issecret(name) then return game end
-	local key = Z.CommKey(name)
-	myKey = myKey or Z.CommKey(UnitName("player"))
-	if key == myKey then return myRole or (game == "NONE" and specRole) or game end
-	return others[key] or game
+	if not Z.db.talentRole or (not specRole and otherCount == 0 and specCount == 0) then return game end
+	local _, class = UnitClass(unit)
+	-- Le cas courant : le jeu donne un rôle, et il passe avant les talents de cette classe. Aucun nom à lire.
+	if game ~= "NONE" and not issecret(class) and not Z.talentRoles[class or ""] then return game end
+	local key, mine = KeyOf(unit)
+	if not key then return game end
+	if mine then return myRole or (game == "NONE" and specRole) or game end
+	if not Z.db.syncEnabled then return game end -- synchronisation coupée : plus rien de reçu ne compte
+	local told = others[key]
+	if told then return told end
+	local spec = specs[key]
+	if not spec then return game end
+	if game == "NONE" then return spec.role or spec.said or game end
+	return spec.first and told == nil and spec.role or game
 end
 
 -- /lyorune role : ma spécialisation, mon rôle et d'où il vient, pour un essai en jeu
@@ -225,4 +295,15 @@ function Z:RoleCommand()
 	local fromTalents = Z.db.talentRole and specRole and shown == specRole and (myRole or game == "NONE")
 	Z:Print((L["talents : %s ; rôle de ces talents : %s ; rôle donné par le jeu : %s ; rôle montré : %s (%s)."]):format(
 		tree, words[specRole or "NONE"], words[game] or "?", words[shown] or "?", fromTalents and L["d'après vos talents"] or L["d'après le jeu"]))
+	-- les autres joueurs dont l'addon a annoncé la spécialisation : le rôle que Lyorune montre pour eux
+	if specCount == 0 or not Z.db.syncEnabled or not Z.CommGroupUnit then return end
+	local list = {}
+	for key in pairs(specs) do
+		local unit = Z.CommGroupUnit(key)
+		local name = unit and GetUnitName(unit, true)
+		if name and not issecret(name) then list[#list + 1] = Z.CommShort(name) .. " (" .. (words[Z.UnitRole(unit)] or "?") .. ")" end
+	end
+	if #list == 0 then return end
+	table.sort(list)
+	Z:Print((L["spécialisation annoncée par leurs addons, rôle montré : %s."]):format(table.concat(list, ", ")))
 end

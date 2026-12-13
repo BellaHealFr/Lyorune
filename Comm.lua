@@ -18,11 +18,15 @@
 --   P:... et B:...    bénédictions annoncées, répartition des buffs (formats dans BuffAssign.lua)
 --   K:...             recharges des gros sorts (format dans GroupCooldowns.lua)
 --   T:H, T:D, T:T, T:- mon rôle tiré des talents (druide, format dans Roles.lua)
+-- Préfixe « LibSpec », écouté seulement, jamais employé pour envoyer : la spécialisation que d'autres addons de groupe
+--   annoncent déjà entre eux (format dans Roles.lua).
 
 local _, Z = ...
 local issecret = Z.IsSecret
 
 local PREFIX = "Lyorune"
+local SPEC_PREFIX = "LibSpec" -- spécialisations annoncées par d'autres addons : lues, rien n'est envoyé
+local GROUP_CHANNELS = { PARTY = true, RAID = true, INSTANCE_CHAT = true }
 local CHUNK = 200             -- taille d'un morceau de configuration (un message d'addon est limité à 255 caractères)
 local TIMEOUT = 60            -- un envoi incomplet est oublié au bout de 60 secondes (40 morceaux au rythme du jeu : 30 s)
 local CONFIG_LIFE = 55        -- un envoi de configuration pas fini 55 secondes après son premier morceau est abandonné
@@ -560,14 +564,22 @@ local function OnConfig(id, index, total, chunk, sender, now)
 	end
 end
 
-local function OnMessage(prefix, text, _, sender)
-	if prefix ~= PREFIX or issecret(text) or issecret(sender) or type(text) ~= "string" or type(sender) ~= "string" then return end
+local function OnMessage(prefix, text, channel, sender)
+	if (prefix ~= PREFIX and prefix ~= SPEC_PREFIX) or issecret(text) or issecret(sender) or type(text) ~= "string" or type(sender) ~= "string" then return end
 	if not Enabled() or sender == "" then return end
+	-- (ces annonces passent aussi par la guilde, et « R » est une demande à laquelle Lyorune ne répond pas)
+	if prefix == SPEC_PREFIX and (issecret(channel) or not GROUP_CHANNELS[channel] or text == "R") then return end
 	-- Mes propres messages au groupe me reviennent : en raid, je suis l'une des unités « raidN » et je me
 	-- comptais comme un autre membre qui a Lyorune (deux fois dans /lyorune groupe, répartition renvoyée à moi-même)
 	if Key(sender) == MyKey() then return end
 	local now = GetTime()
 	if Flooding(sender, now) then return end
+
+	if prefix == SPEC_PREFIX then
+		local unit = GroupUnit(Key(sender))
+		if unit then Z.SpecReceive(text, sender, unit) end -- Roles.lua
+		return
+	end
 
 	local version = text:match("^V:([%d%.]+)$")
 	if version then return OnVersion(version, sender) end
@@ -601,6 +613,7 @@ function Z:StartComm()
 	Z:RefreshComm()
 	if not (C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix and C_ChatInfo.SendAddonMessage) then return end
 	C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+	C_ChatInfo.RegisterAddonMessagePrefix(SPEC_PREFIX) -- (déjà enregistré par un autre addon : sans effet)
 	Z:On("CHAT_MSG_ADDON", OnMessage)
 	Z:OnRosterSettled(AnnounceVersion)
 	AnnounceVersion()

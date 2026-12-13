@@ -13237,6 +13237,127 @@ step("buffs par role, lot 1 : ma specialisation lue vite, le role du jeu avant m
   assert(ok, err)
 end)
 
+step("buffs par role, lot 4 : specialisation des autres joueurs annoncee par leurs addons, lue sans rien envoyer", function()
+  local old = { class = UnitClass, roles = UnitGroupRolesAssigned, name = C_Spell.GetSpellName, known = C_SpellBook.IsSpellKnown, isUnit = UnitIsUnit,
+    zclass = Z.class, after = C_Timer.After, grouped = GROUPED, raid = RAID, names = GROUP_NAMES, now = NOW, print = Z.Print, refresh = Z.RefreshRoles,
+    role = Z.db.talentRole, sync = Z.db.syncEnabled, watch = Z.db.buffWatch, pick = Z.db.blessingPick, missing = Z.db.missingBuffs, auras = AURAS }
+  local class, game = {}, {}
+  local ok, err = pcall(function()
+    local function Say(text, sender, channel) NOW = NOW + 1 FireEvent("CHAT_MSG_ADDON", "LibSpec", text, channel or "PARTY", sender or "Ami") end
+    local function Role() return Z.UnitRole("party1") end
+    local function Forget() local names = GROUP_NAMES GROUP_NAMES = {} FireEvent("GROUP_ROSTER_UPDATE") GROUP_NAMES = names end
+    rawset(_G, "UnitClass", function(u) local c = class[u] if c then return c, c end return old.class(u) end)
+    rawset(_G, "UnitGroupRolesAssigned", function(u) return game[u] or "NONE" end)
+    GROUPED, RAID, GROUP_NAMES = true, false, { party1 = "Ami", party2 = "Autre" }
+    Z.db.talentRole, Z.db.syncEnabled = true, true
+    local sent = #ADDON_SENT
+
+    -- les 27 arbres : le role du jeu d'abord ; sans role du jeu, celui de l'arbre
+    local trees = 0
+    for name, list in pairs(Z.classTrees) do
+      class.party1 = name
+      for tree, role in pairs(list) do
+        trees = trees + 1
+        Say(tree .. ",CAQAAAA")
+        assert(Z.UnitSpec("party1") == tree and Role() == (role or "NONE"), name .. " " .. tree .. " : " .. tostring(Role()))
+        assert(Z.talentTrees[tree] == role, "arbre sans role : " .. tree)
+      end
+      Forget() assert(Z.UnitSpec("party1") == nil and Role() == "NONE", "joueur parti garde")
+    end
+    assert(trees == 27, "arbres : " .. trees)
+    class.party1 = "WARRIOR" Say("11650,x") game.party1 = "TANK" assert(Role() == "TANK", "guerrier Armes inscrit tank")
+    game.party1 = MakeSecret() assert(Role() == nil, "role secret devine")
+    game.party1 = nil assert(Role() == "DAMAGER")
+
+    -- faux, trop long, d'un inconnu, d'une autre classe, d'un autre canal, demande : rien ne change
+    for _, text in ipairs({ "R", "", "11670", "abc,x", "99999,x", "11362,x", "11670;x", "0000000011670,x", ",11670,x", "11670," .. ("x"):rep(300) }) do
+      Say(text) assert(Z.UnitSpec("party1") == 11650, "message accepte : " .. text:sub(1, 20))
+    end
+    Say("11670,x", "Ami", "GUILD") Say("11670,x", "Ami", "WHISPER") Say("11670,x", "Etranger") Say("11670,x", UnitName("player"))
+    FireEvent("CHAT_MSG_ADDON", "AutrePrefixe", "11670,x", "PARTY", "Ami")
+    FireEvent("CHAT_MSG_ADDON", "LibSpec", MakeSecret(), "PARTY", "Ami") FireEvent("CHAT_MSG_ADDON", "LibSpec", "11670,x", MakeSecret(), "Ami")
+    assert(Z.UnitSpec("party1") == 11650 and Z.UnitSpec("party2") == nil and Z.UnitSpec("player") == Z.MySpec(), "annonce d'ailleurs acceptee")
+    GROUP_NAMES.party2 = "Etranger" assert(Z.UnitSpec("party2") == nil, "inconnu retenu") GROUP_NAMES.party2 = "Autre"
+    Say("11670,x") assert(Role() == "TANK", "changement de specialisation ignore")
+    -- classe secrete : impossible a verifier, ignore
+    class.party1 = nil local unitClass = UnitClass
+    rawset(_G, "UnitClass", function(u) if u == "party1" then return MakeSecret(), MakeSecret() end return unitClass(u) end)
+    Say("11650,x") assert(Z.UnitSpec("party1") == 11670, "classe secrete crue")
+    -- ... et le role donne par le jeu passe toujours avant pour un guerrier deja connu
+    game.party1 = "DAMAGER" assert(Role() == "DAMAGER", "classe secrete : role du jeu perdu") game.party1 = nil
+    rawset(_G, "UnitClass", unitClass) class.party1 = "WARRIOR"
+
+    -- interrupteurs : synchronisation coupee, rien n'est lu ni suivi ; role par les talents coupe, le role du jeu
+    Z.db.syncEnabled = false assert(Role() == "NONE" and Z.UnitSpec("party1") == nil, "synchronisation coupee encore suivie")
+    Say("11650,x") Z.db.syncEnabled = true assert(Z.UnitSpec("party1") == 11670, "lu synchronisation coupee")
+    Z.db.talentRole = false assert(Role() == "NONE" and Z.UnitSpec("party1") == nil, "reglage eteint") Z.db.talentRole = true
+
+    -- debit : au-dela de 50 messages en 10 secondes, l'expediteur est ignore
+    Forget() NOW = NOW + 100
+    for _ = 1, 60 do FireEvent("CHAT_MSG_ADDON", "LibSpec", "1,x", "PARTY", "Ami") end
+    Say("11650,x") assert(Z.UnitSpec("party1") == nil, "flot de messages lu") NOW = NOW + 100
+    -- les annonces de la guilde et les demandes ne comptent pas
+    for _ = 1, 60 do FireEvent("CHAT_MSG_ADDON", "LibSpec", "11650,x", "GUILD", "Ami") FireEvent("CHAT_MSG_ADDON", "LibSpec", "R", "PARTY", "Ami") end
+    Say("11650,x") assert(Z.UnitSpec("party1") == 11650, "guilde comptee dans le debit") Forget()
+
+    -- druide : ses talents avant le jeu, son propre message Lyorune avant celui d'un autre addon
+    class.party1, game.party1 = "DRUID", "DAMAGER"
+    Say("11340,x") assert(Role() == "HEALER", "druide Restauration en felin")
+    FireEvent("CHAT_MSG_ADDON", "Lyorune", "T:D", "PARTY", "Ami") assert(Role() == "DAMAGER", "message Lyorune moins fort")
+    FireEvent("CHAT_MSG_ADDON", "Lyorune", "T:-", "PARTY", "Ami") assert(Role() == "DAMAGER", "sans role : le jeu") Forget()
+    -- Farouche : le role du jeu (la forme) ; sans role du jeu, celui du message ; mal forme : ignore ; absent : aucun
+    Say("11347,x,TANK") assert(Role() == "DAMAGER", "Farouche : role du jeu") game.party1 = nil assert(Role() == "TANK", "Farouche : ours")
+    Say("11347,x,DAMAGER") assert(Role() == "DAMAGER", "Farouche : felin")
+    Say("11347,x,HEALER") Say("11347,x,TANK,x") assert(Role() == "DAMAGER", "Farouche : message mal forme")
+    Say("11347,x") assert(Role() == "NONE", "Farouche sans role") Forget()
+
+    -- une rafale : une seule relecture des cases ; la meme annonce, ou un role deja montre : aucune
+    local later, count = {}, 0
+    C_Timer.After = function(_, f) later[#later + 1] = f end
+    Z.RefreshRoles = function(...) count = count + 1 return old.refresh(...) end
+    class.party1, class.party2 = "SHAMAN", "WARRIOR"
+    Say("11362,x") Say("11670,x", "Autre") assert(#later == 1 and count == 0, "relectures : " .. #later)
+    later[1]() assert(count == 1 and Role() == "HEALER" and Z.UnitRole("party2") == "TANK") later = {}
+    Say("11362,y") Say("11670,x", "Autre") game.party1 = "HEALER" Say("11326,x") assert(#later == 0, "relecture inutile")
+    C_Timer.After, Z.RefreshRoles = old.after, old.refresh game.party1 = nil
+
+    -- la commande les cite
+    local said = {}
+    Z.Print = function(_, text) said[#said + 1] = text end Z:RoleCommand() Z.Print = old.print
+    assert(said[2] and said[2]:find("Ami (Dégâts), Autre (Tank)", 1, true), tostring(said[2]))
+    assert(Z.translations.enUS["spécialisation annoncée par leurs addons, rôle montré : %s."], "sans traduction anglaise") Forget()
+
+    -- benedictions : Sagesse au paladin Sacre, Puissance au paladin Vindicte, Rois au tank ; le choix du joueur passe avant
+    local extra = { [19740] = "Bénédiction de puissance", [19742] = "Bénédiction de sagesse", [20217] = "Bénédiction des rois" }
+    C_Spell.GetSpellName = function(id) return extra[id] or old.name(id) end
+    C_SpellBook.IsSpellKnown = function(id) return extra[id] ~= nil or old.known(id) end
+    Z.class, Z.db.blessingPick = "PALADIN", {} Z:BuildData()
+    local check for _, c in ipairs(Z.buffChecks) do if c.blessing then check = c end end
+    class.party1 = "PALADIN"
+    local function Blessing(taken) local choice = Z.BlessingFor(check, "party1", taken) return choice and choice.id end
+    assert(Blessing() == 19742, "paladin inconnu")
+    Say("11559,x") assert(Blessing() == 19740 and Blessing({ [extra[19740]] = true }) == 20217, "Vindicte : " .. tostring(Blessing()))
+    game.party1 = "DAMAGER" assert(Blessing() == 19740, "Vindicte, DPS donne par le jeu")
+    game.party1 = "HEALER" assert(Blessing() == 19742, "soigneur du groupe") game.party1 = "TANK" assert(Blessing() == 20217, "tank du groupe") game.party1 = nil
+    Z.db.blessingPick = { PALADIN = 20217 } assert(Blessing() == 20217, "choix du joueur perdu") Z.db.blessingPick = {}
+    Say("11486,x") assert(Blessing() == 19742, "Sacre") Say("11541,x") assert(Blessing() == 20217, "Protection")
+
+    -- rien n'est jamais envoye sur ce prefixe, et aucun role annonce hors druide
+    for i = sent + 1, #ADDON_SENT do
+      assert(ADDON_SENT[i].prefix == "Lyorune" and not ADDON_SENT[i].text:find("^T:"), "envoi : " .. ADDON_SENT[i].prefix .. " " .. ADDON_SENT[i].text)
+    end
+    Forget()
+  end)
+  C_Timer.After, Z.RefreshRoles, Z.Print, UnitIsUnit = old.after, old.refresh, old.print, old.isUnit
+  rawset(_G, "UnitClass", old.class) rawset(_G, "UnitGroupRolesAssigned", old.roles)
+  C_Spell.GetSpellName, C_SpellBook.IsSpellKnown = old.name, old.known
+  GROUP_NAMES = {} FireEvent("GROUP_ROSTER_UPDATE")
+  Z.class, GROUPED, RAID, GROUP_NAMES, NOW, AURAS = old.zclass, old.grouped, old.raid, old.names, old.now, old.auras
+  Z.db.talentRole, Z.db.syncEnabled, Z.db.buffWatch, Z.db.blessingPick, Z.db.missingBuffs = old.role, old.sync, old.watch, old.pick, old.missing
+  Z:BuildData() Z:Refresh() RunUpdates()
+  assert(ok, err)
+end)
+
 step("buffs par role, lot 2 : mes choix retenus pour chaque specialisation, anciens choix gardes", function()
   local old = { class = UnitClass, zclass = Z.class, ct = rawget(_G, "C_ClassTalents"), tr = rawget(_G, "C_Traits"), name = Z.SpellName,
     knows = Z.Knows, watch = Z.db.buffWatch, last = Z.char.lastChoice, spec = Z.char.specChoice, refresh = Z.Refresh, pages = Z.RefreshOptionPages }

@@ -1445,6 +1445,7 @@ Z.translations.enUS = {
 	["Un druide Restauration reste soigneur, même en félin ou en ours."] = "A Restoration druid stays a healer, even in cat or bear form.",
 	["talents : %s ; rôle de ces talents : %s ; rôle donné par le jeu : %s ; rôle montré : %s (%s)."] = "talents: %s; role from these talents: %s; role given by the game: %s; role shown: %s (%s).",
 	["%d points"] = "%d points", ["aucun point"] = "no points",
+	["spécialisation annoncée par leurs addons, rôle montré : %s."] = "specialization announced by their addons, role shown: %s.",
 	["d'après vos talents"] = "from your talents", ["d'après le jeu"] = "from the game",
 	["illisible"] = "unreadable",
 	["Une petite icône de la classe du joueur sur sa case : après l'icône de rôle en Barre et en Bandeau, au bord gauche de la ligne du nom en Tuile et en Carré. Sa place et sa taille se règlent dans l'éditeur de placement."] = "A small icon of the player's class on their cell: after the role icon in Bar and Banner, at the left edge of the name line in Tile and Square. Its position and size are set in the placement editor.",

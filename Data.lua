@@ -262,21 +262,27 @@ Z.classRes = {
 	DRUID = { 1237950, combat = 20484 },
 }
 
--- Rôle de chaque arbre de talents (numéro de groupe C_Traits du jeu ; Roles.lua). Mon arbre le plus rempli est ma
--- spécialisation (Z.MySpec). Numéros vérifiés hors jeu (bibliothèque de spécialisations d'un addon porté sur Forever).
--- Arbre absent : pas de rôle fixe (11347, Combat farouche : ours tank ou félin DPS), le rôle du jeu reste.
--- Ajouter une classe : ses arbres ici ; son nom et son icône viennent du jeu.
-Z.talentTrees = {
-	[11650] = "DAMAGER", [11657] = "DAMAGER", [11670] = "TANK",    -- guerrier : Armes, Fureur, Protection
-	[11486] = "HEALER",  [11541] = "TANK",    [11559] = "DAMAGER", -- paladin : Sacré, Protection, Vindicte
-	[11372] = "DAMAGER", [11371] = "DAMAGER", [11370] = "DAMAGER", -- chasseur : Maîtrise des bêtes, Précision, Survie
-	[11580] = "DAMAGER", [11573] = "DAMAGER", [11572] = "DAMAGER", -- voleur : Assassinat, Combat, Finesse
-	[11608] = "HEALER",  [11615] = "HEALER",  [11622] = "DAMAGER", -- prêtre : Discipline, Sacré, Ombre
-	[11326] = "DAMAGER", [11363] = "DAMAGER", [11362] = "HEALER",  -- chaman : Élémentaire, Amélioration, Restauration
-	[11582] = "DAMAGER", [11594] = "DAMAGER", [11601] = "DAMAGER", -- mage : Arcanes, Feu, Givre
-	[11629] = "DAMAGER", [11636] = "DAMAGER", [11637] = "DAMAGER", -- démoniste : Affliction, Démonologie, Destruction
-	[11328] = "DAMAGER", [11340] = "HEALER",                       -- druide : Équilibre, Restauration
+-- Arbres de talents de chaque classe et leur rôle (numéro de groupe C_Traits du jeu ; Roles.lua). L'arbre le plus rempli
+-- est la spécialisation : la mienne (Z.MySpec) ou celle d'un joueur du groupe (Z.UnitSpec). Numéros vérifiés hors jeu
+-- (bibliothèque de spécialisations d'un addon porté sur Forever).
+-- false : pas de rôle fixe (Combat farouche : ours tank ou félin DPS), le rôle du jeu reste.
+-- Ajouter une classe : ses arbres ici ; leur nom et leur icône viennent du jeu.
+Z.classTrees = {
+	WARRIOR = { [11650] = "DAMAGER", [11657] = "DAMAGER", [11670] = "TANK" },    -- Armes, Fureur, Protection
+	PALADIN = { [11486] = "HEALER",  [11541] = "TANK",    [11559] = "DAMAGER" }, -- Sacré, Protection, Vindicte
+	HUNTER  = { [11372] = "DAMAGER", [11371] = "DAMAGER", [11370] = "DAMAGER" }, -- Maîtrise des bêtes, Précision, Survie
+	ROGUE   = { [11580] = "DAMAGER", [11573] = "DAMAGER", [11572] = "DAMAGER" }, -- Assassinat, Combat, Finesse
+	PRIEST  = { [11608] = "HEALER",  [11615] = "HEALER",  [11622] = "DAMAGER" }, -- Discipline, Sacré, Ombre
+	SHAMAN  = { [11326] = "DAMAGER", [11363] = "DAMAGER", [11362] = "HEALER" },  -- Élémentaire, Amélioration, Restauration
+	MAGE    = { [11582] = "DAMAGER", [11594] = "DAMAGER", [11601] = "DAMAGER" }, -- Arcanes, Feu, Givre
+	WARLOCK = { [11629] = "DAMAGER", [11636] = "DAMAGER", [11637] = "DAMAGER" }, -- Affliction, Démonologie, Destruction
+	DRUID   = { [11328] = "DAMAGER", [11347] = false,     [11340] = "HEALER" },  -- Équilibre, Combat farouche, Restauration
 }
+-- Le rôle d'un arbre par son numéro seul
+Z.talentTrees = {}
+for _, trees in pairs(Z.classTrees) do
+	for tree, role in pairs(trees) do Z.talentTrees[tree] = role end
+end
 
 -- Classes dont les talents passent avant le rôle donné par le jeu (C43) : sur Forever, le jeu change le rôle du druide
 -- selon sa forme et ne le remet pas en forme normale. Pour les autres, le rôle du jeu passe d'abord (un guerrier
@@ -385,6 +391,10 @@ Z.blessingFor = {
 	HUNTER = { 20217, 19740 },        -- Rois (Puissance ne donne que de la puissance au corps à corps), Puissance
 	MANA   = { 19742, 20217 },        -- Sagesse, Rois
 	OTHER  = { 19740, 20217 },        -- Puissance, Rois
+}
+-- Départ propre à une spécialisation connue (Z.UnitSpec), avant celui de la classe. La grille du joueur passe avant.
+Z.blessingForTree = {
+	[11559] = { 19740, 20217 },       -- paladin Vindicte, au corps à corps : Puissance, Rois
 }
 
 -- Grille « Bénédiction par joueur » (Mes buffs, paladin) : une ligne par type de joueur, dans cet ordre. Rôle du
