@@ -868,10 +868,12 @@ local function UpdateRole(b)
 	UpdatePower(b)
 end
 
+-- Marqueur de raid : sur Forever, le jeu rend toujours un numéro secret (C78, documentation de l'API) ; sans marqueur, il
+-- ne rend rien. Jamais comparé ni calculé : donné tel quel au jeu, qui découpe l'image (4 colonnes, 4 rangées).
 local function UpdateMarker(b)
 	local index = db.showMarker and GetRaidTargetIndex(b.unit)
-	if index and not issecret(index) then
-		SetRaidTargetIconTexture(b.marker, index)
+	if index then
+		b.marker:SetSpriteSheetCell(index, 4, 4)
 		b.marker:Show()
 	else
 		b.marker:Hide()
