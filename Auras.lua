@@ -1,15 +1,15 @@
 -- Lyorune (c) 2026 BellaDroode. Tous droits réservés, voir LICENSE.
 -- Lyorune - Auras.lua : ce qui s'affiche sur une case à partir des auras du joueur.
---   en haut à gauche  : mes soins sur la durée (icônes ou barres fines)
+-- Places (Themes.lua, Lay) en Tuile et Carré ; Barre et Bandeau : soins et affaiblissements depuis la droite,
+-- mes buffs en bas à gauche, gros défensifs avant le chiffre de vie (ou tous à droite de la case, iconsOutside).
+--   en haut à droite  : mes soins sur la durée (icônes ou barres fines)
 --   dans les coins    : un carré de couleur par sort choisi (un de mes soins, réglage par classe)
---   en bas à droite   : ses affaiblissements
---   à gauche, en grand: un affaiblissement important (boss, ou liste personnelle)
---   en bas à gauche   : un buff de groupe qui lui manque (hors combat)
+--   en bas à gauche   : ses affaiblissements
+--   en bas à droite   : mes buffs à reposer sur lui, puis un gros défensif posé par n'importe qui
+--   au centre         : un contrôle subi (étourdi, apeuré, métamorphosé) par-dessus un affaiblissement important
 --   bordure colorée   : je peux dissiper quelque chose
 --   contour lumineux  : un affaiblissement important est posé (avec un son pour ceux de ma liste)
 --   auras privées     : affaiblissements de boss cachés aux addons, que le jeu dessine lui-même sur la case
---   au bord droit     : un gros défensif posé par n'importe qui (Mur protecteur, Bouclier divin...)
---   au centre         : un contrôle subi (étourdi, apeuré, métamorphosé)
 -- Performance : plusieurs changements d'auras dans la même image ne déclenchent qu'une seule mise à jour.
 
 local _, Z = ...

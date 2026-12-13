@@ -5402,7 +5402,7 @@ end, { "showDebuffs", "debuffMode", "dispelCount", "debuffCount", "debuffCountdo
 
 -- Importants (maquette : illImportant ; 10g2) : un affaiblissement de boss sur une case, le contrôle subi sur l'autre,
 -- dessinés par les règles des vraies cases (Preview.lua, pose bigAura, glow, controlAura). La grande icône se pose au
--- bord gauche de la case, comme en vrai (Themes.lua, homes.big) : la maquette la mettait au centre. Comme sur une
+-- centre de la case, comme en vrai (Themes.lua, homes.big, la place du contrôle subi). Comme sur une
 -- vraie case (Z.DebuffOrder ne les retire pas), l'affaiblissement et le contrôle sont aussi dans la rangée en « Tous »
 -- et « Utiles » (ils durent moins de 5 min), jamais en « Ceux que je dissipe » (ils ne se dissipent pas). Étourdi : Aiguillon perfide, image
 -- vérifiée dans un addon installé (un autre addon).
@@ -8488,14 +8488,15 @@ MINI.PARTS = {
 	BAND = { { 0, 0.62 }, { 0, 0.50, MINI.SHIELD, 3 } },
 	FOLLOW = { { 0, 0.62 }, { 0.62, 0.20, MINI.SHIELD } },
 }
--- Mes soins (10f) : trois icônes en haut à gauche, ou trois barres fines (couleurs des barres, Z.BAR_COLORS).
+-- Mes soins (10f) : trois icônes en haut à droite, ou trois barres fines au même bord (couleurs des barres,
+-- Z.BAR_COLORS ; maquette MB["hotStyle:*"], comme sur les cases : mes soins depuis la droite, Themes.lua).
 -- 5e champ : hauteur du bas de la pièce, en pixels (le haut de la vignette pour une icône ou une barre).
 MINI.BAR = {}
 for i, color in ipairs(Z.BAR_COLORS) do MINI.BAR[i] = { color[1], color[2], color[3], 1 } end
-MINI.PARTS.ICONS = { { 0, 1 }, { 2 / 72, 6 / 72, MINI.BAR[1], 6, 4 }, { 10 / 72, 6 / 72, MINI.BAR[2], 6, 4 },
-	{ 18 / 72, 6 / 72, MINI.BAR[3], 6, 4 } }
-MINI.PARTS.BARS = { { 0, 1 }, { 2 / 72, 32 / 72, MINI.BAR[1], 2, 9 }, { 2 / 72, 22 / 72, MINI.BAR[2], 2, 6 },
-	{ 2 / 72, 28 / 72, MINI.BAR[3], 2, 3 } }
+MINI.PARTS.ICONS = { { 0, 1 }, { 64 / 72, 6 / 72, MINI.BAR[1], 6, 4 }, { 56 / 72, 6 / 72, MINI.BAR[2], 6, 4 },
+	{ 48 / 72, 6 / 72, MINI.BAR[3], 6, 4 } }
+MINI.PARTS.BARS = { { 0, 1 }, { 38 / 72, 32 / 72, MINI.BAR[1], 2, 9 }, { 48 / 72, 22 / 72, MINI.BAR[2], 2, 6 },
+	{ 42 / 72, 28 / 72, MINI.BAR[3], 2, 3 } }
 -- Mes soins, fin (10f2, maquette MB["castIndicator:*"] et MB["cooldownShow:*"]) : leurs valeurs (ALL) croisent
 -- celles des soins en route, d'où leurs propres tables. Couleur "ACCENT" : l'accent de la fenêtre au dessin (celui
 -- de la barre et de l'anneau, Cast.lua) ; 6e champ : une image (l'anneau de Cast.lua) à la place d'un aplat.
@@ -8515,7 +8516,8 @@ for i = 0, 3 do
 	if i < 2 then MINI.SHOW.COOLING[i + 1] = { (i * 12 + 2) / 72, 8 / 72, MINI.COOLING, 8, 2 } end
 end
 -- Affaiblissements (10g1, maquette MB["debuffMode:*"], MB["auraTooltips:*"], MB["auraTooltipsWhich:*"]) : la rangée
--- au bout de la barre (le type à dissiper à sa couleur des cases, Z.DISPEL_RGB), l'infobulle, l'icône qui en a une
+-- depuis le bord gauche (le type à dissiper à sa couleur des cases, Z.DISPEL_RGB), l'infobulle, l'icône qui en a
+-- une ; mes soins au bord droit, comme sur les cases
 MINI.BROWN = { 0.353, 0.227, 0.165, 1 } -- un affaiblissement sans type (#5a3a2a)
 MINI.GREEN = { 0.247, 0.541, 0.227, 1 } -- une autre icône de la case (#3f8a3a)
 MINI.TIP = { 0.420, 0.435, 0.471, 1 } -- bord de l'infobulle (#6b6f78)
@@ -8525,11 +8527,15 @@ function MINI.Square(right, color, size, bottom) -- un carré à right pixels du
 	size = size or 8
 	return { (MINI.W - right - size) / MINI.W, size / MINI.W, color, size, bottom or 2 }
 end
+function MINI.LeftSquare(left, color, size, bottom) -- un carré à left pixels du bord gauche
+	size = size or 8
+	return { left / MINI.W, size / MINI.W, color, size, bottom or 2 }
+end
 function MINI.Color(kind) local c = Z.DISPEL_RGB[kind] return { c[1], c[2], c[3], 1 } end
 MINI.DEBUFF = {}
 for mode, kinds in pairs({ ALL = { "Curse", false, false, false }, USEFUL = { "Curse", false, false }, DISPEL = { "Curse", "Poison" } }) do
 	local parts = { { 0, 1, MINI.DARK } }
-	for i, kind in ipairs(kinds) do parts[#parts + 1] = MINI.Square(2 + (i - 1) * 10, kind and MINI.Color(kind) or MINI.BROWN) end
+	for i, kind in ipairs(kinds) do parts[#parts + 1] = MINI.LeftSquare(2 + (i - 1) * 10, kind and MINI.Color(kind) or MINI.BROWN) end
 	MINI.DEBUFF["debuffMode" .. mode] = parts
 end
 MINI.DEBUFF.auraTooltipsNO = { { 0, 1, MINI.DARK } }
@@ -8539,10 +8545,10 @@ for x = 11, 43, 6 do -- bord en pointillé : hors combat seulement
 	tinsert(MINI.DEBUFF.auraTooltipsOOC, { x / 72, 2 / 72, MINI.TIP_BG, 1, 9 })
 	tinsert(MINI.DEBUFF.auraTooltipsOOC, { x / 72, 2 / 72, MINI.TIP_BG, 1, 2 })
 end
-MINI.DEBUFF.auraTooltipsWhichDEBUFFS = { { 0, 1, MINI.DARK }, MINI.Square(1, MINI.GOLD, 10, 1), MINI.Square(2, MINI.BROWN),
-	{ 2 / 72, 8 / 72, MINI.GREEN, 8, 2 } }
-MINI.DEBUFF.auraTooltipsWhichALL = { { 0, 1, MINI.DARK }, MINI.Square(1, MINI.GOLD, 10, 1), MINI.Square(2, MINI.BROWN),
-	{ 1 / 72, 10 / 72, MINI.GOLD, 10, 1 }, { 2 / 72, 8 / 72, MINI.GREEN, 8, 2 } }
+MINI.DEBUFF.auraTooltipsWhichDEBUFFS = { { 0, 1, MINI.DARK }, MINI.LeftSquare(1, MINI.GOLD, 10, 1), MINI.LeftSquare(2, MINI.BROWN),
+	MINI.Square(2, MINI.GREEN) }
+MINI.DEBUFF.auraTooltipsWhichALL = { { 0, 1, MINI.DARK }, MINI.LeftSquare(1, MINI.GOLD, 10, 1), MINI.LeftSquare(2, MINI.BROWN),
+	MINI.Square(1, MINI.GOLD, 10, 1), MINI.Square(2, MINI.GREEN) }
 -- Place des auras privées (maquette : MB["privateAuraPoint:*"]) : un carré violet à sa place sur la barre
 MINI.PRIVATE = { 0.690, 0.290, 0.753, 1 } -- (#b04ac0)
 for point, at in pairs({ CENTER = { 32, 3 }, TOP = { 32, 4 }, BOTTOM = { 32, 2 }, LEFT = { 1, 3 }, RIGHT = { 62, 3 } }) do
