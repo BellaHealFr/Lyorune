@@ -285,8 +285,7 @@ Z:On("SPELLS_CHANGED", function() wipe(reach) end)
 
 local function Away(unit, spell)
 	if not unit then return false end
-	local me = UnitIsUnit(unit, "player")
-	if not issecret(me) and me then return false end
+	if Z.IsMe(unit) then return false end
 	-- hors de vue (une centaine de mètres) : le jeu ne peut pas le cibler, le sort partirait sur moi
 	local visible = UnitIsVisible and UnitIsVisible(unit)
 	if not issecret(visible) and visible == false then return true end
@@ -308,8 +307,7 @@ end
 -- Là où le jeu cache les buffs de tous (match JcJ), la mémoire décide, combat ou non : personne n'est écarté (C15).
 local function Fighting(unit)
 	if Z.AurasHidden() then return false end
-	local me = UnitIsUnit(unit, "player")
-	if not issecret(me) and me then return false end
+	if Z.IsMe(unit) then return false end
 	local fighting = UnitAffectingCombat and UnitAffectingCombat(unit)
 	return not issecret(fighting) and fighting or false
 end
@@ -394,7 +392,8 @@ local function HasName(list, name)
 	return list ~= nil and ("," .. list .. ","):find("," .. name .. ",", 1, true) ~= nil
 end
 
--- Ce sort manque-t-il encore à ce joueur, d'après la lecture de sa case ? read : ses buffs viennent d'être lus
+-- Ce sort manque-t-il encore à ce joueur, d'après la lecture de sa case ? read : ce que la lecture vient de trouver
+-- (nil : rien de lu) ; read.waiting : les buffs qui manquent sans pouvoir être lancés (Cri de guerre sans rage)
 local function StillMissing(b, spell, read)
 	for _, check in ipairs(Z.uniqueChecks or {}) do
 		if check.spell == spell then return not HasName(b.myUniques, check.name) end
@@ -402,6 +401,9 @@ local function StillMissing(b, spell, read)
 	if not read then return true end
 	for _, missing in ipairs(b.missingBuffs or {}) do
 		if missing.spell == spell or missing.check.groupSpell == spell then return true end
+	end
+	for _, check in ipairs(read.waiting and Z.buffChecks or {}) do
+		if read.waiting[check.id] and check.spell == spell then return true end
 	end
 	return false
 end
@@ -419,7 +421,7 @@ local function ForgetArrived(b, read)
 	local name, still = ShownName(b.unit), {}
 	for _, missing in ipairs(b.missingBuffs or {}) do still[missing.check.id] = true end
 	for _, check in ipairs(Z.buffChecks) do
-		if not still[check.id] then dismissed[MissKey(name, check)] = nil end
+		if not (still[check.id] or read.waiting and read.waiting[check.id]) then dismissed[MissKey(name, check)] = nil end
 	end
 end
 
@@ -468,19 +470,21 @@ function Z.SetBuffBearer(id, mode, name)
 	Z:QueueBuffPanel()
 end
 
--- Le porteur parmi des joueurs { name, me, tank } (dans l'ordre des cases) : le joueur choisi (mode « NAME » et son
--- nom) ou moi (« ME ») ; absent : le premier tank ; sans tank : moi. Rend son entrée, ou nil. Sert aux vraies cases
+-- Le porteur parmi des joueurs { name, me, tank, sure } (dans l'ordre des cases) : le joueur choisi (mode « NAME » et
+-- son nom) ou moi (« ME ») ; absent : le premier tank, d'abord celui du groupe (sure, Z.SureTank), puis celui que
+-- seuls ses talents disent tank ; sans tank : moi. Rend son entrée, ou nil. Sert aux vraies cases
 -- et à la bande des options (faux groupe). count : le nombre d'entrées à lire (une liste réutilisée), tout sinon.
 function Z.PickBearer(mode, chosen, members, count)
-	local found, tank, me
+	local found, sure, tank, me
 	for i = 1, count or #members do
 		local m = members[i]
 		if mode == "NAME" and chosen and m.name == chosen then found = found or m end
 		if m.me then me = me or m end
+		if m.sure then sure = sure or m end
 		if m.tank then tank = tank or m end
 	end
 	if mode == "ME" then found = me end
-	return found or tank or me
+	return found or sure or tank or me
 end
 
 -- Le porteur de ce buff unique, sur les cases du groupe, hors combat : son unité et son nom, ou nil. Même choix
@@ -496,13 +500,12 @@ function Z.UniqueBearer(check)
 		if unit and not b.extra and not unit:find("pet", 1, true) and not b.status then
 			local name = Z.UnitPinName(unit)
 			if name then
-				local isMe = UnitIsUnit(unit, "player")
-				if issecret(isMe) then isMe = false end
 				local role = Z.UnitRole(unit) -- (C43)
 				count = count + 1
 				local m = bearerMembers[count] or {}
 				bearerMembers[count] = m
-				m.unit, m.name, m.me, m.tank = unit, name, isMe, not issecret(role) and role == "TANK"
+				m.unit, m.name, m.me, m.tank = unit, name, Z.IsMe(unit), not issecret(role) and role == "TANK"
+				m.sure = m.tank and Z.SureTank(unit, role)
 			end
 		end
 	end
@@ -517,7 +520,7 @@ end
 -- Lu sur les cases visibles (b.myUniques, Auras.lua).
 local function UniqueRows(result)
 	if #Z.uniqueChecks == 0 then return end
-	local placed, members, tank, me = {}, {}, nil, nil
+	local placed, members, sure, tank, me = {}, {}, nil, nil, nil
 	local renewOn, others = {}, {} -- mon buff à renouveler sur ce joueur ; buff d'un autre joueur sur lui (C30)
 	for _, b in ipairs(Z.buttons) do
 		local unit = b.unit
@@ -531,13 +534,16 @@ local function UniqueRows(result)
 				if b.otherUniques then others[name] = b.otherUniques end
 				members[name] = members[name] or player
 				local role = Z.UnitRole(unit) -- (C43)
-				if not issecret(role) and role == "TANK" then tank = tank or player end
-				local isMe = UnitIsUnit(unit, "player")
-				if not issecret(isMe) and isMe then me = me or player end
+				if not issecret(role) and role == "TANK" then
+					tank = tank or player
+					if not sure and Z.SureTank(unit, role) then sure = player end
+				end
+				if Z.IsMe(unit) then me = me or player end
 			end
 		end
 	end
 	-- moi, case cachée (seul) : ma fiche (Auras.lua, Z.hiddenSelf)
+	tank = sure or tank -- (même ordre que Z.PickBearer)
 	local hidden = Z.hiddenSelf
 	if hidden and (hidden.missingKey or hidden.myUniques or hidden.status == nil) and Z.SelfHidden() then
 		for name in (hidden.myUniques or ""):gmatch("[^,]+") do placed[name] = true end
@@ -701,12 +707,10 @@ function Z.BuffRows()
 	-- un buff qui me manque passe en tête (C30) : rien à viser, il part toujours, même en raid où ma case est loin
 	local mine, near, far = {}, {}, {}
 	for _, entry in ipairs(result) do
-		local isMe = not entry.count and UnitIsUnit(entry.unit, "player")
-		if issecret(isMe) then isMe = false end
 		if FakeOf(entry) then mine[#mine + 1] = entry -- (mode test : tout est « moi »)
 		elseif Recent(entry.unit, entry.spell) then -- je viens de le lui lancer : l'aura arrive
 		elseif Aside(entry.unit, entry.spell) then -- le jeu l'a refusé sur lui (C30)
-		elseif isMe then mine[#mine + 1] = entry
+		elseif not entry.count and Z.IsMe(entry.unit) then mine[#mine + 1] = entry
 		elseif entry.away then far[#far + 1] = entry -- (déjà surveillé plus haut)
 		else
 			-- surveillé aussi (C67) : il s'approche ou s'éloigne, la liste se remet dans l'ordre (UpdateRange)
@@ -1043,8 +1047,7 @@ local function StyleTile(tile, entry, others)
 	if entry.count then
 		who = GroupLabel(entry)
 	elseif entry.unit and not entry.sample and not entry.fake then
-		local me = UnitIsUnit(entry.unit, "player")
-		if me and not issecret(me) then who = L["Vous"] end
+		if Z.IsMe(entry.unit) then who = L["Vous"] end
 	end
 	tile.label:SetText(who or "")
 	tile.label:SetTextColor(r, g, b)
@@ -1060,29 +1063,46 @@ local function StyleTile(tile, entry, others)
 	return w, h
 end
 
--- Groupes en lignes : les familiers sont sous leur maître (C76), la pile passe dessous. Leur place compte dès qu'un
--- joueur du groupe est d'une classe à familier, montré ou non : un familier appelé en combat ne couvre rien.
-local function PetDrop()
+-- Le familier de cette case se tient-il sous les cases (bas : bottom), entre ces deux bords (pixels de l'écran) ?
+-- Centré sous son maître (Z.PlacePet) ; en grille, celui d'une rangée du haut reste entre deux rangées. Bord pas
+-- encore connu ou caché : oui, la pile ne couvre jamais un familier.
+local function PetBetween(owner, petWidth, from, to, bottom)
+	local l, r, low = owner:GetLeft(), owner:GetRight(), owner:GetBottom()
+	if issecret(l) or issecret(r) or issecret(low) or not l or not r or not low then return true end
+	local s = owner:GetEffectiveScale()
+	if low * s > bottom + 1 then return false end
+	local middle, half = (l + r) / 2 * s, petWidth / 2 * s
+	return middle - half < to and middle + half > from
+end
+
+-- Groupes en lignes : les familiers sont sous leur maître (C76). Ce qui est posé entre ces deux bords passe dessous
+-- seulement s'il y en a un là ; sinon, il reste collé aux cases (C81). La place d'un joueur d'une classe à familier
+-- compte, montré ou non : un familier appelé en combat ne couvre rien. Rend la hauteur à sauter.
+local function PetDrop(from, to, bottom)
 	local _, drop = Z.PetRoom()
 	local raid
 	if Z.previewActive then raid = Z:PreviewSize() > 5 else raid = IsInRaid() end
 	if drop == 0 or raid then return 0 end
 	if Z.db.groupPanel then return drop end -- le fond de groupe compte toujours cette place
+	local petWidth = Z.PetSize()
 	if Z.previewActive then
-		for _, pet in pairs(Z:PreviewPets()) do if pet:IsShown() then return drop end end
+		for index, pet in pairs(Z:PreviewPets()) do
+			local owner = pet:IsShown() and Z.PreviewCellOf(index)
+			if owner and PetBetween(owner, petWidth, from, to, bottom) then return drop end
+		end
 		return 0
 	end
 	for _, b in ipairs(Z.buttons) do
 		if b.petCell and MainCell(b) then
 			local _, class = UnitClass(b.unit)
-			if b.petCell:IsVisible() or not issecret(class) and class and Z.PET_CLASSES[class] then return drop end
+			if (b.petCell:IsVisible() or not issecret(class) and class and Z.PET_CLASSES[class])
+				and PetBetween(b, petWidth, from, to, bottom) then return drop end
 		end
 	end
 	return 0
 end
 
--- Bord des cases des cadres du groupe (pas les tanks, familiers, épinglés ni la cible), en pixels de l'écran ; en
--- bas, la rangée des familiers comprise
+-- Bord des cases des cadres du groupe (pas les tanks, familiers, épinglés ni la cible), en pixels de l'écran
 local function MainCells()
 	local left, bottom, top, right, scale
 	local cells, counted = StackCells()
@@ -1100,7 +1120,6 @@ local function MainCells()
 			end
 		end
 	end
-	if bottom then bottom = bottom - PetDrop() * scale end
 	return left, bottom, top, scale, right
 end
 
@@ -1116,6 +1135,7 @@ end
 -- Pose « frame » sous les cadres du groupe, au-dessus si la place manque en bas de l'écran, sous leur point de
 -- départ s'ils sont cachés ; frame.where : « BELOW », « ABOVE » ou « ANCHOR ». Sert au bandeau des buffs
 -- manquants et à « Mes recharges » (Cooldowns.lua). Aucun bouton du jeu n'est déplacé : marche en combat.
+-- frame.depth : distance entre le bas des cases et le haut de « frame », en pixels de l'écran (Z.PlaceInStack).
 function Z.PlaceUnderCells(frame)
 	local db = Z.db
 	local gap = db.spacing + (db.groupPanel and 2 * PANEL_OUTSET or 0) -- le bloc ne touche pas un fond de groupe
@@ -1123,11 +1143,12 @@ function Z.PlaceUnderCells(frame)
 	frame:ClearAllPoints()
 	if not left then -- aucune case visible (seul, ma case cachée) : là où les cadres commencent
 		frame:SetPoint("TOPLEFT", Z.anchor or UIParent, "BOTTOMLEFT", 0, -LABEL_GAP)
-		frame.where = "ANCHOR"
+		frame.where, frame.depth = "ANCHOR", 0
 		return
 	end
 	local eff = frame:GetEffectiveScale()
-	local below = bottom - gap * scale
+	frame.depth = (gap + PetDrop(left, left + frame:GetWidth() * eff, bottom)) * scale
+	local below = bottom - frame.depth
 	local point, y = "TOPLEFT", below
 	frame.where = "BELOW"
 	if below - frame:GetHeight() * eff < 0 then
@@ -1158,7 +1179,12 @@ function Z.PlaceInStack(frame, ...)
 			if frame.where == "ABOVE" then
 				frame:SetPoint("BOTTOMLEFT", above, "TOPLEFT", 0, gap)
 			else
-				frame:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -gap)
+				-- collé à celui du dessus, ou plus bas si un familier se tient là (C81)
+				local eff = frame:GetEffectiveScale()
+				local depth = above.depth + above:GetHeight() * above:GetEffectiveScale() + gap * eff
+				local more = math.max(0, frame.depth - depth)
+				frame.depth = depth + more
+				frame:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -gap - more / eff)
 			end
 			return
 		end
@@ -1198,6 +1224,21 @@ function Z.PlaceStack()
 	end
 	if block and block:IsShown() then PlaceBlock() end
 	if Z.PlaceCooldowns then Z.PlaceCooldowns() end
+end
+
+-- Un familier collé apparaît ou disparaît (Frames.lua), même celui d'une classe sans familier (créature contrôlée) :
+-- la pile se replace, une fois par image. En combat aussi, le bandeau à part (Z:QueueBuffPanel attend la fin).
+local petMoved = false
+function Z.PetMoved()
+	if petMoved or select(2, Z.PetRoom()) == 0 then return end
+	petMoved = true
+	C_Timer.After(0, function()
+		petMoved = false
+		Z:Try("place des familiers", function()
+			Z:QueueBuffPanel()
+			if Z.PlaceCooldowns then Z.PlaceCooldowns() end
+		end)
+	end)
 end
 
 -- Échelle d'un cadre de la pile sous les cadres (bandeau des buffs, « Mes recharges », totems, recharges du groupe).
@@ -1366,7 +1407,10 @@ Z:On("PLAYER_REGEN_ENABLED", function()
 	dismissed = nil
 	Z:QueueBuffPanel()
 end)
-Z:OnRosterSettled(function() Z:QueueBuffPanel() end)
+Z:OnRosterSettled(function()
+	Z:QueueBuffPanel()
+	if Z.PlaceCooldowns then Z.PlaceCooldowns() end -- un chasseur a pu changer de place : son familier aussi (C81)
+end)
 for _, event in ipairs({ "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
 	Z:On(event, function() Z:QueueBuffPanel() end)
 end

@@ -51,7 +51,7 @@ Easy to set up, light in combat, pleasant to look at. I made it for everyone who
 |:-:|---|
 | <img src="docs/images/runes/s.png" alt="" width="40"> | **Heal with one click** : every click casts the spell and rank of your choice, no targeting. |
 | <img src="docs/images/runes/u.png" alt="" width="40"> | **Everything at a glance** : health, incoming heals, shields, mana, threat (glowing line, never flashing) and range, even in combat; the bars glide smoothly, your heal fills up while you cast and warns you when it would be wasted, your heals over time show what they will still restore, and other healers' ones show too, with a grey border. |
-| <img src="docs/images/runes/d.png" alt="" width="40"> | **Dispel without searching** : the frame lights up when you can remove a debuff; hover an icon, even in combat, to see what the aura does. |
+| <img src="docs/images/runes/d.png" alt="" width="40"> | **Dispel without searching** : the frame lights up when you can remove a debuff, and a small badge shows its type; hover an icon, even in combat, to see what the aura does. |
 | <img src="docs/images/runes/r.png" alt="" width="40"> | **Resurrect with the same click** : on a dead player, your heal click casts your resurrection; the cell shows the time they have left to accept it, then a green check mark when they get back up. |
 | <img src="docs/images/runes/g.png" alt="" width="40"> | **Your style** : five themes, four cell shapes, every element placed as you like. |
 | <img src="docs/images/runes/m.png" alt="" width="40"> | **Test mode** : a fake group of 5 to 40 players that lives like a real one; your clicks cast your real spells and the cells react. |
@@ -86,6 +86,7 @@ Easy to set up, light in combat, pleasant to look at. I made it for everyone who
 
 - **Paladins who get along.** Paladins who have Lyorune never cast another paladin's blessing again: each one casts their own, no discussion needed.
 - **Druids in their true role.** A Restoration druid stays a healer and a Balance druid stays DPS, even in cat or bear form: Lyorune reads the role from the talents and shares it with other players who use Lyorune.
+- **Buffs that follow your talents.** Lyorune reads your specialization and offers the buffs that serve it: Water Shield in Restoration, Righteous Fury for a tank only. Change specialization and everything changes with you, without /reload.
 - **Your mana announcements, even when mana is hidden.** On WoW Forever, mana is hidden from addons; Lyorune still announces your low mana and your mana restored.
 - **A healer's notebook.** Your successful heals, resurrections and buffs, per character, with a summary when leaving a dungeon. It stays on your computer.
 - **A healers' channel.** In French and in English, where healers talk about how they play and their specialisations, if you wish.

@@ -2206,7 +2206,8 @@ end
 -- le champ ne montre alors que le nombre. La molette change le nombre seulement quand la valeur est active (après un
 -- clic dessus) ou avec Maj : sinon elle fait défiler la page, sans changer un réglage au passage. Un nombre saisi ou
 -- pointé est ramené entre les limites et sur le pas le plus proche. unit : « % », « px »... (Z.limits), après une
--- espace insécable : le nombre et son unité ne se séparent jamais.
+-- espace insécable : le nombre et son unité ne se séparent jamais. min : un nombre, ou une fonction relue à chaque
+-- Update quand le minimum dépend d'un autre réglage (taille des cases selon la forme).
 local RAIL_W, RAIL_H, BAR_H, ARROW_W, VALUE_W = 128, 16, 3, 16, 40
 local NBSP = "\194\160"
 UI.NBSP = NBSP
@@ -2471,6 +2472,8 @@ local function StepArrow(parent, left, onClick)
 end
 
 function UI.Stepper(parent, label, min, max, step, get, set, unit)
+	local readMin = type(min) == "function" and min
+	if readMin then min = readMin() end
 	local s = CreateFrame("Frame", nil, parent)
 	s:SetSize(250, 22)
 	s.label = UI.Label(s, 12)
@@ -2527,6 +2530,11 @@ function UI.Stepper(parent, label, min, max, step, get, set, unit)
 		return unit and (tostring(value) .. NBSP .. unit) or tostring(value)
 	end
 	s.Update = function(self)
+		local low = readMin and readMin()
+		if low and low ~= min then -- le rail change d'échelle : le trait d'or suit
+			min = low
+			if self.marked then Place(rail.mark, self.marked) end
+		end
 		local value = get()
 		self.value:SetText(self.value:HasFocus() and tostring(value) or self.Text(value))
 		Place(rail.thumb, value)
@@ -2547,9 +2555,9 @@ function UI.Stepper(parent, label, min, max, step, get, set, unit)
 	end
 	e:SetWidth(math.max(VALUE_W, widest + 12))
 	s.SetMark = function(_, value)
-
-		rail.mark:SetShown(type(value) == "number")
-		if type(value) == "number" then Place(rail.mark, value) end
+		s.marked = type(value) == "number" and value or nil
+		rail.mark:SetShown(s.marked ~= nil)
+		if s.marked then Place(rail.mark, value) end
 	end
 	local function apply(value, quiet)
 		value = math.max(min, math.min(max, value))

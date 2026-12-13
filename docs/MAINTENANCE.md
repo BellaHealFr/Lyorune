@@ -70,6 +70,8 @@ Une valeur secrète peut être donnée à une fonction d'affichage (`SetValue`, 
 mais ni comparée ni utilisée dans un calcul. Avant tout `if` ou calcul sur une valeur venue du jeu,
 tester `Z.IsSecret(valeur)`. Pour colorer selon une valeur secrète, utiliser une courbe
 (`C_CurveUtil.CreateColorCurve`), comme `healthCurve` dans `Frames.lua`.
+- « Est-ce moi ? », « est-ce le même joueur ? » : `Z.IsMe(unité)` et `Z.SameUnit(a, b)` (Comm.lua), jamais `UnitIsUnit` seul, dont
+  la réponse peut être secrète en instance.
 - Le jeu refuse une valeur secrète en second argument de `SetValue` (l'animation) : seulement en premier.
 - Pour montrer ou cacher selon un booléen secret (soin qui dépasse la vie, par exemple) : `SetAlphaFromBoolean`.
 - Un cadre rogné (`SetClipsChildren`) dont un bord suit une valeur secrète ne s'affiche plus du tout : couper avec

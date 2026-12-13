@@ -18,11 +18,15 @@
 --   P:... et B:...    bénédictions annoncées, répartition des buffs (formats dans BuffAssign.lua)
 --   K:...             recharges des gros sorts (format dans GroupCooldowns.lua)
 --   T:H, T:D, T:T, T:- mon rôle tiré des talents (druide, format dans Roles.lua)
+-- Préfixe « LibSpec », écouté seulement, jamais employé pour envoyer : la spécialisation que d'autres addons de groupe
+--   annoncent déjà entre eux (format dans Roles.lua).
 
 local _, Z = ...
 local issecret = Z.IsSecret
 
 local PREFIX = "Lyorune"
+local SPEC_PREFIX = "LibSpec" -- spécialisations annoncées par d'autres addons : lues, rien n'est envoyé
+local GROUP_CHANNELS = { PARTY = true, RAID = true, INSTANCE_CHAT = true }
 local CHUNK = 200             -- taille d'un morceau de configuration (un message d'addon est limité à 255 caractères)
 local TIMEOUT = 60            -- un envoi incomplet est oublié au bout de 60 secondes (40 morceaux au rythme du jeu : 30 s)
 local CONFIG_LIFE = 55        -- un envoi de configuration pas fini 55 secondes après son premier morceau est abandonné
@@ -215,12 +219,43 @@ local function InGroup(sender)
 	return GroupUnit(Key(sender)) ~= nil
 end
 
--- Ma clé : mon nom et mon royaume ne changent pas pendant la session, elle est gardée une fois connue
-local myKey
+-- Ma clé, tirée du même nom que celui des autres unités (GetUnitName) : sur WoW Forever, UnitName("player") rend le
+-- nom de famille à part, et la clé du prénom seul ne ressemblait ni à celle de mes cases ni à celle de mes messages.
+-- Gardée tant que ce nom ne change pas (juste après la connexion, le nom de famille ou le royaume peut manquer).
+local myName, myKey
 local function MyKey()
-	myKey = myKey or Key(UnitName("player"))
+	local name = GetUnitName("player", true)
+	if not name or issecret(name) then name = myName or UnitName("player") end
+	if name ~= myName or not myKey:find("-", 1, true) then myName, myKey = name, Key(name) end
 	return myKey
 end
+Z.CommMyKey = MyKey -- (aussi pour Assign.lua, BuffAssign.lua, GroupCooldowns.lua et Roles.lua)
+
+-- La clé du nom de cette unité, ou nil : nom secret, ou familier (il peut porter le nom d'un joueur)
+local function UnitKey(unit)
+	if unit == "player" then return MyKey() end
+	local name = not unit:find("pet", 1, true) and GetUnitName(unit, true)
+	if name and not issecret(name) then return Key(name) end
+end
+
+-- Ces deux unités sont-elles le même joueur ? UnitIsUnit peut répondre une valeur secrète en instance : le même mot
+-- d'unité d'abord, puis l'identifiant, puis UnitIsUnit, puis le nom, chacun seulement s'il se lit. Vrai, faux, ou nil
+-- quand rien ne se lit.
+function Z.SameUnit(a, b)
+	if not a or not b then return false end
+	if a == b then return true end
+	local okA, guidA = pcall(UnitGUID, a)
+	local okB, guidB = pcall(UnitGUID, b)
+	if okA and okB and not issecret(guidA) and not issecret(guidB) and guidA and guidB then return guidA == guidB end
+	local same = UnitIsUnit(a, b)
+	if not issecret(same) and same ~= nil then return same and true or false end -- (nil : mots d'unité que le jeu ne compare pas)
+	local keyA = UnitKey(a)
+	local keyB = keyA and UnitKey(b)
+	if keyB then return keyA == keyB end
+	return nil
+end
+-- Est-ce moi ? La seule façon de le demander dans Lyorune
+function Z.IsMe(unit) return Z.SameUnit(unit, "player") end
 
 -- Débit : un expéditeur qui envoie trop de messages est ignoré un moment. La table ne grossit pas sans fin.
 local function Flooding(sender, now)
@@ -261,9 +296,9 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Joueurs du groupe qui ont Lyorune
 ----------------------------------------------------------------------------------------------------
--- Liste triée { name, version }, moi en premier. Seuls les joueurs encore dans le groupe y figurent.
+-- Liste triée { name, version }, moi en premier (avec ma clé, nom de famille compris). Seuls les joueurs encore dans le groupe y figurent.
 function Z:SyncMembers()
-	local list = { { name = UnitName("player"), version = Z.version } }
+	local list = { { name = UnitName("player"), key = MyKey(), version = Z.version } }
 	local present = GroupKeys()
 	local others = {}
 	for key, entry in pairs(members) do
@@ -394,7 +429,7 @@ local function OnResEvent(event, a, b, c)
 		if not spell or not (Z.resNames and Z.resNames[spell]) then return end
 		local me, target = UnitName("player"), TargetName(a)
 		myRes = { guid = b }
-		StartRes(target, Key(me), Short(me))
+		StartRes(target, MyKey(), Short(me))
 		if Announce() then SendGroup("R:" .. Key(target)) end -- sans espace (royaume composé) : refusé sinon
 	elseif myRes and not issecret(a) and a == myRes.guid then -- a : identifiant du sort qui s'arrête ou réussit
 		local success = event == "UNIT_SPELLCAST_SUCCEEDED"
@@ -528,8 +563,8 @@ local function OnRes(arg, sender)
 	if not Z.db.resSync or not InGroup(sender) then return end
 	local from = Key(sender)
 	if arg == "-" or arg == "+" then return EndRes(from, arg == "+") end
-	-- « Nom-Royaume », sans espace ni deux-points, d'une longueur raisonnable
-	if #arg > 60 or not arg:match("^[^%s:%-]+%-[^%s:%-]+$") then return end
+	-- « Nom-Royaume » (royaume vide sur WoW Forever), sans espace ni deux-points, d'une longueur raisonnable
+	if #arg > 60 or not arg:match("^[^%s:%-]+%-[^%s:%-]*$") then return end
 	StartRes(arg, from, Short(sender))
 end
 
@@ -560,14 +595,22 @@ local function OnConfig(id, index, total, chunk, sender, now)
 	end
 end
 
-local function OnMessage(prefix, text, _, sender)
-	if prefix ~= PREFIX or issecret(text) or issecret(sender) or type(text) ~= "string" or type(sender) ~= "string" then return end
+local function OnMessage(prefix, text, channel, sender)
+	if (prefix ~= PREFIX and prefix ~= SPEC_PREFIX) or issecret(text) or issecret(sender) or type(text) ~= "string" or type(sender) ~= "string" then return end
 	if not Enabled() or sender == "" then return end
+	-- (ces annonces passent aussi par la guilde, et « R » est une demande à laquelle Lyorune ne répond pas)
+	if prefix == SPEC_PREFIX and (issecret(channel) or not GROUP_CHANNELS[channel] or text == "R") then return end
 	-- Mes propres messages au groupe me reviennent : en raid, je suis l'une des unités « raidN » et je me
 	-- comptais comme un autre membre qui a Lyorune (deux fois dans /lyorune groupe, répartition renvoyée à moi-même)
 	if Key(sender) == MyKey() then return end
 	local now = GetTime()
 	if Flooding(sender, now) then return end
+
+	if prefix == SPEC_PREFIX then
+		local unit = GroupUnit(Key(sender))
+		if unit then Z.SpecReceive(text, sender, unit) end -- Roles.lua
+		return
+	end
 
 	local version = text:match("^V:([%d%.]+)$")
 	if version then return OnVersion(version, sender) end
@@ -601,6 +644,7 @@ function Z:StartComm()
 	Z:RefreshComm()
 	if not (C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix and C_ChatInfo.SendAddonMessage) then return end
 	C_ChatInfo.RegisterAddonMessagePrefix(PREFIX)
+	C_ChatInfo.RegisterAddonMessagePrefix(SPEC_PREFIX) -- (déjà enregistré par un autre addon : sans effet)
 	Z:On("CHAT_MSG_ADDON", OnMessage)
 	Z:OnRosterSettled(AnnounceVersion)
 	AnnounceVersion()

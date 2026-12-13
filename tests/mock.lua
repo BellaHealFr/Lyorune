@@ -40,6 +40,7 @@ function Obj:HookScript(n, f)
 end
 function Obj:Run(n, ...) if self._scripts[n] then return self._scripts[n](self, ...) end end
 function Obj:IsMouseOver() return self._mouseAway ~= true end -- (un test pose _mouseAway : relâché ailleurs)
+function Obj:CanBeAccessedInContext() return not COMBAT end -- boutons d'auras du jeu : fermés en combat
 function Obj:Click(button) return self:Run("OnClick", button or "LeftButton") end -- comme le jeu : lance OnClick
 function Obj:SetAttribute(k, v) self._attr[k] = v; self:Run("OnAttributeChanged", k, v) end
 function Obj:GetAttribute(k) return self._attr[k] end

@@ -64,6 +64,22 @@ function Z.RowSpells()
 	return list
 end
 
+-- Nombre de sorts différents qui restent dans la rangée de mes soins : ceux de ma classe que le client connaît
+-- (Z.RowSpells, comptés par nom : les autres numéros d'un même sort ne comptent pas), plus mes sorts à suivre en
+-- plus. La rangée n'a jamais plus de places qu'eux (refonte des icônes, point A). Gardé jusqu'au prochain
+-- Z:Refresh ou Z:BuildData (lu à chaque changement d'auras par l'ancien affichage).
+function Z.RowSpellCount()
+	if Z.rowCountCache then return Z.rowCountCache end
+	local away, names, count = Z.RowAway(), {}, 0
+	local function Add(name)
+		if name and not names[name] and not away[name] then names[name], count = true, count + 1 end
+	end
+	for _, id in ipairs(Z.trackedSpells[Z.class] or {}) do Add(Z.SpellName(id)) end
+	for name in pairs(Z.db.extraTracked) do Add(name) end
+	Z.rowCountCache = count
+	return count
+end
+
 -- Cette case a-t-elle la place du jeu de mon buff unique numéro « index », montrée ? (case refaite à la fin du
 -- combat, conteneurs refusés, joueur pas encore suivi : non, et son repère gris ne serait couvert par rien)
 function Z.HasUniquePlace(b, index)
@@ -415,9 +431,17 @@ end
 -- Icône d'aura ; mine = un de mes soins ; size = taille de sa rangée ; edge = couleur du liseré (noir sinon) ;
 -- dark = assombrie (un sort que je ne peux pas relancer) ; numbers = secondes restantes (StyleIcon) ; typed =
 -- liseré à la couleur du type de l'affaiblissement, posée par le jeu (même en combat), noir sans type ;
--- harmful = un affaiblissement (Hover)
-local function DressIcon(button, mine, size, edge, dark, numbers, typed, harmful)
+-- harmful = un affaiblissement (Hover) ; badge = image du type posée par le jeu sur le coin haut gauche (point B,
+-- style « Icon », comme l'ancienne icône du type à dissiper de la 1.43.0)
+local function DressIcon(button, mine, size, edge, dark, numbers, typed, harmful, badge)
 	Hover(button, harmful)
+	if badge then
+		local mark, side = Part(button.Texts, "Badge"), Z.BadgeFor(size)
+		Call(mark, "SetSize", side, side)
+		Call(button, "AddDispelTypeTexture", mark, {
+			style = Enum.CustomAuraButtonDispelTypeTextureStyle.Icon, showWhenHarmful = true, showWhenHelpful = false,
+		})
+	end
 	if typed then
 		Call(button.Edge, "SetColorTexture", 1, 1, 1, 1)
 		Call(button.Edge, "SetVertexColor", 0, 0, 0, 1)
@@ -442,11 +466,12 @@ local function DressIcon(button, mine, size, edge, dark, numbers, typed, harmful
 end
 
 -- Barre fine : couleur selon son rang (grise pour un sort que je ne peux pas relancer), largeur selon la case
-local function DressBar(button, index, color)
+-- entry : son groupe (Plan), qui porte la taille des barres fines (rows.bars : côte à côte, point F)
+local function DressBar(button, index, color, entry)
 	Silent(button)
 	color = color or Z.BAR_COLORS[index] or Z.BAR_COLORS[1]
 	Call(button.Bar, "SetStatusBarColor", color[1], color[2], color[3])
-	Call(button.Bar, "SetWidth", math.floor(Z.CellSize() * 0.45))
+	Call(button.Bar, "SetSize", entry.w, entry.h)
 	Call(button, "SetDurationBar", button.Bar, { direction = Enum.StatusBarTimerDirection and Enum.StatusBarTimerDirection.RemainingTime })
 end
 
@@ -471,7 +496,7 @@ local function PlaceBig(b, button)
 	Call(button, "SetAllPoints", b.boxes.slots)
 	Call(button.Face, "SetSize", big, big)
 	Call(button.Face, "ClearAllPoints")
-	Call(button.Face, "SetPoint", "LEFT", button, "LEFT", home.x + dx, home.y + dy)
+	Call(button.Face, "SetPoint", home.point, button, home.relPoint, home.x + dx, home.y + dy)
 	Call(button.Face, "SetShown", db.bossDebuffs)
 	Call(button.Glow, "SetShown", db.importantGlow)
 	-- secondes restantes, comme les autres affaiblissements (1.43.0)
@@ -486,25 +511,38 @@ local function PlaceTip(b, button)
 	local home, dx, dy = BigHome(b)
 	Call(button, "SetSize", home.w, home.w)
 	Call(button, "ClearAllPoints")
-	Call(button, "SetPoint", "LEFT", b.boxes.slots, "LEFT", home.x + dx, home.y + dy)
-end
-
--- Icône du type à dissiper (1.43.0) : place et taille de Z.DispelTypePlace (Auras.lua), comme sur les fausses cases
-local function PlaceType(b, button)
-	local relative, x, y, size = Z.DispelTypePlace(b)
-	Call(button, "SetSize", size, size)
-	Call(button, "ClearAllPoints")
-	Call(button, "SetPoint", "LEFT", relative == "HP" and b.hp or b.boxes.slots, "LEFT", x, y)
+	Call(button, "SetPoint", home.point, b.boxes.slots, home.relPoint, home.x + dx, home.y + dy)
 end
 
 -- Buff unique numéro « index » (C33) : exactement sur la place de son repère gris (Z.BuffIcon), qu'il recouvre
--- entièrement (liseré noir compris) tant qu'il est là
+-- entièrement (liseré noir compris) tant qu'il est là. Accroché à la case, jamais à la barre de vie : un bouton
+-- protégé accroché à elle empêcherait de la replacer en combat (LayoutBars, Frames.lua).
 local function PlaceUnique(b, button, index)
-	local x, y, size = Z.BuffMarkPlace(b)
+	local x, y, size, dir = Z.BuffMarkPlace(b)
 	Call(button, "SetSize", size, size)
 	Call(button, "ClearAllPoints")
-	Call(button, "SetPoint", "BOTTOMLEFT", b.over, "BOTTOMLEFT", x + (index - 1) * (size + 2), y)
+	local inset = Z.UI.Inset(Z:Theme().borderSize, Z.db.corners == "ROUND") -- (le coin de la barre de vie)
+	Call(button, "SetPoint", "BOTTOMLEFT", b.over, "BOTTOMLEFT", inset + x + dir * (index - 1) * (size + 2),
+		Z.HealthFoot(inset, b.powerShown) + y)
 end
+
+-- Mes buffs uniques à leur place quand la barre de mana paraît ou part. Ceux que le jeu ne laisse pas toucher (en
+-- combat) attendent sa fin.
+local late = {}
+function Z.PlaceUniques(b)
+	for index = 1, b.slots and #(Z.uniqueChecks or {}) or 0 do
+		local button = b.slots["unique" .. index]
+		if Open(button) then PlaceUnique(b, button, index)
+		elseif button then late[b] = true end
+	end
+end
+
+Z:On("PLAYER_REGEN_ENABLED", function()
+	if not next(late) then return end
+	local cells = late
+	late = {}
+	for b in pairs(cells) do Z:Try("buffs uniques", Z.PlaceUniques, b) end
+end)
 
 local function DressCorner(b, point)
 	return function(button)
@@ -533,18 +571,6 @@ local function DressDispel(b)
 		end
 		-- voile léger : la vie reste visible dessous (une opacité pleine cachait toute la barre)
 		Call(button, "AddDispelTypeTexture", button.Fill, Options(true))
-	end
-end
-
--- Le jeu y pose l'image du type du premier affaiblissement que je peux dissiper (style « Icon ») ; son infobulle
--- dit lequel dissiper (Hover)
-local function DressType(b)
-	return function(button)
-		Hover(button, true)
-		Call(button, "AddDispelTypeTexture", button.Type, {
-			style = Enum.CustomAuraButtonDispelTypeTextureStyle.Icon, showWhenHarmful = true, showWhenHelpful = false,
-		})
-		PlaceType(b, button)
 	end
 end
 
@@ -656,8 +682,8 @@ local function Plan(b)
 	local bigX, bigY = Z.Offset("big")
 	local drinkSize = select(3, Z.DrinkPlace(b))
 	local look = table.concat({ tostring(db.debuffCountdown), tostring(db.lockoutCountdown), bigX, bigY, Z.BigIconSize(b),
-		rows.homes.big.x, rows.homes.big.y, Z.CornerSize(b), math.floor(Z.CellSize() * 0.45), drinkSize,
-		rows.hots.size, rows.hots.point, rows.debuffs.size, rows.debuffs.point, rows.defensives.size, rows.controls.size,
+		rows.homes.big.x, rows.homes.big.y, Z.CornerSize(b), rows.bars.w, rows.bars.h, drinkSize,
+		rows.hots.size, rows.hots.point, rows.debuffs.size, rows.debuffs.point, tostring(rows.debuffs.big), rows.defensives.size, rows.controls.size,
 		tostring(db.hotSwipe), tostring(db.hotCountdown), tostring(db.hotFade), tostring(db.hotCharges),
 		tostring(db.bossDebuffs), tostring(db.importantGlow), tostring(db.auraTooltips),
 		tostring(db.auraTooltipsWhich) }, ",")
@@ -665,15 +691,15 @@ local function Plan(b)
 	local function Group(box, key, filter, candidates, max, index, template, dress, size)
 		size = size or rows[box] and rows[box].size or 12 -- barres fines : leur taille est donnée à part (Build)
 		table.insert(plan.groups, { box = box, key = key, filter = filter, candidates = candidates, max = max,
-			index = index, template = template, dress = dress, size = size })
+			index = index, template = template, dress = dress, size = size, w = rows.bars.w, h = rows.bars.h })
 	end
 	local function Slot(key, filter, candidates, template, dress)
 		table.insert(plan.slots, { key = key, filter = filter, candidates = candidates, template = template, dress = dress })
 	end
 
 	if db.showHots and not Empty(hots) then
-		Group("hots", "hots", "HELPFUL|PLAYER", { includeSpellIDs = hots }, Z.HotCount(), 1, "LyoruneAuraIcon", "mine")
-		Group("bars", "bars", "HELPFUL|PLAYER", { includeSpellIDs = hots }, Z.HotCount(), 1, "LyoruneAuraBar", "bar")
+		Group("hots", "hots", "HELPFUL|PLAYER", { includeSpellIDs = hots }, Z.HotCount(rows), 1, "LyoruneAuraIcon", "mine")
+		Group("bars", "bars", "HELPFUL|PLAYER", { includeSpellIDs = hots }, Z.HotCount(rows), 1, "LyoruneAuraBar", "bar")
 	end
 	-- Âme affaiblie (posée par n'importe qui) : après mes soins, dans la même rangée, assombrie. Numéro caché par le
 	-- jeu (C50) : reconnue à ce qu'elle est, dans tous les modes (sa place est comptée dans la rangée ; en « Tous »,
@@ -686,7 +712,7 @@ local function Plan(b)
 		Group("bars", "lockbars", "HARMFUL", lockCandidates, Z.LOCKOUT_COUNT, 2, "LyoruneAuraBar", "lockbar")
 	end
 	-- Soins sur la durée des autres soigneurs : au bout de la rangée, après mes soins, bordure grise
-	local otherCount = Z.OtherHotCount()
+	local otherCount = Z.OtherHotCount(rows) -- (aucun sur une petite case qui les a retirés : point E)
 	if otherCount > 0 and not Empty(others) then
 		local candidates = { includeSpellIDs = others }
 		Group("hots", "otherHots", Z.OTHER_HOTS, candidates, otherCount, 3, "LyoruneAuraIcon", "otherHot")
@@ -709,7 +735,7 @@ local function Plan(b)
 	-- et rien de plus de 5 minutes (Déserteur, Épuisement, fêtes).
 	local excluded = NilIfEmpty(ignored)
 	if db.showDebuffs then
-		local listed, dispel, others = Z.DebuffPlaces()
+		local listed, dispel, others = Z.DebuffPlaces(rows)
 		local rowExcluded = NilIfEmpty(rowIgnored)
 		-- ma liste par numéro ; Âme affaiblie ou Longanimité au numéro caché (C50) : reconnues à ce qu'elles sont,
 		-- et alors seules (un groupe ne prend qu'une façon de choisir ; les autres numéros de ma liste sont presque
@@ -728,8 +754,9 @@ local function Plan(b)
 		end
 		-- groupe de tête absent : ses places reviennent aux autres (la rangée garde sa longueur)
 		if not made and others > 0 then others = others + listed end
+		-- (plus grands que les autres, réglage « dispelBig » : chaque groupe donne au jeu la taille de ses icônes)
 		Group("debuffs", "dispellable", Z.DISPEL_MINE, { excludeSpellIDs = rowExcluded }, dispel, 2,
-			"LyoruneAuraIcon", "debuff")
+			"LyoruneAuraIcon", "debuff", rows.debuffs.big)
 		if others > 0 then
 			local candidates = { excludeSpellIDs = rowExcluded }
 			if db.debuffMode == "USEFUL" then
@@ -742,7 +769,7 @@ local function Plan(b)
 	end
 	-- Gros défensifs de tout lanceur, et contrôle subi : le jeu les reconnaît lui-même, même en combat
 	if db.showDefensives and not Empty(defensives) then
-		Group("defensives", "defensives", "HELPFUL", { includeSpellIDs = defensives }, Z.DEFENSIVE_COUNT, 1,
+		Group("defensives", "defensives", "HELPFUL", { includeSpellIDs = defensives }, Z.DefensiveCount(), 1,
 			"LyoruneAuraIcon", "defensive")
 	end
 	if db.showControls then
@@ -757,7 +784,6 @@ local function Plan(b)
 	-- leur place suit celle des repères : réglée à la création des boutons, elle refait les conteneurs si elle change
 	if #uniques > 0 then plan.look = plan.look .. "," .. table.concat({ Z.BuffMarkPlace(b) }, ",") end
 	if db.showDispel then Slot("dispel", Z.DISPEL_MINE, nil, "LyoruneAuraCover", "dispel") end
-	if db.dispelIcon then Slot("dispelType", Z.DISPEL_MINE, nil, "LyoruneAuraType", "dispelType") end
 	if db.bossDebuffs or db.importantGlow then
 		-- grande icône montrée et infobulles allumées : un bouton sans image sur la seule grande image, qui suit la
 		-- même aura (le grand bouton couvre toute la case : il reste muet)
@@ -771,8 +797,8 @@ local function Plan(b)
 			if tip then Slot("listedTip", "HARMFUL", { includeSpellIDs = exact }, "LyoruneAuraTip", "tip") end
 		end
 	end
-	-- place de l'icône du type : seulement si elle est montrée (un changement refait les conteneurs)
-	if db.dispelIcon then plan.look = plan.look .. "," .. table.concat({ Z.DispelTypePlace(b) }, ",") end
+	-- badge du type sur les icônes à dissiper (point B) : réglé à la création des boutons
+	plan.look = plan.look .. "," .. tostring(db.dispelIcon)
 	return plan
 end
 
@@ -817,7 +843,9 @@ local function Dresser(b, entry)
 	if how == "other" then return function(button) DressIcon(button, false, entry.size) end end
 	if how == "debuff" then
 		local numbers, typed = Numbers(entry.key), Z.db.showDispel and true or false
-		return function(button) DressIcon(button, false, entry.size, nil, false, numbers, typed, true) end
+		-- badge du type : seulement sur ceux que je peux dissiper (point B)
+		local badge = entry.key == "dispellable" and Z.db.dispelIcon and true or false
+		return function(button) DressIcon(button, false, entry.size, nil, false, numbers, typed, true, badge) end
 	end
 	if how == "defensive" then return function(button) DressIcon(button, false, entry.size, Z.DEFENSIVE_EDGE) end end
 	if how == "control" then
@@ -826,17 +854,16 @@ local function Dresser(b, entry)
 	if how == "lockout" then
 		return function(button) DressIcon(button, false, entry.size, nil, true, Numbers("lockouts"), nil, true) end
 	end
-	if how == "bar" then return DressBar end
-	if how == "lockbar" then return function(button, index) DressBar(button, index, Z.LOCKOUT_BAR) end end
+	if how == "bar" then return function(button, index) DressBar(button, index, nil, entry) end end
+	if how == "lockbar" then return function(button, index) DressBar(button, index, Z.LOCKOUT_BAR, entry) end end
 	if how == "otherHot" then return function(button) DressIcon(button, false, entry.size, Z.OTHER_HOT_EDGE) end end
-	if how == "otherBar" then return function(button, index) DressBar(button, index, Z.OTHER_HOT_BAR) end end
+	if how == "otherBar" then return function(button, index) DressBar(button, index, Z.OTHER_HOT_BAR, entry) end end
 	if how == "corner" then return DressCorner(b, entry.key) end
 	if how == "dispel" then return DressDispel(b) end
-	if how == "dispelType" then return DressType(b) end
 	if how == "tip" then return DressTip(b) end
 	if how == "unique" then
 		return function(button)
-			DressIcon(button, false, select(3, Z.BuffMarkPlace(b))) -- charges toujours écrites par le jeu
+			DressIcon(button, false, (select(3, Z.BuffMarkPlace(b)))) -- charges toujours écrites par le jeu
 			PlaceUnique(b, button, entry.index)
 		end
 	end
@@ -863,13 +890,17 @@ end
 -- cet écart ou non.
 -- row.flow : coin de départ des icônes quand la rangée s'accroche par un bord ou par son centre (défensifs,
 -- contrôle) ; une rangée accrochée au centre a juste sa largeur, pour rester centrée.
+-- row.w : largeur d'un élément plus large que haut (barres fines de mes soins, rows.bars), sinon row.size.
 local function PlaceRow(b, box, row, dx, dy)
 	local DIR = AnchorUtil.FlowDirection
+	local line = row.perLine * ((row.w or row.size) + SPACING) + (row.bigs or 0) * (row.extra or 0)
 	Call(box, "ClearAllPoints")
 	Call(box, "SetPoint", row.point, row.relative == "HP" and b.hp or b.over, row.point, row.x + dx, row.y + dy)
-	Call(box, "SetSize", row.point == "CENTER" and row.width or row.perLine * (row.size + SPACING), row.height)
-	Flow(box, row.flow or row.point, row.dirX < 0 and DIR.Left or DIR.Right, row.dirY < 0 and DIR.Down or DIR.Up)
-	if Z.boxWrap then Call(box, "SetFlowLayoutMaximumLineSize", row.perLine * (row.size + SPACING)) end
+	Call(box, "SetSize", row.point == "CENTER" and row.width or line, row.height)
+	-- une seule colonne sur plusieurs lignes (barres fines quand le jeu ne passe pas à la ligne) : rangée à la verticale
+	local axis = (row.perLine == 1 and row.lines > 1) and AnchorUtil.FlowLayoutAxis.Vertical or nil
+	Flow(box, row.flow or row.point, row.dirX < 0 and DIR.Left or DIR.Right, row.dirY < 0 and DIR.Down or DIR.Up, axis)
+	if Z.boxWrap then Call(box, "SetFlowLayoutMaximumLineSize", line) end
 end
 
 local waiting = {} -- cases à construire à la fin du combat (Rebuild)
@@ -884,9 +915,7 @@ local function Place(b)
 	local dx, dy = Z.Offset("hots")
 	PlaceRow(b, boxes.hots, rows.hots, dx, dy)
 
-	Call(boxes.bars, "ClearAllPoints")
-	Call(boxes.bars, "SetPoint", "TOPLEFT", b.over, "TOPLEFT", 3 + Z.CornerShift(b, "TOPLEFT") + dx, dy - 3)
-	Call(boxes.bars, "SetSize", math.floor(Z.CellSize() * 0.45), Z.HotSlots() * 4)
+	PlaceRow(b, boxes.bars, rows.bars, dx, dy) -- barres fines : dans la zone des icônes, côte à côte (point F)
 
 	local x, y, size, point, relative, relPoint = Z.DrinkPlace(b)
 	Call(boxes.drink, "ClearAllPoints")
@@ -906,7 +935,6 @@ local function Place(b)
 			if Z.CORNER_SIGN[key] then PlaceCorner(b, button, key)
 			elseif key == "boss" or key == "listed" then PlaceBig(b, button)
 			elseif key == "bossTip" or key == "listedTip" then PlaceTip(b, button)
-			elseif key == "dispelType" then PlaceType(b, button)
 			elseif key:match("^unique%d+$") then PlaceUnique(b, button, tonumber(key:match("%d+"))) end
 		end
 	end
@@ -916,12 +944,12 @@ local function Place(b)
 	for key, row in pairs({ listedRow = rows.debuffs, dispellable = rows.debuffs, others = rows.debuffs, defensives = rows.defensives,
 		controls = rows.controls, lockouts = rows.hots, otherHots = rows.hots }) do
 		for _, button in ipairs(b.boxButtons[key] or {}) do
-			if Open(button) then StyleIcon(button, false, row.size, Numbers(key)) end
+			if Open(button) then StyleIcon(button, false, key == "dispellable" and row.big or row.size, Numbers(key)) end
 		end
 	end
 	for _, key in ipairs({ "bars", "lockbars", "otherBars" }) do
 		for _, button in ipairs(b.boxButtons[key] or {}) do
-			if Open(button) then Call(button.Bar, "SetWidth", math.floor(Z.CellSize() * 0.45)) end
+			if Open(button) then Call(button.Bar, "SetSize", rows.bars.w, rows.bars.h) end
 		end
 	end
 end
@@ -960,7 +988,9 @@ local function Build(b, plan)
 	boxes.bars = NewBox(b, 1)
 	boxes.debuffs = NewBox(b, 1)
 	boxes.defensives = NewBox(b, 2)
-	boxes.controls = NewBox(b, 3) -- au-dessus des autres icônes : un joueur qui ne peut plus agir se voit d'abord
+	-- au-dessus des autres icônes et de l'affaiblissement important (même place, point C) : un joueur qui ne peut
+	-- plus agir se voit d'abord
+	boxes.controls = NewBox(b, 5)
 	boxes.drink = NewBox(b, 1)
 	boxes.slots = NewBox(b, 4) -- au-dessus des icônes, sous les auras privées
 	if plan.useful then -- « Utiles » : le jeu marque chaque aura comme pour ses cadres de raid
@@ -973,7 +1003,6 @@ local function Build(b, plan)
 
 	-- 1. ancrer (les rangées de soins et d'affaiblissements prennent leur sens dans Place)
 	local DIR = AnchorUtil.FlowDirection
-	Flow(boxes.bars, "TOPLEFT", DIR.Right, DIR.Down, AnchorUtil.FlowLayoutAxis.Vertical)
 	Flow(boxes.drink, "BOTTOMLEFT", DIR.Right, DIR.Up)
 	Place(b)
 
@@ -988,7 +1017,7 @@ local function Build(b, plan)
 		local list, made, dress = {}, 0, Dresser(b, entry)
 		b.boxButtons[entry.key] = list
 		local width, height = entry.size, entry.size
-		if entry.template == "LyoruneAuraBar" then width, height = math.floor(Z.CellSize() * 0.45), 3 end
+		if entry.template == "LyoruneAuraBar" then width, height = entry.w, entry.h end
 		local box = boxes[entry.box]
 		local ok, err = pcall(box.AddAuraGroup, box, entry.key, entry.filter, {
 			maxFrameCount = entry.max,

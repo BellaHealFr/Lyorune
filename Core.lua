@@ -41,7 +41,7 @@ Z.groupSizes = { 5, 10, 20, 40 }
 
 Z.defaults = {
 	-- Cadres
-	width = 86, height = 42, spacing = 3,
+	width = 120, height = 60, spacing = 3,
 	scale = 100,               -- échelle générale de tous les cadres, en %
 	placement = {},            -- place et taille de chaque élément de la case, par forme : placement.TILE.role = { 3, -2, 150 }
 	                           -- (décalage en pixels, puis taille en %, absente à 100 %). Celui du personnage connecté
@@ -68,6 +68,7 @@ Z.defaults = {
 	assignPlayers = {},        -- joueurs dont je m'occupe (un tank...), par nom : assignPlayers["Nom-Royaume"] = true
 	assignFade = false,        -- (éteint au départ) estomper un peu les autres joueurs
 	autoShrink = false,        -- réduire les cases en grand raid
+	labelOptions = true,       -- clic droit sur une étiquette « Groupe » : ouvrir les options
 	lockMode = "FREE",         -- déplacement des cadres : libre, verrouillé, ou en maintenant Alt, Ctrl ou Maj
 	showGroupLabels = true,    -- « Groupe 1 »... au-dessus de chaque colonne (ou le rôle en rangement par rôle)
 	frameAlpha = 100,          -- opacité générale, en %
@@ -108,10 +109,11 @@ Z.defaults = {
 	showName = true,           -- nom du joueur sur la case
 	showRole = true,           -- icône de rôle
 	showDpsRole = false,       -- icône de rôle aussi pour les DPS (C25, éteinte au départ)
-	talentRole = true,         -- rôle du druide d'après ses talents, pas d'après sa forme (C43, Roles.lua)
+	talentRole = true,         -- rôle du druide d'après ses talents, pas d'après sa forme (C43) ; autres classes : si le jeu n'en donne aucun
 	showClassIcon = false,     -- icône de classe sur la case (éteinte au départ), placée par l'éditeur de placement
 	showMarker = true,         -- marqueur de raid
 	showLeader = true,         -- couronne du chef de groupe, drapeau des assistants en raid
+	smallRetreat = true,       -- petite case (Tuile, Carré) qui manque de place : retire le moins utile (point E, Themes.lua)
 	pingCells = true,          -- la touche « signal » du jeu marque le joueur de la case survolée
 	showDispel = true,         -- cadre coloré de dissipation, et liseré de chaque icône d'affaiblissement à la couleur de son type
 	dispelIcon = true,         -- icône du type à dissiper (goutte de magie, crâne de malédiction...), dessinée par le jeu
@@ -133,6 +135,7 @@ Z.defaults = {
 	auraTooltips = "ALWAYS",  -- infobulle du jeu au survol d'une icône d'aura (Toujours, Hors combat, Non), clic-soin intact (Containers.lua)
 	auraTooltipsWhich = "DEBUFFS", -- icônes qui ont cette infobulle : affaiblissements seulement, ou toutes (Containers.lua)
 	debuffCount = 2,           -- nombre d'icônes d'affaiblissements par case (celui à dissiper d'abord, puis les autres)
+	dispelBig = true,          -- affaiblissements que je peux dissiper un quart plus grands que les autres icônes
 	dispelCount = 2,           -- affaiblissements que je peux dissiper montrés avant les autres (le plus important d'abord)
 	bossDebuffs = true,        -- affaiblissement important en grand
 	showControls = true,       -- joueur sous contrôle (étourdi, apeuré, métamorphosé) : l'icône au centre de sa case
@@ -145,7 +148,7 @@ Z.defaults = {
 	buffPanel = true,          -- panneau des buffs manquants, cliquable (hors combat, Buffs.lua), buffs uniques compris
 	combatKey = true,          -- en combat, la touche du prochain buff relance mon buff unique sur son porteur (Buffs.lua)
 	buffPlace = "FRAMES",      -- où : collé sous les cadres, à la forme des cases (départ), ou fenêtre posée où l'on veut
-	buffWatch = {},            -- « Mes buffs » : buffWatch[numéro du buff] = { pve = bool, pvp = bool } ; absent : le départ de Data.lua
+	buffWatch = {},            -- « Mes buffs » : buffWatch[numéro du buff] = { pve = bool, pvp = bool, [arbre de talents] = { pve, pvp } } ; absent : le départ de Data.lua
 	buffRenew = 75,            -- proposer à nouveau un buff qui finit dans moins de N secondes (0 : seulement s'il manque)
 	buffGroupAt = 3,           -- joueurs sans le buff à partir desquels la version de groupe (tout le raid) est proposée
 	buffGroups = {},           -- groupes de raid que je buffe : buffGroups[3] = false écarte le groupe 3 ; vide : tous (BuffAssign.lua)
@@ -245,12 +248,26 @@ Z.defaults = {
 }
 
 Z.limits = {
-	width = { 50, 240, 2 }, height = { 24, 90, 2 }, spacing = { 0, 12, 1 }, fontSize = { 8, 16, 1 },
+	width = { 50, 240, 2 }, height = { 24, 120, 2 }, spacing = { 0, 12, 1 }, fontSize = { 8, 16, 1 },
 	frameAlpha = { 30, 100, 5, unit = "%" }, brightness = { 40, 100, 5, unit = "%" }, rangeAlpha = { 10, 100, 5, unit = "%" },
 	scale = { 50, 200, 5, unit = "%" }, petSize = { 40, 100, 5, unit = "%" }, gridSize = { 2, 20, 1 }, placement = { -240, 240, 1, size = { 50, 300, 10 } }, -- placement : décalage d'un élément dans chaque sens (jusqu'à la plus grande largeur de case, 1.49.0), et sa taille en % de sa taille d'origine
 	lowHealthAt = { 10, 60, 5, unit = "%" }, threatGlow = { 0, 100, 25, unit = "%" }, healthyFadeAt = { 50, 100, 5, unit = "%" }, powerHeight = { 2, 60, 1 }, privateAuraSize = { 12, 40, 2, unit = "px" }, hotCount = { 1, 6, 1 }, otherHotCount = { 1, 3, 1 }, debuffCount = { 2, 5, 1 }, dispelCount = { 1, 3, 1 }, manaThreshold = { 5, 80, 5, unit = "%" }, regenThreshold = { 50, 100, 5, unit = "%" },
 	buffRenew = { 0, 900, 15, unit = "s" }, buffGroupAt = { 2, 5, 1, unit = "joueurs" },
 }
+
+-- Le plus petit nombre permis pour un réglage : celui de la forme (Z.shapes, « min », Themes.lua), sinon Z.limits.
+-- shapeId : une autre forme que celle choisie.
+function Z.MinLimit(key, shapeId)
+	local shape = Z.shapes[shapeId or Z.db.shape]
+	return shape and shape.min and shape.min[key] or Z.limits[key][1]
+end
+
+-- Case plus petite que sa forme ne le permet (ancienne version, import, profil, changement de forme) : remontée
+function Z.RaiseCell()
+	local db = Z.db
+	db.width = math.max(db.width, Z.MinLimit("width"))
+	db.height = math.max(db.height, Z.MinLimit("height"))
+end
 
 Z.choices = {
 	layout = { { "GROUP", "Par groupe" }, { "ROLE", "Par rôle" }, { "GRID", "Grille" } },
@@ -337,7 +354,8 @@ Z.charDefaults = {
 	channels = {},                     -- canaux des soigneurs rejoints par Lyorune sur ce personnage : { FR = "LyoruneFR" }
 	buffTarget = {},                   -- buffTarget.name : le joueur de /lyorune porteur (tous mes buffs uniques) ;
 	                                   -- buffTarget.byId[numéro] = { mode = "TANK"/"ME"/"NAME", name } : choix par buff (Buffs.lua)
-	-- lastChoice (sans valeur au départ) : lastChoice[ligne de buff] = dernier enchantement d'arme ou aura lancé (Data.lua)
+	-- specChoice (sans valeur au départ) : specChoice[arbre de talents][ligne de buff] = dernier enchantement d'arme ou
+	--                                aura lancé dans cette spécialisation (Data.lua) ; lastChoice[ligne] : sans spécialisation
 }
 
 ----------------------------------------------------------------------------------------------------
@@ -510,6 +528,15 @@ function Z.VersionNumber(text)
 	return tonumber(major) * 10000 + tonumber(minor) * 100 + (tonumber(patch) or 0)
 end
 
+-- Marqueur de raid de chaque forme remis à sa place d'origine (le centre), sa taille gardée. Aussi pour un code reçu
+-- d'une version d'avant (Share.lua).
+function Z.CenterMarker(placement)
+	for _, elements in pairs(type(placement) == "table" and placement or {}) do
+		local at = type(elements) == "table" and elements.marker
+		if type(at) == "table" then elements.marker = at[3] and { 0, 0, at[3] } or nil end
+	end
+end
+
 -- Réglages venus d'une version plus ancienne
 local function Migrate(db)
 	local last, now = db.lastVersion and Z.VersionNumber(db.lastVersion), Z.VersionNumber(Z.version)
@@ -588,6 +615,18 @@ local function Migrate(db)
 	-- 1.49.0 : nouvelles places d'origine des éléments de la case (C34). Les éléments déplacés ou agrandis gardent
 	-- leur place à l'écran, une seule fois, à la connexion (Z.MigratePlacement, Placement.lua : il faut les cases).
 	if last and last < 14900 and now >= 14900 then Z.placementPending = true end
+	-- Refonte des icônes (point F, décision de l'auteur du 07/12/2026) : le marqueur de raid passe au centre de la
+	-- case ; son ancien décalage partait du haut. Effacé une seule fois (markerCentered, sans numéro de version), pour
+	-- chaque personnage, chaque forme, chaque profil et la sauvegarde d'import ; sa taille reste.
+	if last and not db.markerCentered then
+		Z.CenterMarker(db.placement)
+		for _, placement in pairs(type(db.placements) == "table" and db.placements or {}) do Z.CenterMarker(placement) end
+		for _, profile in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+			if type(profile) == "table" then Z.CenterMarker(profile.places) end
+		end
+		if type(db.importBackup) == "table" then Z.CenterMarker(db.importBackup.placement) end
+	end
+	db.markerCentered = true
 	-- 1.50.2 : les buffs manquants (panneau et repères des cases) reviennent cochés, une seule fois (demande de
 	-- l'auteur : décochés sans le vouloir, ils semblaient ne plus marcher en instance). Un choix fait ensuite est gardé.
 	if last and last < 15002 and now >= 15002 then
@@ -758,9 +797,26 @@ end)
 -- et repose ses clics, sans /reload (à la fin du combat si besoin). Un changement de spécialisation envoie ces
 -- quatre événements d'un coup, et SPELLS_CHANGED plusieurs fois : un seul passage, à l'image suivante.
 local spellsQueued = false
+local shownSpec -- la spécialisation des cases à l'écran
+-- Mes buffs uniques suivis ici (JcE ou JcJ) : en Barre et en Bandeau, chacun a sa place sur la case (Themes.lua)
+local shownUniques = ""
+local function FollowedUniques()
+	local ids = {}
+	for _, check in ipairs(Z.uniqueChecks or {}) do
+		if Z.BuffWatched(check) then ids[#ids + 1] = check.id end
+	end
+	return table.concat(ids, ",")
+end
 local function ReadSpells()
 	spellsQueued = false
+	if Z.ReadTalents then Z.ReadTalents(true) end -- ma spécialisation d'abord : jamais un buff de l'ancienne (Roles.lua)
 	Z:BuildData()
+	local spec, uniques = Z.MySpec(), FollowedUniques()
+	if spec ~= shownSpec or uniques ~= shownUniques then -- « Mes buffs » dépend d'eux : repères des cases et options ouvertes suivent
+		shownSpec, shownUniques = spec, uniques
+		Z:Refresh()
+		if Z.RefreshOptionPages then Z.RefreshOptionPages() end
+	end
 	if Z.RecheckAllBuffs then Z.RecheckAllBuffs() end -- un buff appris, ou connu après les cases (C71) : proposé aussitôt
 	Z:ApplyClicks()
 	Z:QueueNewSpells()
@@ -771,8 +827,21 @@ local function SpellsChanged()
 	spellsQueued = true
 	C_Timer.After(0, RunSpells)
 end
+Z.QueueSpells = SpellsChanged -- ma spécialisation a changé (Roles.lua) : le même passage
 for _, event in ipairs({ "SPELLS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "PLAYER_TALENT_UPDATE" }) do
 	Z:On(event, SpellsChanged)
+end
+
+-- Entrée ou sortie d'un champ de bataille : un buff unique coché pour le JcJ seulement prend ou rend sa place
+local function PlaceChanged()
+	if not Z.header then return end
+	local uniques = FollowedUniques()
+	if uniques == shownUniques then return end
+	shownUniques = uniques
+	Z:Refresh()
+end
+for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
+	Z:On(event, function() Z:Try("buffs uniques suivis", PlaceChanged) end)
 end
 
 -- Remet tous les réglages d'origine (sauf la position, le journal d'erreurs et le tutoriel)

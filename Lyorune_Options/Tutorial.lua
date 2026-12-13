@@ -204,17 +204,17 @@ local steps = {
 	{
 		title = "Ce que disent les couleurs",
 		text = "|cff3399ffBleu|r, |cffa633ffviolet|r, |cffbf801abrun|r ou |cff1ad933vert|r autour d'une case : "
-			.. "une magie, une malédiction, une maladie ou un poison que VOUS pouvez dissiper (l'image du type à gauche, le liseré de chaque icône à sa couleur).\n\n"
+			.. "une magie, une malédiction, une maladie ou un poison que VOUS pouvez dissiper (un petit badge du type sur le coin de chaque affaiblissement à dissiper, le liseré de chaque icône à sa couleur).\n\n"
 			.. "|cffff2626Bordure rouge|r : le joueur est attaqué. Case estompée : il est hors de portée (des empreintes : très loin ; un œil : hors de vue). Vie et nom pâles : il est en bonne santé (à allumer, chapitre Vie et portée). |cffffcc4dTrait doré|r à gauche : un de vos joueurs (chapitre Buffs et répartition, partie Mes joueurs).\n\n"
-			.. "Vos soins sur la durée et ses affaiblissements se rangent selon la forme des cases ; "
-			.. "« Placer les éléments de la case... » (chapitre Apparence) les déplace, règle leur taille, et les affiche ou les masque d'une case à cocher (un élément masqué laisse sa place aux autres) ; chaque personnage garde ses placements, et peut copier ceux d'un autre. "
+			.. "Vos soins sur la durée et ses affaiblissements se rangent selon la forme des cases, tous à la même taille, sans place vide pour rien : en Tuile et Carré, rôle et classe en haut à gauche, vos soins en haut à droite, ses affaiblissements en bas à gauche, vos buffs et le gros défensif en bas à droite, et rien sur la ligne du nom (sur une petite case, le moins utile part d'abord, ce que vous dissipez en dernier) ; "
+			.. "« Placer les éléments de la case... » (chapitre Apparence) les déplace, règle leur taille, et les affiche ou les masque d'une case à cocher (un élément masqué laisse sa place aux autres) ; il dit en or quand un élément en couvre un autre ; chaque personnage garde ses placements, et peut copier ceux d'un autre. "
 			.. "Les petits carrés de couleur dans les coins : les sorts que vous y avez placés (chapitre Mes soins, un menu à chaque coin de la case ; en tête, une image de vos soins suit chaque réglage). "
 			.. "Une icône grise au bout de vos soins : un sort que vous ne pouvez pas encore relancer sur lui (Âme affaiblie, Longanimité), avec ses secondes. "
 			.. "Âme affaiblie et Longanimité se voient aussi en « Utiles » et « Ceux que je dissipe », quelle que soit votre classe (liste « Toujours montrés », chapitre Affaiblissements). "
 			.. "Bordée de gris, après les vôtres : le soin sur la durée d'un autre soigneur (à allumer, chapitre Mes soins). "
 			.. "Ces icônes sont dessinées par le jeu : elles restent visibles en plein combat.\n\n"
 			.. "|cffffd140Contour doré|r : un affaiblissement important (boss, ou votre liste, toujours en tête de la rangée). "
-			.. "Liseré |cff73ccffbleu|r : un gros défensif posé sur lui ; liseré |cffff4d33rouge|r au centre : il est étourdi, apeuré ou métamorphosé. "
+			.. "Liseré |cff73ccffbleu|r : un gros défensif posé sur lui ; liseré |cffff4d33rouge|r au centre : il est étourdi, apeuré ou métamorphosé (une seule alerte au centre à la fois : le contrôle, puis l'affaiblissement important ; le marqueur de raid est dessous). "
 			.. "Au centre, une résurrection ou une invocation qu'il attend, avec le temps qu'il lui reste pour l'accepter ; une coche verte : il vient de se relever. "
 			.. "Survolez une case hors combat : l'infobulle rappelle vos clics ; survolez un de ses affaiblissements, même en combat : ce qu'il fait (toutes ses icônes : chapitre Affaiblissements, qui les montre sur une case avec la liste de ce qu'elle porte, puis l'important en grand, le contrôle et les auras privées).",
 		target = Cell,
@@ -301,7 +301,7 @@ local steps = {
 		text = "Vous savez l'essentiel. Bon soin !\n\nAstuce : avant un combat important, vérifiez le chapitre Sorts et raccourcis. "
 			.. "Les changements de clics et de taille demandés en combat s'appliquent dès qu'il se termine.\n\n"
 			.. "Le bouton Lyorune au bord de la mini-carte ouvre les options (clic gauche) ou le mode test (clic droit). "
-			.. "Une touche peut aussi le faire, ou masquer les cadres et poser le prochain buff manquant : raccourcis du jeu, rubrique AddOns. Hors combat, le prochain buff qui manque s'affiche sous vos cadres, dans un bandeau fin : un clic le pose, puis le suivant prend sa place. Trois joueurs sans le buff : un seul sort de groupe pour tout le raid, son icône sur leurs cases. Vos buffs à surveiller, en JcE et en JcJ : chapitre Buffs et répartition, qui les dessine sur des cases comme les vôtres. Sur chaque case, seulement vos buffs à reposer, en gris, partout ; un buff posé ne se montre pas, sauf votre buff unique (Bouclier de terre...), en couleur avec ses charges sur son porteur, gris dès qu'il tombe (en combat et en champ de bataille : deux interrupteurs). Vos groupes à buffer et la bénédiction de chaque joueur s'y règlent aussi ; le chef peut les répartir.\n\n"
+			.. "Une touche peut aussi le faire, ou masquer les cadres et poser le prochain buff manquant : raccourcis du jeu, rubrique AddOns. Hors combat, le prochain buff qui manque s'affiche sous vos cadres, dans un bandeau fin : un clic le pose, puis le suivant prend sa place. Trois joueurs sans le buff : un seul sort de groupe pour tout le raid, son icône sur leurs cases. Vos buffs à surveiller, en JcE et en JcJ, suivent votre spécialisation : chapitre Buffs et répartition, qui les dessine sur des cases comme les vôtres. Sur chaque case, seulement vos buffs à reposer, en gris, partout ; un buff posé ne se montre pas, sauf votre buff unique (Bouclier de terre...), en couleur avec ses charges sur son porteur, gris dès qu'il tombe (en combat et en champ de bataille : deux interrupteurs). Vos groupes à buffer et la bénédiction de chaque joueur s'y règlent aussi ; le chef peut les répartir.\n\n"
 			.. "Un souci ou un défaut d'affichage ? Tapez |cff33dd88/lyorune bug|r : trois questions, "
 			.. "et un rapport prêt à copier pour l'auteur.",
 	},

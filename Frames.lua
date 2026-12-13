@@ -236,17 +236,19 @@ end
 
 -- La réduction suit la forme (Z.shapes, Themes.lua, « shrink ») : "WIDTH" (Barre, Bandeau) seulement en largeur,
 -- car la hauteur porte la ligne du texte et les rangées d'icônes ; "BOTH" (Tuile) les deux, proportions gardées ;
--- sans « shrink » (Carré, déjà la plus petite), rien. Jamais sous les tailles minimales des réglages (Z.limits).
+-- sans « shrink » (Carré, déjà la plus petite), rien. Jamais sous les tailles minimales de la forme (Z.MinLimit), ni
+-- au point de faire passer les icônes sous 16 pixels (Z.READABLE), ou sous leur taille dans la case entière si elle
+-- est plus petite, ni d'écraser le nom (Z.ReadableShrink, Themes.lua).
 function Z.CellSize(members)
 	local factor, width, height = ShrinkFactor(members), db.width, db.height
 	local how = factor < 1 and Z:Shape().shrink
 	if not how then return width, height end
-	local lim = Z.limits
-	local k = math.max(factor, lim.width[1] / width)
+	local k = math.max(factor, Z.MinLimit("width") / width)
 	if how == "BOTH" then
-		k = math.max(k, lim.height[1] / height)
+		k = Z.ReadableShrink(math.max(k, Z.MinLimit("height") / height), how, width, height)
 		return math.floor(width * k + 0.5), math.floor(height * k + 0.5)
 	end
+	k = Z.ReadableShrink(k, how, width, height)
 	return math.floor(width * k + 0.5), height
 end
 
@@ -573,16 +575,17 @@ local function UpdateHealth(b)
 		local fade = db.healthyFade and not b.hovered
 		-- estompage de bonne santé : la courbe lue une fois, pour le chiffre et pour la case
 		if fade then healthy = UnitHealthPercent(unit, true, healthyCurve).a end
+		local mode = Z.TextMode(b) -- « Vie et total » sans sa place sur la case : le pourcentage (point H)
 		if b.isPet then
 			b.text:SetText("") -- familier : case étroite, le chiffre de vie cachait son nom (C35) ; « Mort » reste
-		elseif db.text == "DEFICIT" then
+		elseif mode == "DEFICIT" then
 			b.text:SetFormattedText("-%s", AbbreviateNumbers(UnitHealthMissing(unit)))
 			-- invisible à 100 % ; estompé au-dessus du seuil de bonne santé (une seule courbe pour les deux)
 			b.text:SetAlpha(UnitHealthPercent(unit, true, fade and healthyDeficitCurve or hideWhenFullCurve).a)
-		elseif db.text == "PERCENT" and CurveConstants and CurveConstants.ScaleTo100 then
+		elseif mode == "PERCENT" and CurveConstants and CurveConstants.ScaleTo100 then
 			b.text:SetFormattedText("%.0f%%", UnitHealthPercent(unit, true, CurveConstants.ScaleTo100))
 			b.text:SetAlpha(healthy)
-		elseif db.text == "CURRENT" and (issecret(max) or max > 0) then
+		elseif mode == "CURRENT" and (issecret(max) or max > 0) then
 			-- vie et total : deux nombres écrits par le jeu, sans calcul ni comparaison (secrets en combat) ;
 			-- rien tant que le jeu ne connaît pas la vie (joueur en chargement, « 0 / 0 »)
 			b.text:SetFormattedText("%s" .. Z.TotalSep(b) .. "%s", AbbreviateNumbers(current), AbbreviateNumbers(max))
@@ -598,10 +601,17 @@ end
 -- Hauteur réelle de la barre de mana : 8 pixels au moins quand le pourcentage y est écrit, pour qu'il se lise.
 -- Elle prend sa place dans la case : la barre de vie en garde toujours au moins MIN_HEALTH pixels.
 local PERCENT_HEIGHT, MIN_HEALTH = 8, 10
-function Z.PowerHeight()
+-- cellHeight : hauteur de case essayée par le calcul de la réduction (Z.ReadableShrink), sinon celle des cases
+function Z.PowerHeight(cellHeight)
 	local height = db.manaPercent and math.max(db.powerHeight, PERCENT_HEIGHT) or db.powerHeight
-	local _, cellHeight = Z.CellSize()
+	if not cellHeight then cellHeight = select(2, Z.CellSize()) end
 	return math.max(2, math.min(height, cellHeight - MIN_HEALTH))
+end
+
+-- Bas de la barre de vie dans la case : la marge du thème, plus la barre de mana si elle est montrée (power). Lu par
+-- la case, ses buffs uniques (Containers.lua) et l'éditeur de placement.
+function Z.HealthFoot(inset, power)
+	return inset + (power and Z.PowerHeight() + 1 or 0)
 end
 
 local function UpdatePower(b)
@@ -702,8 +712,7 @@ end
 local function UpdateRange(b)
 	local k = b.assignDim or 1
 	if b.owner then k = k * db.frameAlpha / 100 end -- familier collé : sa propre portée, pas celle de son maître
-	local me = UnitIsUnit(b.unit, "player")
-	if not issecret(me) and me then SetFar(b, false) return b:SetAlpha(1) end -- je suis toujours à portée de moi-même
+	if Z.IsMe(b.unit) then SetFar(b, false) return b:SetAlpha(1) end -- je suis toujours à portée de moi-même
 	local far = IsFar(b.unit)
 	SetFar(b, far)
 	if far and db.farHint then
@@ -778,7 +787,7 @@ local function LayoutBars(b)
 	local inset = UI.Inset(Z:Theme().borderSize, db.corners == "ROUND")
 	b.hp:ClearAllPoints()
 	b.hp:SetPoint("TOPLEFT", inset, -inset)
-	b.hp:SetPoint("BOTTOMRIGHT", -inset, inset + (b.powerShown and Z.PowerHeight() + 1 or 0))
+	b.hp:SetPoint("BOTTOMRIGHT", -inset, Z.HealthFoot(inset, b.powerShown))
 end
 
 -- Rôle : icône, et barre de ressource pour les soigneurs (ou tous) selon l'option. Appelé aussi quand la
@@ -827,6 +836,7 @@ local function UpdateRole(b)
 		b.powerShown = wanted
 		b.power:SetShown(wanted)
 		LayoutBars(b)
+		Z.PlaceUniques(b) -- mes buffs uniques suivent la barre de mana (Containers.lua)
 	end
 	-- Mana basse d'un soigneur (seulement si le jeu a UnitPowerPercent : jamais de comparaison de la mana)
 	local drop = (hasMana and (tonumber(db.lowManaHealers) or 0) > 0 and role == "HEALER" and UnitPowerPercent ~= nil) or false
@@ -874,9 +884,10 @@ end
 local LEADER_ICON = "Interface\\GroupFrame\\UI-Group-LeaderIcon"
 local ASSIST_ICON = "Interface\\GroupFrame\\UI-Group-AssistantIcon"
 
--- Icône de classe : seulement pour un joueur, classe lisible (jamais secrète d'ordinaire)
+-- Icône de classe : seulement pour un joueur, classe lisible (jamais secrète d'ordinaire) ; retirée d'une petite
+-- case qui manque de place pour mes soins (point E, Themes.lua)
 local function UpdateClass(b)
-	if not db.showClassIcon then return b.class:Hide() end
+	if not db.showClassIcon or Z.Retreated(b.rows, "class") then return b.class:Hide() end
 	local player = UnitIsPlayer(b.unit)
 	if issecret(player) or not player then return b.class:Hide() end
 	Z.SetClassIcon(b.class, (select(2, UnitClass(b.unit))))
@@ -1198,6 +1209,7 @@ local function OnAttributeChanged(b, name, value)
 		b.powerShown = false
 		b.power:Hide()
 		LayoutBars(b)
+		Z.PlaceUniques(b)
 	end
 	b.powerListen, b.lowManaShown = false, false -- événements retirés ci-dessus : UpdateRole les reprendra
 	b.drinkShown = nil -- le rôle du joueur d'avant : UpdateRole repose celui du nouveau
@@ -1223,8 +1235,10 @@ local function PetShown(b)
 		if not b.segments then Z.CompleteCell(b) end
 		for event in pairs(unitEvents) do b:RegisterUnitEvent(event, b.unit) end
 	end
+	if Z.PetMoved then Z.PetMoved() end -- la pile sous les cadres (Buffs.lua)
 end
 local function PetHidden(b)
+	if Z.PetMoved then Z.PetMoved() end
 	b:UnregisterAllEvents()
 	b.powerListen, b.lowManaShown = false, false -- UpdateRole les reprend quand il revient
 end
@@ -1343,23 +1357,24 @@ local function PlaceSmallText(b, switch, inline, shift)
 	end
 end
 
--- Chef de groupe (C24). Barre et Bandeau : petit badge sur le coin de l'icône de rôle. Tuile et Carré : à gauche de
--- l'icône de rôle, plus le décalage de l'éditeur de placement ; si ce décalage le pose sur une icône de rôle
--- affichée (tank, soigneur, DPS), il revient à gauche d'elle, à la même hauteur. Revu quand le rôle change.
+-- Chef de groupe (C24). Barre et Bandeau : petit badge sur le coin de l'icône de rôle. Tuile et Carré : à droite de
+-- l'icône de rôle (en haut à gauche de la case), plus le décalage de l'éditeur de placement ; si ce décalage le pose
+-- sur une icône de rôle affichée (tank, soigneur, DPS), il revient à droite d'elle, à la même hauteur. Revu quand
+-- le rôle change.
 local function PlaceLeader(b)
-	if Z:Shape().inline then
-		return Place(b.leader, "leader", "CENTER", b.role, "TOPRIGHT", 0, 0)
+	if Z:Shape().badge then
+		return Place(b.leader, "leader", "CENTER", b.role, "TOPRIGHT", 0, b.rows and b.rows.leaderDY or 0) -- (dans la case : point F)
 	end
 	local dx, dy = Z.Offset("leader")
 	if b.role:IsShown() then
 		local badge, width, height = b.leader:GetWidth(), b.role:GetWidth(), b.role:GetHeight()
-		if dx > 1 and dx < width + badge + 1 and dy < badge and dy > -height then -- l'un sur l'autre
-			local minX, maxX = Z.OffsetRange("leader") -- jamais hors de la case : à droite si la gauche en sort
-			if minX <= 0 then dx = 0 elseif width + badge + 2 <= maxX then dx = width + badge + 2 end
+		if dx < -1 and dx > -(width + badge + 1) and dy < badge and dy > -height then -- l'un sur l'autre
+			local minX, maxX = Z.OffsetRange("leader") -- jamais hors de la case : à gauche si la droite en sort
+			if maxX >= 0 then dx = 0 elseif -(width + badge + 2) >= minX then dx = -(width + badge + 2) end
 		end
 	end
 	b.leader:ClearAllPoints()
-	b.leader:SetPoint("TOPRIGHT", b.role, "TOPLEFT", -1 + dx, dy)
+	b.leader:SetPoint("TOPLEFT", b.role, "TOPRIGHT", 1 + dx, dy)
 end
 Z.PlaceLeader = PlaceLeader -- case d'exemple de l'éditeur de placement
 
@@ -1381,15 +1396,16 @@ local function PlaceTexts(b)
 	PlaceHome(b, b.name, "name", homes.name)
 	-- Barre, Bandeau : le chiffre de vie recule devant ceux du bouclier et des soins
 	PlaceHome(b, b.text, "text", homes.text, -recul)
-	b.name:SetJustifyH(inline and "LEFT" or "CENTER")
-	b.text:SetJustifyH(inline and "RIGHT" or "CENTER")
+	local oneLine = b.rows.oneLine -- Tuile : le nom à gauche, la vie à droite, sur la même ligne
+	b.name:SetJustifyH((inline or oneLine) and "LEFT" or "CENTER")
+	b.text:SetJustifyH((inline or oneLine) and "RIGHT" or "CENTER")
 	-- Largeurs gardées en nombres : celle d'un texte secret (vie d'un vrai joueur) est secrète à la lecture (C59)
 	b.nameW = Z.TextWidth("name")
 	-- vie sur deux lignes (Barre, Bandeau) : les petits chiffres la raccourcissent, son début ne bouge pas
 	b.textW = Z.TextWidth("text") - (b.rows.textLeft and recul or 0)
 	b.name:SetWidth(b.nameW)
 	b.text:SetWidth(b.textW)
-	Place(b.marker, "marker", "CENTER", b.over, "TOP", 0, -1)
+	PlaceHome(b, b.marker, "marker", homes.marker)
 	PlaceHome(b, b.center, "center", homes.center)
 	PlaceHome(b, b.lowMana, "lowMana", homes.lowMana)
 	b.absorbSwitch:SetShown(shield)
@@ -1403,7 +1419,7 @@ local function StyleSmallText(text, theme, c)
 	text:SetTextColor(c[1] + (1 - c[1]) * 0.4, c[2] + (1 - c[2]) * 0.4, c[3] + (1 - c[3]) * 0.4)
 end
 
-local SQUARE_HOMES = { "role", "class", "center", "lowMana" } -- icônes carrées à leur taille d'origine
+local SQUARE_HOMES = { "role", "class", "center", "lowMana", "marker" } -- icônes carrées à leur taille d'origine
 -- rows : Z.AuraRows() déjà calculé pour toutes les cases de la taille des joueurs (Z:Refresh, mode test), sinon nil
 -- partsOnly : la case vient de recevoir ses parties (Z.CompleteCell) ; ses auras, déjà habillées, ne changent pas
 local function Style(b, rows, partsOnly)
@@ -1554,14 +1570,12 @@ local function Style(b, rows, partsOnly)
 	end
 	-- « Vie et total » dans un texte étroit (Carré, familier) : sans espaces autour de la barre, pour tenir en entier.
 	-- Mesuré sur la largeur posée par Lyorune, jamais lue sur le texte : GetWidth d'un texte secret est secret (C59)
-	b.tightText = b.textW < math.ceil((b.rows.homes.text.h - 1) * Z.Digits())
+	b.tightText = b.textW < math.ceil((b.rows.homes.text.h - 1) * Z.Digits(b.rows))
 	-- Tailles d'origine (Z.AuraRows), fois la taille choisie dans l'éditeur de placement (Z.ElementSize)
 	local homes = b.rows.homes
 	for _, key in ipairs(SQUARE_HOMES) do b[key]:SetSize(homes[key].w, homes[key].w) end
 	b.leader:SetSize(b.rows.leaderW, b.rows.leaderW)
 	PlaceLeader(b) -- après les tailles : il mesure les deux icônes
-	local marker = Z.ElementSize("marker", icon)
-	b.marker:SetSize(marker, marker)
 
 	if partsOnly then return end
 	Z.HideAuras(b)
@@ -1716,10 +1730,11 @@ function Z.BuildVisuals(b, light)
 	b.low = low
 
 	-- Premier plan : nom, vie et signes restent lisibles au-dessus des icônes d'auras
-	-- (conteneurs du jeu jusqu'au niveau +4, auras privées des boss au niveau +6)
+	-- (conteneurs du jeu jusqu'au niveau +5, auras privées des boss au niveau +7). Point G : le nom n'est jamais
+	-- couvert, même par une alerte du centre.
 	local top = CreateFrame("Frame", nil, over)
 	top:SetAllPoints()
-	top:SetFrameLevel(over:GetFrameLevel() + 5)
+	top:SetFrameLevel(over:GetFrameLevel() + 6)
 	b.top = top
 
 	b.name = UI.Text(top, 11)
@@ -1909,14 +1924,20 @@ function Z.CellSigns(b)
 	b.leader:SetPoint("TOPLEFT", 2, -2)
 	b.leader:Hide()
 
-	b.marker = top:CreateTexture(nil, "ARTWORK")
-	b.marker:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
-	b.marker:SetPoint("CENTER", over, "TOP", 0, -1)
-	b.marker:Hide()
 
-	b.center = top:CreateTexture(nil, "OVERLAY")
+	-- Icône centrale : sous l'affaiblissement important (niveau +4) et le contrôle (+5), à la même place (point C) :
+	-- une seule alerte se voit, la plus importante
+	local alerts = CreateFrame("Frame", nil, over)
+	alerts:SetAllPoints()
+	alerts:SetFrameLevel(over:GetFrameLevel() + 2)
+	b.center = alerts:CreateTexture(nil, "OVERLAY")
 	b.center:SetPoint("CENTER")
 	b.center:Hide()
+	-- Marqueur de raid : au centre lui aussi, sous les alertes (point F, décision de l'auteur du 07/12/2026)
+	b.marker = alerts:CreateTexture(nil, "ARTWORK")
+	b.marker:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+	b.marker:SetPoint("CENTER")
+	b.marker:Hide()
 
 	-- Mana basse d'un soigneur : une boisson, montrée par la courbe du jeu (UpdatePower)
 	b.lowMana = top:CreateTexture(nil, "OVERLAY")
@@ -2407,7 +2428,7 @@ function Z.MakeDragHandle(handle, pos, title)
 		if Z.QueueBuffPanel then Z:QueueBuffPanel() end -- les buffs manquants collés aux cadres suivent
 	end)
 	handle:SetScript("OnMouseUp", function(_, button)
-		if button == "RightButton" then Z:ToggleOptions() end
+		if button == "RightButton" and db.labelOptions then Z:ToggleOptions() end
 	end)
 	handle:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
@@ -2417,7 +2438,7 @@ function Z.MakeDragHandle(handle, pos, title)
 		elseif MODIFIERS[db.lockMode] then
 			GameTooltip:AddLine(L["Maintenir %s et glisser : déplacer les cadres"]:format(L[MODIFIER_NAMES[db.lockMode]]), 1, 1, 1)
 		end
-		GameTooltip:AddLine(L["Clic droit : options"], 1, 1, 1)
+		if db.labelOptions then GameTooltip:AddLine(L["Clic droit : options"], 1, 1, 1) end
 		GameTooltip:Show()
 	end)
 	handle:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -3006,8 +3027,10 @@ end
 
 function Z:Refresh()
 	Z.shownCache = nil -- affaiblissements « Toujours montrés » relus (Themes.lua)
+	Z.rowCountCache = nil -- sorts de la rangée de mes soins recomptés (Containers.lua)
 	-- Thème des fenêtres en premier : il ne dépend pas des cases, une erreur plus bas ne doit pas l'empêcher
 	if Z.UI.SkinChanged() then Z:Try("thème des fenêtres", Z.UI.ApplySkin) end
+	Z.RaiseCell() -- jamais sous la taille minimale de la forme (Core.lua)
 	Z.ForgetPlacementRanges() -- bornes du placement : la taille, la forme ou le thème ont pu changer
 	smoothing = db.smooth and SMOOTH or nil
 	rangeAlpha = db.rangeAlpha / 100
@@ -3041,6 +3064,7 @@ end
 
 function Z:CreateFrames()
 	db = Z.db
+	Z.RaiseCell() -- taille gardée d'une ancienne version : avant les cases et le passage des placements
 	smoothing = db.smooth and SMOOTH or nil
 	rangeAlpha = db.rangeAlpha / 100
 	BuildCurves()

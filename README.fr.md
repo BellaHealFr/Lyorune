@@ -44,7 +44,7 @@ Simple à régler, léger en combat, agréable à regarder. Je l'ai fait pour to
 |:-:|---|
 | <img src="docs/images/runes/s.png" alt="" width="40"> | **Soigner d'un clic** : chaque clic lance le sort et le rang de votre choix, sans cibler. |
 | <img src="docs/images/runes/u.png" alt="" width="40"> | **Tout voir d'un coup d'œil** : vie, soins en route, boucliers, mana, menace (trait lumineux, sans clignotement) et portée, même en combat ; les barres glissent en douceur, votre soin se remplit pendant l'incantation et prévient s'il va être perdu, vos soins sur la durée montrent ce qu'ils vont encore rendre, et ceux des autres soigneurs se voient aussi, bordés de gris. |
-| <img src="docs/images/runes/d.png" alt="" width="40"> | **Dissiper sans chercher** : la case se colore quand vous pouvez retirer un affaiblissement ; survolez une icône, même en combat, pour savoir ce que fait l'aura. |
+| <img src="docs/images/runes/d.png" alt="" width="40"> | **Dissiper sans chercher** : la case se colore quand vous pouvez retirer un affaiblissement, et un petit badge en montre le type ; survolez une icône, même en combat, pour savoir ce que fait l'aura. |
 | <img src="docs/images/runes/r.png" alt="" width="40"> | **Relever sans changer de touche** : sur un joueur mort, votre clic de soin lance votre résurrection ; la case montre le temps qu'il lui reste pour l'accepter, puis une coche verte quand il se relève. |
 | <img src="docs/images/runes/g.png" alt="" width="40"> | **À votre goût** : cinq thèmes, quatre formes de case, chaque élément placé à votre idée. |
 | <img src="docs/images/runes/m.png" alt="" width="40"> | **Mode test** : un faux groupe de 5 à 40 joueurs qui vit comme un vrai ; vos clics y lancent vos vrais sorts et les cases réagissent. |
@@ -79,6 +79,7 @@ Simple à régler, léger en combat, agréable à regarder. Je l'ai fait pour to
 
 - **Des paladins qui s'entendent.** Les paladins qui ont Lyorune ne reprennent jamais la bénédiction d'un autre : chacun pose la sienne, sans en discuter.
 - **Des druides à leur vrai rôle.** Un druide Restauration reste soigneur et un druide Équilibre reste DPS, même en forme de félin ou d'ours : Lyorune lit le rôle dans les talents et le partage avec les autres joueurs qui ont Lyorune.
+- **Des buffs qui suivent vos talents.** Lyorune lit votre spécialisation et propose les buffs qui lui servent : Bouclier d'eau en Restauration, Fureur vertueuse pour un tank seulement. Vous changez de spécialisation, tout change avec vous, sans /reload.
 - **Vos annonces de mana, même quand la mana est cachée.** Sur WoW Forever, la mana est cachée aux addons ; Lyorune annonce quand même votre mana faible et votre mana remontée.
 - **Un carnet de soigneur.** Vos soins, résurrections et buffs réussis, par personnage, avec un bilan en sortant d'un donjon. Il reste sur votre ordinateur.
 - **Un canal des soigneurs.** En français et en anglais, pour échanger entre soigneurs sur vos façons de jouer et vos spécialisations, si vous le voulez.

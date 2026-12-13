@@ -95,7 +95,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Portée en trois paliers.
 - Chef de groupe (jamais sur l'icône de rôle).
 - Icônes de classe et des DPS au choix.
-- Rôle du druide d'après ses talents, pas d'après sa forme (Restauration : soigneur, Équilibre : DPS), partagé avec les autres joueurs qui ont Lyorune ; `/lyorune role` dit ce que Lyorune sait.
+- Rôle d'après les talents : le druide garde le sien quelle que soit sa forme (Restauration : soigneur, Équilibre : DPS), partagé avec les autres joueurs qui ont Lyorune ; les autres classes, quand le jeu ne donne aucun rôle ; le tank principal désigné dans le raid compte comme tank ; `/lyorune role` dit ce que Lyorune sait.
 
 ### Incantation et recharges
 
@@ -107,9 +107,12 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 
 ### Buffs manquants
 
-- Hors combat, un panneau lance tous vos buffs manquants (prêtre, paladin, chaman, druide : bénédictions, Feu
-  intérieur, boucliers et arme du chaman, Bouclier de terre du tank, montré en temps réel avec ses charges et en gris
+- Hors combat, un panneau lance tous vos buffs manquants, pour toutes les classes sauf le voleur (bénédictions, Feu
+  intérieur, boucliers et arme du chaman, armures du mage et du démoniste, Cri de guerre, aspects du chasseur, Bouclier de
+  terre du tank, montré en temps réel avec ses charges et en gris
   dès qu'il tombe, même en combat), avec votre liste de buffs pour le JcE et une autre pour le JcJ.
+- Ils suivent votre spécialisation, lue dans vos talents : bouclier, arme ou aura de départ, dernier lancé retenu et
+  cases à cocher pour chacune, changés aussitôt avec elle, sans /reload.
 - Et sur chaque case seulement vos buffs à reposer, en gris, la même rangée partout, hors combat, en combat, en donjon
   et en champ de bataille (un buff posé ne se montre pas ; il revient s'il manque ou finit bientôt, 75 secondes avant
   sa fin au départ).
@@ -130,7 +133,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 <img src="images/runes/d.png" alt="" width="40">
 
 - La case se colore quand vous pouvez retirer une magie, une malédiction, une maladie ou un poison.
-- L'image du type (goutte de magie, crâne de malédiction...) s'y ajoute, et le liseré de chaque icône prend la
+- Un petit badge du type (goutte de magie, crâne de malédiction...) se pose sur le coin de chaque affaiblissement à dissiper, et le liseré de chaque icône prend la
   couleur de son type.
 - Jusqu'à 3 affaiblissements à dissiper par case, le plus important d'abord, avec leurs secondes restantes, même en
   combat.
@@ -165,7 +168,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 
 - Cinq thèmes, contraste élevé, transparence, taille.
 - Quatre formes de case aux icônes rangées à leur mesure.
-- Icônes placées par défaut sans jamais se couvrir.
+- Icônes placées par défaut sans jamais se couvrir, vérifié pour chaque forme, chaque classe et chaque réglage : une zone par famille, une seule alerte au centre (le marqueur de raid dessous), aucune icône sur la ligne du nom ; sur une petite case, le moins utile part d'abord, dans un ordre fixe (ce que vous dissipez en dernier). L'éditeur de placement signale un élément qui en couvre un autre.
 - Chaque élément de la case placé, agrandi, affiché ou masqué à votre idée (sa place profite alors aux autres).
 - Placements propres à chaque personnage, copiables de l'un à l'autre et repris avec un profil ou un code de partage.
 - Rangement par groupe ou par rôle.

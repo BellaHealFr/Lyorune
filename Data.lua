@@ -9,7 +9,7 @@
 --      Z.spellRanks[id] = { id, id, ... }             -- leurs autres rangs, s'ils en ont (voir plus bas)
 --   3. Z.clickDefaults.MACLASSE = { ["1"] = { id }, ["shift-1"] = { id }, ... }
 --   4. Z.resSpells et Z.classRes : son sort de résurrection, s'il en a un
---   5. Z.raidBuffs.MACLASSE : ses buffs à surveiller (de groupe, sur soi, bénédictions, arme), s'il en a
+--   5. Z.raidBuffs.MACLASSE : ses buffs à surveiller (de groupe, sur soi, bénédictions, arme, départ selon l'arbre), s'il en a
 --   6. Z.uniqueBuffs.MACLASSE : ses buffs à poser sur une seule personne (le tank), s'il en a
 --   7. Z.classPower.MACLASSE : sa ressource si ce n'est pas la mana (rage, énergie...) ; une classe absente de
 --      cette table compte comme classe à mana (buffs réservés aux joueurs à mana, comme Esprit divin)
@@ -55,6 +55,8 @@ Z.otherHots = {
 	8936,                                   -- Rétablissement (sa part sur la durée)
 	408120,                                 -- Croissance sauvage (talent de Forever)
 	408521,                                 -- Remous (talent de Forever)
+	408124,                                 -- Fleur de vie (talent de Forever)
+	408514,                                 -- Bouclier de terre (celui d'un autre chaman)
 	401859, 401863, 401877,                 -- Prière de guérison (talent de Forever) : le sort, puis l'aura posée (rangs : Z.spellRanks)
 }
 Z.OTHER_HOT_EDGE = { 0.62, 0.62, 0.62 } -- bordure grise de leurs icônes
@@ -62,8 +64,8 @@ Z.OTHER_HOT_BAR = { 0.70, 0.70, 0.70 }  -- leur barre fine, en style barres
 
 -- Mes sorts à suivre sur les cadres (soins sur la durée, boucliers, protections)
 Z.trackedSpells = {
-	PRIEST  = { 139, 17, 431622, 401859, 6346, 552, 10060 }, -- Rénovation, Mot de pouvoir : Bouclier, Égide divine, Prière de guérison, Gardien de peur, Abolir maladie, Infusion de puissance
-	DRUID   = { 774, 8936, 408120, 2893, 29166 },      -- Récupération, Rétablissement, Croissance sauvage, Abolir le poison, Innervation
+	PRIEST  = { 139, 17, 431622, 401859, 6346, 552, 10060, 402004 }, -- Rénovation, Mot de pouvoir : Bouclier, Égide divine, Prière de guérison, Gardien de peur, Abolir maladie, Infusion de puissance, Suppression de la douleur
+	DRUID   = { 774, 8936, 408120, 408124, 2893, 29166 }, -- Récupération, Rétablissement, Croissance sauvage, Fleur de vie (talent de Forever), Abolir le poison, Innervation
 	PALADIN = { 1022, 6940, 1044, 19752, 1310911, 1328548 }, -- Bénédictions de protection, de sacrifice, de liberté, Intervention divine, Veille de la Lumière, Serment de lumière (sorts de WoW Forever)
 	SHAMAN  = { 408521, 408514 },                      -- Remous (talent de Forever), Bouclier de terre
 }
@@ -127,7 +129,9 @@ Z.spellRanks = {
 	[6346]  = { 459699 },                                                      -- Gardien de peur (numéro de Forever)
 	[19752] = { 19753 },                                                       -- Intervention divine : l'aura posée sur la cible
 	[25780] = { 407627 },                                                      -- Fureur vertueuse (numéro de Forever)
-	[408514] = { 974, 408519, 409947 },                                        -- Bouclier de terre (autres numéros du jeu)
+	[408514] = { 974, 408519, 409947, 379 },                                   -- Bouclier de terre (autres numéros du jeu)
+	[408124] = { 408245, 408246, 409824 },                                     -- Fleur de vie (autres numéros du jeu)
+	[402004] = { 402839 },                                                     -- Suppression de la douleur (autre numéro du jeu)
 	[401877] = { 1240848, 1240849 },                                           -- Prière de guérison : rangs 2 et 3 (aura posée)
 	[408120] = { 1238214, 1238215, 409810 },                                   -- Croissance sauvage : rangs 2 et 3, autre numéro
 	[402174] = { 1240720, 1240721, 1316995 },                                  -- Pénitence (lancement) : rangs 2 à 4
@@ -262,13 +266,32 @@ Z.classRes = {
 	DRUID = { 1237950, combat = 20484 },
 }
 
--- Rôle tiré des talents (C43, Roles.lua) : groupe de talents le plus rempli (numéro C_Traits du jeu) -> rôle.
--- Sur Forever, le jeu change le rôle du druide selon sa forme et ne le remet pas en forme normale.
--- Un groupe absent (Combat farouche : ours tank ou félin DPS) garde le rôle donné par le jeu, qui suit la forme.
--- Une classe absente garde toujours le rôle du jeu. Ajouter une classe : une ligne de plus.
-Z.talentRoles = {
-	DRUID = { [11328] = "DAMAGER", [11340] = "HEALER" }, -- Équilibre, Restauration
+-- Arbres de talents de chaque classe et leur rôle (numéro de groupe C_Traits du jeu ; Roles.lua). L'arbre le plus rempli
+-- est la spécialisation : la mienne (Z.MySpec) ou celle d'un joueur du groupe (Z.UnitSpec). Numéros vérifiés hors jeu
+-- (bibliothèque de spécialisations d'un addon porté sur Forever).
+-- false : pas de rôle fixe (Combat farouche : ours tank ou félin DPS), le rôle du jeu reste.
+-- Ajouter une classe : ses arbres ici ; leur nom et leur icône viennent du jeu.
+Z.classTrees = {
+	WARRIOR = { [11650] = "DAMAGER", [11657] = "DAMAGER", [11670] = "TANK" },    -- Armes, Fureur, Protection
+	PALADIN = { [11486] = "HEALER",  [11541] = "TANK",    [11559] = "DAMAGER" }, -- Sacré, Protection, Vindicte
+	HUNTER  = { [11372] = "DAMAGER", [11371] = "DAMAGER", [11370] = "DAMAGER" }, -- Maîtrise des bêtes, Précision, Survie
+	ROGUE   = { [11580] = "DAMAGER", [11573] = "DAMAGER", [11572] = "DAMAGER" }, -- Assassinat, Combat, Finesse
+	PRIEST  = { [11608] = "HEALER",  [11615] = "HEALER",  [11622] = "DAMAGER" }, -- Discipline, Sacré, Ombre
+	SHAMAN  = { [11326] = "DAMAGER", [11363] = "DAMAGER", [11362] = "HEALER" },  -- Élémentaire, Amélioration, Restauration
+	MAGE    = { [11582] = "DAMAGER", [11594] = "DAMAGER", [11601] = "DAMAGER" }, -- Arcanes, Feu, Givre
+	WARLOCK = { [11629] = "DAMAGER", [11636] = "DAMAGER", [11637] = "DAMAGER" }, -- Affliction, Démonologie, Destruction
+	DRUID   = { [11328] = "DAMAGER", [11347] = false,     [11340] = "HEALER" },  -- Équilibre, Combat farouche, Restauration
 }
+-- Le rôle d'un arbre par son numéro seul
+Z.talentTrees = {}
+for _, trees in pairs(Z.classTrees) do
+	for tree, role in pairs(trees) do Z.talentTrees[tree] = role end
+end
+
+-- Classes dont les talents passent avant le rôle donné par le jeu (C43) : sur Forever, le jeu change le rôle du druide
+-- selon sa forme et ne le remet pas en forme normale. Pour les autres, le rôle du jeu passe d'abord (un guerrier
+-- Armes inscrit comme tank reste tank) ; leurs talents servent quand le jeu ne donne aucun rôle.
+Z.talentRoles = { DRUID = true }
 
 -- Ressource de la classe quand ce n'est pas la mana : numéro et nom du jeu (Enum.PowerType). Sert au mode test,
 -- et sur les vraies cases quand le jeu garde la ressource secrète et qu'aucune n'est encore connue.
@@ -289,7 +312,16 @@ Z.classSkin = { DRUID = "DRUID", PRIEST = "PRIEST", PALADIN = "PALADIN", SHAMAN 
 --                        (Z.BlessingFor, BuffAssign.lua)
 --   weapon = { id }      enchantement de mon arme principale (le jeu le dit à part, pas dans les auras) : le
 --                        dernier que j'ai lancé, sinon le premier connu de la liste
---   aura = { id }        auras du paladin : une des miennes suffit ; la dernière lancée, sinon la première connue
+--   aura = { id }        auras du paladin, aspects du chasseur : une des miennes suffit (celle d'un autre joueur ne
+--                        compte pas) ; la dernière lancée est proposée, sinon le départ
+--   last = { id }        boucliers du chaman, armures du mage : un seul suffit ; le dernier lancé, sinon le départ
+--   start = { [arbre] = { id } }  départ d'une ligne weapon, aura ou last pour cette spécialisation (Z.talentTrees) :
+--                        le premier connu ; false : rien de proposé tant que je n'en ai pas lancé un moi-même.
+--                        Arbre absent, ou aucun sort connu : le premier connu de la ligne
+--   tank = true          seulement si ma spécialisation est celle d'un tank, ou si le groupe me donne ce rôle
+--   duration = 180       sa durée en secondes, pour la mémoire des buffs tant que le jeu ne l'a jamais laissé lire
+--   usable = true        seulement quand le jeu dit le sort lançable (assez de rage) : jamais un rappel impossible
+--   title = "..."        nom de la ligne dans « Mes buffs », quand celui de ses sorts serait trop long
 --   Un sort passif sur ce client (Augure de clarté) n'est jamais proposé (Z.IsPassive).
 --   racial = true       sort de race : absent de « Mes buffs » si mon personnage ne l'a pas
 --   La version de groupe a sa propre ligne dans « Mes buffs » (réglage buffWatch[son numéro]) : décochée, le
@@ -315,19 +347,36 @@ Z.raidBuffs = {
 		{ blessing = { 19740, 19742, 20217, 20911 }, -- Bénédictions de puissance, de sagesse, des rois, du sanctuaire
 		  greater = { 25782, 25894, 25898, 25899 } }, -- leurs versions supérieures, dans le même ordre : celle d'un autre
 		                                -- paladin vaut la simple (jamais proposée par-dessus) ; une absente du jeu est ignorée
-		{ 25780, self = true },         -- Fureur vertueuse
-		{ aura = { 465, 19746, 7294, 20218, 19876, 19888, 19891 }, self = true }, -- Auras : dévotion, concentration,
-		                                -- châtiment, sainteté, résistance à l'ombre, au givre, au feu
+		{ 25780, self = true, tank = true }, -- Fureur vertueuse (menace : un soigneur ou un DPS n'en veut pas)
+		{ aura = { 465, 19746, 7294, 20218, 19876, 19888, 19891 }, self = true, -- Auras : dévotion, concentration,
+		                                -- vindicte, sainteté, résistance à l'ombre, au givre, au feu
+		  start = { [11541] = { 7294 }, [11559] = { 7294 } } }, -- Protection et Vindicte : aura de vindicte
 	},
 	SHAMAN = {
-		{ 408510, any = { 324 }, self = true },        -- Bouclier d'eau, ou Bouclier de foudre
-		{ weapon = { 8024, 8017, 8232, 8033 }, self = true }, -- Arme Langue de feu, Croque-roc, Furie-des-vents, Arme de givre
+		{ last = { 408510, 324 }, self = true, -- Bouclier d'eau, Bouclier de foudre
+		  start = { [11326] = { 324 }, [11363] = { 324 } } }, -- Élémentaire et Amélioration : foudre
+		{ weapon = { 8024, 8017, 8232, 8033 }, self = true, -- Arme Langue de feu, Croque-roc, Furie-des-vents, Arme de givre
+		  -- Amélioration : Furie-des-vents, sinon Croque-roc ; Restauration : rien, aucune n'aide un soigneur et
+		  -- Croque-roc attire les monstres
+		  start = { [11326] = { 8024, 8017 }, [11363] = { 8232, 8017 }, [11362] = false } },
 	},
 	DRUID  = {
 		{ 1126, 21849, raid = true },   -- Marque du fauve, Don du fauve
 		{ 16864, self = true },         -- Augure de clarté (ignoré s'il est passif sur ce client)
 	},
-	MAGE   = { { 1459, 23028, mana = true, raid = true } }, -- Intelligence des arcanes, Illumination des arcanes
+	MAGE   = {
+		{ 1459, 23028, mana = true, raid = true }, -- Intelligence des arcanes, Illumination des arcanes
+		{ last = { 6117, 7302, 168 }, self = true, title = "Armure (la dernière lancée)" }, -- Armure du mage, de glace, de givre
+	},
+	WARLOCK = { { 706, any = { 687 }, self = true } },  -- Armure démoniaque, ou Peau de démon
+	WARRIOR = { { 6673, self = true, usable = true, duration = 180 } }, -- Cri de guerre (10 de rage, 3 minutes)
+	HUNTER = {
+		{ 19506, self = true, duration = 1800 }, -- Aura de précision (tout le groupe autour de moi)
+		-- Aspects : du faucon, du singe, de la bête, de la nature ; du guépard et de la meute (déplacement) comptent
+		-- comme présents, jamais proposés
+		{ aura = { 13165, 13163, 13161, 20043 }, any = { 5118, 13159 }, self = true, title = "Aspect (le dernier lancé)" },
+	},
+	-- ROGUE : ses poisons sont des objets de sac, pas des sorts ; rien ici
 }
 
 -- Buffs à poser sur une seule personne, hors combat : le panneau des buffs manquants les propose pour le
@@ -348,6 +397,10 @@ Z.blessingFor = {
 	MANA   = { 19742, 20217 },        -- Sagesse, Rois
 	OTHER  = { 19740, 20217 },        -- Puissance, Rois
 }
+-- Départ propre à une spécialisation connue (Z.UnitSpec), avant celui de la classe. La grille du joueur passe avant.
+Z.blessingForTree = {
+	[11559] = { 19740, 20217 },       -- paladin Vindicte, au corps à corps : Puissance, Rois
+}
 
 -- Grille « Bénédiction par joueur » (Mes buffs, paladin) : une ligne par type de joueur, dans cet ordre. Rôle du
 -- joueur d'abord (TANK, HEALER), sinon sa classe. Une classe ajoutée au jeu : une entrée de plus ici, et son nom
@@ -363,8 +416,9 @@ Z.manaBlessings = { [19742] = true }
 -- « showDefensives »), même en combat (Containers.lua). Une ligne par sort : le premier numéro, puis les autres
 -- numéros du même sort sur WoW Forever (rangs, doubles propres au jeu), trouvés par une recherche dans le jeu
 -- le 21 novembre 2026. Un numéro dont le nom, lu dans le jeu, n'est pas celui du premier est ignoré (Z:BuildData).
--- Absents de ce client : Cape d'ombre, Suppression de la douleur, Esprit gardien, Écorce de fer, Instincts de
--- survie, Rage du chaman, Bénédiction de salut. RACIAL : les sorts de race, pour toutes les classes.
+-- Absents de ce client : Esprit gardien, Écorce de fer, Instincts de survie, Bénédiction de salut. Cape d'ombre,
+-- Suppression de la douleur et Rage du chaman, notées absentes le 21 novembre, existent bien (numéros relevés le
+-- 7 décembre 2026, à confirmer en jeu). RACIAL : les sorts de race, pour toutes les classes.
 Z.defensives = {
 	WARRIOR = {
 		{ 871, 15062, 29061, 1277424 },     -- Mur protecteur
@@ -376,13 +430,20 @@ Z.defensives = {
 		{ 1022, 5599, 10278, 442948 },      -- Bénédiction de protection
 		{ 6940, 20729 },                    -- Bénédiction de sacrifice
 	},
-	ROGUE   = { { 5277, 4086, 15087 } },    -- Évasion
+	PRIEST  = { { 402004, 402839 } },       -- Suppression de la douleur
+	ROGUE   = { { 5277, 4086, 15087 }, { 462873 } }, -- Évasion, Cape d'ombre
+	SHAMAN  = { { 433255 } },               -- Rage du chaman
 	DRUID   = { { 22812, 20655, 428713, 1289128 } }, -- Écorce
 	MAGE    = { { 11958, 27619 } },         -- Bloc de glace
 	HUNTER  = { { 19263 } },                -- Dissuasion
 	RACIAL  = { { 20594, 7020 } },          -- Forme de pierre (nain)
 }
-Z.DEFENSIVE_COUNT = 2 -- gros défensifs montrés au plus sur une case
+Z.DEFENSIVE_COUNT = 2 -- gros défensifs montrés au plus sur une case (Barre, Bandeau)
+-- Tuile et Carré : un seul, au coin bas droit (refonte des icônes, point C), les affaiblissements gardent leur place
+function Z.DefensiveCount()
+	local shape = Z:Shape()
+	return shape.defensives or (shape.inline and Z.DEFENSIVE_COUNT or 1)
+end
 
 -- Affaiblissements qui m'empêchent de relancer un de mes sorts sur ce joueur, posés par n'importe qui : leur
 -- icône, assombrie, suit la rangée de mes soins (réglage « showLockouts »), même en combat (Containers.lua).
@@ -452,23 +513,30 @@ end
 -- Tous les numéros d'une ligne de Z.raidBuffs ; le premier désigne la ligne (réglage « buffWatch »)
 function Z.BuffIds(entry)
 	local ids = {}
-	for _, list in ipairs({ entry.blessing or {}, entry.weapon or {}, entry.aura or {}, entry, entry.any or {}, entry.greater or {} }) do
+	for _, list in ipairs({ entry.blessing or {}, entry.weapon or {}, entry.aura or {}, entry.last or {}, entry, entry.any or {}, entry.greater or {} }) do
 		for _, id in ipairs(list) do ids[#ids + 1] = id end
 	end
 	return ids
 end
 
+-- Le sort et l'icône d'une ligne à plusieurs choix : celui qui serait proposé maintenant (mode test, dessins des options)
+local function ShowChoice(check)
+	local choice = not check.blessing and Z.LastChoice(check) or check.choices[1]
+	check.spell, check.icon = choice.name, choice.icon
+end
+
 -- Une ligne de Z.raidBuffs lue dans le grimoire : nil si je ne connais aucun sort à lancer.
--- spell : le sort lancé ; groupSpell : sa version de groupe ; choices : les bénédictions ou les armes connues.
+-- spell : le sort lancé ; groupSpell : sa version de groupe ; choices : les bénédictions, armes, auras... connues.
 function Z.BuffCheck(entry)
 	local ids = Z.BuffIds(entry)
 	local check = { id = ids[1], ids = ids, names = {}, self = entry.self, mana = entry.mana, pve = entry.pve,
-		pvp = entry.pvp, raid = entry.raid }
+		pvp = entry.pvp, raid = entry.raid, start = entry.start, tank = entry.tank, usable = entry.usable,
+		duration = entry.duration }
 	for _, id in ipairs(ids) do
 		local name = Z.SpellName(id)
 		if name then check.names[name] = true end
 	end
-	local choices = entry.blessing or entry.weapon or entry.aura
+	local choices = entry.blessing or entry.weapon or entry.aura or entry.last
 	if choices then
 		check.choices = {}
 		for _, id in ipairs(choices) do
@@ -490,7 +558,7 @@ function Z.BuffCheck(entry)
 			end
 		end
 		check.blessing, check.weapon, check.aura = entry.blessing ~= nil, entry.weapon ~= nil, entry.aura ~= nil
-		check.spell, check.icon = check.choices[1].name, check.choices[1].icon
+		ShowChoice(check)
 		return check
 	end
 	-- le premier sort connu : la version simple, sinon un des autres sorts qui comptent aussi
@@ -527,18 +595,64 @@ function Z.GroupSpell(check)
 	return check.groupSpell
 end
 
--- Ce buff est-il dans ma liste (« Mes buffs », options) pour ce lieu ? Mon choix, sinon le départ de Data.lua
+-- Ce buff est-il dans ma liste (« Mes buffs », options) pour ce lieu ? Mon choix pour ma spécialisation du moment
+-- (buffWatch[buff][numéro d'arbre]), sinon mon choix commun (fait sans spécialisation, ou avant que les choix en
+-- dépendent), sinon le départ de Data.lua
+local function CommonWatched(check, context, chosen)
+	if chosen and chosen[context] ~= nil then return chosen[context] end
+	return check[context] ~= false
+end
 function Z.BuffWatched(check, context)
 	context = context or Z.BuffContext()
 	local chosen = Z.db.buffWatch[check.id]
-	if type(chosen) == "table" and chosen[context] ~= nil then return chosen[context] end
-	return check[context] ~= false
+	if type(chosen) ~= "table" then chosen = nil end
+	local mine = chosen and chosen[Z.MySpec() or 0]
+	if type(mine) == "table" and mine[context] ~= nil then return mine[context] end
+	return CommonWatched(check, context, chosen)
+end
+
+-- Coche ou décoche un buff pour ma spécialisation du moment (sans spécialisation : le choix commun). Un choix égal à
+-- ce qui vaudrait sans lui est effacé.
+function Z.SetBuffWatched(check, context, value)
+	local all, spec = Z.db.buffWatch, Z.MySpec()
+	local chosen = type(all[check.id]) == "table" and all[check.id] or {}
+	local base, list = check[context] ~= false, chosen
+	if spec then
+		base = CommonWatched(check, context, chosen)
+		list = type(chosen[spec]) == "table" and chosen[spec] or {}
+	end
+	list[context] = value
+	if value == base then list[context] = nil end
+	if spec then chosen[spec] = next(list) and list or nil end
+	all[check.id] = next(chosen) and chosen or nil
+end
+
+-- Un buff de tank (Fureur vertueuse) : ma spécialisation est celle d'un tank, ou le groupe me donne ce rôle
+local function Tanking()
+	local _, role = Z.MySpec()
+	return role == "TANK" or Z.UnitRole("player") == "TANK"
+end
+
+-- Ce buff sert-il à mon rôle ? Non pour un buff de tank sans être tank, ni pour une ligne sans rien à proposer dans ma
+-- spécialisation (Z.LastChoice).
+function Z.BuffForMe(check)
+	if check.tank and not Tanking() then return false end
+	return not check.choices or check.blessing or Z.LastChoice(check) ~= nil
 end
 
 -- Ce buff est-il suivi d'une façon ou d'une autre : sa version simple ou sa version de groupe cochée. Les deux se
 -- cochent séparément : simple seule = une ligne par joueur ; groupe seule = des lignes « Groupe N » seulement.
+-- Jamais un buff qui ne sert pas à mon rôle.
 function Z.BuffFollowed(check)
-	return Z.BuffWatched(check) or Z.GroupWanted(check)
+	return Z.BuffForMe(check) and (Z.BuffWatched(check) or Z.GroupWanted(check))
+end
+
+-- Ce buff peut-il être lancé maintenant ? Seulement pour ceux qui le demandent (usable : Cri de guerre, sa rage).
+-- Réponse absente ou secrète : non, jamais un rappel impossible à suivre.
+function Z.BuffCastable(check)
+	if not check.usable then return true end
+	local usable = C_Spell.IsSpellUsable and C_Spell.IsSpellUsable(check.spell)
+	return not Z.IsSecret(usable) and usable == true
 end
 
 -- Joueur à mana : sa classe n'est pas dans Z.classPower, ou le jeu dit qu'il a de la mana (C30 : le chasseur en a
@@ -555,17 +669,59 @@ end
 
 -- Bénédiction à poser sur ce joueur : Z.BlessingFor, dans BuffAssign.lua (grille, entente entre paladins)
 
--- Enchantement d'arme ou aura à poser : le dernier que j'ai lancé (Z.char.lastChoice), sinon le premier connu
-function Z.LastChoice(check)
-	local last = Z.char and Z.char.lastChoice and Z.char.lastChoice[check.id]
+-- Enchantement d'arme, aura, bouclier ou armure lancés : le dernier de chaque ligne est retenu pour ma
+-- spécialisation du moment (Z.char.specChoice[numéro d'arbre]) ; sans spécialisation connue, dans Z.char.lastChoice.
+function Z.NoteChoice(line, id)
+	local char, spec = Z.char, Z.MySpec()
+	if not char then return end
+	if spec then
+		char.specChoice = char.specChoice or {}
+		char.specChoice[spec] = char.specChoice[spec] or {}
+		char.specChoice[spec][line] = id
+	else
+		char.lastChoice = char.lastChoice or {}
+		char.lastChoice[line] = id
+	end
+	for _, check in ipairs(Z.buffChecks or {}) do
+		if check.id == line and check.choices then ShowChoice(check) end
+	end
+end
+
+-- Les choix retenus sans spécialisation (ou avant que les choix en dépendent) vont à celle du moment, dès qu'elle est
+-- connue : ils sont toujours plus récents que les siens
+local function AdoptChoices()
+	local last = Z.char and Z.char.lastChoice
+	if not last or not Z.MySpec() then return end
+	for line, id in pairs(last) do Z.NoteChoice(line, id) end
+	Z.char.lastChoice = nil
+end
+
+local function FindChoice(check, id)
 	for _, choice in ipairs(check.choices) do
-		if choice.id == last then return choice end
+		if choice.id == id then return choice end
+	end
+end
+
+-- Enchantement d'arme, aura, bouclier ou armure à poser : le dernier que j'ai lancé dans cette spécialisation, sinon
+-- son départ (start, Z.raidBuffs), sinon le premier connu. nil : rien à proposer dans cette spécialisation.
+function Z.LastChoice(check)
+	local char, spec = Z.char or {}, Z.MySpec()
+	local mine = spec and char.specChoice and char.specChoice[spec]
+	local last = mine and mine[check.id] or char.lastChoice and char.lastChoice[check.id]
+	local found = last and FindChoice(check, last)
+	if found then return found end
+	local start = spec and check.start and check.start[spec]
+	if start == false then return nil end
+	for _, id in ipairs(start or {}) do
+		found = FindChoice(check, id)
+		if found then return found end
 	end
 	return check.choices[1]
 end
 
 -- Reconstruit les tables rapides utilisées en combat. Appelé au démarrage et quand les sorts changent.
 function Z:BuildData()
+	AdoptChoices()
 	Z.canDispel = {}
 	for dispelType, ids in pairs(Z.dispelSpells[Z.class] or {}) do
 		for _, id in ipairs(ids) do
@@ -579,14 +735,19 @@ function Z:BuildData()
 		if name then Z.resNames[name] = true end
 	end
 
+	Z.rowCountCache = nil -- sorts de la rangée de mes soins recomptés : ma classe a pu changer (Containers.lua)
 	Z.shownCache = nil -- les rangs des affaiblissements « Toujours montrés » suivent les sorts (Themes.lua)
 	Z.buffChecks = {}
+	Z.buffOthers = false -- un de mes buffs va-t-il aux autres joueurs ? Sinon, leurs buffs ne sont jamais lus (Auras.lua)
 	Z.weaponIds = {} -- enchantements d'arme : ma case se relit quand l'arme change (Auras.lua)
-	Z.choiceNames = {} -- nom d'une arme ou d'une aura lancée -> sa ligne de buff et son numéro (Z.char.lastChoice)
+	Z.choiceNames = {} -- nom d'un sort à choix lancé (arme, aura, bouclier...) -> sa ligne et son numéro (Z.NoteChoice)
 	Z.buffGeneration = (Z.buffGeneration or 0) + 1 -- les cases savent que leurs buffs manquants sont à relire
 	for _, entry in ipairs(Z.raidBuffs[Z.class] or {}) do
 		local check = Z.BuffCheck(entry)
-		if check then Z.buffChecks[#Z.buffChecks + 1] = check end
+		if check then
+			Z.buffChecks[#Z.buffChecks + 1] = check
+			Z.buffOthers = Z.buffOthers or not check.self
+		end
 	end
 
 	Z.uniqueChecks = {}
@@ -599,6 +760,7 @@ function Z:BuildData()
 				unique = true, pve = entry.pve, pvp = entry.pvp }
 		end
 	end
+	if Z.WatchCastable then Z.WatchCastable() end -- (Auras.lua) un buff à proposer seulement quand il est lançable
 	-- Noms suivis, pour la mémoire des buffs (BuffMemory.lua) : ceux de tout le monde, et les miens seulement
 	-- (bénédictions, auras, buffs uniques : celui d'un autre joueur ne compte pas)
 	Z.buffNames = {}
@@ -686,26 +848,6 @@ function Z:BuildData()
 		for _, id in ipairs(Z.drinkSpells) do
 			if Z.SpellName(id) == drink then Z.drinkIds[id] = true end
 		end
-	end
-	-- Numéros que le jeu dessine pour chaque buff de ma liste, quand il cache les buffs (repères des buffs,
-	-- Containers.lua) : tous ses numéros connus du jeu et tous leurs rangs. L'arme n'est pas une aura : aucun.
-	for _, check in ipairs(Z.buffChecks) do
-		check.auraIds = nil
-		if not check.weapon then
-			local set = {}
-			for _, id in ipairs(check.ids) do
-				if Z.SpellName(id) then set[id] = true end
-			end
-			for name in pairs(check.names) do
-				for id in pairs(Z.rankIds[name] or {}) do set[id] = true end
-			end
-			check.auraIds = next(set) and set or nil
-		end
-	end
-	for _, check in ipairs(Z.uniqueChecks) do
-		local set = { [check.id] = true }
-		for id in pairs(Z.rankIds[check.name] or {}) do set[id] = true end
-		check.auraIds = set
 	end
 	-- Les conteneurs d'auras du jeu filtrent par numéro de sort : ils suivent les sorts de la classe
 	if Z.RefreshAuraBoxes then Z.RefreshAuraBoxes() end

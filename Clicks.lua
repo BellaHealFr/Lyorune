@@ -696,7 +696,7 @@ local function SetOf(b)
 	if filter then return filter == "TANK" and "tank" or "base" end
 	local role = b.unit and UnitGroupRolesAssigned(b.unit)
 	if role == nil or Z.IsSecret(role) then return "base" end -- rôle secret (match JcJ) : la base
-	return role == "TANK" and "tank" or "base"
+	return (role == "TANK" or (role == "NONE" and Z.IsMainTank(b.unit))) and "tank" or "base" -- (tank principal du raid : Assign.lua)
 end
 Z.ClickSetOf = SetOf -- pour les tests
 

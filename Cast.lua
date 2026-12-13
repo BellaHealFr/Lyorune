@@ -47,10 +47,7 @@ end
 local function MyCell()
 	if Z.previewActive then return Z.PreviewMyCell() end
 	for _, b in ipairs(Z.buttons or {}) do
-		if Z.MainCell(b) then
-			local me = b.unit == "player" or UnitIsUnit(b.unit, "player")
-			if not issecret(me) and me then return b end
-		end
+		if Z.MainCell(b) and Z.IsMe(b.unit) then return b end
 	end
 end
 
