@@ -44,7 +44,9 @@ local function MyKey() return Z.CommMyKey() end
 local function Short(name) return Z.CommShort(name) end
 
 -- Les buffs suivis changent pour tout le monde : chaque case relit les siens, le bloc et les repères suivent
+local rolesRead -- unités et rôles de la dernière relecture due à un rôle (nil : à refaire)
 local function Recheck()
+	rolesRead = nil
 	Z.buffGeneration = (Z.buffGeneration or 0) + 1
 	for _, b in ipairs(Z.buttons or {}) do
 		if b.unit and Z.QueueAuras then Z.QueueAuras(b) end
@@ -54,12 +56,34 @@ local function Recheck()
 end
 Z.RecheckAllBuffs = Recheck
 
--- Un rôle change : relus seulement si un de mes buffs en dépend (buff de tank, bénédictions, porteur d'un buff unique)
-Z:On("PLAYER_ROLES_ASSIGNED", function()
-	if #(Z.uniqueChecks or {}) > 0 then return Recheck() end
+-- Un rôle change : relus seulement si un de mes buffs en dépend (buff de tank, bénédictions, porteur d'un buff
+-- unique), et si le rôle d'une de mes cases a vraiment changé (le jeu peut prévenir pour rien)
+local function RolesMatter()
+	if #(Z.uniqueChecks or {}) > 0 then return true end
 	for _, check in ipairs(Z.buffChecks or {}) do
-		if check.tank or check.blessing then return Recheck() end
+		if check.tank or check.blessing then return true end
 	end
+	return false
+end
+
+local function RolesNow()
+	local parts = {}
+	for _, b in ipairs(Z.buttons or {}) do
+		if b.unit and not b.extra then
+			local role = Z.UnitRole(b.unit)
+			parts[#parts + 1] = b.unit .. ":" .. (role or "?") .. (Z.SureTank(b.unit, role) and "!" or "")
+		end
+	end
+	parts[#parts + 1] = Z.UnitRole("player") or "?" -- (ma case peut être cachée : Z.hiddenSelf)
+	return table.concat(parts, ",")
+end
+
+Z:On("PLAYER_ROLES_ASSIGNED", function()
+	if not RolesMatter() then return end
+	local now = RolesNow()
+	if now == rolesRead then return end
+	Recheck()
+	rolesRead = now
 end)
 
 ----------------------------------------------------------------------------------------------------
@@ -642,8 +666,7 @@ local function BuildWindow()
 			head:SetText(L["G%d"]:format(g))
 			head:Show()
 		end
-		local lyorune = {}
-		for _, entry in ipairs(Z:SyncMembers()) do lyorune[Key(entry.name)] = true end
+		local lyorune = Z.AssignHasLyorune()
 		local choices = BlessingChoices()
 		for _, row in ipairs(self.rows) do row:Hide() end
 		for r, buffer in ipairs(buffers) do

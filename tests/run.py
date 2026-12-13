@@ -9294,9 +9294,9 @@ step("C31 : buff pose jamais montre, de retour en gris quand il faut le reposer 
     Z.class = "PRIEST" Z:BuildData()
     -- tous les rangs, simple et groupe, sans le numero d'un autre sort
     local fort = Z.buffChecks[1]
-    assert(fort.auraIds[1243] and fort.auraIds[1244] and fort.auraIds[10938] and fort.auraIds[21562] and fort.auraIds[21564],
-      "rangs de Robustesse absents")
-    assert(not fort.auraIds[10937], "numero d'un autre sort garde")
+    local ranks, group = Z.rankIds[fort.spell], Z.rankIds[fort.groupSpell]
+    assert(ranks[1243] and ranks[1244] and ranks[10938] and group[21562] and group[21564], "rangs de Robustesse absents")
+    assert(not ranks[10937], "numero d'un autre sort garde")
     local c = CreateFrame("Button", "LyoruneHeaderUnitButton35", Z.header)
     Z.header:InitButton(c:GetName())
     made[#made + 1] = c
@@ -10452,7 +10452,7 @@ step("1.42.0 : mes recharges sous les cadres, trait de canalisation sur la case 
 
     -- sous le bandeau des buffs manquants quand il est du meme cote
     local fake = CreateFrame("Frame", nil, UIParent)
-    fake.where = row.where
+    fake.where, fake.depth = row.where, 0
     Z.BuffBlock = function() return fake end
     Z.PlaceCooldowns()
     assert(row._point[2] == fake, "rangee pas collee au bandeau")
@@ -13396,6 +13396,7 @@ step("noms de WoW Forever : je me reconnais (role, messages, repartitions), et e
 
     -- mes talents servent a mon role, hors druide aussi
     assert(Z.CommMyKey() == "BellaDroode-", "ma cle : " .. tostring(Z.CommMyKey()))
+    assert(Z.AssignHasLyorune()["BellaDroode-"], "ma ligne n'est pas verte dans les repartitions")
     assert(Z.MySpec() == 11559 and Z.UnitSpec("player") == 11559 and Z.UnitRole("player") == "DAMAGER", "je ne me reconnais pas")
     -- connexion : nom de famille pas encore connu, puis connu
     full.player = nil
@@ -13656,6 +13657,38 @@ step("buffs par role, lot 3 : mes buffs pour chaque classe et chaque arbre, cri 
     FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 5118) Z:Refresh() Expect("Aura de précision, Aspect du faucon", "guepard propose")
     FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 13163) Z:Refresh() Expect("Aura de précision, Aspect du singe", "dernier aspect")
 
+    -- match JcJ, tout est cache : un aspect n'a pas de fin, la duree du cri et de l'aura est connue meme jamais lue
+    local secrets, learned, guids = C_Secrets, Z.db.buffDurations, UnitGUID
+    UnitGUID = function(u) return "G-" .. (u == me.unit and "player" or u) end
+    local function Cast(id)
+      FireEvent("UNIT_SPELLCAST_SENT", "player", "", "jcj-" .. id, id) FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "jcj-" .. id, id)
+    end
+    local function After(seconds) NOW = NOW + seconds Z:Refresh() end
+    local good, why = pcall(function()
+      C_Secrets = { ShouldAurasBeSecret = function() return true end, ShouldSpellAuraBeSecret = function() return true end }
+      AURAS = { ["HELPFUL"] = { { name = MakeSecret(), icon = 9, auraInstanceID = 75 } } } AURAS["HELPFUL|PLAYER"] = AURAS["HELPFUL"]
+      Z.db.buffDurations = nil
+      Cast(13163) Cast(19506) After(1) Expect("", "aspect et aura lances en match")
+      After(1600) Expect("", "aspect ou aura proposes alors qu'ils durent encore")
+      After(200) Expect("Aura de précision", "aura finie, aspect toujours la")
+      local from = #PRINTED Z.Command("buffs")
+      assert(table.concat(PRINTED, "|", from + 1):find("Aspect du singe : caché, sans fin", 1, true) and Z.translations.enUS["sans fin"], "aspect dit avec une fin")
+      rage = true Be("WARRIOR", T.WARRIOR, 11650) Cast(6673) After(1) Expect("", "cri lance en match")
+      After(120) Expect("", "cri propose trop tot") After(60) Expect("Cri de guerre", "cri fini, pas repropose")
+    end)
+    C_Secrets, Z.db.buffDurations, UnitGUID, AURAS = secrets, learned, guids, {}
+    assert(good, why)
+
+    -- tous mes buffs sont pour moi : les buffs des autres joueurs ne sont jamais lus ; pretre : toujours lus
+    local other for _, c in ipairs(Z.buttons) do if c ~= me and c.unit and not c.extra and c:IsVisible() and not c.unit:find("pet") then other = other or c end end
+    for name, read in pairs({ WARRIOR = false, HUNTER = false, WARLOCK = false, PRIEST = true }) do
+      Be(name, T[name], T[name][1])
+      assert(Z.buffOthers == read, name .. " : buffOthers")
+      other.buffRead = nil Z:Refresh() RunUpdates()
+      assert((other.buffRead ~= nil) == read, name .. " : buffs d'un autre joueur " .. (read and "pas lus" or "lus pour rien"))
+    end
+    Be("HUNTER", T.HUNTER, 11371)
+
     -- mage : la derniere armure lancee dans cette specialisation ; demoniste de bas niveau : Peau de demon
     Be("MAGE", T.MAGE, 11601) FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 7302) Z:Refresh() Expect("Armure de glace", "derniere armure")
     Be("MAGE", T.MAGE, 11594) Expect("Armure du mage", "autre specialisation")
@@ -13818,6 +13851,24 @@ step("buffs par role, lot 7 : moi reconnu quand UnitIsUnit est secret, nom de ma
       assert(row and row.unit == me.unit, "porteur « moi » non propose")
     end
     RAID = false
+    -- porteur : le tank du groupe passe avant celui que seuls ses talents disent tank (moi, Protection, place en premier)
+    Be("PALADIN", PALADIN, 11541)
+    local lumen for _, c in ipairs(Z.uniqueChecks) do lumen = lumen or c end
+    if not lumen then lumen = { id = 408514, name = "Bouclier de terre", spell = "Bouclier de terre", unique = true } Z.uniqueChecks[1] = lumen end
+    Z.SetBuffBearer(lumen.id, "TANK") Z:Refresh() RunUpdates()
+    local tanked for _, c in ipairs(Z.buttons) do if c ~= me and c.unit and not c.extra and not c.status and c:IsVisible() and not c.unit:find("pet") then tanked = tanked or c end end
+    local function Proposed() for _, r in ipairs(Z.BuffRows()) do if r.check == lumen then return r.unit end end end
+    GetUnitName = function(u, realm) return old.full(Me(u) and "player" or u, realm) end
+    role = {} assert(Z.UnitRole(me.unit) == "TANK" and not Z.SureTank(me.unit, "TANK") and Z.UniqueBearer(lumen) == me.unit and Proposed() == me.unit, "sans tank du groupe : celui des talents : " .. tostring(Z.UnitRole(me.unit)) .. " " .. tostring(Z.UniqueBearer(lumen)) .. " " .. tostring(Proposed()) .. " " .. me.unit)
+    role[tanked.unit] = "TANK"
+    assert(Z.SureTank(tanked.unit, "TANK") and Z.UniqueBearer(lumen) == tanked.unit, "reperes : le tank du groupe doit passer avant les talents")
+    assert(Proposed() == tanked.unit, "panneau : le tank du groupe doit passer avant les talents : " .. tostring(Proposed()))
+    -- le jeu previent pour rien : aucune relecture ; un role change, ou vient du groupe au lieu des talents : une seule
+    FireEvent("PLAYER_ROLES_ASSIGNED") local seen = Z.buffGeneration
+    for _ = 1, 5 do FireEvent("PLAYER_ROLES_ASSIGNED") end assert(Z.buffGeneration == seen, "relecture sans changement de role")
+    role.player = "TANK" for _ = 1, 5 do FireEvent("PLAYER_ROLES_ASSIGNED") end assert(Z.buffGeneration == seen + 1, "role confirme par le groupe : une relecture attendue")
+    Z.RecheckAllBuffs() FireEvent("PLAYER_ROLES_ASSIGNED") assert(Z.buffGeneration == seen + 3, "relu ailleurs : le role suivant doit relire")
+    role, GetUnitName = {}, old.full Z:BuildData() RunUpdates()
     -- mon aura : le lanceur reconnu par son identifiant, celle d'un autre ecartee
     assert(Z.AuraFromMe("raid39", { sourceUnit = me.unit }) == true and Z.AuraFromMe("raid39", { sourceUnit = "raid39" }) == false, "lanceur")
 
@@ -16691,38 +16742,93 @@ step("C57 : pile sous le faux groupe en mode test, pas sur le Joueur 1", functio
   assert(ok, err)
 end)
 
-step("C76 : groupes en lignes, la pile sous les cadres passe sous la rangee des familiers", function()
+step("C76 et C81 : groupes en lignes, la pile reste collee aux cases et passe sous un familier seulement s'il est a sa verticale", function()
   local saved = { pets = Z.db.pets, horizontal = Z.db.horizontal, groupPanel = Z.db.groupPanel }
+  local shapes = { shape = Z.db.shape } for _, key in ipairs(Z.shapeKeys) do shapes[key] = Z.db[key] end
+  local kept = { members = IsInRaid, buttons = Z.buttons, class = UnitClass, block = Z.BuffBlock }
   local ok, err = pcall(function()
     Z.db.pets, Z.db.groupPanel = "PARTY", false
     local frame = CreateFrame("Frame", nil, UIParent)
-    frame:SetSize(40, 20)
-    local function Bottom(rows, pets, count) -- ou la pile se pose, en pixels de l'ecran
-      Z.db.horizontal, Z.db.pets = rows, pets
-      Z:Refresh()
-      Z:TogglePreview(count)
-      local cell = Z:PreviewCells(count)[1]
-      cell.GetLeft = function() return 100 end cell.GetRight = function() return 200 end
+    local size = { 80, 20 }
+    frame.GetWidth, frame.GetHeight = function() return size[1] end, function() return size[2] end
+    frame.GetEffectiveScale = function() return 1 end
+    -- cinq cases cote a cote de 100 pixels, une tous les 110 ; rend la distance entre les cases et la pile
+    local function Put(cell, place)
+      local left = 100 + (place - 1) * 110
+      cell.GetLeft = function() return left end cell.GetRight = function() return left + 100 end
       cell.GetTop = function() return 900 end cell.GetBottom = function() return 800 end
       cell.GetEffectiveScale = function() return 1 end
-      local y
-      frame.SetPoint = function(_, _, _, _, _, dy) y = dy end
-      Z.PlaceUnderCells(frame)
-      frame.SetPoint = nil
-      assert(frame.where == "BELOW")
-      cell.GetLeft, cell.GetRight, cell.GetTop, cell.GetBottom, cell.GetEffectiveScale = nil, nil, nil, nil, nil
-      Z:TogglePreview(count)
-      return y
     end
-    local _, ph = Z.PetSize()
-    local low = Z.PetGap() + ph
-    local base = Bottom(true, "OFF", 5)
-    assert(math.abs(base - Bottom(true, "PARTY", 5) - low / frame:GetEffectiveScale()) < 1 or math.abs(base - Bottom(true, "PARTY", 5) - low) < 1, "pile sous les familiers")
-    assert(Bottom(false, "PARTY", 5) == base, "en colonnes : rien ne change")
-    assert(Bottom(true, "RAID", 10) == Bottom(true, "OFF", 10), "en raid : familiers a droite, rien dessous")
+    local function Depth(width)
+      size[1] = width
+      Z.PlaceUnderCells(frame)
+      assert(frame.where == "BELOW")
+      return frame.depth
+    end
+    local function Show(rows, pets, count)
+      Z.db.horizontal, Z.db.pets = rows, pets
+      Z:Refresh() Z:TogglePreview(count)
+      for place, cell in ipairs(Z:PreviewCells(count)) do if place <= count then Put(cell, place) end end
+    end
+    local function Close(count)
+      for _, cell in ipairs(Z:PreviewCells(count)) do
+        cell.GetLeft, cell.GetRight, cell.GetTop, cell.GetBottom, cell.GetEffectiveScale = nil, nil, nil, nil, nil
+      end
+      Z:TogglePreview(count)
+    end
+    local petWidth, petHeight = Z.PetSize()
+    local gap, low = Z.db.spacing, Z.PetGap() + petHeight
+    -- mode test (captures de l'auteur) : le chasseur est en 4e place, les trois icones sous la premiere case restent collees
+    local hunter
+    for _, shape in ipairs({ "BAR", "TILE", "SQUARE", "BANNER" }) do
+      Z:ApplyShape(shape) Show(true, "PARTY", 5)
+      petWidth, petHeight = Z.PetSize() gap, low = Z.db.spacing, Z.PetGap() + petHeight
+      hunter = nil
+      for index, pet in pairs(Z:PreviewPets()) do
+        if pet:IsShown() then local l = (Z.PreviewCellOf(index):GetLeft() - 100) / 110 + 1 hunter = math.min(hunter or 9, l) end
+      end
+      assert(hunter and hunter > 1, "essai : familier sous la premiere case")
+      assert(Depth(80) == gap, shape .. " : pile decollee des cases : " .. tostring(frame.depth))
+      local edge = (hunter - 1) * 110 + 50 - petWidth / 2 -- bord gauche du familier, depuis le debut des cases
+      assert(Depth(edge) == gap and Depth(edge + 1) == gap + low, shape .. " : familier couvert par une pile large")
+      Z.db.groupPanel = true assert(Depth(80) == gap + low + 2 * (Z.PANEL_OUTSET or 0) or Depth(80) > gap + low, "fond de groupe couvert") Z.db.groupPanel = false
+      Close(5)
+    end
+    Show(true, "OFF", 5) assert(Depth(540) == gap, "sans familier") Close(5)
+    Show(false, "PARTY", 5) assert(Depth(540) == gap, "en colonnes : rien ne change") Close(5)
+    Show(true, "RAID", 10) assert(Depth(540) == gap, "en raid : familiers a droite, rien dessous") Close(10)
+
+    -- vraies cases : un chasseur sans familier garde la place du sien ; bord cache : jamais par-dessus un familier
+    Z.db.horizontal, Z.db.pets = true, "PARTY"
+    local cells, classes = {}, { c1 = "PRIEST", c2 = "HUNTER" }
+    for place = 1, 2 do
+      local c = { unit = "c" .. place, petCell = { IsVisible = function() return false end }, IsVisible = function() return true end,
+        GetParent = function() return Z.header end, GetWidth = function() return 100 end }
+      Put(c, place) cells[place] = c
+    end
+    Z.buttons = cells
+    UnitClass = function(u) return classes[u], classes[u] end
+    assert(Z.MainCell(cells[1]), "essai : case non comptee")
+    assert(Depth(80) == gap and Depth(210) == gap + low, "chasseur en deuxieme place")
+    classes.c1, classes.c2 = "HUNTER", "PRIEST" assert(Depth(80) == gap + low, "chasseur en premiere place")
+    classes.c1 = MakeSecret() assert(Depth(80) == gap, "classe secrete")
+
+    -- pile : la rangee du dessous suit celle du dessus, et descend seulement de ce qu'il faut pour passer le familier
+    classes.c1, classes.c2 = "PRIEST", "HUNTER"
+    local above = CreateFrame("Frame", nil, UIParent)
+    above.GetWidth, above.GetHeight, above.GetEffectiveScale = function() return 80 end, function() return 10 end, function() return 1 end
+    Z.PlaceUnderCells(above)
+    local y
+    frame.SetPoint = function(_, _, to, _, _, dy) if to == above then y = dy end end
+    size[1] = 80 Z.PlaceInStack(frame, above) assert(y == -gap and frame.depth == 2 * gap + 10, "pile decollee : " .. tostring(y))
+    size[1] = 210 Z.PlaceInStack(frame, above) assert(frame.depth == gap + low and y == -(low - 10), "familier couvert : " .. tostring(y))
+    above.GetHeight = function() return low + 20 end
+    Z.PlaceInStack(frame, above) assert(y == -gap, "descendue pour rien")
   end)
+  Z.buttons, UnitClass = kept.buttons, kept.class
   if Z.previewActive then Z:TogglePreview() end
   for key, value in pairs(saved) do Z.db[key] = value end
+  for key, value in pairs(shapes) do Z.db[key] = value end
   Z:Refresh()
   assert(ok, err)
 end)
@@ -20949,6 +21055,7 @@ step("refonte des options, sous-lot 10j1 : Buffs et repartition, porteur du buff
   -- Porteur : la meme regle pour les vraies cases et la bande (Z.PickBearer)
   local members = { { name = "Moi", me = true }, { name = "Grosbras", tank = true }, { name = "Autre" } }
   assert(Z.PickBearer("TANK", nil, members).name == "Grosbras", "porteur : le tank")
+  assert(Z.PickBearer("TANK", nil, { { name = "Talents", tank = true }, { name = "Groupe", tank = true, sure = true } }).name == "Groupe", "porteur : tank du groupe d'abord")
   assert(Z.PickBearer("ME", nil, members).name == "Moi", "porteur : moi")
   assert(Z.PickBearer("NAME", "Autre", members).name == "Autre", "porteur : le joueur nomme")
   assert(Z.PickBearer("NAME", "Absent", members).name == "Grosbras", "porteur : nom absent, le tank")
@@ -20992,6 +21099,21 @@ step("refonte des options, sous-lot 10j1 : Buffs et repartition, porteur du buff
     Z.SetBuffBearer(Z.uniqueChecks[1].id, "ME")
     cells:Update()
     assert(cells.figs[3].said:find(UnitName("player"), 1, true), "buff unique sur moi")
+    -- buff unique decoche : la bande de la touche le dit tout de suite, sans rouvrir la page
+    do
+      local binding, unique = GetBindingKey, Z.uniqueChecks[1]
+      GetBindingKey = function() return "F" end
+      Z.SetOptions({ combatKey = true }) panel:Update()
+      local function Says(text) for _, fig in ipairs(panel.figs) do if fig.said and fig.said:find(text, 1, true) then return true end end end
+      local never = L["En combat, la touche du prochain buff ne relance rien"]
+      local before = Says(never)
+      Z.db.buffWatch[unique.id] = { pve = false, pvp = false } panel:Update()
+      local after = Says(never)
+      Z.db.buffWatch[unique.id] = nil panel:Update()
+      GetBindingKey = binding
+      assert(not before and after and not Says(never), "buff unique decoche : bande pas a jour")
+      panel:Update()
+    end
     -- Buffs a poser : une ligne de groupe des 3 joueurs, sinon une par joueur ; le bandeau ou la fenetre
     Z.SetOptions({ buffPlace = "FRAMES", buffGroupAt = 3, buffRenew = 0 })
     local column = panel.figs[1].arts.colonne

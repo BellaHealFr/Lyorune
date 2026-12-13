@@ -441,9 +441,10 @@ end
 
 local function HasLyorune()
 	local set = {}
-	for _, entry in ipairs(Z:SyncMembers()) do set[Key(entry.name)] = true end
+	for _, entry in ipairs(Z:SyncMembers()) do set[entry.key or Key(entry.name)] = true end
 	return set
 end
+Z.AssignHasLyorune = HasLyorune
 
 local function Draft()
 	-- La répartition en cours sert de départ ; sinon une page blanche

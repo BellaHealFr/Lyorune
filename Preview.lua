@@ -1677,6 +1677,8 @@ end
 function Z:PreviewPets()
 	return petCells
 end
+-- La fausse case de ce faux joueur (la pile sous les cadres, Buffs.lua)
+function Z.PreviewCellOf(index) return cellOf[index] end
 
 -- Z:TogglePreview() ouvre ou ferme. Z:TogglePreview(20) ouvre avec 20 faux joueurs.
 -- clean (/lyorune test video) : sans bandeau ni bouton Fermer, pour filmer ; déjà ouvert, cache le bandeau.

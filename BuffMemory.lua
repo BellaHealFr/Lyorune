@@ -38,8 +38,11 @@ local function Learned(name)
 	return type(known) == "number" and known > 0 and known or nil
 end
 
-local function Duration(name)
-	return Learned(name) or DEFAULT_DURATION
+-- Durée d'un buff de ma liste : celle déjà lue, sinon celle de sa ligne (Data.lua), sinon dix minutes. Une aura de
+-- paladin et un aspect n'ont pas de fin.
+local function Duration(name, check)
+	if check and check.aura then return NO_END end
+	return Learned(name) or check and check.duration or DEFAULT_DURATION
 end
 
 -- Le jeu cache-t-il les buffs maintenant ? (combat, boss, match JcJ)
@@ -137,15 +140,15 @@ end
 
 -- Secondes avant de proposer de nouveau ce buff d'après la mémoire (nil : rien de su). Même règle que la
 -- lecture : ce qui reste, moins le seuil « buffRenew », plafonné au quart de sa durée. sure : seulement si la vraie
--- durée du buff a déjà été lue (buff là mais fin cachée : une durée devinée le proposerait à tort).
-function Z.BuffMemoryLeft(unit, name, own, now, margin, sure)
+-- durée du buff a déjà été lue (buff là mais fin cachée : une durée devinée le proposerait à tort). check : sa ligne.
+function Z.BuffMemoryLeft(unit, name, own, now, margin, sure, check)
 	local found = (own and mine or seen)[Key(unit)]
 	local ends = found and found[name]
 	if not ends then return nil end
 	if sure and not Learned(name) then return nil end
 	-- toujours là après la fin retenue : quelqu'un l'a relancé (fin cachée, rien de plus à savoir)
 	if sure and ends <= now then return nil end
-	if margin > 0 then margin = math.min(margin, Duration(name) * 0.25) end
+	if margin > 0 then margin = math.min(margin, Duration(name, check) * 0.25) end
 	return ends - now - margin
 end
 
@@ -217,7 +220,7 @@ end
 
 local function Remember(target, name)
 	local check, group, own = Watched(name)
-	local ends = GetTime() + Duration(name)
+	local ends = GetTime() + Duration(name, check)
 	local units = Receivers(target, name, group, check and check.raid)
 	for _, unit in ipairs(units) do
 		local key = Key(unit)
@@ -423,8 +426,8 @@ function Z:BuffsCommand()
 	end
 	for _, check in ipairs(checks) do
 		local readableHere = not hidden or Z.BuffReadable(check)
-		local known = Z.db.buffDurations and Z.db.buffDurations[check.spell]
-		local duration = known and L["%d min"]:format(math.floor(known / 60 + 0.5)) or L["durée inconnue (10 min)"]
+		local known = Learned(check.spell) or check.duration
+		local duration = check.aura and L["sans fin"] or known and L["%d min"]:format(math.floor(known / 60 + 0.5)) or L["durée inconnue (10 min)"]
 		Z:Print(("%s : %s, %s"):format(check.spell, readableHere and L["lisible"] or L["caché"], duration))
 	end
 	local players, now = 0, GetTime()

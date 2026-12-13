@@ -1064,6 +1064,10 @@ Z.BuffConcerns = Concerns -- aussi pour les repères des buffs dessinés par le 
 local function FindMissingBuffs(b, unit)
 	b.buffRead, b.buffEndHidden = nil, nil -- pour /lyorune buffs : seulement la dernière lecture faite
 	if not (Z.db.missingBuffs or Z.db.buffPanel) or #Z.buffChecks == 0 or b.status or InCombatLockdown() then return end
+	if not Z.buffOthers and not Z.IsMe(unit) then -- tous mes buffs sont pour moi (guerrier, chasseur...) : rien à lire sur lui
+		local ok, guid = pcall(UnitGUID, unit)
+		return nil, nil, { unit = unit, deaths = Z.BuffDeaths(unit), guid = ok and not issecret(guid) and guid or nil }
+	end
 	local list = Auras(unit, "HELPFUL", 40)
 	local refused = not list
 	if refused then
@@ -1159,7 +1163,7 @@ local function FindMissingBuffs(b, unit)
 			local remembered = false
 			if hidden and left <= 0 and not check.weapon and not (trusted and Z.BuffReadable(check)) then
 				for name in pairs(check.names) do
-					local memory = Z.BuffMemoryLeft(unit, name, own, now, margin)
+					local memory = Z.BuffMemoryLeft(unit, name, own, now, margin, nil, check)
 					if memory then left, remembered = math.max(left, memory), true end
 				end
 			end
@@ -1558,7 +1562,7 @@ local function Due(b, unit, enemy)
 		local left = (forgot and not entry.check.weapon) and -math.huge or entry.at - now -- (l'arme reste enchantée)
 		if combat then
 			for name in pairs(entry.names) do
-				local memory = Z.BuffMemoryLeft(unit, name, entry.own, now, margin)
+				local memory = Z.BuffMemoryLeft(unit, name, entry.own, now, margin, nil, entry.check)
 				if memory then left = math.max(left, memory) end
 			end
 		end

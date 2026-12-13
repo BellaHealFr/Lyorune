@@ -315,6 +315,7 @@ Z.classSkin = { DRUID = "DRUID", PRIEST = "PRIEST", PALADIN = "PALADIN", SHAMAN 
 --                        le premier connu ; false : rien de proposé tant que je n'en ai pas lancé un moi-même.
 --                        Arbre absent, ou aucun sort connu : le premier connu de la ligne
 --   tank = true          seulement si ma spécialisation est celle d'un tank, ou si le groupe me donne ce rôle
+--   duration = 180       sa durée en secondes, pour la mémoire des buffs tant que le jeu ne l'a jamais laissé lire
 --   usable = true        seulement quand le jeu dit le sort lançable (assez de rage) : jamais un rappel impossible
 --   title = "..."        nom de la ligne dans « Mes buffs », quand celui de ses sorts serait trop long
 --   Un sort passif sur ce client (Augure de clarté) n'est jamais proposé (Z.IsPassive).
@@ -344,8 +345,8 @@ Z.raidBuffs = {
 		                                -- paladin vaut la simple (jamais proposée par-dessus) ; une absente du jeu est ignorée
 		{ 25780, self = true, tank = true }, -- Fureur vertueuse (menace : un soigneur ou un DPS n'en veut pas)
 		{ aura = { 465, 19746, 7294, 20218, 19876, 19888, 19891 }, self = true, -- Auras : dévotion, concentration,
-		                                -- châtiment, sainteté, résistance à l'ombre, au givre, au feu
-		  start = { [11541] = { 7294 }, [11559] = { 7294 } } }, -- Protection et Vindicte : châtiment
+		                                -- vindicte, sainteté, résistance à l'ombre, au givre, au feu
+		  start = { [11541] = { 7294 }, [11559] = { 7294 } } }, -- Protection et Vindicte : aura de vindicte
 	},
 	SHAMAN = {
 		{ last = { 408510, 324 }, self = true, -- Bouclier d'eau, Bouclier de foudre
@@ -364,9 +365,9 @@ Z.raidBuffs = {
 		{ last = { 6117, 7302, 168 }, self = true, title = "Armure (la dernière lancée)" }, -- Armure du mage, de glace, de givre
 	},
 	WARLOCK = { { 706, any = { 687 }, self = true } },  -- Armure démoniaque, ou Peau de démon
-	WARRIOR = { { 6673, self = true, usable = true } }, -- Cri de guerre (10 de rage, 3 minutes)
+	WARRIOR = { { 6673, self = true, usable = true, duration = 180 } }, -- Cri de guerre (10 de rage, 3 minutes)
 	HUNTER = {
-		{ 19506, self = true },         -- Aura de précision (tout le groupe autour de moi)
+		{ 19506, self = true, duration = 1800 }, -- Aura de précision (tout le groupe autour de moi)
 		-- Aspects : du faucon, du singe, de la bête, de la nature ; du guépard et de la meute (déplacement) comptent
 		-- comme présents, jamais proposés
 		{ aura = { 13165, 13163, 13161, 20043 }, any = { 5118, 13159 }, self = true, title = "Aspect (le dernier lancé)" },
@@ -517,7 +518,8 @@ end
 function Z.BuffCheck(entry)
 	local ids = Z.BuffIds(entry)
 	local check = { id = ids[1], ids = ids, names = {}, self = entry.self, mana = entry.mana, pve = entry.pve,
-		pvp = entry.pvp, raid = entry.raid, start = entry.start, tank = entry.tank, usable = entry.usable }
+		pvp = entry.pvp, raid = entry.raid, start = entry.start, tank = entry.tank, usable = entry.usable,
+		duration = entry.duration }
 	for _, id in ipairs(ids) do
 		local name = Z.SpellName(id)
 		if name then check.names[name] = true end
@@ -723,12 +725,16 @@ function Z:BuildData()
 
 	Z.shownCache = nil -- les rangs des affaiblissements « Toujours montrés » suivent les sorts (Themes.lua)
 	Z.buffChecks = {}
+	Z.buffOthers = false -- un de mes buffs va-t-il aux autres joueurs ? Sinon, leurs buffs ne sont jamais lus (Auras.lua)
 	Z.weaponIds = {} -- enchantements d'arme : ma case se relit quand l'arme change (Auras.lua)
 	Z.choiceNames = {} -- nom d'un sort à choix lancé (arme, aura, bouclier...) -> sa ligne et son numéro (Z.NoteChoice)
 	Z.buffGeneration = (Z.buffGeneration or 0) + 1 -- les cases savent que leurs buffs manquants sont à relire
 	for _, entry in ipairs(Z.raidBuffs[Z.class] or {}) do
 		local check = Z.BuffCheck(entry)
-		if check then Z.buffChecks[#Z.buffChecks + 1] = check end
+		if check then
+			Z.buffChecks[#Z.buffChecks + 1] = check
+			Z.buffOthers = Z.buffOthers or not check.self
+		end
 	end
 
 	Z.uniqueChecks = {}
@@ -829,26 +835,6 @@ function Z:BuildData()
 		for _, id in ipairs(Z.drinkSpells) do
 			if Z.SpellName(id) == drink then Z.drinkIds[id] = true end
 		end
-	end
-	-- Numéros que le jeu dessine pour chaque buff de ma liste, quand il cache les buffs (repères des buffs,
-	-- Containers.lua) : tous ses numéros connus du jeu et tous leurs rangs. L'arme n'est pas une aura : aucun.
-	for _, check in ipairs(Z.buffChecks) do
-		check.auraIds = nil
-		if not check.weapon then
-			local set = {}
-			for _, id in ipairs(check.ids) do
-				if Z.SpellName(id) then set[id] = true end
-			end
-			for name in pairs(check.names) do
-				for id in pairs(Z.rankIds[name] or {}) do set[id] = true end
-			end
-			check.auraIds = next(set) and set or nil
-		end
-	end
-	for _, check in ipairs(Z.uniqueChecks) do
-		local set = { [check.id] = true }
-		for id in pairs(Z.rankIds[check.name] or {}) do set[id] = true end
-		check.auraIds = set
 	end
 	-- Les conteneurs d'auras du jeu filtrent par numéro de sort : ils suivent les sorts de la classe
 	if Z.RefreshAuraBoxes then Z.RefreshAuraBoxes() end

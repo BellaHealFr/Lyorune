@@ -277,6 +277,14 @@ function Z.UnitRole(unit)
 	return spec.first and told == nil and spec.role or game
 end
 
+-- Tank, et le groupe le dit (rôle du jeu ou tank principal du raid) : il passe avant un joueur dont seuls les
+-- talents disent tank, pour un buff unique (Buffs.lua). role : ce que Z.UnitRole rend pour lui.
+function Z.SureTank(unit, role)
+	if issecret(role) or role ~= "TANK" then return false end
+	local game = UnitGroupRolesAssigned(unit)
+	return not issecret(game) and game == "TANK" or Z.IsMainTank(unit)
+end
+
 -- /lyorune role : ma spécialisation, mon rôle et d'où il vient, pour un essai en jeu
 function Z:RoleCommand()
 	local L = Z.L

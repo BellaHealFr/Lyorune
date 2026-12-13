@@ -6183,7 +6183,9 @@ function ILL.BuffState()
 	for _, check in ipairs(Z.buffChecks or {}) do
 		parts[#parts + 1] = tostring(Z.BuffWatched(check)) .. tostring(Z.GroupWanted(check)) .. tostring(Z.BuffForMe(check)) .. tostring(check.spell)
 	end
-	for _, check in ipairs(Z.uniqueChecks or {}) do parts[#parts + 1] = table.concat({ Z.BuffBearer(check.id) }, ":") end
+	for _, check in ipairs(Z.uniqueChecks or {}) do
+		parts[#parts + 1] = tostring(Z.BuffWatched(check)) .. table.concat({ Z.BuffBearer(check.id) }, ":")
+	end
 	for _, slot in ipairs(Z.blessingSlots) do parts[#parts + 1] = tostring(Z.BlessingPick(slot)) end
 	parts[#parts + 1] = tostring((GetBindingKey("CLICK LyoruneNextBuff:LeftButton"))) -- (sans touche, le jeu ne renvoie rien)
 	return table.concat(parts, "|")

@@ -296,9 +296,9 @@ end
 ----------------------------------------------------------------------------------------------------
 -- Joueurs du groupe qui ont Lyorune
 ----------------------------------------------------------------------------------------------------
--- Liste triée { name, version }, moi en premier. Seuls les joueurs encore dans le groupe y figurent.
+-- Liste triée { name, version }, moi en premier (avec ma clé, nom de famille compris). Seuls les joueurs encore dans le groupe y figurent.
 function Z:SyncMembers()
-	local list = { { name = UnitName("player"), version = Z.version } }
+	local list = { { name = UnitName("player"), key = MyKey(), version = Z.version } }
 	local present = GroupKeys()
 	local others = {}
 	for key, entry in pairs(members) do

@@ -944,6 +944,7 @@ Z.translations.enUS = {
 	["durée inconnue (10 min)"] = "unknown duration (10 min)",
 	["lisible"] = "readable",
 	["caché"] = "hidden",
+	["sans fin"] = "no end",
 	["mémoire : %d fiche(s) de joueur en cours."] = "memory: %d player record(s) in use.",
 	["oui"] = "yes", ["non"] = "no", ["secret"] = "secret",
 	["état : buffs cachés %s, restriction %s, match JcJ %s, partie %s, en combat %s."] = "state: buffs hidden %s, restriction %s, PvP match %s, match state %s, in combat %s.",
