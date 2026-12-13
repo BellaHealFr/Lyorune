@@ -20346,6 +20346,17 @@ step("refonte des options, sous-lot 10d1 : Accueil (profil sur une ligne, cadre 
     seen[n] = raid.scale
     -- repères d'or : 1 (forme), 2 (rangement), 3 (barre de mana d'un soigneur), 4 (un buff de votre classe)
     for m = 1, 4 do assert(raid.marks[m]:IsShown(), n .. " joueurs : repere " .. m) end
+    -- C82 : le repère 4 est posé sur l'icône du buff à reposer, à sa place du nouveau placement
+    local mark4, placed4 = raid.marks[4], nil
+    local setPoint4 = mark4.SetPoint
+    mark4.SetPoint = function(self, point, to, ...) placed4 = to return setPoint4(self, point, to, ...) end
+    raid:Update()
+    mark4.SetPoint = setPoint4
+    local onIcon = false
+    for _, cell in ipairs(raid.cells) do
+      if cell:IsShown() and cell.buffList and cell.buffList[1] == placed4 and placed4:IsShown() then onIcon = true end
+    end
+    assert(onIcon, n .. " joueurs : repere 4 sur l'icone du buff (C82)")
   end
   assert(seen[40] < seen[10], "40 joueurs plus reduits que 10")
   rawset(_G, "UnitHealth", real)

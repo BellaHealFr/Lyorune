@@ -3311,8 +3311,12 @@ function HOME.RaidFrame(page, width)
 		M[1]:ClearAllPoints() M[1]:SetPoint("CENTER", first, "TOPLEFT", -1, 1)
 		M[3]:ClearAllPoints()
 		if manaCell then M[3]:SetPoint("CENTER", manaCell, "BOTTOMRIGHT", 1, -1) end
+		-- repère 4 sur l'icône du buff à reposer, là où la forme la place (C82 : accroché au coin bas gauche de la
+		-- case, il restait à l'ancienne place après le nouveau placement des icônes de la 1.68.0)
 		M[4]:ClearAllPoints()
-		if buffCell then M[4]:SetPoint("CENTER", buffCell, "BOTTOMLEFT", -1, -1) end
+		local buffIcon = buffCell and buffCell.buffList and buffCell.buffList[1]
+		if buffIcon and buffIcon:IsShown() then M[4]:SetPoint("CENTER", buffIcon, "TOPLEFT", -1, 1)
+		elseif buffCell then M[4]:SetPoint("CENTER", buffCell, "BOTTOMLEFT", -1, -1) end
 		for n = 1, 4 do M[n]:SetShown(marks[n] ~= nil) M[n]:SetFrameLevel(self.holder:GetFrameLevel() + 60) end
 
 		-- échelle, et légende à côté ou dessous
