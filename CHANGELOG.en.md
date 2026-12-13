@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.68.1] - 2026-12-13
+
+### Fixed
+
+- Home, "Your raid frame" preview: marker 4 ("My buffs on the cells") sits on the buff-to-recast icon again, with the new icon layout.
+
 ## [1.68.0] - 2026-12-13
 
 ### Added
@@ -1360,6 +1366,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.68.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.68.0...v1.68.1
 [1.68.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.3...v1.68.0
 [1.67.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.2...v1.67.3
 [1.67.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.1...v1.67.2
