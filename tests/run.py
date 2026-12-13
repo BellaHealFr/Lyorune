@@ -1465,7 +1465,23 @@ step("profils prets a l'emploi : chaque forme garde sa disposition", function()
       local widthOnly = preset[3].scale < 1 and shape.shrink == "WIDTH"
       -- (Bandeau agrandi : sa largeur s'arrete a celle permise, sa hauteur continue)
       local atMost = shape.shrink == "WIDTH" and Z.db.width == Z.limits.width[2]
-      assert(widthOnly and Z.db.height == shape.height or atMost or ratio > 0.94 and ratio < 1.06, tag .. " : proportions")
+      -- (« Raid 40 » : la plus petite case lisible, pas une échelle ; Barre et Bandeau gardent leur hauteur)
+      local fit = preset[3].fit
+      assert(fit or widthOnly and Z.db.height == shape.height or atMost or ratio > 0.94 and ratio < 1.06, tag .. " : proportions")
+      if fit then
+        assert(Z.db.hotCount == 3 and Z.db.debuffCount == 2 and Z.db.autoShrink and Z.db.spacing == 2, tag .. " : nombres")
+        assert(shape.shrink ~= "WIDTH" or Z.db.height == shape.height, tag .. " : hauteur gardee")
+        local px, _, _, all = Z.IconRead(Z.db.width, Z.db.height)
+        assert(px >= 16 and all, tag .. " : illisible " .. tostring(px))
+        -- (plus étroite de 2 px, plus lisible ou plus toutes les icônes)
+        if Z.db.width - 2 >= Z.MinLimit("width") then
+          local px2, _, _, all2 = Z.IconRead(Z.db.width - 2, Z.db.height)
+          assert(px2 < 16 or not all2, tag .. " : pas la plus petite")
+        end
+        assert(Z.db.width <= shape.width * 1.4 + 2, tag .. " : trop grande " .. Z.db.width)
+        Z:UndoPreset()
+        assert(Z.db.hotCount ~= nil and not Z.presetUndo, tag .. " : revenir")
+      end
       local rows = Z.AuraRows(Z.db.width, Z.db.height)
       assert(rows.hots.size >= 14 and rows.debuffs.size >= 14, tag .. " : icones " .. rows.hots.size .. "/" .. rows.debuffs.size)
       assert(rows.homes.name.w >= 24, tag .. " : nom " .. rows.homes.name.w)

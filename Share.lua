@@ -325,19 +325,71 @@ end
 -- (Z.MinLimit), sans déformer la case ; plus petites, la Barre et le Bandeau ne perdent qu'en largeur (comme en
 -- grand raid, Z.CellSize). Rien d'autre ne change
 -- (texte de vie, soins, rangement, clics). « Revenir » rétablit les tailles d'avant le dernier clic.
+-- « Raid 40 » (fit) n'a pas de facteur : la plus petite case de la forme où 3 de mes soins et 2 affaiblissements
+-- tiennent à 16 pixels (Z.IconRead, à l'écran avec screenPx) ; il règle aussi ces deux nombres.
 ----------------------------------------------------------------------------------------------------
 Z.presets = {
 	{ "DUNGEON", "Donjon (5 joueurs)", { scale = 1.25, spacing = 4, autoShrink = false } },
 	{ "RAID", "Raid", { scale = 1, spacing = 2, autoShrink = true } },
+	{ "RAID40", "Raid 40", { fit = true, scale = 1, spacing = 2, autoShrink = true, hotCount = 3, debuffCount = 2 } },
 	{ "COMPACT", "Compact", { scale = 0.9, spacing = 2, autoShrink = false } },
 	{ "LARGE", "Grand et lisible", { scale = 1.4, spacing = 4, autoShrink = false } },
 }
-local PRESET_KEYS = { "width", "height", "fontSize", "powerHeight", "spacing", "autoShrink" }
+local PRESET_KEYS = { "width", "height", "fontSize", "powerHeight", "spacing", "autoShrink", "hotCount", "debuffCount" }
 
 local function Preset(id)
 	for _, preset in ipairs(Z.presets) do
 		if preset[1] == id then return preset end
 	end
+end
+
+-- « Raid 40 » : la plus petite case lisible de la forme, cherchée comme dans la maquette : la forme agrandie ou
+-- réduite d'un même facteur (Barre et Bandeau : en largeur seulement), puis la largeur seule, hauteur gardée.
+-- Le texte et la mana suivent la hauteur. nil : aucune rangée d'icônes montrée, ou rien de lisible dans les bornes.
+-- Gardé jusqu'au prochain changement de réglage (Z.ForgetPresetFit, appelé par Z.ForgetPlacementRanges).
+local fitted = {}
+function Z.ForgetPresetFit() fitted = {} end
+local function Fit(preset, shapeId, Clamp)
+	local db = Z.db
+	shapeId = shapeId or db.shape
+	local key = shapeId .. ":" .. Z.ReadableFloor()
+	if fitted[key] ~= nil then return fitted[key] or nil end
+	local shape, found = Z.shapes[shapeId], nil
+	local function Search()
+		local saved = {}
+		for _, k in ipairs({ "width", "height", "fontSize", "powerHeight", "hotCount", "debuffCount" }) do saved[k] = db[k] end
+		db.hotCount, db.debuffCount = preset[3].hotCount, preset[3].debuffCount
+		local function Values(w, h)
+			return { width = w, height = h, fontSize = Clamp("fontSize", shape.fontSize * h / shape.height),
+				powerHeight = Clamp("powerHeight", shape.powerHeight * h / shape.height) }
+		end
+		local function Readable(w, h)
+			local v = Values(w, h)
+			for k, value in pairs(v) do db[k] = value end
+			local px, _, _, all = Z.IconRead(w, h)
+			return px and all and px >= Z.READABLE, px
+		end
+		local ok, err = pcall(function()
+			local widthOnly = shape.shrink == "WIDTH"
+			for i = 25, 70 do -- (facteur de 0,5 à 1,4, par 0,02)
+				local w = Clamp("width", shape.width * i / 50)
+				local h = widthOnly and shape.height or Clamp("height", shape.height * i / 50)
+				local good, px = Readable(w, h)
+				if px == nil then return end
+				if good then found = Values(w, h) break end
+			end
+			if not found then return end
+			local step = Z.limits.width[3]
+			for w = Z.MinLimit("width"), found.width - step, step do
+				if Readable(w, found.height) then found = Values(w, found.height) break end
+			end
+		end)
+		for k, value in pairs(saved) do db[k] = value end
+		if not ok then error(err, 0) end
+	end
+	if shapeId == db.shape then Search() else Z.WithShape(shapeId, Search) end
+	fitted[key] = found or false
+	return found
 end
 
 -- Réglages que donne un profil pour une forme (celle des cases par défaut) : { width, height, fontSize... }
@@ -361,11 +413,12 @@ function Z.PresetValues(id, shapeId)
 	-- Plus grande, déjà à la largeur permise (Bandeau) : la hauteur grandit quand même, sinon « Donjon » et « Grand et
 	-- lisible » donneraient la même case
 	if preset[3].scale > 1 and shape.shrink == "WIDTH" then kH = math.min(preset[3].scale, lim.height[2] / shape.height) end
-	return {
+	local values = preset[3].fit and Fit(preset, shapeId and Z.shapes[shapeId] and shapeId or nil, Clamp) or {
 		width = Clamp("width", shape.width * kW), height = Clamp("height", shape.height * kH),
 		fontSize = Clamp("fontSize", shape.fontSize * kH), powerHeight = Clamp("powerHeight", shape.powerHeight * kH),
-		spacing = preset[3].spacing, autoShrink = preset[3].autoShrink,
 	}
+	return { width = values.width, height = values.height, fontSize = values.fontSize, powerHeight = values.powerHeight,
+		spacing = preset[3].spacing, autoShrink = preset[3].autoShrink, hotCount = preset[3].hotCount, debuffCount = preset[3].debuffCount }
 end
 
 function Z:ApplyPreset(id)

@@ -516,7 +516,7 @@ end
 function LINE.SmallText()
 	local px = Z.IconRead(Z.db.width, Z.db.height)
 	if not px or px >= Z.READABLE then return nil end
-	return L["Icônes à %s, sous les 16 px lisibles. Pour des cases plus petites : moins de soins affichés, soins en barres ou icônes hors de la case."]:format(LINE.PxText(px))
+	return L["Icônes à %s, sous les 16 px lisibles. Pour des cases plus petites : moins de soins affichés, soins en barres, icônes hors de la case ou profil prêt « Raid 40 »."]:format(LINE.PxText(px))
 end
 -- Ligne de phrase de « Taille des cases » : text() la rend, ou nil (la ligne disparaît, item.only)
 local function ReadNote(text, name, help)
@@ -7208,10 +7208,12 @@ end
 -- Profils prêts à l'emploi (maquette .ps6) : une vraie case à la taille que donne chaque profil dans votre forme ;
 -- un clic l'applique (Z:ApplyPreset), le dernier appliqué est cerclé d'or
 ILL.READY = { CAPTION_W = 210, GOLD = { 0.902, 0.753, 0.416 }, HOVER = { 0.227, 0.235, 0.259 }, PAD = 6,
-	HELP = "Un clic : vos cases prennent cette taille, dans leur forme. Le reste de vos réglages ne change pas." }
+	HELP = "Un clic : vos cases prennent cette taille, dans leur forme. Le reste de vos réglages ne change pas.",
+	HELP_FIT = "Un clic : les plus petites cases de votre forme où 3 de vos soins et 2 affaiblissements gardent des icônes de 16 px, pour un raid de 40. Le reste de vos réglages ne change pas." }
 function ILL.ReadyCaption(id, name)
 	local v = Z.PresetValues(id)
 	return "|cfff0f0f0" .. L[name] .. "|r" .. L[" : %d × %d, espacement %d"]:format(v.width, v.height, v.spacing)
+		.. (v.hotCount and L[", %d soins, %d affaiblissements"]:format(v.hotCount, v.debuffCount) or "")
 		.. (v.autoShrink and L[", réduites en grand raid"] or "")
 end
 function ILL.ReadyFig(preset, index)
@@ -7229,14 +7231,15 @@ function ILL.ReadyFig(preset, index)
 				Z:ApplyPreset(id)
 				RefreshShownPages()
 			end)
-			Explain(b, L[preset[2]], R.HELP)
+			Explain(b, L[preset[2]], preset[3].fit and R.HELP_FIT or R.HELP)
 			return b
 		end,
 		paint = function(b)
 			local v = Z.PresetValues(id)
 			b.id = id
 			local w, h = ILL.PaintCells(b.cells, { { class = "WARRIOR", w = v.width, h = v.height,
-				with = { width = v.width, height = v.height, fontSize = v.fontSize, powerHeight = v.powerHeight } } })
+				with = { width = v.width, height = v.height, fontSize = v.fontSize, powerHeight = v.powerHeight,
+					hotCount = v.hotCount, debuffCount = v.debuffCount } } })
 			b.cells:SetSize(w, h)
 			b:SetSize(w + 2 * R.PAD, h + 2 * R.PAD)
 			ILL.ReadyEdge(b)

@@ -373,6 +373,7 @@ end
 function Z.ForgetPlacementRanges()
 	cache = nil
 	Z.ForgetShrink()
+	if Z.ForgetPresetFit then Z.ForgetPresetFit() end -- (profil prêt « Raid 40 », Share.lua)
 end
 
 -- Met de côté les bornes calculées et en pose d'autres (nil : à recalculer) ; rend celles d'avant. Une forme
