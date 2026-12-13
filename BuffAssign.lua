@@ -85,6 +85,7 @@ Z:On("PLAYER_ROLES_ASSIGNED", function()
 	Recheck()
 	rolesRead = now
 end)
+Z:OnRoster(function() rolesRead = nil end) -- un autre joueur a pu prendre la même unité : le prochain rôle relit
 
 ----------------------------------------------------------------------------------------------------
 -- Ma part de la répartition des buffs

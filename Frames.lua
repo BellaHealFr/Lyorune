@@ -1222,8 +1222,10 @@ local function PetShown(b)
 		if not b.segments then Z.CompleteCell(b) end
 		for event in pairs(unitEvents) do b:RegisterUnitEvent(event, b.unit) end
 	end
+	if Z.PetMoved then Z.PetMoved() end -- la pile sous les cadres (Buffs.lua)
 end
 local function PetHidden(b)
+	if Z.PetMoved then Z.PetMoved() end
 	b:UnregisterAllEvents()
 	b.powerListen, b.lowManaShown = false, false -- UpdateRole les reprend quand il revient
 end

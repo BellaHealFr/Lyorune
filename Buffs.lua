@@ -1063,12 +1063,14 @@ local function StyleTile(tile, entry, others)
 	return w, h
 end
 
--- Le familier de cette case se tient-il entre ces deux bords (pixels de l'écran) ? Centré sous son maître
--- (Z.PlacePet). Bord pas encore connu ou caché : oui, la pile ne couvre jamais un familier.
-local function PetBetween(owner, petWidth, from, to)
-	local l, r = owner:GetLeft(), owner:GetRight()
-	if issecret(l) or issecret(r) or not l or not r then return true end
+-- Le familier de cette case se tient-il sous les cases (bas : bottom), entre ces deux bords (pixels de l'écran) ?
+-- Centré sous son maître (Z.PlacePet) ; en grille, celui d'une rangée du haut reste entre deux rangées. Bord pas
+-- encore connu ou caché : oui, la pile ne couvre jamais un familier.
+local function PetBetween(owner, petWidth, from, to, bottom)
+	local l, r, low = owner:GetLeft(), owner:GetRight(), owner:GetBottom()
+	if issecret(l) or issecret(r) or issecret(low) or not l or not r or not low then return true end
 	local s = owner:GetEffectiveScale()
+	if low * s > bottom + 1 then return false end
 	local middle, half = (l + r) / 2 * s, petWidth / 2 * s
 	return middle - half < to and middle + half > from
 end
@@ -1076,7 +1078,7 @@ end
 -- Groupes en lignes : les familiers sont sous leur maître (C76). Ce qui est posé entre ces deux bords passe dessous
 -- seulement s'il y en a un là ; sinon, il reste collé aux cases (C81). La place d'un joueur d'une classe à familier
 -- compte, montré ou non : un familier appelé en combat ne couvre rien. Rend la hauteur à sauter.
-local function PetDrop(from, to)
+local function PetDrop(from, to, bottom)
 	local _, drop = Z.PetRoom()
 	local raid
 	if Z.previewActive then raid = Z:PreviewSize() > 5 else raid = IsInRaid() end
@@ -1086,7 +1088,7 @@ local function PetDrop(from, to)
 	if Z.previewActive then
 		for index, pet in pairs(Z:PreviewPets()) do
 			local owner = pet:IsShown() and Z.PreviewCellOf(index)
-			if owner and PetBetween(owner, petWidth, from, to) then return drop end
+			if owner and PetBetween(owner, petWidth, from, to, bottom) then return drop end
 		end
 		return 0
 	end
@@ -1094,7 +1096,7 @@ local function PetDrop(from, to)
 		if b.petCell and MainCell(b) then
 			local _, class = UnitClass(b.unit)
 			if (b.petCell:IsVisible() or not issecret(class) and class and Z.PET_CLASSES[class])
-				and PetBetween(b, petWidth, from, to) then return drop end
+				and PetBetween(b, petWidth, from, to, bottom) then return drop end
 		end
 	end
 	return 0
@@ -1145,7 +1147,7 @@ function Z.PlaceUnderCells(frame)
 		return
 	end
 	local eff = frame:GetEffectiveScale()
-	frame.depth = (gap + PetDrop(left, left + frame:GetWidth() * eff)) * scale
+	frame.depth = (gap + PetDrop(left, left + frame:GetWidth() * eff, bottom)) * scale
 	local below = bottom - frame.depth
 	local point, y = "TOPLEFT", below
 	frame.where = "BELOW"
@@ -1222,6 +1224,21 @@ function Z.PlaceStack()
 	end
 	if block and block:IsShown() then PlaceBlock() end
 	if Z.PlaceCooldowns then Z.PlaceCooldowns() end
+end
+
+-- Un familier collé apparaît ou disparaît (Frames.lua), même celui d'une classe sans familier (créature contrôlée) :
+-- la pile se replace, une fois par image. En combat aussi, le bandeau à part (Z:QueueBuffPanel attend la fin).
+local petMoved = false
+function Z.PetMoved()
+	if petMoved or select(2, Z.PetRoom()) == 0 then return end
+	petMoved = true
+	C_Timer.After(0, function()
+		petMoved = false
+		Z:Try("place des familiers", function()
+			Z:QueueBuffPanel()
+			if Z.PlaceCooldowns then Z.PlaceCooldowns() end
+		end)
+	end)
 end
 
 -- Échelle d'un cadre de la pile sous les cadres (bandeau des buffs, « Mes recharges », totems, recharges du groupe).

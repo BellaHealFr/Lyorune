@@ -13868,6 +13868,9 @@ step("buffs par role, lot 7 : moi reconnu quand UnitIsUnit est secret, nom de ma
     for _ = 1, 5 do FireEvent("PLAYER_ROLES_ASSIGNED") end assert(Z.buffGeneration == seen, "relecture sans changement de role")
     role.player = "TANK" for _ = 1, 5 do FireEvent("PLAYER_ROLES_ASSIGNED") end assert(Z.buffGeneration == seen + 1, "role confirme par le groupe : une relecture attendue")
     Z.RecheckAllBuffs() FireEvent("PLAYER_ROLES_ASSIGNED") assert(Z.buffGeneration == seen + 3, "relu ailleurs : le role suivant doit relire")
+    -- un remplacant prend l'unite du tank, puis son role : meme texte, mais un autre joueur
+    FireEvent("GROUP_ROSTER_UPDATE") RunUpdates() seen = Z.buffGeneration
+    FireEvent("PLAYER_ROLES_ASSIGNED") assert(Z.buffGeneration > seen, "groupe change : le role suivant doit relire")
     role, GetUnitName = {}, old.full Z:BuildData() RunUpdates()
     -- mon aura : le lanceur reconnu par son identifiant, celle d'un autre ecartee
     assert(Z.AuraFromMe("raid39", { sourceUnit = me.unit }) == true and Z.AuraFromMe("raid39", { sourceUnit = "raid39" }) == false, "lanceur")
@@ -16812,6 +16815,22 @@ step("C76 et C81 : groupes en lignes, la pile reste collee aux cases et passe so
     assert(Depth(80) == gap and Depth(210) == gap + low, "chasseur en deuxieme place")
     classes.c1, classes.c2 = "HUNTER", "PRIEST" assert(Depth(80) == gap + low, "chasseur en premiere place")
     classes.c1 = MakeSecret() assert(Depth(80) == gap, "classe secrete")
+    -- grille : le familier du haut est entre deux rangees, celui du bas sous les cases
+    classes.c1, classes.c2 = "HUNTER", "PRIEST" Put(cells[2], 1)
+    cells[2].GetTop = function() return 750 end cells[2].GetBottom = function() return 650 end
+    assert(Depth(80) == gap, "grille : familier du haut compte") classes.c2 = "HUNTER" assert(Depth(80) == gap + low, "grille : familier du bas couvert")
+    Put(cells[2], 2)
+    -- une creature controlee par un pretre : la pile descend, et se replace une seule fois par image
+    classes.c1, classes.c2 = "PRIEST", "PRIEST" assert(Depth(80) == gap)
+    cells[1].petCell.IsVisible = function() return true end assert(Depth(80) == gap + low, "creature controlee couverte")
+    cells[1].petCell.IsVisible = function() return false end
+    local placed, waiting, place, after = 0, {}, Z.PlaceCooldowns, C_Timer.After
+    Z.PlaceCooldowns = function() placed = placed + 1 end C_Timer.After = function(_, f) waiting[#waiting + 1] = f end
+    Z.PetMoved() Z.PetMoved() Z.PetMoved()
+    local queued = #waiting for _, f in ipairs(waiting) do f() end
+    local once = placed Z.db.horizontal = false waiting = {} Z.PetMoved() local columns = #waiting Z.db.horizontal = true
+    Z.PlaceCooldowns, C_Timer.After = place, after
+    assert(queued == 1 and once == 1 and columns == 0, "familier montre : " .. queued .. " " .. once .. " " .. columns)
 
     -- pile : la rangee du dessous suit celle du dessus, et descend seulement de ce qu'il faut pour passer le familier
     classes.c1, classes.c2 = "PRIEST", "HUNTER"
