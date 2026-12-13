@@ -12620,7 +12620,7 @@ step("C34 lot 2 : anciens placements gardes au pixel pres, placements par person
     end
     assert(#report == 0, table.concat(report, " | "))
     assert(checked >= 60, "elements verifies : " .. checked)
-    -- Code de partage d'avant la 1.49.0 : ses placements passent aussi ; un code d'aujourd'hui porte « pv=n2 »
+    -- Code de partage d'avant la 1.49.0 : ses placements passent aussi ; un code d'aujourd'hui porte « pv=n3 »
     db.shape = "TILE"
     for _, key in ipairs(Z.shapeKeys) do db[key] = Z.shapes.TILE[key] end
     db.placement = {}
@@ -12629,9 +12629,15 @@ step("C34 lot 2 : anciens placements gardes au pixel pres, placements par person
     -- (refonte des icônes : sa place d'origine est en haut à gauche, elle descend pour rester en bas à gauche)
     local lx, ly = db.placement.TILE.lowMana[1], db.placement.TILE.lowMana[2]
     assert(math.abs(lx) <= 2 and ly < -15, "mana basse gardee en bas a gauche : " .. lx .. "," .. ly)
-    assert(Z:Export():find(";pv=n2;", 1, true), "code marque")
+    assert(Z:Export():find(";pv=n3;", 1, true), "code marque")
     db.placement = {}
     assert(Z:Import("Lyorune2;pv=n2;p.TILE.lowMana=s0%2C0") and db.placement.TILE.lowMana[1] == 0, "code d'aujourd'hui tel quel")
+    -- marqueur de raid : un code d'avant son passage au centre perd son decalage et garde sa taille ; un code d'aujourd'hui est pris tel quel
+    db.placement = {}
+    assert(Z:Import("Lyorune2;pv=n2;p.TILE.marker=s0%2C-20%2C140;p.BAR.marker=s4%2C4"), "code de la 1.67.3")
+    local m = db.placement.TILE.marker
+    assert(m[1] == 0 and m[2] == 0 and m[3] == 140 and not (db.placement.BAR or {}).marker, "marqueur d'un ancien code decale")
+    assert(Z:Import("Lyorune2;pv=n3;p.TILE.marker=s0%2C-20%2C140") and db.placement.TILE.marker[2] == -20, "marqueur d'un code d'aujourd'hui deplace")
     db.importBackup = backup
 
     -- Passage une seule fois, à la connexion ; les profils perdent leur ancienne copie des placements
@@ -13848,6 +13854,25 @@ step("buffs par role, lot 3 : mes buffs pour chaque classe et chaque arbre, cri 
     unknown[706] = true Be("WARLOCK", T.WARLOCK, 11629) Expect("Peau de démon", "demoniste de bas niveau")
     AURAS["HELPFUL"] = { { name = "Armure démoniaque", icon = 9, auraInstanceID = 74 } } Z:Refresh() Expect("", "armure demoniaque comptee") AURAS = {}
     unknown = {}
+
+    -- Barre : un buff unique appris sans changer de specialisation, ou suivi en JcJ seulement, a sa place aussitot
+    local shapes, live, context = { shape = Z.db.shape }, Z.UniqueLive, Z.BuffContext
+    for _, key in ipairs(Z.shapeKeys) do shapes[key] = Z.db[key] end
+    Z.UniqueLive = function() return true end
+    local fine, why2 = pcall(function()
+      unknown[408514] = true Z:ApplyShape("BAR") Be("SHAMAN", T.SHAMAN, 11362) FireEvent("SPELLS_CHANGED") RunUpdates()
+      local slots = me.rows.buffFit
+      unknown[408514] = nil FireEvent("SPELLS_CHANGED") RunUpdates()
+      assert(me.rows.buffFit == slots + 1, "buff unique appris : place " .. me.rows.buffFit .. " / " .. slots)
+      Z.db.buffWatch = { [408514] = { pve = false, pvp = true } } FireEvent("SPELLS_CHANGED") RunUpdates()
+      assert(me.rows.buffFit == slots, "decoche en JcE : place gardee")
+      Z.BuffContext = function() return "pvp" end FireEvent("ZONE_CHANGED_NEW_AREA") RunUpdates()
+      assert(me.rows.buffFit == slots + 1, "champ de bataille : place absente")
+    end)
+    Z.UniqueLive, Z.BuffContext, Z.db.buffWatch = live, context, {}
+    for key, value in pairs(shapes) do Z.db[key] = value end
+    Z:BuildData() Z:Refresh()
+    assert(fine, why2)
 
     -- options : des noms courts, aucun sort « # »
     for name, texts in pairs({ HUNTER = { "Aspect (le dernier lancé)" }, MAGE = { "Armure (la dernière lancée)" }, SHAMAN = { "Bouclier d'eau ou Bouclier de foudre" } }) do
@@ -18304,16 +18329,20 @@ step("refonte des icones, lot 5 : aucun element n'en couvre un autre ni ne sort 
     -- Marqueur de raid : le décalage d'avant le centre est effacé une fois, la taille gardée
     local savedDB, version = LyoruneDB, Z.version
     fine, why = pcall(function()
-      local old = { lastVersion = "1.65.0", placement = { TILE = { marker = { 4, -6, 14 }, hots = { 1, 2 } } },
+      local old = { lastVersion = "1.67.3", profiles = { P = { places = { TILE = { marker = { 0, -20, 140 } } } } },
+        importBackup = { placement = { TILE = { marker = { 1, 1 } } } }, placement = { TILE = { marker = { 4, -6, 14 }, hots = { 1, 2 } } },
         placements = { Raid = { BAR = { marker = { 3, 3 } } } } }
       LyoruneDB = old
-      Z.version = "1.66.0" FireEvent("ADDON_LOADED", "Lyorune")
+      Z.version = "1.68.0" FireEvent("ADDON_LOADED", "Lyorune")
+      local p = old.profiles.P.places.TILE.marker
+      assert(p[1] == 0 and p[2] == 0 and p[3] == 140 and not old.importBackup.placement.TILE.marker, "marqueur d'un profil ou d'une sauvegarde decale")
       local m = old.placement.TILE.marker
       assert(m and m[1] == 0 and m[2] == 0 and m[3] == 14, "marqueur : decalage garde ou taille perdue")
       assert(old.placement.TILE.hots[1] == 1, "autre element touche par le passage")
       assert(old.placements.Raid.BAR.marker == nil, "marqueur sans taille : decalage garde")
-      old.lastVersion, old.placement.TILE.marker = "1.66.0", { 5, 5 } FireEvent("ADDON_LOADED", "Lyorune")
-      assert(old.placement.TILE.marker[1] == 5, "decalage efface apres la 1.66.0")
+      old.placement.TILE.marker = { 5, 5 } FireEvent("ADDON_LOADED", "Lyorune")
+      assert(old.placement.TILE.marker[1] == 5, "decalage efface une seconde fois")
+      local fresh = {} LyoruneDB = fresh FireEvent("ADDON_LOADED", "Lyorune") assert(fresh.markerCentered, "premiere installation")
     end)
     Z.version, LyoruneDB = version, savedDB
     FireEvent("ADDON_LOADED", "Lyorune")

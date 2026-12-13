@@ -8,8 +8,9 @@
 --   l.liste=sNom            une entrée d'une liste personnelle
 --   p.FORME.element=sX,Y    un élément décalé dans l'éditeur de placement ; sX,Y,T avec sa taille T en %
 --                           (absente à 100 % : un code sans taille reste lisible par les anciennes versions)
---   pv=n2                   places d'origine de la 1.49.0 ; absent (code plus ancien), les placements reçus
---                           passent d'abord par Z.MigratePlacement (ignoré par les anciennes versions)
+--   pv=n3                   marqueur de raid au centre de la case ; en dessous, son décalage reçu est effacé
+--                           (Z.CenterMarker). pv=n2 : places d'origine de la 1.49.0 ; absent (code plus ancien), les
+--                           placements reçus passent d'abord par Z.MigratePlacement (ignoré par les anciennes versions)
 -- Les caractères spéciaux sont écrits %XX. A l'import, chaque valeur est contrôlée avec les tables
 -- Z.defaults, Z.limits et Z.choices (Core.lua) : un code abîmé ou malveillant ne peut rien casser.
 -- Un texte libre (les annonces dites dans le chat) n'est jamais partagé : un code reçu pourrait sinon faire dire
@@ -19,7 +20,7 @@ local _, Z = ...
 
 local PREFIX = "Lyorune2"
 local LISTS = { extraTracked = true, ignoredNames = true, importantNames = true }
-local PLACES_VERSION = 2 -- places d'origine de la 1.49.0 (C34)
+local PLACES_VERSION = 3 -- 2 : places d'origine de la 1.49.0 (C34) ; 3 : marqueur de raid au centre
 local MAX_KEYS = 100 -- touches au survol reçues par spécialisation : sans limite dans les options, bornées à l'import
 
 local function Encode(text)
@@ -277,10 +278,11 @@ function Z:Import(code)
 	-- un code d'aujourd'hui dit tous les placements : un élément laissé à sa place d'origine chez l'autre y revient
 	-- aussi ici (C75 ; avant, mes propres déplacements restaient mêlés aux siens)
 	if placesVersion then wipe(Z.db.placement) end
+	if (placesVersion or 1) < 3 then Z.CenterMarker(places) end
 	for shape, elements in pairs(places) do Z.db.placement[shape] = elements end
 	Z.RaiseCell() -- la taille reçue convient peut-être à une autre forme (les décalages se calculent dessus)
 	-- code d'avant la 1.49.0 : ses décalages partent des anciennes places d'origine
-	if next(places) and (placesVersion or 1) < PLACES_VERSION then Z.MigratePlacement(nil, places) end
+	if next(places) and (placesVersion or 1) < 2 then Z.MigratePlacement(nil, places) end
 	Z:Refresh()
 	Z:ApplyClicks()
 	Z:RefreshAlerts()

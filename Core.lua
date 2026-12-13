@@ -528,6 +528,15 @@ function Z.VersionNumber(text)
 	return tonumber(major) * 10000 + tonumber(minor) * 100 + (tonumber(patch) or 0)
 end
 
+-- Marqueur de raid de chaque forme remis à sa place d'origine (le centre), sa taille gardée. Aussi pour un code reçu
+-- d'une version d'avant (Share.lua).
+function Z.CenterMarker(placement)
+	for _, elements in pairs(type(placement) == "table" and placement or {}) do
+		local at = type(elements) == "table" and elements.marker
+		if type(at) == "table" then elements.marker = at[3] and { 0, 0, at[3] } or nil end
+	end
+end
+
 -- Réglages venus d'une version plus ancienne
 local function Migrate(db)
 	local last, now = db.lastVersion and Z.VersionNumber(db.lastVersion), Z.VersionNumber(Z.version)
@@ -606,19 +615,18 @@ local function Migrate(db)
 	-- 1.49.0 : nouvelles places d'origine des éléments de la case (C34). Les éléments déplacés ou agrandis gardent
 	-- leur place à l'écran, une seule fois, à la connexion (Z.MigratePlacement, Placement.lua : il faut les cases).
 	if last and last < 14900 and now >= 14900 then Z.placementPending = true end
-	-- 1.66.0 (refonte des icônes, point F, décision de l'auteur du 07/12/2026) : le marqueur de raid passe au centre
-	-- de la case ; son ancien décalage partait du haut. Effacé une seule fois, pour chaque personnage et chaque forme ;
-	-- sa taille reste.
-	if last and last < 16600 and now >= 16600 then
-		local function Center(placement)
-			for _, elements in pairs(type(placement) == "table" and placement or {}) do
-				local at = type(elements) == "table" and elements.marker
-				if type(at) == "table" then elements.marker = at[3] and { 0, 0, at[3] } or nil end
-			end
+	-- Refonte des icônes (point F, décision de l'auteur du 07/12/2026) : le marqueur de raid passe au centre de la
+	-- case ; son ancien décalage partait du haut. Effacé une seule fois (markerCentered, sans numéro de version), pour
+	-- chaque personnage, chaque forme, chaque profil et la sauvegarde d'import ; sa taille reste.
+	if last and not db.markerCentered then
+		Z.CenterMarker(db.placement)
+		for _, placement in pairs(type(db.placements) == "table" and db.placements or {}) do Z.CenterMarker(placement) end
+		for _, profile in pairs(type(db.profiles) == "table" and db.profiles or {}) do
+			if type(profile) == "table" then Z.CenterMarker(profile.places) end
 		end
-		Center(db.placement)
-		for _, placement in pairs(type(db.placements) == "table" and db.placements or {}) do Center(placement) end
+		if type(db.importBackup) == "table" then Z.CenterMarker(db.importBackup.placement) end
 	end
+	db.markerCentered = true
 	-- 1.50.2 : les buffs manquants (panneau et repères des cases) reviennent cochés, une seule fois (demande de
 	-- l'auteur : décochés sans le vouloir, ils semblaient ne plus marcher en instance). Un choix fait ensuite est gardé.
 	if last and last < 15002 and now >= 15002 then
@@ -790,13 +798,22 @@ end)
 -- quatre événements d'un coup, et SPELLS_CHANGED plusieurs fois : un seul passage, à l'image suivante.
 local spellsQueued = false
 local shownSpec -- la spécialisation des cases à l'écran
+-- Mes buffs uniques suivis ici (JcE ou JcJ) : en Barre et en Bandeau, chacun a sa place sur la case (Themes.lua)
+local shownUniques = ""
+local function FollowedUniques()
+	local ids = {}
+	for _, check in ipairs(Z.uniqueChecks or {}) do
+		if Z.BuffWatched(check) then ids[#ids + 1] = check.id end
+	end
+	return table.concat(ids, ",")
+end
 local function ReadSpells()
 	spellsQueued = false
 	if Z.ReadTalents then Z.ReadTalents(true) end -- ma spécialisation d'abord : jamais un buff de l'ancienne (Roles.lua)
 	Z:BuildData()
-	local spec = Z.MySpec()
-	if spec ~= shownSpec then -- « Mes buffs » dépend d'elle : repères des cases et options ouvertes suivent
-		shownSpec = spec
+	local spec, uniques = Z.MySpec(), FollowedUniques()
+	if spec ~= shownSpec or uniques ~= shownUniques then -- « Mes buffs » dépend d'eux : repères des cases et options ouvertes suivent
+		shownSpec, shownUniques = spec, uniques
 		Z:Refresh()
 		if Z.RefreshOptionPages then Z.RefreshOptionPages() end
 	end
@@ -813,6 +830,18 @@ end
 Z.QueueSpells = SpellsChanged -- ma spécialisation a changé (Roles.lua) : le même passage
 for _, event in ipairs({ "SPELLS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "PLAYER_TALENT_UPDATE" }) do
 	Z:On(event, SpellsChanged)
+end
+
+-- Entrée ou sortie d'un champ de bataille : un buff unique coché pour le JcJ seulement prend ou rend sa place
+local function PlaceChanged()
+	if not Z.header then return end
+	local uniques = FollowedUniques()
+	if uniques == shownUniques then return end
+	shownUniques = uniques
+	Z:Refresh()
+end
+for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do
+	Z:On(event, function() Z:Try("buffs uniques suivis", PlaceChanged) end)
 end
 
 -- Remet tous les réglages d'origine (sauf la position, le journal d'erreurs et le tutoriel)
