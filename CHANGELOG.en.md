@@ -6,6 +6,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.67.3] - 2026-12-13
+
+### Fixed
+
+- Raid markers (star, skull...) show on the cells again.
+- Interface moved to another character or another player, with a profile or a code: every element keeps its position and size. (Options › Profiles and sharing)
+- Groups in rows with pets: they sit under their owner and no longer push the players apart.
+- Missing buffs window closed with the cross: it comes back as soon as another buff is missing, on you or your group. (Options › Buffs and assignments)
+- Element placement: the Copy placements from... button no longer covers the checkboxes below it.
+
 ## [1.67.2] - 2026-12-12
 
 ### Fixed
@@ -1324,6 +1334,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.67.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.2...v1.67.3
 [1.67.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.1...v1.67.2
 [1.67.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.0...v1.67.1
 [1.67.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.66.0...v1.67.0

@@ -1945,4 +1945,9 @@ Z.translations.enUS = {
 	["Icônes des affaiblissements : dans l'exemple, l'infobulle n'est plus coupée et des ronds remplacent les rectangles devant les noms. (Options › Affaiblissements)"] = "Debuff icons: in the example, the tooltip is no longer cut off and dots replace the rectangles before the names. (Options › Debuffs)",
 	["Fenêtre « Performances » : les noms d'addons longs ne se chevauchent plus. (Options › Général et aide)"] = "Performance window: long addon names no longer overlap. (Options › General and help)",
 	["Thèmes de classe : l'emblème est centré sur l'angle de la case témoin. (Options › Général et aide)"] = "Class themes: the emblem is centred on the corner of the preview cell. (Options › General and help)",
+	["Les marqueurs de raid (étoile, crâne...) s'affichent de nouveau sur les cases."] = "Raid markers (star, skull...) show on the cells again.",
+	["Interface transférée vers un autre personnage ou un autre joueur, par un profil ou un code : chaque élément garde sa place et sa taille. (Options › Profils et partage)"] = "Interface moved to another character or another player, with a profile or a code: every element keeps its position and size. (Options › Profiles and sharing)",
+	["Groupes en lignes avec les familiers : ils se placent sous leur maître et n'écartent plus les joueurs."] = "Groups in rows with pets: they sit under their owner and no longer push the players apart.",
+	["Fenêtre des buffs manquants fermée par la croix : elle revient dès qu'un autre buff manque, à vous ou à votre groupe. (Options › Buffs et répartition)"] = "Missing buffs window closed with the cross: it comes back as soon as another buff is missing, on you or your group. (Options › Buffs and assignments)",
+	["Placement des éléments : le bouton « Copier les placements de... » ne recouvre plus les cases à cocher du dessous."] = "Element placement: the Copy placements from... button no longer covers the checkboxes below it.",
 }
