@@ -310,7 +310,10 @@ local function BuildItem(page, item, width, master)
 		-- L'unité s'écrit dans le champ de la valeur : le nom la perd (« Seuil de vie basse (%) »), pas la recherche
 		if limit.unit then shown = shown:gsub("%s*%b()$", "") end
 		local get, set = Option(item[2])
-		widget = UI.Stepper(page, shown, limit[1], limit[2], limit[3], get, set, limit.unit and L[limit.unit])
+		-- (largeur et hauteur : le minimum suit la forme des cases)
+		local key = item[2]
+		local min = (key == "width" or key == "height") and function() return Z.MinLimit(key) end or limit[1]
+		widget = UI.Stepper(page, shown, min, limit[2], limit[3], get, set, limit.unit and L[limit.unit])
 	elseif kind == "cycle" then
 		widget = (item.menu and UI.Dropdown or UI.Cycle)(page, shown, TranslatedChoices(item[4] or Z.choices[item[2]]), Option(item[2]))
 	elseif kind == "button" then
@@ -2311,7 +2314,8 @@ end
 function ILL.ProfileLook(profile)
 	local id = Z.shapes[profile.shape] and profile.shape or "TILE"
 	local shape = Z.shapes[id]
-	return id, tonumber(profile.width) or shape.width, tonumber(profile.height) or shape.height
+	return id, math.max(tonumber(profile.width) or shape.width, Z.MinLimit("width", id)),
+		math.max(tonumber(profile.height) or shape.height, Z.MinLimit("height", id))
 end
 
 function ILL.ProfileTile(parent, width, onClick)
@@ -2890,7 +2894,7 @@ end
 -- Trop grand pour la page : réduit à la même échelle (jusqu'à 0,3) ; au-delà de 10 joueurs ou en lignes, la légende
 -- passe dessous, sur deux colonnes. Redessiné à l'ouverture de l'Accueil et quand la taille montrée change.
 ----------------------------------------------------------------------------------------------------
-HOME.RAID = { PAD = 12, LABEL_H = 14, LEGEND_W = 200, LINE_H = 30, GAP = 18, MIN_SCALE = 0.3, MARK = 14,
+HOME.RAID = { PAD = 12, LABEL_H = 14, LEGEND_W = 200, LINE_H = 30, GAP = 18, MIN_SCALE = 0.2, MARK = 14,
 	TEXT = { 0.886, 0.890, 0.898 }, GOLD = { 0.910, 0.722, 0.310 }, SIZES = Z.groupSizes }
 -- valeur en or, puis « · chapitre » en gris (palette fixe des bandes), écrites une fois
 HOME.RAID.VALUE = ("|cff%02x%02x%02x%%s|r|cff%02x%02x%02x · %%s|r"):format(HOME.RAID.GOLD[1] * 255, HOME.RAID.GOLD[2] * 255,
@@ -4331,7 +4335,9 @@ ILL.CORNER_KEYS = { unpack(ILL.HOT_KEYS) } -- (copie : ILL.Make ajoute ILL.COMMO
 ILL.Hots = ILL.Make(function()
 	local db, P = Z.db, Z.FakePose
 	-- 1. mes soins : autant que la rangée en montre, ceux d'un coin dans leur coin, le dernier presque fini
-	local hots, shown, row = Z.PoseHots(Z.HotCount(), ILL.HOT_RESTS, ILL.HOT_LAST, ILL.HOT_CHARGES)
+	-- (autant que la case dessinée en garde : « Petite case : retirer le moins utile »)
+	local rows = Z.AuraRows()
+	local hots, shown, row = Z.PoseHots(Z.HotCount(rows), ILL.HOT_RESTS, ILL.HOT_LAST, ILL.HOT_CHARGES)
 	local corners, cornered = ILL.PoseCorners()
 	local mine
 	if not db.showHots then
@@ -4355,8 +4361,9 @@ ILL.Hots = ILL.Make(function()
 	local lock = not lockName and L["Votre classe n'a pas de sort bloqué"]
 		or Z.ShowsLockouts() and L["%s : assombri au bout de vos soins"]:format(lockName) or L["Sort bloqué caché"]
 	-- 3. les soins des autres soigneurs, bordés de gris, au bout de la rangée
-	local others = Z.OtherHotCount()
-	local other = others == 0 and L["Les soins des autres cachés"]
+	local others = Z.OtherHotCount(rows)
+	local other = others == 0 and Z.OtherHotCount() > 0 and L["Les soins des autres n'ont pas la place sur cette case"]
+		or others == 0 and L["Les soins des autres cachés"]
 		or shown == 0 and L["Les soins des autres soigneurs, bordés de gris"] -- (aucun des miens avant eux)
 		or others == 1 and L["Puis celui d'un autre soigneur, bordé de gris"] or L["Puis ceux des autres soigneurs, bordés de gris"]
 	return {
@@ -5137,7 +5144,7 @@ ILL.Dispel = ILL.Make(function()
 			pose = Z.FakePose({ class = cell[2], health = 64, dispelKind = mine and kind or nil, debuffs = { debuff } }) }
 	end
 	return figs, 12
-end, { "showDispel", "dispelIcon", "soundDispel", "showDebuffs", "debuffCountdown", ILL.DebuffLists })
+end, { "showDispel", "dispelIcon", "soundDispel", "showDebuffs", "debuffCountdown", "dispelBig", ILL.DebuffLists })
 
 -- Secondes en mots (« 12 s », « 9:40 »), comme l'infobulle
 function ILL.Seconds(left)
@@ -5174,7 +5181,7 @@ end
 ILL.Debuffs = ILL.Make(function()
 	local db, T = Z.db, ILL.TIP
 	local worn, dispellable = ILL.Worn()
-	local row = db.showDebuffs and Z.DebuffOrder(worn, dispellable, Z.ShowsLockouts(), {}) or {}
+	local row = db.showDebuffs and Z.DebuffOrder(worn, dispellable, Z.ShowsLockouts(), {}, Z.AuraRows()) or {}
 	local inRow = {}
 	for _, aura in ipairs(row) do inRow[aura] = true end
 	local caption
@@ -5266,7 +5273,7 @@ ILL.Debuffs = ILL.Make(function()
 	}
 	return { cell, list }, 22
 end, { "showDebuffs", "debuffMode", "dispelCount", "debuffCount", "debuffCountdown", "auraTooltips", "showDispel",
-	"showHots", "showLockouts", ILL.DebuffLists })
+	"showHots", "showLockouts", "dispelBig", ILL.DebuffLists })
 
 -- Importants (maquette : illImportant ; 10g2) : un affaiblissement de boss sur une case, le contrôle subi sur l'autre,
 -- dessinés par les règles des vraies cases (Preview.lua, pose bigAura, glow, controlAura). La grande icône se pose au
@@ -5306,7 +5313,7 @@ ILL.Private = ILL.Make(function()
 	end
 	return {
 		{ index = ILL.PLACES[3], w = 150, h = 54, go = "privateAuraPoint",
-			caption = L["Deux au plus, dessinées par le jeu : %s, %d px"]:format(place, db.privateAuraSize),
+			caption = L["Deux au plus, dessinées par le jeu : %s, %d px"]:format(place, Z.AuraRows().privateSize), -- (la taille dessinée : bornée à la place libre)
 			pose = Z.FakePose({ class = "WARLOCK", health = 66, private = ILL.PRIVATE }) },
 	}
 end, { "privateAuras", "privateAuraPoint", "privateAuraSize" })
@@ -8706,7 +8713,7 @@ local function Chapters()
 			{ "Dissipation", tab = "Dissipation et icônes", {
 				{ "custom", ILL.Dispel },
 				{ "check", "showDispel", "Cadre coloré quand je peux dissiper", short = "Cadre coloré si je peux dissiper", "Bleu magie, violet malédiction, vert poison, brun maladie, autour de la case. Le liseré de chaque icône d'affaiblissement prend aussi la couleur de son type : deux types différents se voient ensemble.", desc = "Bleu magie, violet malédiction, vert poison, brun maladie." },
-				{ "check", "dispelIcon", "Icône du type à dissiper", "Goutte de magie, crâne de malédiction, fiole de poison... : l'image du type de l'affaiblissement que vous pouvez dissiper, posée par le jeu sur la case, même en combat. Utile si les couleurs se distinguent mal. Sa place et sa taille se règlent dans le placement des éléments.", desc = "L'image du type, en plus de la couleur." },
+				{ "check", "dispelIcon", "Icône du type à dissiper", "Goutte de magie, crâne de malédiction, fiole de poison... : un petit badge posé par le jeu sur le coin de chaque affaiblissement que vous pouvez dissiper, même en combat. Il suit son icône, rien à placer. Utile si les couleurs se distinguent mal.", desc = "Le badge du type, en plus de la couleur." },
 				{ "check", "soundDispel", "Son quand je peux dissiper un affaiblissement", short = "Son si je peux dissiper", "Un son court quand un joueur reçoit un affaiblissement que vous pouvez retirer (au plus un toutes les 2 secondes). Il part avec le cadre coloré : sans lui, pas de son.", dep = { "showDispel", true } },
 			} },
 			{ "Icônes des affaiblissements", master = "showDebuffs", {
@@ -8716,10 +8723,11 @@ local function Chapters()
 				{ "step", "dispelCount", "Affaiblissements à dissiper", short = "À dissiper, montrés d'abord", desc = "Montrés avant les autres, le plus important d'abord.", dep = { "showDebuffs", true } },
 				{ "step", "debuffCount", "Nombre d'affaiblissements", "Les places de la rangée : celles à dissiper comptent pour une, les autres affaiblissements prennent le reste (3 : deux places pour eux). Sans effet en « Ceux que je dissipe ».", dep = { { "showDebuffs", true }, { "debuffMode", "!DISPEL" } } },
 				{ "check", "debuffCountdown", "Secondes restantes", "Sur les icônes d'affaiblissements, celle du contrôle subi et la grande icône des affaiblissements importants : les secondes restantes, écrites par le jeu, même en combat. Vous voyez s'il faut dissiper ou attendre la fin.", desc = "Dissiper tout de suite, ou attendre la fin ?" },
+				{ "check", "dispelBig", "Affaiblissement à dissiper plus grand", "Les affaiblissements que vous pouvez dissiper sont un quart plus grands que les autres icônes (20 pixels quand elles font 16), même en combat : vous les repérez d'un coup d'œil. Quand la place manque, ils grandissent moins, sans jamais couvrir le nom ni retirer une icône.", desc = "Un quart de plus que les autres icônes.", dep = { "showDebuffs", true } },
 				ShownList("Toujours montrés", "Montrés dans les trois modes (en « Tous », parmi les autres si « Nombre d'affaiblissements » vaut moins de 3), même s'ils ne se dissipent pas, en combat aussi, sans son ni contour. Au départ : Âme affaiblie et Longanimité, pour savoir qu'un bouclier ou une bulle ne peut pas être relancé. Le bouton ouvre la liste : cochez ceux à montrer, elle propose aussi ceux déjà vus sur votre groupe. Tapez un nom ou un numéro pour filtrer la liste ; Entrée, ou Maj-clic sur un sort, pour en ajouter un."),
 				ListBox("ignoredNames", "À ignorer", "Affaiblissements à ne jamais afficher, sauf s'ils sont dans « À mettre en avant » ou cochés dans « Toujours montrés ». Un nom, un numéro, ou Maj-clic sur un sort. Un nom en gris ne peut pas être écarté : survolez-le.", nil, nil, IgnoredStatus),
 				{ "seg", "auraTooltips", "Infos des icônes", pick = MINI.DebuffPick("auraTooltips"), nil, "Passez la souris sur une icône d'une case : la petite infobulle du jeu dit ce que fait l'aura et son temps restant, même en combat. Le clic et vos touches au survol partent toujours sur la case : le clic-soin reste intact. Toujours : en combat aussi. Hors combat : jamais pendant un combat. Non : les icônes restent muettes. La grande icône des affaiblissements importants (boss, votre liste) l'a sur sa seule image. Essayez sur la case témoin.", desc = "Survolez une icône : ce que fait l'aura." },
-				{ "seg", "auraTooltipsWhich", "Icônes avec une infobulle", pick = MINI.DebuffPick("auraTooltipsWhich"), nil, "Affaiblissements seulement : les affaiblissements, le contrôle subi, le sort que vous ne pouvez pas relancer et l'image du type à dissiper ; vos soins sur la durée, les défensifs, la boisson, vos buffs et les coins restent muets. Toutes : chaque icône d'aura de la case a son infobulle (les repères gris des buffs à reposer restent muets).", desc = "Les affaiblissements seulement, ou toutes.", dep = { "auraTooltips", "!NO" } },
+				{ "seg", "auraTooltipsWhich", "Icônes avec une infobulle", pick = MINI.DebuffPick("auraTooltipsWhich"), nil, "Affaiblissements seulement : les affaiblissements, le contrôle subi et le sort que vous ne pouvez pas relancer ; vos soins sur la durée, les défensifs, la boisson, vos buffs et les coins restent muets. Toutes : chaque icône d'aura de la case a son infobulle (les repères gris des buffs à reposer restent muets).", desc = "Les affaiblissements seulement, ou toutes.", dep = { "auraTooltips", "!NO" } },
 			} },
 			{ "Importants", tab = "Importants et auras des boss", {
 				{ "custom", ILL.Important },
@@ -8733,7 +8741,7 @@ local function Chapters()
 				{ "check", "privateAuras", "Afficher les auras privées", "Certains affaiblissements de boss sont cachés aux addons : le jeu les dessine lui-même sur la case, à la place choisie ici (deux au plus).", desc = "Le jeu les dessine lui-même sur la case." },
 				{ "custom", ILL.Private, dep = { "privateAuras", true } },
 				{ "seg", "privateAuraPoint", "Place des auras privées", short = "Place", pick = MINI.DebuffPick("privateAuraPoint"), dep = { "privateAuras", true } },
-				{ "step", "privateAuraSize", "Taille des auras privées", short = "Taille", dep = { "privateAuras", true } },
+				{ "step", "privateAuraSize", "Taille des auras privées", "Taille au plus des icônes des auras privées des boss. Sur une petite case, elles rapetissent pour rester dans la place libre au centre.", short = "Taille", dep = { "privateAuras", true } },
 			} },
 		} },
 		{ name = "Disposition", family = "Voir", rune = 5, old = { "Cadres" }, intro = "Où et comment les cases sont rangées à l'écran.", sections = {
@@ -8764,6 +8772,7 @@ local function Chapters()
 			} },
 			{ "Position", {
 				{ "cycle", "lockMode", "Déplacement des cadres", nil, "Libre : glisser une étiquette « Groupe ». Verrouillé : rien ne bouge. Avec Alt, Ctrl ou Maj : maintenir la touche puis glisser. Jamais en combat.", desc = "Jamais en combat." },
+				{ "check", "labelOptions", "Clic droit sur l'étiquette : ouvrir les options", "Clic droit sur l'étiquette « Groupe » (ou sur le bandeau du mode test). Décoché, il ne fait plus rien : aucun risque d'ouvrir les réglages par accident ; vos clics sur les cases ne changent pas, et les options s'ouvrent toujours par la mini-carte ou /lyorune. « Verrouillé » : l'étiquette ne réagit à aucun clic.", full = true, dep = { "lockMode", "!LOCKED" } },
 				{ "button", "Remettre les cadres au centre", function() SlashCmdList.LYORUNE("reset") end, "Tous les cadres de Lyorune reviennent au centre de l'écran." },
 			} },
 		} },
@@ -8781,7 +8790,8 @@ local function Chapters()
 				{ "step", "height", "Hauteur", "Hauteur d'une case, en pixels, à l'échelle 100 %." },
 				{ "step", "scale", "Échelle générale (%)", "Agrandit ou réduit tous les cadres de Lyorune d'un coup." },
 				{ "step", "spacing", "Espacement", "Écart entre deux cases, en pixels." },
-				{ "check", "autoShrink", "Réduire les cases en grand raid", desc = "Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 20 de 15 %, jamais sous les tailles minimales. Barre et Bandeau en largeur seulement, le Carré ne change pas.", full = true },
+				{ "check", "autoShrink", "Réduire les cases en grand raid", desc = "Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 20 de 15 %, jamais au point de faire passer les icônes sous 16 pixels ni d'écraser le nom (avec « Petite case : retirer le moins utile », la case rétrécit et garde moins d'icônes). Barre et Bandeau en largeur seulement, le Carré ne change pas. Un groupe qui change en plein combat : la taille suit à la fin du combat." },
+				{ "check", "smallRetreat", "Petite case : retirer le moins utile", "Quand la place manque (petite case, grand raid, beaucoup d'icônes réglées), les icônes restent à 16 pixels tant que possible et le moins utile part : les soins des autres soigneurs, l'icône de classe, le 2e affaiblissement que vous ne dissipez pas, vos buffs à reposer sauf le premier, puis vos soins en trop. Ce que vous dissipez part en dernier. Éteint : rien n'est retiré, les icônes rapetissent.", desc = "Des icônes lisibles : le moins utile part d'abord." },
 			} },
 			{ "Couleurs", tab = "Couleurs et transparence", {
 				{ "custom", ILL.Colors },
@@ -8808,7 +8818,7 @@ local function Chapters()
 			{ "Texte", tab = "Texte et mana", {
 				{ "custom", ILL.Text },
 				{ "check", "showName", "Nom du joueur", full = true },
-				{ "seg", "text", "Texte de vie", pick = ILL.PICK_TEXT },
+				{ "seg", "text", "Texte de vie", nil, "Au bout de la ligne du nom en Tuile et Bandeau, sous le nom en Barre et Carré. « Vie et total » demande sa propre ligne : quand la case est trop étroite (Carré) ou trop basse pour deux lignes (Barre, Bandeau), le pourcentage s'écrit à la place, le nom garde toute sa place.", pick = ILL.PICK_TEXT },
 				{ "step", "fontSize", "Taille du texte", "Taille du nom et du texte de vie." },
 			} },
 			{ "Barre de mana", {
@@ -8827,7 +8837,7 @@ local function Chapters()
 				{ "check", "showDpsRole", "Icône des DPS aussi", "L'épée des DPS sur leur case, à la place de l'icône de rôle. Éteinte : seuls les tanks et les soigneurs ont une icône, les cases restent plus lisibles.", desc = "L'épée des DPS, à côté des tanks et des soigneurs.", dep = { "showRole", true } },
 				{ "check", "talentRole", "Rôle d'après les talents", "Druide : le jeu change son rôle selon sa forme (ours : tank, félin : DPS) et ne le remet pas en forme normale. Cochée, un druide Restauration reste soigneur et un druide Équilibre reste DPS, quelle que soit sa forme (un druide Farouche garde le rôle du jeu). Autres classes : le rôle donné par le jeu passe d'abord ; s'il n'en donne aucun, celui des talents le remplace. Toutes classes : sans rôle du jeu, le tank principal désigné dans le raid est tank, même décoché. Les vôtres sont lus directement ; ceux des autres joueurs arrivent par la synchronisation, si un de leurs addons les annonce. Sert à l'icône, à la mana des soigneurs, aux buffs et à la répartition. Le rangement « par rôle » reste celui du jeu. /lyorune role dit ce que Lyorune sait.", desc = "Le druide garde son rôle en félin ou en ours ; les autres classes, quand le jeu n'en donne aucun." },
 				{ "check", "showClassIcon", "Icône de classe", "Une petite icône de la classe du joueur sur sa case : après l'icône de rôle en Barre et en Bandeau, au bord gauche de la ligne du nom en Tuile et en Carré. Sa place et sa taille se règlent dans l'éditeur de placement.", desc = "La classe de chaque joueur, en image." },
-				{ "check", "showMarker", "Marqueur de raid" },
+				{ "check", "showMarker", "Marqueur de raid", "Le marqueur de raid (crâne, étoile...) au centre de la case, sous les alertes : une alerte le cache le temps qu'elle dure." },
 				{ "check", "showLeader", "Chef de groupe et assistants", short = "Chef et assistants", desc = "Une couronne sur la case du chef, un petit drapeau sur celles des assistants en raid." },
 				{ "check", "showDefensives", "Gros défensifs des joueurs", "Mur protecteur, Bouclier divin, Bénédiction de protection, Écorce, Évasion, Bloc de glace... : posés par n'importe qui, avec un liseré bleu, même en combat. Deux au plus, au bord droit de la case (juste avant le chiffre de vie en Barre et en Bandeau). Un de vos sorts de la liste quitte alors la rangée de vos soins.", desc = "Mur protecteur, Bouclier divin, Écorce... : posés par n'importe qui." },
 			} },

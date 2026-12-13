@@ -41,7 +41,7 @@ Z.groupSizes = { 5, 10, 20, 40 }
 
 Z.defaults = {
 	-- Cadres
-	width = 86, height = 42, spacing = 3,
+	width = 120, height = 60, spacing = 3,
 	scale = 100,               -- échelle générale de tous les cadres, en %
 	placement = {},            -- place et taille de chaque élément de la case, par forme : placement.TILE.role = { 3, -2, 150 }
 	                           -- (décalage en pixels, puis taille en %, absente à 100 %). Celui du personnage connecté
@@ -68,6 +68,7 @@ Z.defaults = {
 	assignPlayers = {},        -- joueurs dont je m'occupe (un tank...), par nom : assignPlayers["Nom-Royaume"] = true
 	assignFade = false,        -- (éteint au départ) estomper un peu les autres joueurs
 	autoShrink = false,        -- réduire les cases en grand raid
+	labelOptions = true,       -- clic droit sur une étiquette « Groupe » : ouvrir les options
 	lockMode = "FREE",         -- déplacement des cadres : libre, verrouillé, ou en maintenant Alt, Ctrl ou Maj
 	showGroupLabels = true,    -- « Groupe 1 »... au-dessus de chaque colonne (ou le rôle en rangement par rôle)
 	frameAlpha = 100,          -- opacité générale, en %
@@ -112,6 +113,7 @@ Z.defaults = {
 	showClassIcon = false,     -- icône de classe sur la case (éteinte au départ), placée par l'éditeur de placement
 	showMarker = true,         -- marqueur de raid
 	showLeader = true,         -- couronne du chef de groupe, drapeau des assistants en raid
+	smallRetreat = true,       -- petite case (Tuile, Carré) qui manque de place : retire le moins utile (point E, Themes.lua)
 	pingCells = true,          -- la touche « signal » du jeu marque le joueur de la case survolée
 	showDispel = true,         -- cadre coloré de dissipation, et liseré de chaque icône d'affaiblissement à la couleur de son type
 	dispelIcon = true,         -- icône du type à dissiper (goutte de magie, crâne de malédiction...), dessinée par le jeu
@@ -133,6 +135,7 @@ Z.defaults = {
 	auraTooltips = "ALWAYS",  -- infobulle du jeu au survol d'une icône d'aura (Toujours, Hors combat, Non), clic-soin intact (Containers.lua)
 	auraTooltipsWhich = "DEBUFFS", -- icônes qui ont cette infobulle : affaiblissements seulement, ou toutes (Containers.lua)
 	debuffCount = 2,           -- nombre d'icônes d'affaiblissements par case (celui à dissiper d'abord, puis les autres)
+	dispelBig = true,          -- affaiblissements que je peux dissiper un quart plus grands que les autres icônes
 	dispelCount = 2,           -- affaiblissements que je peux dissiper montrés avant les autres (le plus important d'abord)
 	bossDebuffs = true,        -- affaiblissement important en grand
 	showControls = true,       -- joueur sous contrôle (étourdi, apeuré, métamorphosé) : l'icône au centre de sa case
@@ -245,12 +248,26 @@ Z.defaults = {
 }
 
 Z.limits = {
-	width = { 50, 240, 2 }, height = { 24, 90, 2 }, spacing = { 0, 12, 1 }, fontSize = { 8, 16, 1 },
+	width = { 50, 240, 2 }, height = { 24, 120, 2 }, spacing = { 0, 12, 1 }, fontSize = { 8, 16, 1 },
 	frameAlpha = { 30, 100, 5, unit = "%" }, brightness = { 40, 100, 5, unit = "%" }, rangeAlpha = { 10, 100, 5, unit = "%" },
 	scale = { 50, 200, 5, unit = "%" }, petSize = { 40, 100, 5, unit = "%" }, gridSize = { 2, 20, 1 }, placement = { -240, 240, 1, size = { 50, 300, 10 } }, -- placement : décalage d'un élément dans chaque sens (jusqu'à la plus grande largeur de case, 1.49.0), et sa taille en % de sa taille d'origine
 	lowHealthAt = { 10, 60, 5, unit = "%" }, threatGlow = { 0, 100, 25, unit = "%" }, healthyFadeAt = { 50, 100, 5, unit = "%" }, powerHeight = { 2, 60, 1 }, privateAuraSize = { 12, 40, 2, unit = "px" }, hotCount = { 1, 6, 1 }, otherHotCount = { 1, 3, 1 }, debuffCount = { 2, 5, 1 }, dispelCount = { 1, 3, 1 }, manaThreshold = { 5, 80, 5, unit = "%" }, regenThreshold = { 50, 100, 5, unit = "%" },
 	buffRenew = { 0, 900, 15, unit = "s" }, buffGroupAt = { 2, 5, 1, unit = "joueurs" },
 }
+
+-- Le plus petit nombre permis pour un réglage : celui de la forme (Z.shapes, « min », Themes.lua), sinon Z.limits.
+-- shapeId : une autre forme que celle choisie.
+function Z.MinLimit(key, shapeId)
+	local shape = Z.shapes[shapeId or Z.db.shape]
+	return shape and shape.min and shape.min[key] or Z.limits[key][1]
+end
+
+-- Case plus petite que sa forme ne le permet (ancienne version, import, profil, changement de forme) : remontée
+function Z.RaiseCell()
+	local db = Z.db
+	db.width = math.max(db.width, Z.MinLimit("width"))
+	db.height = math.max(db.height, Z.MinLimit("height"))
+end
 
 Z.choices = {
 	layout = { { "GROUP", "Par groupe" }, { "ROLE", "Par rôle" }, { "GRID", "Grille" } },
@@ -589,6 +606,19 @@ local function Migrate(db)
 	-- 1.49.0 : nouvelles places d'origine des éléments de la case (C34). Les éléments déplacés ou agrandis gardent
 	-- leur place à l'écran, une seule fois, à la connexion (Z.MigratePlacement, Placement.lua : il faut les cases).
 	if last and last < 14900 and now >= 14900 then Z.placementPending = true end
+	-- 1.66.0 (refonte des icônes, point F, décision de l'auteur du 07/12/2026) : le marqueur de raid passe au centre
+	-- de la case ; son ancien décalage partait du haut. Effacé une seule fois, pour chaque personnage et chaque forme ;
+	-- sa taille reste.
+	if last and last < 16600 and now >= 16600 then
+		local function Center(placement)
+			for _, elements in pairs(type(placement) == "table" and placement or {}) do
+				local at = type(elements) == "table" and elements.marker
+				if type(at) == "table" then elements.marker = at[3] and { 0, 0, at[3] } or nil end
+			end
+		end
+		Center(db.placement)
+		for _, placement in pairs(type(db.placements) == "table" and db.placements or {}) do Center(placement) end
+	end
 	-- 1.50.2 : les buffs manquants (panneau et repères des cases) reviennent cochés, une seule fois (demande de
 	-- l'auteur : décochés sans le vouloir, ils semblaient ne plus marcher en instance). Un choix fait ensuite est gardé.
 	if last and last < 15002 and now >= 15002 then

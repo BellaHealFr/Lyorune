@@ -55,6 +55,8 @@ Z.otherHots = {
 	8936,                                   -- Rétablissement (sa part sur la durée)
 	408120,                                 -- Croissance sauvage (talent de Forever)
 	408521,                                 -- Remous (talent de Forever)
+	408124,                                 -- Fleur de vie (talent de Forever)
+	408514,                                 -- Bouclier de terre (celui d'un autre chaman)
 	401859, 401863, 401877,                 -- Prière de guérison (talent de Forever) : le sort, puis l'aura posée (rangs : Z.spellRanks)
 }
 Z.OTHER_HOT_EDGE = { 0.62, 0.62, 0.62 } -- bordure grise de leurs icônes
@@ -62,8 +64,8 @@ Z.OTHER_HOT_BAR = { 0.70, 0.70, 0.70 }  -- leur barre fine, en style barres
 
 -- Mes sorts à suivre sur les cadres (soins sur la durée, boucliers, protections)
 Z.trackedSpells = {
-	PRIEST  = { 139, 17, 431622, 401859, 6346, 552, 10060 }, -- Rénovation, Mot de pouvoir : Bouclier, Égide divine, Prière de guérison, Gardien de peur, Abolir maladie, Infusion de puissance
-	DRUID   = { 774, 8936, 408120, 2893, 29166 },      -- Récupération, Rétablissement, Croissance sauvage, Abolir le poison, Innervation
+	PRIEST  = { 139, 17, 431622, 401859, 6346, 552, 10060, 402004 }, -- Rénovation, Mot de pouvoir : Bouclier, Égide divine, Prière de guérison, Gardien de peur, Abolir maladie, Infusion de puissance, Suppression de la douleur
+	DRUID   = { 774, 8936, 408120, 408124, 2893, 29166 }, -- Récupération, Rétablissement, Croissance sauvage, Fleur de vie (talent de Forever), Abolir le poison, Innervation
 	PALADIN = { 1022, 6940, 1044, 19752, 1310911, 1328548 }, -- Bénédictions de protection, de sacrifice, de liberté, Intervention divine, Veille de la Lumière, Serment de lumière (sorts de WoW Forever)
 	SHAMAN  = { 408521, 408514 },                      -- Remous (talent de Forever), Bouclier de terre
 }
@@ -127,7 +129,9 @@ Z.spellRanks = {
 	[6346]  = { 459699 },                                                      -- Gardien de peur (numéro de Forever)
 	[19752] = { 19753 },                                                       -- Intervention divine : l'aura posée sur la cible
 	[25780] = { 407627 },                                                      -- Fureur vertueuse (numéro de Forever)
-	[408514] = { 974, 408519, 409947 },                                        -- Bouclier de terre (autres numéros du jeu)
+	[408514] = { 974, 408519, 409947, 379 },                                   -- Bouclier de terre (autres numéros du jeu)
+	[408124] = { 408245, 408246, 409824 },                                     -- Fleur de vie (autres numéros du jeu)
+	[402004] = { 402839 },                                                     -- Suppression de la douleur (autre numéro du jeu)
 	[401877] = { 1240848, 1240849 },                                           -- Prière de guérison : rangs 2 et 3 (aura posée)
 	[408120] = { 1238214, 1238215, 409810 },                                   -- Croissance sauvage : rangs 2 et 3, autre numéro
 	[402174] = { 1240720, 1240721, 1316995 },                                  -- Pénitence (lancement) : rangs 2 à 4
@@ -412,8 +416,9 @@ Z.manaBlessings = { [19742] = true }
 -- « showDefensives »), même en combat (Containers.lua). Une ligne par sort : le premier numéro, puis les autres
 -- numéros du même sort sur WoW Forever (rangs, doubles propres au jeu), trouvés par une recherche dans le jeu
 -- le 21 novembre 2026. Un numéro dont le nom, lu dans le jeu, n'est pas celui du premier est ignoré (Z:BuildData).
--- Absents de ce client : Cape d'ombre, Suppression de la douleur, Esprit gardien, Écorce de fer, Instincts de
--- survie, Rage du chaman, Bénédiction de salut. RACIAL : les sorts de race, pour toutes les classes.
+-- Absents de ce client : Esprit gardien, Écorce de fer, Instincts de survie, Bénédiction de salut. Cape d'ombre,
+-- Suppression de la douleur et Rage du chaman, notées absentes le 21 novembre, existent bien (numéros relevés le
+-- 7 décembre 2026, à confirmer en jeu). RACIAL : les sorts de race, pour toutes les classes.
 Z.defensives = {
 	WARRIOR = {
 		{ 871, 15062, 29061, 1277424 },     -- Mur protecteur
@@ -425,13 +430,20 @@ Z.defensives = {
 		{ 1022, 5599, 10278, 442948 },      -- Bénédiction de protection
 		{ 6940, 20729 },                    -- Bénédiction de sacrifice
 	},
-	ROGUE   = { { 5277, 4086, 15087 } },    -- Évasion
+	PRIEST  = { { 402004, 402839 } },       -- Suppression de la douleur
+	ROGUE   = { { 5277, 4086, 15087 }, { 462873 } }, -- Évasion, Cape d'ombre
+	SHAMAN  = { { 433255 } },               -- Rage du chaman
 	DRUID   = { { 22812, 20655, 428713, 1289128 } }, -- Écorce
 	MAGE    = { { 11958, 27619 } },         -- Bloc de glace
 	HUNTER  = { { 19263 } },                -- Dissuasion
 	RACIAL  = { { 20594, 7020 } },          -- Forme de pierre (nain)
 }
-Z.DEFENSIVE_COUNT = 2 -- gros défensifs montrés au plus sur une case
+Z.DEFENSIVE_COUNT = 2 -- gros défensifs montrés au plus sur une case (Barre, Bandeau)
+-- Tuile et Carré : un seul, au coin bas droit (refonte des icônes, point C), les affaiblissements gardent leur place
+function Z.DefensiveCount()
+	local shape = Z:Shape()
+	return shape.defensives or (shape.inline and Z.DEFENSIVE_COUNT or 1)
+end
 
 -- Affaiblissements qui m'empêchent de relancer un de mes sorts sur ce joueur, posés par n'importe qui : leur
 -- icône, assombrie, suit la rangée de mes soins (réglage « showLockouts »), même en combat (Containers.lua).
@@ -723,6 +735,7 @@ function Z:BuildData()
 		if name then Z.resNames[name] = true end
 	end
 
+	Z.rowCountCache = nil -- sorts de la rangée de mes soins recomptés : ma classe a pu changer (Containers.lua)
 	Z.shownCache = nil -- les rangs des affaiblissements « Toujours montrés » suivent les sorts (Themes.lua)
 	Z.buffChecks = {}
 	Z.buffOthers = false -- un de mes buffs va-t-il aux autres joueurs ? Sinon, leurs buffs ne sont jamais lus (Auras.lua)

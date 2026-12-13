@@ -130,7 +130,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 <img src="images/runes/d.png" alt="" width="40">
 
 - The frame lights up when you can remove a magic effect, a curse, a disease or a poison.
-- The type's picture (magic drop, curse skull...) is added, and each icon's edge takes the colour of its type.
+- A small type badge (magic drop, curse skull...) sits on the corner of each debuff you can dispel, and each icon's edge takes the colour of its type.
 - Up to 3 debuffs to dispel per cell, the most important first, with their seconds left, even in combat.
 - Hover a debuff on the cell: the game's small tooltip tells what it does, even in combat; clicks and hover keys
   always go to the cell (Always, Out of combat or No). If you like, every icon gets one (heals over time,
@@ -161,7 +161,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 
 - Five themes, high contrast, transparency, size.
 - Four cell shapes with icons laid out to fit each one.
-- Default icon places that never overlap.
+- Default icon places that never overlap, checked for every shape, class and setting: one area per family, a single alert in the centre (the raid marker under it), no icon on the name line; on a small cell, the least useful goes first, in a fixed order (what you dispel goes last). The placement editor flags an element that covers another.
 - Every cell element placed, resized, shown or hidden as you like (its room then goes to the others).
 - Placements for each character, copied from one to another.
 - Sorting by group or by role.
