@@ -6,6 +6,32 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.68.0] - 2026-12-13
+
+### Added
+
+- Missing buffs for your class and spec: the warrior's Battle Shout (only with enough rage), warlock and mage armors, the hunter's aspects and Trueshot Aura. The shaman's weapon and shield and the paladin's aura are offered from your talents; your choices are kept for each spec. (Options › Buffs and assignments)
+- Other players' role: when the group sets none, Lyorune follows the raid's main tank, then the spec announced by their addons.
+- New icon layout in all four shapes: 16-pixel icons, kept in 40-player raids; no element covers another or leaves the cell; the name always stays readable; a single alert and the raid marker in the centre.
+- Debuffs you can dispel are a quarter larger, with a badge of their type on the corner. (Options › Debuffs)
+- Small cell: when room runs short, the least useful goes first (others' heals, class icon), never your heals or what you can dispel. (Options › Look)
+- New spells tracked on the cells: Lifebloom, Pain Suppression, Cloak of Shadows, Shamanistic Rage, another shaman's Earth Shield.
+
+### Improved
+
+- Righteous Fury: offered only to a tank paladin. Blessing of Might: offered first to a Retribution paladin. (Options › Buffs and assignments)
+- "My buffs" says which spec the boxes apply to, and the setup wizard suggests your role from your talents. (Options › Buffs and assignments)
+- Less work in raids: classes whose buffs are all for themselves no longer read other players' buffs.
+- Default and minimum sizes reviewed for each shape; sizes you already set do not change. (Options › Look)
+- Element placement: the editor flags an element that covers another.
+- Right-click on the "Group" label: a switch so the options no longer open by accident. (Options › Layout)
+
+### Fixed
+
+- Groups in rows: missing buffs and "My cooldowns" stay right under the cells, whatever their shape, without covering pets.
+- WoW Forever names with a last name: Lyorune recognizes your character for your role, assignments and resurrections.
+- Dungeons and battlegrounds: your own buffs and the "Me" bearer are recognized even when the game hides its answer. (Options › Buffs and assignments)
+
 ## [1.67.3] - 2026-12-13
 
 ### Fixed
@@ -129,7 +155,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 ### Improved
 
-- "Health and total" on two lines for Bar and Banner: the name keeps its room.
+- "Health and total" on two lines for Bar and Strip: the name keeps its room.
 - Forever's own ranks recognized for heals over time, defensives and buffs.
 
 ## [1.62.0] - 2026-12-02
@@ -200,7 +226,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 ### Fixed
 
 - Hidden mana: the low mana alert no longer sounds again and again, it lasts until mana is back. (Options › Alerts)
-- Bar and Banner: health text pushed to the left and the small numbers stay inside the frame. (Options › Look)
+- Bar and Strip: health text pushed to the left and the small numbers stay inside the frame. (Options › Look)
 - Narrow Bar or Banner: only the small numbers that fit stay, heals first. (Options › Health and range)
 - Placement: 'Fill the room' gives the leader crown its largest size. (Options › Look)
 
@@ -1334,6 +1360,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.68.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.3...v1.68.0
 [1.67.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.2...v1.67.3
 [1.67.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.1...v1.67.2
 [1.67.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.0...v1.67.1

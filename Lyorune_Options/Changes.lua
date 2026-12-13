@@ -8,6 +8,30 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.68.0", date = "2026-12-13",
+		added = {
+			"Buffs manquants selon votre classe et votre spécialisation : Cri de guerre du guerrier (seulement avec assez de rage), armure du démoniste et du mage, aspects et Aura de précision du chasseur. Arme du chaman, bouclier et aura du paladin sont proposés d'après vos talents ; vos choix sont retenus pour chaque spécialisation. (Options › Buffs et répartition)",
+			"Rôle des autres joueurs : quand le groupe n'en donne aucun, Lyorune suit le tank principal du raid, puis la spécialisation que leurs addons annoncent.",
+			"Nouveau placement des icônes dans les quatre formes : icônes de 16 pixels, gardées en raid de 40 ; aucun élément n'en couvre un autre ni ne sort de la case ; nom toujours lisible ; une seule alerte et le marqueur de raid au centre.",
+			"Affaiblissements que vous pouvez dissiper un quart plus grands, avec le badge de leur type sur le coin. (Options › Affaiblissements)",
+			"Petite case : quand la place manque, le moins utile part d'abord (soins des autres, icône de classe), jamais vos soins ni ce qui est à dissiper. (Options › Apparence)",
+			"Nouveaux sorts suivis sur les cases : Fleur de vie, Suppression de la douleur, Cape d'ombre, Rage du chaman, Bouclier de terre d'un autre chaman.",
+		},
+		improved = {
+			"Fureur vertueuse : proposée seulement au paladin tank. Bénédiction de puissance : proposée d'abord au paladin Vindicte. (Options › Buffs et répartition)",
+			"« Mes buffs » dit pour quelle spécialisation les cases valent, et l'assistant de départ propose votre rôle d'après vos talents. (Options › Buffs et répartition)",
+			"Moins de travail en raid : les classes dont tous les buffs sont pour elles-mêmes ne lisent plus ceux des autres joueurs.",
+			"Tailles de départ et tailles minimales revues pour chaque forme ; les tailles que vous avez déjà réglées ne changent pas. (Options › Apparence)",
+			"Placement des éléments : l'éditeur signale un élément qui en couvre un autre.",
+			"Clic droit sur l'étiquette « Groupe » : un interrupteur pour ne plus ouvrir les options par accident. (Options › Disposition)",
+		},
+		fixed = {
+			"Groupes en lignes : les buffs manquants et « Mes recharges » restent collés sous les cases, quelle que soit leur forme, sans couvrir les familiers.",
+			"Noms avec nom de famille de WoW Forever : Lyorune reconnaît votre personnage pour votre rôle, les répartitions et les résurrections.",
+			"Donjon et champ de bataille : vos propres buffs et le porteur « Moi » sont reconnus même quand le jeu cache sa réponse. (Options › Buffs et répartition)",
+		},
+	},
+	{
 		version = "1.67.3", date = "2026-12-13",
 		added = {
 		},
