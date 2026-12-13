@@ -13288,6 +13288,21 @@ step("C78 : marqueur de raid montre meme quand le jeu rend son numero secret", f
   assert(ok, err)
 end)
 
+step("C79 : editeur de placement, aucun bouton sur les cases « Aussi sur la case »", function()
+  Z:OpenPlacement()
+  local w = Z:PlacementWindow()
+  -- distance du haut de la fenetre au haut d'un element, d'apres ses ancres TOPLEFT
+  local function Top(f)
+    if f == w then return 0 end
+    local p = f._points.TOPLEFT
+    if type(p[2]) == "number" then return Top(f:GetParent()) - p[3] end
+    return Top(p[2]) + (p[3] == "BOTTOMLEFT" and p[2]:GetHeight() or 0) - p[5]
+  end
+  local bottom, first = Top(w.copy) + w.copy:GetHeight(), Top(w.also[1])
+  assert(bottom + 4 <= first, "bouton jusqu'a " .. bottom .. ", cases a partir de " .. first)
+  w:Hide()
+end)
+
 step("36 lot 1 : /lyorune soins decrit les soins sans rien changer, et une incantation une seule fois", function()
   local Z = NS
   local old = { after = C_Timer.After, secrets = C_Secrets }

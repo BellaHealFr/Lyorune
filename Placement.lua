@@ -726,7 +726,7 @@ local ROW = 24
 local LIST_END = 48 + #Z.placeElements * ROW
 local WIDTH, HEIGHT = 580, LIST_END + 165
 local HIDDEN_ALPHA = 0.25 -- élément masqué, sur la case d'exemple
-local STAGE_W, STAGE_H = 352, 232
+local STAGE_W, STAGE_H = 352, 216 -- (les boutons dessous finissent au-dessus de « Aussi sur la case », C79)
 local STAGE_MARGIN = 8
 local win, stage, cell, highlight
 local selected = "name"
