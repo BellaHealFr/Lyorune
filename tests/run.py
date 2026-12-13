@@ -13118,6 +13118,24 @@ step("C43 et C44 : role du druide d'apres ses talents (forme ignoree, synchronis
   assert(ok, err)
 end)
 
+step("C78 : marqueur de raid montre meme quand le jeu rend son numero secret", function()
+  local old, shown = GetRaidTargetIndex, Z.db.showMarker
+  local b, index, given = Z.buttons[1], nil, nil
+  GetRaidTargetIndex = function(unit) if unit == b.unit then return index end end
+  b.marker.SetSpriteSheetCell = function(_, cell, rows, columns) given = { cell, rows, columns } end
+  local ok, err = pcall(function()
+    Z.db.showMarker = true
+    index = MakeSecret(8) FireEvent("RAID_TARGET_UPDATE")
+    assert(b.marker:IsShown() and given and rawequal(given[1], index) and given[2] == 4 and given[3] == 4, "marqueur secret cache")
+    index = nil FireEvent("RAID_TARGET_UPDATE") assert(not b.marker:IsShown(), "marqueur retire encore montre")
+    index = 3 FireEvent("RAID_TARGET_UPDATE") assert(b.marker:IsShown() and given[1] == 3, "marqueur lisible")
+    Z.db.showMarker = false FireEvent("RAID_TARGET_UPDATE") assert(not b.marker:IsShown(), "reglage eteint")
+  end)
+  GetRaidTargetIndex, Z.db.showMarker, b.marker.SetSpriteSheetCell = old, shown, nil
+  FireEvent("RAID_TARGET_UPDATE")
+  assert(ok, err)
+end)
+
 step("36 lot 1 : /lyorune soins decrit les soins sans rien changer, et une incantation une seule fois", function()
   local Z = NS
   local old = { after = C_Timer.After, secrets = C_Secrets }
