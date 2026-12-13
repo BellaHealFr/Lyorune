@@ -53,6 +53,7 @@ local function Recheck()
 	if Z.QueueBuffPanel then Z:QueueBuffPanel() end
 end
 Z.RecheckAllBuffs = Recheck
+Z:On("PLAYER_ROLES_ASSIGNED", Recheck) -- un rôle change : buffs de tank, bénédictions, porteur d'un buff unique
 
 ----------------------------------------------------------------------------------------------------
 -- Ma part de la répartition des buffs

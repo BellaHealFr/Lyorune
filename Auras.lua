@@ -570,7 +570,8 @@ local function OnMyCast(spellID)
 	if not spellID or issecret(spellID) or not GetSpellName or not Z.db then return end
 	local name = Z.SpellName(spellID) -- comme Z.choiceNames (Data.lua)
 	if not name or issecret(name) then return end
-	-- enchantement d'arme ou aura lancé, quel que soit son rang : c'est lui que le panneau des buffs proposera ensuite
+	-- enchantement d'arme, aura, bouclier ou armure lancé, quel que soit son rang : c'est lui que le panneau des buffs
+	-- proposera ensuite
 	local choice = Z.choiceNames and Z.choiceNames[name]
 	if choice then Z.NoteChoice(choice.line, choice.id) end
 	if Wanted(name) then
@@ -585,13 +586,16 @@ local weaponTip -- infobulle de l'arme lue (WeaponLeft) : { left = secondes ou f
 local weaponWatcher = CreateFrame("Frame")
 pcall(weaponWatcher.RegisterEvent, weaponWatcher, "WEAPON_ENCHANT_CHANGED")
 pcall(weaponWatcher.RegisterUnitEvent, weaponWatcher, "UNIT_INVENTORY_CHANGED", "player")
-local function WeaponChanged()
-	weaponTip = nil -- l'infobulle de l'arme sera relue (WeaponLeft)
-	for _, b in ipairs(Z.buttons) do
+local function QueueMe()
+	for _, b in ipairs(Z.buttons or {}) do
 		local me = b.unit and UnitIsUnit(b.unit, "player")
 		if not issecret(me) and me then Z.QueueAuras(b) end
 	end
 	Z.QueueAuras(Z.hiddenSelf) -- (seul, sans ma case)
+end
+local function WeaponChanged()
+	weaponTip = nil -- l'infobulle de l'arme sera relue (WeaponLeft)
+	QueueMe()
 end
 local weaponAgain = false -- une seconde lecture, une demi-seconde après : le jeu peut prévenir avant d'être à jour
 weaponWatcher:SetScript("OnEvent", function()
@@ -601,6 +605,28 @@ weaponWatcher:SetScript("OnEvent", function()
 	weaponAgain = true
 	C_Timer.After(0.5, function() weaponAgain = false Z:Try("arme", WeaponChanged) end)
 end)
+
+-- Buff proposé seulement quand il est lançable (Cri de guerre, Z.BuffCastable) : le jeu prévient à chaque changement de
+-- rage, jusqu'à dix fois par seconde ; ma case ne se relit que si la réponse change. Écouté seulement si j'en ai un.
+local castable = {} -- [ligne de buff] = dernière réponse
+local castableWatcher = CreateFrame("Frame")
+local function CheckCastable()
+	local changed = false
+	for _, entry in pairs(castable) do
+		local now = Z.BuffCastable(entry.check)
+		if now ~= entry.now then entry.now, changed = now, true end
+	end
+	if changed then QueueMe() end
+end
+castableWatcher:SetScript("OnEvent", function() Z:Try("buff lançable", CheckCastable) end)
+function Z.WatchCastable()
+	wipe(castable)
+	for _, check in ipairs(Z.buffChecks) do
+		if check.usable then castable[check.id] = { check = check, now = Z.BuffCastable(check) } end
+	end
+	if next(castable) then pcall(castableWatcher.RegisterEvent, castableWatcher, "SPELL_UPDATE_USABLE")
+	else castableWatcher:UnregisterAllEvents() end
+end
 
 -- Cache toutes les icônes d'une case (changement de style ou de taille)
 function Z.HideAuras(b)
@@ -1129,6 +1155,7 @@ local function FindMissingBuffs(b, unit)
 			else
 				for name in pairs(check.names) do left = math.max(left, present[name] or -math.huge) end
 				left, fromMemory = EndFromMemory(b, unit, check, own, left, endHidden, now, margin)
+				choice = check.choices and Z.LastChoice(check) -- (bouclier du chaman, armure du mage)
 			end
 			-- caché par le jeu : la mémoire (photo d'avant la restriction, mes sorts), relue à la fin du buff retenu
 			local remembered = false
@@ -1142,7 +1169,10 @@ local function FindMissingBuffs(b, unit)
 				watch[#watch + 1] = { check = check, names = check.names, own = own, at = now + left,
 					spell = choice and choice.name or check.spell, icon = choice and choice.icon or check.icon }
 			end
-			if left <= 0 then
+			if left <= 0 and not Z.BuffCastable(check) then
+				watch.waiting = watch.waiting or {} -- il manque, mais ne peut pas être lancé : proposé dès qu'il peut l'être
+				watch.waiting[check.id] = true
+			elseif left <= 0 then
 				local spell = choice and choice.name or check.spell
 				missing[#missing + 1] = { check = check, spell = spell, icon = choice and choice.icon or check.icon }
 				key = key .. check.id .. ":" .. spell .. ";"
@@ -1534,7 +1564,11 @@ local function Due(b, unit, enemy)
 				if memory then left = math.max(left, memory) end
 			end
 		end
-		if left <= 0 then due[#due + 1] = entry else soonest = math.min(soonest, left) end
+		if left <= 0 then
+			if Z.BuffCastable(entry.check) then due[#due + 1] = entry end
+		else
+			soonest = math.min(soonest, left)
+		end
 	end
 	if combat then Recheck(b, soonest) end -- hors combat, la lecture a déjà pris rendez-vous
 	return due
@@ -1637,7 +1671,7 @@ UpdateBuffs = function(b, unit, enemy)
 		uniques, renew, others = FindMyUniques(b, unit)
 	end
 	local changed = StoreBuffs(b, list, key, uniques, renew, others)
-	if Z.BuffArrived then Z.BuffArrived(b, watch ~= nil) end
+	if Z.BuffArrived then Z.BuffArrived(b, watch) end
 	if changed then Z:QueueBuffPanel() end
 	-- gardé tel quel en combat. Gardé aussi pour un joueur déjà en combat (rien ne se lit sur lui : Z.BuffFighting) ou
 	-- mort (relevé en combat, Due voit sa mort) ; ailleurs, sa lecture le remplace.
@@ -1772,7 +1806,7 @@ function Z.UpdateHiddenSelf()
 		uniques, renew, others = FindMyUniques(b, "player")
 	end
 	local changed = StoreBuffs(b, list, key, uniques, renew, others)
-	if Z.BuffArrived then Z.BuffArrived(b, watch ~= nil) end
+	if Z.BuffArrived then Z.BuffArrived(b, watch) end
 	if changed then Z:QueueBuffPanel() end
 end
 

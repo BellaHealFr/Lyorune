@@ -78,6 +78,7 @@ end
 
 local function Refresh()
 	if Z.RefreshRoles then Z.RefreshRoles() end -- Frames.lua : l'icône et ce qui dépend du rôle
+	if Z.RecheckAllBuffs then Z.RecheckAllBuffs() end -- buffs de tank, bénédictions, porteur d'un buff unique
 end
 
 -- Annonce de mon rôle au groupe, seulement s'il a changé depuis la dernière (force : nouveau venu dans le groupe).

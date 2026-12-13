@@ -1050,12 +1050,14 @@ local function BuffWatchList(page, width)
 			local name = Z.SpellName(ids[1]) or ("#" .. ids[1])
 			if entry.blessing then name = L["Bénédictions (une de vous par joueur)"]
 			elseif entry.weapon then name = L["Enchantement de l'arme"]
+			elseif entry.title then name = L[entry.title]
 			elseif entry.aura then name = L["Aura (la dernière lancée)"]
 			else
+				for i = 2, #(entry.last or {}) do name = name .. L[" ou "] .. (Z.SpellName(entry.last[i]) or "#" .. entry.last[i]) end
 				for _, id in ipairs(entry.any or {}) do name = name .. L[" ou "] .. (Z.SpellName(id) or "#" .. id) end
 				if entry.self then name = name .. "  |cffb3b3b3(" .. L["sur vous"] .. ")|r" end
 			end
-			local passive = not (entry.blessing or entry.weapon or entry.aura) and Z.IsPassive(ids[1])
+			local passive = not (entry.blessing or entry.weapon or entry.aura or entry.last) and Z.IsPassive(ids[1])
 			if (known or not entry.racial) and not passive then -- sort de race d'une autre race, sort passif : rien à régler
 				list[#list + 1] = { id = ids[1], pve = entry.pve, pvp = entry.pvp, name = name, known = known,
 					icon = icon or Z.SpellIcon(ids[1]) }

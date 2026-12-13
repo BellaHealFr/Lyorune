@@ -394,7 +394,8 @@ local function HasName(list, name)
 	return list ~= nil and ("," .. list .. ","):find("," .. name .. ",", 1, true) ~= nil
 end
 
--- Ce sort manque-t-il encore à ce joueur, d'après la lecture de sa case ? read : ses buffs viennent d'être lus
+-- Ce sort manque-t-il encore à ce joueur, d'après la lecture de sa case ? read : ce que la lecture vient de trouver
+-- (nil : rien de lu) ; read.waiting : les buffs qui manquent sans pouvoir être lancés (Cri de guerre sans rage)
 local function StillMissing(b, spell, read)
 	for _, check in ipairs(Z.uniqueChecks or {}) do
 		if check.spell == spell then return not HasName(b.myUniques, check.name) end
@@ -402,6 +403,9 @@ local function StillMissing(b, spell, read)
 	if not read then return true end
 	for _, missing in ipairs(b.missingBuffs or {}) do
 		if missing.spell == spell or missing.check.groupSpell == spell then return true end
+	end
+	for _, check in ipairs(read.waiting and Z.buffChecks or {}) do
+		if read.waiting[check.id] and check.spell == spell then return true end
 	end
 	return false
 end
@@ -419,7 +423,7 @@ local function ForgetArrived(b, read)
 	local name, still = ShownName(b.unit), {}
 	for _, missing in ipairs(b.missingBuffs or {}) do still[missing.check.id] = true end
 	for _, check in ipairs(Z.buffChecks) do
-		if not still[check.id] then dismissed[MissKey(name, check)] = nil end
+		if not (still[check.id] or read.waiting and read.waiting[check.id]) then dismissed[MissKey(name, check)] = nil end
 	end
 end
 

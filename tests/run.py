@@ -8416,10 +8416,13 @@ step("etape 26 a : buffs complets (quatre classes, JcE et JcJ, toutes les absenc
     assert(Z.BuffBearer(6346) == "TANK", "commande : retour au tank")
     Z.db.buffWatch = {}
 
-    -- Paladin : une benediction de moi par joueur (Sagesse a mana, Puissance, Rois au tank et au chasseur) ;
-    -- Fureur vertueuse active au depart
+    -- Paladin : une benediction de moi par joueur (Sagesse a mana, Puissance, Rois au tank et au chasseur)
     Z.class = "PALADIN" Z:BuildData() UnitGroupRolesAssigned = function() return "HEALER" end Update()
-    assert(Ids(me) == "19740,25780" and Spell(me, 19740) == "Bénédiction de sagesse", "paladin, joueur a mana : " .. tostring(Spell(me, 19740)))
+    assert(Ids(me) == "19740" and Spell(me, 19740) == "Bénédiction de sagesse", "paladin, joueur a mana : " .. tostring(Spell(me, 19740)))
+    -- Fureur vertueuse : seulement si le groupe me donne le role de tank (ou si mon arbre est Protection)
+    UnitGroupRolesAssigned = function(u) return (u == "player" or u == me.unit) and "TANK" or "HEALER" end Update()
+    assert(Ids(me) == "19740,25780" and Ids(other) == "19740", "paladin tank : " .. Ids(me))
+    UnitGroupRolesAssigned = function() return "HEALER" end Update()
     classes[other.unit] = "WARRIOR" Update()
     assert(Spell(other, 19740) == "Bénédiction de puissance", "guerrier : " .. tostring(Spell(other, 19740)))
     classes[other.unit] = "HUNTER" Update()
@@ -8436,7 +8439,9 @@ step("etape 26 a : buffs complets (quatre classes, JcE et JcJ, toutes les absenc
     AURAS["HELPFUL|PLAYER"] = { { name = "Bénédiction des rois", icon = 9, auraInstanceID = 42 } }
     Update() assert(Ids(other) == "", "ma benediction non reconnue : " .. Ids(other))
     AURAS = {}
+    UnitGroupRolesAssigned = function(u) return (u == "player" or u == me.unit) and "TANK" or "HEALER" end
     Z.db.buffWatch[25780] = { pve = false } Update()
+    UnitGroupRolesAssigned = function() return "HEALER" end
     assert(Ids(me) == "19740" and Ids(other) == "19740", "Fureur vertueuse decochee : " .. Ids(me))
     -- auras du paladin : une des miennes suffit, la derniere lancee est proposee
     extra[465], extra[19746] = "Aura de dévotion", "Aura de concentration"
@@ -13261,10 +13266,10 @@ step("buffs par role, lot 2 : mes choix retenus pour chaque specialisation, anci
     -- premiere specialisation connue : l'ancien choix est le sien, l'autre repart du depart
     Spec(11362)
     assert(Weapon() == 8017 and Z.char.lastChoice == nil and Z.char.specChoice[11362][8024] == 8017, "ancien choix perdu")
-    Spec(11363) assert(Weapon() == 8024, "choix d'une specialisation montre dans l'autre")
-    Cast(8232) assert(Weapon() == 8232, "dernier lance non retenu")
+    Spec(11363) assert(Weapon() == 8232, "choix d'une specialisation montre dans l'autre") -- (depart d'Amelioration, lot 3)
+    Cast(8024) assert(Weapon() == 8024, "dernier lance non retenu")
     Spec(11362) assert(Weapon() == 8017, "retour : choix de Restauration perdu")
-    Spec(11363) assert(Weapon() == 8232, "retour : choix d'Amelioration perdu")
+    Spec(11363) assert(Weapon() == 8024, "retour : choix d'Amelioration perdu")
     -- lance sans specialisation connue : c'est le plus recent, il passe avant
     Spec(nil) Cast(8033) assert(Weapon() == 8033, "sans specialisation")
     Spec(11363) assert(Weapon() == 8033 and Z.char.lastChoice == nil, "plus recent ignore")
@@ -13297,6 +13302,174 @@ step("buffs par role, lot 2 : mes choix retenus pour chaque specialisation, anci
   Z.db.buffWatch, Z.char.lastChoice, Z.char.specChoice = old.watch, old.last, old.spec
   rawset(_G, "UnitClass", old.class) rawset(_G, "C_ClassTalents", old.ct) rawset(_G, "C_Traits", old.tr)
   Z:BuildData() Z:Refresh()
+  assert(ok, err)
+end)
+
+step("buffs par role, lot 3 : mes buffs pour chaque classe et chaque arbre, cri de guerre seulement quand il est lancable", function()
+  local saved = {} for k, v in pairs(Z.db) do saved[k] = type(v) == "table" and CopyTable(v) or v end
+  local old = { class = UnitClass, zclass = Z.class, ct = rawget(_G, "C_ClassTalents"), tr = rawget(_G, "C_Traits"), name = C_Spell.GetSpellName,
+    known = C_SpellBook.IsSpellKnown, isUnit = UnitIsUnit, roles = UnitGroupRolesAssigned, usable = C_Spell.IsSpellUsable, last = Z.char.lastChoice,
+    spec = Z.char.specChoice, now = NOW, power = UnitPowerType, instance = INSTANCE, itype = INSTANCE_TYPE, weapon = rawget(_G, "GetWeaponEnchantInfo") }
+  local ok, err = pcall(function()
+    local names = { [6673] = "Cri de guerre", [19506] = "Aura de précision", [13165] = "Aspect du faucon", [13163] = "Aspect du singe",
+      [13161] = "Aspect de la bête", [20043] = "Aspect de la nature", [5118] = "Aspect du guépard", [13159] = "Aspect de la meute",
+      [6117] = "Armure du mage", [7302] = "Armure de glace", [168] = "Armure de givre", [1459] = "Intelligence des arcanes",
+      [706] = "Armure démoniaque", [687] = "Peau de démon", [25780] = "Fureur vertueuse", [465] = "Aura de dévotion", [7294] = "Aura de vindicte",
+      [19740] = "Bénédiction de puissance", [19742] = "Bénédiction de sagesse", [408510] = "Bouclier d'eau", [324] = "Bouclier de foudre",
+      [8024] = "Arme Langue de feu", [8017] = "Arme Croque-roc", [8232] = "Arme Furie-des-vents", [8033] = "Arme de givre",
+      [1126] = "Marque du fauve", [588] = "Feu intérieur", [408514] = "Bouclier de terre" }
+    local unknown, spent, class, role, rage = {}, {}, "WARRIOR", "NONE", false
+    C_Spell.GetSpellName = function(id) return names[id] or old.name(id) end
+    C_SpellBook.IsSpellKnown = function(id) return not unknown[id] and (names[id] ~= nil or old.known(id)) end
+    C_Spell.IsSpellUsable = function(spell) if spell == "Cri de guerre" then return rage end return true end
+    local me = Z.buttons[1]
+    UnitIsUnit = function(a, b) return a == b or (b == "player" and a == me.unit) end
+    local function Me(u) return u == "player" or u == me.unit end
+    UnitClass = function(u) if Me(u) then return class, class end return old.class(u) end
+    UnitGroupRolesAssigned = function(u) return Me(u) and role or "NONE" end
+    rawset(_G, "GetWeaponEnchantInfo", function() return false, 0 end)
+    rawset(_G, "C_ClassTalents", { GetActiveConfigID = function() return 7 end })
+    local trees = {}
+    rawset(_G, "C_Traits", {
+      GetConfigInfo = function() return { treeIDs = { 42 } } end,
+      GetGroupDisplayInfoByTreeID = function() local l = {} for i, id in ipairs(trees) do l[i] = { groupID = id } end return l end,
+      GetGroupCurrencyInfo = function(_, ids) return { { currencyInfos = { { spent = spent[ids[1]] or 0 } } } } end,
+    })
+    INSTANCE, INSTANCE_TYPE, AURAS = true, "party", {}
+    Z.db.buffWatch, Z.db.buffRenew, Z.db.missingBuffs, Z.db.buffPanel = {}, 75, true, true
+    Z.char.lastChoice, Z.char.specChoice = nil, nil
+    -- mes buffs sur moi qui sont proposes, dans l'ordre (ceux du groupe de cote)
+    local function Mine()
+      RunUpdates()
+      local t = {}
+      for _, m in ipairs(me.missingBuffs or {}) do if m.check.self then t[#t + 1] = m.spell end end
+      return table.concat(t, ", ")
+    end
+    local function Be(name, list, spec)
+      class, trees = name, list
+      spent = spec and { [spec] = 40 } or {}
+      if Z.class ~= name then Z.class = name Z:BuildData() end
+      FireEvent("ACTIVE_COMBAT_CONFIG_CHANGED", 7)
+      Z:BuildData() Z:Refresh()
+    end
+    local function Expect(what, label) local got = Mine() assert(got == what, label .. " : " .. got .. " au lieu de " .. what) end
+    local T = { WARRIOR = { 11650, 11657, 11670 }, PALADIN = { 11486, 11541, 11559 }, HUNTER = { 11372, 11371, 11370 }, ROGUE = { 11580, 11573, 11572 },
+      PRIEST = { 11608, 11615, 11622 }, SHAMAN = { 11326, 11363, 11362 }, MAGE = { 11582, 11594, 11601 }, WARLOCK = { 11629, 11636, 11637 },
+      DRUID = { 11328, 11347, 11340 } }
+
+    -- les 27 arbres
+    rage = true
+    local hunter, mage, lock = "Aura de précision, Aspect du faucon", "Armure du mage", "Armure démoniaque"
+    local wanted = {
+      WARRIOR = { "Cri de guerre", "Cri de guerre", "Cri de guerre" }, ROGUE = { "", "", "" }, HUNTER = { hunter, hunter, hunter },
+      PALADIN = { "Aura de dévotion", "Fureur vertueuse, Aura de vindicte", "Aura de vindicte" },
+      PRIEST = { "Feu intérieur", "Feu intérieur", "Feu intérieur" }, MAGE = { mage, mage, mage }, WARLOCK = { lock, lock, lock },
+      SHAMAN = { "Bouclier de foudre, Arme Langue de feu", "Bouclier de foudre, Arme Furie-des-vents", "Bouclier d'eau" },
+      DRUID = { "", "", "" },
+    }
+    for name, list in pairs(T) do
+      for place, spec in ipairs(list) do Be(name, list, spec) Expect(wanted[name][place], name .. " " .. place) end
+    end
+
+    -- guerrier : rien sans rage, propose des qu'il en a, retire s'il la perd ; le jeu previent sans cesse, une seule relecture par changement
+    rage = false Be("WARRIOR", T.WARRIOR, 11650) Expect("", "cri de guerre sans rage")
+    local queued, queue = 0, Z.QueueAuras
+    Z.QueueAuras = function(b) if b == me then queued = queued + 1 end return queue(b) end
+    for _ = 1, 10 do FireEvent("SPELL_UPDATE_USABLE") end assert(queued == 0, "case relue sans changement")
+    rage = true for _ = 1, 10 do FireEvent("SPELL_UPDATE_USABLE") end
+    Z.QueueAuras = queue
+    assert(queued == 1, "relectures : " .. queued) Expect("Cri de guerre", "cri de guerre avec rage")
+    rage = false FireEvent("SPELL_UPDATE_USABLE") Expect("", "rage perdue")
+    rage = MakeSecret() FireEvent("SPELL_UPDATE_USABLE") Expect("", "reponse secrete")
+    -- la fenetre fermee par la croix ne revient pas parce que la rage va et vient (C77), le cri pose puis perdu la rouvre
+    local function News() for _, row in ipairs(Z.BuffRows()) do if row.spell == "Cri de guerre" then return true end end end
+    rage = true FireEvent("SPELL_UPDATE_USABLE") Mine() assert(News(), "ligne du cri de guerre absente")
+    Z.db.buffPlace = "FREE"
+    local panel = Z:BuffPanel()
+    Z:UpdateBuffPanel() assert(panel:IsShown(), "fenetre absente")
+    panel.close:Run("OnClick") panel:Hide() Z:UpdateBuffPanel() assert(not panel:IsShown(), "croix sans effet")
+    rage = false FireEvent("SPELL_UPDATE_USABLE") Mine()
+    rage = true FireEvent("SPELL_UPDATE_USABLE") Mine() Z:UpdateBuffPanel()
+    assert(News() and not panel:IsShown(), "croix oubliee quand la rage revient")
+    AURAS["HELPFUL"] = { { name = "Cri de guerre", icon = 9, auraInstanceID = 70 } } Z:Refresh() Mine()
+    AURAS = {} Z:Refresh() Mine() Z:UpdateBuffPanel() assert(panel:IsShown(), "cri perdu apres la croix : fenetre absente")
+    -- celui d'un autre guerrier compte jusqu'a sa fin ; le mien (3 minutes) est repris au quart de sa duree, pas avant
+    NOW = 5000
+    local function Shout(left, from)
+      AURAS["HELPFUL"] = { { name = "Cri de guerre", icon = 9, auraInstanceID = 71, duration = 180, expirationTime = NOW + left, sourceUnit = from } }
+      Z:Refresh()
+    end
+    Shout(50, "player") Expect("", "mon cri, 50 s restantes")
+    Shout(40, "player") Expect("Cri de guerre", "mon cri, 40 s restantes")
+    Shout(40, "party3") Expect("", "cri d'un autre guerrier")
+    AURAS = {}
+
+    -- chaman : Restauration, Amelioration, puis retour : arme et bouclier changent aussitot
+    Be("SHAMAN", T.SHAMAN, 11362)
+    FireEvent("WEAPON_ENCHANT_CHANGED") -- (l'heure a change : infobulle de l'arme relue)
+    Expect("Bouclier d'eau", "Restauration")
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 324) Z:Refresh() Expect("Bouclier de foudre", "dernier bouclier lance")
+    Be("SHAMAN", T.SHAMAN, 11363) Expect("Bouclier de foudre, Arme Furie-des-vents", "Amelioration")
+    unknown[8232] = true Z:BuildData() Z:Refresh() Expect("Bouclier de foudre, Arme Croque-roc", "Furie-des-vents pas encore apprise")
+    unknown[8232] = nil
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 408510)
+    for _, check in ipairs(Z.buffChecks) do if check.id == 408510 then assert(check.spell == "Bouclier d'eau", "ligne pas a jour apres le lancer") end end
+    Be("SHAMAN", T.SHAMAN, 11362) Expect("Bouclier de foudre", "retour : son bouclier, toujours sans arme")
+    -- arme lancee par lui-meme en Restauration : suivie ensuite
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 8024) Z:Refresh() Expect("Bouclier de foudre, Arme Langue de feu", "arme choisie en Restauration")
+    -- l'un ou l'autre des boucliers suffit, d'ou qu'il vienne
+    AURAS["HELPFUL"] = { { name = "Bouclier d'eau", icon = 9, auraInstanceID = 72 } } Z:Refresh() Expect("Arme Langue de feu", "un seul bouclier") AURAS = {}
+    -- sans aucun talent : le premier connu, comme avant
+    Z.char.lastChoice, Z.char.specChoice = nil, nil
+    Be("SHAMAN", T.SHAMAN, nil) Expect("Bouclier d'eau, Arme Langue de feu", "sans talent")
+    unknown[408510] = true Z:BuildData() Z:Refresh() Expect("Bouclier de foudre, Arme Langue de feu", "sans talent ni bouclier d'eau") unknown[408510] = nil
+
+    -- paladin Sacre : la Fureur vertueuse vient avec le role de tank donne par le groupe, et repart avec lui
+    Be("PALADIN", T.PALADIN, 11486) Expect("Aura de dévotion", "Sacre")
+    role = "TANK" FireEvent("PLAYER_ROLES_ASSIGNED") Expect("Fureur vertueuse, Aura de dévotion", "Sacre inscrit tank")
+    role = "HEALER" FireEvent("PLAYER_ROLES_ASSIGNED") Expect("Aura de dévotion", "Sacre redevenu soigneur")
+    role = MakeSecret() FireEvent("PLAYER_ROLES_ASSIGNED") Expect("Aura de dévotion", "role secret") role = "NONE"
+
+    -- chasseur : un aspect de deplacement compte, jamais propose ; celui d'un autre chasseur (Meute) ne compte pas
+    Be("HUNTER", T.HUNTER, 11371)
+    local function Aspect(filter) AURAS = { ["HELPFUL"] = { { name = "Aspect de la meute", icon = 9, auraInstanceID = 73 } } }
+      if filter then AURAS[filter] = AURAS["HELPFUL"] end Z:Refresh() end
+    Aspect("HELPFUL|PLAYER") Expect("Aura de précision", "mon aspect de la meute")
+    Aspect() Expect("Aura de précision, Aspect du faucon", "aspect d'un autre chasseur") AURAS = {}
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 5118) Z:Refresh() Expect("Aura de précision, Aspect du faucon", "guepard propose")
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 13163) Z:Refresh() Expect("Aura de précision, Aspect du singe", "dernier aspect")
+
+    -- mage : la derniere armure lancee dans cette specialisation ; demoniste de bas niveau : Peau de demon
+    Be("MAGE", T.MAGE, 11601) FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 7302) Z:Refresh() Expect("Armure de glace", "derniere armure")
+    Be("MAGE", T.MAGE, 11594) Expect("Armure du mage", "autre specialisation")
+    unknown[6117], unknown[7302] = true, true Z:BuildData() Z:Refresh() Expect("Armure de givre", "mage de bas niveau")
+    unknown[706] = true Be("WARLOCK", T.WARLOCK, 11629) Expect("Peau de démon", "demoniste de bas niveau")
+    AURAS["HELPFUL"] = { { name = "Armure démoniaque", icon = 9, auraInstanceID = 74 } } Z:Refresh() Expect("", "armure demoniaque comptee") AURAS = {}
+    unknown = {}
+
+    -- options : des noms courts, aucun sort « # »
+    for name, texts in pairs({ HUNTER = { "Aspect (le dernier lancé)" }, MAGE = { "Armure (la dernière lancée)" }, SHAMAN = { "Bouclier d'eau ou Bouclier de foudre" } }) do
+      Be(name, T[name], T[name][1])
+      Z:ToggleOptions("Joueurs") Z.buffWatchBox:Update()
+      local all = {}
+      for _, row in ipairs(Z.buffWatchBox.lines) do if row:IsShown() then all[#all + 1] = row.name:GetText() end end
+      all = table.concat(all, "|")
+      for _, text in ipairs(texts) do assert(all:find(text, 1, true) and (Z.translations.enUS[text] or name == "SHAMAN"), name .. " : " .. all) end
+      assert(not all:find("#", 1, true), "sort sans nom : " .. all)
+      Z:ToggleOptions()
+    end
+  end)
+  C_Spell.GetSpellName, C_SpellBook.IsSpellKnown, UnitIsUnit, UnitClass = old.name, old.known, old.isUnit, old.class
+  UnitGroupRolesAssigned, C_Spell.IsSpellUsable, NOW, INSTANCE, INSTANCE_TYPE = old.roles, old.usable, old.now, old.instance, old.itype
+  rawset(_G, "C_ClassTalents", { GetActiveConfigID = function() return 7 end })
+  rawset(_G, "C_Traits", { GetConfigInfo = function() return { treeIDs = { 42 } } end,
+    GetGroupDisplayInfoByTreeID = function() return { { groupID = 11326 } } end,
+    GetGroupCurrencyInfo = function() return { { currencyInfos = { { spent = 0 } } } } end })
+  FireEvent("ACTIVE_COMBAT_CONFIG_CHANGED", 7) -- plus de specialisation pour la suite
+  rawset(_G, "C_ClassTalents", old.ct) rawset(_G, "C_Traits", old.tr) rawset(_G, "GetWeaponEnchantInfo", old.weapon)
+  for k, v in pairs(saved) do Z.db[k] = v end
+  Z.char.lastChoice, Z.char.specChoice, Z.class, AURAS = old.last, old.spec, old.zclass, {}
+  Z:BuildData() Z:Refresh() RunUpdates()
   assert(ok, err)
 end)
 

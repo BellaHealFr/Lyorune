@@ -174,7 +174,7 @@ end
 -- seulement, lu sur ma vraie arme (C65).
 local function Concerns(check, index)
 	if not Z.BuffFollowed(check) then return false end
-	if index == 2 then return check.self and true or false end
+	if index == 2 then return check.self and Z.BuffCastable(check) or false end
 	if check.weapon then return false end
 	if check.self then return false end
 	return not check.mana or not CLASS_POWER[ClassOf(index)]
