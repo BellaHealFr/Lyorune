@@ -146,6 +146,8 @@ Z.defaults = {
 	combatBuffs = true,        -- en combat, le jeu cache les buffs : mes buffs à reposer, d'après la mémoire, en gris (Auras.lua, Due)
 	pvpBuffs = true,           -- même chose en combat en champ de bataille et en arène ; là, seul ce réglage décide (Auras.lua, Due)
 	buffPanel = true,          -- panneau des buffs manquants, cliquable (hors combat, Buffs.lua), buffs uniques compris
+	tankBuffs = "TANK",        -- buffs de tank (Fureur vertueuse) : quand je tanke (rôle, talents, posture, seul), ou toujours (Data.lua)
+	tankBuffWarn = true,       -- en groupe, mon buff de tank posé sans être le tank : un avertissement à l'écran (Data.lua)
 	combatKey = true,          -- en combat, la touche du prochain buff relance mon buff unique sur son porteur (Buffs.lua)
 	buffPlace = "FRAMES",      -- où : collé sous les cadres, à la forme des cases (départ), ou fenêtre posée où l'on veut
 	buffWatch = {},            -- « Mes buffs » : buffWatch[numéro du buff] = { pve = bool, pvp = bool, [arbre de talents] = { pve, pvp } } ; absent : le départ de Data.lua
@@ -293,6 +295,7 @@ Z.choices = {
 	text = { { "DEFICIT", "Vie manquante" }, { "PERCENT", "Pourcentage" }, { "CURRENT", "Vie et total" }, { "NONE", "Aucun" } },
 	hotStyle = { { "ICONS", "Icônes" }, { "BARS", "Barres fines" } },
 	buffPlace = { { "FRAMES", "Avec les cadres" }, { "FREE", "Où vous voulez" } },
+	tankBuffs = { { "TANK", "Quand je tanke" }, { "ALWAYS", "Toujours" } },
 	castIndicator = { { "OFF", "Aucun" }, { "BAR", "Barre sous ma case" }, { "RING", "Anneau au curseur" } },
 	cooldownShow = { { "ALL", "Tous mes sorts" }, { "COOLING", "En recharge seulement" } },
 	debuffMode = { { "ALL", "Tous" }, { "USEFUL", "Utiles" }, { "DISPEL", "Ceux que je dissipe" } },

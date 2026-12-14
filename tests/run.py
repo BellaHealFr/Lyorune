@@ -22343,6 +22343,64 @@ step("allegement : case preparee sans joueur, completee a son premier joueur, me
   Z.buttons[count + 1] = nil
 end)
 
+step("C83 : buffs de tank (seul, role, posture, Toujours) et avertissement", function()
+  local old = { role = UnitGroupRolesAssigned, grouped = GROUPED, show = Z.db.tankBuffs, warn = Z.db.tankBuffWarn,
+    byName = C_UnitAuras.GetAuraDataBySpellName, checks = Z.buffChecks, add = UIErrorsFrame.AddMessage }
+  local said = {}
+  local ok, err = pcall(function()
+    local tank = { tank = true, names = { ["Fureur vertueuse"] = true } }
+    Z.db.tankBuffs, Z.db.tankBuffWarn = "TANK", true
+    -- seul : propose, quelle que soit la specialisation (comme un autre addon)
+    GROUPED = false UnitGroupRolesAssigned = function() return "NONE" end
+    assert(Z.BuffForMe(tank), "seul : propose")
+    -- en groupe : soigneur pour le groupe, non ; aucun role ni talent, oui ; tank, oui
+    GROUPED = true UnitGroupRolesAssigned = function() return "HEALER" end
+    assert(not Z.BuffForMe(tank), "groupe, soigneur : pas propose")
+    UnitGroupRolesAssigned = function() return "NONE" end
+    assert(Z.BuffForMe(tank), "groupe sans role ni talent : propose")
+    UnitGroupRolesAssigned = function(u) return u == "player" and "TANK" or "NONE" end
+    assert(Z.BuffForMe(tank), "groupe, tank : propose")
+    -- Toujours
+    UnitGroupRolesAssigned = function() return "HEALER" end Z.db.tankBuffs = "ALWAYS"
+    assert(Z.BuffForMe(tank), "Toujours : propose")
+    Z.db.tankBuffs = "TANK"
+    -- posture de tank, sans role du groupe : je suis tank ; secret : non
+    UnitGroupRolesAssigned = function() return "NONE" end
+    GetShapeshiftForm = function() return 1 end
+    GetShapeshiftFormInfo = function() return nil, nil, nil, 71 end
+    FireEvent("UPDATE_SHAPESHIFT_FORM")
+    assert(Z.UnitRole("player") == "TANK", "posture defensive : tank")
+    GetShapeshiftFormInfo = function() return nil, nil, nil, 2457 end
+    FireEvent("UPDATE_SHAPESHIFT_FORM")
+    assert(Z.UnitRole("player") ~= "TANK", "posture de combat : pas tank")
+    GetShapeshiftForm = function() return MakeSecret() end
+    assert(not Z.MyTankForm(), "forme secrete : non")
+    GetShapeshiftForm, GetShapeshiftFormInfo = nil, nil
+    FireEvent("UPDATE_SHAPESHIFT_FORM")
+    -- avertissement : en groupe, pas tank, le buff sur moi ; une seule fois ; rien en tank
+    Z.buffChecks = { tank }
+    UIErrorsFrame.AddMessage = function(_, text) said[#said + 1] = text end
+    C_UnitAuras.GetAuraDataBySpellName = function(unit, name) if unit == "player" and name == "Fureur vertueuse" then return { name = name } end end
+    UnitGroupRolesAssigned = function() return "HEALER" end
+    Z.CheckTankBuff() Z.CheckTankBuff()
+    assert(#said == 1 and said[1]:find("Fureur vertueuse", 1, true), "avertissement une fois : " .. #said)
+    UnitGroupRolesAssigned = function(u) return u == "player" and "TANK" or "NONE" end
+    Z.CheckTankBuff()
+    UnitGroupRolesAssigned = function() return "HEALER" end Z.db.tankBuffWarn = false
+    Z.CheckTankBuff()
+    assert(#said == 1, "tank ou reglage eteint : rien")
+    C_UnitAuras.GetAuraDataBySpellName = function() return MakeSecret() end Z.db.tankBuffWarn = true
+    Z.CheckTankBuff()
+    assert(#said == 1, "aura secrete : rien")
+  end)
+  GetShapeshiftForm, GetShapeshiftFormInfo = nil, nil
+  UnitGroupRolesAssigned, GROUPED, Z.db.tankBuffs, Z.db.tankBuffWarn = old.role, old.grouped, old.show, old.warn
+  C_UnitAuras.GetAuraDataBySpellName, Z.buffChecks, UIErrorsFrame.AddMessage = old.byName, old.checks, old.add
+  FireEvent("UPDATE_SHAPESHIFT_FORM")
+  Z.CheckTankBuff()
+  assert(ok, err)
+end)
+
 step("allegement : cadres en combat seulement, cases completees d'avance hors combat", function()
   local h, saved, ahead = Z.headers[1], Z.db.visibility, Z.headers[1].cellsAhead
   local count, child = #Z.buttons, h:GetAttribute("child1")

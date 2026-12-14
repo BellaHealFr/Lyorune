@@ -627,11 +627,69 @@ function Z.SetBuffWatched(check, context, value)
 	all[check.id] = next(chosen) and chosen or nil
 end
 
--- Un buff de tank (Fureur vertueuse) : ma spécialisation est celle d'un tank, ou le groupe me donne ce rôle
-local function Tanking()
+-- Postures et formes de tank (sort de la posture, GetShapeshiftFormInfo) : Posture défensive, Forme d'ours, Forme
+-- d'ours redoutable. Numéros de Forever vérifiés hors jeu (addon porté sur Forever). Une classe ajoutée : sa posture ici.
+Z.tankForms = { [71] = true, [5487] = true, [9634] = true }
+
+-- Suis-je dans une posture ou une forme de tank ? Réponse absente ou secrète : non.
+function Z.MyTankForm()
+	if not (GetShapeshiftForm and GetShapeshiftFormInfo) then return false end
+	local index = GetShapeshiftForm()
+	if Z.IsSecret(index) or type(index) ~= "number" or index == 0 then return false end
+	local spell = select(4, GetShapeshiftFormInfo(index))
+	return not Z.IsSecret(spell) and Z.tankForms[spell or 0] == true
+end
+
+-- Je tanke : ma spécialisation est celle d'un tank, ou le groupe (ou ma posture, Roles.lua) me donne ce rôle
+local function TankRole()
 	local _, role = Z.MySpec()
 	return role == "TANK" or Z.UnitRole("player") == "TANK"
 end
+
+-- Un buff de tank (Fureur vertueuse) : réglé « Toujours », ou je tanke, ou seul (toute spécialisation), ou en groupe
+-- sans rien qui dise mon rôle (aucun rôle du groupe, aucun point de talent dépensé). C83 : un paladin tank de bas
+-- niveau ne se voyait rien proposer.
+local function Tanking()
+	if Z.db.tankBuffs == "ALWAYS" or TankRole() or not IsInGroup() then return true end
+	local role = Z.UnitRole("player")
+	return not Z.MySpec() and (role == nil or role == "NONE")
+end
+
+-- En groupe, hors combat, sans être le tank : un de mes buffs de tank est sur moi (il attire les monstres). Un
+-- avertissement à l'écran, une seule fois tant que rien ne change. Lu par son nom : tous les rangs comptent.
+local tankWarned = false
+function Z.CheckTankBuff()
+	local on = false
+	if Z.db.tankBuffWarn and IsInGroup() and not InCombatLockdown() and C_UnitAuras.GetAuraDataBySpellName then
+		for _, check in ipairs(Z.buffChecks or {}) do
+			if check.tank then
+				for name in pairs(check.names) do
+					local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", name, "HELPFUL")
+					if ok and aura and not Z.IsSecret(aura) then on = name break end
+				end
+			end
+			if on then break end
+		end
+		if on and TankRole() then on = false end -- (le rôle n'est lu que si le buff est sur moi)
+	end
+	if on and not tankWarned then
+		UIErrorsFrame:AddMessage(Z.L["%s est sur vous alors que vous n'êtes pas le tank : retirez-le."]:format(on), 1, 0.6, 0.1)
+	end
+	tankWarned = on and true or false
+end
+-- Mon buff de tank lancé : relu juste après (l'aura arrive avec un petit retard)
+local tankCast = CreateFrame("Frame")
+tankCast:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+tankCast:SetScript("OnEvent", function(_, _, _, _, spell)
+	if Z.IsSecret(spell) or not Z.db or not Z.db.tankBuffWarn or not IsInGroup() then return end
+	local name = spell and Z.SpellName(spell)
+	for _, check in ipairs(Z.buffChecks or {}) do
+		if check.tank and name and check.names[name] then
+			C_Timer.After(0.3, function() Z:Try("buff de tank", Z.CheckTankBuff) end)
+			return
+		end
+	end
+end)
 
 -- Ce buff sert-il à mon rôle ? Non pour un buff de tank sans être tank, ni pour une ligne sans rien à proposer dans ma
 -- spécialisation (Z.LastChoice).
