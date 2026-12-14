@@ -314,6 +314,9 @@ Z.classSkin = { DRUID = "DRUID", PRIEST = "PRIEST", PALADIN = "PALADIN", SHAMAN 
 --                        dernier que j'ai lancé, sinon le premier connu de la liste
 --   aura = { id }        auras du paladin, aspects du chasseur : une des miennes suffit (celle d'un autre joueur ne
 --                        compte pas) ; la dernière lancée est proposée, sinon le départ
+--   oneEach = true       (avec aura) le jeu ne garde qu'une aura de chaque sorte sur un joueur : celle qu'un autre
+--                        paladin fait déjà porter rend la mienne inutile, une autre de ma liste est proposée
+--                        (réglage « auraOther », Z.AuraFor)
 --   last = { id }        boucliers du chaman, armures du mage : un seul suffit ; le dernier lancé, sinon le départ
 --   start = { [arbre] = { id } }  départ d'une ligne weapon, aura ou last pour cette spécialisation (Z.talentTrees) :
 --                        le premier connu ; false : rien de proposé tant que je n'en ai pas lancé un moi-même.
@@ -348,7 +351,7 @@ Z.raidBuffs = {
 		  greater = { 25782, 25894, 25898, 25899 } }, -- leurs versions supérieures, dans le même ordre : celle d'un autre
 		                                -- paladin vaut la simple (jamais proposée par-dessus) ; une absente du jeu est ignorée
 		{ 25780, self = true, tank = true }, -- Fureur vertueuse (menace : un soigneur ou un DPS n'en veut pas)
-		{ aura = { 465, 19746, 7294, 20218, 19876, 19888, 19891 }, self = true, -- Auras : dévotion, concentration,
+		{ aura = { 465, 19746, 7294, 20218, 19876, 19888, 19891 }, self = true, oneEach = true, -- Auras : dévotion, concentration,
 		                                -- vindicte, sainteté, résistance à l'ombre, au givre, au feu
 		  start = { [11541] = { 7294 }, [11559] = { 7294 } } }, -- Protection et Vindicte : aura de vindicte
 	},
@@ -531,7 +534,7 @@ function Z.BuffCheck(entry)
 	local ids = Z.BuffIds(entry)
 	local check = { id = ids[1], ids = ids, names = {}, self = entry.self, mana = entry.mana, pve = entry.pve,
 		pvp = entry.pvp, raid = entry.raid, start = entry.start, tank = entry.tank, usable = entry.usable,
-		duration = entry.duration }
+		duration = entry.duration, oneEach = entry.oneEach }
 	for _, id in ipairs(ids) do
 		local name = Z.SpellName(id)
 		if name then check.names[name] = true end
@@ -595,6 +598,36 @@ function Z.GroupSpell(check)
 	return check.groupSpell
 end
 
+-- Composant de la version de groupe (objet de marchand), par rang : { sort du rang, objet }, le plus haut rang
+-- d'abord. Seul compte l'objet du plus haut rang que je connais : c'est lui que le jeu lance. Numéros vérifiés
+-- hors jeu (addon porté sur Forever, sa liste des composants). Une version de groupe ajoutée : sa ligne ici.
+Z.reagents = {
+	[21562] = { { 21564, 17029 }, { 21562, 17028 } }, -- Prière de robustesse : Chandelle sacrée, Chandelle sainte
+	[27681] = { { 27681, 17029 } },                    -- Prière d'Esprit : Chandelle sacrée
+	[27683] = { { 27683, 17029 } },                    -- Prière de protection contre l'Ombre : Chandelle sacrée
+	[21849] = { { 21850, 17026 }, { 21849, 17021 } }, -- Don du fauve : Racine-épine sauvage, Baies sauvages
+	[23028] = { { 23028, 17020 } },                    -- Illumination des arcanes : Poudre des arcanes
+}
+Z.reagentFree = 1225503 -- talent qui retire le coût en composants de tous les sorts (même source)
+
+-- L'objet que demande la version de groupe de ce buff, sinon nil (aucun composant, ou talent qui les retire)
+function Z.ReagentItem(check)
+	local ranks = check.groupId and Z.reagents[check.groupId]
+	-- (Z.KnowsRank, Clicks.lua : le jeu ne répond oui que pour le plus haut rang appris)
+	if not ranks or Z.KnowsRank(Z.reagentFree) then return end
+	for _, rank in ipairs(ranks) do
+		if Z.KnowsRank(rank[1]) then return rank[2] end
+	end
+	return ranks[#ranks][2]
+end
+
+-- Combien j'en porte dans mes sacs ; réponse absente ou secrète : nil
+function Z.ReagentCount(item)
+	local count = C_Item and C_Item.GetItemCount and C_Item.GetItemCount(item)
+	if Z.IsSecret(count) or type(count) ~= "number" then return end
+	return count
+end
+
 -- Ce buff est-il dans ma liste (« Mes buffs », options) pour ce lieu ? Mon choix pour ma spécialisation du moment
 -- (buffWatch[buff][numéro d'arbre]), sinon mon choix commun (fait sans spécialisation, ou avant que les choix en
 -- dépendent), sinon le départ de Data.lua
@@ -627,11 +660,69 @@ function Z.SetBuffWatched(check, context, value)
 	all[check.id] = next(chosen) and chosen or nil
 end
 
--- Un buff de tank (Fureur vertueuse) : ma spécialisation est celle d'un tank, ou le groupe me donne ce rôle
-local function Tanking()
+-- Postures et formes de tank (sort de la posture, GetShapeshiftFormInfo) : Posture défensive, Forme d'ours, Forme
+-- d'ours redoutable. Numéros de Forever vérifiés hors jeu (addon porté sur Forever). Une classe ajoutée : sa posture ici.
+Z.tankForms = { [71] = true, [5487] = true, [9634] = true }
+
+-- Suis-je dans une posture ou une forme de tank ? Réponse absente ou secrète : non.
+function Z.MyTankForm()
+	if not (GetShapeshiftForm and GetShapeshiftFormInfo) then return false end
+	local index = GetShapeshiftForm()
+	if Z.IsSecret(index) or type(index) ~= "number" or index == 0 then return false end
+	local spell = select(4, GetShapeshiftFormInfo(index))
+	return not Z.IsSecret(spell) and Z.tankForms[spell or 0] == true
+end
+
+-- Je tanke : ma spécialisation est celle d'un tank, ou le groupe (ou ma posture, Roles.lua) me donne ce rôle
+local function TankRole()
 	local _, role = Z.MySpec()
 	return role == "TANK" or Z.UnitRole("player") == "TANK"
 end
+
+-- Un buff de tank (Fureur vertueuse) : réglé « Toujours », ou je tanke, ou seul (toute spécialisation), ou en groupe
+-- sans rien qui dise mon rôle (aucun rôle du groupe, aucun point de talent dépensé). C83 : un paladin tank de bas
+-- niveau ne se voyait rien proposer.
+local function Tanking()
+	if Z.db.tankBuffs == "ALWAYS" or TankRole() or not IsInGroup() then return true end
+	local role = Z.UnitRole("player")
+	return not Z.MySpec() and (role == nil or role == "NONE")
+end
+
+-- En groupe, hors combat, sans être le tank : un de mes buffs de tank est sur moi (il attire les monstres). Un
+-- avertissement à l'écran, une seule fois tant que rien ne change. Lu par son nom : tous les rangs comptent.
+local tankWarned = false
+function Z.CheckTankBuff()
+	local on = false
+	if Z.db.tankBuffWarn and IsInGroup() and not InCombatLockdown() and C_UnitAuras.GetAuraDataBySpellName then
+		for _, check in ipairs(Z.buffChecks or {}) do
+			if check.tank then
+				for name in pairs(check.names) do
+					local ok, aura = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", name, "HELPFUL")
+					if ok and aura and not Z.IsSecret(aura) then on = name break end
+				end
+			end
+			if on then break end
+		end
+		if on and TankRole() then on = false end -- (le rôle n'est lu que si le buff est sur moi)
+	end
+	if on and not tankWarned then
+		UIErrorsFrame:AddMessage(Z.L["%s est sur vous alors que vous n'êtes pas le tank : retirez-le."]:format(on), 1, 0.6, 0.1)
+	end
+	tankWarned = on and true or false
+end
+-- Mon buff de tank lancé : relu juste après (l'aura arrive avec un petit retard)
+local tankCast = CreateFrame("Frame")
+tankCast:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+tankCast:SetScript("OnEvent", function(_, _, _, _, spell)
+	if Z.IsSecret(spell) or not Z.db or not Z.db.tankBuffWarn or not IsInGroup() then return end
+	local name = spell and Z.SpellName(spell)
+	for _, check in ipairs(Z.buffChecks or {}) do
+		if check.tank and name and check.names[name] then
+			C_Timer.After(0.3, function() Z:Try("buff de tank", Z.CheckTankBuff) end)
+			return
+		end
+	end
+end)
 
 -- Ce buff sert-il à mon rôle ? Non pour un buff de tank sans être tank, ni pour une ligne sans rien à proposer dans ma
 -- spécialisation (Z.LastChoice).
@@ -717,6 +808,17 @@ function Z.LastChoice(check)
 		if found then return found end
 	end
 	return check.choices[1]
+end
+
+-- Aura à proposer (paladin) quand d'autres paladins en font déjà porter (taken : { [nom] = true }, réglage
+-- « auraOther ») : la dernière lancée ou le départ si elle est libre, sinon la première libre de ma liste ; nil si
+-- toutes sont prises, ou si rien n'est proposé tant que je n'en ai pas lancé une (départ « false »).
+function Z.AuraFor(check, taken)
+	local choice = Z.LastChoice(check)
+	if not choice or not taken or not taken[choice.name] then return choice end
+	for _, other in ipairs(check.choices) do
+		if not taken[other.name] then return other end
+	end
 end
 
 -- Reconstruit les tables rapides utilisées en combat. Appelé au démarrage et quand les sorts changent.

@@ -531,6 +531,19 @@ end
 -- Rien n'est lu en boucle : seulement à l'arrivée d'une aura.
 ----------------------------------------------------------------------------------------------------
 local known, knownCount = {}, 0       -- numéro d'aura -> nom de mon sort
+-- Buffs de cette ligne qu'un autre joueur lui a posés (présents, mais pas de moi) : { [nom] = true }, sinon nil.
+-- Une version supérieure compte pour la simple (check.covers, Data.lua : bénédictions).
+local function PosedByOthers(check, present, mine)
+	local taken
+	for name in pairs(check.names) do
+		if present[name] and not mine[name] then
+			taken = taken or {}
+			taken[check.covers and check.covers[name] or name] = true
+		end
+	end
+	return taken
+end
+
 local lastCast, lastCastTime = nil, 0
 local CAST_WINDOW = 0.3               -- secondes entre mon sort et l'aura qu'il pose
 
@@ -1182,15 +1195,13 @@ local function FindMissingBuffs(b, unit)
 				if check.blessing then
 					-- bénédictions qu'un autre paladin lui a posées : jamais reprises, la suivante de sa ligne est proposée ;
 					-- une version supérieure compte pour la simple (check.covers, Data.lua)
-					local taken
-					for name in pairs(check.names) do
-						if present[name] and not mine[name] then
-							taken = taken or {}
-							taken[check.covers and check.covers[name] or name] = true
-						end
-					end
-					choice = Z.BlessingFor(check, unit, taken)
+					choice = Z.BlessingFor(check, unit, PosedByOthers(check, present, mine))
 					if not choice then left = math.huge end -- aucune choisie, ou toutes déjà posées par d'autres
+				elseif check.oneEach and Z.db.auraOther then
+					-- auras qu'un autre paladin fait déjà porter (le jeu n'en garde qu'une de chaque sorte) : une autre
+					-- des miennes est proposée ; toutes prises, ou rien à proposer, aucune (Z.AuraFor, Data.lua)
+					choice = Z.AuraFor(check, PosedByOthers(check, present, mine))
+					if not choice then left = math.huge end
 				else
 					choice = Z.LastChoice(check)
 				end

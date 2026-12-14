@@ -148,6 +148,12 @@ Z.defaults = {
 	combatBuffs = true,        -- en combat, le jeu cache les buffs : mes buffs à reposer, d'après la mémoire, en gris (Auras.lua, Due)
 	pvpBuffs = true,           -- même chose en combat en champ de bataille et en arène ; là, seul ce réglage décide (Auras.lua, Due)
 	buffPanel = true,          -- panneau des buffs manquants, cliquable (hors combat, Buffs.lua), buffs uniques compris
+	tankBuffs = "TANK",        -- buffs de tank (Fureur vertueuse) : quand je tanke (rôle, talents, posture, seul), ou toujours (Data.lua)
+	tankBuffWarn = true,       -- en groupe, mon buff de tank posé sans être le tank : un avertissement à l'écran (Data.lua)
+	reagentWarn = true,        -- composant de la version de groupe : « composant manquant » ou stock bas sur la ligne (Buffs.lua)
+	reagentLow = 5,            -- stock bas : composants restants à partir desquels le nombre s'affiche (0 : jamais)
+	auraOther = true,          -- aura qu'un autre paladin fait déjà porter : une autre de ma liste est proposée (Data.lua)
+	buffHideTaxi = true,       -- panneau des buffs manquants caché pendant un trajet en vol (pas les cases), de retour à l'arrivée (Buffs.lua)
 	combatKey = true,          -- en combat, la touche du prochain buff relance mon buff unique sur son porteur (Buffs.lua)
 	buffPlace = "FRAMES",      -- où : collé sous les cadres, à la forme des cases (départ), ou fenêtre posée où l'on veut
 	buffWatch = {},            -- « Mes buffs » : buffWatch[numéro du buff] = { pve = bool, pvp = bool, [arbre de talents] = { pve, pvp } } ; absent : le départ de Data.lua
@@ -255,6 +261,7 @@ Z.limits = {
 	scale = { 50, 200, 5, unit = "%" }, petSize = { 40, 100, 5, unit = "%" }, gridSize = { 2, 20, 1 }, placement = { -240, 240, 1, size = { 50, 300, 10 } }, -- placement : décalage d'un élément dans chaque sens (jusqu'à la plus grande largeur de case, 1.49.0), et sa taille en % de sa taille d'origine
 	lowHealthAt = { 10, 60, 5, unit = "%" }, threatGlow = { 0, 100, 25, unit = "%" }, healthyFadeAt = { 50, 100, 5, unit = "%" }, powerHeight = { 2, 60, 1 }, privateAuraSize = { 12, 40, 2, unit = "px" }, hotCount = { 1, 6, 1 }, otherHotCount = { 1, 3, 1 }, debuffCount = { 2, 5, 1 }, dispelCount = { 1, 3, 1 }, manaThreshold = { 5, 80, 5, unit = "%" }, regenThreshold = { 50, 100, 5, unit = "%" },
 	buffRenew = { 0, 900, 15, unit = "s" }, buffGroupAt = { 2, 5, 1, unit = "joueurs" },
+	reagentLow = { 0, 20, 1 },
 }
 
 -- Le plus petit nombre permis pour un réglage : celui de la forme (Z.shapes, « min », Themes.lua), sinon Z.limits.
@@ -295,6 +302,7 @@ Z.choices = {
 	text = { { "DEFICIT", "Vie manquante" }, { "PERCENT", "Pourcentage" }, { "CURRENT", "Vie et total" }, { "NONE", "Aucun" } },
 	hotStyle = { { "ICONS", "Icônes" }, { "BARS", "Barres fines" } },
 	buffPlace = { { "FRAMES", "Avec les cadres" }, { "FREE", "Où vous voulez" } },
+	tankBuffs = { { "TANK", "Quand je tanke" }, { "ALWAYS", "Toujours" } },
 	castIndicator = { { "OFF", "Aucun" }, { "BAR", "Barre sous ma case" }, { "RING", "Anneau au curseur" } },
 	cooldownShow = { { "ALL", "Tous mes sorts" }, { "COOLING", "En recharge seulement" } },
 	debuffMode = { { "ALL", "Tous" }, { "USEFUL", "Utiles" }, { "DISPEL", "Ceux que je dissipe" } },
@@ -343,6 +351,7 @@ Z.notInProfile = {
 	buffPanel = true, combatKey = true, buffPlace = true, castIndicator = true, buffWatch = true, buffRenew = true, buffGroupAt = true,
 	cooldownPanel = true, cooldownShow = true, cooldownIgnored = true, groupCooldowns = true, cooldownShare = true, totemPanel = true,
 	buffGroups = true, blessingPick = true, blessingSync = true,
+	tankBuffs = true, tankBuffWarn = true, reagentWarn = true, reagentLow = true, auraOther = true, buffHideTaxi = true,
 	placement = true, -- propre à chaque personnage (1.49.0) ; un profil en garde une copie à part (places, Share.lua)
 }
 

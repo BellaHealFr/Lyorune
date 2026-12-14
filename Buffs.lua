@@ -630,9 +630,29 @@ function Z.GroupCover(unit, check)
 	return mine and mine[check] and check.groupIcon or nil
 end
 
+-- Composants comptés à la dernière lecture : { [objet] = nombre }. Un nombre qui change (achat, sort lancé) relit
+-- le panneau (BAG_UPDATE_DELAYED, plus bas).
+local reagentSeen = {}
+
+-- Composant de la version de groupe voulue (réglage « reagentWarn ») : 0 quand il manque et que la version simple
+-- est proposée à sa place, le nombre quand il passe sous le seuil « reagentLow », sinon nil ; puis l'objet.
+local function ReagentState(check, groupSpell)
+	if not Z.db.reagentWarn or not Z.GroupWanted(check) then return end
+	local item = Z.ReagentItem(check)
+	local count = item and Z.ReagentCount(item)
+	if not count then return end
+	reagentSeen[item] = count
+	if count == 0 then
+		if not groupSpell then return 0, item end -- (le jeu la dit lançable quand même : on le croit)
+	elseif groupSpell and count <= Z.db.reagentLow then
+		return count, item
+	end
+end
+
 function Z.BuffRows()
 	local result, covered, byCheck = {}, {}, {}
 	wipe(watched)
+	wipe(reagentSeen)
 	-- les entrées de chaque buff, par groupe, dans l'ordre de la liste (groupe puis nom), en une seule passe. Buff
 	-- dont la version de groupe touche tout le raid : tous les joueurs ensemble (groupe 1), familiers à part (0)
 	for _, entry in ipairs(Missing()) do
@@ -656,6 +676,9 @@ function Z.BuffRows()
 		local groupSpell = Z.GroupSpell(check)
 		local simple = Z.BuffWatched(check) or not groupSpell
 		local groupAt = simple and Z.db.buffGroupAt or 1
+		local reagent, reagentItem = ReagentState(check, groupSpell)
+		-- composant manquant : dit seulement là où la version de groupe serait partie (assez de joueurs sans le buff)
+		local wantAt = Z.BuffWatched(check) and Z.db.buffGroupAt or 1
 		for _, group in ipairs(order) do
 			local players = byGroup[group]
 			-- seuls comptent les joueurs que le sort de groupe toucherait : à sa portée (un joueur loin garde sa
@@ -685,7 +708,8 @@ function Z.BuffRows()
 			local grouped = aim and #reached >= groupAt
 			if grouped then
 				result[#result + 1] = { check = check, spell = groupSpell, icon = check.groupIcon or check.icon, unit = aim.unit,
-					group = group, count = #reached, players = reached, whole = check.raid }
+					group = group, count = #reached, players = reached, whole = check.raid,
+					reagent = reagent, reagentItem = reagentItem }
 				for _, entry in ipairs(reached) do
 					if not entry.fake then -- (le faux groupe ne couvre jamais ma vraie case)
 						covered[entry.unit] = covered[entry.unit] or {}
@@ -694,9 +718,11 @@ function Z.BuffRows()
 				end
 			end
 			if simple then
+				local short = reagent == 0 and group > 0 and #players >= wantAt and 0 or nil
 				for _, entry in ipairs(grouped and rest or players) do
 					result[#result + 1] = { check = check, spell = entry.spell, spell2 = groupSpell, icon = entry.icon,
-						unit = entry.unit, name = entry.name, class = entry.class, away = grouped and entry.away, fake = entry.fake }
+						unit = entry.unit, name = entry.name, class = entry.class, away = grouped and entry.away, fake = entry.fake,
+						reagent = short, reagentItem = short and reagentItem }
 				end
 			end
 		end
@@ -758,6 +784,15 @@ local function RowEnter(self)
 	if self.spell2Name then
 		local key = self.spell2Raid and "Clic droit : %s (tout le raid)" or "Clic droit : %s (tout son groupe)"
 		GameTooltip:AddLine(L[key]:format(self.spell2Name), 0.8, 0.8, 0.8)
+	end
+	if self.reagent then
+		local item = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(self.reagentItem)
+		item = type(item) == "string" and not issecret(item) and item or L["son composant"]
+		if self.reagent == 0 then
+			GameTooltip:AddLine(L["Sans %s dans vos sacs, %s ne peut pas partir : la version simple est proposée, joueur par joueur."]:format(item, self.groupName or ""), 1, 0.6, 0.2, true)
+		else
+			GameTooltip:AddLine(L["%s : plus que %d dans vos sacs."]:format(item, self.reagent), 1, 0.6, 0.2, true)
+		end
 	end
 	if Z.AurasHidden() then -- champ de bataille, arène : le jeu cache les buffs (BuffMemory.lua)
 		GameTooltip:AddLine(L["Buffs cachés par le jeu ici : Lyorune retient vos propres buffs, pas ceux des autres joueurs."], 1, 0.82, 0.3, true)
@@ -867,15 +902,25 @@ local function GroupLabel(entry)
 end
 Z.BuffGroupLabel = GroupLabel -- (pour les tests)
 
--- Texte d'une entrée : « Tout le raid (nombre) », « Nom (tank) » ou le nom ; et sa couleur
+-- Composant de la version de groupe : « composant manquant », ou le nombre qui reste quand il est bas ; sinon nil
+local function ReagentNote(entry)
+	local count = entry.reagent
+	if not count then return end
+	if count == 0 then return Z.L["composant manquant"] end
+	return Z.L["composants : %d"]:format(count)
+end
+
+-- Texte d'une entrée : « Tout le raid (nombre) », « Nom (tank) » ou le nom, suivi du composant en orange s'il y a
+-- lieu ; et sa couleur
 local function EntryText(entry)
-	local L = Z.L
+	local note = ReagentNote(entry)
+	note = note and "  |cffff9933" .. note .. "|r" or ""
 	if entry.count then
-		return GroupLabel(entry) .. "  |cffb3b3b3(" .. entry.count .. ")|r", unpack(UI.accent)
+		return GroupLabel(entry) .. "  |cffb3b3b3(" .. entry.count .. ")|r" .. note, unpack(UI.accent)
 	elseif entry.why then
-		return entry.name .. "  |cffb3b3b3(" .. entry.why .. ")|r", Z.ClassColor(entry.class)
+		return entry.name .. "  |cffb3b3b3(" .. entry.why .. ")|r" .. note, Z.ClassColor(entry.class)
 	end
-	return entry.name, Z.ClassColor(entry.class)
+	return entry.name .. note, Z.ClassColor(entry.class)
 end
 
 -- Réglages communs d'un bouton du jeu qui lance le buff d'une entrée (ligne de la fenêtre ou case du bloc)
@@ -890,6 +935,7 @@ local function Arm(button, entry)
 	button.zFake = FakeOf(entry) and entry or nil -- (mode test)
 	button.unitToken, button.spellName, button.spell2Name, button.why = entry.unit, entry.spell, entry.spell2, entry.why
 	button.spell2Raid = entry.spell2 and entry.check.raid
+	button.reagent, button.reagentItem, button.groupName = entry.reagent, entry.reagentItem, entry.check.groupSpell
 	-- attributs du jeu posés seulement s'ils changent (la même ligne revient à chaque relecture du panneau)
 	if button.armed and button.armUnit == unit and button.armSpell1 == spell1 and button.armSpell2 == spell2
 		and button.armDown == down then return end
@@ -1052,7 +1098,11 @@ local function StyleTile(tile, entry, others)
 	tile.label:SetText(who or "")
 	tile.label:SetTextColor(r, g, b)
 	tile.label:Show()
-	if others and others > 0 then
+	if entry.reagent then -- composant manquant ou bas, en orange, avant « +N » (sinon jamais vu dans un groupe)
+		local more = others and others > 0 and ("+" .. others .. " · ") or ""
+		tile.sub:SetText(more .. ReagentNote(entry))
+		tile.sub:SetTextColor(1, 0.6, 0.2)
+	elseif others and others > 0 then
 		tile.sub:SetText(others == 1 and L["+1 autre"] or L["+%d autres"]:format(others))
 		tile.sub:SetTextColor(0.85, 0.85, 0.85)
 	else
@@ -1351,6 +1401,14 @@ local function SampleList()
 		class = select(2, UnitClass("player")), sample = true } }
 end
 
+-- Sur un trajet en vol (griffon, wyverne) avec le réglage « buffHideTaxi » : rien à poser avant l'arrivée.
+-- Réponse absente ou secrète : non.
+function Z.OnTaxi()
+	if not Z.db.buffHideTaxi or not UnitOnTaxi then return false end
+	local taxi = UnitOnTaxi("player")
+	return not issecret(taxi) and taxi == true
+end
+
 function Z:UpdateBuffPanel()
 	queued = false
 	if InCombatLockdown() then return end -- les boutons du jeu ne bougent plus en combat
@@ -1359,8 +1417,9 @@ function Z:UpdateBuffPanel()
 	-- mort ou fantôme : rien ne peut partir avant mon retour (C30)
 	local dead = UnitIsDeadOrGhost("player")
 	dead = not issecret(dead) and dead
-	-- panneau éteint : aucune ligne « Groupe N », les cases gardent l'icône de la version simple
-	local read = not dead and Z.db.buffPanel and (#Z.buffChecks > 0 or #Z.uniqueChecks > 0)
+	-- panneau éteint, ou sur un trajet en vol (réglage « buffHideTaxi ») : aucune ligne « Groupe N », les cases
+	-- gardent l'icône de la version simple
+	local read = not dead and not Z.OnTaxi() and Z.db.buffPanel and (#Z.buffChecks > 0 or #Z.uniqueChecks > 0)
 	local list = read and Z.BuffRows() or {}
 	if not read then KeepCover({}) wipe(watched) end
 	SetNextBuff(list[1])
@@ -1411,9 +1470,21 @@ Z:OnRosterSettled(function()
 	Z:QueueBuffPanel()
 	if Z.PlaceCooldowns then Z.PlaceCooldowns() end -- un chasseur a pu changer de place : son familier aussi (C81)
 end)
-for _, event in ipairs({ "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
+-- le jeu rend ou reprend la main au départ et à l'arrivée d'un trajet en vol
+for _, event in ipairs({ "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED" }) do
 	Z:On(event, function() Z:QueueBuffPanel() end)
 end
+-- le jeu peut ne dire « en vol » qu'un peu après la perte de contrôle : une seconde lecture, une seconde plus tard
+Z:On("PLAYER_CONTROL_LOST", function()
+	if Z.db.buffHideTaxi then C_Timer.After(1, function() Z:QueueBuffPanel() end) end
+end)
+-- un composant compté par le panneau change dans les sacs (achat, sort de groupe lancé) : relecture, hors combat
+Z:On("BAG_UPDATE_DELAYED", function()
+	if InCombatLockdown() then return end
+	for item, count in pairs(reagentSeen) do
+		if Z.ReagentCount(item) ~= count then Z:QueueBuffPanel() return end
+	end
+end)
 
 -- /lyorune porteur [nom] : le joueur qui reçoit mes buffs uniques à la place du tank (le joueur survolé, ou ma
 -- cible). Le même joueur une 2e fois, ou sans joueur : retour au tank. Gardé pour ce personnage.

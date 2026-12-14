@@ -44,6 +44,7 @@ local pending = false         -- annonce ratée (combat de boss, envoi freiné) 
 local gatherAt, retryAt = -60, -60 -- heure de la dernière annonce groupée, du dernier nouvel essai
 local gathering = false       -- une annonce groupée est prévue
 local readAfterCombat = false
+local tankForm = false        -- je suis dans une posture ou une forme de tank (Z.MyTankForm, Data.lua)
 
 -- Le groupe de talents le plus rempli (C_Traits : les trois arbres de Forever sont des groupes d'un même arbre).
 -- Rend lisible (vrai ou faux), puis le groupe (table du jeu), ses points et sa place dans la liste du jeu (1 à 3 : l'arbre de
@@ -87,7 +88,21 @@ end
 local function Refresh()
 	if Z.RefreshRoles then Z.RefreshRoles() end -- Frames.lua : l'icône et ce qui dépend du rôle
 	if Z.RecheckAllBuffs then Z.RecheckAllBuffs() end -- buffs de tank, bénédictions, porteur d'un buff unique
+	if Z.CheckTankBuff then Z.CheckTankBuff() end -- mon buff de tank posé sans être le tank (Data.lua)
 end
+
+-- Ma posture ou ma forme de tank (Posture défensive, Forme d'ours) : sans rôle du groupe, elle me fait tank, comme
+-- un addon de buffs porté sur Forever le devine. Relue à chaque changement de forme, rien n'est refait si elle ne
+-- change pas de sens (un druide change souvent de forme).
+local function ReadForm()
+	local now = Z.MyTankForm()
+	if now ~= tankForm then
+		tankForm = now
+		Refresh()
+	end
+end
+Z:On("UPDATE_SHAPESHIFT_FORM", ReadForm)
+Z:On("PLAYER_ENTERING_WORLD", ReadForm)
 
 -- Annonce de mon rôle au groupe, seulement s'il a changé depuis la dernière (force : nouveau venu dans le groupe).
 -- Plusieurs annonces forcées en quelques secondes (arrivée dans un raid) n'en font qu'une.
@@ -172,6 +187,7 @@ end
 Z:On("PLAYER_REGEN_ENABLED", function()
 	if readAfterCombat then readAfterCombat = false ReadSoon() end
 	if pending then Announce(true) end
+	Z.CheckTankBuff()
 end)
 
 -- Groupe stable : les rôles des joueurs partis sont oubliés (un druide qui revient en ayant changé de talents
@@ -187,6 +203,7 @@ Z:OnRosterSettled(function()
 		end
 	end
 	if pending then Announce(true) end
+	Z.CheckTankBuff() -- (arrivée dans un groupe, rôle changé)
 end)
 
 -- Message reçu d'un membre du groupe (Comm.lua a déjà vérifié le préfixe, le débit et l'appartenance au groupe)
@@ -261,6 +278,11 @@ function Z.UnitRole(unit)
 	local game = UnitGroupRolesAssigned(unit)
 	if issecret(game) then game = nil end
 	if game == "NONE" and Z.IsMainTank(unit) then return "TANK" end
+	-- moi, sans rôle du groupe, en posture ou forme de tank : tank (le druide garde d'abord le rôle de ses talents)
+	if game == "NONE" and tankForm then
+		local me = unit == "player" or UnitIsUnit(unit, "player") -- (réponse secrète : pas moi)
+		if not issecret(me) and me and not (TalentsFirst() and myRole) then return "TANK" end
+	end
 	if not Z.db.talentRole or (not specRole and otherCount == 0 and specCount == 0) then return game end
 	local _, class = UnitClass(unit)
 	-- Le cas courant : le jeu donne un rôle, et il passe avant les talents de cette classe. Aucun nom à lire.

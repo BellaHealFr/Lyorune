@@ -22493,6 +22493,164 @@ step("allegement : case preparee sans joueur, completee a son premier joueur, me
   Z.buttons[count + 1] = nil
 end)
 
+step("C83 : buffs de tank (seul, role, posture, Toujours) et avertissement", function()
+  local old = { role = UnitGroupRolesAssigned, grouped = GROUPED, show = Z.db.tankBuffs, warn = Z.db.tankBuffWarn,
+    byName = C_UnitAuras.GetAuraDataBySpellName, checks = Z.buffChecks, add = UIErrorsFrame.AddMessage }
+  local said = {}
+  local ok, err = pcall(function()
+    local tank = { tank = true, names = { ["Fureur vertueuse"] = true } }
+    Z.db.tankBuffs, Z.db.tankBuffWarn = "TANK", true
+    -- seul : propose, quelle que soit la specialisation (comme un autre addon)
+    GROUPED = false UnitGroupRolesAssigned = function() return "NONE" end
+    assert(Z.BuffForMe(tank), "seul : propose")
+    -- en groupe : soigneur pour le groupe, non ; aucun role ni talent, oui ; tank, oui
+    GROUPED = true UnitGroupRolesAssigned = function() return "HEALER" end
+    assert(not Z.BuffForMe(tank), "groupe, soigneur : pas propose")
+    UnitGroupRolesAssigned = function() return "NONE" end
+    assert(Z.BuffForMe(tank), "groupe sans role ni talent : propose")
+    UnitGroupRolesAssigned = function(u) return u == "player" and "TANK" or "NONE" end
+    assert(Z.BuffForMe(tank), "groupe, tank : propose")
+    -- Toujours
+    UnitGroupRolesAssigned = function() return "HEALER" end Z.db.tankBuffs = "ALWAYS"
+    assert(Z.BuffForMe(tank), "Toujours : propose")
+    Z.db.tankBuffs = "TANK"
+    -- posture de tank, sans role du groupe : je suis tank ; secret : non
+    UnitGroupRolesAssigned = function() return "NONE" end
+    GetShapeshiftForm = function() return 1 end
+    GetShapeshiftFormInfo = function() return nil, nil, nil, 71 end
+    FireEvent("UPDATE_SHAPESHIFT_FORM")
+    assert(Z.UnitRole("player") == "TANK", "posture defensive : tank")
+    GetShapeshiftFormInfo = function() return nil, nil, nil, 2457 end
+    FireEvent("UPDATE_SHAPESHIFT_FORM")
+    assert(Z.UnitRole("player") ~= "TANK", "posture de combat : pas tank")
+    GetShapeshiftForm = function() return MakeSecret() end
+    assert(not Z.MyTankForm(), "forme secrete : non")
+    GetShapeshiftForm, GetShapeshiftFormInfo = nil, nil
+    FireEvent("UPDATE_SHAPESHIFT_FORM")
+    -- avertissement : en groupe, pas tank, le buff sur moi ; une seule fois ; rien en tank
+    Z.buffChecks = { tank }
+    UIErrorsFrame.AddMessage = function(_, text) said[#said + 1] = text end
+    C_UnitAuras.GetAuraDataBySpellName = function(unit, name) if unit == "player" and name == "Fureur vertueuse" then return { name = name } end end
+    UnitGroupRolesAssigned = function() return "HEALER" end
+    Z.CheckTankBuff() Z.CheckTankBuff()
+    assert(#said == 1 and said[1]:find("Fureur vertueuse", 1, true), "avertissement une fois : " .. #said)
+    UnitGroupRolesAssigned = function(u) return u == "player" and "TANK" or "NONE" end
+    Z.CheckTankBuff()
+    UnitGroupRolesAssigned = function() return "HEALER" end Z.db.tankBuffWarn = false
+    Z.CheckTankBuff()
+    assert(#said == 1, "tank ou reglage eteint : rien")
+    C_UnitAuras.GetAuraDataBySpellName = function() return MakeSecret() end Z.db.tankBuffWarn = true
+    Z.CheckTankBuff()
+    assert(#said == 1, "aura secrete : rien")
+  end)
+  GetShapeshiftForm, GetShapeshiftFormInfo = nil, nil
+  UnitGroupRolesAssigned, GROUPED, Z.db.tankBuffs, Z.db.tankBuffWarn = old.role, old.grouped, old.show, old.warn
+  C_UnitAuras.GetAuraDataBySpellName, Z.buffChecks, UIErrorsFrame.AddMessage = old.byName, old.checks, old.add
+  FireEvent("UPDATE_SHAPESHIFT_FORM")
+  Z.CheckTankBuff()
+  assert(ok, err)
+end)
+
+step("buffs-plus : composant de la version de groupe, aura d'un autre paladin, cache en vol", function()
+  local saved = { warn = Z.db.reagentWarn, low = Z.db.reagentLow, other = Z.db.auraOther, taxi = Z.db.buffHideTaxi,
+    watch = Z.db.buffWatch, at = Z.db.buffGroupAt, renew = Z.db.buffRenew, panel = Z.db.buffPanel, missing = Z.db.missingBuffs,
+    known = C_SpellBook.IsSpellKnown, player = IsPlayerSpell, usable = C_Spell.IsSpellUsable, item = C_Item,
+    onTaxi = UnitOnTaxi, lastFn = Z.LastChoice, zclass = Z.class, instance = INSTANCE, itype = INSTANCE_TYPE, lastChoice = Z.char.lastChoice }
+  local ok, err = pcall(function()
+    -- 1. objet du plus haut rang connu ; talent sans composant : rien
+    local exact = {}
+    C_SpellBook.IsSpellKnown = function(id) return exact[id] == true or saved.known(id) end
+    IsPlayerSpell = function() return false end
+    local check = { groupId = 21562 }
+    assert(Z.ReagentItem(check) == 17028, "rang 1 : Chandelle sainte")
+    exact[21564] = true
+    assert(Z.ReagentItem(check) == 17029, "rang 2 : Chandelle sacree")
+    exact[Z.reagentFree] = true
+    assert(Z.ReagentItem(check) == nil, "talent sans composant : rien")
+    exact[Z.reagentFree] = nil
+    assert(Z.ReagentItem({ groupId = 1243 }) == nil and Z.ReagentItem({}) == nil, "sans composant : rien")
+    local bag = {}
+    C_Item = { GetItemCount = function(id) return bag[id] or 0 end, GetItemNameByID = function() return "Chandelle sacrée" end }
+    bag[17029] = 7
+    assert(Z.ReagentCount(17029) == 7, "compte")
+    C_Item.GetItemCount = function() return MakeSecret(3) end
+    assert(Z.ReagentCount(17029) == nil, "compte secret : nil")
+    C_Item.GetItemCount = function(id) return bag[id] or 0 end
+
+    -- panneau : pretre, Prière de robustesse sans chandelle : version simple marquee ; chandelles basses : nombre
+    INSTANCE, INSTANCE_TYPE = true, "party"
+    Z.db.buffWatch, Z.db.buffRenew, Z.db.buffGroupAt = {}, 0, 2
+    Z.db.missingBuffs, Z.db.buffPanel, Z.db.reagentWarn, Z.db.reagentLow = true, true, true, 5
+    Z.class = "PRIEST" Z:BuildData() AURAS = {} Z:Refresh() RunUpdates()
+    local function Rows(id)
+      local group, simple = nil, {}
+      for _, r in ipairs(Z.BuffRows()) do
+        if r.check.id == id then if r.count then group = r else simple[#simple + 1] = r end end
+      end
+      return group, simple
+    end
+    local g0 = Rows(1243)
+    assert(g0, "faux groupe : pas de ligne de groupe pour Robustesse")
+    do -- (assez de joueurs dans le faux groupe pour la version de groupe)
+      bag[17029] = 0
+      C_Spell.IsSpellUsable = function(id) if id == 21562 or id == "Prière de robustesse" then return false, false end return true, false end
+      local g, simple = Rows(1243)
+      assert(not g and #simple >= 2, "sans chandelle : version simple")
+      for _, r in ipairs(simple) do assert(r.reagent == 0 and r.reagentItem == 17029, "ligne simple sans composant manquant") end
+      Z.db.reagentWarn = false
+      g, simple = Rows(1243)
+      assert(simple[1] and simple[1].reagent == nil, "reglage eteint : rien")
+      Z.db.reagentWarn = true
+      C_Spell.IsSpellUsable = saved.usable
+      bag[17029] = 3
+      g = Rows(1243)
+      assert(g and g.reagent == 3, "stock bas sur la ligne de groupe")
+      bag[17029] = 6
+      g = Rows(1243)
+      assert(g and g.reagent == nil, "au-dessus du seuil : rien")
+      Z.db.reagentLow = 0 bag[17029] = 1
+      g = Rows(1243)
+      assert(g and g.reagent == nil, "seuil 0 : jamais le nombre")
+    end
+
+    -- 2. aura : la derniere si libre, sinon la premiere libre ; toutes prises ou depart false : rien
+    local a, b2, c = { name = "Aura de dévotion" }, { name = "Aura de concentration" }, { name = "Aura de vindicte" }
+    local fake = { id = 465, choices = { a, b2, c } }
+    Z.char.lastChoice = { [465] = 19746 }
+    Z.LastChoice = function() return b2 end
+    assert(Z.AuraFor(fake, nil) == b2, "rien de pris : la derniere")
+    assert(Z.AuraFor(fake, { ["Aura de concentration"] = true }) == a, "prise : la premiere libre")
+    assert(Z.AuraFor(fake, { ["Aura de dévotion"] = true, ["Aura de concentration"] = true, ["Aura de vindicte"] = true }) == nil, "toutes prises : rien")
+    Z.LastChoice = function() return nil end
+    assert(Z.AuraFor(fake, { ["Aura de dévotion"] = true }) == nil, "depart false : rien")
+    Z.LastChoice = saved.lastFn
+    local paladin
+    for _, entry in ipairs(Z.raidBuffs.PALADIN) do if entry.aura then paladin = entry end end
+    assert(paladin.oneEach, "auras du paladin marquees oneEach")
+    for _, entry in ipairs(Z.raidBuffs.HUNTER or {}) do assert(not entry.oneEach, "aspects du chasseur : pas oneEach") end
+
+    -- 3. vol
+    Z.db.buffHideTaxi = true
+    UnitOnTaxi = function() return true end
+    assert(Z.OnTaxi(), "en vol")
+    Z:UpdateBuffPanel()
+    assert(not (Z:BuffBlock() and Z:BuffBlock():IsShown()), "en vol : bandeau cache")
+    UnitOnTaxi = function() return MakeSecret(true) end
+    assert(not Z.OnTaxi(), "secret : non")
+    UnitOnTaxi = function() return true end Z.db.buffHideTaxi = false
+    assert(not Z.OnTaxi(), "reglage eteint : non")
+    UnitOnTaxi = nil Z.db.buffHideTaxi = true
+    assert(not Z.OnTaxi(), "fonction absente : non")
+  end)
+  Z.db.reagentWarn, Z.db.reagentLow, Z.db.auraOther, Z.db.buffHideTaxi = saved.warn, saved.low, saved.other, saved.taxi
+  Z.db.buffWatch, Z.db.buffGroupAt, Z.db.buffRenew, Z.db.buffPanel, Z.db.missingBuffs = saved.watch, saved.at, saved.renew, saved.panel, saved.missing
+  C_SpellBook.IsSpellKnown, IsPlayerSpell, C_Spell.IsSpellUsable, C_Item, UnitOnTaxi = saved.known, saved.player, saved.usable, saved.item, saved.onTaxi
+  Z.class, INSTANCE, INSTANCE_TYPE, Z.char.lastChoice = saved.zclass, saved.instance, saved.itype, saved.lastChoice
+  Z.LastChoice = saved.lastFn
+  Z:BuildData() Z:Refresh() RunUpdates() Z:UpdateBuffPanel()
+  assert(ok, err)
+end)
+
 step("allegement : cadres en combat seulement, cases completees d'avance hors combat", function()
   local h, saved, ahead = Z.headers[1], Z.db.visibility, Z.headers[1].cellsAhead
   local count, child = #Z.buttons, h:GetAttribute("child1")
