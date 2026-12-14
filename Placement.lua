@@ -373,6 +373,7 @@ end
 function Z.ForgetPlacementRanges()
 	cache = nil
 	Z.ForgetShrink()
+	Z.ForgetEdges() -- (trait vert des curseurs Largeur et Hauteur)
 	if Z.ForgetPresetFit then Z.ForgetPresetFit() end -- (profil prêt « Raid 40 », Share.lua)
 end
 

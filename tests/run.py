@@ -1453,7 +1453,7 @@ end)
 -- le texte de vie masqué (Barre, Bandeau), le nom reprend sa place
 step("profils prets a l'emploi : chaque forme garde sa disposition", function()
   local saved = {}
-  for _, key in ipairs({ "shape", "width", "height", "fontSize", "powerHeight", "spacing", "autoShrink", "text" }) do saved[key] = Z.db[key] end
+  for _, key in ipairs({ "shape", "width", "height", "fontSize", "powerHeight", "spacing", "autoShrink", "text", "screenPx" }) do saved[key] = Z.db[key] end
   for _, choice in ipairs(Z.choices.shape) do
     local id, shape = choice[1], Z.shapes[choice[1]]
     for _, preset in ipairs(Z.presets) do
@@ -1520,6 +1520,29 @@ step("profils prets a l'emploi : chaque forme garde sa disposition", function()
   Z.WithShape("BANNER", function() seen = { Z.db.shape, Z.CellSize() } end)
   assert(seen[1] == "BANNER" and seen[2] == 220 and seen[3] == 24 and Z.db.shape == "TILE" and Z.db.width == 120, "forme empruntee")
   assert(not pcall(Z.WithShape, "BAR", function() error("x") end) and Z.db.shape == "TILE" and Z.db.height == 60, "forme rendue apres erreur")
+  -- réduction gardée : une forme empruntée (autre texte, autre mana) calcule à part et rend celle des vraies cases
+  Z.db.autoShrink, MEMBERS = true, 40
+  Z.ForgetShrink() Z.CellSize()
+  local kept = Z.SwapShrink(nil) Z.SwapShrink(kept)
+  local count = #kept
+  Z.WithShape("TILE", function() Z.db.autoShrink = true Z.CellSize() Z.CellSize(20) end)
+  local after = Z.SwapShrink(nil) Z.SwapShrink(after)
+  assert(after == kept and #after == count, "reduction de la forme empruntee gardee avec les vraies cases")
+  -- « Raid 40 » cherché à part : ni la réduction ni les bornes des vraies cases ne changent
+  Z.ForgetPresetFit() Z.PresetValues("RAID40")
+  after = Z.SwapShrink(nil) Z.SwapShrink(after)
+  assert(after == kept and #after == count and Z.db.autoShrink == true, "recherche de Raid 40 gardee avec les vraies cases")
+  Z.db.autoShrink, MEMBERS = false, members
+  -- « Raid 40 » sans taille lisible (écran minuscule) : la forme à sa taille, et la légende le dit
+  local physical, uiScale = GetPhysicalScreenSize, UIParent.GetEffectiveScale
+  GetPhysicalScreenSize = function() return 640, 360 end
+  UIParent.GetEffectiveScale = function() return 0.5 end
+  Z.db.screenPx = true Z.ForgetPresetFit()
+  local v = Z.PresetValues("RAID40")
+  assert(v.unreadable and v.width == Z.shapes.TILE.width and v.height == Z.shapes.TILE.height, "raid 40 illisible : taille de la forme, signale")
+  GetPhysicalScreenSize, UIParent.GetEffectiveScale = physical, uiScale
+  Z.db.screenPx = false Z.ForgetPresetFit()
+  assert(not Z.PresetValues("RAID40").unreadable, "raid 40 lisible : rien a signaler")
   for key, value in pairs(saved) do Z.db[key] = value end
   Z.shapeUndo, Z.presetUndo = nil, nil
   Z:Refresh()
@@ -1553,6 +1576,12 @@ step("icones hors de la case : a droite de la case, colonnes et familiers ecarte
     assert(hots.perLine == Z.HotSlots(rows) and debuffs.perLine == Z.DebuffSlots(rows), id .. " : toutes les places gardees")
     assert(not debuffs.big or debuffs.big <= H + 4, id .. " : dissipables agrandis, jamais plus de 4 pixels au-dessus de la case")
     assert(rows.side == debuffs.x + debuffs.width - W and Z.SideRoom() == rows.side, id .. " : largeur ajoutee")
+    -- barres fines : sur la rangée sortie, jamais une case plus loin (Bandeau, relecture du 14/12/2026)
+    assert(rows.bars.point == "TOPLEFT" and rows.bars.x == W + 5, id .. " : barres fines hors de la case " .. rows.bars.point .. " " .. rows.bars.x)
+    -- mise en page : un seul calcul par taille de case, oublié ensuite ; un passage dans un passage continue
+    local inner
+    assert(Z.SideRoomPass(function() inner = Z.SideRoomPass(function() end) assert(Z.SideRoom() == rows.side) end) == true
+      and inner == false, id .. " : passage de mise en page")
     assert(rows.homes.name.w >= inside.homes.name.w, id .. " : le nom garde au moins sa place")
     local _, out = Z.PlacementOverlaps()
     for _, key in ipairs(out) do assert(key ~= "hots" and key ~= "debuffs", id .. " : pas signalees hors de la case") end
@@ -1605,6 +1634,9 @@ step("lisible sur mon ecran : pixels de l'ecran, plancher, lecture et trait vert
   -- trait vert : plus petite largeur lisible, plus petite ou égale à la taille de départ éteint
   Z.db.screenPx = false
   local edge = Z.ReadableEdge("width")
+  assert(Z.ReadableEdge("width") == edge, "trait vert : garde")
+  Z.ForgetPlacementRanges()
+  assert(Z.ReadableEdge("width") == edge, "trait vert : recalcule apres un reglage")
   assert(edge and edge <= 120 and edge >= Z.MinLimit("width"), "trait vert : largeur dans les bornes")
   local p2, _, _, all2 = Z.IconRead(edge, Z.db.height)
   assert(p2 >= 16 and all2, "trait vert : lisible a cette largeur")

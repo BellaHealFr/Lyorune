@@ -7215,6 +7215,7 @@ function ILL.ReadyCaption(id, name)
 	return "|cfff0f0f0" .. L[name] .. "|r" .. L[" : %d × %d, espacement %d"]:format(v.width, v.height, v.spacing)
 		.. (v.hotCount and L[", %d soins, %d affaiblissements"]:format(v.hotCount, v.debuffCount) or "")
 		.. (v.autoShrink and L[", réduites en grand raid"] or "")
+		.. (v.unreadable and L[" (aucune taille ne garde 16 px : taille de la forme)"] or "")
 end
 function ILL.ReadyFig(preset, index)
 	local R, id = ILL.READY, preset[1]

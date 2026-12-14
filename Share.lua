@@ -357,8 +357,10 @@ local function Fit(preset, shapeId, Clamp)
 	local shape, found = Z.shapes[shapeId], nil
 	local function Search()
 		local saved = {}
-		for _, k in ipairs({ "width", "height", "fontSize", "powerHeight", "hotCount", "debuffCount" }) do saved[k] = db[k] end
-		db.hotCount, db.debuffCount = preset[3].hotCount, preset[3].debuffCount
+		for _, k in ipairs({ "width", "height", "fontSize", "powerHeight", "hotCount", "debuffCount", "autoShrink" }) do saved[k] = db[k] end
+		-- (cases essayées à leur taille entière, sans réduction en grand raid ; leurs calculs gardés à part)
+		db.hotCount, db.debuffCount, db.autoShrink = preset[3].hotCount, preset[3].debuffCount, false
+		local kept, keptShrink = Z.SwapPlacementRanges(nil), Z.SwapShrink(nil)
 		local function Values(w, h)
 			return { width = w, height = h, fontSize = Clamp("fontSize", shape.fontSize * h / shape.height),
 				powerHeight = Clamp("powerHeight", shape.powerHeight * h / shape.height) }
@@ -385,6 +387,8 @@ local function Fit(preset, shapeId, Clamp)
 			end
 		end)
 		for k, value in pairs(saved) do db[k] = value end
+		Z.SwapPlacementRanges(kept)
+		Z.SwapShrink(keptShrink)
 		if not ok then error(err, 0) end
 	end
 	if shapeId == db.shape then Search() else Z.WithShape(shapeId, Search) end
@@ -413,12 +417,16 @@ function Z.PresetValues(id, shapeId)
 	-- Plus grande, déjà à la largeur permise (Bandeau) : la hauteur grandit quand même, sinon « Donjon » et « Grand et
 	-- lisible » donneraient la même case
 	if preset[3].scale > 1 and shape.shrink == "WIDTH" then kH = math.min(preset[3].scale, lim.height[2] / shape.height) end
-	local values = preset[3].fit and Fit(preset, shapeId and Z.shapes[shapeId] and shapeId or nil, Clamp) or {
+	local fit = preset[3].fit and Fit(preset, shapeId and Z.shapes[shapeId] and shapeId or nil, Clamp)
+	-- (« Raid 40 » sans taille lisible dans les bornes, écran trop petit par exemple : la forme à sa taille, et la
+	-- légende le dit, ILL.ReadyCaption)
+	local values = fit or {
 		width = Clamp("width", shape.width * kW), height = Clamp("height", shape.height * kH),
 		fontSize = Clamp("fontSize", shape.fontSize * kH), powerHeight = Clamp("powerHeight", shape.powerHeight * kH),
 	}
 	return { width = values.width, height = values.height, fontSize = values.fontSize, powerHeight = values.powerHeight,
-		spacing = preset[3].spacing, autoShrink = preset[3].autoShrink, hotCount = preset[3].hotCount, debuffCount = preset[3].debuffCount }
+		spacing = preset[3].spacing, autoShrink = preset[3].autoShrink, hotCount = preset[3].hotCount, debuffCount = preset[3].debuffCount,
+		unreadable = preset[3].fit and not fit or nil }
 end
 
 function Z:ApplyPreset(id)

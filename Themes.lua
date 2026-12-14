@@ -979,7 +979,8 @@ local function Lay(W, H, trial, floor, most, gone, tiny, extra)
 		local h = math.max(1, math.min(3, math.floor((row.height + GAP) / lines) - GAP))
 		rows.bars = { point = row.point, relative = row.relative, x = row.x, y = row.y, dirX = row.dirX, dirY = row.dirY,
 			perLine = cols, lines = lines, w = w, h = h, size = h, width = cols * (w + GAP) - GAP, height = lines * (h + GAP) - GAP }
-		if oneRow then -- Bandeau : le bloc de barres au milieu de la barre de vie
+		-- (hors de la case : elles restent à gauche de la rangée sortie, x = largeur + 5 compté depuis la gauche)
+		if oneRow and not outside then -- Bandeau : le bloc de barres au milieu de la barre de vie
 			rows.bars.point, rows.bars.y = "TOPRIGHT", -math.floor((hpH - rows.bars.height) / 2)
 		end
 	end
@@ -1080,6 +1081,7 @@ end
 -- placement (Z.ElementScale) agrandit ou réduit chaque rangée ; trop grande, elle passe à la ligne ou rapetisse.
 -- width, height : taille d'une case plus petite (familier), sinon celle des joueurs.
 function Z.AuraRows(width, height)
+	if width and height then return Build(width, height) end -- (taille donnée : pas de calcul de la case)
 	local W, H = Z.CellSize()
 	return Build(width or W, height or H)
 end
@@ -1087,9 +1089,26 @@ end
 -- Largeur ajoutée à droite d'une case par les icônes hors de la case (0 sans elles) : les colonnes, les familiers et
 -- le fond de groupe s'écartent d'autant (Frames.lua, Preview.lua, miniatures des options). width, height : une autre
 -- case que celle des joueurs (familier).
+-- Pendant une mise en page (Z.SideRoomPass, Frames.lua) : un seul calcul par taille de case, au lieu d'un par
+-- familier, colonne et cadre.
+local sidePass
+-- Fait fn() avec ce calcul gardé, oublié ensuite même si fn échoue. Rend false si un passage est déjà en cours
+-- (l'appelant continue alors lui-même), true une fois fn faite.
+function Z.SideRoomPass(fn)
+	if sidePass then return false end
+	sidePass = {}
+	local ok, err = pcall(fn)
+	sidePass = nil
+	if not ok then error(err, 0) end
+	return true
+end
 function Z.SideRoom(width, height)
 	if not Z.IconsOutside() then return 0 end
-	return Z.AuraRows(width, height).side or 0
+	local key = sidePass and (tostring(width) .. ":" .. tostring(height))
+	if key and sidePass[key] then return sidePass[key] end
+	local side = Z.AuraRows(width, height).side or 0
+	if key then sidePass[key] = side end
+	return side
 end
 
 Z.READABLE = FLOOR -- en dessous, une icône se lit mal
@@ -1130,16 +1149,22 @@ end
 
 -- Plus petite largeur (key "width", hauteur gardée) ou hauteur (key "height") où toutes les icônes réglées tiennent
 -- et se lisent (16 pixels, à l'écran avec screenPx) : le trait vert des curseurs et la phrase sous la hauteur des
--- options. nil : aucune dans les bornes du curseur (ou aucune icône montrée).
+-- options. nil : aucune dans les bornes du curseur (ou aucune icône montrée). Gardé jusqu'au prochain changement de
+-- réglage (Z.ForgetEdges, appelé par Z.ForgetPlacementRanges) : chaque dessin du curseur le redemande.
+local edges = {}
+function Z.ForgetEdges() edges = {} end
 function Z.ReadableEdge(key)
 	local db, limit = Z.db, Z.limits[key]
-	local low = Z.MinLimit(key)
-	for v = low, limit[2], math.max(1, limit[3] or 1) do
+	local id = key .. ":" .. db.shape .. ":" .. db.width .. ":" .. db.height
+	if edges[id] ~= nil then return edges[id] or nil end
+	local found
+	for v = Z.MinLimit(key), limit[2], math.max(1, limit[3] or 1) do
 		local px, _, _, all = Z.IconRead(key == "width" and v or db.width, key == "height" and v or db.height)
-		if not px then return nil end
-		if all and px >= FLOOR then return v end
+		if not px then break end
+		if all and px >= FLOOR then found = v break end
 	end
-	return nil
+	edges[id] = found or false
+	return found
 end
 
 -- Réduction en grand raid (Z.CellSize) : le facteur k, remonté juste ce qu'il faut pour que la case réduite reste
@@ -1149,6 +1174,14 @@ end
 -- jusqu'au prochain changement de réglage (Z:Refresh).
 local shrunk = {}
 function Z.ForgetShrink() shrunk = {} end
+-- Met de côté les calculs gardés et en pose d'autres (nil : aucun) ; rend ceux d'avant. La clé ne dit ni le texte,
+-- ni la mana, ni le nombre d'icônes : une forme empruntée (Z.WithShape) ou une recherche du profil « Raid 40 »
+-- (Share.lua) calcule à part, puis rend ceux des vraies cases.
+function Z.SwapShrink(other)
+	local kept = shrunk
+	shrunk = other or {}
+	return kept
+end
 function Z.ReadableShrink(k, how, width, height)
 	local db = Z.db
 	local shape, asked, floor = db.shape, k, Z.ReadableFloor() -- (screenPx : 16 pixels à l'écran)
@@ -1217,10 +1250,11 @@ function Z.WithShape(id, fn)
 	for _, key in ipairs(Z.shapeKeys) do saved[key] = db[key] end
 	db.shape, db.autoShrink = id, false
 	for _, key in ipairs(Z.shapeKeys) do db[key] = shape[key] end
-	local kept = Z.SwapPlacementRanges(nil)
+	local kept, keptShrink = Z.SwapPlacementRanges(nil), Z.SwapShrink(nil)
 	local ok, err = pcall(fn)
 	for key, value in pairs(saved) do db[key] = value end
 	Z.SwapPlacementRanges(kept)
+	Z.SwapShrink(keptShrink)
 	if not ok then error(err, 0) end
 end
 

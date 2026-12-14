@@ -1881,6 +1881,7 @@ Z.translations.enUS = {
 	["%s vous propose sa configuration..."] = "%s offers you their configuration...",
 	["%s, %d × %d"] = "%s, %d × %d",
 	[", réduites en grand raid"] = ", shrunk in large raids",
+	[" (aucune taille ne garde 16 px : taille de la forme)"] = " (no size keeps 16 px: shape's own size)",
 	["Accepter les configurations"] = "Accept configurations",
 	["Applique le code collé."] = "Applies the pasted code.",
 	["Applique le profil choisi, avec la place et la taille de ses éléments, même s'il vient d'un autre personnage. Le profil en cours est enregistré tout seul avant d'en changer."] = "Applies the chosen profile, with the position and size of its elements, even if it comes from another character. The profile in use is saved on its own first.",

@@ -2735,7 +2735,9 @@ Z:On("PLAYER_REGEN_ENABLED", function() Z.ReadyCells() end)
 -- réglages (_ignore), puis se replace une seule fois. Les cases ne perdent jamais leur place : elles ne sont
 -- détachées que pendant cette attente, et le replacement a lieu même si un réglage échoue.
 local layoutWave = 0
+-- (la place des icônes hors de la case, Z.SideRoom, calculée une fois par taille de case pour tout le passage)
 local function ApplyLayout()
+	if Z.SideRoomPass(ApplyLayout) then return end
 	local width, height = Z.CellSize()
 	local petWidth, petHeight = Z.PetSize()
 	for _, b in ipairs(buttons) do
