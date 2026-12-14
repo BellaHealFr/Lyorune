@@ -86,7 +86,8 @@ end
 -- absent : aucune.
 -- Les noms et les choix sont dans Z.choices.shape (Core.lua) ; pour en ajouter une, ajoutez les deux.
 -- « auras » : place et taille d'origine des rangées de mes soins sur la durée et des affaiblissements
---   size        : taille des icônes, en part de la hauteur de la case
+--   size        : taille voulue des icônes, en part de la hauteur de la case (formes étroites, lot A, 14/12/2026 :
+--                 16 pixels au départ, cette taille, 24 au plus, seulement si toutes les icônes et le nom y tiennent)
 --   hots, debuffs : coin de départ de chaque rangée
 --   hotLine, debuffLine : largeur permise à la rangée : "ROLE" jusqu'au rôle, au chef et à l'icône de classe,
 --                 "BUFF" jusqu'à mes buffs et aux gros défensifs, un nombre : part de la largeur de la case. Trop
@@ -346,11 +347,10 @@ end
 -- La vie (point H) : sous le nom en Tuile et Carré, au bout de la ligne en Barre et Bandeau ; « Vie et total »
 -- trop large pour sa place (ou sans deuxième ligne en Barre et Bandeau) : le pourcentage à la place.
 -- trial : case essayée pour la réduction en grand raid (Z.ReadableShrink) ; Z.CellSize attend ce calcul, jamais l'inverse
--- floor : la plus petite icône voulue (FLOOR) ; most : places de la rangée du Bandeau au plus, à cette taille (nil : sa
--- largeur seule) ; gone : ce que la case a déjà retiré à une plus grande taille d'icônes (Carré) ; tiny : la taille
--- voulue descend avec floor, sans s'arrêter à celle de la forme (Carré, dernier recours)
+-- size : taille des icônes (FLOOR, ou plus quand tout y tient : Fitted) ; most : places de la rangée du Bandeau au
+-- plus, à cette taille (nil : sa largeur seule)
 -- extra : pixels de plus pour les affaiblissements que je peux dissiper (BigExtra), nil : tous à la même taille
-local function Lay(W, H, trial, floor, most, gone, tiny, extra)
+local function Lay(W, H, trial, floor, most, extra)
 	local db, theme = Z.db, Z:Theme()
 	local shape = Z:Shape()
 	local rules = shape.auras or Z.shapes.TILE.auras
@@ -364,7 +364,7 @@ local function Lay(W, H, trial, floor, most, gone, tiny, extra)
 	local font = db.fontSize + (theme.fontBonus or 0)
 	local nameL, textL = math.ceil(font * Z.LETTERS), math.ceil((font - 1) * Z.LETTERS)
 	local textOn = db.text ~= "NONE"
-	local want = (most or tiny) and floor or math.max(floor, math.floor(H * rules.size + 0.5))
+	local want = floor
 	local inline = rules.inline
 	local canWrap = rules.wrap and not inline and Z.CanWrapAuras()
 	local roleOn, buffOn = db.showRole and true or false, db.missingBuffs and true or false
@@ -581,7 +581,7 @@ local function Lay(W, H, trial, floor, most, gone, tiny, extra)
 			{ "buff", "debuffs", buffOn },
 		}
 		for _, step in ipairs(steps) do
-			if step[3] and (gone and gone[step[1]] or Short(step[2])) then
+			if step[3] and Short(step[2]) then
 				rows.retreat[step[1]] = true
 				if step[1] == "class" then classOn = false TopRight() end
 			end
@@ -1005,50 +1005,56 @@ local function Lay(W, H, trial, floor, most, gone, tiny, extra)
 	return rows
 end
 
--- Case trop petite pour FLOOR (tailles gardées d'une ancienne version) : l'essentiel passe avant la taille des icônes.
--- Bandeau : moins de places (2 au moins), puis des icônes plus petites, tant que le nom n'a pas NAME_LEAST pixels
--- (nom masqué : tant que la vie et le gros défensif n'ont pas leur largeur).
--- Carré : des icônes plus petites pour garder deux affaiblissements et deux de mes soins ; si les quatre n'y tiennent
--- pas, les affaiblissements d'abord ; sinon la case reste telle quelle. SMALL : la plus petite taille essayée ; TINY : celle du
--- Carré quand des sorts dans les coins ne laissent sinon qu'un affaiblissement.
-local NAME_LEAST, SMALL, TINY = 24, 9, 7
--- least (case essayée pour la réduction) : inutile d'essayer des icônes plus petites, la réponse est déjà non (rend nil)
-local function Fitted(W, H, trial, least)
+-- Formes étroites, lot A (décision de l'auteur, 14/12/2026)
+-- Règle 1 : icônes à FLOOR (16 pixels), jamais moins ; seule la réduction choisie dans l'éditeur les rapetisse. Elles
+-- grandissent jusqu'à la taille de la forme (part de la hauteur de la case, BIGGEST au plus) seulement si toutes les
+-- icônes réglées et le nom y tiennent encore.
+-- Règle 2 : le nom garde la place de 8 lettres (Z.NameLeast). Ce qui manque de place part dans un ordre fixe (Lay) :
+-- soins des autres, 2e affaiblissement que je ne dissipe pas, mes soins en trop, affaiblissements (ceux à dissiper en
+-- dernier). Bandeau : une place de moins (2 au moins) tant que le nom (nom masqué : la vie et le gros défensif) n'a
+-- pas sa place.
+-- Largeur moyenne d'une minuscule, en tailles de police : 0,50 en Friz Quadrata (police du jeu, thèmes Épuré, Verre,
+-- Classique, Héroïque), 0,40 en Arial Narrow (Néon), lue dans les fichiers de police. La plus large compte.
+local NAME_LETTER, NAME_LETTERS, BIGGEST, TINY = 0.5, 8, 24, 7
+-- Largeur gardée au nom, en pixels, à la taille de police font (absente : celle des cases)
+function Z.NameLeast(font)
+	font = font or Z.db.fontSize + (Z:Theme().fontBonus or 0)
+	return math.ceil(NAME_LETTERS * NAME_LETTER * font)
+end
+local function Fitted(W, H, trial)
 	local db, rules = Z.db, Z:Shape().auras or Z.shapes.TILE.auras
 	local rows, with = Lay(W, H, trial, FLOOR), { FLOOR }
-	if not db.smallRetreat then return rows, with end
-	if rules.inline == "LINE" then
-		local most = (db.showHots and Z.HotSlots(rows) or 0) + (db.showDebuffs and Z.DebuffSlots(rows) or 0)
-		local floor = FLOOR
-		local function Tight(r)
-			if db.showName then return r.homes.name.w < NAME_LEAST end
-			return r.squeezed
-		end
-		-- case essayée : même avec le moins de places et les plus petites icônes permises, le nom n'y tient pas
-		if least and Tight(rows)
-			and Tight(Lay(W, H, trial, math.max(SMALL, math.min(FLOOR, least)), math.min(most, 2))) then return nil end
-		while Tight(rows) and floor >= SMALL do
-			if least and floor < least then return nil end
-			rows, with = Lay(W, H, trial, floor, most), { floor, most }
-			if most > 2 then most = most - 1 else floor = floor - 1 end
-		end
-	elseif rules.wrap then
-		local function Kept(r) -- 2 : tout (ou tous ceux du réglage s'il y en a moins) ; 1 : les affaiblissements seuls
-			if db.showDebuffs and Z.DebuffSlots(r) < math.min(2, Z.DebuffSlots()) then return 0 end
-			return (db.showHots and Z.HotCount(r) < math.min(2, Z.HotCount())) and 1 or 2
-		end
-		local best, gone = Kept(rows), rows.retreat
-		local function Try(last, tiny)
-			for floor = FLOOR - 1, last, -1 do
-				if best == 2 then break end
-				local tried = Lay(W, H, trial, floor, nil, gone, tiny)
-				local kept = Kept(tried)
-				if kept > best then best, rows, with = kept, tried, { floor, nil, gone, tiny } end
+	-- toutes les icônes réglées à la taille voulue, et le nom (ou, Tuile et Carré, le nom et la vie) à sa place
+	local function Whole(r, size)
+		if r.hotCap or r.otherCap or r.debuffCap or next(r.retreat) then return false end
+		if db.showHots and r.hots.size < size or db.showDebuffs and r.debuffs.size < size then return false end
+		if (r.free or 0) < 0 or r.squeezed then return false end
+		return not db.showName or r.homes.name.w >= Z.NameLeast()
+	end
+	local big = math.min(BIGGEST, math.floor(H * rules.size + 0.5))
+	if big > FLOOR and Whole(rows, FLOOR) then
+		local grown = Lay(W, H, trial, big)
+		if Whole(grown, big) then return grown, { big } end
+	end
+	-- Carré dont même une icône de 16 ne tient pas dans une rangée (sorts dans les coins du bas) : la plus grande taille,
+	-- de 15 à TINY, où chaque rangée garde une icône, plutôt que 5 pixels (en attendant un minimum qui compte les coins)
+	if rules.wrap and (db.showHots and rows.hots.size < FLOOR or db.showDebuffs and rows.debuffs.size < FLOOR) then
+		for floor = FLOOR - 1, TINY, -1 do
+			local tried = Lay(W, H, trial, floor)
+			if not (db.showHots and tried.hots.size < floor or db.showDebuffs and tried.debuffs.size < floor) then
+				return tried, { floor }
 			end
 		end
-		Try(SMALL)
-		-- encore un seul affaiblissement (des sorts dans les coins du bas) : toutes les icônes plus petites ensemble
-		if best == 0 then Try(TINY, true) end
+	end
+	if not db.smallRetreat or rules.inline ~= "LINE" then return rows, with end
+	local most = (db.showHots and Z.HotSlots(rows) or 0) + (db.showDebuffs and Z.DebuffSlots(rows) or 0)
+	local function Tight(r)
+		if db.showName then return r.homes.name.w < Z.NameLeast() end
+		return r.squeezed
+	end
+	while Tight(rows) and most > 2 do
+		most = most - 1
+		rows, with = Lay(W, H, trial, FLOOR, most), { FLOOR, most }
 	end
 	return rows, with
 end
@@ -1064,7 +1070,7 @@ local function BigExtra(rows)
 	local high, wide
 	if rules.inline then
 		high = (rules.inline == "LINE" and rows.lifeH or math.floor((rows.lifeH - 1) / 2)) - row.size
-		local name = db.showName and rows.homes.name.w - NAME_LEAST or math.huge
+		local name = db.showName and rows.homes.name.w - Z.NameLeast() or math.huge
 		if rules.inline == "LINE" then
 			wide = db.showName and name or rows.textSpare or 0
 		else -- Barre : la vie recule devant eux ; le nom, seulement s'ils dépassent mes soins
@@ -1076,16 +1082,17 @@ local function BigExtra(rows)
 		if pad > 0 then wide = math.min(wide, rows.textEdge - (rows.textLeft or 0) - Z.TextLeast(text.w, text.h) - pad) end
 	else
 		high = rows.free
-		wide = (rules.wrap and Z.CanWrapAuras()) and math.huge or row.room - row.width -- (Carré : Lay passe à la ligne)
+		-- (Carré sur une ligne : Lay passe à la ligne ; déjà sur deux lignes, la place qui reste avant le buff)
+		wide = (rules.wrap and Z.CanWrapAuras() and row.lines == 1) and math.huge or row.room - row.width
 	end
 	return math.max(0, math.min(math.floor(row.size * 1.25 + 0.5) - row.size, high, wide == math.huge and high or math.floor(wide / count)))
 end
 
-local function Build(W, H, trial, least)
-	local rows, with = Fitted(W, H, trial, least)
+local function Build(W, H, trial)
+	local rows, with = Fitted(W, H, trial)
 	local extra = not trial and BigExtra(rows) or 0 -- (la réduction en grand raid se décide sans eux)
 	while extra > 0 do
-		local grown = Lay(W, H, trial, with[1], with[2], with[3], with[4], extra)
+		local grown = Lay(W, H, trial, with[1], with[2], extra)
 		if not (grown.clash or grown.tight) and (grown.lack or 0) <= (rows.lack or 0) then return grown end
 		extra = extra - 1 -- (petite case : l'alerte du centre, le nom et la vie passent avant eux)
 	end
@@ -1189,7 +1196,7 @@ end
 
 -- Réduction en grand raid (Z.CellSize) : le facteur k, remonté juste ce qu'il faut pour que la case réduite reste
 -- lisible : icônes à 16 pixels, ou à leur taille dans la case entière si elle est plus petite (décision de l'auteur,
--- 11/12/2026), nom d'au moins NAME_LEAST pixels, et pas de rangées qui se mettent à couvrir le nom. Un nom déjà plus
+-- 11/12/2026), nom d'au moins Z.NameLeast() pixels, et pas de rangées qui se mettent à couvrir le nom. Un nom déjà plus
 -- court dans la case entière garde sa largeur ; réduit à une lettre, la case ne rétrécit pas. how : "WIDTH" ou "BOTH". Le calcul est gardé
 -- jusqu'au prochain changement de réglage (Z:Refresh).
 local shrunk = {}
@@ -1211,19 +1218,14 @@ function Z.ReadableShrink(k, how, width, height)
 	end
 	if k < 1 then
 		local full = Build(width, height, true)
-		local name = db.showName and math.min(NAME_LEAST, full.homes.name.w) or 0
+		local name = db.showName and math.min(Z.NameLeast(), full.homes.name.w) or 0
 		if db.showName and name <= db.fontSize + (Z:Theme().fontBonus or 0) or not db.showName and full.squeezed then k = 1 end
 		-- taille à garder pour chaque rangée (0 : rangée absente ou en barres fines, rien à garder)
 		local hots = db.showHots and db.hotStyle ~= "BARS" and math.min(floor, full.hots.size) or 0
 		local debuffs = db.showDebuffs and math.min(floor, full.debuffs.size) or 0
-		local least
-		for key, size in pairs({ hots = hots, debuffs = debuffs }) do
-			if size > 0 then least = math.max(least or 0, math.floor(size / math.max(1, Z.ElementScale(key)))) end
-		end
-		if db.showName and name < NAME_LEAST then least = nil end -- (le rejet rapide de Build compare à NAME_LEAST)
 		local function Small(f)
-			local rows = Build(math.floor(width * f + 0.5), how == "BOTH" and math.floor(height * f + 0.5) or height, true, least)
-			return not rows or (hots > 0 and rows.hots.size < hots) or (debuffs > 0 and rows.debuffs.size < debuffs)
+			local rows = Build(math.floor(width * f + 0.5), how == "BOTH" and math.floor(height * f + 0.5) or height, true)
+			return (hots > 0 and rows.hots.size < hots) or (debuffs > 0 and rows.debuffs.size < debuffs)
 				or (name > 0 and rows.homes.name.w < name) or (rows.lack or 0) > (full.lack or 0)
 				or (not db.showName and rows.squeezed)
 		end
