@@ -946,7 +946,8 @@ local function Lay(W, H, trial, floor, most, gone, tiny, extra)
 		local s = math.max(FLOOR, math.min(24, H - 4))
 		local x = W + 5
 		local function Out(key, count)
-			local size = math.max(MIN_ICON, math.floor(s * Z.ElementScale(key) + 0.5))
+			-- (agrandie dans l'éditeur : jamais plus de 4 pixels au-dessus de la hauteur de la case non plus)
+			local size = math.max(MIN_ICON, math.min(H + 4, math.floor(s * Z.ElementScale(key) + 0.5)))
 			local n = math.max(1, count)
 			local width = n * (size + GAP) - GAP
 			rows[key] = { point = "TOPLEFT", relative = "CELL", x = x, y = -math.floor((H - size) / 2), size = size, recess = 0,
@@ -1124,9 +1125,11 @@ function Z.ScreenRatio()
 	if not high or high <= 0 then return 1 end
 	return high / 768 * UIParent:GetEffectiveScale() * db.scale / 100
 end
--- Une taille de la case (pixels de l'interface) dite comme le joueur la lit : en pixels de l'écran avec screenPx
+-- Une taille de la case (pixels de l'interface) dite comme le joueur la lit : en pixels de l'écran avec screenPx.
+-- Arrondie vers le bas, avec la même tolérance que Z.ReadableFloor : 16 ou plus exactement quand la taille atteint
+-- Z.ReadableFloor (15,6 pixels ne passent pas pour 16).
 function Z.ShownPx(px)
-	return math.floor(px * Z.ScreenRatio() + 0.5)
+	return math.floor(px * Z.ScreenRatio() + 0.001)
 end
 -- Plus petite icône lisible, en pixels de la case : 16, ou ce qui fait 16 pixels à l'écran avec screenPx
 function Z.ReadableFloor()

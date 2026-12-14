@@ -1748,6 +1748,17 @@ step("journal d'erreurs, diagnostic, nouveautes", function()
   local saved = C_UnitAuras.GetAuraDuration C_UnitAuras.GetAuraDuration = nil
   assert(Z:MissingAPI()[1] == "C_UnitAuras.GetAuraDuration")
   C_UnitAuras.GetAuraDuration = saved
+  -- fonction facultative absente : nommee par le diagnostic et le journal, sans bloquer le demarrage
+  local physical = rawget(_G, "GetPhysicalScreenSize") rawset(_G, "GetPhysicalScreenSize", nil)
+  local optional = Z:MissingAPI(Z.optionalAPI)
+  assert(#optional >= 1 and #Z:MissingAPI() == 0, "facultative comptee comme indispensable")
+  local found = false for _, path in ipairs(optional) do found = found or path == "GetPhysicalScreenSize" end
+  assert(found, "facultative absente non nommee")
+  assert(Z:LogText():find("Fonctions facultatives absentes : ", 1, true), "journal sans les facultatives")
+  local before = #PRINTED SlashCmdList.LYORUNE("diag")
+  local said = false for i = before + 1, #PRINTED do said = said or PRINTED[i]:find("GetPhysicalScreenSize", 1, true) ~= nil end
+  assert(said, "diagnostic sans la facultative absente")
+  rawset(_G, "GetPhysicalScreenSize", physical)
   Z.db.errors = {}
 end)
 
@@ -22600,6 +22611,14 @@ step("buffs-plus : composant de la version de groupe, aura d'un autre paladin, c
       Z.db.reagentWarn = false
       g, simple = Rows(1243)
       assert(simple[1] and simple[1].reagent == nil, "reglage eteint : rien")
+      -- reglage eteint, chandelles rachetees : le panneau se relit quand meme (relecture 1.69.0)
+      local queue, queued = Z.QueueBuffPanel, 0
+      Z.QueueBuffPanel = function() queued = queued + 1 end
+      bag[17029] = 4
+      FireEvent("BAG_UPDATE_DELAYED")
+      Z.QueueBuffPanel = queue
+      assert(queued == 1, "reglage eteint : rachat sans relecture du panneau")
+      bag[17029] = 0
       Z.db.reagentWarn = true
       C_Spell.IsSpellUsable = saved.usable
       bag[17029] = 3
@@ -22648,6 +22667,199 @@ step("buffs-plus : composant de la version de groupe, aura d'un autre paladin, c
   Z.class, INSTANCE, INSTANCE_TYPE, Z.char.lastChoice = saved.zclass, saved.instance, saved.itype, saved.lastChoice
   Z.LastChoice = saved.lastFn
   Z:BuildData() Z:Refresh() RunUpdates() Z:UpdateBuffPanel()
+  assert(ok, err)
+end)
+
+step("relecture 1.69.0 : buff de tank propose sans avertissement, combat, role relu, moi par Z.IsMe, forme en combat, controle perdu, ecran, arrondi, profil Raid 40, phrase des options", function()
+  local old = { role = UnitGroupRolesAssigned, grouped = GROUPED, show = Z.db.tankBuffs, warn = Z.db.tankBuffWarn,
+    byName = C_UnitAuras.GetAuraDataBySpellName, checks = Z.buffChecks, add = UIErrorsFrame.AddMessage, spellName = Z.SpellName,
+    queue = Z.QueueBuffPanel, recheck = Z.RecheckAllBuffs, roles = Z.RefreshRoles, same = Z.SameUnit, refresh = Z.Refresh,
+    presetValues = Z.PresetValues, taxi = Z.db.buffHideTaxi, physical = GetPhysicalScreenSize, uiScale = UIParent.GetEffectiveScale }
+  local keep = {}
+  for _, key in ipairs({ "screenPx", "autoShrink", "scale", "shape", "width", "height", "fontSize", "powerHeight", "iconsOutside" }) do keep[key] = Z.db[key] end
+  local said = {}
+  local ok, err = pcall(function()
+    local tank = { tank = true, names = { ["Fureur vertueuse"] = true } }
+    Z.buffChecks = { tank }
+    Z.db.tankBuffs, Z.db.tankBuffWarn, GROUPED = "TANK", true, true
+    UIErrorsFrame.AddMessage = function(_, text) said[#said + 1] = text end
+    C_UnitAuras.GetAuraDataBySpellName = function(unit, name) if unit == "player" and name == "Fureur vertueuse" then return { name = name } end end
+    -- proposee par Lyorune (groupe sans role ni talent, ou « Toujours ») : jamais d'avertissement
+    UnitGroupRolesAssigned = function() return "NONE" end
+    Z.CheckTankBuff()
+    assert(#said == 0, "sans role ni talent : proposee puis signalee")
+    UnitGroupRolesAssigned = function() return "HEALER" end Z.db.tankBuffs = "ALWAYS"
+    Z.CheckTankBuff()
+    assert(#said == 0, "Toujours : proposee puis signalee")
+    Z.db.tankBuffs = "TANK"
+    -- en combat : rien lu ni oublie, un combat ne repete pas l'avertissement
+    COMBAT = true Z.CheckTankBuff() COMBAT = false
+    assert(#said == 0, "combat : avertissement")
+    Z.CheckTankBuff()
+    assert(#said == 1, "soigneur : pas d'avertissement")
+    COMBAT = true Z.CheckTankBuff() COMBAT = false Z.CheckTankBuff()
+    assert(#said == 1, "un combat repete l'avertissement")
+    -- role donne par le groupe : relu (tank, puis soigneur)
+    UnitGroupRolesAssigned = function(u) return u == "player" and "TANK" or "NONE" end
+    FireEvent("PLAYER_ROLES_ASSIGNED")
+    UnitGroupRolesAssigned = function() return "HEALER" end
+    FireEvent("PLAYER_ROLES_ASSIGNED")
+    assert(#said == 2, "role perdu : pas d'avertissement")
+    -- relancee apres l'avertissement : un nouvel avertissement
+    Z.SpellName = function(id) return id == 25780 and "Fureur vertueuse" or old.spellName(id) end
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 25780)
+    assert(#said == 3, "relancee : pas de nouvel avertissement")
+    Z.SpellName = old.spellName
+
+    -- ma case raid7 en posture de tank : moi par Z.IsMe (UnitIsUnit seul peut etre secret)
+    UnitGroupRolesAssigned = function() return "NONE" end
+    Z.SameUnit = function(a, b) return a == b or (a == "raid7" and b == "player") end
+    GetShapeshiftForm = function() return 1 end
+    GetShapeshiftFormInfo = function() return nil, nil, nil, 71 end
+    FireEvent("UPDATE_SHAPESHIFT_FORM")
+    assert(Z.UnitRole("raid7") == "TANK", "ma case raid7 : pas tank")
+    assert(Z.UnitRole("raid8") ~= "TANK", "autre joueur : tank")
+    -- /lyorune role dit d'ou vient ce role
+    local before = #PRINTED
+    Z:RoleCommand()
+    assert(PRINTED[before + 1] and PRINTED[before + 1]:find("posture ou forme", 1, true), "/lyorune role : source de la posture absente")
+    -- changement de forme en combat : l'icone suit, les buffs attendent la fin du combat
+    local rechecks, refreshed = 0, 0
+    Z.RecheckAllBuffs = function() rechecks = rechecks + 1 end
+    Z.RefreshRoles = function() refreshed = refreshed + 1 old.roles() end
+    COMBAT = true
+    GetShapeshiftFormInfo = function() return nil, nil, nil, 2457 end
+    FireEvent("UPDATE_SHAPESHIFT_FORM")
+    assert(rechecks == 0 and refreshed == 1, "forme en combat : buffs relus ou icone figee")
+    COMBAT = false
+    FireEvent("PLAYER_REGEN_ENABLED")
+    assert(rechecks == 1, "fin du combat : buffs pas relus")
+    GetShapeshiftForm, GetShapeshiftFormInfo = nil, nil
+    FireEvent("UPDATE_SHAPESHIFT_FORM")
+    Z.RecheckAllBuffs, Z.RefreshRoles, Z.SameUnit = old.recheck, old.roles, old.same
+
+    -- controle perdu (peur, etourdissement, vol) : relu seulement hors combat et avec « buffHideTaxi »
+    local queued = 0
+    Z.QueueBuffPanel = function() queued = queued + 1 end
+    Z.db.buffHideTaxi = false FireEvent("PLAYER_CONTROL_LOST") FireEvent("PLAYER_CONTROL_GAINED")
+    Z.db.buffHideTaxi = true COMBAT = true FireEvent("PLAYER_CONTROL_LOST") COMBAT = false
+    assert(queued == 0, "controle perdu : relu sans le reglage ou en combat")
+    FireEvent("PLAYER_CONTROL_LOST")
+    assert(queued == 2, "controle perdu : une lecture puis une seconde")
+    FireEvent("PLAYER_CONTROL_GAINED")
+    assert(queued == 3, "controle rendu : une lecture")
+    Z.QueueBuffPanel = old.queue
+
+    -- echelle de l'ecran : relue avec « Lisible sur mon ecran », meme sans reduction ; en combat, a la fin
+    local refreshes = 0
+    Z.Refresh = function(...) refreshes = refreshes + 1 return old.refresh(...) end
+    Z.db.screenPx, Z.db.autoShrink = false, false
+    FireEvent("UI_SCALE_CHANGED")
+    assert(refreshes == 0, "sans le reglage : relu")
+    Z.db.screenPx = true
+    FireEvent("UI_SCALE_CHANGED")
+    assert(refreshes == 1, "reglage sans reduction : pas relu")
+    -- (la fin d'un combat sans changement d'ecran : ce que font les autres, compte a part)
+    FireEvent("PLAYER_REGEN_ENABLED")
+    local others = refreshes - 1
+    refreshes = 1
+    COMBAT = true FireEvent("DISPLAY_SIZE_CHANGED") COMBAT = false
+    assert(refreshes == 1, "en combat : relu tout de suite")
+    FireEvent("PLAYER_REGEN_ENABLED")
+    assert(refreshes == 2 + others, "fin du combat : ecran pas relu")
+    Z.Refresh = old.refresh
+
+    -- arrondi : 16 px a l'ecran exactement quand la taille atteint Z.ReadableFloor (rapport 0,92)
+    GetPhysicalScreenSize = function() return 1920, 1080 end
+    UIParent.GetEffectiveScale = function() return 0.92 * 768 / 1080 end
+    Z.db.scale = 100
+    local floor = Z.ReadableFloor()
+    for px = 8, 40 do
+      assert((Z.ShownPx(px) >= 16) == (px >= floor), "arrondi : " .. px .. " px, plancher " .. floor)
+    end
+    GetPhysicalScreenSize, UIParent.GetEffectiveScale = old.physical, old.uiScale
+    Z.db.screenPx = false
+    assert(Z.ShownPx(17) == 17 and Z.ShownPx(16) == 16, "eteint : la taille de la case")
+
+    -- profil pret sans taille lisible : l'indication de la legende n'est pas enregistree
+    Z.PresetValues = function() return { width = Z.db.width, height = Z.db.height, unreadable = true } end
+    assert(Z:ApplyPreset("RAID40"), "profil pas applique")
+    assert(Z.db.unreadable == nil, "indication unreadable enregistree")
+    Z.PresetValues = old.presetValues
+    Z:UndoPreset()
+    -- « Raid 40 » sans aucune icone a mesurer : la legende ne dit pas « aucune taille ne garde 16 px »
+    local icons = { Z.db.showHots, Z.db.hotStyle, Z.db.showDebuffs }
+    Z.db.showHots, Z.db.showDebuffs = false, false Z.ForgetPresetFit()
+    assert(Z.PresetValues("RAID40").unreadable == nil, "Raid 40 sans icone : dit illisible")
+    Z.db.showHots, Z.db.hotStyle, Z.db.showDebuffs = icons[1], icons[2], icons[3] Z.ForgetPresetFit()
+
+    -- icones hors de la case agrandies dans l'editeur : jamais plus de 4 pixels au-dessus de la case
+    local scaleFn, outside = Z.ElementScale, Z.db.iconsOutside
+    Z:ApplyShape("BANNER") Z.db.iconsOutside = true Z.db.height = 20
+    Z:Refresh()
+    Z.ElementScale = function() return 2 end
+    Z.ForgetPlacementRanges()
+    local out = Z.AuraRows(Z.db.width, 20)
+    Z.ElementScale = scaleFn
+    -- hors de la case : place fixe ; le decalage enregistre est garde pour le retour dans la case
+    Z.db.iconsOutside = false Z:Refresh()
+    Z.SetOffset("hots", -4, 0)
+    local savedX = Z.Offset("hots")
+    assert(savedX < 0, "decalage dans la case pas pris")
+    Z.db.iconsOutside = true Z:Refresh()
+    local ox, oy = Z.Offset("hots")
+    assert(ox == 0 and oy == 0 and Z.PlacedOutside("hots") and not Z.PlacedOutside("role"), "hors de la case : decalage applique")
+    -- editeur : fleches grisees, rien ne bouge ; « Remettre a sa place » : la taille seulement
+    Z:OpenPlacement()
+    local w = Z:PlacementWindow()
+    for _, button in ipairs(w.list) do if button.key == "hots" then button:Run("OnClick") end end
+    assert(w.right:GetAlpha() < 1 and w.coords:GetText():find("hors de la case", 1, true), "editeur : place fixe pas dite")
+    Z.SetElementSize("hots", 120)
+    w.reset:Run("OnClick")
+    assert(Z.GetElementSize("hots") == 100, "remise : taille pas remise")
+    w:Hide()
+    Z.db.iconsOutside = false Z:Refresh()
+    assert(Z.Offset("hots") == savedX, "retour dans la case : decalage perdu")
+    Z.SetOffset("hots", 0, 0)
+    Z.db.iconsOutside = outside
+    assert(out.outside and out.hots.size <= 24 and out.debuffs.size <= 24, "hors de la case : icones plus hautes que la case + 4")
+
+    -- phrase sous la Hauteur deja affichee : son texte suit le reglage
+    Z:ApplyShape("TILE") Z:Refresh()
+    local heights = {}
+    for h = Z.MinLimit("height"), 60 do
+      local px = Z.IconRead(Z.db.width, h)
+      if px and px < 16 and not heights[px] then heights[px] = h heights[#heights + 1] = px end
+    end
+    assert(#heights >= 2, "deux hauteurs sous 16 px introuvables")
+    Z:OptionLabels()
+    local note
+    Z.SetOptions({ height = heights[heights[1]] })
+    for _, chapter in ipairs(Z:OptionsTabs()) do
+      for _, part in ipairs(chapter.page and chapter.page.parts or {}) do
+        local item = part.item
+        if item and type(item.only) == "function" and part.widget.Update and part.widget.text then
+          if (part.widget.text:GetText() or ""):find("Icônes à", 1, true) then note = part.widget end
+        end
+      end
+    end
+    assert(note, "phrase sous la Hauteur introuvable")
+    for i = 1, 2 do
+      Z.SetOptions({ height = heights[heights[i]] })
+      local px = Z.IconRead(Z.db.width, Z.db.height)
+      assert(note.text:GetText():find(tostring(px), 1, true), "phrase figee : " .. note.text:GetText() .. " / " .. px)
+    end
+  end)
+  COMBAT = false
+  GetShapeshiftForm, GetShapeshiftFormInfo = nil, nil
+  UnitGroupRolesAssigned, GROUPED, Z.db.tankBuffs, Z.db.tankBuffWarn = old.role, old.grouped, old.show, old.warn
+  C_UnitAuras.GetAuraDataBySpellName, Z.buffChecks, UIErrorsFrame.AddMessage, Z.SpellName = old.byName, old.checks, old.add, old.spellName
+  Z.QueueBuffPanel, Z.RecheckAllBuffs, Z.RefreshRoles, Z.SameUnit, Z.Refresh = old.queue, old.recheck, old.roles, old.same, old.refresh
+  Z.PresetValues, Z.db.buffHideTaxi, GetPhysicalScreenSize, UIParent.GetEffectiveScale = old.presetValues, old.taxi, old.physical, old.uiScale
+  for key, value in pairs(keep) do Z.db[key] = value end
+  Z.db.unreadable = nil Z.shapeUndo = nil Z.presetUndo = nil
+  FireEvent("UPDATE_SHAPESHIFT_FORM")
+  Z.ForgetShrink() Z:Refresh() Z.CheckTankBuff()
   assert(ok, err)
 end)
 

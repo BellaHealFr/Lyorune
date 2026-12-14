@@ -49,7 +49,9 @@ n'est publié. Essai sans rien écrire : `python outils/interface.py --essai` (o
 2. Si tout est présent : mettre le nouveau numéro dans `## Interface:` de `Lyorune.toc`
    (plusieurs numéros séparés par des virgules sont acceptés) et dans `Z.testedInterface` de `Log.lua`.
 3. Si une fonction manque : c'est le seul endroit à adapter. Les appels sont regroupés en tête de
-   `Frames.lua` et `Auras.lua`. Toute nouvelle fonction du jeu utilisée doit être ajoutée à `Z.requiredAPI`.
+   `Frames.lua` et `Auras.lua`. Toute nouvelle fonction du jeu utilisée doit être ajoutée à `Z.requiredAPI` si Lyorune ne peut pas
+   s'en passer (une absente bloque le démarrage), ou à `Z.optionalAPI` si son appel est protégé et qu'une seule fonction
+   de Lyorune s'éteint sans elle (une absente est seulement nommée par `/lyorune diag`).
 4. Les événements inconnus du client sont ignorés automatiquement (`Z:On` et la liste `unitEvents`).
 
 ## Quand le jeu change de build

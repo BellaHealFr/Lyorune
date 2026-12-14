@@ -426,7 +426,8 @@ function Z.PresetValues(id, shapeId)
 	}
 	return { width = values.width, height = values.height, fontSize = values.fontSize, powerHeight = values.powerHeight,
 		spacing = preset[3].spacing, autoShrink = preset[3].autoShrink, hotCount = preset[3].hotCount, debuffCount = preset[3].debuffCount,
-		unreadable = preset[3].fit and not fit or nil }
+		-- (sans aucune icône à mesurer, soins en barres ou cachés et affaiblissements cachés : rien à dire)
+		unreadable = preset[3].fit and not fit and ((Z.db.showHots and Z.db.hotStyle ~= "BARS") or Z.db.showDebuffs) or nil }
 end
 
 function Z:ApplyPreset(id)
@@ -436,7 +437,9 @@ function Z:ApplyPreset(id)
 	for _, key in ipairs(PRESET_KEYS) do undo[key] = Z.db[key] end
 	Z.presetUndo = undo
 	Z.presetLast = id -- (« Appliqué : ... » sous les profils prêts)
-	for key, value in pairs(values) do Z.db[key] = value end
+	for key, value in pairs(values) do
+		if key ~= "unreadable" then Z.db[key] = value end -- (une indication pour la légende, pas un réglage)
+	end
 	Z:Refresh()
 	return true
 end

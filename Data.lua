@@ -673,27 +673,26 @@ function Z.MyTankForm()
 	return not Z.IsSecret(spell) and Z.tankForms[spell or 0] == true
 end
 
--- Je tanke : ma spécialisation est celle d'un tank, ou le groupe (ou ma posture, Roles.lua) me donne ce rôle
-local function TankRole()
-	local _, role = Z.MySpec()
-	return role == "TANK" or Z.UnitRole("player") == "TANK"
-end
-
 -- Un buff de tank (Fureur vertueuse) : réglé « Toujours », ou je tanke, ou seul (toute spécialisation), ou en groupe
 -- sans rien qui dise mon rôle (aucun rôle du groupe, aucun point de talent dépensé). C83 : un paladin tank de bas
 -- niveau ne se voyait rien proposer.
 local function Tanking()
-	if Z.db.tankBuffs == "ALWAYS" or TankRole() or not IsInGroup() then return true end
+	if Z.db.tankBuffs == "ALWAYS" or not IsInGroup() then return true end
+	-- je tanke : ma spécialisation est celle d'un tank, ou le groupe (ou ma posture, Roles.lua) me donne ce rôle
 	local role = Z.UnitRole("player")
-	return not Z.MySpec() and (role == nil or role == "NONE")
+	local spec, specRole = Z.MySpec()
+	if specRole == "TANK" or role == "TANK" then return true end
+	return not spec and (role == nil or role == "NONE")
 end
 
 -- En groupe, hors combat, sans être le tank : un de mes buffs de tank est sur moi (il attire les monstres). Un
 -- avertissement à l'écran, une seule fois tant que rien ne change. Lu par son nom : tous les rangs comptent.
+-- En combat, rien n'est lu ni oublié : la sortie de combat relit (Roles.lua).
 local tankWarned = false
 function Z.CheckTankBuff()
+	if InCombatLockdown() then return end
 	local on = false
-	if Z.db.tankBuffWarn and IsInGroup() and not InCombatLockdown() and C_UnitAuras.GetAuraDataBySpellName then
+	if Z.db.tankBuffWarn and IsInGroup() and C_UnitAuras.GetAuraDataBySpellName then
 		for _, check in ipairs(Z.buffChecks or {}) do
 			if check.tank then
 				for name in pairs(check.names) do
@@ -703,10 +702,11 @@ function Z.CheckTankBuff()
 			end
 			if on then break end
 		end
-		if on and TankRole() then on = false end -- (le rôle n'est lu que si le buff est sur moi)
+		-- proposé par Lyorune (je tanke, réglé « Toujours », rien ne dit mon rôle) : pas d'avertissement
+		if on and Tanking() then on = false end -- (le rôle n'est lu que si le buff est sur moi)
 	end
 	if on and not tankWarned then
-		UIErrorsFrame:AddMessage(Z.L["%s est sur vous alors que vous n'êtes pas le tank : retirez-le."]:format(on), 1, 0.6, 0.1)
+		UIErrorsFrame:AddMessage(Z.L["%s est sur vous alors que vous n'êtes pas le tank : pensez à l'enlever."]:format(on), 1, 0.6, 0.1)
 	end
 	tankWarned = on and true or false
 end
@@ -718,6 +718,7 @@ tankCast:SetScript("OnEvent", function(_, _, _, _, spell)
 	local name = spell and Z.SpellName(spell)
 	for _, check in ipairs(Z.buffChecks or {}) do
 		if check.tank and name and check.names[name] then
+			tankWarned = false -- (relancé après un avertissement : il revient)
 			C_Timer.After(0.3, function() Z:Try("buff de tank", Z.CheckTankBuff) end)
 			return
 		end

@@ -3202,10 +3202,24 @@ function Z:CreateFrames()
 	Z:On("PLAYER_REGEN_ENABLED", UpdateHandles)
 	Z:On("PLAYER_REGEN_ENABLED", ApplyClickMode) -- cases créées pendant le combat (C10)
 	-- « Lisible sur mon écran » : l'échelle de l'interface ou la taille de l'écran change les 16 pixels à l'écran,
-	-- donc la réduction en grand raid (Z.ReadableFloor, Themes.lua) ; sans le réglage ou sans réduction, rien à refaire
-	local function ScreenChanged() if db.screenPx and db.autoShrink then Z:Refresh() end end
+	-- donc la réduction en grand raid (Z.ReadableFloor, Themes.lua), le trait vert et les phrases des options. Sans le
+	-- réglage, rien à refaire. Une fenêtre qu'on redimensionne envoie une rafale : une seule relecture, un peu après.
+	-- En combat, les cases ne changent pas de taille : tout attend la fin du combat.
+	local screenQueued, screenLater = false, false
+	local function ScreenNow()
+		screenQueued = false
+		if not db.screenPx then return end
+		if InCombatLockdown() then screenLater = true return end
+		Z:Refresh()
+	end
+	local function ScreenChanged()
+		if not db.screenPx or screenQueued then return end
+		screenQueued = true
+		C_Timer.After(0.2, function() Z:Try("taille de l'écran", ScreenNow) end)
+	end
 	Z:On("UI_SCALE_CHANGED", ScreenChanged)
 	Z:On("DISPLAY_SIZE_CHANGED", ScreenChanged)
+	Z:On("PLAYER_REGEN_ENABLED", function() if screenLater then screenLater = false ScreenNow() end end)
 	Z:On("MODIFIER_STATE_CHANGED", function()
 		if MODIFIERS[db.lockMode] then UpdateHandles() end
 	end)

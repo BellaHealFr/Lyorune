@@ -94,11 +94,17 @@ end
 -- Ma posture ou ma forme de tank (Posture défensive, Forme d'ours) : sans rôle du groupe, elle me fait tank, comme
 -- un addon de buffs porté sur Forever le devine. Relue à chaque changement de forme, rien n'est refait si elle ne
 -- change pas de sens (un druide change souvent de forme).
+-- En combat, seule l'icône suit : les buffs ne se relisent pas (Auras.lua) et la relecture attend la fin du combat.
+local formLater = false
 local function ReadForm()
 	local now = Z.MyTankForm()
 	if now ~= tankForm then
 		tankForm = now
-		Refresh()
+		if not InCombatLockdown() then Refresh()
+		else
+			if Z.RefreshRoles then Z.RefreshRoles() end
+			formLater = true
+		end
 	end
 end
 Z:On("UPDATE_SHAPESHIFT_FORM", ReadForm)
@@ -164,6 +170,8 @@ local function Read(sure, fromSpells)
 	Announce(first)
 	-- Ma spécialisation a changé : mon rôle, mes buffs, la touche et les repères suivent, en un seul passage
 	if specChanged and not fromSpells and Z.QueueSpells then Z.QueueSpells() end
+	-- (et mon buff de tank resté posé sans être le tank : averti avant le prochain combat, Data.lua)
+	if specChanged and Z.CheckTankBuff then Z.CheckTankBuff() end
 	-- Peinture du thème « Ma classe » : après le rôle, une erreur d'affichage ne l'empêche jamais
 	if treeChanged and UI and UI.Repaint and Z.db and Z.db.windowTheme == "CLASS" then Z:Try("peinture des talents", UI.Repaint) end
 end
@@ -187,7 +195,7 @@ end
 Z:On("PLAYER_REGEN_ENABLED", function()
 	if readAfterCombat then readAfterCombat = false ReadSoon() end
 	if pending then Announce(true) end
-	Z.CheckTankBuff()
+	if formLater then formLater = false Refresh() else Z.CheckTankBuff() end -- (Refresh relit aussi mon buff de tank)
 end)
 
 -- Groupe stable : les rôles des joueurs partis sont oubliés (un druide qui revient en ayant changé de talents
@@ -280,8 +288,7 @@ function Z.UnitRole(unit)
 	if game == "NONE" and Z.IsMainTank(unit) then return "TANK" end
 	-- moi, sans rôle du groupe, en posture ou forme de tank : tank (le druide garde d'abord le rôle de ses talents)
 	if game == "NONE" and tankForm then
-		local me = unit == "player" or UnitIsUnit(unit, "player") -- (réponse secrète : pas moi)
-		if not issecret(me) and me and not (TalentsFirst() and myRole) then return "TANK" end
+		if not (TalentsFirst() and myRole) and Z.IsMe(unit) then return "TANK" end
 	end
 	if not Z.db.talentRole or (not specRole and otherCount == 0 and specCount == 0) then return game end
 	local _, class = UnitClass(unit)
@@ -320,9 +327,12 @@ function Z:RoleCommand()
 	end
 	local shown = Z.UnitRole("player")
 	local mainTank = game == "NONE" and Z.IsMainTank("player")
+	local fromForm = game == "NONE" and tankForm and shown == "TANK" and not (TalentsFirst() and myRole)
 	local fromTalents = Z.db.talentRole and specRole and shown == specRole and (myRole or game == "NONE")
+	local source = mainTank and L["tank principal du raid"] or fromForm and L["d'après votre posture ou forme"]
+		or fromTalents and L["d'après vos talents"] or L["d'après le jeu"]
 	Z:Print((L["talents : %s ; rôle de ces talents : %s ; rôle donné par le jeu : %s ; rôle montré : %s (%s)."]):format(
-		tree, words[specRole or "NONE"], words[game] or "?", words[shown] or "?", mainTank and L["tank principal du raid"] or fromTalents and L["d'après vos talents"] or L["d'après le jeu"]))
+		tree, words[specRole or "NONE"], words[game] or "?", words[shown] or "?", source))
 	-- les autres joueurs dont l'addon a annoncé la spécialisation : le rôle que Lyorune montre pour eux
 	if specCount == 0 or not Z.db.syncEnabled or not Z.CommGroupUnit then return end
 	local list = {}

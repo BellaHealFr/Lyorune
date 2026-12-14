@@ -634,14 +634,16 @@ end
 -- le panneau (BAG_UPDATE_DELAYED, plus bas).
 local reagentSeen = {}
 
--- Composant de la version de groupe voulue (réglage « reagentWarn ») : 0 quand il manque et que la version simple
--- est proposée à sa place, le nombre quand il passe sous le seuil « reagentLow », sinon nil ; puis l'objet.
+-- Composant de la version de groupe voulue : compté même sans le réglage « reagentWarn » (un achat la rend lançable,
+-- le panneau se relit). Avec le réglage : 0 quand il manque et que la version simple est proposée à sa place, le
+-- nombre quand il passe sous le seuil « reagentLow », sinon nil ; puis l'objet.
 local function ReagentState(check, groupSpell)
-	if not Z.db.reagentWarn or not Z.GroupWanted(check) then return end
+	if not Z.GroupWanted(check) then return end
 	local item = Z.ReagentItem(check)
 	local count = item and Z.ReagentCount(item)
 	if not count then return end
 	reagentSeen[item] = count
+	if not Z.db.reagentWarn then return end
 	if count == 0 then
 		if not groupSpell then return 0, item end -- (le jeu la dit lançable quand même : on le croit)
 	elseif groupSpell and count <= Z.db.reagentLow then
@@ -1470,14 +1472,19 @@ Z:OnRosterSettled(function()
 	Z:QueueBuffPanel()
 	if Z.PlaceCooldowns then Z.PlaceCooldowns() end -- un chasseur a pu changer de place : son familier aussi (C81)
 end)
--- le jeu rend ou reprend la main au départ et à l'arrivée d'un trajet en vol
-for _, event in ipairs({ "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED" }) do
+for _, event in ipairs({ "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
 	Z:On(event, function() Z:QueueBuffPanel() end)
 end
--- le jeu peut ne dire « en vol » qu'un peu après la perte de contrôle : une seconde lecture, une seconde plus tard
-Z:On("PLAYER_CONTROL_LOST", function()
-	if Z.db.buffHideTaxi then C_Timer.After(1, function() Z:QueueBuffPanel() end) end
-end)
+-- le jeu rend ou reprend la main au départ et à l'arrivée d'un trajet en vol (aussi à chaque peur ou étourdissement :
+-- rien en combat, ni sans le réglage « buffHideTaxi »). Il peut ne dire « en vol » qu'un peu après la perte de
+-- contrôle : une seconde lecture, une seconde plus tard.
+local function ControlChanged(lost)
+	if InCombatLockdown() or not Z.db.buffHideTaxi then return end
+	Z:QueueBuffPanel()
+	if lost then C_Timer.After(1, function() Z:QueueBuffPanel() end) end
+end
+Z:On("PLAYER_CONTROL_LOST", function() ControlChanged(true) end)
+Z:On("PLAYER_CONTROL_GAINED", function() ControlChanged(false) end)
 -- un composant compté par le panneau change dans les sacs (achat, sort de groupe lancé) : relecture, hors combat
 Z:On("BAG_UPDATE_DELAYED", function()
 	if InCombatLockdown() then return end

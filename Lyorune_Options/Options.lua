@@ -480,19 +480,6 @@ function LINE.ReadDot(parent)
 	end
 	return dot
 end
--- Une forme à sa taille d'origine (Z.WithShape) : ses icônes, puis en raid de 40, réduction en grand raid comprise
--- (comme si elle était cochée) ; mes soins gardés là, et ceux réglés. nil : aucune rangée d'icônes montrée.
-function LINE.ShapeRead(id)
-	local group, raid, kept, wanted
-	Z.WithShape(id, function()
-		local shape = Z.shapes[id]
-		group = Z.IconRead(shape.width, shape.height)
-		Z.db.autoShrink = true -- (Z.WithShape le rend ensuite)
-		raid, kept = Z.IconRead(Z.CellSize(40))
-		wanted = Z.db.showHots and Z.db.hotStyle ~= "BARS" and Z.HotCount() or 0 -- (soins en barres : aucun ne compte)
-	end)
-	return group, raid, kept, wanted
-end
 -- Combien d'icônes restent pour chaque taille de groupe (« Petite case : retirer le moins utile ») : en groupe, en
 -- raid de 20 et de 40 avec la réduction en grand raid, sinon la case telle quelle. nil : rien ne part.
 function LINE.KeptText()
@@ -510,13 +497,17 @@ function LINE.KeptText()
 		parts[i] = text
 	end
 	if not lost then return nil end
-	return table.concat(parts, " ; ") .. L[", sur %d et %d réglés."]:format(wantHots, wantDebuffs)
+	return table.concat(parts, L[" ; "]) .. L[", sur %d et %d réglés."]:format(wantHots, wantDebuffs)
 end
 -- Phrase sous la Hauteur, seulement sous le seuil des 16 pixels : rien n'est bloqué
 function LINE.SmallText()
 	local px = Z.IconRead(Z.db.width, Z.db.height)
 	if not px or px >= Z.READABLE then return nil end
-	return L["Icônes à %s, sous les 16 px lisibles. Pour des cases plus petites : moins de soins affichés, soins en barres, icônes hors de la case ou profil prêt « Raid 40 »."]:format(LINE.PxText(px))
+	-- (« Icônes hors de la case » n'existe qu'en Barre et Bandeau, Z.IconsOutside)
+	local text = Z:Shape().auras.inline
+		and L["Icônes à %s, sous les 16 px lisibles. Pour des cases plus petites : moins de soins affichés, soins en barres, icônes hors de la case ou profil prêt « Raid 40 »."]
+		or L["Icônes à %s, sous les 16 px lisibles. Pour des cases plus petites : moins de soins affichés, soins en barres ou profil prêt « Raid 40 »."]
+	return text:format(LINE.PxText(px))
 end
 -- Ligne de phrase de « Taille des cases » : text() la rend, ou nil (la ligne disparaît, item.only)
 local function ReadNote(text, name, help)
@@ -538,8 +529,11 @@ local function ReadNote(text, name, help)
 		return box
 	end
 end
-LINE.SmallNote = ReadNote(LINE.SmallText, "Cases trop petites pour les icônes", "Rien n'est bloqué : la taille reste celle que vous choisissez.")
-LINE.KeptNote = ReadNote(LINE.KeptText, "Icônes gardées", "Calculé sur la taille des cases ; vos réglages de Mes soins et Affaiblissements restent le maximum.")
+-- (nom et aide de chaque phrase, repris par la recherche des options, LINE.FIND)
+LINE.SMALL = { "Cases trop petites pour les icônes", "Rien n'est bloqué : la taille reste celle que vous choisissez." }
+LINE.KEPT = { "Icônes gardées", "Calculé sur la taille des cases ; vos réglages de Mes soins et Affaiblissements restent le maximum." }
+LINE.SmallNote = ReadNote(LINE.SmallText, LINE.SMALL[1], LINE.SMALL[2])
+LINE.KeptNote = ReadNote(LINE.KeptText, LINE.KEPT[1], LINE.KEPT[2])
 
 -- La vraie case de la forme, à sa taille d'origine (Z.WithShape, Themes.lua) : même dessin que la case témoin
 -- (Z.DrawFakeCell), avec la disposition d'origine de la forme, vos placements, vos indicateurs, votre thème et
@@ -549,19 +543,31 @@ local function DrawThumb(thumb)
 	local cell = thumb.cell
 	-- (largeur du fond gardée à la construction : le cadre n'a pas encore sa taille avant d'être posé dans la page)
 	local w, h = thumb.boxW or THUMB_W, thumb.boxW and LINE.SHAPE.BOX_H + 14 or THUMB_H
-	local side = 0 -- icônes hors de la case (Z.SideRoom) : la vignette compte leur place, la case recule d'autant
-	Z.WithShape(thumb.id, function() side = Z.SideRoom(shape.width, shape.height) end)
-	cell:SetScale(math.min(1, (w - 20) / (shape.width + side), (h - 22) / shape.height))
-	cell:ClearAllPoints()
-	cell:SetPoint("CENTER", thumb.box or thumb, "CENTER", -side / 2, thumb.box and 0 or 6)
-	Z.WithShape(thumb.id, function() Z.DrawFakeCell(cell, 2, true, shape.width, shape.height) end)
 	local read = thumb.read
+	local group, raid, kept, wanted
+	-- un seul emprunt de la forme (Z.WithShape) pour la place, le dessin et la pastille
+	Z.WithShape(thumb.id, function()
+		-- icônes hors de la case (Z.SideRoom) : la vignette compte leur place, la case recule d'autant
+		local side = Z.SideRoom(shape.width, shape.height)
+		cell:SetScale(math.min(1, (w - 20) / (shape.width + side), (h - 22) / shape.height))
+		cell:ClearAllPoints()
+		cell:SetPoint("CENTER", thumb.box or thumb, "CENTER", -side / 2, thumb.box and 0 or 6)
+		Z.DrawFakeCell(cell, 2, true, shape.width, shape.height)
+		if read then
+			-- ses icônes, puis en raid de 40, réduction en grand raid comprise (comme si elle était cochée) ; mes
+			-- soins gardés là, et ceux réglés. En dernier : Z.WithShape rend ensuite la réduction.
+			group = Z.IconRead(shape.width, shape.height)
+			Z.db.autoShrink = true
+			raid, kept = Z.IconRead(Z.CellSize(40))
+			wanted = Z.db.showHots and Z.db.hotStyle ~= "BARS" and Z.HotCount() or 0 -- (soins en barres : aucun ne compte)
+		end
+	end)
 	if read then -- pastille : icônes en groupe et en raid de 40, vertes à 16 pixels et plus
-		local group, raid, kept, wanted = LINE.ShapeRead(thumb.id)
 		read:SetShown(group ~= nil)
 		if group then
+			-- chiffres seuls (l'infobulle dit l'unité) : les deux textes tiennent dans la demi-colonne
 			read.dot1:Set(group)
-			read.text1:SetText(L["Icônes %s"]:format(LINE.PxText(group)))
+			read.text1:SetText(L["Icônes %d px"]:format(group))
 			read.dot2:Set(raid)
 			read.text2:SetText(L["raid 40 : %d px"]:format(raid) .. (db.smallRetreat and kept < wanted
 				and ", " .. LINE.HotsText(kept) or ""))
@@ -607,6 +613,9 @@ local function BuildThumb(parent, id, label, onClick, width)
 		read.dot2:SetPoint("LEFT", read.text1, "RIGHT", 8, 0)
 		read.text2 = UI.Label(read, 10.5, nil, "dim")
 		read.text2:SetPoint("LEFT", read.dot2, "RIGHT", 4, 0)
+		read.text2:SetPoint("RIGHT", read, "RIGHT") -- (trop long : coupé, jamais hors de la vignette)
+		read.text2:SetJustifyH("LEFT")
+		read.text2:SetWordWrap(false)
 		thumb.read = read -- (sans souris : un clic sur elle choisit la forme ; son explication est dans l'infobulle)
 	end
 	thumb.cell = cell -- (posée par DrawThumb)
@@ -6633,14 +6642,15 @@ end, { "buffPanel", "buffPlace", "buffGroupAt", "buffRenew", "combatKey", "missi
 function ILL.NoUnique()
 	return #(Z.uniqueChecks or {}) == 0
 end
-function ILL.NoGroupBuff()
-	for _, check in ipairs(Z.buffChecks or {}) do if check.groupSpell then return false end end
+-- Aucun de mes buffs n'a ce champ (groupSpell, tank, oneEach, blessing)
+local function NoCheck(field)
+	for _, check in ipairs(Z.buffChecks or {}) do if check[field] then return false end end
 	return true
 end
-function ILL.NoBlessing()
-	for _, check in ipairs(Z.buffChecks or {}) do if check.blessing then return false end end
-	return true
-end
+function ILL.NoGroupBuff() return NoCheck("groupSpell") end
+function ILL.NoTankBuff() return NoCheck("tank") end -- (Fureur vertueuse)
+function ILL.NoOneEach() return NoCheck("oneEach") end -- (auras du paladin)
+function ILL.NoBlessing() return NoCheck("blessing") end
 
 -- Mes joueurs : trois groupes du faux raid, trait d'or sur mes joueurs (mes groupes de raid, ou un joueur choisi
 -- montré par le premier tank, comme le mode test), les autres estompés ; la répartition reçue du chef en dessous
@@ -8694,8 +8704,8 @@ do
 		[BuffGroups] = One("Groupes que je buffe", Help("BUFF_GROUPS")),
 		[BlessingGrid] = One("Bénédiction par joueur", Help("BLESSING")),
 		[RulerNote] = One("Mana cachée par le jeu", Help("RULER")),
-		[LINE.SmallNote] = { { "Cases trop petites pour les icônes", "Rien n'est bloqué : la taille reste celle que vous choisissez.", Hidden = function() return LINE.SmallText() == nil end } },
-		[LINE.KeptNote] = { { "Icônes gardées", "Calculé sur la taille des cases ; vos réglages de Mes soins et Affaiblissements restent le maximum.", Hidden = function() return LINE.KeptText() == nil end } },
+		[LINE.SmallNote] = { { LINE.SMALL[1], LINE.SMALL[2], Hidden = function() return LINE.SmallText() == nil end } },
+		[LINE.KeptNote] = { { LINE.KEPT[1], LINE.KEPT[2], Hidden = function() return LINE.KeptText() == nil end } },
 		[ProfileBox] = { { "Copier une partie d'un profil" }, { "Enregistrer sous" }, { "Mes profils", ILL.PROFILE.HELP } },
 		[ProfileGrid] = One("Profils automatiques"),
 		[PresetButtons] = One("Profils prêts à l'emploi", ILL.READY.HELP),
@@ -8943,7 +8953,7 @@ local function Chapters()
 				{ "step", "spacing", "Espacement", "Écart entre deux cases, en pixels." },
 				{ "check", "autoShrink", "Réduire les cases en grand raid", desc = "Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 20 de 15 %, jamais au point de faire passer les icônes sous 16 pixels ni d'écraser le nom (avec « Petite case : retirer le moins utile », la case rétrécit et garde moins d'icônes). Barre et Bandeau en largeur seulement, le Carré ne change pas. Un groupe qui change en plein combat : la taille suit à la fin du combat." },
 				{ "check", "iconsOutside", "Icônes hors de la case", "Barre et Bandeau : vos soins et les affaiblissements se placent à droite de la case, sur une ligne, de 16 à 24 pixels selon sa hauteur. La case ne garde que le nom, la vie et ses autres icônes, et peut être plus petite ; les colonnes et les familiers s'écartent pour leur faire la place.", desc = "Barre et Bandeau : les icônes à droite de la case.", dep = { "shape", { "BAR", "BANNER" } } },
-				{ "check", "screenPx", "Lisible sur mon écran", "Les 16 px lisibles se comptent en vrais pixels de votre écran, avec l'échelle de l'interface du jeu et celle de Lyorune. Utile sur un grand écran ou avec une petite échelle : les pastilles des formes, le trait vert, les phrases ci-dessus et la réduction en grand raid suivent.", desc = "Les 16 px comptés en pixels de votre écran." },
+				{ "check", "screenPx", "Lisible sur mon écran", "Les 16 px lisibles se comptent en vrais pixels de votre écran, avec l'échelle de l'interface du jeu et celle de Lyorune. Utile sur un grand écran ou avec une petite échelle : les pastilles des formes, le trait vert, les phrases de cette partie et la réduction en grand raid suivent.", desc = "Les 16 px comptés en pixels de votre écran." },
 				{ "check", "smallRetreat", "Petite case : retirer le moins utile", "Quand la place manque (petite case, grand raid, beaucoup d'icônes réglées), les icônes restent à 16 pixels tant que possible et le moins utile part : les soins des autres soigneurs, l'icône de classe, le 2e affaiblissement que vous ne dissipez pas, vos buffs à reposer sauf le premier, puis vos soins en trop. Ce que vous dissipez part en dernier. Éteint : rien n'est retiré, les icônes rapetissent.", desc = "Des icônes lisibles : le moins utile part d'abord." },
 				{ "custom", LINE.KeptNote, only = function() return LINE.KeptText() ~= nil end },
 			} },
@@ -9034,11 +9044,11 @@ local function Chapters()
 				{ "step", "buffGroupAt", "Sort de groupe dès (joueurs sans le buff)", "Nombre de joueurs sans le buff, à portée du sort, à partir duquel une seule ligne « Tout le raid » lance la version de groupe (Prière de robustesse, Don du fauve...), qui touche tout le raid. Leurs cases montrent alors l'icône de cette version. Un joueur trop loin ne compte pas : il garde sa propre ligne.", idle = ILL.NoGroupBuff, desc = "Ex. : à 3, trois joueurs sans Marque du fauve donnent une seule ligne qui lance Don du fauve." },
 				{ "step", "buffRenew", "Proposer à nouveau sous (secondes)", "Un buff qui finit dans moins de secondes que ce nombre est proposé comme s'il manquait, en gris sur la case : pratique avant un boss. Jamais avant le dernier quart d'un buff court. 0 : seulement quand il manque.", desc = "Au départ : 75 secondes avant la fin. 0 : seulement quand le buff manque." },
 				{ "check", "combatKey", "En combat, la touche relance mon buff unique", short = "Touche de combat : mon buff unique", "En combat, la touche du prochain buff manquant relance votre buff unique (Bouclier de terre, Gardien de peur...) sur son porteur, choisi dans Mes buffs. Préparée juste avant le combat, par le nom du joueur : elle ne part jamais sur quelqu'un d'autre.", full = true, dep = { "buffPanel", true }, idle = ILL.NoUnique },
-				{ "seg", "tankBuffs", "Buffs de tank (Fureur vertueuse)", nil, "Quand je tanke : proposés si votre spécialisation est celle d'un tank, si le groupe vous donne ce rôle, si vous êtes en posture ou forme de tank (Posture défensive, Forme d'ours), et aussi seul, ou en groupe sans rôle ni point de talent dépensé. Toujours : proposés dans toutes les spécialisations, même en groupe." },
-				{ "check", "tankBuffWarn", "Avertir si mon buff de tank reste posé", short = "Avertir : buff de tank sans être tank", "En groupe, hors combat, quand vous n'êtes pas le tank : un message à l'écran si votre buff de tank (Fureur vertueuse) est encore sur vous. Il attire les monstres sur vous.", desc = "Un message à l'écran, en groupe." },
-				{ "check", "reagentWarn", "Composant de la version de groupe", short = "Composant manquant ou bas", "Sans chandelles, baies ou poudre dans vos sacs, la version de groupe (Prière de robustesse, Don du fauve, Illumination des arcanes) ne peut pas partir : la version simple est proposée, joueur par joueur, avec « composant manquant » en orange. Quand il en reste peu, leur nombre s'affiche sur la ligne de groupe.", desc = "« Composant manquant » en orange, ou le nombre qui reste.", dep = { "buffPanel", true } },
-				{ "step", "reagentLow", "Stock bas à partir de", "Composants restants à partir desquels leur nombre s'affiche sur la ligne de la version de groupe. 0 : jamais, seulement quand il n'en reste plus.", desc = "Au départ : 5. 0 : seulement quand il n'en reste plus.", dep = { "reagentWarn", true } },
-				{ "check", "auraOther", "Aura déjà portée par un autre paladin", short = "Aura d'un autre paladin : une autre", "Le jeu ne garde qu'une aura de chaque sorte sur un joueur. Si un autre paladin du groupe vous fait déjà porter la vôtre (Aura de dévotion...), une autre aura de votre liste est proposée à la place. Toutes déjà prises : rien n'est proposé.", desc = "Une autre aura de votre liste est proposée." },
+				{ "seg", "tankBuffs", "Buffs de tank (Fureur vertueuse)", nil, "Quand je tanke : proposés si votre spécialisation est celle d'un tank, si le groupe vous donne ce rôle, et aussi seul, ou en groupe sans rôle ni point de talent dépensé. Toujours : proposés dans toutes les spécialisations, même en groupe.", idle = ILL.NoTankBuff },
+				{ "check", "tankBuffWarn", "Avertir si mon buff de tank reste posé", short = "Avertir : buff de tank sans être tank", "En groupe, hors combat, quand vous n'êtes pas le tank : un message à l'écran si votre buff de tank (Fureur vertueuse) est encore sur vous. Il attire les monstres sur vous. Sans effet avec « Toujours » : vous l'avez voulue partout.", desc = "Un message à l'écran, en groupe.", dep = { "tankBuffs", "TANK" }, idle = ILL.NoTankBuff },
+				{ "check", "reagentWarn", "Composant de la version de groupe", short = "Composant manquant ou bas", "Sans chandelles, baies ou poudre dans vos sacs, la version de groupe (Prière de robustesse, Don du fauve, Illumination des arcanes) ne peut pas partir : la version simple est proposée, joueur par joueur, avec « composant manquant » en orange. Quand il en reste peu, leur nombre s'affiche sur la ligne de groupe.", desc = "« Composant manquant » en orange, ou le nombre qui reste.", dep = { "buffPanel", true }, idle = ILL.NoGroupBuff },
+				{ "step", "reagentLow", "Stock bas à partir de", "Composants restants à partir desquels leur nombre s'affiche sur la ligne de la version de groupe. 0 : jamais, seulement quand il n'en reste plus.", desc = "Au départ : 5. 0 : seulement quand il n'en reste plus.", dep = { { "reagentWarn", true }, { "buffPanel", true } }, idle = ILL.NoGroupBuff },
+				{ "check", "auraOther", "Aura déjà portée par un autre paladin", short = "Aura d'un autre paladin : une autre", "Le jeu ne garde qu'une aura de chaque sorte sur un joueur. Si un autre paladin du groupe vous fait déjà porter la vôtre (Aura de dévotion...), une autre aura de votre liste est proposée à la place. Toutes déjà prises : rien n'est proposé.", desc = "Une autre aura de votre liste est proposée.", idle = ILL.NoOneEach },
 				{ "check", "buffHideTaxi", "Cacher pendant un trajet en vol", short = "Caché en vol", "Sur un griffon ou une wyverne, le panneau des buffs manquants se cache : rien ne peut partir. Il revient à l'arrivée. Vos buffs à reposer restent sur les cases.", desc = "De retour à l'arrivée.", dep = { "buffPanel", true } },
 				{ "custom", BuffWatchList },
 			} },
@@ -9303,6 +9313,9 @@ local function ApplyDeps(page)
 		if dep or idle then Dim(part, (dep and not DepOk(dep)) or (idle and idle()) or false, live) end
 		local only = part.item and part.item.only
 		if only and (not DepOk(only) or nil) ~= part.hidden then relayout = true end
+		-- phrase calculée (« Taille des cases ») déjà à l'écran : son texte suit le réglage (OnShow ne repart pas ;
+		-- cachée, OnShow la refera)
+		if type(only) == "function" and not part.hidden and part.widget.Update and part.widget:IsVisible() then part.widget:Update() end
 	end
 	if relayout and page.Relayout then page.Relayout() end -- un réglage propre à un choix paraît ou disparaît
 end

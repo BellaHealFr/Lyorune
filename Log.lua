@@ -28,9 +28,19 @@ Z.requiredAPI = {
 	"GetBindingKey", "GetActionInfo", "PlaceAction", -- barres du jeu (Options.lua : HOME.BarKeys, ILL.DropOnSlot)
 }
 
-function Z:MissingAPI()
+-- Fonctions du jeu facultatives : chacune n'a qu'une fonction de Lyorune qui s'éteint sans elle (repli prévu dans le
+-- code). Une absente est nommée par /lyorune diag et le journal, mais Lyorune démarre quand même.
+Z.optionalAPI = {
+	"GetPhysicalScreenSize", -- « Lisible sur mon écran » (Themes.lua : Z.ScreenRatio)
+	"UnitOnTaxi", -- panneau des buffs caché en vol (Buffs.lua : Z.OnTaxi)
+	"C_Item.GetItemCount", -- composant de la version de groupe (Data.lua : Z.ReagentCount)
+	"GetShapeshiftForm", "GetShapeshiftFormInfo", -- posture ou forme de tank (Data.lua : Z.MyTankForm)
+}
+
+-- Fonctions absentes d'une liste (Z.requiredAPI au départ)
+function Z:MissingAPI(list)
 	local missing = {}
-	for _, path in ipairs(Z.requiredAPI) do
+	for _, path in ipairs(list or Z.requiredAPI) do
 		local value = _G
 		for part in path:gmatch("[^.]+") do
 			value = type(value) == "table" and value[part] or nil
@@ -172,8 +182,9 @@ function Z:LogText()
 		"Jeu : " .. GameVersion(),
 		"Classe : " .. tostring(Z.class) .. ", niveau " .. tostring(UnitLevel("player")) .. ", langue " .. tostring(GetLocale()),
 	}
-	local missing = Z:MissingAPI()
+	local missing, optional = Z:MissingAPI(), Z:MissingAPI(Z.optionalAPI)
 	lines[#lines + 1] = "Fonctions du jeu manquantes : " .. (#missing > 0 and table.concat(missing, ", ") or "aucune")
+	lines[#lines + 1] = "Fonctions facultatives absentes : " .. (#optional > 0 and table.concat(optional, ", ") or "aucune")
 	if Z.header then
 		lines[#lines + 1] = "État des cadres :"
 		for _, line in ipairs(Z:FrameState()) do lines[#lines + 1] = Z.IsSecret(line) and HIDDEN_LINE or "  " .. line end
@@ -249,6 +260,10 @@ function Z:Diagnose()
 		Z:Print(Z.L["compatibilité : toutes les fonctions nécessaires sont présentes."])
 	else
 		Z:Print(Z.L["compatibilité : fonctions manquantes : %s"]:format(table.concat(missing, ", ")))
+	end
+	local optional = Z:MissingAPI(Z.optionalAPI)
+	if #optional > 0 then
+		Z:Print(Z.L["fonctions facultatives absentes (la fonction de Lyorune qui s'en sert reste éteinte) : %s"]:format(table.concat(optional, ", ")))
 	end
 	if Z.header then Z:DiagnoseFrames() end
 	-- Infobulles des icônes (étape 38) : le jeu rend-il le mouvement de la souris à la case ? (Containers.lua, Hover)

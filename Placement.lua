@@ -392,8 +392,17 @@ function Z.OffsetRange(key)
 	return range[1], range[2], range[3], range[4]
 end
 
+-- Icônes hors de la case (réglage « iconsOutside », décision de l'auteur, 14/12/2026) : mes soins et les
+-- affaiblissements ont une place fixe, à droite de la case (la place réservée par Z.SideRoom). Leur décalage enregistré
+-- ne compte plus, mais il est gardé : ils le retrouvent en revenant dans la case. Leur taille se règle toujours.
+local PLACED_OUTSIDE = { hots = true, debuffs = true }
+function Z.PlacedOutside(key)
+	return PLACED_OUTSIDE[key] == true and Z.IconsOutside()
+end
+
 -- Décalage d'un élément pour la forme choisie, en pixels de la case (0, 0 : place d'origine), ramené dans la case
 function Z.Offset(key)
+	if Z.PlacedOutside(key) then return 0, 0 end
 	local range = KNOWN[key] and Ranges().ranges[key]
 	if not range then return 0, 0 end
 	return Clamp(range, Saved(key))
@@ -1020,7 +1029,14 @@ local function Draw()
 	holder:Show()
 
 	local x, y = Z.Offset(selected)
-	win.coords:SetText(L["Décalage : %d, %d"]:format(x, y))
+	-- hors de la case : place fixe, les flèches et le glissement ne la déplacent pas (Z.PlacedOutside)
+	local fixed = Z.PlacedOutside(selected)
+	win.coords:SetText(fixed and L["Place fixe, hors de la case"] or L["Décalage : %d, %d"]:format(x, y))
+	for _, arrow in ipairs({ win.left, win.up, win.down, win.right }) do
+		arrow:SetEnabled(not fixed)
+		arrow:SetAlpha(fixed and 0.4 or 1)
+		arrow.tip = fixed and L["Hors de la case : place fixe, à droite de la case. Seule la taille se règle."] or L["Un pixel par clic, cinq avec Maj."]
+	end
 	-- Taille : les icônes seulement ; le nom, le texte de vie et les auras privées renvoient à leur réglage
 	local sized = Z.CanSize(selected)
 	for _, button in ipairs({ win.smaller, win.bigger, win.fill }) do
@@ -1063,6 +1079,7 @@ end
 
 -- Pousse l'élément choisi d'un pixel (Maj : 5 pixels). Au bord de la case, il s'arrête et le dit.
 local function Nudge(dx, dy)
+	if Z.PlacedOutside(selected) then return end -- (place fixe hors de la case : flèches au clavier aussi)
 	local step = IsShiftKeyDown() and 5 or 1
 	local x, y = Z.Offset(selected)
 	Z.SetOffset(selected, x + dx * step, y + dy * step)
@@ -1177,6 +1194,7 @@ local function StartDrag(_, button)
 	local key = ElementAt()
 	if not key then return end
 	Select(key)
+	if Z.PlacedOutside(key) then return end -- (place fixe hors de la case : choisie, jamais déplacée)
 	local x, y = GetCursorPosition()
 	local offsetX, offsetY = Z.Offset(key)
 	drag = { key = key, x = x, y = y, offsetX = offsetX, offsetY = offsetY }
@@ -1296,7 +1314,8 @@ local function BuildWindow()
 	win.size:SetMaxLines(2)
 
 	win.reset = UI.Button(win, L["Remettre à sa place"], 172, 22, function()
-		Z.SetOffset(selected, 0, 0)
+		-- (place fixe hors de la case : la taille seulement, la place prise dans la case est gardée pour son retour)
+		if not Z.PlacedOutside(selected) then Z.SetOffset(selected, 0, 0) end
 		Z.SetElementSize(selected, 100)
 		Changed()
 	end)

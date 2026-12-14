@@ -1157,6 +1157,7 @@ end
 -- Range les fausses cases comme le ferait le jeu : par paquets de cinq, chaque paquet sur son fond (réglage),
 -- ou en une seule grille de la hauteur choisie
 local function Layout()
+	if Z.SideRoomPass(Layout) then return end -- (Z.SideRoom : un calcul par taille de case pour tout le passage)
 	local db = Z.db
 	local width, height = Z.CellSize()
 	local grid = db.layout == "GRID"

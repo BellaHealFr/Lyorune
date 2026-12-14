@@ -79,6 +79,7 @@ local function RolesNow()
 end
 
 Z:On("PLAYER_ROLES_ASSIGNED", function()
+	if Z.CheckTankBuff then Z.CheckTankBuff() end -- je ne suis plus le tank : mon buff de tank à retirer (Data.lua)
 	if not RolesMatter() then return end
 	local now = RolesNow()
 	if now == rolesRead then return end
