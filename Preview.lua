@@ -1216,7 +1216,12 @@ local function Layout()
 		pet.role:Hide() pet.class:Hide() pet.leader:Hide()
 		pet.text:SetText("") -- pas de chiffre de vie sur un familier, comme sur les vraies cases (C35)
 		pet:ClearAllPoints()
-		if party then
+		if party and Z.PetsBelow() then -- sous la colonne du groupe, serrés, comme le vrai cadre « Familiers » (C84)
+			pet.name:SetText(NameOf(index))
+			local rows = math.min(size, perColumn)
+			pet:SetPoint("TOPLEFT", container, "TOPLEFT", 0,
+				-(rows * (height + db.spacing) - db.spacing + Z.PetsBelowGap() + (k - 1) * (petHeight + db.spacing)))
+		elseif party then
 			pet.name:SetText(Z.L["Familier"])
 			Z.PlacePet(pet, cell)
 		else

@@ -391,7 +391,9 @@ local function Fit(preset, shapeId, Clamp)
 		Z.SwapShrink(keptShrink)
 		if not ok then error(err, 0) end
 	end
-	if shapeId == db.shape then Search() else Z.WithShape(shapeId, Search) end
+	-- (cherchée comme en raid : là, les icônes hors de la case restent dans la case, C84)
+	local function RaidSearch() Z.WithRaidLayout(true, Search) end
+	if shapeId == db.shape then RaidSearch() else Z.WithShape(shapeId, RaidSearch) end
 	fitted[key] = found or false
 	return found
 end

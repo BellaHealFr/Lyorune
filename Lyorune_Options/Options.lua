@@ -490,7 +490,8 @@ function LINE.KeptText()
 	local wantHots, wantDebuffs = db.showHots and db.hotStyle ~= "BARS" and Z.HotCount() or 0, db.showDebuffs and Z.DebuffSlots() or 0
 	local parts, lost = {}, false
 	for i, size in ipairs(sizes) do
-		local px, hots, debuffs = Z.IconRead(Z.CellSize(size[1]))
+		local px, hots, debuffs
+		Z.WithRaidLayout(size[1] > 5, function() px, hots, debuffs = Z.IconRead(Z.CellSize(size[1])) end) -- (C84)
 		lost = lost or hots < wantHots or debuffs < wantDebuffs
 		local text = L["%s : %s et %s"]:format(L[size[2]], LINE.HotsText(hots), LINE.DebuffsText(debuffs))
 		if px < Z.READABLE then text = text .. " (" .. LINE.PxText(px) .. ")" end
@@ -556,9 +557,9 @@ local function DrawThumb(thumb)
 		if read then
 			-- ses icônes, puis en raid de 40, réduction en grand raid comprise (comme si elle était cochée) ; mes
 			-- soins gardés là, et ceux réglés. En dernier : Z.WithShape rend ensuite la réduction.
-			group = Z.IconRead(shape.width, shape.height)
+			Z.WithRaidLayout(false, function() group = Z.IconRead(shape.width, shape.height) end) -- (en groupe de cinq)
 			Z.db.autoShrink = true
-			raid, kept = Z.IconRead(Z.CellSize(40))
+			Z.WithRaidLayout(true, function() raid, kept = Z.IconRead(Z.CellSize(40)) end) -- (C84 : en raid, dans la case)
 			wanted = Z.db.showHots and Z.db.hotStyle ~= "BARS" and Z.HotCount() or 0 -- (soins en barres : aucun ne compte)
 		end
 	end)
@@ -3295,7 +3296,11 @@ function HOME.RaidFrame(page, width)
 	for n = 1, 4 do Lead(box.marks[n], n) end
 	Lead(box.holder, 1)
 
+	-- (C84 : dessiné comme en raid au-delà de 5 joueurs : les icônes hors de la case y restent dans la case)
 	function box:Update()
+		Z.WithRaidLayout((HOME.RaidCount()) > 5, function() self:Paint() end)
+	end
+	function box:Paint()
 		local db = Z.db
 		local count, grouped = HOME.RaidCount()
 		self.size:SetShown(not grouped)
@@ -3390,6 +3395,7 @@ function HOME.RaidFrame(page, width)
 			if rows then y0 = y0 + labelH + bh + apart else x0 = x0 + bw + apart end
 		end
 		for b = #blocks + 1, #self.panels do if self.panels[b] then self.panels[b]:Hide() end end
+		local belowTop = fullH + Z.PetsBelowGap() -- (familiers sous le groupe, Z.PetsBelow)
 		-- familiers : la case pâle de la couleur de son maître, sans chiffre de vie
 		for k, owner in ipairs(owners) do
 			local cell, m = owner[1], owner[2]
@@ -3405,7 +3411,10 @@ function HOME.RaidFrame(page, width)
 			pet.role:Hide() pet.class:Hide() pet.leader:Hide()
 			pet.text:SetText("")
 			pet:ClearAllPoints()
-			if party then
+			if party and Z.PetsBelow() then -- sous le groupe, serrés, comme le mode test (C84)
+				pet.name:SetText(m.name)
+				pet:SetPoint("TOPLEFT", self.holder, "TOPLEFT", 0, -(belowTop + (k - 1) * (petH + sp)))
+			elseif party then
 				pet.name:SetText(L["Familier"])
 				Z.PlacePet(pet, cell)
 			else
@@ -3424,6 +3433,9 @@ function HOME.RaidFrame(page, width)
 			pet:Show()
 		end
 		for i = petUsed + 1, #self.pets do self.pets[i]:Hide() end
+		if party and Z.PetsBelow() and #owners > 0 then -- (sous le groupe : le dessin s'allonge)
+			fullH = belowTop + #owners * (petH + sp) - sp
+		end
 		if raidPets and #owners > 0 then -- la colonne des familiers élargit le dessin
 			local columns = math.ceil(#owners / perColumn)
 			fullW = fullW + petGap + (rows and math.min(#owners, perColumn) or columns) * (petW + sp + petSide) - sp
@@ -6049,11 +6061,12 @@ ILL.Size = ILL.Make(function()
 		return specs
 	end
 	local function Px(v) return math.floor(v * k + 0.5) end -- (légendes : la taille à l'écran, échelle comprise)
-	local side = Z.SideRoom(db.width, db.height) -- icônes hors de la case : la légende dit l'écart en plus
+	local side -- icônes hors de la case : la légende dit l'écart en plus, en groupe de cinq (en raid : aucun, C84)
+	Z.WithRaidLayout(false, function() side = Z.SideRoom(db.width, db.height) end)
 	local read = Z.IconRead(db.width, db.height) -- (taille des icônes, à l'écran avec « Lisible sur mon écran »)
 	local figs = { ILL.CellsFig("taille", Group(db.width, db.height), "width", L["Taille réelle : %d × %d, espacement %d"]:format(
 		Px(db.width), Px(db.height), Px(db.spacing)) .. (read and L[", icônes %s"]:format(LINE.PxText(read)) or "")
-		.. (side > 0 and L[", hors de la case : colonnes écartées de %d px"]:format(Px(side)) or ""),
+		.. (side > 0 and L[", hors de la case en groupe : %d px à droite"]:format(Px(side)) or ""),
 		db.spacing * k, false, 250) }
 	if db.autoShrink then
 		if Z:Shape().shrink then -- (Z.CellSize : les mêmes seuils que les vraies cases, 11 à 20 puis 21 à 40 joueurs)
@@ -6669,7 +6682,11 @@ function ILL.BuildMine(f)
 	art.labels, art.cells = {}, {}
 	return art
 end
+-- (des groupes de raid : dessinés comme en raid, icônes dans la case, C84)
 function ILL.PaintMine(art)
+	Z.WithRaidLayout(true, function() ILL.PaintMineRaid(art) end)
+end
+function ILL.PaintMineRaid(art)
 	local M, G = ILL.MINE, ILL.LAYOUT.GOLD
 	local groups, players = Z.AssignChoice()
 	local any = next(groups) ~= nil or next(players) ~= nil
@@ -8952,7 +8969,7 @@ local function Chapters()
 				{ "step", "scale", "Échelle générale (%)", "Agrandit ou réduit tous les cadres de Lyorune d'un coup." },
 				{ "step", "spacing", "Espacement", "Écart entre deux cases, en pixels." },
 				{ "check", "autoShrink", "Réduire les cases en grand raid", desc = "Au-delà de 10 joueurs les cases rétrécissent de 8 %, au-delà de 20 de 15 %, jamais au point de faire passer les icônes sous 16 pixels ni d'écraser le nom (avec « Petite case : retirer le moins utile », la case rétrécit et garde moins d'icônes). Barre et Bandeau en largeur seulement, le Carré ne change pas. Un groupe qui change en plein combat : la taille suit à la fin du combat." },
-				{ "check", "iconsOutside", "Icônes hors de la case", "Barre et Bandeau : vos soins et les affaiblissements se placent à droite de la case, sur une ligne, de 16 à 24 pixels selon sa hauteur. La case ne garde que le nom, la vie et ses autres icônes, et peut être plus petite ; les colonnes et les familiers s'écartent pour leur faire la place.", desc = "Barre et Bandeau : les icônes à droite de la case.", dep = { "shape", { "BAR", "BANNER" } } },
+				{ "check", "iconsOutside", "Icônes hors de la case", "Barre et Bandeau, en groupe de cinq : vos soins et les affaiblissements se placent à droite de la case, sur une ligne, de 16 à 24 pixels selon sa hauteur. La case ne garde que le nom, la vie et ses autres icônes, et peut être plus petite ; vos familiers passent sous le groupe. En raid, elles restent dans la case : les colonnes ne s'écartent pas.", desc = "Barre et Bandeau : les icônes à droite de la case.", dep = { "shape", { "BAR", "BANNER" } } },
 				{ "check", "screenPx", "Lisible sur mon écran", "Les 16 px lisibles se comptent en vrais pixels de votre écran, avec l'échelle de l'interface du jeu et celle de Lyorune. Utile sur un grand écran ou avec une petite échelle : les pastilles des formes, le trait vert, les phrases de cette partie et la réduction en grand raid suivent.", desc = "Les 16 px comptés en pixels de votre écran." },
 				{ "check", "smallRetreat", "Petite case : retirer le moins utile", "Quand la place manque (petite case, grand raid, beaucoup d'icônes réglées), les icônes restent à 16 pixels tant que possible et le moins utile part : les soins des autres soigneurs, l'icône de classe, le 2e affaiblissement que vous ne dissipez pas, vos buffs à reposer sauf le premier, puis vos soins en trop. Ce que vous dissipez part en dernier. Éteint : rien n'est retiré, les icônes rapetissent.", desc = "Des icônes lisibles : le moins utile part d'abord." },
 				{ "custom", LINE.KeptNote, only = function() return LINE.KeptText() ~= nil end },

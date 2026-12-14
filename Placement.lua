@@ -327,7 +327,8 @@ local cache
 local function Ranges()
 	local db = Z.db
 	local W, H = Z.CellSize()
-	if cache and cache.db == db and cache.shape == db.shape and cache.W == W and cache.H == H then return cache end
+	local raid = Z.InRaidLayout() -- (C84 : en raid, les icônes hors de la case reviennent dedans, le nom change de place)
+	if cache and cache.db == db and cache.shape == db.shape and cache.W == W and cache.H == H and cache.raid == raid then return cache end
 	-- Une case a sa barre de mana ou non selon le joueur : les bornes valent pour les deux
 	local powers = db.manaBars ~= "OFF" and { false, true } or { false }
 	local ranges, specs = {}, nil
@@ -360,7 +361,7 @@ local function Ranges()
 		ranges.leader = Common(ranges.leader, Range(LeaderSpec(moved, badge, dy), W, H, leader))
 		Reach(leader)
 	end
-	cache = { db = db, shape = db.shape, W = W, H = H, ranges = ranges, specs = specs, outer = outer }
+	cache = { db = db, shape = db.shape, W = W, H = H, raid = raid, ranges = ranges, specs = specs, outer = outer }
 	return cache
 end
 

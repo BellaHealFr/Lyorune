@@ -121,10 +121,27 @@ function Z:Shape()
 	return Z.shapes[Z.db.shape] or Z.shapes.TILE
 end
 
--- Icônes hors de la case (réglage « iconsOutside ») : Barre et Bandeau seulement, sans effet en Tuile et en Carré
+-- Icônes hors de la case (réglage « iconsOutside ») : Barre et Bandeau seulement, sans effet en Tuile et en Carré.
+-- C84 (décision de l'auteur, 14/12/2026) : en groupe de cinq seulement. En raid, elles restent dans la case : les
+-- colonnes ne s'écartent plus et le raid de 40 tient sur l'écran. Le raid : le vrai groupe, celui du mode test (plus
+-- de 5 faux joueurs), ou celui que pose Z.WithRaidLayout (dessins d'un raid dans les options, profil « Raid 40 »).
+local forcedRaid -- (nil : la situation du moment)
+function Z.InRaidLayout()
+	if forcedRaid ~= nil then return forcedRaid end
+	if Z.previewActive then return Z:PreviewSize() > 5 end
+	return IsInRaid() and true or false
+end
+-- Fait fn() comme en raid (raid vrai) ou en groupe de cinq (faux), puis rend la situation d'avant, même si fn échoue
+function Z.WithRaidLayout(raid, fn)
+	local kept = forcedRaid
+	forcedRaid = raid and true or false
+	local ok, err = pcall(fn)
+	forcedRaid = kept
+	if not ok then error(err, 0) end
+end
 function Z.IconsOutside()
 	local rules = Z:Shape().auras
-	return Z.db.iconsOutside and rules and rules.inline and true or false
+	return Z.db.iconsOutside and rules and rules.inline and not Z.InRaidLayout() and true or false
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -1158,7 +1175,7 @@ local edges = {}
 function Z.ForgetEdges() edges = {} end
 function Z.ReadableEdge(key)
 	local db, limit = Z.db, Z.limits[key]
-	local id = key .. ":" .. db.shape .. ":" .. db.width .. ":" .. db.height
+	local id = key .. ":" .. db.shape .. ":" .. db.width .. ":" .. db.height .. ":" .. tostring(Z.InRaidLayout()) -- (C84 : en raid, icônes dans la case)
 	if edges[id] ~= nil then return edges[id] or nil end
 	local found
 	for v = Z.MinLimit(key), limit[2], math.max(1, limit[3] or 1) do
@@ -1188,8 +1205,9 @@ end
 function Z.ReadableShrink(k, how, width, height)
 	local db = Z.db
 	local shape, asked, floor = db.shape, k, Z.ReadableFloor() -- (screenPx : 16 pixels à l'écran)
+	local raid = Z.InRaidLayout() -- (C84 : en raid, les icônes hors de la case reviennent dedans)
 	for _, e in ipairs(shrunk) do -- (une ou deux entrées : la taille des cases du moment)
-		if e.shape == shape and e.k == k and e.width == width and e.height == height and e.floor == floor then return e.result end
+		if e.shape == shape and e.k == k and e.width == width and e.height == height and e.floor == floor and e.raid == raid then return e.result end
 	end
 	if k < 1 then
 		local full = Build(width, height, true)
@@ -1211,7 +1229,7 @@ function Z.ReadableShrink(k, how, width, height)
 		end
 		while k < 1 and Small(k) do k = math.min(1, k + 0.01) end
 	end
-	shrunk[#shrunk + 1] = { shape = shape, k = asked, width = width, height = height, floor = floor, result = k }
+	shrunk[#shrunk + 1] = { shape = shape, k = asked, width = width, height = height, floor = floor, raid = raid, result = k }
 	return k
 end
 

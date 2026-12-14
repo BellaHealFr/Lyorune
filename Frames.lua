@@ -260,12 +260,18 @@ function Z.PetSize()
 end
 -- Écart entre les joueurs et la colonne de leurs familiers : un vrai espace, plus large qu'entre deux cases
 function Z.PetGap() return db.spacing + 8 end
+-- Familiers sous le groupe (C84, décision de l'auteur, 14/12/2026) : en groupe de cinq, en colonnes, avec les icônes
+-- hors de la case, ils ne sont plus collés à droite de leur maître (derrière ses icônes, loin des cases) mais rangés
+-- dans le cadre « Familiers », sous la colonne du groupe. En raid, les icônes restent dans la case (Z.IconsOutside).
+function Z.PetsBelow()
+	return db.pets ~= "OFF" and not db.horizontal and Z.IconsOutside()
+end
 -- Écart entre un joueur et son familier collé à sa droite : après les icônes hors de la case du joueur (Z.SideRoom)
 function Z.PetOffset() return Z.PetGap() + (db.horizontal and 0 or Z.SideRoom()) end
 -- Place gardée aux familiers collés à leur maître (groupe de cinq) : à droite de chaque joueur, ou dessous quand les
 -- groupes sont en lignes (C76 : à droite, elle écartait tous les joueurs). Rend la largeur, puis la hauteur.
 function Z.PetRoom()
-	if db.pets == "OFF" then return 0, 0 end
+	if db.pets == "OFF" or Z.PetsBelow() then return 0, 0 end -- (sous le groupe : le cadre « Familiers » a sa place)
 	local width, height = Z.PetSize()
 	if db.horizontal then return 0, Z.PetGap() + height end
 	return Z.PetOffset() + width + Z.SideRoom(width, height), 0
@@ -2207,7 +2213,7 @@ Z.FakeChannel = function(cell) ChannelStarted(false, cell) end -- mode test : la
 local petsAfterCombat
 local function WatchPet(pet)
 	if InCombatLockdown() then petsAfterCombat = true return end
-	if db.pets ~= "OFF" then
+	if db.pets ~= "OFF" and not Z.PetsBelow() then -- (sous le groupe : le cadre « Familiers » les montre, C84)
 		RegisterUnitWatch(pet)
 	else
 		UnregisterUnitWatch(pet)
@@ -2235,6 +2241,10 @@ local function InitButton(h, name)
 	if b.owner then -- avant UpdateAll : ses événements d'abord
 		b:HookScript("OnShow", PetShown)
 		b:HookScript("OnHide", PetHidden)
+	elseif b.isPet then -- cadre « Familiers » : sous le groupe, la pile se replace (Buffs.lua, C84)
+		local function Moved() if Z.PetMoved then Z.PetMoved() end end
+		b:HookScript("OnShow", Moved)
+		b:HookScript("OnHide", Moved)
 	end
 	b:HookScript("OnShow", ShownAgain)
 	b:HookScript("OnShow", MembersChanged)
@@ -2268,6 +2278,11 @@ end
 ----------------------------------------------------------------------------------------------------
 local RAID_GROUPS = 8
 local LABEL_SPACE = 14 -- place gardée au-dessus des cases pour les étiquettes
+-- Écart entre le bas du groupe et les familiers posés dessous (Z.PetsBelow, C84) : un fond de groupe ne touche pas
+-- l'autre, l'étiquette « Familiers » a sa place. Lu aussi par le mode test et la pile sous les cases (Buffs.lua).
+function Z.PetsBelowGap()
+	return db.spacing + (db.groupPanel and 2 * PANEL_OUTSET or 0) + ((db.showGroupLabels or db.lockMode == "FREE") and LABEL_SPACE or 0)
+end
 
 local frameDefs = {
 	{ key = "main", name = "LyoruneHeader", template = "SecureGroupHeaderTemplate", pos = "pos", label = "Groupe" },
@@ -2489,7 +2504,9 @@ end
 local function VisibilityRule(def)
 	if Z.framesHidden then return "hide" end -- masqués par le joueur (raccourci ou /lyorune cadres), même en combat
 	local combat = Z.previewActive or db.visibility == "COMBAT"
-	if def.raid or def.key == "pets" then
+	if def.key == "pets" and Z.PetsBelow() then -- (sous le groupe de cinq, C84 : comme le cadre « Groupe »)
+		return combat and "[group:raid] hide; [combat] show; hide" or "[group:raid] hide; show"
+	elseif def.raid or def.key == "pets" then
 		return combat and "[group:raid,combat] show; hide" or "[group:raid] show; hide"
 	elseif def.key == "main" then
 		return combat and "[group:raid] hide; [combat] show; hide" or "[group:raid] hide; show"
@@ -2617,7 +2634,10 @@ local function HeaderAttributes(h, width, height, petWidth, petHeight, grid, per
 			h.labelText = L["Groupe %d"]:format(def.raid)
 		end
 	elseif def.key == "pets" then -- dans l'ordre des groupes de leurs maîtres, tenu à jour par le jeu même en combat
-		enabled = db.pets == "RAID"
+		local below = Z.PetsBelow() -- (C84 : en groupe de cinq, sous la colonne du groupe)
+		enabled = db.pets == "RAID" or below
+		h:SetAttribute("showParty", below)
+		h:SetAttribute("showSolo", below and db.showSolo or nil)
 		h:SetAttribute("groupBy", "GROUP")
 		h:SetAttribute("groupingOrder", "1,2,3,4,5,6,7,8")
 		h:SetAttribute("sortMethod", "INDEX")
@@ -2649,8 +2669,8 @@ local function HeaderAttributes(h, width, height, petWidth, petHeight, grid, per
 	else
 		h:SetAttribute("point", "TOP")
 		h:SetAttribute("xOffset", 0)
-		-- colonne des familiers du raid : chacun à la hauteur d'une ligne de joueurs
-		h:SetAttribute("yOffset", -db.spacing - (pets and height - petHeight or 0))
+		-- colonne des familiers du raid : chacun à la hauteur d'une ligne de joueurs (sous le groupe : serrés, C84)
+		h:SetAttribute("yOffset", -db.spacing - ((pets and not Z.PetsBelow()) and height - petHeight or 0))
 		h:SetAttribute("columnAnchorPoint", "LEFT")
 		h:SetAttribute("columnSpacing", db.spacing + petRoom)
 	end
@@ -2665,6 +2685,7 @@ end
 local function CellsNeeded(def, grid, roles)
 	if def.key == "main" or (def.raid and not grid and not roles) then return 5 end
 	if def.key == "pinned" then return #Z:PinnedList() end
+	if def.key == "pets" and Z.PetsBelow() then return 5 end -- (sous le groupe de cinq, C84 : en raid, 40)
 	return MAX_RAID_MEMBERS or 40
 end
 
@@ -2708,7 +2729,7 @@ function Z.ReadyCells()
 		for _, h in ipairs(Z.headers) do
 			local key = h.def.key
 			local count = math.min(h.cellsAhead or 0, members)
-			if key == "main" and raid or (h.def.raid or key == "pets") and not raid then count = 0 end
+			if key == "main" and raid or (h.def.raid or key == "pets" and not Z.PetsBelow()) and not raid then count = 0 end
 			if key == "tanks" then count = math.min(count, 5) end
 			for i = 1, count do
 				local b = h:GetAttribute("child" .. i)
@@ -2767,6 +2788,7 @@ local function ApplyLayout()
 
 	layoutWave = layoutWave + 1
 	local lastRaid -- dernier cadre de raid affiché : la colonne des familiers se colle à sa droite
+	local mainHeader -- cadre « Groupe » : les familiers passent dessous (Z.PetsBelow, C84)
 	for _, h in ipairs(Z.headers) do
 		local def = h.def
 		local wasShown = h:IsVisible()
@@ -2792,7 +2814,9 @@ local function ApplyLayout()
 		local apart = db.spacing + (db.groupPanel and 2 * PANEL_OUTSET or 0) -- deux fonds de groupe ne se touchent pas
 		if not db.horizontal then apart = apart + side end -- (en colonnes : après les icônes hors de la case)
 		local fixed = def.raid and db.keepGroupPlace and db.layout == "GROUP"
-		if def.key == "pets" and db.horizontal then -- à droite de la première ligne de groupes
+		if def.key == "pets" and Z.PetsBelow() and mainHeader then -- sous la colonne du groupe de cinq (C84)
+			h:SetPoint("TOPLEFT", mainHeader, "BOTTOMLEFT", 0, -Z.PetsBelowGap())
+		elseif def.key == "pets" and db.horizontal then -- à droite de la première ligne de groupes
 			h:SetPoint("TOPLEFT", anchors[def.pos], "BOTTOMLEFT", perColumn * (width + db.spacing + side) - db.spacing + Z.PetGap(),
 				-gap - math.floor((height - petHeight) / 2))
 		elseif def.key == "pets" and lastRaid then -- au milieu de la première ligne de joueurs
@@ -2814,6 +2838,7 @@ local function ApplyLayout()
 		h.handle:SetPoint("BOTTOMLEFT", h, "TOPLEFT", 0, db.groupPanel and PANEL_OUTSET + 2 or 2)
 
 		if enabled and def.raid then lastRaid = h end
+		if def.key == "main" then mainHeader = h end
 		local replaced = false
 		h.cellsAhead = enabled and not def.extra and CellsNeeded(def, grid, roles) or nil
 		if h.cellsAhead then
@@ -3135,13 +3160,17 @@ function Z:CreateFrames()
 			if b.unit and b:IsVisible() and Z.PlayerKey(b.unit) == key then UpdateHots(b, UnitHealthMax(b.unit)) end
 		end
 	end
-	local lastFactor = ShrinkFactor()
+	local lastFactor, lastRaid = ShrinkFactor(), Z.InRaidLayout()
 	-- Le groupe change (C17) : les cases visibles sont redessinées une fois par image ; la taille des cases (option)
 	-- n'est revue qu'une fois le groupe stable, pour ne pas tout refaire à chaque joueur qui entre.
 	Z:OnRoster(updateAll)
 	Z:OnRosterSettled(function()
-		local factor = ShrinkFactor()
-		if factor ~= lastFactor then
+		-- (C84 : en passant de groupe à raid, les icônes hors de la case reviennent dans la case, et l'inverse)
+		local factor, raid = ShrinkFactor(), Z.InRaidLayout()
+		local rules = Z:Shape().auras -- (Tuile et Carré : le réglage reste sans effet, rien à refaire)
+		local outside = raid ~= lastRaid and db.iconsOutside and rules and rules.inline
+		lastRaid = raid
+		if factor ~= lastFactor or outside then
 			lastFactor = factor
 			Z:Refresh()
 		end

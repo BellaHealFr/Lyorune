@@ -1550,7 +1550,7 @@ end)
 
 -- Icônes hors de la case (réglage iconsOutside, Barre et Bandeau) : la case se calcule sans les rangées, elles se
 -- posent à sa droite sur une ligne, de 16 à 24 pixels ; colonnes, familiers et fond de groupe s'écartent d'autant
-step("icones hors de la case : a droite de la case, colonnes et familiers ecartes", function()
+step("icones hors de la case : a droite de la case en groupe, familiers dessous, dans la case en raid (C84)", function()
   local saved = {}
   for _, key in ipairs({ "shape", "width", "height", "fontSize", "powerHeight", "iconsOutside", "horizontal", "pets", "layout",
     "showHots", "showDebuffs" }) do saved[key] = Z.db[key] end
@@ -1589,12 +1589,48 @@ step("icones hors de la case : a droite de la case, colonnes et familiers ecarte
     Z.db.horizontal = true Z:Refresh()
     assert(Z.header:GetAttribute("xOffset") == Z.db.spacing + rows.side and Z.header.petRoom == rows.side, id .. " : en lignes")
     Z.db.horizontal = false
-    -- familiers collés : après les icônes du maître, puis les leurs
+    -- C84 : familiers sous le groupe (cadre « Familiers »), plus collés à droite derrière les icônes du maître
     Z.db.pets = "PARTY" Z:Refresh()
-    local pw, ph = Z.PetSize()
-    assert(Z.header:GetAttribute("z-petgap") == Z.PetGap() + rows.side, id .. " : familier apres les icones")
-    assert(Z.header:GetAttribute("columnSpacing") == Z.db.spacing + Z.PetGap() + rows.side + pw + Z.SideRoom(pw, ph), id .. " : place des familiers")
-    Z.db.pets = "OFF"
+    local pets
+    for _, h in ipairs(Z.headers) do if h.def.key == "pets" then pets = h end end
+    local px, py = Z.PetRoom()
+    assert(Z.PetsBelow() and px == 0 and py == 0, id .. " : familiers sous le groupe")
+    assert(Z.header:GetAttribute("columnSpacing") == Z.db.spacing + rows.side, id .. " : aucune place de familier a droite")
+    local at = pets._points and pets._points.TOPLEFT
+    assert(pets:IsShown() and pets:GetAttribute("showParty") == true and at and at[2] == Z.header and at[3] == "BOTTOMLEFT"
+      and at[4] == 0 and at[5] == -Z.PetsBelowGap(), id .. " : cadre des familiers sous le groupe")
+    assert(STATE_DRIVERS[pets] and STATE_DRIVERS[pets]:find("[group:raid] hide", 1, true), id .. " : cache en raid")
+    for _, b in ipairs(Z.buttons) do
+      if b.petCell then assert(not b.petCell:IsShown(), id .. " : familier colle montre") end
+    end
+    -- C84 : en raid, icônes dans la case, colonnes au pas habituel, familiers comme avant
+    RAID = true Z:Refresh()
+    local raidHeader
+    for _, h in ipairs(Z.headers) do if h.def.raid == 1 then raidHeader = h end end
+    assert(not Z.IconsOutside() and Z.SideRoom() == 0 and not Z.AuraRows().outside and not Z.PetsBelow(), id .. " : en raid, dans la case")
+    assert(raidHeader:GetAttribute("columnSpacing") == Z.db.spacing, id .. " : en raid, colonnes au pas habituel")
+    assert(not Z.PlacedOutside("hots"), id .. " : en raid, soins deplacables")
+    Z.WithRaidLayout(false, function() assert(Z.IconsOutside(), id .. " : dessin de groupe des options") end)
+    -- bornes du placement : un dessin de raid des options ne laisse pas les siennes au groupe (cache par situation)
+    RAID = false
+    local function Keys()
+      local all = {}
+      for _, key in ipairs({ "hots", "debuffs", "defensives", "name", "role", "buffs" }) do
+        local a, b, c, d = Z.OffsetRange(key)
+        all[#all + 1] = table.concat({ tostring(a), tostring(b), tostring(c), tostring(d) }, ",")
+      end
+      return table.concat(all, ";")
+    end
+    local before, inRaid = Keys(), nil
+    Z.WithRaidLayout(true, function() inRaid = Keys() end)
+    assert(inRaid ~= before, id .. " : bornes de raid pareilles (test sans objet)")
+    assert(Keys() == before, id .. " : bornes du groupe changees par un dessin de raid")
+    RAID = true
+    assert(not Z.IconsOutside(), id .. " : situation rendue apres un dessin")
+    RAID = false Z:Refresh()
+    assert(Z.IconsOutside() and Z.SideRoom() == rows.side, id .. " : retour en groupe")
+    Z.db.pets = "OFF" Z:Refresh()
+    assert(not pets:IsShown(), id .. " : sans familiers, cadre cache")
     -- sans soins ni affaiblissements : rien à droite
     Z.db.showHots, Z.db.showDebuffs = false, false Z:Refresh()
     assert(Z.SideRoom() == 0 and Z.header:GetAttribute("columnSpacing") == Z.db.spacing, id .. " : rien a droite")

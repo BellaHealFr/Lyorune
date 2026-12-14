@@ -1130,7 +1130,34 @@ end
 -- Groupes en lignes : les familiers sont sous leur maître (C76). Ce qui est posé entre ces deux bords passe dessous
 -- seulement s'il y en a un là ; sinon, il reste collé aux cases (C81). La place d'un joueur d'une classe à familier
 -- compte, montré ou non : un familier appelé en combat ne couvre rien. Rend la hauteur à sauter.
+-- Familiers sous le groupe (Z.PetsBelow, C84) : la pile passe sous leur colonne. Chaque joueur d'une classe à familier
+-- compte, montré ou non (un familier appelé en combat ne couvre rien), plus chaque familier montré d'une autre classe
+-- (goule, créature contrôlée). Une case qui apparaît ou disparaît replace la pile (Z.PetMoved).
+local function PetClass(unit)
+	local _, class = UnitClass(unit)
+	return not issecret(class) and class and Z.PET_CLASSES[class] and true or false
+end
+local function BelowDrop()
+	local count = 0
+	if Z.previewActive then
+		for _, pet in pairs(Z:PreviewPets()) do if pet:IsShown() then count = count + 1 end end
+	else
+		for _, b in ipairs(Z.buttons) do
+			local header = b:GetParent()
+			if b.isPet and b.unit and b:IsVisible() and header and header.def and header.def.key == "pets" then
+				if not PetClass(Z.OwnerUnit(b.unit)) then count = count + 1 end
+			elseif MainCell(b) and PetClass(b.unit) then
+				count = count + 1
+			end
+		end
+	end
+	if count == 0 then return 0 end
+	local _, petHeight = Z.PetSize()
+	return Z.PetsBelowGap() + count * (petHeight + Z.db.spacing) - Z.db.spacing
+end
+
 local function PetDrop(from, to, bottom)
+	if Z.PetsBelow() then return BelowDrop() end
 	local _, drop = Z.PetRoom()
 	local raid
 	if Z.previewActive then raid = Z:PreviewSize() > 5 else raid = IsInRaid() end
@@ -1282,7 +1309,7 @@ end
 -- la pile se replace, une fois par image. En combat aussi, le bandeau à part (Z:QueueBuffPanel attend la fin).
 local petMoved = false
 function Z.PetMoved()
-	if petMoved or select(2, Z.PetRoom()) == 0 then return end
+	if petMoved or (select(2, Z.PetRoom()) == 0 and not Z.PetsBelow()) then return end
 	petMoved = true
 	C_Timer.After(0, function()
 		petMoved = false
