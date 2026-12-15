@@ -105,9 +105,9 @@ end
 -- « min » : case la plus petite de la forme (décision de l'auteur, 12/12/2026), au-dessus de Z.limits : en dessous,
 -- les éléments se couvrent. Lu par Z.MinLimit (Core.lua).
 Z.shapes = {
-	BAR    = { width = 150, height = 50, fontSize = 11, powerHeight = 3, inline = true, shrink = "WIDTH", badge = true,
-		defensives = 1,
-		auras = { size = 0.32, hots = "TOPRIGHT", debuffs = "BOTTOMRIGHT", hotLine = 0.48, debuffLine = 0.48, inline = "EDGES" } },
+	BAR    = { width = 122, height = 50, fontSize = 11, powerHeight = 3, inline = true, shrink = "WIDTH", badge = true,
+		defensives = 1, min = function(id) return Z.StripLeast(id) end,
+		auras = { size = 0.32, hots = "RIGHT", debuffs = "RIGHT", hotLine = 0.5, debuffLine = 0.5, inline = "STACK" } },
 	TILE   = { width = 120, height = 60, fontSize = 11, powerHeight = 4, shrink = "BOTH",
 		auras = { size = 0.26, hots = "TOPRIGHT", debuffs = "BOTTOMLEFT", hotLine = "ROLE", debuffLine = "BUFF", oneLine = true } },
 	SQUARE = { width = 92,  height = 92, fontSize = 10, powerHeight = 4, badge = true, min = { width = 60, height = 60 },
@@ -360,6 +360,24 @@ local TEXT_GAP = 3 -- entre le texte (nom, vie) et l'icône qui le suit
 -- Palier haut : deux rangées de FLOOR l'une sur l'autre dans la barre de vie (hpH : sa hauteur, barre de mana montrée)
 local function StripHigh(hpH) return hpH >= 2 * FLOOR + GAP + 2 end
 
+-- Hauteur du bloc du texte : le nom au-dessus de la vie (leurs lignes autour de son milieu), ou celui des deux qui
+-- est montré, 0 sans aucun
+local function TextBlock(nameL, textL, nameOn, textOn)
+	if nameOn and textOn then
+		return math.max(2 * math.ceil((textL + 1) / 2) + nameL, 2 * math.ceil((nameL + 1) / 2) + textL)
+	end
+	return nameOn and nameL or textOn and textL or 0
+end
+
+-- Barre (formes étroites, lot C, décision de l'auteur du 14/12/2026) : rangées d'icônes de FLOOR qui tiennent en bas,
+-- sous le bloc du texte (block). Rend 2 (deux rangées : mes soins au-dessus des affaiblissements), 1 (une rangée),
+-- ou nil : trop basse, la Barre prend les paliers du Bandeau. both : mes soins et les affaiblissements montrés.
+local function StackRows(hpH, block, both)
+	local free = hpH - 2 - (block > 0 and block + GAP or 0)
+	if both and free >= 2 * FLOOR + GAP then return 2 end
+	if free >= FLOOR then return 1 end
+end
+
 -- Colonne 1. x0 : son bord gauche (pixels de la case) ; roleW : 0 sans rôle ni chef ; badge : 0 sans chef ; buffW :
 -- taille de mes buffs, buffWide : leur largeur (0 : éteints). Rend son bord droit, l'abscisse de mes buffs et la
 -- hauteur du rôle depuis le milieu de la barre de vie (nil : au milieu, côte à côte).
@@ -396,10 +414,8 @@ function Z.StripLeast(id)
 	end
 	-- hauteur : une icône de FLOOR, et le nom au-dessus de la vie (Strip : leurs lignes autour du milieu)
 	local nameL, textL = math.ceil(font * Z.LETTERS), math.ceil((font - 1) * Z.LETTERS)
-	local lines = nameL
-	if db.showName and db.text ~= "NONE" then
-		lines = math.max(2 * math.ceil((textL + 1) / 2) + nameL, 2 * math.ceil((nameL + 1) / 2) + textL)
-	end
+	local nameOn, textOn = db.showName and true or false, db.text ~= "NONE"
+	local lines = nameOn and textOn and TextBlock(nameL, textL, true, true) or nameL
 	local height = Grid("height", math.max(FLOOR + 2, lines) + 2 * inset + power)
 	-- largeur, à la hauteur de la case (jamais sous la plus petite)
 	local H = math.max(height, own and db.height or shape.height)
@@ -409,6 +425,12 @@ function Z.StripLeast(id)
 	local name, digits = Z.NameLeast(font), math.ceil(font * Z.DIGITS)
 	local need = math.max(name, digits) + TEXT_GAP + 3 * FLOOR + 2 * GAP
 	if StripHigh(hpH) then need = math.max(name + TEXT_GAP + FLOOR, digits + TEXT_GAP + 2 * FLOOR + GAP) end
+	-- Barre empilée : le texte sur toute la largeur (jusqu'à 4 pixels du bord), les rangées en bas
+	local stack = shape.auras.inline == "STACK" and StackRows(hpH, TextBlock(nameL, textL, nameOn, textOn), true)
+	if stack then
+		local text = math.max(nameOn and name or 0, textOn and digits or 0) + inset + 2
+		need = math.max(text, stack == 2 and 2 * FLOOR + GAP or 3 * FLOOR + 2 * GAP)
+	end
 	return { width = Grid("width", left + need + 2), height = height }
 end
 
@@ -421,12 +443,18 @@ local function Strip(W, H, rows, c)
 	local roleOn, leaderOn, buffOn, defOn, classOn = c.roleOn, c.leaderOn, c.buffOn, c.defOn, c.classOn
 	local hotsOn, debuffsOn, capped = c.hotsOn, c.debuffsOn, db.smallRetreat
 	local lowOn = (tonumber(db.lowManaHealers) or 0) > 0
-	local high = StripHigh(hpH)
+	-- Barre empilée (lot C) : le bloc du texte en haut, une ou deux rangées en bas (stack : leur nombre)
+	local block = TextBlock(nameL, textL, nameOn, textOn)
+	local stack = c.stack and StackRows(hpH, block, hotsOn and debuffsOn) or nil
+	local high = not stack and StripHigh(hpH)
+	local split = high or stack == 2 -- (mes soins et les affaiblissements chacun sur sa rangée)
 	-- icônes : la taille voulue (FLOOR, plus quand tout tient : Fitted), dans la hauteur de leur rangée
 	local rowRoom = high and math.floor((hpH - GAP - 2) / 2) or hpH - 2
+	if stack then rowRoom = math.floor((hpH - 2 - (block > 0 and block + GAP or 0) - (stack - 1) * GAP) / stack) end
 	local s = math.max(MIN_ICON, math.min(c.want, rowRoom))
 	-- (agrandie dans l'éditeur : jusqu'à la hauteur de sa rangée, toute la barre de vie si l'autre rangée est éteinte)
-	local alone = { hots = not debuffsOn, debuffs = not hotsOn }
+	-- (empilée : jamais plus haute que sa rangée, le texte garde sa place)
+	local alone = { hots = not stack and not debuffsOn, debuffs = not stack and not hotsOn }
 	local function Scaled(key)
 		return math.max(MIN_ICON, math.min(alone[key] and hpH - 2 or rowRoom, math.floor(s * Z.ElementScale(key) + 0.5)))
 	end
@@ -447,10 +475,14 @@ local function Strip(W, H, rows, c)
 		end
 	end
 	local x0 = inset + 3 + Shift("TOPLEFT")
-	local colRight, buffX, roleY = StripLeft(x0, colW, leaderOn and leaderW or 0, buffW,
-		buffSlots > 0 and buffSlots * (buffW + GAP) - GAP or 0, hpH, inset)
-	roleY = roleY or 0
-	local textFrom = colRight > x0 and colRight + GAP or x0
+	local colRight, buffX, roleY, textFrom
+	local function Column() -- (refaite quand le buff unique rend sa place : plus bas)
+		colRight, buffX, roleY = StripLeft(x0, colW, leaderOn and leaderW or 0, buffW,
+			buffSlots > 0 and buffSlots * (buffW + GAP) - GAP or 0, hpH, inset)
+		roleY = roleY or 0
+		textFrom = colRight > x0 and colRight + GAP or x0
+	end
+	Column()
 
 	-- Ce que le texte demande, et les places d'icônes qui restent
 	local R = W - 2 - Shift("RIGHT") -- bord droit des rangées
@@ -463,13 +495,31 @@ local function Strip(W, H, rows, c)
 	local function Places(room) return math.floor((room + GAP) / (s + GAP)) end
 	local function Top() return Line(nameNeed + (classOn and classW + 2 or 0)) end
 	local function Bottom() return Line(digits) + (defOn and defWide + GAP or 0) end
+	local defBlock = defOn and defWide + GAP or 0
 	local function Room() -- places de la rangée du palier bas ; du palier haut, celles d'en haut et d'en bas
+		if stack == 2 then return Places(R - textFrom), Places(R - textFrom - defBlock) end
+		if stack then return Places(R - textFrom - defBlock) end
 		if high then return Places(R - textFrom - Top()), Places(R - textFrom - Bottom()) end
 		local need = math.max(Top(), Line(digits))
-		return Places(R - textFrom - need - (defOn and defWide + GAP or 0))
+		return Places(R - textFrom - need - defBlock)
 	end
-	local least = (hotsOn and 1 or 0) + (high and 0 or (debuffsOn and 1 or 0))
-	if classOn and capped and (Room()) < least then classOn, rows.retreat.class = false, true end
+	-- Barre empilée : les places du buff unique (Bouclier de terre...) ne prennent jamais celle d'un de mes soins ou d'un
+	-- affaiblissement ; la rangée du bas trop courte, mes buffs n'en gardent qu'une
+	local function Short()
+		local one, two = Room()
+		if split then return one < (hotsOn and 1 or 0) or two < (debuffsOn and 1 or 0) end
+		return one < (hotsOn and 1 or 0) + (debuffsOn and 1 or 0)
+	end
+	if stack and capped and buffSlots > 1 and Short() then buffSlots = 1 Column() end
+	local lineEnd = math.min(R + GAP - TEXT_GAP, W - inset - 4) -- (empilée : fin des lignes du texte)
+	if stack then -- l'icône de classe part quand le nom n'a plus ses 8 lettres après elle
+		if classOn and capped and nameOn and lineEnd - textFrom - classW - 2 < nameNeed then classOn, rows.retreat.class = false, true end
+	else
+		local least = (hotsOn and 1 or 0) + (high and 0 or (debuffsOn and 1 or 0))
+		if classOn and capped and (Room()) < least then classOn, rows.retreat.class = false, true end
+		-- Bandeau : puis la place du buff unique, pour que le nom garde ses 8 lettres (choix du 15/12/2026)
+		if capped and buffSlots > 1 and Short() then buffSlots = 1 Column() end
+	end
 
 	-- Retraits, dans l'ordre fixe, tant que la rangée (cap places) déborde
 	local function Trim(cap, withHots, withDebuffs)
@@ -484,7 +534,7 @@ local function Strip(W, H, rows, c)
 	end
 	if capped then
 		local one, two = Room()
-		if high then
+		if split then
 			if hotsOn then Trim(one, true, false) end
 			if debuffsOn then Trim(two, false, true) end
 		else
@@ -496,7 +546,7 @@ local function Strip(W, H, rows, c)
 	if not capped then
 		local function Fits(places, count) return count > 0 and math.floor((places * (s + GAP)) / count - GAP) or s end
 		local one, two = Room()
-		if high then
+		if split then
 			s = math.min(s, hotsOn and Fits(one, hotSlots) or s, debuffsOn and Fits(two, debuffSlots) or s)
 		else
 			s = math.min(s, Fits(one, (hotsOn and hotSlots or 0) + (debuffsOn and debuffSlots or 0)))
@@ -522,7 +572,35 @@ local function Strip(W, H, rows, c)
 	local hotsY, lowY, nameY, textY = 0, 0, 0, 0
 	if nameOn and textOn then nameY, textY = math.ceil((textL + 1) / 2), -math.ceil((nameL + 1) / 2) end
 	local hotsRight, debRight, defRight, nameEnd, textEnd, stop
-	if high then
+	local debY, defY, blockTop, blockLow, under -- (empilée : places des rangées en bas, bornes du bloc du texte)
+	if stack then
+		-- Barre empilée : les rangées collées en bas (un pixel au-dessus du bas de la barre de vie), mes soins au bord ;
+		-- sur deux rangées, mes soins au-dessus. Le nom et la vie au milieu de la place qui reste en haut, jusqu'au bout.
+		local function Low(size, below) return -(hpH / 2 - 1 - (below or 0) - size / 2) end
+		nameEnd = TextEnd()
+		textEnd = nameEnd
+		local rowsH
+		if stack == 2 then
+			debRight = Put(debuffsOn, debWide)
+			defRight = Put(defOn, defWide)
+			under = math.max(debuffsOn and debS + grown or 0, defOn and defS or 0)
+			edge = R + GAP
+			hotsRight = Put(hotsOn, hotsWide)
+			hotsY, rowsH = Low(hotS, under + GAP), under + GAP + hotS
+		else
+			hotsRight = Put(hotsOn, hotsWide)
+			debRight = Put(debuffsOn, debWide)
+			defRight = Put(defOn, defWide)
+			rowsH = math.max(hotsOn and hotS or 0, debuffsOn and debS + grown or 0, defOn and defS or 0)
+			hotsY, under = Low(hotS), rowsH
+		end
+		debY, defY = Low(debS + grown), Low(defS)
+		blockTop, blockLow = hpH / 2 - 1, -(hpH / 2 - 1) + rowsH + GAP
+		local mid = (blockTop + blockLow) / 2
+		nameY, textY = mid, mid
+		if nameOn and textOn then nameY, textY = mid + math.ceil((textL + 1) / 2), mid - math.ceil((nameL + 1) / 2) end
+		stop = R + GAP
+	elseif high then
 		-- (le nom et la vie au milieu des rangées à leur taille d'origine ; mes soins agrandis restent dans la case)
 		nameY, textY = hpH / 2 - 1 - s / 2, -(hpH / 2 - 1 - s / 2)
 		hotsY, lowY = hpH / 2 - 1 - hotS / 2, textY
@@ -549,20 +627,20 @@ local function Strip(W, H, rows, c)
 	rows.hots = Row(hotsRight, hotS, hotSlots, hotsY, hotsWide)
 	-- (éditeur : ce qui l'empêche de grandir encore, l'autre rangée qui partage la place)
 	rows.hots.blocker = debuffsOn and "DEBUFFS" or nil
-	local row = Row(debRight, debS, debuffSlots, lowY == 0 and 0 or -(hpH / 2 - 1 - (debS + grown) / 2), debWide)
+	local row = Row(debRight, debS, debuffSlots, debY or (lowY == 0 and 0 or -(hpH / 2 - 1 - (debS + grown) / 2)), debWide)
 	if grown > 0 then -- (ceux que je dissipe plus grands : au milieu de la rangée, les petits à côté)
 		row.extra, row.big, row.bigs, row.height, row.flow = grown, debS + grown, bigs, debS + grown, "RIGHT"
 	end
 	row.blocker = hotsOn and "HOTS" or nil
 	rows.debuffs = row
-	rows.defensives = Row(defRight, defS, n, lowY == 0 and 0 or -(hpH / 2 - 1 - defS / 2), defWide)
+	rows.defensives = Row(defRight, defS, n, defY or (lowY == 0 and 0 or -(hpH / 2 - 1 - defS / 2)), defWide)
 	rows.defensives.perLine, rows.defensives.room = n, nil
 
 	-- Texte : la vie sur sa ligne jusqu'à ce qui la suit ; le nom après l'icône de classe
 	local classX = textFrom
 	local nameX = classOn and classX + classW + 2 or classX
 	local textW = math.max(1, textEnd - textFrom)
-	rows.textMode = db.text
+	rows.textMode, rows.stack = db.text, stack -- (stack : palier empilé de la Barre, 1 ou 2 rangées, nil sinon)
 	if db.text == "CURRENT" and textW < math.ceil(font * Z.TOTAL_DIGITS) then rows.textMode = "PERCENT" end -- (point H)
 	rows.textX, rows.textW, rows.textEdge, rows.textLeft = textEnd - (W - inset), textW, textEnd, textFrom
 	rows.squeezed = (textOn and textW < digits) or (defOn and defS < math.floor(s * Z.ElementScale("defensives") + 0.5)) or nil
@@ -572,6 +650,11 @@ local function Strip(W, H, rows, c)
 	if not high and nameOn then spare = math.min(spare, nameW - nameNeed) end
 	rows.growHigh = high and hpH - 2 - GAP - hotS - debS or hpH - 2 - debS
 	rows.growWide = math.max(0, spare)
+	if stack then -- (empilée : la place libre au-dessus de leur rangée, et le bout de leur rangée qui reste vide)
+		rows.growHigh = math.floor(blockTop - blockLow - block + under - debS)
+		local used = (stack == 1 and hotsOn) and hotsWide + GAP or 0
+		rows.growWide = math.max(0, R - textFrom - used - (debWide - bigs * grown) - defBlock)
+	end
 
 	homes.role = Home("LEFT", "HP", "LEFT", x0 - inset, roleY, roleW)
 	homes.lowMana = Home("LEFT", "HP", "LEFT", x0 - inset, roleY, lowW)
@@ -584,22 +667,29 @@ local function Strip(W, H, rows, c)
 	-- la case (barre de mana comprise : elle remonte la barre de vie)
 	rows.leaderDY = math.min(0, math.floor(H - ((H + c.powerH) / 2 + roleY + roleW / 2) - leaderW / 2))
 
-	-- Le centre, entre la colonne 1 (et l'icône de classe) et les rangées
+	-- Le centre, entre la colonne 1 (et l'icône de classe) et les rangées ; Barre empilée : au milieu du bloc du texte,
+	-- jamais plus haut que lui (le nom et la vie restent écrits dessus), au-dessus des rangées
 	local from = colRight > x0 and colRight + GAP or x0
 	if classOn then from = math.max(from, classX + classW + GAP) end
-	local alert = math.max(1, math.min(icon + 8, math.max(MIN_ICON, math.min(stop - from, hpH - 2))))
+	local tall, centerY = hpH - 2, 0
+	if stack then
+		tall = math.floor(blockTop - blockLow)
+		-- (depuis le milieu de la case : la barre de vie commence au-dessus de la barre de mana)
+		centerY = math.floor(inset + c.powerH + hpH / 2 + (blockTop + blockLow) / 2 - H / 2 + 0.5)
+	end
+	local alert = math.max(1, math.min(icon + 8, math.max(MIN_ICON, math.min(stop - from, tall))))
 	local centerX = math.floor((from + stop) / 2 - W / 2)
-	homes.big = Home("CENTER", "CELL", "CENTER", centerX, 0, Size("big", alert))
-	homes.center = Home("CENTER", "CELL", "CENTER", centerX, 0, Size("center", alert))
-	homes.marker = Home("CENTER", "CELL", "CENTER", centerX, 0, Size("marker", math.min(icon, alert)))
+	homes.big = Home("CENTER", "CELL", "CENTER", centerX, centerY, Size("big", alert))
+	homes.center = Home("CENTER", "CELL", "CENTER", centerX, centerY, Size("center", alert))
+	homes.marker = Home("CENTER", "CELL", "CENTER", centerX, centerY, Size("marker", math.min(icon, alert)))
 	local size = math.max(MIN_ICON, math.floor(alert * Z.ElementScale("controls") + 0.5))
-	size = Fit(1, size, W - 4, math.max(MIN_ICON, hpH - 2))
-	rows.controls = { point = "CENTER", relative = "CELL", x = centerX, y = 0, size = size, perLine = 1,
+	size = Fit(1, size, W - 4, math.max(MIN_ICON, tall))
+	rows.controls = { point = "CENTER", relative = "CELL", x = centerX, y = centerY, size = size, perLine = 1,
 		lines = 1, dirX = 1, dirY = -1, flow = "TOPLEFT", width = size, height = size }
 	local slots = Z.PRIVATE_SLOTS or 2
 	rows.privateSize = math.max(MIN_ICON, math.min(tonumber(db.privateAuraSize) or 20,
-		math.floor((stop - from + GAP) / slots - GAP), hpH - 2))
-	rows.privateX, rows.privateY = centerX, 0
+		math.floor((stop - from + GAP) / slots - GAP), tall))
+	rows.privateX, rows.privateY = centerX, centerY
 	return hotSlots, debuffSlots
 end
 
@@ -708,11 +798,11 @@ local function Lay(W, H, trial, floor, extra)
 	local function Size(key, base) return Z.ElementSize(key, base, trial and W, trial and H) end
 	local rows = { homes = {}, lifeH = hpH, retreat = {} }
 	local homes = rows.homes
-	if inline == "LINE" then
+	if inline == "LINE" or inline == "STACK" then
 		local hotSlots, debuffSlots = Strip(W, H, rows, { inset = inset, hpH = hpH, powerH = powerH, font = font,
 			Shift = Shift, Size = Size, icon = icon, nameL = nameL, textL = textL, want = want, extra = extra or 0,
 			roleOn = roleOn, leaderOn = leaderOn, buffOn = buffOn, defOn = defOn, classOn = classOn,
-			hotsOn = hotsOn, debuffsOn = debuffsOn })
+			hotsOn = hotsOn, debuffsOn = debuffsOn, stack = inline == "STACK" })
 		return Finish(rows, W, H, outside, hotsOut, debuffsOut, hotSlots, debuffSlots)
 	end
 

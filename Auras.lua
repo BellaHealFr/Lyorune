@@ -350,9 +350,15 @@ Z.CornerSquare = GetCorner -- aussi pour les fausses cases (mode test, case tém
 function Z.RowSpot(b, region, row, index, dx, dy)
 	local w, h = row.w or row.size, row.h or row.size
 	local column, line = (index - 1) % row.perLine, math.floor((index - 1) / row.perLine)
+	-- (accrochée au milieu d'un bord, Barre et Bandeau : ses lignes centrées sur row.y, comme son conteneur et
+	-- l'éditeur de placement la comptent)
+	local y = row.y
+	if row.lines > 1 and not row.point:find("TOP") and not row.point:find("BOTTOM") then
+		y = y - row.dirY * (row.lines - 1) * (h + 2) / 2
+	end
 	region:ClearAllPoints()
 	region:SetPoint(row.point, row.relative == "HP" and b.hp or b.over, row.point,
-		row.x + dx + row.dirX * column * (w + 2), row.y + dy + row.dirY * line * (h + 2))
+		row.x + dx + row.dirX * column * (w + 2), y + dy + row.dirY * line * (h + 2))
 end
 
 local function RowIcon(b, list, index, row, dx, dy)
