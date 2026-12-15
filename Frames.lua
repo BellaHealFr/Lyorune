@@ -252,11 +252,22 @@ function Z.CellSize(members)
 	return math.floor(width * k + 0.5), height
 end
 
--- Case d'un familier (C26) : une part de celle d'un joueur (réglage petSize, 60 % au départ), en face de son maître
+-- Case d'un familier (C26) : une part de celle d'un joueur (réglage petSize, 60 % au départ), en face de son maître.
+-- Formes étroites, lot F : jamais sous le minimum de la forme à sa hauteur (Z.MinLimit), comme celle d'un joueur : le
+-- nom garde 8 lettres et les icônes 16 pixels. Jamais plus grande que celle d'un joueur. Barre et Tuile basses ont un
+-- minimum plus large que la case (138 pixels sur une ligne) : le familier gagne alors en hauteur, jusqu'au palier où sa
+-- largeur tient (Barre de 122 x 50 à 40 % : 98 x 42, deux rangées au bout).
 function Z.PetSize()
 	local width, height = Z.CellSize()
 	local k = db.petSize / 100
-	return math.max(30, math.floor(width * k + 0.5)), math.max(16, math.floor(height * k + 0.5))
+	local step = Z.limits.height[3] or 1
+	local h = math.min(height, math.max(Z.MinLimit("height"), math.floor(height * k + 0.5)))
+	local least = Z.MinLimit("width", nil, h)
+	while h < height and least > width do
+		h = math.min(height, h + step)
+		least = Z.MinLimit("width", nil, h)
+	end
+	return math.min(width, math.max(least, math.floor(width * k + 0.5))), h
 end
 -- Écart entre les joueurs et la colonne de leurs familiers : un vrai espace, plus large qu'entre deux cases
 function Z.PetGap() return db.spacing + 8 end
@@ -609,9 +620,12 @@ end
 -- Hauteur réelle de la barre de mana : 8 pixels au moins quand le pourcentage y est écrit, pour qu'il se lise.
 -- Elle prend sa place dans la case : la barre de vie en garde toujours au moins MIN_HEALTH pixels.
 local PERCENT_HEIGHT, MIN_HEALTH = 8, 10
--- cellHeight : hauteur de case essayée par le calcul de la réduction (Z.ReadableShrink), sinon celle des cases
-function Z.PowerHeight(cellHeight)
-	local height = db.manaPercent and math.max(db.powerHeight, PERCENT_HEIGHT) or db.powerHeight
+-- cellHeight : hauteur de case essayée par le calcul de la réduction (Z.ReadableShrink), sinon celle des cases ;
+-- setting : une autre hauteur réglée que celle des cases (plus petite case d'une autre forme, Z.StripLeast)
+function Z.PowerHeight(cellHeight, setting)
+	local db = Z.db -- (lue aussi avant la création des cases : le minimum des formes)
+	setting = setting or db.powerHeight
+	local height = db.manaPercent and math.max(setting, PERCENT_HEIGHT) or setting
 	if not cellHeight then cellHeight = select(2, Z.CellSize()) end
 	return math.max(2, math.min(height, cellHeight - MIN_HEALTH))
 end
@@ -1344,7 +1358,7 @@ function Z.SmallTexts(rows)
 	if not db then return false, false, 0 end
 	local shield = (db.showAbsorb and db.absorbText) and true or false
 	local heal = (db.showIncoming and db.incomingText) and true or false
-	if not Z:Shape().inline then return shield, heal, 0 end
+	if not rows.strip then return shield, heal, 0 end
 	local step = SmallTextSize() + 2
 	local text = rows.homes.text
 	local room = rows.textEdge - (rows.textLeft or 0) - Z.TextLeast(text.w, text.h)
@@ -1370,7 +1384,7 @@ end
 -- sur une icône de rôle affichée (tank, soigneur, DPS), il revient à droite d'elle, à la même hauteur. Revu quand
 -- le rôle change.
 local function PlaceLeader(b)
-	if Z:Shape().badge then
+	if Z.Badged(b.rows) then
 		return Place(b.leader, "leader", "CENTER", b.role, "TOPRIGHT", 0, b.rows and b.rows.leaderDY or 0) -- (dans la case : point F)
 	end
 	local dx, dy = Z.Offset("leader")
@@ -1396,7 +1410,7 @@ function Z.TotalSep(b) return b.tightText and "/" or " / " end
 
 local function PlaceTexts(b)
 	local shield, heal, recul = Z.SmallTexts(b.rows)
-	local inline = Z:Shape().inline
+	local inline = b.rows.strip
 	local homes = b.rows.homes
 	local step = SmallTextSize() + 2
 	PlaceHome(b, b.role, "role", homes.role)

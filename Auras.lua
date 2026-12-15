@@ -350,9 +350,15 @@ Z.CornerSquare = GetCorner -- aussi pour les fausses cases (mode test, case tém
 function Z.RowSpot(b, region, row, index, dx, dy)
 	local w, h = row.w or row.size, row.h or row.size
 	local column, line = (index - 1) % row.perLine, math.floor((index - 1) / row.perLine)
+	-- (accrochée au milieu d'un bord, Barre et Bandeau : ses lignes centrées sur row.y, comme son conteneur et
+	-- l'éditeur de placement la comptent)
+	local y = row.y
+	if row.lines > 1 and not row.point:find("TOP") and not row.point:find("BOTTOM") then
+		y = y - row.dirY * (row.lines - 1) * (h + 2) / 2
+	end
 	region:ClearAllPoints()
 	region:SetPoint(row.point, row.relative == "HP" and b.hp or b.over, row.point,
-		row.x + dx + row.dirX * column * (w + 2), row.y + dy + row.dirY * line * (h + 2))
+		row.x + dx + row.dirX * column * (w + 2), y + dy + row.dirY * line * (h + 2))
 end
 
 local function RowIcon(b, list, index, row, dx, dy)
@@ -425,6 +431,11 @@ function Z.DrinkPlace(b)
 			y = y + size + 2
 		else
 			x = x + size + 2
+			-- Bandeau bas (lot B) : mes buffs à côté du rôle, la boisson se pose après eux (elle peut passer sur le nom)
+			local buff = rows.homes.buff
+			if Z.db.missingBuffs and buff.x > home.x and x < buff.x + (rows.buffFit or 1) * (rows.buffW + 2) then
+				x = buff.x + (rows.buffFit or 1) * (rows.buffW + 2)
+			end
 		end
 		if x + size > W - 4 then x = x - 2 * (size + 2) end
 	end
@@ -1370,7 +1381,7 @@ local function UpdateWithReading(b)
 	-- Âme affaiblie (posée par n'importe qui) : au bout de mes soins, assombrie
 	local harmful = not enemy and Auras(unit, "HARMFUL", 8)
 	if harmful then Z.NoteSeenDebuffs(harmful) end -- vus sur le groupe : proposés dans « Toujours montrés »
-	local lockouts = not enemy and harmful and Z.ShowsLockouts()
+	local lockouts = not enemy and harmful and Z.LockoutCount(b.rows) > 0
 	if lockouts then
 		shown = Tail(b, unit, bars, shown, harmful, Z.LOCKOUT_COUNT, IsLockout, Z.LOCKOUT_BAR, DressLockout)
 	end

@@ -344,7 +344,8 @@ local function Preset(id)
 end
 
 -- « Raid 40 » : la plus petite case lisible de la forme, cherchée comme dans la maquette : la forme agrandie ou
--- réduite d'un même facteur (Barre et Bandeau : en largeur seulement), puis la largeur seule, hauteur gardée.
+-- réduite d'un même facteur (Barre et Bandeau : en largeur seulement, jusqu'à la plus grande largeur permise), puis
+-- la largeur seule, hauteur gardée.
 -- Le texte et la mana suivent la hauteur. nil : aucune rangée d'icônes montrée, ou rien de lisible dans les bornes.
 -- Gardé jusqu'au prochain changement de réglage (Z.ForgetPresetFit, appelé par Z.ForgetPlacementRanges).
 local fitted = {}
@@ -373,16 +374,18 @@ local function Fit(preset, shapeId, Clamp)
 		end
 		local ok, err = pcall(function()
 			local widthOnly = shape.shrink == "WIDTH"
-			for i = 25, 70 do -- (facteur de 0,5 à 1,4, par 0,02)
-				local w = Clamp("width", shape.width * i / 50)
+			-- (facteur de 0,5 à 1,4, par 0,02 ; en largeur seulement, jusqu'à la plus grande largeur : Bandeau étroit, lot B)
+			local last = widthOnly and math.max(70, math.floor(Z.limits.width[2] * 50 / shape.width)) or 70
+			for i = 25, last do
 				local h = widthOnly and shape.height or Clamp("height", shape.height * i / 50)
+				local w = Clamp("width", shape.width * i / 50, h)
 				local good, px = Readable(w, h)
 				if px == nil then return end
 				if good then found = Values(w, h) break end
 			end
 			if not found then return end
 			local step = Z.limits.width[3]
-			for w = Z.MinLimit("width"), found.width - step, step do
+			for w = Z.MinLimit("width", nil, found.height), found.width - step, step do
 				if Readable(w, found.height) then found = Values(w, found.height) break end
 			end
 		end)
@@ -403,29 +406,41 @@ function Z.PresetValues(id, shapeId)
 	local preset, shape = Preset(id), Z.shapes[shapeId or Z.db.shape] or Z.shapes.TILE
 	if not preset then return nil end
 	local lim = Z.limits
-	local function Min(key) return Z.MinLimit(key, shapeId) end
-	local k = preset[3].scale
-	k = math.min(k, lim.width[2] / shape.width, lim.height[2] / shape.height)
-	k = math.max(k, Min("width") / shape.width, Min("height") / shape.height)
-	local function Clamp(key, value)
+	-- height : la hauteur de la case donnée par le profil (la plus petite largeur en dépend, Z.MinLimit), pas celle
+	-- des cases d'avant
+	local function Min(key, height) return Z.MinLimit(key, shapeId, height) end
+	local function Clamp(key, value, height)
 		local r = lim[key]
 		value = math.floor(value / r[3] + 0.5) * r[3]
-		return math.max(Min(key), math.min(r[2], value))
+		return math.max(Min(key, height), math.min(r[2], value))
 	end
+	local k = preset[3].scale
+	k = math.min(k, lim.width[2] / shape.width, lim.height[2] / shape.height)
+	k = math.max(k, Min("height") / shape.height)
+	k = math.max(k, Min("width", Clamp("height", shape.height * k)) / shape.width)
 	-- Plus petite qu'à l'origine, une forme qui ne rétrécit qu'en largeur en grand raid (Barre, Bandeau : la hauteur
 	-- porte le texte et les icônes) fait de même ici
 	local kW, kH = k, k
-	if preset[3].scale < 1 and shape.shrink == "WIDTH" then kW, kH = math.max(preset[3].scale, Min("width") / shape.width), 1 end
+	if preset[3].scale < 1 and shape.shrink == "WIDTH" then
+		kW, kH = math.max(preset[3].scale, Min("width", Clamp("height", shape.height)) / shape.width), 1
+	end
 	-- Plus grande, déjà à la largeur permise (Bandeau) : la hauteur grandit quand même, sinon « Donjon » et « Grand et
 	-- lisible » donneraient la même case
 	if preset[3].scale > 1 and shape.shrink == "WIDTH" then kH = math.min(preset[3].scale, lim.height[2] / shape.height) end
 	local fit = preset[3].fit and Fit(preset, shapeId and Z.shapes[shapeId] and shapeId or nil, Clamp)
 	-- (« Raid 40 » sans taille lisible dans les bornes, écran trop petit par exemple : la forme à sa taille, et la
 	-- légende le dit, ILL.ReadyCaption)
+	local height = Clamp("height", shape.height * kH)
 	local values = fit or {
-		width = Clamp("width", shape.width * kW), height = Clamp("height", shape.height * kH),
+		width = Clamp("width", shape.width * kW, height), height = height,
 		fontSize = Clamp("fontSize", shape.fontSize * kH), powerHeight = Clamp("powerHeight", shape.powerHeight * kH),
 	}
+	-- (la plus petite largeur suit la police : celle que donne le profil, pas celle des cases du moment ; sinon la case
+	-- montrée sous le profil serait plus étroite que celle que les cases prennent une fois remontées, Z.RaiseCell)
+	Z.WithShape(Z.shapes[shapeId or Z.db.shape] and (shapeId or Z.db.shape) or "TILE", function()
+		Z.db.fontSize, Z.db.powerHeight = values.fontSize, values.powerHeight
+		values.width = math.max(values.width, Z.MinLimit("width", nil, values.height))
+	end)
 	return { width = values.width, height = values.height, fontSize = values.fontSize, powerHeight = values.powerHeight,
 		spacing = preset[3].spacing, autoShrink = preset[3].autoShrink, hotCount = preset[3].hotCount, debuffCount = preset[3].debuffCount,
 		-- (sans aucune icône à mesurer, soins en barres ou cachés et affaiblissements cachés : rien à dire)

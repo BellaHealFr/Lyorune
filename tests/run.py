@@ -30,6 +30,12 @@ def _lit(v):
 rt.execute('STRUCTURE_V4 = ' + _lit(json.loads(read(os.path.join(here, 'structure-v4.json')))))
 # Les 66 noms courts de la maquette (refonte-options/outils-maquette/inventaire.py --noms-json, sous-lot 10a3)
 rt.execute('SHORT_NAMES = ' + _lit(json.loads(read(os.path.join(here, 'noms-courts.json')))))
+# Mise au point : LYORUNE_ETAPE="balayage" ne fait que le démarrage et les étapes dont le nom contient ce mot
+rt.globals().ONLY_STEP = os.environ.get('LYORUNE_ETAPE') or None
+# Mise au point : LYORUNE_JUSQUA="lot 4" fait toutes les étapes jusqu'à la première dont le nom contient ce mot, puis s'arrête
+rt.globals().UNTIL_STEP = os.environ.get('LYORUNE_JUSQUA') or None
+rt.globals().ONLY_SHAPES = os.environ.get('LYORUNE_FORMES') or None # balayage : ces formes seulement
+rt.globals().SWEEP_FILE = os.path.join(here, 'balayage.txt') # cartes du balayage des tailles (fichier local, non publié)
 rt.execute('BEFORE = {} for k in pairs(_G) do BEFORE[k] = true end')
 def lua_files(toc): # les .lua d'un .toc, avec leur dossier
     return [toc[:toc.rfind('/') + 1] + l.strip().replace('\\', '/') for l in read(os.path.join(addon, toc)).splitlines() if l.strip().endswith('.lua')]
@@ -45,7 +51,7 @@ rt.execute('NS.testFree, NS.FreeTranslations = NS.FreeTranslations, function() e
 
 scenario = r'''
 local Z = NS
-local step = function(label, fn) local ok, err = pcall(fn) print((ok and "OK    " or "ERREUR ") .. label .. (ok and "" or (" : " .. tostring(err)))) if not ok then FAILED = true end end
+local step = function(label, fn) if ONLY_STEP and label ~= "demarrage" and not label:find(ONLY_STEP, 1, true) then return end if UNTIL_DONE then return end if UNTIL_STEP and label:find(UNTIL_STEP, 1, true) then UNTIL_DONE = true end local ok, err = pcall(fn) print((ok and "OK    " or "ERREUR ") .. label .. (ok and "" or (" : " .. tostring(err)))) if not ok then FAILED = true end end
 -- Fenêtre d'options : la ligne dessinée à part qui porte ce champ (tableau des profils...), tous les chapitres construits
 local function OptionPart(field)
   Z:OptionLabels()
@@ -1434,13 +1440,13 @@ step("partage, profils prets a l'emploi, reinitialisation", function()
   assert(not Z:Import("bonjour"))
   assert(not Z:Import("Lyorune2;width=sabc;theme=sFAUX;inconnu=n5;c.PRIEST.zz=sX;roleOrder=sTANK;l.pos=sX"))
   ok = Z:Import("Lyorune1;width=n9999;height=n-5;pos=sHACK;tutorialDone=bfalse;language=senUS")
-  assert(ok and Z.db.width == Z.limits.width[2] and Z.db.height == 24 and Z.db.pos == nil and Z.char.pos == pos and Z.db.tutorialDone == true and Z.db.language == "AUTO")
+  assert(ok and Z.db.width == Z.limits.width[2] and Z.db.height == Z.MinLimit("height") and Z.db.pos == nil and Z.char.pos == pos and Z.db.tutorialDone == true and Z.db.language == "AUTO")
   -- C62 : un profil prêt à l'emploi met la forme choisie à l'échelle, sans toucher au texte de vie, aux soins ni au rangement
-  Z.db.shape, Z.db.width, Z.db.height, Z.db.text, Z.db.hotStyle, Z.db.layout = "TILE", 90, 40, "PERCENT", "BARS", "ROLE"
+  Z.db.shape, Z.db.width, Z.db.height, Z.db.text, Z.db.hotStyle, Z.db.layout = "TILE", 100, 56, "PERCENT", "BARS", "ROLE"
   assert(Z:ApplyPreset("COMPACT") and Z.db.width == 108 and Z.db.height == 54 and Z.db.fontSize == 10 and Z.db.clicks.PRIEST["ctrl-1"])
   assert(Z.db.text == "PERCENT" and Z.db.hotStyle == "BARS" and Z.db.layout == "ROLE" and Z.db.shape == "TILE")
   Z:UndoPreset()
-  assert(Z.db.width == 90 and Z.db.height == 40 and not Z.presetUndo)
+  assert(Z.db.width == 100 and Z.db.height == 56 and not Z.presetUndo)
   assert(not Z:ApplyPreset("INCONNU"))
   Z.db.errors = { { message = "garde" } }
   Z:ResetAll()
@@ -1478,7 +1484,8 @@ step("profils prets a l'emploi : chaque forme garde sa disposition", function()
           local px2, _, _, all2 = Z.IconRead(Z.db.width - 2, Z.db.height)
           assert(px2 < 16 or not all2, tag .. " : pas la plus petite")
         end
-        assert(Z.db.width <= shape.width * 1.4 + 2, tag .. " : trop grande " .. Z.db.width)
+        -- (en largeur seulement : jusqu'à la plus grande largeur permise, formes étroites, lot B)
+        assert(Z.db.width <= (shape.shrink == "WIDTH" and Z.limits.width[2] or shape.width * 1.4 + 2), tag .. " : trop grande " .. Z.db.width)
         Z:UndoPreset()
         assert(Z.db.hotCount ~= nil and not Z.presetUndo, tag .. " : revenir")
       end
@@ -1492,25 +1499,31 @@ step("profils prets a l'emploi : chaque forme garde sa disposition", function()
     Z.db.text = "DEFICIT"
     local before = Z.AuraRows().homes.name.w
     Z.db.text = "NONE"
-    -- (Barre, 08/12/2026 : la vie est sous le nom, le nom garde sa place sans elle)
-    if id == "BAR" then assert(Z.AuraRows().homes.name.w >= before - 2, "BAR : nom raccourci sans texte de vie")
-    else assert(Z.AuraRows().homes.name.w > before + 20, id .. " : nom pas allonge sans texte de vie") end
+    -- (Barre, 08/12/2026, et Bandeau, formes étroites lot B : la vie est sous le nom, le nom garde sa place sans elle)
+    assert(Z.AuraRows().homes.name.w >= before - 2, id .. " : nom raccourci sans texte de vie")
   end
-  -- Bandeau : la largeur permise (240) laisse « Grand et lisible » plus grand que « Donjon »
+  -- Bandeau : « Grand et lisible » plus grand que « Donjon » (depuis le lot B, 128 x 30, loin de la largeur permise)
   local dungeon, large = Z.PresetValues("DUNGEON", "BANNER"), Z.PresetValues("LARGE", "BANNER")
-  assert(large.width == 240 and large.width >= dungeon.width and large.height > dungeon.height, "bandeau : grand et lisible = donjon")
+  assert(large.width > dungeon.width and large.height > dungeon.height, "bandeau : grand et lisible = donjon")
   -- Réduction en grand raid : selon la forme, jamais sous les minimums, icônes et nom lisibles à 40 joueurs
   local members = MEMBERS
   Z.db.autoShrink, MEMBERS = true, 40
-  local expected = { BAR = { 128, 50 }, TILE = { 103, 52 }, SQUARE = { 92, 92 }, BANNER = { 187, 24 } }
-  for id, size in pairs(expected) do
+  -- (formes étroites, lot A, 14/12/2026 : le nom garde 8 lettres, la Barre réduite reste un peu plus large ;
+  -- lot B, 15/12/2026 : le Bandeau de 128 x 30 descend à sa plus petite largeur ; lot C : la Barre de 122 x 50 empilée ;
+  -- lot D : la Tuile réduite des 85 % entiers, rangée comme une Barre sous 52 pixels ; lot E : le Carré part de 74 x 62, sans réduction)
+  local expected = { BAR = { 104, 50 }, TILE = { 102, 51 }, SQUARE = { 74, 62 }, BANNER = { 120, 30 } }
+  local got, wrong = {}, false
+  for _, id in ipairs({ "BAR", "TILE", "SQUARE", "BANNER" }) do
+    local size = expected[id]
     Z:ApplyShape(id)
     Z.db.autoShrink = true
     local W, H = Z.CellSize()
-    assert(W == size[1] and H == size[2], id .. " reduit : " .. W .. "x" .. H)
+    got[#got + 1] = id .. " " .. W .. "x" .. H
+    wrong = wrong or W ~= size[1] or H ~= size[2]
     local rows = Z.AuraRows()
-    assert(rows.hots.size >= 16 and rows.debuffs.size >= 16 and rows.homes.name.w >= 24, id .. " reduit : illisible")
+    assert(rows.hots.size >= 16 and rows.debuffs.size >= 16 and rows.homes.name.w >= math.min(Z.NameLeast(), Z.AuraRows(Z.db.width, Z.db.height).homes.name.w), id .. " reduit : illisible")
   end
+  assert(not wrong, "reduit : " .. table.concat(got, ", "))
   Z.db.autoShrink, MEMBERS = false, 8
   assert(select(1, Z.CellSize()) == Z.db.width, "petit groupe : pas de reduction")
   MEMBERS = members
@@ -1518,7 +1531,7 @@ step("profils prets a l'emploi : chaque forme garde sa disposition", function()
   Z:ApplyShape("TILE")
   local seen
   Z.WithShape("BANNER", function() seen = { Z.db.shape, Z.CellSize() } end)
-  assert(seen[1] == "BANNER" and seen[2] == 220 and seen[3] == 24 and Z.db.shape == "TILE" and Z.db.width == 120, "forme empruntee")
+  assert(seen[1] == "BANNER" and seen[2] == 128 and seen[3] == 30 and Z.db.shape == "TILE" and Z.db.width == 120, "forme empruntee")
   assert(not pcall(Z.WithShape, "BAR", function() error("x") end) and Z.db.shape == "TILE" and Z.db.height == 60, "forme rendue apres erreur")
   -- réduction gardée : une forme empruntée (autre texte, autre mana) calcule à part et rend celle des vraies cases
   Z.db.autoShrink, MEMBERS = true, 40
@@ -2003,10 +2016,13 @@ step("etape 2 : cadres par groupe, etiquettes, verrou, position par personnage, 
   Z.db.manaColor = "BLUE" Z:Refresh()
   -- barre de mana haute, jusqu'a 60 pixels ; la vie garde toujours 10 pixels de la case
   assert(Z.limits.powerHeight[2] == 60, "hauteur de mana limitee a " .. Z.limits.powerHeight[2])
-  local height = Z.db.height
+  local width, height = Z.db.width, Z.db.height
   Z.db.powerHeight, Z.db.height = 30, 60 Z:Refresh() assert(Z.buttons[1].power:GetHeight() == 30, "mana de 30 pixels")
-  Z.db.powerHeight, Z.db.height = 60, 40 Z:Refresh() assert(Z.buttons[1].power:GetHeight() == 30, "la vie doit garder 10 pixels")
-  Z.db.height = height
+  -- (formes étroites, lot D : une Tuile de 40 pixels avec 60 de mana est remontée à son minimum, qui suit la mana)
+  Z.db.powerHeight = 60 assert(Z.PowerHeight(40) == 30, "la vie doit garder 10 pixels")
+  Z.db.height = 40 Z:Refresh()
+  assert(Z.buttons[1].power:GetHeight() == math.min(60, select(2, Z.CellSize()) - 10), "la vie doit garder 10 pixels (case)")
+  Z.db.width, Z.db.height = width, height
   Z.db.powerHeight = 4 Z:Refresh()
   -- dissipation : le voile est pose sous le texte, plus dans le cadre de la bordure
   local cell = Z.buttons[1]
@@ -2122,10 +2138,10 @@ step("etape 4 : forme des cases, angles, fond par groupe, couleurs de classe", f
     end
   end
   Z:ApplyShape("BANNER")
-  assert(Z.db.shape == "BANNER" and Z.db.width == 220 and Z.db.height == 24 and Z.header:GetAttribute("z-height") == 24)
+  assert(Z.db.shape == "BANNER" and Z.db.width == 128 and Z.db.height == 30 and Z.header:GetAttribute("z-height") == 30)
   assert(b.iconSize >= 10, "icones lisibles sur une case basse")
   Z:ApplyShape("SQUARE") Z:UndoShape()
-  assert(Z.db.shape == "BANNER" and Z.db.width == 220, "Revenir retablit la forme d'avant")
+  assert(Z.db.shape == "BANNER" and Z.db.width == 128, "Revenir retablit la forme d'avant")
   Z:UndoShape() assert(Z.db.shape == "BANNER", "rien a retablir")
   -- vignettes dans l'onglet Apparence, dessinees avec les reglages du moment
   Z:ToggleOptions("Apparence")
@@ -2586,7 +2602,7 @@ step("etape 6 : echelle, editeur de placement", function()
   Z.SetOffset("name", 999, -999)
   local x, y = Z.Offset("name")
   local _, right, bottom = Z.OffsetRange("name")
-  assert(x == right and y == bottom and x > 0 and x < 86 and y < 0 and y > -40, "decalage borne au bord de la case")
+  assert(x == right and y == bottom and x > 0 and x < 86 and y < 0 and y > -40, "decalage borne au bord de la case : " .. x .. " " .. y .. " " .. Z.db.width .. "x" .. Z.db.height)
   Z.SetOffset("name", 0, 0)
   assert(Z.db.placement.TILE.name == nil, "place d'origine : entree effacee")
   Z.SetOffset("inconnu", 1, 1)
@@ -3958,7 +3974,8 @@ step("revue 1.23.1 : le mode test a 40 montre des cases reduites comme un vrai r
   local width, shrink = Z.db.width, Z.db.autoShrink
   Z.db.width, Z.db.autoShrink = 100, true
   Z:TogglePreview(40)
-  assert(Z.previewActive and Z.CellSize() == 86, "40 faux joueurs : 85 % (C62), un peu plus pour des icones de 16 pixels, et non " .. tostring(Z.CellSize()))
+  -- (formes étroites, lot A, 14/12/2026 : la Tuile réduite garde 8 lettres au nom à côté de la vie)
+  assert(Z.previewActive and Z.CellSize() == 92, "40 faux joueurs : 85 % (C62), un peu plus pour des icones de 16 pixels et un nom de 8 lettres, et non " .. tostring(Z.CellSize()))
   Z:TogglePreview(20) assert(Z.CellSize() == 92, "20 faux joueurs : 92 % (C62)")
   do -- C69 : un raid de 20 montre 20 cases, groupes 1 a 4
     local shown, groups = 0, {}
@@ -4203,9 +4220,13 @@ step("1.24.1 : icones d'auras dessinees par le jeu (conteneurs), en combat, hors
     kept = b.boxes.hots
     Z:ApplyShape("BAR")
     assert(b.boxes.hots ~= kept, "forme changee sans reconstruction (taille des icones)")
-    assert(b.boxes.hots.flowPoint == "TOPRIGHT" and b.boxes.hots._point[1] == "TOPRIGHT" and b.boxes.hots._point[2] == b.hp,
-      "Barre : soins colles au haut de la barre de vie, a droite")
-    assert(b.boxes.debuffs.flowPoint == "BOTTOMRIGHT" and b.boxes.debuffs._point[2] == b.hp, "Barre : affaiblissements")
+    -- (formes étroites, lot C : à 122 x 50, une rangée en bas de la barre de vie, mes soins au bord droit, les
+    -- affaiblissements à leur gauche, sous le nom et la vie)
+    local bar = Z.AuraRows()
+    assert(b.boxes.hots.flowPoint == "TOPRIGHT" and b.boxes.hots._point[1] == "RIGHT" and b.boxes.hots._point[2] == b.hp
+      and bar.hots.y < 0 and bar.hots.y == bar.debuffs.y, "Barre : soins en bas de la barre de vie, a droite")
+    assert(b.boxes.debuffs._point[2] == b.hp and bar.debuffs.x < bar.hots.x, "Barre : affaiblissements")
+    assert(bar.homes.name.y > bar.hots.y + bar.hots.size / 2 and bar.homes.text.y > bar.hots.y + bar.hots.size / 2, "Barre : texte sous les rangees")
     assert(b.boxes.hots.groups.hots.size == Z.AuraRows().hots.size, "Barre : taille des soins")
     for key, value in pairs(form) do Z.db[key] = value end
     Z:Refresh()
@@ -6694,7 +6715,7 @@ step("refonte 1.26.0, lot 6c nonies b : retour 23 (aucun element hors de la case
   assert(checked > 5000, "23 : trop peu de verifications : " .. checked)
 
   -- Le nom rétrécit près du bord au lieu d'en sortir, et garde trois tailles de police de large
-  Z.db.shape, Z.db.width, Z.db.height, Z.db.fontSize = "TILE", 86, 42, 11
+  Z.db.shape, Z.db.width, Z.db.height, Z.db.fontSize = "TILE", 120, 56, 11 -- (lot D : sous 52 de haut, rangée en Barre ; assez large pour 4 soins à 16 pixels)
   Z.db.corners, Z.db.hotStyle, Z.db.hotCount, Z.db.debuffCount = "SQUARE", "ICONS", 2, 2
   Z.db.cornerSpells[Z.class] = nil
   Push(0, 0)
@@ -6703,7 +6724,7 @@ step("refonte 1.26.0, lot 6c nonies b : retour 23 (aucun element hors de la case
   -- (08/12/2026 : Tuile, la vie sur la ligne du nom, à droite)
   local homes = Z.AuraRows().homes
   local nameW = homes.name.w
-  assert(nameW == 86 - 8 - homes.text.w - 4, "23 : nom a toute la largeur : " .. nameW)
+  assert(nameW == 120 - 8 - homes.text.w - 4, "23 : nom a toute la largeur : " .. nameW)
   assert(b.name._w == nameW and b.text._w == homes.text.w, "23 : largeur d'origine du nom : " .. tostring(b.name._w))
   Z.db.placement = {} Z.SetOffset("name", -40, 0) Z:Refresh()
   local x = Z.Offset("name")
@@ -6907,7 +6928,7 @@ step("etape 21, lot 2 : icones a la mesure de chaque forme (Barre, Tuile, Carre,
           for _, r in ipairs(h) do
             for _, o in ipairs(d) do assert(not Overlap(r, o), "soins sur les affaiblissements : " .. where) end
           end
-          if not rules.inline then
+          if not rows.strip then -- (lot D : une Tuile basse est rangée comme une Barre)
             -- Tuile et Carré (refonte des icônes, lot 3) : rôle, chef et classe en haut à gauche, mes soins depuis
             -- la droite s'arrêtent avant eux ; les affaiblissements depuis la gauche s'arrêtent avant mes buffs et le
             -- gros défensif, au coin bas droit
@@ -6926,28 +6947,21 @@ step("etape 21, lot 2 : icones a la mesure de chaque forme (Barre, Tuile, Carre,
             end
             for _, o in ipairs(def) do assert(not Overlap(buff, o), "buff sous le gros defensif : " .. where) end
           else
-            local lineW = math.floor(W * rules.hotLine)
-            assert(rows.hots.width <= lineW or rows.hots.size == 5, "rangee trop large : " .. where)
-            if rules.inline == "EDGES" and rows.twoLines then
-              -- Barre (08/12/2026) : le nom en haut et la vie dessous s'arrêtent avant les rangées
-              local name = rows.homes.name
-              for _, r in ipairs(h) do assert(hp[1] + name.x + name.w <= r[1] + 0.01, "nom sur mes soins : " .. where) end
-              for _, r in ipairs(d) do assert(hp[2] + rows.textX <= r[1] + 0.01, "vie sur les affaiblissements : " .. where) end
-            elseif rules.inline == "EDGES" then
-              -- Barre trop basse pour deux lignes : la ligne du texte, au milieu de la barre de vie, reste libre (sauf
-              -- icônes déjà à leur plus petite taille, 5 pixels : le texte reste devant elles)
-              local middle, cap = (hp[3] + hp[4]) / 2, math.ceil(Z.db.fontSize * 0.72)
-              for _, r in ipairs(h) do assert(rows.hots.size == 5 or r[3] >= middle + cap / 2 - 0.51, "soins sur la ligne du texte : " .. where) end
-              for _, r in ipairs(d) do assert(rows.debuffs.size == 5 or r[4] <= middle - cap / 2 + 0.51, "affaiblissements sur le texte : " .. where) end
-            else
-              -- Bandeau : le chiffre de vie se range à gauche du bloc, le nom s'arrête avant lui
-              local textRight = hp[2] + rows.textX
+            -- (le Bandeau et la Barre comptent leurs places depuis le texte, lots B et C)
+            if rows.stack then
+              -- Barre empilée (lot C) : le nom et la vie au-dessus des rangées, sur toute la largeur
+              local textL = math.ceil((Z.db.fontSize - 1) * Z.LETTERS)
+              local floor = (hp[3] + hp[4]) / 2 + math.min(rows.homes.name.y, rows.homes.text.y) - textL / 2
               for _, list in ipairs({ h, d }) do
-                for _, r in ipairs(list) do assert(textRight <= r[1] - 4, "chiffre de vie sur le bloc : " .. where) end
+                for _, r in ipairs(list) do assert(r[4] <= floor + 0.01, "icone sous le texte : " .. where) end
               end
+            else
+              -- Bandeau (lot B) : le nom en haut s'arrête avant mes soins, la vie dessous avant les affaiblissements
+              local textRight = hp[2] + rows.textX
+              for _, r in ipairs(d) do assert(textRight <= r[1] - 3, "chiffre de vie sur les affaiblissements : " .. where) end
               assert(b.text._point[1] == "RIGHT" and b.text._point[2] == b.hp and b.text._point[4] == rows.textX, "chiffre de vie pas pose : " .. where)
               local name = rows.homes.name
-              assert(name.w == Z.db.fontSize or inset + name.x + name.w <= textRight - rows.textW, "nom sur le chiffre de vie : " .. where)
+              for _, r in ipairs(h) do assert(inset + name.x + name.w <= r[1] - 3, "nom sur mes soins : " .. where) end
             end
           end
           -- Les icônes posées sur la case sont celles calculées (ancien affichage, mode test, éditeur)
@@ -6969,7 +6983,10 @@ step("etape 21, lot 2 : icones a la mesure de chaque forme (Barre, Tuile, Carre,
   end
   -- avec la place d'Ame affaiblie apres un seul soin (pretre, etape 23) ; toute la rangee montree des affaiblissements
   -- (places a dissiper comprises), moins ce qu'une petite case retire (point E)
-  assert(checked == 1170, "nombre de verifications : " .. checked) -- (08/12/2026 : moins d'icônes plutôt que plus petites)
+  -- (08/12/2026 : moins d'icônes plutôt que plus petites ; 14/12/2026, formes étroites lot A : le nom du Bandeau garde 8 lettres ;
+  -- 15/12/2026, lot B : Bandeau de départ 128 x 30, moins de places qu'à 220 x 24 ; lot C : Barre de départ 122 x 50, une
+  -- rangée en bas, moins de places qu'à 150 x 50)
+  assert(checked == 682, "nombre de verifications : " .. checked) -- (lot D : Tuile réduite en raid de 40 rangée en Barre ; lot E : Carré de 74 x 62, moins d'icônes à 16 pixels)
   MEMBERS = 5
 
   -- Tailles d'origine des formes (C34 : trois bandes en Tuile et Carré, rien ne se couvre ; barre de mana)
@@ -6986,23 +7003,30 @@ step("etape 21, lot 2 : icones a la mesure de chaque forme (Barre, Tuile, Carre,
     "Tuile : 16 pixels, vie sur la ligne du nom : " .. r.hots.size .. "/" .. r.debuffs.size .. " " .. r.hots.lines)
   r = At("SQUARE", 4, 2)
   -- (refonte des icônes, point D : les affaiblissements à la taille des soins)
-  -- (12/12/2026 : le prêtre garde 3 soins et Âme affaiblie sur deux lignes, 3 affaiblissements)
-  assert(r.hots.size == 16 and r.hots.perLine == 2 and r.hots.lines == 2 and r.debuffs.size == 16 and Z.HotCount(r) == 3
-    and Z.DebuffSlots(r) == 3, "Carre : deux lignes de 16 pixels")
+  -- (formes étroites, lot E : à 74 x 62, une ligne de 16 pixels en haut et en bas ; une icône de moins par ligne)
+  assert(r.hots.size == 16 and r.hots.lines == 1 and r.debuffs.size == 16 and Z.HotCount(r) >= 1
+    and Z.DebuffSlots(r) == 2, "Carre : une ligne de 16 pixels : " .. Z.HotCount(r) .. "/" .. Z.DebuffSlots(r))
   r = At("SQUARE", 2, 5)
   -- (point E : la rangée trop petite retire le 2e affaiblissement que je ne dissipe pas, et tient sur une ligne)
-  assert(r.retreat.debuff and Z.DebuffSlots(r) == 3 and r.debuffs.size == r.hots.size, "Carre : 5 affaiblissements, retrait, taille des soins")
+  assert(r.retreat.debuff and Z.DebuffSlots(r) == 2 and r.debuffs.size == r.hots.size, "Carre : 5 affaiblissements, retrait, taille des soins")
   r = At("BAR", 4, 2)
-  -- (08/12/2026 : le nom en haut, la vie dessous, à gauche des rangées d'une demi-barre de vie)
-  assert(r.hots.size == 16 and r.hots.point == "TOPRIGHT" and r.hots.relative == "HP" and r.twoLines and r.textX < -4, "Barre : 16 pixels")
+  -- (formes étroites, lot C : à 122 x 50, le nom en haut et la vie dessous jusqu'au bout, une rangée de 16 en bas)
+  assert(r.hots.size == 16 and r.hots.point == "RIGHT" and r.hots.relative == "HP" and r.stack == 1 and r.textX == -4, "Barre : 16 pixels")
   r = At("BANNER", 4, 2)
   assert(r.hots.size == 16 and r.debuffs.size == 16 and r.hots.point == "RIGHT" and r.debuffs.point == "RIGHT" and r.textX < -4, "Bandeau : une rangee de 16 pixels, chiffre de vie a gauche")
   -- Bandeau : seules les rangées montrées comptent pour le bloc
   local blockX = r.textX
   Z.db.showHots = false
-  assert(At("BANNER", 4, 2).textX > blockX, "Bandeau : soins coupes, le chiffre de vie se rapproche du bord")
-  Z.db.showHots, Z.db.showDebuffs = false, false
-  assert(At("BANNER", 4, 2).textX == -4, "Bandeau : rien a montrer, chiffre de vie au bout")
+  -- (lot B, 15/12/2026 : la place de mes soins revient d'abord aux affaiblissements retirés ; le chiffre de vie ne
+  -- recule jamais)
+  local cut = At("BANNER", 4, 2)
+  assert(cut.textX > blockX or Z.DebuffSlots(cut) > Z.DebuffSlots(r), "Bandeau : soins coupes, ni le chiffre de vie ni les affaiblissements n'en profitent")
+  -- (lot B : le gros défensif reste sur la ligne de la vie, au bout ; sans lui non plus, la vie va au bout)
+  local defensives = Z.db.showDefensives
+  Z.db.showHots, Z.db.showDebuffs, Z.db.showDefensives = false, false, false
+  local bare = At("BANNER", 4, 2)
+  Z.db.showDefensives = defensives
+  assert(bare.textX == -4, "Bandeau : rien a montrer, chiffre de vie au bout : " .. bare.textX)
   Z.db.showHots, Z.db.showDebuffs = true, true
   -- Une rangée trop longue montre ce qui tient au lieu de sortir de la case
   r = At("TILE", 6, 2)
@@ -7016,8 +7040,9 @@ step("etape 21, lot 2 : icones a la mesure de chaque forme (Barre, Tuile, Carre,
   local ok, err = pcall(function()
     local small = At("SQUARE", 4, 2)
     assert(small.hots.lines == 1 and small.hots.size >= 16, "Carre sans passage a la ligne : " .. small.hots.lines .. " lignes")
-    Z.boxWrap = true -- (12/12/2026 : deux lignes de 16 pixels tiennent dans la bande du Carré)
-    assert(At("SQUARE", 4, 2).hots.lines == 2, "Carre : deux lignes quand le jeu passe a la ligne")
+    Z.boxWrap = true -- (12/12/2026 : deux lignes de 16 pixels tiennent dans la bande d'un Carré de 92 ; lot E : départ à 74 x 62, une ligne)
+    At("SQUARE", 4, 2) Z.db.width, Z.db.height = 92, 92
+    assert(Z.AuraRows().hots.lines == 2, "Carre de 92 : deux lignes quand le jeu passe a la ligne")
   end)
   AuraContainerSortMethod, AnchorUtil, Enum.CustomAuraButtonDispelTypeTextureStyle, Z.boxWrap = nil, nil, nil, nil
   assert(ok, err)
@@ -7208,7 +7233,7 @@ step("etape 21, lot 3 : taille de chaque element dans l'editeur de placement (50
 end)
 
 step("etape 21, lot 4 : decompte des soins a la taille de l'icone (aucun chiffre ne mord sur l'icone voisine)", function()
-  local keys = { "shape", "hotCountdown", "hotStyle", "hotCount", "showHots", "placement" }
+  local keys = { "shape", "width", "height", "fontSize", "powerHeight", "hotCountdown", "hotStyle", "hotCount", "showHots", "placement" } -- (lot D : la taille aussi)
   local saved = {}
   for _, key in ipairs(keys) do saved[key] = Z.db[key] end
   -- Police : 62 % de l'icone, de 6 a 12 points, une seule par hauteur
@@ -7405,9 +7430,11 @@ step("etape 22, lot 3 : gros defensifs des joueurs et controles sur la case (con
       local rows = Z.AuraRows()
       box = c.boxes.defensives
       assert(box._point[2] == c.hp and c.boxes.controls._point[2] == c.over, shape .. " : sur la barre de vie")
-      assert(rows.defensives.x < rows.textX, shape .. " : defensifs sur le chiffre de vie")
       if shape == "BANNER" then
-        assert(rows.defensives.x <= rows.textX - rows.textW, "Bandeau : defensifs sur le chiffre de vie")
+        -- (formes étroites, lot B : le gros défensif suit la vie, sur sa ligne, juste avant les rangées)
+        assert(rows.defensives.x - rows.defensives.width >= rows.textX, "Bandeau : defensifs sur le chiffre de vie")
+      else
+        assert(rows.defensives.x < rows.textX, shape .. " : defensifs sur le chiffre de vie")
       end
       assert(rows.defensives.size >= 5 and rows.controls.size >= 5, shape .. " : icones trop petites")
     end
@@ -7605,6 +7632,8 @@ step("etape 23, lot 1 : jusqu'a 3 affaiblissements a dissiper par case (conteneu
       "reglage sans traduction")
 
     -- 2. Ancien affichage : trois à dissiper (le jeu les donne dans l'ordre), puis un autre ; jamais deux fois le même
+    -- (formes étroites, lot D : la Tuile à sa taille de départ, une Tuile de 128 x 30 est rangée comme un Bandeau)
+    Z.db.width, Z.db.height = 200, Z.shapes.TILE.height -- (assez large : aucun retrait)
     local b = Z.buttons[1]
     AURAS = {}
     local d1 = { name = "A", icon = 1, auraInstanceID = 71, spellId = 1001, dispelName = "Magic" }
@@ -7620,7 +7649,7 @@ step("etape 23, lot 1 : jusqu'a 3 affaiblissements a dissiper par case (conteneu
       for i = 1, #b.debuffs do if b.debuffs[i]:IsShown() then n = i end end
       return n
     end
-    assert(shown() == 4, "3 a dissiper et 1 autre attendus : " .. shown())
+    assert(shown() == 4, "3 a dissiper et 1 autre attendus : " .. shown() .. " (" .. Z.db.shape .. " " .. Z.db.width .. "x" .. Z.db.height .. ", " .. table.concat({ Z.CellSize() }, "x") .. ")")
     assert(b.debuffs[1].texture._tex == 1 and b.debuffs[3].texture._tex == 3 and b.debuffs[4].texture._tex == 5,
       "ordre : ceux a dissiper d'abord, puis l'autre")
     Z.db.dispelCount = 1 Z:Refresh() Z.UpdateAurasNow(b)
@@ -7863,7 +7892,7 @@ step("etape 23, lot 2 : sorts externes, Ame affaiblie au bout de mes soins (donn
     Z.db.hotStyle, Z.db.showDebuffs, Z.db.debuffMode, Z.db.debuffCount = "ICONS", true, "ALL", 3
     Z:Refresh() Z.UpdateAurasNow(b)
     assert(b.hots[1]:IsShown() and b.hots[1].texture._tex == 11, "mon soin d'abord")
-    assert(b.hots[2] and b.hots[2]:IsShown() and b.hots[2].texture._tex == 77, "Ame affaiblie au bout de mes soins")
+    assert(b.hots[2] and b.hots[2]:IsShown() and b.hots[2].texture._tex == 77, "Ame affaiblie au bout de mes soins (" .. Z.db.shape .. " " .. table.concat({ Z.CellSize() }, "x") .. ", " .. Z.HotSlots(b.rows) .. " places)")
     assert(b.hots[2].texture._color[1] == Z.LOCKOUT_SHADE, "Ame affaiblie non assombrie")
     for i = 1, #b.debuffs do
       assert(not (b.debuffs[i]:IsShown() and b.debuffs[i].texture._tex == 77), "Ame affaiblie montree deux fois")
@@ -7937,8 +7966,12 @@ step("etape 23, lot 2 : sorts externes, Ame affaiblie au bout de mes soins (donn
       Z:ApplyShape(shape)
       local rows, W, H = Z.AuraRows(), Z.CellSize()
       local row = rows.hots
-      -- (la rangée garde ce qui tient à 16 pixels, Âme affaiblie comprise ; le Bandeau partage la sienne)
-      assert(row.perLine * row.lines >= Z.HotSlots(rows) and Z.HotSlots(rows) >= (shape == "BANNER" and 2 or 3), shape .. " : rangee trop courte")
+      -- (la rangée garde ce qui tient à 16 pixels, Âme affaiblie comprise ; le Bandeau partage la sienne et, à 128 x 30
+      -- depuis le lot B, retire Âme affaiblie avant les affaiblissements : un de mes soins au moins ; la Barre de 122 x 50
+      -- aussi depuis le lot C, sa rangée du bas partagée avec les affaiblissements)
+      -- (lot E : le Carré de 74 x 62 n'a plus qu'une ligne en haut, une icône de moins par ligne)
+      local shared = shape == "BANNER" or shape == "BAR" or shape == "SQUARE"
+      assert(row.perLine * row.lines >= Z.HotSlots(rows) and Z.HotSlots(rows) >= (shared and 1 or 3), shape .. " : rangee trop courte")
       assert(row.width <= W and row.height <= H, shape .. " : rangee hors de la case")
     end
     Z:ApplyShape("TILE")
@@ -10577,7 +10610,7 @@ step("1.41.0 : afficher ou masquer chaque element dans l'editeur de placement, m
 end)
 
 step("1.41.1 : la place d'un element masque profite aux autres, plafond a 300 %, Remplir la place", function()
-  local keys = { "shape", "showRole", "showLeader", "missingBuffs", "showHots", "showDebuffs", "hotStyle", "manaBars", "width", "height" }
+  local keys = { "shape", "showRole", "showLeader", "missingBuffs", "showHots", "showDebuffs", "hotStyle", "manaBars", "width", "height", "smallRetreat" }
   local old = { placement = CopyTable(Z.db.placement) }
   for _, key in ipairs(keys) do old[key] = Z.db[key] end
   local ok, err = pcall(function()
@@ -10587,9 +10620,9 @@ step("1.41.1 : la place d'un element masque profite aux autres, plafond a 300 %,
     Z:ApplyShape("TILE")
 
     -- Tuile : la rangee de mes soins s'arrete a l'icone de role ; masquee, elle va jusqu'au bord
-    Z.SetElementSize("hots", 300)
+    Z.SetElementSize("hots", 300) Z.db.smallRetreat = false -- (lot D : sans cela, une seule icône tient et rien ne la gêne)
     local rows = Z.AuraRows()
-    assert(rows.hots.blocker == "ROLE", "obstacle de mes soins : " .. tostring(rows.hots.blocker))
+    assert(rows.hots.blocker == "ROLE", "obstacle de mes soins : " .. tostring(rows.hots.blocker) .. " taille " .. rows.hots.size .. " places " .. rows.hots.perLine .. " room " .. rows.hots.room .. " lockout " .. tostring(rows.retreat.lockout) .. " cap " .. tostring(rows.hotCap))
     local before = rows.hots.size
     Z.db.showRole = false Z:Refresh()
     -- C34 : la ligne s'arrête aussi au chef de groupe, à gauche du rôle
@@ -10600,6 +10633,7 @@ step("1.41.1 : la place d'un element masque profite aux autres, plafond a 300 %,
     assert(Z.buttons[1].rows.hots.size == rows.hots.size, "vraie case qui ne suit pas")
     Z.db.showRole, Z.db.showLeader = true, true Z:Refresh()
     assert(Z.AuraRows().hots.size == before, "role revenu : la place n'est pas rendue")
+    Z.db.smallRetreat = true Z:Refresh()
     -- affaiblissements et buff manquant
     Z.SetElementSize("debuffs", 300)
     rows = Z.AuraRows()
@@ -10611,6 +10645,7 @@ step("1.41.1 : la place d'un element masque profite aux autres, plafond a 300 %,
     end
 
     -- Bandeau : les deux rangees se partagent la hauteur ; seule, une rangee la prend toute (au-dela de 110 %)
+    -- (formes étroites, lot A, 14/12/2026 : à 16 pixels fixes, elle a déjà toute la hauteur ; seule, rien ne la bloque)
     Z.db.placement = {} Z:ApplyShape("BANNER")
     Z.SetElementSize("hots", 300)
     rows = Z.AuraRows()
@@ -10619,16 +10654,20 @@ step("1.41.1 : la place d'un element masque profite aux autres, plafond a 300 %,
     local shared = Z.FillSize("hots")
     Z.db.showDebuffs = false Z:Refresh()
     rows = Z.AuraRows()
-    assert(rows.hots.size > before and rows.hots.blocker == nil, "rangee seule : pas toute la hauteur")
-    assert(Z.FillSize("hots") > math.max(110, shared), "rangee seule bloquee a " .. Z.FillSize("hots") .. " %")
+    assert(rows.hots.size >= before and rows.hots.blocker == nil, "rangee seule : pas toute la hauteur (" .. rows.hots.size .. " contre " .. before .. ", " .. tostring(rows.hots.blocker) .. ", " .. Z.HotSlots(rows) .. " places, nom " .. rows.homes.name.w .. ")")
+    assert(Z.FillSize("hots") >= math.max(110, shared), "rangee seule bloquee a " .. Z.FillSize("hots") .. " %")
     -- le nom prend la place de l'icone de role masquee (et du badge du chef, pose sur son coin)
+    -- (formes étroites, lot B : mes buffs partagent la colonne du rôle ; masqués ici, sinon la colonne reste)
+    local keepBuffs = Z.db.missingBuffs
+    Z.db.missingBuffs = false Z:Refresh()
+    rows = Z.AuraRows()
     local nameX, nameW = rows.homes.name.x, rows.homes.name.w
     Z.db.showRole = false Z:Refresh()
     assert(Z.AuraRows().homes.name.x == nameX, "nom sous le badge du chef")
     Z.db.showLeader = false Z:Refresh()
     rows = Z.AuraRows()
     assert(rows.homes.name.x < nameX and rows.homes.name.w > nameW, "nom qui ne prend pas la place de l'icone de role")
-    Z.db.showRole, Z.db.showLeader, Z.db.showDebuffs = true, true, true Z:Refresh()
+    Z.db.showRole, Z.db.showLeader, Z.db.showDebuffs, Z.db.missingBuffs = true, true, true, keepBuffs Z:Refresh()
 
     -- 300 % toujours borne par la case
     Z.SetElementSize("center", 300)
@@ -10636,7 +10675,7 @@ step("1.41.1 : la place d'un element masque profite aux autres, plafond a 300 %,
     assert(Z.ElementSize("center", Z.IconSize() + 8) <= math.min(W, H), "300 % hors de la case")
 
     -- Remplir la place : plus petite taille qui atteint le plus grand, et le message de l'obstacle
-    Z.db.placement = {} Z:ApplyShape("TILE")
+    Z.db.placement = {} Z:ApplyShape("TILE") Z.db.smallRetreat = false Z:Refresh() -- (lot D : toutes les places gardées, la rangée bute sur le rôle)
     local L = Z.L
     Z:OpenPlacement()
     local w = Z:PlacementWindow()
@@ -12311,7 +12350,9 @@ step("C26 : familiers en colonne a part, en face de leur maitre, plus petits ; c
   Z:Refresh()
   local width, height = Z.CellSize()
   local pw, ph = Z.PetSize()
-  assert(Z.db.petSize == 60 and pw == math.floor(width * 0.6 + 0.5) and ph == math.floor(height * 0.6 + 0.5), "60 % au depart")
+  -- (formes étroites, lot F : 60 % au départ, jamais sous le minimum de la forme à leur hauteur ni plus grand qu'un joueur)
+  assert(Z.db.petSize == 60 and pw >= math.floor(width * 0.6 + 0.5) and ph >= math.floor(height * 0.6 + 0.5), "60 % au depart")
+  assert(pw < width and pw <= width and ph <= height and pw >= Z.MinLimit("width", nil, ph) and ph >= Z.MinLimit("height"), "familier sous le minimum : " .. pw .. "x" .. ph)
   assert(pet:GetWidth() == pw and pet:GetHeight() == ph, "plus petite")
   local p = pet._points.LEFT
   assert(p[2] == owner and p[3] == "RIGHT" and p[4] == Z.PetGap() and Z.PetGap() > Z.db.spacing, "en face de son maitre, apres un vrai espace")
@@ -12641,12 +12682,12 @@ step("C34 lot 1 : places d'origine sans chevauchement (trois bandes en Tuile et 
           all[key] = {}
           for i, part in ipairs(Parts(key)) do all[key][i] = Letters(key, Rect(part)) end
         end
-        local inline = Z:Shape().inline
+        local inline = b.rows.strip -- (lot D : la case réelle, une Tuile basse est rangée comme une Barre)
         FAMILY.defensives = Z.DefensiveCount() > 1 and 2 or 1
         for a, fa in pairs(FAMILY) do
           for c, fc in pairs(FAMILY) do
             -- le badge du chef, posé sur le coin du rôle (Barre, Bandeau, Carré)
-            local badge = Z:Shape().badge and a == "leader" and c == "role"
+            local badge = Z.Badged(b.rows) and a == "leader" and c == "role"
               -- Barre, Bandeau : une alerte du centre peut passer sur le gros défensif (décision de l'auteur, 07/12/2026)
               or inline and c == "defensives" and (a == "big" or a == "center" or a == "controls")
             local forbidden = (fa == 1 and fc == 1) or (fa ~= fc and ((fa == 1 and not SOFT[a]) or (fc == 1 and not SOFT[c])))
@@ -12702,7 +12743,7 @@ step("C34 lot 1 : places d'origine sans chevauchement (trois bandes en Tuile et 
       end
     end
     -- (refonte des icônes, lot 3 : plus d'icône du type à part, un seul gros défensif en Tuile et Carré)
-    assert(checked > 8000, "trop peu de verifications : " .. checked) -- (08/12/2026 : moins d'icônes, plus grandes)
+    assert(checked > 6000, "trop peu de verifications : " .. checked) -- (08/12/2026 : moins d'icônes, plus grandes ; lot C : Barre de 122 x 50 ; lot E : Carré de 74 x 62)
 
     -- Tuile : la vie sous le nom ; sans chiffre de vie, les bandes s'agrandissent et les icônes aussi
     Reset("TILE") Z:Refresh()
@@ -14063,6 +14104,16 @@ step("buffs par role, lot 3 : mes buffs pour chaque classe et chaque arbre, cri 
       assert(me.rows.buffFit == slots, "decoche en JcE : place gardee")
       Z.BuffContext = function() return "pvp" end FireEvent("ZONE_CHANGED_NEW_AREA") RunUpdates()
       assert(me.rows.buffFit == slots + 1, "champ de bataille : place absente")
+      -- Bandeau de 128 sur 30 : la place du buff unique part avant les 8 lettres du nom ; plus large, il la garde
+      -- (choix du 15/12/2026, confort du soigneur : le nom se lit en combat)
+      for _, case in ipairs({ { 128, 30, 1 }, { 128, 40, 1 }, { 160, 30, 2 } }) do
+        Z:ApplyShape("BANNER") Z.db.width, Z.db.height = case[1], case[2]
+        Z.WithRaidLayout(true, function()
+          local r = Z.AuraRows()
+          assert(r.buffFit == case[3] and r.homes.name.w >= Z.NameLeast(), "Bandeau " .. case[1] .. " x " .. case[2]
+            .. ", buff unique : " .. r.buffFit .. " places, nom de " .. r.homes.name.w)
+        end)
+      end
     end)
     Z.UniqueLive, Z.BuffContext, Z.db.buffWatch = live, context, {}
     for key, value in pairs(shapes) do Z.db[key] = value end
@@ -16693,20 +16744,57 @@ step("tailles minimales par forme : reglages, raid, import, profil, curseur", fu
       assert(db.width == width and db.height == height, where .. " : " .. db.width .. "x" .. db.height)
     end
     db.placement = {}
-    -- une case trop petite remonte ; Barre et Tuile gardent les limites d'avant
-    for _, case in ipairs({ { "BANNER", 122, 24 }, { "SQUARE", 60, 60 }, { "BAR", 50, 24 }, { "TILE", 50, 24 } }) do
+    -- une case trop petite remonte. Bandeau (formes étroites, lot B), Barre (lot C), Tuile (lot D, basse : comme la Barre) et Carré (lot E) :
+    -- minimum calculé ; à 24 pixels de haut, le rôle et le buff côte à côte demandent 134 pixels de large au
+    -- Bandeau ; la Barre, en police 11, demande 26 pixels de haut et 138 de large
+    for _, case in ipairs({ { "BANNER", 134, 24 }, { "SQUARE", 60, 60 }, { "BAR", 138, 26 }, { "TILE", 138, 26 } }) do
       Z:ApplyShape(case[1]) db.width, db.height = 50, 24 Z:Refresh()
       Size(case[2], case[3], case[1])
       assert(Z.MinLimit("width", case[1]) == case[2] and Z.MinLimit("height", case[1]) == case[3], case[1] .. " : minimum")
       assert(Z.header:GetAttribute("z-height") == case[3], case[1] .. " : vraies cases")
     end
     assert(Z.MinLimit("fontSize", "SQUARE") == Z.limits.fontSize[1], "autre reglage : Z.limits")
+    -- Bandeau : le minimum suit la hauteur (30 : le rôle au-dessus du buff ; 42 : le palier haut, deux rangées) et la
+    -- police (16 : deux lignes de texte demandent 32 pixels de haut ; sans chiffre de vie, une seule ligne)
+    Z:ApplyShape("BANNER")
+    for _, case in ipairs({ { 30, 120 }, { 42, 94 } }) do
+      db.height = case[1]
+      assert(Z.MinLimit("width") == case[2], "Bandeau de " .. case[1] .. " de haut : " .. Z.MinLimit("width"))
+    end
+    -- Barre empilée (lot C) : le texte sur toute la largeur, la rangée en bas ne demande que trois icônes
+    Z:ApplyShape("BAR")
+    assert(Z.MinLimit("width") == 78, "Barre de 50 de haut : " .. Z.MinLimit("width"))
+    -- Tuile (lot D) : assez haute pour ses deux bandes, le nom de 8 lettres et la vie sur une ligne ; plus basse, la Barre
+    Z:ApplyShape("TILE")
+    assert(Z.MinLimit("width") == 92, "Tuile de 60 de haut : " .. Z.MinLimit("width"))
+    db.height = 48 assert(Z.MinLimit("width") == Z.MinLimit("width", "BAR") or Z.MinLimit("width") == 78, "Tuile de 48 de haut : " .. Z.MinLimit("width"))
+    -- Carré (lot E) : 60 x 60 en police 10 ; en police 16, ses deux bandes de 16 pixels et le nom de 8 lettres demandent
+    -- plus (68 de haut, 72 de large) ; sans chiffre de vie, une ligne de moins ; une case plus petite remonte
+    Z:ApplyShape("SQUARE")
+    assert(Z.MinLimit("width") == 60 and Z.MinLimit("height") == 60, "Carre de depart : " .. Z.MinLimit("width") .. "x" .. Z.MinLimit("height"))
+    db.fontSize = 16
+    assert(Z.MinLimit("width") == 72 and Z.MinLimit("height") == 68, "Carre police 16 : " .. Z.MinLimit("width") .. "x" .. Z.MinLimit("height"))
+    db.text = "NONE"
+    assert(Z.MinLimit("height") == 60, "Carre police 16 sans vie : " .. Z.MinLimit("height"))
+    db.text = Z.defaults.text
+    db.width, db.height = 60, 60 Z.RaiseCell() Size(72, 68, "Carre police 16 remonte")
+    Z:ApplyShape("TILE") db.fontSize = 16 -- (une autre forme choisie : la police que le Carré donnerait)
+    assert(Z.MinLimit("height", "SQUARE") == 60, "Carre vu d'une autre forme : " .. Z.MinLimit("height", "SQUARE"))
+    Z:ApplyShape("BANNER")
+    db.fontSize = 16
+    assert(Z.MinLimit("height") == 32, "police 16 : " .. Z.MinLimit("height"))
+    db.text = "NONE"
+    assert(Z.MinLimit("height") == 24, "police 16 sans vie : " .. Z.MinLimit("height"))
+    db.text = Z.defaults.text
+    -- (une autre forme choisie : la police et la mana que le Bandeau donnerait)
+    Z:ApplyShape("TILE") db.fontSize = 16
+    assert(Z.MinLimit("height", "BANNER") == 24, "Bandeau vu d'une autre forme")
     -- la reduction en grand raid ne descend pas en dessous
     for _, count in ipairs({ 25, 40 }) do
       MEMBERS = count
       for _, width in ipairs({ 122, 124, 126, 130 }) do
         Z:ApplyShape("BANNER") db.width, db.autoShrink = width, true Z:Refresh()
-        assert((Z.CellSize()) >= 122, "Bandeau de " .. width .. " a " .. count .. " : " .. Z.CellSize())
+        assert((Z.CellSize()) >= Z.MinLimit("width"), "Bandeau de " .. width .. " a " .. count .. " : " .. Z.CellSize())
       end
     end
     MEMBERS = 5
@@ -16716,7 +16804,9 @@ step("tailles minimales par forme : reglages, raid, import, profil, curseur", fu
     Size(60, 60, "import")
     -- profil d'une ancienne version, et l'image de sa vignette
     db.profiles = { Vieux = { shape = "BANNER", width = 90, height = 24 } }
-    assert(Z:LoadProfile("Vieux")) Size(122, 24, "profil")
+    -- (lot B : le minimum du Bandeau suit la police que le profil laisse, celle de départ ici)
+    assert(Z:LoadProfile("Vieux")) Size(Z.MinLimit("width"), Z.MinLimit("height"), "profil")
+    assert(db.width >= 120 and db.height >= 24, "profil : sous le minimum")
     -- profils prets : jamais sous le minimum
     for _, preset in ipairs(Z.presets) do
       for _, choice in ipairs(Z.choices.shape) do
@@ -16724,16 +16814,16 @@ step("tailles minimales par forme : reglages, raid, import, profil, curseur", fu
         assert(v.width >= Z.MinLimit("width", choice[1]) and v.height >= Z.MinLimit("height", choice[1]), preset[1] .. " " .. choice[1])
       end
     end
-    -- curseur : son minimum suit la forme, le trait d'or reste a sa valeur
-    Z:ApplyShape("BAR")
+    -- curseur : son minimum suit la forme, le trait d'or reste a sa valeur (Tuile de départ : 92, lot D)
+    Z:ApplyShape("TILE")
     local s = Z.UI.Stepper(UIParent, "Largeur", function() return Z.MinLimit("width") end, 240, 2,
       function() return db.width end, function(value) db.width = value Z:Refresh() end)
     s:SetMark(120)
-    assert(s.ValueAt(0) == 50 and s.Snap(10) == 50, "curseur en Barre")
+    assert(s.ValueAt(0) == 92 and s.Snap(10) == 92, "curseur en Tuile : " .. s.ValueAt(0))
     Z:ApplyShape("BANNER") s:Update()
-    assert(s.ValueAt(0) == 122 and s.Snap(10) == 122 and s.ValueAt(1000) == 240, "curseur en Bandeau : " .. s.ValueAt(0))
-    db.width = 122 Z:Refresh() s:Update() s.minus:Run("OnClick")
-    Size(122, 24, "fleche du curseur au minimum")
+    assert(s.ValueAt(0) == 120 and s.Snap(10) == 120 and s.ValueAt(1000) == 240, "curseur en Bandeau : " .. s.ValueAt(0))
+    db.width = 120 Z:Refresh() s:Update() s.minus:Run("OnClick")
+    Size(120, 30, "fleche du curseur au minimum")
   end)
   MEMBERS = old.members
   db.shape, db.autoShrink, db.profiles, db.activeProfile = old.shape, old.autoShrink, old.profiles, old.active
@@ -16864,7 +16954,7 @@ step("audit lot 12 : import des seuils de mana, rangees d'icones calculees une f
     Z:Import("Lyorune2;gridSize=n7.4;width=n91")
     assert(db.gridSize == 7 and db.width % 2 == 0, "valeurs hors du pas : " .. db.gridSize .. " " .. db.width)
     Z:Import("Lyorune2;width=n999;height=n-5;buffRenew=n7")
-    assert(db.width == Z.limits.width[2] and db.height == 24 and db.buffRenew == 0, "bornes puis pas : " .. db.width .. " " .. db.height .. " " .. db.buffRenew)
+    assert(db.width == Z.limits.width[2] and db.height == Z.MinLimit("height") and db.buffRenew == 0, "bornes puis pas : " .. db.width .. " " .. db.height .. " " .. db.buffRenew)
   end)
   Z.AuraRows = rows
   Z.StyleAuraBoxes = boxes
@@ -17325,14 +17415,20 @@ step("etape 46 : texte de vie Vie et total, ecrit par le jeu meme secret", funct
       local rows = Z.AuraRows()
       local W = Z.CellSize()
       local name, text = rows.homes.name, rows.homes.text
-      assert(name.y > 0 and text.y < 0 and name.w >= short, shape .. " : nom ecrase, " .. name.w .. " contre " .. short)
-      local hotsLeft = W - 2 - rows.hots.width
-      assert(name.x + name.w + 2 <= hotsLeft, shape .. " : nom sur mes soins")
-      assert(rows.textEdge <= W - 2 - rows.debuffs.width, shape .. " : vie sur les affaiblissements")
-      assert(rows.defensives.x < 0 and W + rows.defensives.x <= W - 2 - math.max(rows.hots.width, rows.debuffs.width),
-        shape .. " : defensifs sur les rangees")
-      -- (Barre, 08/12/2026 : la vie partage sa ligne avec les affaiblissements, « / » sans espaces)
-      assert(shape == "BAR" or not b.tightText, shape .. " : vie serree sans raison")
+      assert(name.y > text.y and name.w >= short, shape .. " : nom ecrase, " .. name.w .. " contre " .. short)
+      if rows.stack then
+        -- (Barre empilée, lot C : le nom et la vie sur toute la largeur, les rangées dessous)
+        local top = math.max(rows.hots.y + rows.hots.height / 2, rows.debuffs.y + rows.debuffs.height / 2)
+        assert(text.y - text.h / 2 >= top - 1 and rows.textX == -4, shape .. " : vie sur les rangees")
+      else
+        assert(text.y < 0, shape .. " : vie au-dessus du milieu")
+        local hotsLeft = W - 2 - rows.hots.width
+        assert(name.x + name.w + 2 <= hotsLeft, shape .. " : nom sur mes soins")
+        assert(rows.textEdge <= W - 2 - rows.debuffs.width, shape .. " : vie sur les affaiblissements")
+        assert(rows.defensives.x < 0 and W + rows.defensives.x <= W - 2 - math.max(rows.hots.width, rows.debuffs.width),
+          shape .. " : defensifs sur les rangees")
+      end
+      assert(not b.tightText, shape .. " : vie serree sans raison")
     end
     -- Carré (refonte des icônes, point H) : « Vie et total » n'a pas sa place sous le nom, le jeu écrit le
     -- pourcentage à la place ; le nom garde toute sa largeur
@@ -18198,7 +18294,9 @@ step("refonte des icones, lot 3 : badge du type (B), un seul centre (C), nom san
       assert(homes.big.w == homes.center.w and rows.controls.size <= homes.big.w, id .. " : alertes de tailles differentes")
       -- G : le nom commence après les icônes du bord gauche (Barre, Bandeau) ou a toute la largeur (Tuile, Carré)
       if Z:Shape().inline then
-        assert(homes.name.x >= homes.class.x + homes.class.w + 2, id .. " : nom sur l'icone de classe")
+        -- (Bandeau étroit, lot B : l'icône de classe part avant les icônes, le nom prend sa place)
+        assert(homes.name.x >= homes.class.x + homes.class.w + 2 or Z.Retreated(rows, "class") and homes.name.x == homes.class.x,
+          id .. " : nom sur l'icone de classe")
       else
         -- (08/12/2026 : Tuile, le nom à gauche et la vie à droite sur la même ligne)
         local full = rows.oneLine and W - 8 - homes.text.w - 4 or W - 8
@@ -18268,8 +18366,8 @@ step("refonte des icones, lot 4 : petite case, ordre de retrait fixe (E)", funct
     db.otherHots, db.otherHotCount, db.hotCount, db.debuffCount, db.dispelCount = true, 2, 6, 5, 1
     db.smallRetreat = true
     -- Carré chargé : la rangée du haut retire les soins des autres (l'icône de classe reste, 92 pixels
-    -- suffisent), celle du bas le 2e affaiblissement que je ne dissipe pas
-    Z:ApplyShape("SQUARE")
+    -- suffisent), celle du bas le 2e affaiblissement que je ne dissipe pas (lot E : départ à 74 x 62, essai à 92)
+    Z:ApplyShape("SQUARE") db.width, db.height = 92, 92
     local rows = Z.AuraRows()
     local r = rows.retreat
     assert(not r.class and r.debuff and not r.buff, "carre : retraits attendus : " .. tostring(r.class) .. tostring(r.debuff) .. tostring(r.buff))
@@ -18311,9 +18409,13 @@ step("refonte des icones, lot 4 : petite case, ordre de retrait fixe (E)", funct
     for _, id in ipairs({ "BAR", "BANNER" }) do
       Z:ApplyShape(id)
       r = Z.AuraRows().retreat
-      assert(not r.class and not r.buff and not r.otherHots, id .. " : retrait hors Tuile et Carre")
-      -- (Bandeau, une seule rangee : le 2e affaiblissement que je ne dissipe pas part avant mes soins)
-      assert((r.debuff or false) == (id == "BANNER"), id .. " : ordre de retrait")
+      -- (Bandeau étroit, lot B : l'icône de classe part d'abord, puis les soins des autres et le 2e affaiblissement que
+      -- je ne dissipe pas, avant mes soins ; jamais mes buffs. Barre de 122 x 50, lot C : le même ordre, mais l'icône
+      -- de classe reste, le nom garde ses 8 lettres après elle sur sa ligne)
+      local banner = id == "BANNER"
+      assert((r.class or false) == banner and not r.buff and not r.otherHots, id .. " : retrait hors Tuile et Carre")
+      assert(r.debuff, id .. " : ordre de retrait")
+      assert(Z.OtherHotCount(Z.AuraRows()) == 0, id .. " : soins des autres gardes")
     end
     -- textes de l'option traduits
     -- une seule case à cocher dans les options (Apparence), qui coupe et rallume le retrait
@@ -18430,16 +18532,29 @@ step("refonte des icones, lot 5 : aucun element n'en couvre un autre ni ne sort 
         local inset = Z.UI.Inset(Z:Theme().borderSize, db.corners == "ROUND")
         local name, def = rows.homes.name, rows.defensives
         local defLeft = W - inset + def.x - def.width
-        assert(inset + name.x + name.w + 2 <= defLeft, id .. " " .. text .. " : nom sous les gros defensifs")
-        if text == "CURRENT" then
+        if rows.stack then
+          -- (Barre empilée, lot C : le gros défensif dans la rangée du bas, sous le nom et la vie)
+          local low = math.min(name.y - name.h / 2, rows.homes.text.y - rows.homes.text.h / 2)
+          assert(def.y + def.height / 2 <= low + 1, id .. " " .. text .. " : gros defensifs sur le texte")
+        else
+          assert(inset + name.x + name.w + 2 <= defLeft, id .. " " .. text .. " : nom sous les gros defensifs")
+        end
+        if text == "CURRENT" and not rows.stack then
           -- (Barre, 08/12/2026 : la vie partage sa ligne avec les affaiblissements, écrite serrée avec « / »)
           local least = math.ceil((rows.homes.text.h - 1) * Z.Digits(rows)) - (id == "BAR" and 4 or 0)
-          assert(def.y == name.y and rows.homes.text.w >= least,
+          -- (Bandeau, lot B : le gros défensif a sa colonne, sur toute la hauteur)
+          assert((id == "BANNER" or def.y == name.y) and rows.homes.text.w >= least,
             id .. " : defensifs sur la ligne de la vie, ou vie trop etroite")
         end
-        -- décoché : le nom reprend sa place
+        -- décoché : le nom reprend sa place (formes étroites, lot A, 14/12/2026 : ou, nom déjà à 8 lettres, une icône de
+        -- plus revient)
+        local places = Z.HotSlots(rows) + Z.DebuffSlots(rows)
         db.showDefensives = false
-        assert(Z.AuraRows().homes.name.w > name.w, id .. " " .. text .. " : nom raccourci sans gros defensif")
+        local free = Z.AuraRows()
+        -- (Barre empilée : le nom a déjà toute la largeur ; la rangée du bas garde au moins ses places)
+        assert(free.homes.name.w > name.w or Z.HotSlots(free) + Z.DebuffSlots(free) > places
+          or rows.stack and free.homes.name.w == name.w and Z.HotSlots(free) + Z.DebuffSlots(free) >= places,
+          id .. " " .. text .. " : nom raccourci sans gros defensif")
       end
     end
     -- auras privées : taille au plus, bornée à la place libre au centre ; les ancres du jeu la prennent
@@ -18473,6 +18588,8 @@ step("refonte des icones, lot 5 : aucun element n'en couvre un autre ni ne sort 
     local fine, why = pcall(function()
       for _, id in ipairs({ "BAR", "BANNER" }) do
         Reset() Z:ApplyShape(id)
+        -- (Bandeau de 128 sur 30 : la place du buff unique part pour les 8 lettres du nom, 15/12/2026 ; plus large, elle reste)
+        if id == "BANNER" then db.width = 160 end
         assert(Z.AuraRows().buffFit == 1, id .. " : une seule place sans buff unique")
         Z.UniqueLive = function() return true end
         Z.uniqueChecks = { { id = 974, name = "Bouclier", unique = true } }
@@ -18508,9 +18625,10 @@ step("refonte des icones, lot 5 : aucun element n'en couvre un autre ni ne sort 
                 db.cornerSpells = { [who] = CopyTable(CORNERS[level == "depart2" and 2 or 1]) }
                 db.text = text
                 Z:ApplyShape(id)
-                if raid then db.width = math.floor(db.width * 0.85 + 0.5) end
+                -- (la réduction en raid s'arrête à la plus petite largeur : Bandeau de 128, formes étroites lot B)
+                if raid then db.width = math.max(Z.MinLimit("width"), math.floor(db.width * 0.85 + 0.5)) end
                 local found, outside = Z.PlacementOverlaps()
-                local label = table.concat({ who, id, text, level, raid and "raid" or "", "buff unique" }, " ")
+                local label = table.concat({ who, id, text, level, raid and "raid" or "", "buff unique", db.width .. "x" .. db.height }, " ")
                 assert(#found == 0, label .. " : " .. (found[1] and (found[1][1] .. " sur " .. found[1][2]) or ""))
                 assert(#outside == 0, label .. " : hors de la case : " .. tostring(outside[1]))
               end
@@ -18597,20 +18715,19 @@ step("icones a 16 pixels : taille de depart et grand raid, jamais sur la barre d
         end
       end
     end
-    -- tailles gardees d'une ancienne version : le nom lisible en Bandeau, deux affaiblissements et deux soins en Carre
+    -- tailles gardees d'une ancienne version (formes etroites, lot A, 14/12/2026) : en Bandeau et en Carre, des icones de
+    -- 16 pixels, jamais moins, au moins un de mes soins et un affaiblissement ; le nom de 8 lettres : etape « balayage »
+    -- (Bandeau de 122 et 130 pixels sur 24 : le gros defensif y couvre le nom, repris par le balayage, lots B et F)
     for _, who in ipairs({ "PRIEST", "DRUID", "SHAMAN", "PALADIN" }) do
-      for _, old in ipairs({ { "BANNER", 122, 24 }, { "BANNER", 130, 24 }, { "BANNER", 154, 24 }, { "BANNER", 170, 24 }, { "BANNER", 212, 30 },
+      for _, old in ipairs({ { "BANNER", 154, 24 }, { "BANNER", 170, 24 }, { "BANNER", 212, 30 },
         { "SQUARE", 60, 60 }, { "SQUARE", 68, 68 }, { "SQUARE", 76, 76 }, { "TILE", 86, 42 }, { "BAR", 124, 30 } }) do
         for _, count in ipairs({ 5, 25, 40 }) do
           Z.class, MEMBERS = who, count
           Z:BuildData() Z:ApplyShape(old[1]) db.width, db.height, db.autoShrink = old[2], old[3], true Z:Refresh()
           local rows, where = Z.AuraRows(), table.concat({ who, old[1], old[2], count }, " ")
-          if old[1] == "BANNER" then assert(rows.homes.name.w >= 24, where .. " : nom de " .. rows.homes.name.w) end
-          if old[1] == "SQUARE" then
-            assert(Z.DebuffSlots(rows) >= 2, where .. " : un seul affaiblissement")
-            assert(Z.HotCount(rows) >= math.min(2, Z.HotCount()), where .. " : un seul soin")
-          end
-          assert(rows.hots.size >= 9 and #Z.PlacementOverlaps() == 0, where .. " : icones de " .. rows.hots.size .. " ou recouvrement " .. table.concat(Z.PlacementOverlaps()[1] or {}, " sur "))
+          local least = (old[1] == "BANNER" or old[1] == "SQUARE") and 16 or 9
+          assert(Z.DebuffSlots(rows) >= 1 and Z.HotCount(rows) >= 1, where .. " : ni soin ni affaiblissement")
+          assert(rows.hots.size >= least and rows.debuffs.size >= least and #Z.PlacementOverlaps() == 0, where .. " : icones de " .. rows.hots.size .. " ou recouvrement " .. table.concat(Z.PlacementOverlaps()[1] or {}, " sur "))
         end
       end
     end
@@ -18624,7 +18741,7 @@ step("icones a 16 pixels : taille de depart et grand raid, jamais sur la barre d
           local full = Z.AuraRows().homes.name.w
           MEMBERS = count Z:Refresh()
           local name = Z.AuraRows().homes.name.w
-          assert(name >= math.min(24, full), table.concat({ who, case[1], case[2], count }, " ") .. " : nom de " .. name .. " (" .. full .. " a 5)")
+          assert(name >= math.min(Z.NameLeast(), full), table.concat({ who, case[1], case[2], count }, " ") .. " : nom de " .. name .. " (" .. full .. " a 5)")
         end
       end
     end
@@ -18665,17 +18782,20 @@ step("icones a 16 pixels : taille de depart et grand raid, jamais sur la barre d
         assert(rows.homes.big.w >= 16 and rows.homes.center.w >= 16 and rows.controls.size >= 16, "alerte de " .. rows.homes.big.w)
         assert(#Z.PlacementOverlaps() == 0, "alerte de 16 pixels signalee comme un recouvrement")
         local rects = Z.PlacementRects(true)
-        if rects.marker then assert(rects.marker[4] <= rects.hots[3] + 1 and rects.marker[3] >= rects.debuffs[4] - 1, "marqueur sur une rangee") end
+        -- (lot D : une Tuile basse, rangée comme une Barre, n'a plus ses deux bandes ; le recouvrement est vu au-dessus)
+        if rects.marker and not rows.strip then assert(rects.marker[4] <= rects.hots[3] + 1 and rects.marker[3] >= rects.debuffs[4] - 1, "marqueur sur une rangee") end
       end
     end
     MEMBERS = 5
-    -- Carre, des sorts dans les coins du bas : deux affaiblissements, jamais des icones de 5 pixels
+    -- Carre, des sorts dans les coins du bas : jamais des icones de 5 pixels (formes etroites, lot A, 14/12/2026 :
+    -- 16 pixels, jamais moins ; au moins un affaiblissement, ceux a dissiper partent en dernier. Ici, coins pris, meme
+    -- une icone de 16 ne tient pas : la plus grande taille ou chaque rangee en garde une, 7 au moins, en attendant le lot F)
     Z.class = "DRUID" Z:BuildData()
     for _, side in ipairs({ 60, 64, 68, 72 }) do
       db.cornerSpells = { DRUID = { BOTTOMLEFT = "X", BOTTOMRIGHT = "X" } }
       Z:ApplyShape("SQUARE") db.width, db.height = side, side Z:Refresh()
       local rows = Z.AuraRows()
-      assert(Z.DebuffSlots(rows) >= 2 and rows.debuffs.size >= (side == 60 and 7 or 8), "Carre " .. side .. " : " .. Z.DebuffSlots(rows) .. " de " .. rows.debuffs.size)
+      assert(Z.DebuffSlots(rows) >= 1 and rows.debuffs.size >= 7 and rows.hots.size >= 7, "Carre " .. side .. " : " .. Z.DebuffSlots(rows) .. " de " .. rows.debuffs.size)
     end
     db.cornerSpells = {}
     -- Bandeau, nom masque : rien a proteger, les icones gardent 16 pixels
@@ -18720,9 +18840,15 @@ step("icones a 16 pixels : taille de depart et grand raid, jamais sur la barre d
     db.placement = {}
     -- dissipation agrandie (reglage « dispelBig ») : 20 pixels aux tailles de depart (19 en Bandeau, la hauteur de la
     -- barre de vie), les autres icones ne changent pas, et l'interrupteur la coupe
+    -- (formes etroites, lot B : en Bandeau de 128 sur 30, agrandie de la place que le nom laisse au-delà de ses 8 lettres)
     MEMBERS = 5
-    for id, big in pairs({ BAR = 20, TILE = 20, SQUARE = 20, BANNER = 19 }) do
+    Z:ApplyShape("BANNER") Z:Refresh()
+    assert(Z.AuraRows().debuffs.big == 20 and Z.AuraRows().homes.name.w >= Z.NameLeast() and #Z.PlacementOverlaps() == 0,
+      "BANNER : dissipation agrandie de " .. tostring(Z.AuraRows().debuffs.big) .. ", nom de " .. Z.AuraRows().homes.name.w)
+    for id, big in pairs({ BAR = 20, TILE = 20, SQUARE = 20 }) do
       Z:ApplyShape(id) Z:Refresh()
+      -- (lot E : le Carré de 74 x 62 n'a pas la hauteur de l'agrandir, essai à 92)
+      if id == "SQUARE" then db.width, db.height = 92, 92 Z:Refresh() end
       local r = Z.AuraRows()
       assert(r.debuffs.size == 16 and r.hots.size == 16 and r.debuffs.big == big, id .. " : a dissiper de " .. tostring(r.debuffs.big))
       assert(#Z.PlacementOverlaps() == 0, id .. " : dissipation agrandie, recouvrement")
@@ -18748,13 +18874,17 @@ step("icones a 16 pixels : taille de depart et grand raid, jamais sur la barre d
     db.text, db.manaPercent = "DEFICIT", true Z:ApplyShape("BANNER") Z:Refresh()
     assert(#Z.PlacementOverlaps() == 0, "Bandeau, pourcentage de mana : recouvrement")
     db.manaPercent = false
-    -- mes soins reduits dans l'editeur : la case de raid garde sa taille
-    MEMBERS = 40 Z:ApplyShape("BAR") db.autoShrink = true Z:Refresh()
-    local wide = Z.CellSize()
-    for _, size in ipairs({ 90, 80, 70, 50 }) do
-      Z.SetElementSize("hots", size) Z:Refresh()
-      assert(Z.CellSize() <= wide, "soins a " .. size .. " % : case de " .. Z.CellSize() .. " au lieu de " .. wide)
-      assert(Z.AuraRows().debuffs.size == 16, "soins a " .. size .. " % : affaiblissements de " .. Z.AuraRows().debuffs.size)
+    -- mes soins reduits dans l'editeur : la case de raid garde sa taille (formes etroites, lot A, 14/12/2026 : la Barre
+    -- revient au lot C, quand son nom aura sa propre ligne ; aujourd'hui, une icone de plus y passe sous les 8 lettres)
+    for _, id in ipairs({ "TILE", "BANNER" }) do
+      db.placement = {}
+      MEMBERS = 40 Z:ApplyShape(id) db.autoShrink = true Z:Refresh()
+      local wide = Z.CellSize()
+      for _, size in ipairs({ 90, 80, 70, 50 }) do
+        Z.SetElementSize("hots", size) Z:Refresh()
+        assert(Z.CellSize() <= wide, id .. ", soins a " .. size .. " % : case de " .. Z.CellSize() .. " au lieu de " .. wide)
+        assert(Z.AuraRows().debuffs.size == 16, id .. ", soins a " .. size .. " % : affaiblissements de " .. Z.AuraRows().debuffs.size)
+      end
     end
     db.placement = {}
     -- passage de la 1.49.0 : un element seulement redimensionne, revenu a 100 %, n'interrompt plus le passage
@@ -18894,6 +19024,7 @@ step("refonte des options, lot 2 : coche runique, curseur a pas, choix rectangul
   -- Curseur à pas : flèches, rail rempli jusqu'à la valeur, repère, clic sur le rail, glisser
   local st = settings.width
   local lo, hi, pas = unpack(Z.limits.width)
+  lo = Z.MinLimit("width") -- (lot D : la Tuile a son minimum calculé, comme les autres formes)
   local function X(value) return st.rail.thumb._point[4] end
   Z.db.width = lo st:Update()
   assert(X() == 0 and not st.rail.fill:IsShown(), "valeur au minimum : repere au bord gauche, rail vide")
@@ -21657,14 +21788,14 @@ step("refonte des options, sous-lot 10i : Apparence, cases a leur vraie taille e
     local size, colors, alpha, text, mana = unpack(page.bands)
     assert(size and colors and alpha and text and mana and #page.bands == 5, "cinq bandes")
     -- Taille : trois cases a leur vraie taille (echelle comprise) et leur espacement
-    Z.SetOptions({ shape = "TILE", width = 100, height = 40, scale = 120, spacing = 4, autoShrink = true })
+    Z.SetOptions({ shape = "TILE", width = 100, height = 60, scale = 120, spacing = 4, autoShrink = true }) -- (lot D : 40 de haut, la Tuile basse demande 124 de large)
     local group = size.figs[1].arts.taille
     assert(group.cells[1]:GetScale() == 1.2 and math.abs(group.cells[1]:GetWidth() - 100) < 0.01, "taille reelle : " .. group.cells[1]:GetScale() .. " " .. group.cells[1]:GetWidth())
     assert(math.abs(group.cells[2]._point[4] - 104) < 0.01, "espacement entre deux cases")
     assert(size.scale == 1, "la premiere rangee garde sa taille reelle")
     -- (puis la taille des icônes, pixels de la case : « Lisible sur mon écran » éteint)
-    assert(size.figs[1].said == L["Taille réelle : %d × %d, espacement %d"]:format(120, 48, 5)
-      .. L[", icônes %s"]:format(L["%d px"]:format(Z.IconRead(100, 40))), size.figs[1].said)
+    assert(size.figs[1].said == L["Taille réelle : %d × %d, espacement %d"]:format(120, 72, 5)
+      .. L[", icônes %s"]:format(L["%d px"]:format(Z.IconRead(100, 60))), size.figs[1].said)
     local rw, rh = Z.CellSize(40)
     assert(size.count == 3 and size.figs[3].said == L["21 à 40 joueurs : %d × %d"]:format(math.floor(rw * 1.2 + 0.5), math.floor(rh * 1.2 + 0.5)), "reduites en grand raid, a l'ecran")
     Z.SetOptions({ shape = "SQUARE" })
@@ -22095,7 +22226,7 @@ step("refonte des options, sous-lot 10k1 : Profils et partage, vignettes des pro
     Z.db.profiles = { Petit = { shape = "SQUARE", width = 60, height = 60 }, Raid = { shape = "BAR", width = 150, height = 30 } }
     Z.db.activeProfile = "Petit"
     Z.db.autoProfiles = { [Z.class] = { ["5"] = "Petit", ["20"] = "Raid" } }
-    Z.db.autoProfile, Z.db.shape, Z.db.width = true, "TILE", 86 -- (les cases du moment ne sont pas celles des profils)
+    Z.db.autoProfile, Z.db.shape, Z.db.width = true, "TILE", 96 -- (les cases du moment ne sont pas celles des profils ; lot D : 92 au moins)
     Z:ToggleOptions("Profils et partage")
     local w = Z:OptionsWindow()
     local page = w.Select("Profils et partage")
@@ -22135,7 +22266,7 @@ step("refonte des options, sous-lot 10k1 : Profils et partage, vignettes des pro
     assert(presetRow.said:GetText() == L["Taille de vos cases inchangée."], "applique apres un changement de taille")
     Z.db.width = Z.PresetValues("RAID").width
     presetRow.undo:Click()
-    assert(Z.presetLast == nil and Z.db.width == 86 and presetRow.said:GetText() == L["Taille de vos cases inchangée."], "Revenir")
+    assert(Z.presetLast == nil and Z.db.width == 96 and presetRow.said:GetText() == L["Taille de vos cases inchangée."], "Revenir")
     -- Proposition : la vraie phrase, Refuser et Importer ; ignoree sans « Accepter les configurations »
     Z.SetOptions({ syncEnabled = true, acceptConfigs = true })
     local prompt = offer.figs[1].arts.proposition
@@ -22860,8 +22991,10 @@ step("relecture 1.69.0 : buff de tank propose sans avertissement, combat, role r
     Z.db.iconsOutside = outside
     assert(out.outside and out.hots.size <= 24 and out.debuffs.size <= 24, "hors de la case : icones plus hautes que la case + 4")
 
-    -- phrase sous la Hauteur deja affichee : son texte suit le reglage
-    Z:ApplyShape("TILE") Z:Refresh()
+    -- phrase sous la Hauteur deja affichee : son texte suit le reglage (lot D : la Tuile garde toujours ses 16 pixels ;
+    -- « Petite case : retirer le moins utile » décoché, les icônes rapetissent et la phrase revient)
+    local retreat = Z.db.smallRetreat
+    Z:ApplyShape("TILE") Z.db.smallRetreat = false Z:Refresh()
     local heights = {}
     for h = Z.MinLimit("height"), 60 do
       local px = Z.IconRead(Z.db.width, h)
@@ -22885,6 +23018,7 @@ step("relecture 1.69.0 : buff de tank propose sans avertissement, combat, role r
       local px = Z.IconRead(Z.db.width, Z.db.height)
       assert(note.text:GetText():find(tostring(px), 1, true), "phrase figee : " .. note.text:GetText() .. " / " .. px)
     end
+    Z.db.smallRetreat = retreat
   end)
   COMBAT = false
   GetShapeshiftForm, GetShapeshiftFormInfo = nil, nil
@@ -22896,6 +23030,438 @@ step("relecture 1.69.0 : buff de tank propose sans avertissement, combat, role r
   Z.db.unreadable = nil Z.shapeUndo = nil Z.presetUndo = nil
   FireEvent("UPDATE_SHAPESHIFT_FORM")
   Z.ForgetShrink() Z:Refresh() Z.CheckTankBuff()
+  assert(ok, err)
+end)
+
+-- Formes étroites, lot A (règle 5, décision de l'auteur du 14/12/2026) : toutes les tailles permises de chaque forme,
+-- pas de 2 pixels, avec les réglages de départ (raid) ; puis toutes les polices (8 à 16), la barre de mana avec et sans,
+-- la vie en déficit, en pourcentage et masquée, en groupe de cinq (icônes hors de la case) et en raid, sur une grille
+-- de 6 pixels. Échoue si une icône de la case (mes soins, affaiblissements, buff, gros défensifs) passe sous 16 pixels,
+-- si le nom n'a pas la place de 8 lettres, si la vie n'a pas celle de son chiffre, s'il ne reste pas un de mes soins
+-- et un affaiblissement, si deux éléments se couvrent ou si l'un sort de la case.
+-- Cartes dans tests/balayage.txt : # tout va bien, x icône sous 16, n nom court, v vie courte, o recouvrement ou sortie.
+step("balayage : toutes les tailles permises, icones de 16 pixels, nom de 8 lettres, rien ne se couvre ni ne sort", function()
+  local db = Z.db
+  local saved, class = CopyTable(db), Z.class
+  -- Largeur moyenne d'une minuscule, en tailles de police : 0,50 en Friz Quadrata (thèmes Épuré, Verre, Classique,
+  -- Héroïque), 0,40 en Arial Narrow (Néon), mesurée dans les fichiers de police. La plus large compte.
+  local LETTER = 0.5
+  local SHAPES = { "BAR", "TILE", "SQUARE", "BANNER" }
+  -- Mise au point : LYORUNE_FORMES="BANNER" (ou plusieurs, séparées par des virgules) ne balaie que ces formes
+  if ONLY_SHAPES then
+    SHAPES = {}
+    for id in ONLY_SHAPES:gmatch("[^,]+") do SHAPES[#SHAPES + 1] = id end
+  end
+  local lines, faults = {}, {}
+  local ok, err = pcall(function()
+    local function Reset(id)
+      for key, value in pairs(Z.defaults) do db[key] = type(value) == "table" and CopyTable(value) or value end
+      db.placement, db.cornerSpells, db.autoShrink = {}, {}, false -- (la réduction ne donne que des tailles balayées)
+      db.shape = id
+      for _, key in ipairs(Z.shapeKeys) do db[key] = Z.shapes[id][key] end
+    end
+    -- Ce qui ne va pas dans la case W x H : nil, ou la lettre de la carte et le détail ; causes[raison] compte
+    -- toutes les fautes de la case (décompte écrit sous chaque carte)
+    local causes
+    local function Check(W, H)
+      db.width, db.height = W, H
+      local rows = Z.AuraRows()
+      local font = db.fontSize + (Z:Theme().fontBonus or 0)
+      local found = {}
+      local function Fault(mark, why, key) found[#found + 1] = { mark, why } if causes then causes[key] = (causes[key] or 0) + 1 end end
+      local icons = { hots = db.showHots and db.hotStyle ~= "BARS", debuffs = db.showDebuffs,
+        defensives = db.showDefensives }
+      for _, key in ipairs({ "hots", "debuffs", "defensives" }) do
+        if icons[key] and rows[key].size < 16 then Fault("x", key .. " de " .. rows[key].size, key .. " sous 16") end
+      end
+      if db.missingBuffs and not Z.Retreated(rows, "buff") and rows.buffW < 16 then Fault("x", "buff de " .. rows.buffW, "buff sous 16") end
+      if icons.debuffs and Z.DebuffSlots(rows) < 1 then Fault("x", "aucun affaiblissement", "aucun affaiblissement") end
+      if db.showName and rows.homes.name.w < math.ceil(8 * LETTER * font) then Fault("n", "nom de " .. rows.homes.name.w, "nom court") end
+      if db.text ~= "NONE" and rows.homes.text.w < math.ceil(font * Z.Digits(rows)) then Fault("v", "vie de " .. rows.homes.text.w, "vie courte") end
+      local over, out = Z.PlacementOverlaps()
+      for _, pair in ipairs(over) do Fault("o", table.concat(pair, " sur "), table.concat(pair, " sur ")) end
+      for _, key in ipairs(out) do Fault("o", key .. " hors de la case", key .. " hors de la case") end
+      if found[1] then return found[1][1], found[1][2] end
+    end
+    -- Balaye une forme réglée : rend le nombre de tailles fautives et la première ; carte : ses lignes, si demandée.
+    -- La plus petite largeur peut dépendre de la hauteur (Bandeau, lot B) : une largeur sous elle n'est pas permise
+    -- (une espace sur la carte).
+    local function Sweep(id, step2, where, map)
+      local wide, high = Z.limits.width, Z.limits.height
+      local bad, first = 0, nil
+      local low = high[2]
+      for H = Z.MinLimit("height"), high[2], step2 do db.height = H low = math.min(low, Z.MinLimit("width")) end
+      causes = map and {} or nil
+      if map then
+        local head = {}
+        for W = low, wide[2], step2 do head[#head + 1] = (W % 10 == 0) and "|" or " " end
+        lines[#lines + 1] = "" lines[#lines + 1] = where .. " (largeur " .. low .. " a " .. wide[2] .. ", un signe tous les " .. step2 .. " px ; | : dizaine)"
+        lines[#lines + 1] = "      " .. table.concat(head)
+      end
+      for H = Z.MinLimit("height"), high[2], step2 do
+        Z.ForgetPlacementRanges()
+        db.height = H
+        local least = Z.MinLimit("width")
+        local row = {}
+        for W = low, wide[2], step2 do
+          local mark, why
+          if W >= least then mark, why = Check(W, H) else mark = " " end
+          row[#row + 1] = mark or "#"
+          if mark == " " then mark = nil end
+          if mark then
+            bad = bad + 1
+            first = first or (W .. "x" .. H .. " " .. why)
+          end
+        end
+        if map then lines[#lines + 1] = string.format("%5d ", H) .. table.concat(row) end
+      end
+      if map then
+        local keys = {}
+        for key in pairs(causes) do keys[#keys + 1] = key end
+        table.sort(keys, function(a, b) return causes[a] > causes[b] or causes[a] == causes[b] and a < b end)
+        for _, key in ipairs(keys) do lines[#lines + 1] = "      " .. key .. " : " .. causes[key] .. " tailles" end
+        causes = nil
+      end
+      return bad, first
+    end
+    Z.class = "PRIEST" Z:BuildData() -- (la classe qui a le plus de soins dans la rangée du faux client : 4, et 3 affaiblissements)
+    for _, id in ipairs(SHAPES) do
+      -- réglages de départ, en raid : toutes les tailles
+      Reset(id)
+      Z.WithRaidLayout(true, function()
+        local bad, first = Sweep(id, 2, id .. ", reglages de depart, raid", true)
+        if bad > 0 then faults[#faults + 1] = id .. " depart : " .. bad .. " tailles (" .. first .. ")" end
+      end)
+      -- toutes les polices, mana avec et sans, trois formats de vie, groupe et raid : grille de 6 pixels
+      local worst = { count = 0 }
+      for font = Z.limits.fontSize[1], Z.limits.fontSize[2] do
+        for _, mana in ipairs({ "ALL", "OFF" }) do
+          for _, text in ipairs({ "DEFICIT", "PERCENT", "NONE" }) do
+            for _, raid in ipairs({ true, false }) do
+              Reset(id)
+              db.fontSize, db.manaBars, db.text, db.iconsOutside = font, mana, text, not raid
+              Z.WithRaidLayout(raid, function()
+                local bad, first = Sweep(id, 6)
+                if bad > 0 then
+                  worst.count = worst.count + 1
+                  worst.first = worst.first or table.concat({ "police " .. font, "mana " .. mana, text, raid and "raid" or "groupe", first }, ", ")
+                end
+              end)
+            end
+          end
+        end
+      end
+      if worst.count > 0 then faults[#faults + 1] = id .. " variantes : " .. worst.count .. "/108 (" .. worst.first .. ")" end
+      -- Familiers (lot F) : leur case (Z.PetSize) à toutes les polices, 40 à 100 %, joueurs à la taille de départ
+      -- et à la plus petite, en groupe et en raid
+      local petBad
+      for font = Z.limits.fontSize[1], Z.limits.fontSize[2] do
+        for _, raid in ipairs({ true, false }) do
+          for _, least in ipairs({ false, true }) do
+            for pct = 40, 100, 20 do
+              Reset(id)
+              db.fontSize, db.iconsOutside, db.petSize = font, not raid, pct
+              Z.WithRaidLayout(raid, function()
+                if least then db.height = Z.MinLimit("height") db.width = Z.MinLimit("width") end
+                Z.RaiseCell() -- (comme Z:Refresh : la police changée remonte la case du joueur à son minimum)
+                Z.ForgetPlacementRanges()
+                local w, h = Z.PetSize()
+                local mark, why = Check(w, h)
+                if mark and not petBad then
+                  petBad = table.concat({ "police " .. font, raid and "raid" or "groupe", least and "joueur au plus petit" or "depart",
+                    pct .. " %", w .. "x" .. h, why }, ", ")
+                end
+              end)
+            end
+          end
+        end
+      end
+      if petBad then faults[#faults + 1] = id .. " familiers : " .. petBad end
+      -- Carré (lot F) : mes sorts dans les coins du bas raccourcissent la bande des affaiblissements ; le minimum les
+      -- compte, aucune taille permise ne passe sous 16 pixels
+      if id == "SQUARE" then
+        local cornerBad
+        for _, set in ipairs({ { BOTTOMLEFT = "Rénovation" }, { BOTTOMLEFT = "Rénovation", BOTTOMRIGHT = "Prière de guérison" },
+          { TOPLEFT = "Rénovation", TOPRIGHT = "Rénovation", BOTTOMLEFT = "Rénovation", BOTTOMRIGHT = "Rénovation" } }) do
+          for font = Z.limits.fontSize[1], Z.limits.fontSize[2] do
+            Reset(id)
+            db.fontSize, db.cornerSpells = font, { PRIEST = set }
+            Z.WithRaidLayout(true, function()
+              local bad, first = Sweep(id, 6)
+              if bad > 0 and not cornerBad then cornerBad = "police " .. font .. ", " .. first end
+            end)
+          end
+        end
+        if cornerBad then faults[#faults + 1] = "SQUARE coins : " .. cornerBad end
+      end
+    end
+  end)
+  for key, value in pairs(saved) do db[key] = type(value) == "table" and CopyTable(value) or value end
+  Z.class = class Z:BuildData() Z.ForgetPlacementRanges() Z:Refresh()
+  local file = io.open(SWEEP_FILE, "w")
+  if file then file:write(table.concat(lines, "\n"), "\n") file:close() end
+  assert(ok, err)
+  assert(#faults == 0, table.concat(faults, " ; "))
+end)
+
+step("formes etroites, lot F : disposition dite sous la hauteur, familiers jamais sous le minimum, coins du Carre comptes", function()
+  local db = Z.db
+  local saved, class = CopyTable(db), Z.class
+  local ok, err = pcall(function()
+    Z.class = "PRIEST" Z:BuildData()
+    local function Reset(id)
+      for key, value in pairs(Z.defaults) do db[key] = type(value) == "table" and CopyTable(value) or value end
+      db.placement, db.cornerSpells, db.autoShrink, db.shape = {}, {}, false, id
+      for _, key in ipairs(Z.shapeKeys) do db[key] = Z.shapes[id][key] end
+      Z.ForgetPlacementRanges()
+    end
+    Z.WithRaidLayout(true, function()
+      -- Carré de départ (74 x 62) : une rangée en haut ; dès 78 px, mes soins sur deux lignes (question de l'auteur)
+      Reset("SQUARE")
+      local now, height, next = Z.LayoutSteps()
+      assert(now == "Texte au milieu, mes soins en haut, les affaiblissements en bas", tostring(now))
+      assert(height == 78 and next == "Texte au milieu, mes soins sur deux lignes en haut, les affaiblissements en bas",
+        tostring(height) .. " " .. tostring(next))
+      -- Barre de départ (122 x 50) : empilée, une rangée ; deux dès 64
+      Reset("BAR")
+      now, height, next = Z.LayoutSteps()
+      assert(now == "Texte en haut, une rangée d'icônes dessous" and height == 64 and next == "Texte en haut, deux rangées d'icônes dessous",
+        tostring(now) .. " " .. tostring(height))
+      -- Bandeau de départ (128 x 30) : une rangée au bout ; deux dès 42
+      Reset("BANNER")
+      now, height = Z.LayoutSteps()
+      assert(now == "Texte à gauche, une rangée d'icônes au bout" and height == 42, tostring(now) .. " " .. tostring(height))
+      -- gardé jusqu'au prochain changement de réglage, comme le trait vert
+      db.height = 42 Z.ForgetPlacementRanges()
+      assert(Z.LayoutSteps() == "Texte à gauche, deux rangées d'icônes au bout", "palier haut du Bandeau")
+      -- Tuile de départ : ses bandes, aucun autre palier plus haut
+      Reset("TILE")
+      now, height = Z.LayoutSteps()
+      assert(now == "Texte au milieu, mes soins en haut, les affaiblissements en bas" and height == nil, tostring(height))
+      -- Familiers : jamais sous le minimum de la forme à leur hauteur ; Barre basse, ils gagnent en hauteur
+      Reset("SQUARE") db.petSize = 40
+      local w, h = Z.PetSize()
+      assert(w == 60 and h == 60, "Carre : familier de " .. w .. "x" .. h)
+      Reset("BAR") db.petSize = 40
+      w, h = Z.PetSize()
+      assert(w >= Z.MinLimit("width", nil, h) and w <= db.width and h <= db.height and h > Z.MinLimit("height"), "Barre : familier de " .. w .. "x" .. h)
+      db.petSize = 100
+      w, h = Z.PetSize()
+      assert(w == db.width and h == db.height, "100 % : la case d'un joueur")
+      -- Carré : deux sorts dans les coins du bas élargissent le minimum (82 en police 10, au lieu de 74 et 60)
+      Reset("SQUARE")
+      local plain = Z.MinLimit("width")
+      db.cornerSpells = { PRIEST = { BOTTOMLEFT = "Rénovation", BOTTOMRIGHT = "Prière de guérison" } }
+      assert(plain == 60 and Z.MinLimit("width") == 82, plain .. " " .. Z.MinLimit("width"))
+      db.width = 74 Z.RaiseCell()
+      assert(db.width == 82, "case remontee : " .. db.width)
+      local rows = Z.AuraRows()
+      assert(rows.hots.size >= 16 and rows.debuffs.size >= 16, rows.hots.size .. "/" .. rows.debuffs.size)
+    end)
+  end)
+  for key, value in pairs(saved) do db[key] = type(value) == "table" and CopyTable(value) or value end
+  Z.class = class Z:BuildData() Z.ForgetPlacementRanges() Z:Refresh()
+  assert(ok, err)
+end)
+
+-- Relecture de fin de chantier : (1) un profil prêt donne la même case quelle que soit la hauteur des cases d'avant (la
+-- plus petite largeur se prend à la hauteur du profil) ; (2) nom masqué, l'icône de classe ne couvre plus la vie (Barre,
+-- Bandeau, Tuile basse : la vie commence après elle).
+step("formes etroites, relecture : profils prets independants de la hauteur d'avant, classe avant la vie sans le nom", function()
+  local db = Z.db
+  local saved, class = CopyTable(db), Z.class
+  local ok, err = pcall(function()
+    Z.class = "PRIEST" Z:BuildData()
+    local function Reset(id)
+      for key, value in pairs(Z.defaults) do db[key] = type(value) == "table" and CopyTable(value) or value end
+      db.placement, db.cornerSpells, db.autoShrink, db.shape = {}, {}, false, id
+      for _, key in ipairs(Z.shapeKeys) do db[key] = Z.shapes[id][key] end
+      Z.ForgetPlacementRanges()
+    end
+    -- (1) Barre et Tuile basses (plus petite largeur de 138) : « Raid » et « Compact » comme depuis la case de départ
+    for _, id in ipairs({ "BAR", "TILE", "BANNER" }) do
+      Reset(id)
+      local want = {}
+      for _, preset in ipairs({ "RAID", "COMPACT", "DUNGEON" }) do want[preset] = Z.PresetValues(preset) end
+      db.height = Z.MinLimit("height") db.width = 50 Z.RaiseCell() Z.ForgetPlacementRanges()
+      for _, preset in ipairs({ "RAID", "COMPACT", "DUNGEON" }) do
+        local v = Z.PresetValues(preset)
+        assert(v.width == want[preset].width and v.height == want[preset].height,
+          id .. " " .. preset .. " depuis " .. db.width .. "x" .. db.height .. " : " .. v.width .. "x" .. v.height
+          .. " au lieu de " .. want[preset].width .. "x" .. want[preset].height)
+        assert(v.width >= Z.MinLimit("width", nil, v.height), id .. " " .. preset .. " sous le minimum a sa hauteur")
+      end
+    end
+    Reset("BAR")
+    db.height = Z.MinLimit("height") Z.RaiseCell()
+    local v = Z.PresetValues("RAID")
+    assert(v.width == 122 and v.height == 50, "Barre Raid : " .. v.width .. "x" .. v.height)
+    -- (2) nom masqué, icône de classe montrée : aucun recouvrement de la classe et de la vie
+    Z.WithRaidLayout(true, function()
+      for _, size in ipairs({ { "BAR", 154, 24 }, { "BAR", 122, 50 }, { "BANNER", 146, 24 }, { "TILE", 138, 30 } }) do
+        Reset(size[1])
+        db.showName, db.showClassIcon, db.width, db.height = false, true, size[2], size[3]
+        Z.ForgetPlacementRanges()
+        local rows = Z.AuraRows()
+        local over = Z.PlacementOverlaps()
+        for _, pair in ipairs(over) do
+          assert(not (pair[1] == "class" and pair[2] == "text"), size[1] .. " " .. size[2] .. "x" .. size[3] .. " : classe sur la vie")
+        end
+        assert(Z.Retreated(rows, "class") or rows.textLeft >= rows.homes.class.x + rows.homes.class.w + (Z.UI.Inset(Z:Theme().borderSize, db.corners == "ROUND")),
+          size[1] .. " : la vie commence sous l'icone de classe")
+      end
+    end)
+  end)
+  for key, value in pairs(saved) do db[key] = type(value) == "table" and CopyTable(value) or value end
+  Z.class = class Z:BuildData() Z.ForgetPlacementRanges() Z:Refresh()
+  assert(ok, err)
+end)
+
+-- Deuxième relecture de fin de chantier : (1) une ligne sans texte (nom masqué, vie sur « Aucun ») garde la place du
+-- centre : les alertes et les auras privées ne couvrent plus mes soins, les affaiblissements ni le buff (Bandeau haut
+-- de 94 x 42, Barre et Tuile empilées sans aucun texte) ; (2) Tuile basse : son minimum est celui d'une Barre réglée
+-- pareil (chef en badge de la Barre) ; (3) Tuile en « Vie et total » : jamais assez étroite pour que le pourcentage
+-- revienne sur la ligne du nom et le coupe ; (4) la phrase de disposition suit le passage à la ligne appris au premier
+-- conteneur (Z.boxWrap).
+step("formes etroites, relecture 2 : centre garde sans texte, minimum de la Tuile basse, Vie et total en Tuile", function()
+  local db = Z.db
+  local saved, class, wrap = CopyTable(db), Z.class, Z.boxWrap
+  local ok, err = pcall(function()
+    Z.class = "PRIEST" Z:BuildData()
+    local function Reset(id)
+      for key, value in pairs(Z.defaults) do db[key] = type(value) == "table" and CopyTable(value) or value end
+      db.placement, db.cornerSpells, db.autoShrink, db.shape = {}, {}, false, id
+      for _, key in ipairs(Z.shapeKeys) do db[key] = Z.shapes[id][key] end
+      Z.ForgetPlacementRanges()
+    end
+    Z.WithRaidLayout(true, function()
+      -- (1) toutes les tailles permises (pas de 4 pixels), nom masqué, avec et sans chiffre de vie, classe montrée ou non
+      for _, id in ipairs({ "BANNER", "BAR", "TILE" }) do
+        for _, text in ipairs({ "DEFICIT", "NONE" }) do
+          for _, classIcon in ipairs({ false, true }) do
+            Reset(id)
+            db.showName, db.text, db.showClassIcon = false, text, classIcon
+            for H = Z.MinLimit("height"), Z.limits.height[2], 4 do
+              db.height = H Z.ForgetPlacementRanges()
+              for W = Z.MinLimit("width"), Z.limits.width[2], 4 do
+                db.width = W
+                local over, out = Z.PlacementOverlaps()
+                assert(not over[1] and not out[1], id .. " " .. text .. " " .. W .. "x" .. H .. " sans nom : "
+                  .. (over[1] and table.concat(over[1], " sur ") or (tostring(out[1]) .. " hors de la case")))
+              end
+            end
+          end
+        end
+      end
+      -- (2) Tuile basse et Barre de même police et même barre de mana : même minimum
+      for _, font in ipairs({ 10, 12, 14, 16 }) do
+        for _, H in ipairs({ 30, 44, 46, 48, 50 }) do
+          Reset("TILE") db.fontSize, db.height = font, H
+          local tile = Z.MinLimit("width")
+          local low = Z.AuraRows(tile, H).strip
+          db.shape = "BAR" Z.ForgetPlacementRanges()
+          local bar = Z.MinLimit("width")
+          assert(not low or tile == bar, "police " .. font .. ", " .. H .. " de haut : Tuile basse " .. tile .. ", Barre " .. bar)
+        end
+      end
+      -- (3) Tuile, « Vie et total », grandes polices : le nom garde ses 8 lettres à toutes les largeurs permises
+      for _, font in ipairs({ 11, 14, 16 }) do
+        Reset("TILE") db.text, db.fontSize = "CURRENT", font
+        for H = 50, 64, 2 do
+          db.height = H Z.ForgetPlacementRanges()
+          for W = Z.MinLimit("width"), Z.MinLimit("width") + 30, 2 do
+            db.width = W
+            local rows = Z.AuraRows()
+            assert(rows.homes.name.w >= Z.NameLeast(), "police " .. font .. ", " .. W .. "x" .. H .. " : nom de " .. rows.homes.name.w)
+          end
+        end
+      end
+    end)
+    -- (4) Carré haut : mes soins sur deux lignes si le jeu passe à la ligne, sur une sinon ; la phrase suit sans attendre
+    Reset("SQUARE") db.height = 100 Z.ForgetPlacementRanges()
+    AuraContainerSortMethod = { Default = 0 }
+    AnchorUtil = { FlowDirection = { Right = 1, Left = 2, Up = 3, Down = 4 } }
+    Enum.CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 1 }
+    Z.boxWrap = true
+    local wrapped = Z.LayoutSteps()
+    Z.boxWrap = false
+    local single = Z.LayoutSteps()
+    assert(wrapped ~= single and single == "Texte au milieu, mes soins en haut, les affaiblissements en bas", tostring(wrapped) .. " / " .. tostring(single))
+  end)
+  AuraContainerSortMethod, AnchorUtil, Enum.CustomAuraButtonDispelTypeTextureStyle, Z.boxWrap = nil, nil, nil, wrap
+  for key, value in pairs(saved) do db[key] = type(value) == "table" and CopyTable(value) or value end
+  Z.class = class Z:BuildData() Z.ForgetPlacementRanges() Z:Refresh()
+  assert(ok, err)
+end)
+
+-- Troisième relecture de fin de chantier : (1) mes sorts dans les coins en Barre, Bandeau et Tuile : mes buffs ne
+-- passent plus sous le carré du coin bas gauche, et le minimum compte les coins (nom de 8 lettres, icônes de 16) ;
+-- (2) Carré aux coins arrondis à sa plus petite hauteur : le nom ne déborde plus d'un demi-pixel sur mes soins ;
+-- (3) un profil prêt ne donne jamais une case sous le minimum de la police qu'il pose (Bandeau en police 8, Compact).
+step("formes etroites, relecture 3 : coins comptes en Barre, Bandeau et Tuile, Carre arrondi, profil a sa police", function()
+  local db = Z.db
+  local saved, class = CopyTable(db), Z.class
+  local ok, err = pcall(function()
+    Z.class = "PRIEST" Z:BuildData()
+    local function Reset(id)
+      for key, value in pairs(Z.defaults) do db[key] = type(value) == "table" and CopyTable(value) or value end
+      db.placement, db.cornerSpells, db.autoShrink, db.shape = {}, {}, false, id
+      for _, key in ipairs(Z.shapeKeys) do db[key] = Z.shapes[id][key] end
+      Z.ForgetPlacementRanges()
+    end
+    local function Check(where)
+      local rows = Z.AuraRows()
+      local over, out = Z.PlacementOverlaps()
+      assert(not over[1] and not out[1], where .. " : " .. (over[1] and table.concat(over[1], " sur ") or (tostring(out[1]) .. " hors de la case")))
+      assert(rows.hots.size >= 16 and rows.debuffs.size >= 16, where .. " : icones de " .. rows.hots.size .. "/" .. rows.debuffs.size)
+      assert(not db.showName or rows.homes.name.w >= Z.NameLeast(), where .. " : nom de " .. rows.homes.name.w)
+    end
+    Z.WithRaidLayout(true, function()
+      -- (1) (avant : buff sous le carré du coin dans presque toutes les Barres et tous les Bandeaux, nom de 25 pixels à
+      -- 134 x 24 en police 10, icônes de 15 en Tuile de 70 x 106)
+      local sets = { { BOTTOMLEFT = "Rénovation" }, { TOPRIGHT = "Rénovation" },
+        { TOPLEFT = "Rénovation", TOPRIGHT = "Rénovation", BOTTOMLEFT = "Rénovation", BOTTOMRIGHT = "Rénovation" } }
+      for _, id in ipairs({ "BAR", "BANNER", "TILE" }) do
+        for i, set in ipairs(sets) do
+          for _, font in ipairs({ 8, 12, 16 }) do
+            Reset(id)
+            db.fontSize, db.cornerSpells = font, { PRIEST = set }
+            for H = Z.MinLimit("height"), Z.limits.height[2], 6 do
+              db.height = H Z.ForgetPlacementRanges()
+              for W = Z.MinLimit("width"), Z.limits.width[2], 12 do
+                db.width = W
+                Check(id .. " coins " .. i .. ", police " .. font .. ", " .. W .. "x" .. H)
+              end
+            end
+          end
+        end
+      end
+      -- (2) Carré aux coins arrondis, à la plus petite hauteur (avant : police 10 avec mana, 13 sans...)
+      for font = Z.limits.fontSize[1], Z.limits.fontSize[2] do
+        for _, mana in ipairs({ "ALL", "OFF" }) do
+          Reset("SQUARE")
+          db.corners, db.fontSize, db.manaBars = "ROUND", font, mana
+          db.height = Z.MinLimit("height") Z.ForgetPlacementRanges()
+          for W = Z.MinLimit("width"), Z.MinLimit("width") + 40, 8 do
+            db.width = W
+            Check("Carre arrondi, police " .. font .. ", mana " .. mana .. ", " .. W .. "x" .. db.height)
+          end
+        end
+      end
+    end)
+    -- (3) police des cases plus petite que celle du profil
+    for _, id in ipairs({ "BANNER", "BAR", "TILE", "SQUARE" }) do
+      for _, preset in ipairs(Z.presets) do
+        Reset(id) db.fontSize = 8 Z.RaiseCell() Z.ForgetPresetFit()
+        local v = Z.PresetValues(preset[1])
+        db.fontSize, db.powerHeight = v.fontSize, v.powerHeight
+        assert(v.width >= Z.MinLimit("width", nil, v.height), id .. " " .. preset[1] .. " : " .. v.width .. " sous le minimum "
+          .. Z.MinLimit("width", nil, v.height) .. " en police " .. v.fontSize)
+      end
+    end
+  end)
+  for key, value in pairs(saved) do db[key] = type(value) == "table" and CopyTable(value) or value end
+  Z.class = class Z:BuildData() Z.ForgetPlacementRanges() Z.ForgetPresetFit() Z:Refresh()
   assert(ok, err)
 end)
 

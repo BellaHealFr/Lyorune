@@ -13,3 +13,6 @@ __pycache__/
 # Fichiers locaux de l'éditeur
 .vscode/
 .idea/
+
+# Cartes du balayage des tailles (tests/run.py)
+tests/balayage.txt

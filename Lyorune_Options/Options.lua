@@ -456,6 +456,13 @@ end
 -- le nom à gauche et la taille d'origine à droite dessous
 LINE.SHAPE = { GAP = 8, PAD = 6, BOX_H = 62, TEXT_H = 14, READ_H = 13 }
 LINE.SHAPE.WEIGHT = 3 -- (une case complète et ses icônes : une vignette de forme par image)
+-- Bulle de chaque vignette (formes étroites, lot G) : comment la forme se range seule selon la hauteur de la case
+LINE.SHAPE.LAYOUT = {
+	BAR = "Se range seule selon la hauteur : le texte en haut, une ou deux rangées d'icônes dessous ; plus basse, le texte à gauche et les icônes au bout.",
+	TILE = "Se range seule selon la hauteur : vos soins en haut, les affaiblissements en bas, le nom au milieu ; plus basse, comme la Barre, puis comme le Bandeau.",
+	SQUARE = "Vos soins en haut, les affaiblissements en bas, le nom au milieu ; chaque rangée passe sur deux lignes quand la hauteur le permet.",
+	BANNER = "Se range seul selon la hauteur : le texte à gauche, une rangée d'icônes au bout, deux rangées quand la hauteur le permet.",
+}
 local thumbs = {}
 
 -- Lisibilité des icônes (maquette, fin du plan des icônes : pastilles, trait vert, phrases de « Taille des cases »).
@@ -510,6 +517,14 @@ function LINE.SmallText()
 		or L["Icônes à %s, sous les 16 px lisibles. Pour des cases plus petites : moins de soins affichés, soins en barres ou profil prêt « Raid 40 »."]
 	return text:format(LINE.PxText(px))
 end
+-- Phrase sous la Hauteur (formes étroites, lot F) : la disposition prise par la case, et la hauteur où elle change
+-- (Z.LayoutSteps, Themes.lua). Toujours là : chaque forme choisit seule son palier selon la hauteur.
+function LINE.LayoutText()
+	local now, height, next = Z.LayoutSteps()
+	local text = L["Disposition : %s."]:format(L[now])
+	if height then text = text .. " " .. L["Dès %d px de haut : %s."]:format(height, L[next]:lower()) end
+	return text
+end
 -- Ligne de phrase de « Taille des cases » : text() la rend, ou nil (la ligne disparaît, item.only)
 local function ReadNote(text, name, help)
 	return function(page, width)
@@ -533,7 +548,9 @@ end
 -- (nom et aide de chaque phrase, repris par la recherche des options, LINE.FIND)
 LINE.SMALL = { "Cases trop petites pour les icônes", "Rien n'est bloqué : la taille reste celle que vous choisissez." }
 LINE.KEPT = { "Icônes gardées", "Calculé sur la taille des cases ; vos réglages de Mes soins et Affaiblissements restent le maximum." }
+LINE.LAYOUT = { "Disposition des cases", "Chaque forme range seule le nom, la vie et les icônes selon la hauteur des cases : la phrase dit la disposition prise et la hauteur où elle change." }
 LINE.SmallNote = ReadNote(LINE.SmallText, LINE.SMALL[1], LINE.SMALL[2])
+LINE.LayoutNote = ReadNote(LINE.LayoutText, LINE.LAYOUT[1], LINE.LAYOUT[2])
 LINE.KeptNote = ReadNote(LINE.KeptText, LINE.KEPT[1], LINE.KEPT[2])
 
 -- La vraie case de la forme, à sa taille d'origine (Z.WithShape, Themes.lua) : même dessin que la case témoin
@@ -634,6 +651,9 @@ local function BuildThumb(parent, id, label, onClick, width)
 		GameTooltip:SetText(L[label], UI.accent[1], UI.accent[2], UI.accent[3])
 		GameTooltip:AddLine(L["Cases de %d x %d, texte %d."]:format(shape.width, shape.height, shape.fontSize), 1, 1, 1)
 		GameTooltip:AddLine(L["Chaque valeur se retouche ensuite dans le chapitre Apparence."], 0.6, 0.64, 0.7, true)
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine(L[LINE.SHAPE.LAYOUT[self.id]], 1, 1, 1, true)
+		GameTooltip:AddLine(L["Icônes à 16 px, jamais moins, sauf si « Petite case : retirer le moins utile » est décoché : elles rapetissent alors pour toutes tenir. Les curseurs ne descendent pas sous la plus petite case où le nom, la vie, un de vos soins et un affaiblissement tiennent."], 0.6, 0.64, 0.7, true)
 		if self.read and self.read:IsShown() then
 			GameTooltip:AddLine(" ")
 			GameTooltip:AddLine(L["Taille réelle de vos soins et des affaiblissements avec cette forme, en groupe et en raid 40 (cases réduites). Vert : 16 px ou plus, lisible ; orange : plus petit. Soins en barres : seuls les affaiblissements comptent. Avec « Lisible sur mon écran », en pixels de votre écran ; avec « Petite case : retirer le moins utile », le nombre de soins gardés en raid 40."], 0.6, 0.64, 0.7, true)
@@ -2441,8 +2461,9 @@ end
 function ILL.ProfileLook(profile)
 	local id = Z.shapes[profile.shape] and profile.shape or "TILE"
 	local shape = Z.shapes[id]
-	return id, math.max(tonumber(profile.width) or shape.width, Z.MinLimit("width", id)),
-		math.max(tonumber(profile.height) or shape.height, Z.MinLimit("height", id))
+	local height = math.max(tonumber(profile.height) or shape.height, Z.MinLimit("height", id))
+	-- (la plus petite largeur suit la hauteur de la case : celle du profil, pas celle des cases du moment)
+	return id, math.max(tonumber(profile.width) or shape.width, Z.MinLimit("width", id, height)), height
 end
 
 function ILL.ProfileTile(parent, width, onClick)
@@ -8721,6 +8742,7 @@ do
 		[BuffGroups] = One("Groupes que je buffe", Help("BUFF_GROUPS")),
 		[BlessingGrid] = One("Bénédiction par joueur", Help("BLESSING")),
 		[RulerNote] = One("Mana cachée par le jeu", Help("RULER")),
+		[LINE.LayoutNote] = { { LINE.LAYOUT[1], LINE.LAYOUT[2] } },
 		[LINE.SmallNote] = { { LINE.SMALL[1], LINE.SMALL[2], Hidden = function() return LINE.SmallText() == nil end } },
 		[LINE.KeptNote] = { { LINE.KEPT[1], LINE.KEPT[2], Hidden = function() return LINE.KeptText() == nil end } },
 		[ProfileBox] = { { "Copier une partie d'un profil" }, { "Enregistrer sous" }, { "Mes profils", ILL.PROFILE.HELP } },
@@ -8934,7 +8956,7 @@ local function Chapters()
 				ListBox("pinned", "Joueurs épinglés", "Montrés dans le cadre « Épinglés ». Tapez un nom puis Entrée.", Z.CleanPinName, { dep = { "showPinned", true } }),
 				{ "button", "Épingler ma cible", PinTarget, "Aussi : survolez une case et tapez /lyorune epingler (une macro sur une touche, par exemple).", dep = { "showPinned", true } },
 				{ "seg", "pets", "Familiers", pick = MINI.DispoPick("pets"), nil, "En groupe : les familiers forment une colonne à part, à droite du groupe, chacun en face de son maître (dessous quand les groupes sont en lignes), aux couleurs de son maître en plus pâle. En raid aussi : une colonne « Familiers » à droite des groupes, rangée dans l'ordre des groupes, chaque case portant le nom du maître. Un familier apparaît dès qu'il est appelé, même en combat.", desc = "En groupe : en face de leur maître. En raid : une colonne à droite des groupes." },
-				{ "step", "petSize", "Taille des familiers (%)", "Taille de leurs cases, par rapport à celle d'un joueur.", short = "Taille de leurs cases", dep = { "pets", "!OFF" } },
+				{ "step", "petSize", "Taille des familiers (%)", "Taille de leurs cases, par rapport à celle d'un joueur. Jamais sous la plus petite case de la forme : leur nom et leurs icônes restent lisibles.", short = "Taille de leurs cases", dep = { "pets", "!OFF" } },
 			} },
 			{ "Rangement", tab = "Rangement et position", {
 				{ "custom", ILL.Layout },
@@ -8964,7 +8986,8 @@ local function Chapters()
 			{ "Taille des cases", {
 				{ "custom", ILL.Size },
 				{ "step", "width", "Largeur", "Largeur d'une case, en pixels, à l'échelle 100 %. Le trait vert : la plus petite largeur où toutes vos icônes tiennent à 16 px." },
-				{ "step", "height", "Hauteur", "Hauteur d'une case, en pixels, à l'échelle 100 %. Le trait vert : la plus petite hauteur où toutes vos icônes tiennent à 16 px." },
+				{ "step", "height", "Hauteur", "Hauteur d'une case, en pixels, à l'échelle 100 %. Le trait vert : la plus petite hauteur où toutes vos icônes tiennent à 16 px. La phrase dessous dit comment la case se range à cette hauteur, et dès quelle hauteur elle change." },
+				{ "custom", LINE.LayoutNote },
 				{ "custom", LINE.SmallNote, only = function() return LINE.SmallText() ~= nil end },
 				{ "step", "scale", "Échelle générale (%)", "Agrandit ou réduit tous les cadres de Lyorune d'un coup." },
 				{ "step", "spacing", "Espacement", "Écart entre deux cases, en pixels." },
@@ -8999,7 +9022,7 @@ local function Chapters()
 			{ "Texte", tab = "Texte et mana", {
 				{ "custom", ILL.Text },
 				{ "check", "showName", "Nom du joueur", full = true },
-				{ "seg", "text", "Texte de vie", nil, "Au bout de la ligne du nom en Tuile et Bandeau, sous le nom en Barre et Carré. « Vie et total » demande sa propre ligne : quand la case est trop étroite (Carré) ou trop basse pour deux lignes (Barre, Bandeau), le pourcentage s'écrit à la place, le nom garde toute sa place.", pick = ILL.PICK_TEXT },
+				{ "seg", "text", "Texte de vie", nil, "Au bout de la ligne du nom en Tuile, sous le nom en Barre, Carré et Bandeau (et en Tuile basse). « Vie et total » demande sa propre ligne, assez large : quand elle est trop étroite, le pourcentage s'écrit à la place, le nom garde toute sa place.", pick = ILL.PICK_TEXT },
 				{ "step", "fontSize", "Taille du texte", "Taille du nom et du texte de vie." },
 			} },
 			{ "Barre de mana", {
@@ -9020,7 +9043,7 @@ local function Chapters()
 				{ "check", "showClassIcon", "Icône de classe", "Une petite icône de la classe du joueur sur sa case : après l'icône de rôle en Barre et en Bandeau, en haut à gauche en Tuile et en Carré, après le rôle et le chef. Sa place et sa taille se règlent dans l'éditeur de placement.", desc = "La classe de chaque joueur, en image." },
 				{ "check", "showMarker", "Marqueur de raid", "Le marqueur de raid (crâne, étoile...) au centre de la case, sous les alertes : une alerte le cache le temps qu'elle dure." },
 				{ "check", "showLeader", "Chef de groupe et assistants", short = "Chef et assistants", desc = "Une couronne sur la case du chef, un petit drapeau sur celles des assistants en raid." },
-				{ "check", "showDefensives", "Gros défensifs des joueurs", "Mur protecteur, Bouclier divin, Bénédiction de protection, Écorce, Évasion, Bloc de glace... : posés par n'importe qui, avec un liseré bleu, même en combat. Un seul, au coin bas droit de la case ; deux au plus en Barre et en Bandeau, juste avant le chiffre de vie. Un de vos sorts de la liste quitte alors la rangée de vos soins.", desc = "Mur protecteur, Bouclier divin, Écorce... : posés par n'importe qui." },
+				{ "check", "showDefensives", "Gros défensifs des joueurs", "Mur protecteur, Bouclier divin, Bénédiction de protection, Écorce, Évasion, Bloc de glace... : posés par n'importe qui, avec un liseré bleu, même en combat. Un seul : au coin bas droit de la case en Tuile et en Carré, dans la rangée du bas avant les affaiblissements en Barre, juste avant les icônes du bout en Bandeau. Un de vos sorts de la liste quitte alors la rangée de vos soins.", desc = "Mur protecteur, Bouclier divin, Écorce... : posés par n'importe qui." },
 			} },
 			{ "Icône au centre", master = "showCenter", {
 				{ "check", "showCenter", "Icône au centre de la case", "Réponse à l'appel, résurrection en cours, soin refusé car hors de vue, invocation, autre phase, joueur très loin. Éteinte : aucune de ces icônes (un joueur très loin reste estompé).", desc = "Appel, résurrection, hors de vue, invocation, joueur très loin." },

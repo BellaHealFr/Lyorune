@@ -802,7 +802,7 @@ local function Fill(cell, index, sample, pose)
 	local lockout = state and state.lockout
 	if pose and pose.lockoutRest then lockout = now - (1 - pose.lockoutRest) * lasts end -- (bande : à sa part)
 	local tail = shown -- dernière place prise dans la rangée
-	if Z.ShowsLockouts() and not dead and (sample or lockout or (not state and index % 4 == 1)) then
+	if Z.LockoutCount(cell.rows) > 0 and not dead and (sample or lockout or (not state and index % 4 == 1)) then
 		local id = next(Z.lockoutIds)
 		local texture = C_Spell.GetSpellTexture(id)
 		if db.hotStyle == "BARS" then

@@ -167,7 +167,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 <img src="images/runes/g.png" alt="" width="40">
 
 - Cinq thèmes, contraste élevé, transparence, taille.
-- Quatre formes de case aux icônes rangées à leur mesure.
+- Quatre formes de case qui se rangent seules selon leur hauteur, même étroites : Barre (texte en haut, une ou deux rangées d'icônes dessous), Bandeau (texte à gauche, une ou deux rangées au bout), Tuile (comme la Barre puis le Bandeau quand elle est basse), Carré (soins en haut, affaiblissements en bas, sur deux lignes quand la hauteur le permet). Icônes à 16 pixels, jamais moins, et nom d'au moins 8 lettres ; la taille minimale de chaque forme se calcule depuis la police, familiers compris. Sous la Hauteur, une phrase dit la disposition prise et dès quelle hauteur elle change.
 - Icônes placées par défaut sans jamais se couvrir, vérifié pour chaque forme, chaque classe et chaque réglage : une zone par famille, une seule alerte au centre (le marqueur de raid dessous), aucune icône sur la ligne du nom ; sur une petite case, le moins utile part d'abord, dans un ordre fixe (ce que vous dissipez en dernier). L'éditeur de placement signale un élément qui en couvre un autre.
 - Chaque élément de la case placé, agrandi, affiché ou masqué à votre idée (sa place profite alors aux autres).
 - Placements propres à chaque personnage, copiables de l'un à l'autre et repris avec un profil ou un code de partage.
