@@ -113,7 +113,8 @@ Z.shapes = {
 		min = function(id) return Z.TileLeast(id) end,
 		auras = { size = 0.26, hots = "TOPRIGHT", debuffs = "BOTTOMLEFT", hotLine = "ROLE", debuffLine = "BUFF", oneLine = true,
 			low = "STACK" } },
-	SQUARE = { width = 92,  height = 92, fontSize = 10, powerHeight = 4, badge = true, min = { width = 60, height = 60 },
+	SQUARE = { width = 74,  height = 62, fontSize = 10, powerHeight = 4, badge = true,
+		min = function(id) return Z.SquareLeast(id) end,
 		auras = { size = 0.175, hots = "TOPRIGHT", debuffs = "BOTTOMLEFT", hotLine = "ROLE", debuffLine = "BUFF", wrap = true } },
 	BANNER = { width = 128, height = 30, fontSize = 10, powerHeight = 2, inline = true, shrink = "WIDTH", badge = true,
 		defensives = 1, min = function(id) return Z.StripLeast(id) end,
@@ -473,6 +474,27 @@ function Z.TileLeast(id)
 	need = math.max(need, 3 * FLOOR + 2 * GAP + 4 + 2 * inset)
 	local r = lim.width
 	return { width = math.max(r[1], math.min(r[2], r[1] + math.ceil((need - r[1]) / r[3]) * r[3])), height = least.height }
+end
+
+-- Règle 4 pour le Carré (formes étroites, lot E) : ses deux bandes d'icônes de FLOOR autour du nom et de la vie (même
+-- calcul que les bandes de Lay), le nom de 8 lettres sur la largeur (W - 8), et la bande du bas (un affaiblissement,
+-- mon buff et le gros défensif). Jamais sous 60 x 60 (taille de départ de la forme). Rend { width, height }.
+function Z.SquareLeast(id)
+	local db, theme, shape, lim = Z.db, Z:Theme(), Z.shapes[id], Z.limits
+	local own = id == db.shape
+	local font = (own and db.fontSize or shape.fontSize) + (theme.fontBonus or 0)
+	local inset = Z.UI.Inset(theme.borderSize, db.corners == "ROUND")
+	local power = db.manaBars ~= "OFF" and Z.PowerHeight(lim.height[2], not own and shape.powerHeight or nil) + 1 or 0
+	local textOn = db.text ~= "NONE"
+	local need = math.ceil(font * Z.LETTERS) + (textOn and math.ceil((font - 1) * Z.LETTERS) + 1 or 0)
+	-- (Lay : total = H - 2 - pied - milieu - 2, deux bandes de FLOOR ; un pixel d'écart cédé avec la vie sous le nom)
+	local height = 2 * FLOOR + 4 + (inset + power + 1) + need - (textOn and 1 or 0)
+	local width = math.max(db.showName and Z.NameLeast(font) + 8 or 0, 3 * FLOOR + 2 * GAP + 4 + 2 * inset)
+	local function Grid(key, value)
+		local r = lim[key]
+		return math.max(60, r[1], math.min(r[2], r[1] + math.ceil((value - r[1]) / r[3]) * r[3]))
+	end
+	return { width = Grid("width", width), height = Grid("height", height) }
 end
 
 -- Le Bandeau dans la case W x H (Lay lui passe ce qu'il a déjà calculé : c). Remplit rows ; rend les places de mes
