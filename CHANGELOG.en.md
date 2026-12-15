@@ -6,6 +6,28 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.69.0] - 2026-12-15
+
+### Added
+
+- Cells that lay themselves out by size: Bar, Strip, Tile and Square keep 16 pixel icons and at least 8 letters of the name, even narrow. Bar: name and health at the top, one or two rows of icons below. Strip: on two lines, one or two rows of icons at the end. Low Tile: like the Bar, then like the Strip. Square: your heals on two lines when the height allows. A sentence under the Height tells the layout in use. (Options › Look)
+- Smallest size worked out for each shape, from the font and your corner spells: the sliders go no lower, and smaller cells, pets included, are raised to it. (Options › Look)
+- Icons outside the cell in Bar and Strip: in a group of five, your heals and the debuffs to the right of the cell, pets and the buff strip under the group. In a raid, they stay inside the cell. (Options › Look)
+- Icon readability in the options: under each shape, a dot tells their size in a group and in a 40 raid (green at 16 pixels, orange below); a green line on Width and Height marks the smallest size where they all fit at 16 pixels. (Options › Look)
+- "Readable on my screen": the 16 pixels counted in real pixels of your screen, with the game's scale. Off by default. (Options › Look)
+- Ready-made "Raid 40" profile: the smallest cells of your shape where 3 heals and 2 debuffs stay at 16 pixels; "Undo" gives back your previous settings. (Options › Profiles and sharing)
+- Missing buffs: without candles, berries or powder, the single version is offered with "reagent missing" in orange, and the number left shows when it runs low; an aura another paladin already provides is no longer offered; the panel hides during a flight. (Options › Buffs and assignments)
+
+### Improved
+
+- New starting sizes: Bar 122 × 50, Strip 128 × 30, Square 74 × 62.
+- Small cell: Weakened Soul goes before your debuffs, the unique buff before the letters of the name. In Tile, the buff is now 16 pixels.
+- Ready-made profiles: each one shown by a real cell at the size it gives, never under the shape's minimum. (Options › Profiles and sharing)
+- Righteous Fury: offered only when you tank, or always if you choose so; a message warns you if it stays on you in a group while you are not the tank. (Options › Buffs and assignments)
+- Role: when the group gives you none, your Defensive Stance or Bear Form makes you a tank.
+- Pets: never smaller than their shape's minimum, never larger than a player.
+- Option thumbnails: debuffs from the left, heals on the right, as on the cells; each shape's tooltip tells how it lays itself out.
+
 ## [1.68.1] - 2026-12-13
 
 ### Fixed
@@ -1366,6 +1388,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.69.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.68.1...v1.69.0
 [1.68.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.68.0...v1.68.1
 [1.68.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.3...v1.68.0
 [1.67.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.2...v1.67.3

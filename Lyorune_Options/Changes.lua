@@ -8,6 +8,29 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.69.0", date = "2026-12-15",
+		added = {
+			"Cases qui se rangent seules selon leur taille : Barre, Bandeau, Tuile et Carré gardent des icônes de 16 pixels et au moins 8 lettres du nom, même étroits. Barre : le nom et la vie en haut, une ou deux rangées d'icônes dessous. Bandeau : sur deux lignes, une ou deux rangées d'icônes au bout. Tuile basse : comme la Barre, puis comme le Bandeau. Carré : vos soins sur deux lignes quand la hauteur le permet. Une phrase sous la Hauteur dit la disposition prise. (Options › Apparence)",
+			"Taille minimale calculée pour chaque forme, selon la police et vos sorts dans les coins : les curseurs ne descendent pas plus bas, et les cases plus petites, familiers compris, y sont remontées. (Options › Apparence)",
+			"Icônes hors de la case en Barre et Bandeau : en groupe de cinq, vos soins et les affaiblissements à droite de la case, les familiers et le bandeau des buffs sous le groupe. En raid, elles restent dans la case. (Options › Apparence)",
+			"Lisibilité des icônes dans les options : sous chaque forme, une pastille dit leur taille en groupe et en raid de 40 (verte à 16 pixels, orange en dessous) ; un trait vert sur la Largeur et la Hauteur marque la plus petite taille où toutes tiennent à 16 pixels. (Options › Apparence)",
+			"« Lisible sur mon écran » : les 16 pixels comptés en vrais pixels de votre écran, avec l'échelle du jeu. Éteint au départ. (Options › Apparence)",
+			"Profil prêt « Raid 40 » : les plus petites cases de votre forme où 3 soins et 2 affaiblissements restent à 16 pixels ; « Revenir » rend vos réglages d'avant. (Options › Profils et partage)",
+			"Buffs manquants : sans chandelles, baies ou poudre, la version simple est proposée avec « composant manquant » en orange, et le nombre qui reste s'affiche quand il est bas ; une aura qu'un autre paladin fait déjà porter n'est plus proposée ; le panneau se cache pendant un trajet en vol. (Options › Buffs et répartition)",
+		},
+		improved = {
+			"Nouvelles tailles de départ : Barre 122 × 50, Bandeau 128 × 30, Carré 74 × 62.",
+			"Petite case : l'Âme affaiblie part avant vos affaiblissements, le buff unique avant les lettres du nom. En Tuile, le buff passe à 16 pixels.",
+			"Profils prêts : chacun montré par une vraie case à la taille qu'il donne, jamais sous le minimum de la forme. (Options › Profils et partage)",
+			"Fureur vertueuse : proposée seulement quand vous tankez, ou toujours si vous le choisissez ; un message vous prévient si elle reste sur vous en groupe alors que vous n'êtes pas le tank. (Options › Buffs et répartition)",
+			"Rôle : quand le groupe ne vous en donne aucun, votre Posture défensive ou votre Forme d'ours vous fait tank.",
+			"Familiers : jamais plus petits que le minimum de leur forme, jamais plus grands qu'un joueur.",
+			"Vignettes des options : affaiblissements depuis la gauche, soins à droite, comme sur les cases ; la bulle de chaque forme dit comment elle se range.",
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.68.1", date = "2026-12-13",
 		added = {
 		},
