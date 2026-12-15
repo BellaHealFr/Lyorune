@@ -23264,6 +23264,207 @@ step("formes etroites, lot F : disposition dite sous la hauteur, familiers jamai
   assert(ok, err)
 end)
 
+-- Relecture de fin de chantier : (1) un profil prêt donne la même case quelle que soit la hauteur des cases d'avant (la
+-- plus petite largeur se prend à la hauteur du profil) ; (2) nom masqué, l'icône de classe ne couvre plus la vie (Barre,
+-- Bandeau, Tuile basse : la vie commence après elle).
+step("formes etroites, relecture : profils prets independants de la hauteur d'avant, classe avant la vie sans le nom", function()
+  local db = Z.db
+  local saved, class = CopyTable(db), Z.class
+  local ok, err = pcall(function()
+    Z.class = "PRIEST" Z:BuildData()
+    local function Reset(id)
+      for key, value in pairs(Z.defaults) do db[key] = type(value) == "table" and CopyTable(value) or value end
+      db.placement, db.cornerSpells, db.autoShrink, db.shape = {}, {}, false, id
+      for _, key in ipairs(Z.shapeKeys) do db[key] = Z.shapes[id][key] end
+      Z.ForgetPlacementRanges()
+    end
+    -- (1) Barre et Tuile basses (plus petite largeur de 138) : « Raid » et « Compact » comme depuis la case de départ
+    for _, id in ipairs({ "BAR", "TILE", "BANNER" }) do
+      Reset(id)
+      local want = {}
+      for _, preset in ipairs({ "RAID", "COMPACT", "DUNGEON" }) do want[preset] = Z.PresetValues(preset) end
+      db.height = Z.MinLimit("height") db.width = 50 Z.RaiseCell() Z.ForgetPlacementRanges()
+      for _, preset in ipairs({ "RAID", "COMPACT", "DUNGEON" }) do
+        local v = Z.PresetValues(preset)
+        assert(v.width == want[preset].width and v.height == want[preset].height,
+          id .. " " .. preset .. " depuis " .. db.width .. "x" .. db.height .. " : " .. v.width .. "x" .. v.height
+          .. " au lieu de " .. want[preset].width .. "x" .. want[preset].height)
+        assert(v.width >= Z.MinLimit("width", nil, v.height), id .. " " .. preset .. " sous le minimum a sa hauteur")
+      end
+    end
+    Reset("BAR")
+    db.height = Z.MinLimit("height") Z.RaiseCell()
+    local v = Z.PresetValues("RAID")
+    assert(v.width == 122 and v.height == 50, "Barre Raid : " .. v.width .. "x" .. v.height)
+    -- (2) nom masqué, icône de classe montrée : aucun recouvrement de la classe et de la vie
+    Z.WithRaidLayout(true, function()
+      for _, size in ipairs({ { "BAR", 154, 24 }, { "BAR", 122, 50 }, { "BANNER", 146, 24 }, { "TILE", 138, 30 } }) do
+        Reset(size[1])
+        db.showName, db.showClassIcon, db.width, db.height = false, true, size[2], size[3]
+        Z.ForgetPlacementRanges()
+        local rows = Z.AuraRows()
+        local over = Z.PlacementOverlaps()
+        for _, pair in ipairs(over) do
+          assert(not (pair[1] == "class" and pair[2] == "text"), size[1] .. " " .. size[2] .. "x" .. size[3] .. " : classe sur la vie")
+        end
+        assert(Z.Retreated(rows, "class") or rows.textLeft >= rows.homes.class.x + rows.homes.class.w + (Z.UI.Inset(Z:Theme().borderSize, db.corners == "ROUND")),
+          size[1] .. " : la vie commence sous l'icone de classe")
+      end
+    end)
+  end)
+  for key, value in pairs(saved) do db[key] = type(value) == "table" and CopyTable(value) or value end
+  Z.class = class Z:BuildData() Z.ForgetPlacementRanges() Z:Refresh()
+  assert(ok, err)
+end)
+
+-- Deuxième relecture de fin de chantier : (1) une ligne sans texte (nom masqué, vie sur « Aucun ») garde la place du
+-- centre : les alertes et les auras privées ne couvrent plus mes soins, les affaiblissements ni le buff (Bandeau haut
+-- de 94 x 42, Barre et Tuile empilées sans aucun texte) ; (2) Tuile basse : son minimum est celui d'une Barre réglée
+-- pareil (chef en badge de la Barre) ; (3) Tuile en « Vie et total » : jamais assez étroite pour que le pourcentage
+-- revienne sur la ligne du nom et le coupe ; (4) la phrase de disposition suit le passage à la ligne appris au premier
+-- conteneur (Z.boxWrap).
+step("formes etroites, relecture 2 : centre garde sans texte, minimum de la Tuile basse, Vie et total en Tuile", function()
+  local db = Z.db
+  local saved, class, wrap = CopyTable(db), Z.class, Z.boxWrap
+  local ok, err = pcall(function()
+    Z.class = "PRIEST" Z:BuildData()
+    local function Reset(id)
+      for key, value in pairs(Z.defaults) do db[key] = type(value) == "table" and CopyTable(value) or value end
+      db.placement, db.cornerSpells, db.autoShrink, db.shape = {}, {}, false, id
+      for _, key in ipairs(Z.shapeKeys) do db[key] = Z.shapes[id][key] end
+      Z.ForgetPlacementRanges()
+    end
+    Z.WithRaidLayout(true, function()
+      -- (1) toutes les tailles permises (pas de 4 pixels), nom masqué, avec et sans chiffre de vie, classe montrée ou non
+      for _, id in ipairs({ "BANNER", "BAR", "TILE" }) do
+        for _, text in ipairs({ "DEFICIT", "NONE" }) do
+          for _, classIcon in ipairs({ false, true }) do
+            Reset(id)
+            db.showName, db.text, db.showClassIcon = false, text, classIcon
+            for H = Z.MinLimit("height"), Z.limits.height[2], 4 do
+              db.height = H Z.ForgetPlacementRanges()
+              for W = Z.MinLimit("width"), Z.limits.width[2], 4 do
+                db.width = W
+                local over, out = Z.PlacementOverlaps()
+                assert(not over[1] and not out[1], id .. " " .. text .. " " .. W .. "x" .. H .. " sans nom : "
+                  .. (over[1] and table.concat(over[1], " sur ") or (tostring(out[1]) .. " hors de la case")))
+              end
+            end
+          end
+        end
+      end
+      -- (2) Tuile basse et Barre de même police et même barre de mana : même minimum
+      for _, font in ipairs({ 10, 12, 14, 16 }) do
+        for _, H in ipairs({ 30, 44, 46, 48, 50 }) do
+          Reset("TILE") db.fontSize, db.height = font, H
+          local tile = Z.MinLimit("width")
+          local low = Z.AuraRows(tile, H).strip
+          db.shape = "BAR" Z.ForgetPlacementRanges()
+          local bar = Z.MinLimit("width")
+          assert(not low or tile == bar, "police " .. font .. ", " .. H .. " de haut : Tuile basse " .. tile .. ", Barre " .. bar)
+        end
+      end
+      -- (3) Tuile, « Vie et total », grandes polices : le nom garde ses 8 lettres à toutes les largeurs permises
+      for _, font in ipairs({ 11, 14, 16 }) do
+        Reset("TILE") db.text, db.fontSize = "CURRENT", font
+        for H = 50, 64, 2 do
+          db.height = H Z.ForgetPlacementRanges()
+          for W = Z.MinLimit("width"), Z.MinLimit("width") + 30, 2 do
+            db.width = W
+            local rows = Z.AuraRows()
+            assert(rows.homes.name.w >= Z.NameLeast(), "police " .. font .. ", " .. W .. "x" .. H .. " : nom de " .. rows.homes.name.w)
+          end
+        end
+      end
+    end)
+    -- (4) Carré haut : mes soins sur deux lignes si le jeu passe à la ligne, sur une sinon ; la phrase suit sans attendre
+    Reset("SQUARE") db.height = 100 Z.ForgetPlacementRanges()
+    AuraContainerSortMethod = { Default = 0 }
+    AnchorUtil = { FlowDirection = { Right = 1, Left = 2, Up = 3, Down = 4 } }
+    Enum.CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 1 }
+    Z.boxWrap = true
+    local wrapped = Z.LayoutSteps()
+    Z.boxWrap = false
+    local single = Z.LayoutSteps()
+    assert(wrapped ~= single and single == "Texte au milieu, mes soins en haut, les affaiblissements en bas", tostring(wrapped) .. " / " .. tostring(single))
+  end)
+  AuraContainerSortMethod, AnchorUtil, Enum.CustomAuraButtonDispelTypeTextureStyle, Z.boxWrap = nil, nil, nil, wrap
+  for key, value in pairs(saved) do db[key] = type(value) == "table" and CopyTable(value) or value end
+  Z.class = class Z:BuildData() Z.ForgetPlacementRanges() Z:Refresh()
+  assert(ok, err)
+end)
+
+-- Troisième relecture de fin de chantier : (1) mes sorts dans les coins en Barre, Bandeau et Tuile : mes buffs ne
+-- passent plus sous le carré du coin bas gauche, et le minimum compte les coins (nom de 8 lettres, icônes de 16) ;
+-- (2) Carré aux coins arrondis à sa plus petite hauteur : le nom ne déborde plus d'un demi-pixel sur mes soins ;
+-- (3) un profil prêt ne donne jamais une case sous le minimum de la police qu'il pose (Bandeau en police 8, Compact).
+step("formes etroites, relecture 3 : coins comptes en Barre, Bandeau et Tuile, Carre arrondi, profil a sa police", function()
+  local db = Z.db
+  local saved, class = CopyTable(db), Z.class
+  local ok, err = pcall(function()
+    Z.class = "PRIEST" Z:BuildData()
+    local function Reset(id)
+      for key, value in pairs(Z.defaults) do db[key] = type(value) == "table" and CopyTable(value) or value end
+      db.placement, db.cornerSpells, db.autoShrink, db.shape = {}, {}, false, id
+      for _, key in ipairs(Z.shapeKeys) do db[key] = Z.shapes[id][key] end
+      Z.ForgetPlacementRanges()
+    end
+    local function Check(where)
+      local rows = Z.AuraRows()
+      local over, out = Z.PlacementOverlaps()
+      assert(not over[1] and not out[1], where .. " : " .. (over[1] and table.concat(over[1], " sur ") or (tostring(out[1]) .. " hors de la case")))
+      assert(rows.hots.size >= 16 and rows.debuffs.size >= 16, where .. " : icones de " .. rows.hots.size .. "/" .. rows.debuffs.size)
+      assert(not db.showName or rows.homes.name.w >= Z.NameLeast(), where .. " : nom de " .. rows.homes.name.w)
+    end
+    Z.WithRaidLayout(true, function()
+      -- (1) (avant : buff sous le carré du coin dans presque toutes les Barres et tous les Bandeaux, nom de 25 pixels à
+      -- 134 x 24 en police 10, icônes de 15 en Tuile de 70 x 106)
+      local sets = { { BOTTOMLEFT = "Rénovation" }, { TOPRIGHT = "Rénovation" },
+        { TOPLEFT = "Rénovation", TOPRIGHT = "Rénovation", BOTTOMLEFT = "Rénovation", BOTTOMRIGHT = "Rénovation" } }
+      for _, id in ipairs({ "BAR", "BANNER", "TILE" }) do
+        for i, set in ipairs(sets) do
+          for _, font in ipairs({ 8, 12, 16 }) do
+            Reset(id)
+            db.fontSize, db.cornerSpells = font, { PRIEST = set }
+            for H = Z.MinLimit("height"), Z.limits.height[2], 6 do
+              db.height = H Z.ForgetPlacementRanges()
+              for W = Z.MinLimit("width"), Z.limits.width[2], 12 do
+                db.width = W
+                Check(id .. " coins " .. i .. ", police " .. font .. ", " .. W .. "x" .. H)
+              end
+            end
+          end
+        end
+      end
+      -- (2) Carré aux coins arrondis, à la plus petite hauteur (avant : police 10 avec mana, 13 sans...)
+      for font = Z.limits.fontSize[1], Z.limits.fontSize[2] do
+        for _, mana in ipairs({ "ALL", "OFF" }) do
+          Reset("SQUARE")
+          db.corners, db.fontSize, db.manaBars = "ROUND", font, mana
+          db.height = Z.MinLimit("height") Z.ForgetPlacementRanges()
+          for W = Z.MinLimit("width"), Z.MinLimit("width") + 40, 8 do
+            db.width = W
+            Check("Carre arrondi, police " .. font .. ", mana " .. mana .. ", " .. W .. "x" .. db.height)
+          end
+        end
+      end
+    end)
+    -- (3) police des cases plus petite que celle du profil
+    for _, id in ipairs({ "BANNER", "BAR", "TILE", "SQUARE" }) do
+      for _, preset in ipairs(Z.presets) do
+        Reset(id) db.fontSize = 8 Z.RaiseCell() Z.ForgetPresetFit()
+        local v = Z.PresetValues(preset[1])
+        db.fontSize, db.powerHeight = v.fontSize, v.powerHeight
+        assert(v.width >= Z.MinLimit("width", nil, v.height), id .. " " .. preset[1] .. " : " .. v.width .. " sous le minimum "
+          .. Z.MinLimit("width", nil, v.height) .. " en police " .. v.fontSize)
+      end
+    end
+  end)
+  for key, value in pairs(saved) do db[key] = type(value) == "table" and CopyTable(value) or value end
+  Z.class = class Z:BuildData() Z.ForgetPlacementRanges() Z.ForgetPresetFit() Z:Refresh()
+  assert(ok, err)
+end)
+
 step("allegement : cadres en combat seulement, cases completees d'avance hors combat", function()
   local h, saved, ahead = Z.headers[1], Z.db.visibility, Z.headers[1].cellsAhead
   local count, child = #Z.buttons, h:GetAttribute("child1")

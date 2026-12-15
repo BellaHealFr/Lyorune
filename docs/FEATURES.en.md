@@ -160,7 +160,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 <img src="images/runes/g.png" alt="" width="40">
 
 - Five themes, high contrast, transparency, size.
-- Four cell shapes with icons laid out to fit each one.
+- Four cell shapes that lay themselves out by height, even narrow: Bar (text at the top, one or two rows of icons below), Strip (text on the left, one or two rows at the end), Tile (like the Bar then the Strip when it is low), Square (heals at the top, debuffs at the bottom, on two lines when the height allows). Icons at 16 pixels, never less, and a name of at least 8 letters; each shape's smallest size is worked out from the font, pets included. Under the Height, a sentence tells the layout in use and from which height it changes.
 - Default icon places that never overlap, checked for every shape, class and setting: one area per family, a single alert in the centre (the raid marker under it), no icon on the name line; on a small cell, the least useful goes first, in a fixed order (what you dispel goes last). The placement editor flags an element that covers another.
 - Every cell element placed, resized, shown or hidden as you like (its room then goes to the others).
 - Placements for each character, copied from one to another.

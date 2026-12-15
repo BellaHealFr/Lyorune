@@ -262,8 +262,12 @@ function Z.PetSize()
 	local k = db.petSize / 100
 	local step = Z.limits.height[3] or 1
 	local h = math.min(height, math.max(Z.MinLimit("height"), math.floor(height * k + 0.5)))
-	while h < height and Z.MinLimit("width", nil, h) > width do h = math.min(height, h + step) end
-	return math.min(width, math.max(Z.MinLimit("width", nil, h), math.floor(width * k + 0.5))), h
+	local least = Z.MinLimit("width", nil, h)
+	while h < height and least > width do
+		h = math.min(height, h + step)
+		least = Z.MinLimit("width", nil, h)
+	end
+	return math.min(width, math.max(least, math.floor(width * k + 0.5))), h
 end
 -- Écart entre les joueurs et la colonne de leurs familiers : un vrai espace, plus large qu'entre deux cases
 function Z.PetGap() return db.spacing + 8 end

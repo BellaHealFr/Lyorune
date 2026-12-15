@@ -344,7 +344,6 @@ local function Ranges()
 	end
 	-- Une seule disposition (Z.AuraRows) : elle ne dépend pas de la barre de mana
 	local rows, byPower = Z.AuraRows(), {}
-	local badge, dy = rows.leaderW, rows.leaderDY
 	for _, power in ipairs(powers) do
 		specs = Origins(power, nil, rows)
 		byPower[power] = specs

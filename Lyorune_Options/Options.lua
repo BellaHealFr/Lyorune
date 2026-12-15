@@ -456,6 +456,13 @@ end
 -- le nom à gauche et la taille d'origine à droite dessous
 LINE.SHAPE = { GAP = 8, PAD = 6, BOX_H = 62, TEXT_H = 14, READ_H = 13 }
 LINE.SHAPE.WEIGHT = 3 -- (une case complète et ses icônes : une vignette de forme par image)
+-- Bulle de chaque vignette (formes étroites, lot G) : comment la forme se range seule selon la hauteur de la case
+LINE.SHAPE.LAYOUT = {
+	BAR = "Se range seule selon la hauteur : le texte en haut, une ou deux rangées d'icônes dessous ; plus basse, le texte à gauche et les icônes au bout.",
+	TILE = "Se range seule selon la hauteur : vos soins en haut, les affaiblissements en bas, le nom au milieu ; plus basse, comme la Barre, puis comme le Bandeau.",
+	SQUARE = "Vos soins en haut, les affaiblissements en bas, le nom au milieu ; chaque rangée passe sur deux lignes quand la hauteur le permet.",
+	BANNER = "Se range seul selon la hauteur : le texte à gauche, une rangée d'icônes au bout, deux rangées quand la hauteur le permet.",
+}
 local thumbs = {}
 
 -- Lisibilité des icônes (maquette, fin du plan des icônes : pastilles, trait vert, phrases de « Taille des cases »).
@@ -644,6 +651,9 @@ local function BuildThumb(parent, id, label, onClick, width)
 		GameTooltip:SetText(L[label], UI.accent[1], UI.accent[2], UI.accent[3])
 		GameTooltip:AddLine(L["Cases de %d x %d, texte %d."]:format(shape.width, shape.height, shape.fontSize), 1, 1, 1)
 		GameTooltip:AddLine(L["Chaque valeur se retouche ensuite dans le chapitre Apparence."], 0.6, 0.64, 0.7, true)
+		GameTooltip:AddLine(" ")
+		GameTooltip:AddLine(L[LINE.SHAPE.LAYOUT[self.id]], 1, 1, 1, true)
+		GameTooltip:AddLine(L["Icônes à 16 px, jamais moins, sauf si « Petite case : retirer le moins utile » est décoché : elles rapetissent alors pour toutes tenir. Les curseurs ne descendent pas sous la plus petite case où le nom, la vie, un de vos soins et un affaiblissement tiennent."], 0.6, 0.64, 0.7, true)
 		if self.read and self.read:IsShown() then
 			GameTooltip:AddLine(" ")
 			GameTooltip:AddLine(L["Taille réelle de vos soins et des affaiblissements avec cette forme, en groupe et en raid 40 (cases réduites). Vert : 16 px ou plus, lisible ; orange : plus petit. Soins en barres : seuls les affaiblissements comptent. Avec « Lisible sur mon écran », en pixels de votre écran ; avec « Petite case : retirer le moins utile », le nombre de soins gardés en raid 40."], 0.6, 0.64, 0.7, true)
@@ -2451,8 +2461,9 @@ end
 function ILL.ProfileLook(profile)
 	local id = Z.shapes[profile.shape] and profile.shape or "TILE"
 	local shape = Z.shapes[id]
-	return id, math.max(tonumber(profile.width) or shape.width, Z.MinLimit("width", id)),
-		math.max(tonumber(profile.height) or shape.height, Z.MinLimit("height", id))
+	local height = math.max(tonumber(profile.height) or shape.height, Z.MinLimit("height", id))
+	-- (la plus petite largeur suit la hauteur de la case : celle du profil, pas celle des cases du moment)
+	return id, math.max(tonumber(profile.width) or shape.width, Z.MinLimit("width", id, height)), height
 end
 
 function ILL.ProfileTile(parent, width, onClick)
@@ -8975,7 +8986,7 @@ local function Chapters()
 			{ "Taille des cases", {
 				{ "custom", ILL.Size },
 				{ "step", "width", "Largeur", "Largeur d'une case, en pixels, à l'échelle 100 %. Le trait vert : la plus petite largeur où toutes vos icônes tiennent à 16 px." },
-				{ "step", "height", "Hauteur", "Hauteur d'une case, en pixels, à l'échelle 100 %. Le trait vert : la plus petite hauteur où toutes vos icônes tiennent à 16 px." },
+				{ "step", "height", "Hauteur", "Hauteur d'une case, en pixels, à l'échelle 100 %. Le trait vert : la plus petite hauteur où toutes vos icônes tiennent à 16 px. La phrase dessous dit comment la case se range à cette hauteur, et dès quelle hauteur elle change." },
 				{ "custom", LINE.LayoutNote },
 				{ "custom", LINE.SmallNote, only = function() return LINE.SmallText() ~= nil end },
 				{ "step", "scale", "Échelle générale (%)", "Agrandit ou réduit tous les cadres de Lyorune d'un coup." },
@@ -9011,7 +9022,7 @@ local function Chapters()
 			{ "Texte", tab = "Texte et mana", {
 				{ "custom", ILL.Text },
 				{ "check", "showName", "Nom du joueur", full = true },
-				{ "seg", "text", "Texte de vie", nil, "Au bout de la ligne du nom en Tuile, sous le nom en Barre, Carré et Bandeau. « Vie et total » demande sa propre ligne : quand la case est trop étroite (Carré, Bandeau) ou trop basse pour deux lignes (Barre), le pourcentage s'écrit à la place, le nom garde toute sa place.", pick = ILL.PICK_TEXT },
+				{ "seg", "text", "Texte de vie", nil, "Au bout de la ligne du nom en Tuile, sous le nom en Barre, Carré et Bandeau (et en Tuile basse). « Vie et total » demande sa propre ligne, assez large : quand elle est trop étroite, le pourcentage s'écrit à la place, le nom garde toute sa place.", pick = ILL.PICK_TEXT },
 				{ "step", "fontSize", "Taille du texte", "Taille du nom et du texte de vie." },
 			} },
 			{ "Barre de mana", {
