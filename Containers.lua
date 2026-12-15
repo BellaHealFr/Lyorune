@@ -433,6 +433,10 @@ end
 -- liseré à la couleur du type de l'affaiblissement, posée par le jeu (même en combat), noir sans type ;
 -- harmful = un affaiblissement (Hover) ; badge = image du type posée par le jeu sur le coin haut gauche (point B,
 -- style « Icon », comme l'ancienne icône du type à dissiper de la 1.43.0)
+-- Les quatre bords fins du liseré (Containers.xml) : rien derrière l'image, une icône que le jeu montre avant
+-- d'avoir son image (chargement d'une instance) reste transparente au lieu d'un carré noir (C87)
+local EDGES = { "EdgeTop", "EdgeBottom", "EdgeLeft", "EdgeRight" }
+
 local function DressIcon(button, mine, size, edge, dark, numbers, typed, harmful, badge)
 	Hover(button, harmful)
 	if badge then
@@ -443,19 +447,24 @@ local function DressIcon(button, mine, size, edge, dark, numbers, typed, harmful
 		})
 	end
 	if typed then
-		Call(button.Edge, "SetColorTexture", 1, 1, 1, 1)
-		Call(button.Edge, "SetVertexColor", 0, 0, 0, 1)
-		Call(button, "AddDispelTypeTexture", button.Edge, {
+		local options = {
 			style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset,
 			showWhenHarmful = true, showWhenHelpful = false, showWithoutDispelType = true, -- sans type : noir
 			customDispelColorCurve = Z.EdgeCurve(),
-		})
+		}
+		for _, key in ipairs(EDGES) do
+			Call(button[key], "SetColorTexture", 1, 1, 1, 1)
+			Call(button[key], "SetVertexColor", 0, 0, 0, 1)
+			Call(button, "AddDispelTypeTexture", button[key], options)
+		end
 	end
 	if dark then
 		Call(button.Icon, "SetDesaturated", true)
 		Call(button.Icon, "SetVertexColor", Z.LOCKOUT_SHADE, Z.LOCKOUT_SHADE, Z.LOCKOUT_SHADE)
 	end
-	if edge then Call(button.Edge, "SetColorTexture", edge[1], edge[2], edge[3], 1) end
+	if edge then
+		for _, key in ipairs(EDGES) do Call(button[key], "SetColorTexture", edge[1], edge[2], edge[3], 1) end
+	end
 	Call(button.Texts, "SetFrameLevel", (Call(button.Cooldown, "GetFrameLevel") or 1) + 1)
 	Call(button, "SetIcon", button.Icon)
 	Call(button, "SetDurationCooldown", button.Cooldown)
@@ -554,6 +563,8 @@ local function DressCorner(b, point)
 	end
 end
 
+local SIDES = { "Top", "Bottom", "Left", "Right" } -- (bordure de dissipation, Containers.xml)
+
 local function DressDispel(b)
 	return function(button)
 		Silent(button)
@@ -566,7 +577,7 @@ local function DressDispel(b)
 			}
 		end
 		local edge = Options(false)
-		for _, key in ipairs({ "Top", "Bottom", "Left", "Right" }) do
+		for _, key in ipairs(SIDES) do
 			Call(button, "AddDispelTypeTexture", button[key], edge)
 		end
 		-- voile léger : la vie reste visible dessous (une opacité pleine cachait toute la barre)

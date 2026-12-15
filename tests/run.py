@@ -7388,7 +7388,9 @@ step("etape 22, lot 3 : gros defensifs des joueurs et controles sur la case (con
       f.groups = {}
       function f:AddAuraGroup(key, filter, options)
         local button = oldCreate("Button", nil, self)
-        button.Edge = { SetColorTexture = function(edge, r, g, bl) edge.color = { r, g, bl } end }
+        for _, key in ipairs({ "EdgeTop", "EdgeBottom", "EdgeLeft", "EdgeRight" }) do
+          button[key] = { SetColorTexture = function(edge, r, g, bl) edge.color = { r, g, bl } end }
+        end
         self.groups[key] = { filter = filter, candidates = options.candidateFilters or {}, max = options.maxFrameCount,
           size = options.layout.elementWidth, button = button }
         options.initializeFrame(button)
@@ -7416,11 +7418,11 @@ step("etape 22, lot 3 : gros defensifs des joueurs et controles sur la case (con
     local g = c.boxes.defensives.groups.defensives
     assert(g.filter == "HELPFUL" and g.candidates.includeSpellIDs[871] and g.max == Z.DefensiveCount(), "defensifs : filtre")
     assert(g.size == Z.AuraRows().defensives.size, "defensifs : taille")
-    assert(g.button.Edge.color and g.button.Edge.color[3] == Z.DEFENSIVE_EDGE[3], "defensifs : lisere bleu")
+    assert(g.button.EdgeTop.color and g.button.EdgeRight.color[3] == Z.DEFENSIVE_EDGE[3], "defensifs : lisere bleu")
     assert(not c.boxes.hots.groups.hots.candidates.includeSpellIDs[139], "mon sort defensif reste dans la rangee des soins")
     local cc = c.boxes.controls.groups.controls
     assert(cc.filter == "HARMFUL|CROWD_CONTROL" and cc.max == 1, "controles : filtre")
-    assert(cc.button.Edge.color[1] == Z.CONTROL_EDGE[1], "controles : lisere rouge")
+    assert(cc.button.EdgeLeft.color[1] == Z.CONTROL_EDGE[1], "controles : lisere rouge")
     local box = c.boxes.defensives
     assert(box._point[1] == "BOTTOMRIGHT" and box._point[2] == c.hp and box.flowPoint == "BOTTOMRIGHT", "Tuile : defensif au coin bas droit")
     assert(c.boxes.controls._point[1] == "CENTER" and c.boxes.controls._point[2] == c.over, "Tuile : controle au centre")
@@ -7685,7 +7687,7 @@ step("etape 23, lot 1 : jusqu'a 3 affaiblissements a dissiper par case (conteneu
       f.groups = {}
       function f:AddAuraGroup(key, filter, options)
         local button = oldCreate("Button", nil, self)
-        button.Edge = { SetColorTexture = function() end }
+        for _, key in ipairs({ "EdgeTop", "EdgeBottom", "EdgeLeft", "EdgeRight" }) do button[key] = { SetColorTexture = function() end } end
         self.groups[key] = { filter = filter, max = options.maxFrameCount, sort = options.sortMethod, size = options.layout.elementWidth }
         options.initializeFrame(button)
       end
@@ -7924,7 +7926,7 @@ step("etape 23, lot 2 : sorts externes, Ame affaiblie au bout de mes soins (donn
       f.groups = {}
       function f:AddAuraGroup(key, filter, options)
         local button = oldCreate("Button", nil, self)
-        button.Edge = { SetColorTexture = function() end }
+        for _, key in ipairs({ "EdgeTop", "EdgeBottom", "EdgeLeft", "EdgeRight" }) do button[key] = { SetColorTexture = function() end } end
         button.Icon = oldCreate("Frame", nil, button):CreateTexture()
         self.groups[key] = { filter = filter, max = options.maxFrameCount, candidates = options.candidateFilters,
           index = options.layout.layoutIndex, size = options.layout.elementWidth, button = button }
@@ -11076,12 +11078,17 @@ step("1.43.0 : secondes des affaiblissements, Longanimite au bout des soins du p
       if kind ~= "AuraContainer" then return f end
       function f:AddAuraGroup(key, filter, options)
         local button = old.create("Button", nil, self)
-        button.Edge = old.create("Frame", nil, button):CreateTexture()
+        for _, k in ipairs({ "EdgeTop", "EdgeBottom", "EdgeLeft", "EdgeRight" }) do
+          button[k] = old.create("Frame", nil, button):CreateTexture()
+        end
         button.Texts = old.create("Frame", nil, button)
         button.Texts.Badge = button.Texts:CreateTexture()
         button.Cooldown = { SetHideCountdownNumbers = function(_, h) numbers[key] = not h end }
         function button:AddDispelTypeTexture(tex, o)
-          if tex == self.Edge then edges[key] = o.style end
+          -- C87 : le liseré, ce sont les quatre bords fins, tous colorés par le jeu
+          for _, k in ipairs({ "EdgeTop", "EdgeBottom", "EdgeLeft", "EdgeRight" }) do
+            if tex == self[k] then edges[key] = edges[key] or {} edges[key][k] = o.style end
+          end
           if tex == self.Texts.Badge then badges[key] = { style = o.style, size = tex._w, filter = filter } end
         end
         options.initializeFrame(button)
@@ -11115,7 +11122,10 @@ step("1.43.0 : secondes des affaiblissements, Longanimite au bout des soins du p
     assert(badges.dispellable and badges.dispellable.filter == Z.DISPEL_MINE and badges.dispellable.style == 3
       and badges.dispellable.size == Z.BadgeFor(rows.debuffs.big or rows.debuffs.size), "badge du type absent ou mauvais style")
     assert(not badges.others and not badges.hots and not badges.defensives, "badge sur une icone que je ne dissipe pas")
-    assert(edges.dispellable == 1 and edges.others == 1, "lisere du type absent")
+    for _, key in ipairs({ "dispellable", "others" }) do
+      local four = edges[key]
+      assert(four and four.EdgeTop == 1 and four.EdgeBottom == 1 and four.EdgeLeft == 1 and four.EdgeRight == 1, "lisere du type absent : " .. key)
+    end
     assert(numbers.dispellable and numbers.others and numbers.lockouts and numbers.boss, "secondes absentes")
     assert(not numbers.hots, "secondes de mes soins suivies a tort (hotCountdown eteint)")
     -- interrupteurs : reconstruits sans le type, sans secondes, sans lisere
@@ -15483,7 +15493,7 @@ step("38 : infobulles des icones du jeu, clic-soin intact, cases d'exemple, diag
     local function Mouse(key)
       local button = old.create("Button", nil, nil)
       button.zKey = key
-      button.Edge = old.create("Frame", nil, button):CreateTexture()
+      for _, k in ipairs({ "EdgeTop", "EdgeBottom", "EdgeLeft", "EdgeRight" }) do button[k] = old.create("Frame", nil, button):CreateTexture() end
       function button:EnableMouse(on) self.click, self.motion = on, on end
       function button:SetMouseClickEnabled(on) self.click = on end
       function button:SetMouseMotionEnabled(on) self.motion = on end
@@ -17602,7 +17612,9 @@ step("etape 46 : soins sur la duree des autres soigneurs, au bout de la rangee d
       f.groups = {}
       function f:AddAuraGroup(key, filter, options)
         local button = oldCreate("Button", nil, self)
-        button.Edge = { SetColorTexture = function(_, r) button.edge = r end }
+        for _, k in ipairs({ "EdgeTop", "EdgeBottom", "EdgeLeft", "EdgeRight" }) do
+          button[k] = { SetColorTexture = function(_, r) button.edge = r end }
+        end
         button.Icon = oldCreate("Frame", nil, button):CreateTexture()
         self.groups[key] = { filter = filter, max = options.maxFrameCount, candidates = options.candidateFilters,
           index = options.layout.layoutIndex, button = button }

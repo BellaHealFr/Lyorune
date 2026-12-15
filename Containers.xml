@@ -5,15 +5,41 @@
 	<ScopedModifier useForbiddenObjectTable="true">
 		<AuraContainer name="LyoruneAuraBox" inherits="CustomAuraContainerTemplate" virtual="true" />
 
-		<!-- Icône d'aura : liseré noir, image, voile de fin de soin, cercle de durée, charges, badge du type à
+		<!-- Icône d'aura : liseré noir (quatre bords fins), image, voile de fin de soin, cercle de durée, charges, badge du type à
 		     dissiper (vide sauf sur un affaiblissement que je peux dissiper : le jeu y pose l'image du type) -->
 		<AuraButton name="LyoruneAuraIcon" inherits="CustomAuraButtonTemplate" virtual="true">
 			<Layers>
 				<Layer level="BACKGROUND">
-					<Texture parentKey="Edge" file="Interface\Buttons\WHITE8X8">
+					<!-- liseré de 1 px autour de l'image, jamais derrière : une icône que le jeu montre sans image reste transparente (C87) -->
+					<Texture parentKey="EdgeTop" file="Interface\Buttons\WHITE8X8">
+						<Size y="1" />
 						<Anchors>
 							<Anchor point="TOPLEFT" x="-1" y="1" />
+							<Anchor point="TOPRIGHT" x="1" y="1" />
+						</Anchors>
+						<Color r="0" g="0" b="0" a="1" />
+					</Texture>
+					<Texture parentKey="EdgeBottom" file="Interface\Buttons\WHITE8X8">
+						<Size y="1" />
+						<Anchors>
+							<Anchor point="BOTTOMLEFT" x="-1" y="-1" />
 							<Anchor point="BOTTOMRIGHT" x="1" y="-1" />
+						</Anchors>
+						<Color r="0" g="0" b="0" a="1" />
+					</Texture>
+					<Texture parentKey="EdgeLeft" file="Interface\Buttons\WHITE8X8">
+						<Size x="1" />
+						<Anchors>
+							<Anchor point="TOPLEFT" x="-1" />
+							<Anchor point="BOTTOMLEFT" x="-1" />
+						</Anchors>
+						<Color r="0" g="0" b="0" a="1" />
+					</Texture>
+					<Texture parentKey="EdgeRight" file="Interface\Buttons\WHITE8X8">
+						<Size x="1" />
+						<Anchors>
+							<Anchor point="TOPRIGHT" x="1" />
+							<Anchor point="BOTTOMRIGHT" x="1" />
 						</Anchors>
 						<Color r="0" g="0" b="0" a="1" />
 					</Texture>
@@ -145,10 +171,36 @@
 					</Anchors>
 					<Layers>
 						<Layer level="BACKGROUND">
-							<Texture parentKey="Edge" file="Interface\Buttons\WHITE8X8">
+							<!-- liseré de 1 px autour de l'image, jamais derrière (C87) -->
+							<Texture parentKey="EdgeTop" file="Interface\Buttons\WHITE8X8">
+								<Size y="1" />
 								<Anchors>
 									<Anchor point="TOPLEFT" x="-1" y="1" />
+									<Anchor point="TOPRIGHT" x="1" y="1" />
+								</Anchors>
+								<Color r="0" g="0" b="0" a="1" />
+							</Texture>
+							<Texture parentKey="EdgeBottom" file="Interface\Buttons\WHITE8X8">
+								<Size y="1" />
+								<Anchors>
+									<Anchor point="BOTTOMLEFT" x="-1" y="-1" />
 									<Anchor point="BOTTOMRIGHT" x="1" y="-1" />
+								</Anchors>
+								<Color r="0" g="0" b="0" a="1" />
+							</Texture>
+							<Texture parentKey="EdgeLeft" file="Interface\Buttons\WHITE8X8">
+								<Size x="1" />
+								<Anchors>
+									<Anchor point="TOPLEFT" x="-1" />
+									<Anchor point="BOTTOMLEFT" x="-1" />
+								</Anchors>
+								<Color r="0" g="0" b="0" a="1" />
+							</Texture>
+							<Texture parentKey="EdgeRight" file="Interface\Buttons\WHITE8X8">
+								<Size x="1" />
+								<Anchors>
+									<Anchor point="TOPRIGHT" x="1" />
+									<Anchor point="BOTTOMRIGHT" x="1" />
 								</Anchors>
 								<Color r="0" g="0" b="0" a="1" />
 							</Texture>
