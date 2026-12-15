@@ -252,11 +252,18 @@ function Z.CellSize(members)
 	return math.floor(width * k + 0.5), height
 end
 
--- Case d'un familier (C26) : une part de celle d'un joueur (réglage petSize, 60 % au départ), en face de son maître
+-- Case d'un familier (C26) : une part de celle d'un joueur (réglage petSize, 60 % au départ), en face de son maître.
+-- Formes étroites, lot F : jamais sous le minimum de la forme à sa hauteur (Z.MinLimit), comme celle d'un joueur : le
+-- nom garde 8 lettres et les icônes 16 pixels. Jamais plus grande que celle d'un joueur. Barre et Tuile basses ont un
+-- minimum plus large que la case (138 pixels sur une ligne) : le familier gagne alors en hauteur, jusqu'au palier où sa
+-- largeur tient (Barre de 122 x 50 à 40 % : 98 x 42, deux rangées au bout).
 function Z.PetSize()
 	local width, height = Z.CellSize()
 	local k = db.petSize / 100
-	return math.max(30, math.floor(width * k + 0.5)), math.max(16, math.floor(height * k + 0.5))
+	local step = Z.limits.height[3] or 1
+	local h = math.min(height, math.max(Z.MinLimit("height"), math.floor(height * k + 0.5)))
+	while h < height and Z.MinLimit("width", nil, h) > width do h = math.min(height, h + step) end
+	return math.min(width, math.max(Z.MinLimit("width", nil, h), math.floor(width * k + 0.5))), h
 end
 -- Écart entre les joueurs et la colonne de leurs familiers : un vrai espace, plus large qu'entre deux cases
 function Z.PetGap() return db.spacing + 8 end

@@ -266,12 +266,12 @@ Z.limits = {
 
 -- Le plus petit nombre permis pour un réglage : celui de la forme (Z.shapes, « min », Themes.lua), sinon Z.limits.
 -- shapeId : une autre forme que celle choisie. Un « min » qui est une fonction se calcule (Bandeau : depuis la police,
--- la barre de mana et la hauteur, Z.StripLeast).
-function Z.MinLimit(key, shapeId)
+-- la barre de mana et la hauteur, Z.StripLeast). height : la hauteur d'une autre case que celle des réglages (familier).
+function Z.MinLimit(key, shapeId, height)
 	local id = shapeId or Z.db.shape
 	local shape = Z.shapes[id]
 	local least = shape and shape.min
-	if type(least) == "function" then least = least(id) end
+	if type(least) == "function" then least = least(id, height) end
 	return least and least[key] or Z.limits[key][1]
 end
 

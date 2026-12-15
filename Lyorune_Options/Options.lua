@@ -510,6 +510,14 @@ function LINE.SmallText()
 		or L["Icônes à %s, sous les 16 px lisibles. Pour des cases plus petites : moins de soins affichés, soins en barres ou profil prêt « Raid 40 »."]
 	return text:format(LINE.PxText(px))
 end
+-- Phrase sous la Hauteur (formes étroites, lot F) : la disposition prise par la case, et la hauteur où elle change
+-- (Z.LayoutSteps, Themes.lua). Toujours là : chaque forme choisit seule son palier selon la hauteur.
+function LINE.LayoutText()
+	local now, height, next = Z.LayoutSteps()
+	local text = L["Disposition : %s."]:format(L[now])
+	if height then text = text .. " " .. L["Dès %d px de haut : %s."]:format(height, L[next]:lower()) end
+	return text
+end
 -- Ligne de phrase de « Taille des cases » : text() la rend, ou nil (la ligne disparaît, item.only)
 local function ReadNote(text, name, help)
 	return function(page, width)
@@ -533,7 +541,9 @@ end
 -- (nom et aide de chaque phrase, repris par la recherche des options, LINE.FIND)
 LINE.SMALL = { "Cases trop petites pour les icônes", "Rien n'est bloqué : la taille reste celle que vous choisissez." }
 LINE.KEPT = { "Icônes gardées", "Calculé sur la taille des cases ; vos réglages de Mes soins et Affaiblissements restent le maximum." }
+LINE.LAYOUT = { "Disposition des cases", "Chaque forme range seule le nom, la vie et les icônes selon la hauteur des cases : la phrase dit la disposition prise et la hauteur où elle change." }
 LINE.SmallNote = ReadNote(LINE.SmallText, LINE.SMALL[1], LINE.SMALL[2])
+LINE.LayoutNote = ReadNote(LINE.LayoutText, LINE.LAYOUT[1], LINE.LAYOUT[2])
 LINE.KeptNote = ReadNote(LINE.KeptText, LINE.KEPT[1], LINE.KEPT[2])
 
 -- La vraie case de la forme, à sa taille d'origine (Z.WithShape, Themes.lua) : même dessin que la case témoin
@@ -8721,6 +8731,7 @@ do
 		[BuffGroups] = One("Groupes que je buffe", Help("BUFF_GROUPS")),
 		[BlessingGrid] = One("Bénédiction par joueur", Help("BLESSING")),
 		[RulerNote] = One("Mana cachée par le jeu", Help("RULER")),
+		[LINE.LayoutNote] = { { LINE.LAYOUT[1], LINE.LAYOUT[2] } },
 		[LINE.SmallNote] = { { LINE.SMALL[1], LINE.SMALL[2], Hidden = function() return LINE.SmallText() == nil end } },
 		[LINE.KeptNote] = { { LINE.KEPT[1], LINE.KEPT[2], Hidden = function() return LINE.KeptText() == nil end } },
 		[ProfileBox] = { { "Copier une partie d'un profil" }, { "Enregistrer sous" }, { "Mes profils", ILL.PROFILE.HELP } },
@@ -8934,7 +8945,7 @@ local function Chapters()
 				ListBox("pinned", "Joueurs épinglés", "Montrés dans le cadre « Épinglés ». Tapez un nom puis Entrée.", Z.CleanPinName, { dep = { "showPinned", true } }),
 				{ "button", "Épingler ma cible", PinTarget, "Aussi : survolez une case et tapez /lyorune epingler (une macro sur une touche, par exemple).", dep = { "showPinned", true } },
 				{ "seg", "pets", "Familiers", pick = MINI.DispoPick("pets"), nil, "En groupe : les familiers forment une colonne à part, à droite du groupe, chacun en face de son maître (dessous quand les groupes sont en lignes), aux couleurs de son maître en plus pâle. En raid aussi : une colonne « Familiers » à droite des groupes, rangée dans l'ordre des groupes, chaque case portant le nom du maître. Un familier apparaît dès qu'il est appelé, même en combat.", desc = "En groupe : en face de leur maître. En raid : une colonne à droite des groupes." },
-				{ "step", "petSize", "Taille des familiers (%)", "Taille de leurs cases, par rapport à celle d'un joueur.", short = "Taille de leurs cases", dep = { "pets", "!OFF" } },
+				{ "step", "petSize", "Taille des familiers (%)", "Taille de leurs cases, par rapport à celle d'un joueur. Jamais sous la plus petite case de la forme : leur nom et leurs icônes restent lisibles.", short = "Taille de leurs cases", dep = { "pets", "!OFF" } },
 			} },
 			{ "Rangement", tab = "Rangement et position", {
 				{ "custom", ILL.Layout },
@@ -8965,6 +8976,7 @@ local function Chapters()
 				{ "custom", ILL.Size },
 				{ "step", "width", "Largeur", "Largeur d'une case, en pixels, à l'échelle 100 %. Le trait vert : la plus petite largeur où toutes vos icônes tiennent à 16 px." },
 				{ "step", "height", "Hauteur", "Hauteur d'une case, en pixels, à l'échelle 100 %. Le trait vert : la plus petite hauteur où toutes vos icônes tiennent à 16 px." },
+				{ "custom", LINE.LayoutNote },
 				{ "custom", LINE.SmallNote, only = function() return LINE.SmallText() ~= nil end },
 				{ "step", "scale", "Échelle générale (%)", "Agrandit ou réduit tous les cadres de Lyorune d'un coup." },
 				{ "step", "spacing", "Espacement", "Écart entre deux cases, en pixels." },

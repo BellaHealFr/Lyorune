@@ -12350,7 +12350,9 @@ step("C26 : familiers en colonne a part, en face de leur maitre, plus petits ; c
   Z:Refresh()
   local width, height = Z.CellSize()
   local pw, ph = Z.PetSize()
-  assert(Z.db.petSize == 60 and pw == math.floor(width * 0.6 + 0.5) and ph == math.floor(height * 0.6 + 0.5), "60 % au depart")
+  -- (formes étroites, lot F : 60 % au départ, jamais sous le minimum de la forme à leur hauteur ni plus grand qu'un joueur)
+  assert(Z.db.petSize == 60 and pw >= math.floor(width * 0.6 + 0.5) and ph >= math.floor(height * 0.6 + 0.5), "60 % au depart")
+  assert(pw < width and pw <= width and ph <= height and pw >= Z.MinLimit("width", nil, ph) and ph >= Z.MinLimit("height"), "familier sous le minimum : " .. pw .. "x" .. ph)
   assert(pet:GetWidth() == pw and pet:GetHeight() == ph, "plus petite")
   local p = pet._points.LEFT
   assert(p[2] == owner and p[3] == "RIGHT" and p[4] == Z.PetGap() and Z.PetGap() > Z.db.spacing, "en face de son maitre, apres un vrai espace")
@@ -23150,6 +23152,48 @@ step("balayage : toutes les tailles permises, icones de 16 pixels, nom de 8 lett
         end
       end
       if worst.count > 0 then faults[#faults + 1] = id .. " variantes : " .. worst.count .. "/108 (" .. worst.first .. ")" end
+      -- Familiers (lot F) : leur case (Z.PetSize) à toutes les polices, 40 à 100 %, joueurs à la taille de départ
+      -- et à la plus petite, en groupe et en raid
+      local petBad
+      for font = Z.limits.fontSize[1], Z.limits.fontSize[2] do
+        for _, raid in ipairs({ true, false }) do
+          for _, least in ipairs({ false, true }) do
+            for pct = 40, 100, 20 do
+              Reset(id)
+              db.fontSize, db.iconsOutside, db.petSize = font, not raid, pct
+              Z.WithRaidLayout(raid, function()
+                if least then db.height = Z.MinLimit("height") db.width = Z.MinLimit("width") end
+                Z.RaiseCell() -- (comme Z:Refresh : la police changée remonte la case du joueur à son minimum)
+                Z.ForgetPlacementRanges()
+                local w, h = Z.PetSize()
+                local mark, why = Check(w, h)
+                if mark and not petBad then
+                  petBad = table.concat({ "police " .. font, raid and "raid" or "groupe", least and "joueur au plus petit" or "depart",
+                    pct .. " %", w .. "x" .. h, why }, ", ")
+                end
+              end)
+            end
+          end
+        end
+      end
+      if petBad then faults[#faults + 1] = id .. " familiers : " .. petBad end
+      -- Carré (lot F) : mes sorts dans les coins du bas raccourcissent la bande des affaiblissements ; le minimum les
+      -- compte, aucune taille permise ne passe sous 16 pixels
+      if id == "SQUARE" then
+        local cornerBad
+        for _, set in ipairs({ { BOTTOMLEFT = "Rénovation" }, { BOTTOMLEFT = "Rénovation", BOTTOMRIGHT = "Prière de guérison" },
+          { TOPLEFT = "Rénovation", TOPRIGHT = "Rénovation", BOTTOMLEFT = "Rénovation", BOTTOMRIGHT = "Rénovation" } }) do
+          for font = Z.limits.fontSize[1], Z.limits.fontSize[2] do
+            Reset(id)
+            db.fontSize, db.cornerSpells = font, { PRIEST = set }
+            Z.WithRaidLayout(true, function()
+              local bad, first = Sweep(id, 6)
+              if bad > 0 and not cornerBad then cornerBad = "police " .. font .. ", " .. first end
+            end)
+          end
+        end
+        if cornerBad then faults[#faults + 1] = "SQUARE coins : " .. cornerBad end
+      end
     end
   end)
   for key, value in pairs(saved) do db[key] = type(value) == "table" and CopyTable(value) or value end
@@ -23158,6 +23202,66 @@ step("balayage : toutes les tailles permises, icones de 16 pixels, nom de 8 lett
   if file then file:write(table.concat(lines, "\n"), "\n") file:close() end
   assert(ok, err)
   assert(#faults == 0, table.concat(faults, " ; "))
+end)
+
+step("formes etroites, lot F : disposition dite sous la hauteur, familiers jamais sous le minimum, coins du Carre comptes", function()
+  local db = Z.db
+  local saved, class = CopyTable(db), Z.class
+  local ok, err = pcall(function()
+    Z.class = "PRIEST" Z:BuildData()
+    local function Reset(id)
+      for key, value in pairs(Z.defaults) do db[key] = type(value) == "table" and CopyTable(value) or value end
+      db.placement, db.cornerSpells, db.autoShrink, db.shape = {}, {}, false, id
+      for _, key in ipairs(Z.shapeKeys) do db[key] = Z.shapes[id][key] end
+      Z.ForgetPlacementRanges()
+    end
+    Z.WithRaidLayout(true, function()
+      -- Carré de départ (74 x 62) : une rangée en haut ; dès 78 px, mes soins sur deux lignes (question de l'auteur)
+      Reset("SQUARE")
+      local now, height, next = Z.LayoutSteps()
+      assert(now == "Texte au milieu, mes soins en haut, les affaiblissements en bas", tostring(now))
+      assert(height == 78 and next == "Texte au milieu, mes soins sur deux lignes en haut, les affaiblissements en bas",
+        tostring(height) .. " " .. tostring(next))
+      -- Barre de départ (122 x 50) : empilée, une rangée ; deux dès 64
+      Reset("BAR")
+      now, height, next = Z.LayoutSteps()
+      assert(now == "Texte en haut, une rangée d'icônes dessous" and height == 64 and next == "Texte en haut, deux rangées d'icônes dessous",
+        tostring(now) .. " " .. tostring(height))
+      -- Bandeau de départ (128 x 30) : une rangée au bout ; deux dès 42
+      Reset("BANNER")
+      now, height = Z.LayoutSteps()
+      assert(now == "Texte à gauche, une rangée d'icônes au bout" and height == 42, tostring(now) .. " " .. tostring(height))
+      -- gardé jusqu'au prochain changement de réglage, comme le trait vert
+      db.height = 42 Z.ForgetPlacementRanges()
+      assert(Z.LayoutSteps() == "Texte à gauche, deux rangées d'icônes au bout", "palier haut du Bandeau")
+      -- Tuile de départ : ses bandes, aucun autre palier plus haut
+      Reset("TILE")
+      now, height = Z.LayoutSteps()
+      assert(now == "Texte au milieu, mes soins en haut, les affaiblissements en bas" and height == nil, tostring(height))
+      -- Familiers : jamais sous le minimum de la forme à leur hauteur ; Barre basse, ils gagnent en hauteur
+      Reset("SQUARE") db.petSize = 40
+      local w, h = Z.PetSize()
+      assert(w == 60 and h == 60, "Carre : familier de " .. w .. "x" .. h)
+      Reset("BAR") db.petSize = 40
+      w, h = Z.PetSize()
+      assert(w >= Z.MinLimit("width", nil, h) and w <= db.width and h <= db.height and h > Z.MinLimit("height"), "Barre : familier de " .. w .. "x" .. h)
+      db.petSize = 100
+      w, h = Z.PetSize()
+      assert(w == db.width and h == db.height, "100 % : la case d'un joueur")
+      -- Carré : deux sorts dans les coins du bas élargissent le minimum (82 en police 10, au lieu de 74 et 60)
+      Reset("SQUARE")
+      local plain = Z.MinLimit("width")
+      db.cornerSpells = { PRIEST = { BOTTOMLEFT = "Rénovation", BOTTOMRIGHT = "Prière de guérison" } }
+      assert(plain == 60 and Z.MinLimit("width") == 82, plain .. " " .. Z.MinLimit("width"))
+      db.width = 74 Z.RaiseCell()
+      assert(db.width == 82, "case remontee : " .. db.width)
+      local rows = Z.AuraRows()
+      assert(rows.hots.size >= 16 and rows.debuffs.size >= 16, rows.hots.size .. "/" .. rows.debuffs.size)
+    end)
+  end)
+  for key, value in pairs(saved) do db[key] = type(value) == "table" and CopyTable(value) or value end
+  Z.class = class Z:BuildData() Z.ForgetPlacementRanges() Z:Refresh()
+  assert(ok, err)
 end)
 
 step("allegement : cadres en combat seulement, cases completees d'avance hors combat", function()
