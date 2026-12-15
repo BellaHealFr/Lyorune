@@ -2075,4 +2075,5 @@ Z.translations.enUS = {
 	["Rôle : quand le groupe ne vous en donne aucun, votre Posture défensive ou votre Forme d'ours vous fait tank."] = "Role: when the group gives you none, your Defensive Stance or Bear Form makes you a tank.",
 	["Familiers : jamais plus petits que le minimum de leur forme, jamais plus grands qu'un joueur."] = "Pets: never smaller than their shape's minimum, never larger than a player.",
 	["Vignettes des options : affaiblissements depuis la gauche, soins à droite, comme sur les cases ; la bulle de chaque forme dit comment elle se range."] = "Option thumbnails: debuffs from the left, heals on the right, as on the cells; each shape's tooltip tells how it lays itself out.",
+	["En entrant dans une instance, des cadres noirs vides n'apparaissent plus quelques secondes à la place de vos soins sur la durée : les icônes n'ont plus de fond noir, leur liseré est fait de bords fins."] = "When entering an instance, empty black squares no longer show for a few seconds where your heals over time go: icons no longer have a black background, their outline is made of thin edges.",
 }

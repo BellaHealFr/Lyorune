@@ -6,6 +6,12 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.69.1] - 2026-12-15
+
+### Corrigé
+
+- En entrant dans une instance, des cadres noirs vides n'apparaissent plus quelques secondes à la place de vos soins sur la durée : les icônes n'ont plus de fond noir, leur liseré est fait de bords fins.
+
 ## [1.69.0] - 2026-12-15
 
 ### Ajouté
@@ -1388,6 +1394,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.69.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.69.0...v1.69.1
 [1.69.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.68.1...v1.69.0
 [1.68.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.68.0...v1.68.1
 [1.68.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.3...v1.68.0

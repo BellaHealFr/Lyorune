@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.69.1] - 2026-12-15
+
+### Fixed
+
+- When entering an instance, empty black squares no longer show for a few seconds where your heals over time go: icons no longer have a black background, their outline is made of thin edges.
+
 ## [1.69.0] - 2026-12-15
 
 ### Added
@@ -1388,6 +1394,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.69.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.69.0...v1.69.1
 [1.69.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.68.1...v1.69.0
 [1.68.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.68.0...v1.68.1
 [1.68.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.67.3...v1.68.0

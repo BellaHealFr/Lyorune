@@ -8,6 +8,16 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.69.1", date = "2026-12-15",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"En entrant dans une instance, des cadres noirs vides n'apparaissent plus quelques secondes à la place de vos soins sur la durée : les icônes n'ont plus de fond noir, leur liseré est fait de bords fins.",
+		},
+	},
+	{
 		version = "1.69.0", date = "2026-12-15",
 		added = {
 			"Cases qui se rangent seules selon leur taille : Barre, Bandeau, Tuile et Carré gardent des icônes de 16 pixels et au moins 8 lettres du nom, même étroits. Barre : le nom et la vie en haut, une ou deux rangées d'icônes dessous. Bandeau : sur deux lignes, une ou deux rangées d'icônes au bout. Tuile basse : comme la Barre, puis comme le Bandeau. Carré : vos soins sur deux lignes quand la hauteur le permet. Une phrase sous la Hauteur dit la disposition prise. (Options › Apparence)",
