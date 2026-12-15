@@ -1347,7 +1347,7 @@ function Z.SmallTexts(rows)
 	if not db then return false, false, 0 end
 	local shield = (db.showAbsorb and db.absorbText) and true or false
 	local heal = (db.showIncoming and db.incomingText) and true or false
-	if not Z:Shape().inline then return shield, heal, 0 end
+	if not rows.strip then return shield, heal, 0 end
 	local step = SmallTextSize() + 2
 	local text = rows.homes.text
 	local room = rows.textEdge - (rows.textLeft or 0) - Z.TextLeast(text.w, text.h)
@@ -1373,7 +1373,7 @@ end
 -- sur une icône de rôle affichée (tank, soigneur, DPS), il revient à droite d'elle, à la même hauteur. Revu quand
 -- le rôle change.
 local function PlaceLeader(b)
-	if Z:Shape().badge then
+	if Z.Badged(b.rows) then
 		return Place(b.leader, "leader", "CENTER", b.role, "TOPRIGHT", 0, b.rows and b.rows.leaderDY or 0) -- (dans la case : point F)
 	end
 	local dx, dy = Z.Offset("leader")
@@ -1399,7 +1399,7 @@ function Z.TotalSep(b) return b.tightText and "/" or " / " end
 
 local function PlaceTexts(b)
 	local shield, heal, recul = Z.SmallTexts(b.rows)
-	local inline = Z:Shape().inline
+	local inline = b.rows.strip
 	local homes = b.rows.homes
 	local step = SmallTextSize() + 2
 	PlaceHome(b, b.role, "role", homes.role)

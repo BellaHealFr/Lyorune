@@ -224,8 +224,9 @@ end
 
 -- Chef de groupe accroché à l'icône de rôle posée en roleRect : petit badge sur son coin (Barre, Bandeau), descendu
 -- de dy pour rester dans la case, sinon à sa droite. badge : sa taille (Z.AuraRows, leaderW), dy : rows.leaderDY.
-local function LeaderSpec(roleRect, badge, dy)
-	if Z:Shape().badge then
+local function LeaderSpec(roleRect, rows)
+	local badge, dy = rows.leaderW, rows.leaderDY
+	if Z.Badged(rows) then
 		local x, y = Spot(roleRect, "TOPRIGHT", 0, dy or 0)
 		return { "CENTER", x, y, badge, badge }
 	end
@@ -260,7 +261,7 @@ local function Origins(power, roleRect, rows)
 	-- Barre, Bandeau : le texte de vie recule devant les chiffres du bouclier et des soins (Frames.lua), qui
 	-- gardent leur place à sa droite : la place d'origine reste celle du bloc, le texte commence pad pixels avant
 	o.text.pad = select(3, Z.SmallTexts(rows))
-	if roleRect then o.leader = LeaderSpec(roleRect, rows.leaderW, rows.leaderDY) end
+	if roleRect then o.leader = LeaderSpec(roleRect, rows) end
 
 	-- Rangées : toutes les icônes réglées (la rangée la plus longue que la case montrera), sur une ou deux lignes
 	local function Row(key, row)
@@ -358,8 +359,8 @@ local function Ranges()
 		local role = byPower[power].role
 		local home = Box(role[1], role[2], role[3], role[4], role[5])
 		local moved = Box(role[1], role[2] + roleX, role[3] + roleY, role[4], role[5])
-		local leader = LeaderSpec(home, badge, dy)
-		ranges.leader = Common(ranges.leader, Range(LeaderSpec(moved, badge, dy), W, H, leader))
+		local leader = LeaderSpec(home, rows)
+		ranges.leader = Common(ranges.leader, Range(LeaderSpec(moved, rows), W, H, leader))
 		Reach(leader)
 	end
 	cache = { db = db, shape = db.shape, W = W, H = H, raid = raid, ranges = ranges, specs = specs, outer = outer }
@@ -447,8 +448,8 @@ local function Allowed(a, b, rows)
 	if (STACK[a] or WORDS[a]) and (STACK[b] or WORDS[b]) and not (WORDS[a] and WORDS[b]) then return true end
 	local pair = a < b and a .. "+" .. b or b .. "+" .. a
 	if pair == "lowMana+role" then return true end
-	if Z:Shape().badge and (pair == "leader+role" or pair == "leader+lowMana") then return true end
-	if not Z:Shape().inline then return false end
+	if Z.Badged(rows) and (pair == "leader+role" or pair == "leader+lowMana") then return true end
+	if not rows.strip then return false end
 	return (STACK[a] and b == "defensives") or (STACK[b] and a == "defensives") or false
 end
 
@@ -461,7 +462,7 @@ function Z.PlacementRects(power, rows)
 	local specs = Origins(power, nil, rows)
 	-- le chef suit l'icône de rôle là où son décalage l'a posée
 	local role, rx, ry = specs.role, Z.Offset("role")
-	specs.leader = LeaderSpec(Box(role[1], role[2] + rx, role[3] + ry, role[4], role[5]), rows.leaderW, rows.leaderDY)
+	specs.leader = LeaderSpec(Box(role[1], role[2] + rx, role[3] + ry, role[4], role[5]), rows)
 	local font = db.fontSize + (theme.fontBonus or 0)
 	local rects = {}
 	for key, spec in pairs(specs) do
@@ -484,7 +485,7 @@ function Z.PlacementRects(power, rows)
 			rects[key] = Box(point, x, y, w, h)
 			-- Tuile, Carré : seuls ceux que je dissipe montent plus haut que la rangée, et pas sur toute sa largeur
 			local row = key == "debuffs" and rows.debuffs
-			if row and row.big and row.lines == 1 and not Z:Shape().inline then
+			if row and row.big and row.lines == 1 and not rows.strip then
 				local places = math.min(row.perLine, (Z.DebuffPlaces(rows)) + row.bigs)
 				rects.debuffsBig = Box(point, x, y, places * (row.size + ICON_GAP) - ICON_GAP + row.bigs * row.extra, row.big)
 				rects[key] = Box(point, x, y, w, row.size)
