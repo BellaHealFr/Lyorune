@@ -707,9 +707,10 @@ local function Plan(b)
 	-- celui-ci passe avant ma liste.
 	local lockExact, lockByLook = ComparableOnce(lockouts)
 	local lockCandidates = lockByLook and LOCKOUT_LOOK or not Empty(lockExact) and { includeSpellIDs = lockExact }
-	if lockCandidates then
-		Group("hots", "lockouts", "HARMFUL", lockCandidates, Z.LOCKOUT_COUNT, 2, "LyoruneAuraIcon", "lockout")
-		Group("bars", "lockbars", "HARMFUL", lockCandidates, Z.LOCKOUT_COUNT, 2, "LyoruneAuraBar", "lockbar")
+	-- (sa place peut partir d'un Bandeau trop court : Z.LockoutCount, Themes.lua)
+	if lockCandidates and Z.LockoutCount(rows) > 0 then
+		Group("hots", "lockouts", "HARMFUL", lockCandidates, Z.LockoutCount(rows), 2, "LyoruneAuraIcon", "lockout")
+		Group("bars", "lockbars", "HARMFUL", lockCandidates, Z.LockoutCount(rows), 2, "LyoruneAuraBar", "lockbar")
 	end
 	-- Soins sur la durée des autres soigneurs : au bout de la rangée, après mes soins, bordure grise
 	local otherCount = Z.OtherHotCount(rows) -- (aucun sur une petite case qui les a retirés : point E)

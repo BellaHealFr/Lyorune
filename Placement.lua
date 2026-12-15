@@ -174,9 +174,10 @@ function Z.ElementSize(key, base, W, H)
 	return math.max(1, math.min(math.floor(base * Z.ElementScale(key) + 0.5), W, H))
 end
 
--- Taille d'origine de la couronne du chef : un petit badge sur une ligne (Barre, Bandeau), sinon une icône
-function Z.BadgeSize(icon)
-	local shape = Z:Shape()
+-- Taille d'origine de la couronne du chef : un petit badge sur une ligne (Barre, Bandeau), sinon une icône.
+-- shape : une autre forme que celle choisie (Z.shapes)
+function Z.BadgeSize(icon, shape)
+	shape = shape or Z:Shape()
 	if not shape.badge then return icon - 2 end
 	-- Carré : un badge plus petit, pour laisser trois de mes soins à côté du rôle
 	return shape.inline and math.max(8, math.floor(icon * 0.7)) or 8
@@ -946,7 +947,7 @@ local function Draw()
 	end
 	-- Au bout de mes soins, la place de l'Âme affaiblie (prêtre), assombrie, puis celles des soins des autres
 	-- soigneurs, bordées de gris
-	local lockout = Z.ShowsLockouts() and C_Spell.GetSpellTexture(next(Z.lockoutIds))
+	local lockout = Z.LockoutCount(cell.rows) > 0 and C_Spell.GetSpellTexture(next(Z.lockoutIds))
 	-- (une petite case retire ce qui ne tient pas : point E, Themes.lua)
 	local slots, mine = Z.HotSlots(cell.rows), Z.HotCount(cell.rows)
 	local otherFrom = slots - Z.OtherHotCount(cell.rows)

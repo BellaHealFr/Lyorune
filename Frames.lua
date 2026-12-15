@@ -609,9 +609,12 @@ end
 -- Hauteur réelle de la barre de mana : 8 pixels au moins quand le pourcentage y est écrit, pour qu'il se lise.
 -- Elle prend sa place dans la case : la barre de vie en garde toujours au moins MIN_HEALTH pixels.
 local PERCENT_HEIGHT, MIN_HEALTH = 8, 10
--- cellHeight : hauteur de case essayée par le calcul de la réduction (Z.ReadableShrink), sinon celle des cases
-function Z.PowerHeight(cellHeight)
-	local height = db.manaPercent and math.max(db.powerHeight, PERCENT_HEIGHT) or db.powerHeight
+-- cellHeight : hauteur de case essayée par le calcul de la réduction (Z.ReadableShrink), sinon celle des cases ;
+-- setting : une autre hauteur réglée que celle des cases (plus petite case d'une autre forme, Z.StripLeast)
+function Z.PowerHeight(cellHeight, setting)
+	local db = Z.db -- (lue aussi avant la création des cases : le minimum des formes)
+	setting = setting or db.powerHeight
+	local height = db.manaPercent and math.max(setting, PERCENT_HEIGHT) or setting
 	if not cellHeight then cellHeight = select(2, Z.CellSize()) end
 	return math.max(2, math.min(height, cellHeight - MIN_HEALTH))
 end

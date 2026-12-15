@@ -344,7 +344,8 @@ local function Preset(id)
 end
 
 -- « Raid 40 » : la plus petite case lisible de la forme, cherchée comme dans la maquette : la forme agrandie ou
--- réduite d'un même facteur (Barre et Bandeau : en largeur seulement), puis la largeur seule, hauteur gardée.
+-- réduite d'un même facteur (Barre et Bandeau : en largeur seulement, jusqu'à la plus grande largeur permise), puis
+-- la largeur seule, hauteur gardée.
 -- Le texte et la mana suivent la hauteur. nil : aucune rangée d'icônes montrée, ou rien de lisible dans les bornes.
 -- Gardé jusqu'au prochain changement de réglage (Z.ForgetPresetFit, appelé par Z.ForgetPlacementRanges).
 local fitted = {}
@@ -373,7 +374,9 @@ local function Fit(preset, shapeId, Clamp)
 		end
 		local ok, err = pcall(function()
 			local widthOnly = shape.shrink == "WIDTH"
-			for i = 25, 70 do -- (facteur de 0,5 à 1,4, par 0,02)
+			-- (facteur de 0,5 à 1,4, par 0,02 ; en largeur seulement, jusqu'à la plus grande largeur : Bandeau étroit, lot B)
+			local last = widthOnly and math.max(70, math.floor(Z.limits.width[2] * 50 / shape.width)) or 70
+			for i = 25, last do
 				local w = Clamp("width", shape.width * i / 50)
 				local h = widthOnly and shape.height or Clamp("height", shape.height * i / 50)
 				local good, px = Readable(w, h)

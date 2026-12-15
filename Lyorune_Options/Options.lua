@@ -8999,7 +8999,7 @@ local function Chapters()
 			{ "Texte", tab = "Texte et mana", {
 				{ "custom", ILL.Text },
 				{ "check", "showName", "Nom du joueur", full = true },
-				{ "seg", "text", "Texte de vie", nil, "Au bout de la ligne du nom en Tuile et Bandeau, sous le nom en Barre et Carré. « Vie et total » demande sa propre ligne : quand la case est trop étroite (Carré) ou trop basse pour deux lignes (Barre, Bandeau), le pourcentage s'écrit à la place, le nom garde toute sa place.", pick = ILL.PICK_TEXT },
+				{ "seg", "text", "Texte de vie", nil, "Au bout de la ligne du nom en Tuile, sous le nom en Barre, Carré et Bandeau. « Vie et total » demande sa propre ligne : quand la case est trop étroite (Carré, Bandeau) ou trop basse pour deux lignes (Barre), le pourcentage s'écrit à la place, le nom garde toute sa place.", pick = ILL.PICK_TEXT },
 				{ "step", "fontSize", "Taille du texte", "Taille du nom et du texte de vie." },
 			} },
 			{ "Barre de mana", {
@@ -9020,7 +9020,7 @@ local function Chapters()
 				{ "check", "showClassIcon", "Icône de classe", "Une petite icône de la classe du joueur sur sa case : après l'icône de rôle en Barre et en Bandeau, en haut à gauche en Tuile et en Carré, après le rôle et le chef. Sa place et sa taille se règlent dans l'éditeur de placement.", desc = "La classe de chaque joueur, en image." },
 				{ "check", "showMarker", "Marqueur de raid", "Le marqueur de raid (crâne, étoile...) au centre de la case, sous les alertes : une alerte le cache le temps qu'elle dure." },
 				{ "check", "showLeader", "Chef de groupe et assistants", short = "Chef et assistants", desc = "Une couronne sur la case du chef, un petit drapeau sur celles des assistants en raid." },
-				{ "check", "showDefensives", "Gros défensifs des joueurs", "Mur protecteur, Bouclier divin, Bénédiction de protection, Écorce, Évasion, Bloc de glace... : posés par n'importe qui, avec un liseré bleu, même en combat. Un seul, au coin bas droit de la case ; deux au plus en Barre et en Bandeau, juste avant le chiffre de vie. Un de vos sorts de la liste quitte alors la rangée de vos soins.", desc = "Mur protecteur, Bouclier divin, Écorce... : posés par n'importe qui." },
+				{ "check", "showDefensives", "Gros défensifs des joueurs", "Mur protecteur, Bouclier divin, Bénédiction de protection, Écorce, Évasion, Bloc de glace... : posés par n'importe qui, avec un liseré bleu, même en combat. Un seul, au coin bas droit de la case ; deux au plus en Barre, juste avant le chiffre de vie, et en Bandeau, juste avant les icônes du bout. Un de vos sorts de la liste quitte alors la rangée de vos soins.", desc = "Mur protecteur, Bouclier divin, Écorce... : posés par n'importe qui." },
 			} },
 			{ "Icône au centre", master = "showCenter", {
 				{ "check", "showCenter", "Icône au centre de la case", "Réponse à l'appel, résurrection en cours, soin refusé car hors de vue, invocation, autre phase, joueur très loin. Éteinte : aucune de ces icônes (un joueur très loin reste estompé).", desc = "Appel, résurrection, hors de vue, invocation, joueur très loin." },
