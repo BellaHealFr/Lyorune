@@ -1961,8 +1961,9 @@ function Z.CellSigns(b)
 	b.marker:SetPoint("CENTER")
 	b.marker:Hide()
 
-	-- Mana basse d'un soigneur : une boisson, montrée par la courbe du jeu (UpdatePower)
-	b.lowMana = top:CreateTexture(nil, "OVERLAY")
+	-- Mana basse d'un soigneur : une boisson, montrée par la courbe du jeu (UpdatePower). Toujours devant la couronne
+	-- du chef, sur la même couche : sans sous-niveau, le jeu choisit lequel passe devant (C88)
+	b.lowMana = top:CreateTexture(nil, "OVERLAY", nil, 1)
 	b.lowMana:SetTexture("Interface\\Icons\\INV_Drink_07")
 	b.lowMana:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 	b.lowMana:Hide()

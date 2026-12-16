@@ -906,6 +906,9 @@ step("mode test vivant : groupe plus vivant (portee, menace, defensifs, absorpti
   -- l'autre soigneur du groupe 2 (place 7, releve pour l'essai) : mana basse, il boit, puis repart
   live[7].health, live[7].mana, live[7].drink = 80, 15, nil Z:RefreshPreview()
   assert(cellOf(7).lowMana:IsShown(), "mana basse sous le seuil")
+  -- C88 : la boisson passe devant la couronne du chef (même couche, sous-niveau au-dessus)
+  local cell = cellOf(7)
+  assert(cell.lowMana._layer == cell.leader._layer and (cell.lowMana._sublevel or 0) > (cell.leader._sublevel or 0), "boisson derriere la couronne")
   live[7].mana = 10 Z.PreviewTick()
   assert(live[7].drink and cellOf(7).drinkIcon and cellOf(7).drinkIcon:IsShown(), "il boit")
   for _ = 1, 30 do Z.PreviewTick() end
