@@ -469,10 +469,24 @@ end)
 -- Actions interdites en combat (taille, disposition, clics) : remises à la fin du combat
 ----------------------------------------------------------------------------------------------------
 local pending = {}
+-- C89 : prévenir seulement le joueur qui vient de changer un réglage (une fenêtre de réglages de Lyorune ouverte), une
+-- fois par combat. Les remises automatiques (groupe qui change, sort appris, profil par taille) se font en silence.
+local SETTING_WINDOWS = { "LyoruneOptions", "LyoruneMacros", "LyorunePlacement", "LyoruneProfileCopy" }
+local told = false
+local function Settling()
+	for _, name in ipairs(SETTING_WINDOWS) do
+		local window = _G[name]
+		if window and window:IsShown() then return true end
+	end
+	return false
+end
 
 function Z:Safe(key, fn)
 	if InCombatLockdown() then
-		if not next(pending) then Z:Print(Z.L["modification appliquée à la fin du combat."]) end
+		if not told and Settling() then
+			told = true
+			Z:Print(Z.L["réglage gardé : le jeu interdit de changer les cadres en combat, il s'appliquera dès la fin du combat."])
+		end
 		pending[key] = fn
 	else
 		Z:Try(tostring(key), fn) -- un arrêt est écrit au journal (C17), même si un autre addon tient les erreurs
@@ -480,6 +494,7 @@ function Z:Safe(key, fn)
 end
 
 Z:On("PLAYER_REGEN_ENABLED", function()
+	told = false
 	for key, fn in pairs(pending) do
 		pending[key] = nil
 		Z:Try("fin du combat : " .. tostring(key), fn) -- une action en erreur n'empêche pas les suivantes

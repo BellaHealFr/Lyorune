@@ -521,7 +521,7 @@ Z.translations.enUS = {
 
 	-- Cases et messages
 	["Mort"] = "Dead", ["Fantôme"] = "Ghost", ["Déco"] = "Offline",
-	["modification appliquée à la fin du combat."] = "change applied when combat ends.",
+	["réglage gardé : le jeu interdit de changer les cadres en combat, il s'appliquera dès la fin du combat."] = "setting kept: the game forbids changing the frames in combat, it will apply as soon as combat ends.",
 	["position verrouillée."] = "position locked.", ["position réinitialisée."] = "position reset.",
 	["position déverrouillée : faites glisser une étiquette « Groupe »."] = "position unlocked: drag a \"Group\" label.",
 	["impossible de déplacer les cadres en combat."] = "frames cannot be moved in combat.",

@@ -23509,6 +23509,27 @@ step("allegement : les textes des autres langues quittent la memoire", function(
   Z:SetLanguage()
 end)
 
+step("C89 : en combat, le message de report ne parle qu'au joueur qui change un reglage", function()
+  local printed, Print = {}, Z.Print
+  Z.Print = function(_, text) printed[#printed + 1] = text end
+  local ran = 0
+  Z:ToggleOptions("Accueil") -- (creee hors combat, puis cachee)
+  LyoruneOptions:Hide()
+  COMBAT = true
+  Z:Safe("essai C89", function() ran = ran + 1 end)
+  local silent = #printed == 0
+  LyoruneOptions:Show()
+  Z:Safe("essai C89", function() ran = ran + 1 end)
+  Z:Safe("essai C89 bis", function() ran = ran + 1 end)
+  local told = #printed
+  COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
+  LyoruneOptions:Hide()
+  Z.Print = Print
+  assert(silent, "message sans fenetre de reglages : " .. tostring(printed[1]))
+  assert(told == 1 and printed[1]:find("fin du combat", 1, true), "fenetre ouverte : un seul message, " .. told)
+  assert(ran == 2, "actions remises a la fin du combat : " .. ran)
+end)
+
 step("aucune variable globale imprevue", function()
 
   local allowed = { NS = true, FAILED = true, TICK = true, LAST_ERROR = true, BEFORE = true, Lyorune = true, LyoruneDB = true,
