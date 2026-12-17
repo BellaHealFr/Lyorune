@@ -80,6 +80,7 @@ Z.defaults = {
 
 	-- Apparence
 	shape = "TILE",            -- forme des cases : Barre, Tuile, Carré, Bandeau (chacune règle taille, texte et mana)
+	shapeSizes = {},           -- C90 : taille, texte et mana laissés sur chaque forme, rendus au retour : shapeSizes.TILE.width
 	corners = "SHARP",         -- angles des cases : droits ou arrondis
 	groupPanel = false,        -- fond et bordure autour de chaque groupe
 	theme = "PURE", texture = "THEME",

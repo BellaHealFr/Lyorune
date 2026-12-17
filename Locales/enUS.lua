@@ -673,7 +673,8 @@ Z.translations.enUS = {
 	-- Forme des cases, angles, couleurs (1.9.0)
 	["Forme des cases"] = "Cell shape", ["Barre"] = "Bar", ["Tuile"] = "Tile", ["Carré"] = "Square", ["Bandeau"] = "Strip",
 	["Cases de %d x %d, texte %d."] = "Cells of %d x %d, text %d.",
-	["Chaque valeur se retouche ensuite dans le chapitre Apparence."] = "Each value can then be fine-tuned in the Look chapter.",
+	["Chaque valeur se retouche ensuite dans le chapitre Apparence ; chaque forme garde les vôtres."] = "Each value can then be fine-tuned in the Look chapter; each shape keeps yours.",
+	["Vos cases de %d x %d, texte %d, gardées de votre dernier passage."] = "Your cells of %d x %d, text %d, kept from your last visit.",
 	["Se range seule selon la hauteur : le texte en haut, une ou deux rangées d'icônes dessous ; plus basse, le texte à gauche et les icônes au bout."] = "Lays itself out by height: text at the top, one or two rows of icons below; lower, text on the left and icons at the end.",
 	["Se range seule selon la hauteur : vos soins en haut, les affaiblissements en bas, le nom au milieu ; plus basse, comme la Barre, puis comme le Bandeau."] = "Lays itself out by height: your heals at the top, debuffs at the bottom, the name in the middle; lower, like the Bar, then like the Strip.",
 	["Vos soins en haut, les affaiblissements en bas, le nom au milieu ; chaque rangée passe sur deux lignes quand la hauteur le permet."] = "Your heals at the top, debuffs at the bottom, the name in the middle; each row goes onto two lines when the height allows.",

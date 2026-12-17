@@ -649,8 +649,14 @@ local function BuildThumb(parent, id, label, onClick, width)
 		UI.PickColors(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(L[label], UI.accent[1], UI.accent[2], UI.accent[3])
-		GameTooltip:AddLine(L["Cases de %d x %d, texte %d."]:format(shape.width, shape.height, shape.fontSize), 1, 1, 1)
-		GameTooltip:AddLine(L["Chaque valeur se retouche ensuite dans le chapitre Apparence."], 0.6, 0.64, 0.7, true)
+		-- (C90 : une forme déjà réglée revient à vos tailles, Z:ApplyShape)
+		local mine = self.id ~= Z.db.shape and type(Z.db.shapeSizes) == "table" and Z.db.shapeSizes[self.id]
+		if type(mine) == "table" and mine.width and mine.height and mine.fontSize then
+			GameTooltip:AddLine(L["Vos cases de %d x %d, texte %d, gardées de votre dernier passage."]:format(mine.width, mine.height, mine.fontSize), 1, 1, 1)
+		else
+			GameTooltip:AddLine(L["Cases de %d x %d, texte %d."]:format(shape.width, shape.height, shape.fontSize), 1, 1, 1)
+		end
+		GameTooltip:AddLine(L["Chaque valeur se retouche ensuite dans le chapitre Apparence ; chaque forme garde les vôtres."], 0.6, 0.64, 0.7, true)
 		GameTooltip:AddLine(" ")
 		GameTooltip:AddLine(L[LINE.SHAPE.LAYOUT[self.id]], 1, 1, 1, true)
 		GameTooltip:AddLine(L["Icônes à 16 px, jamais moins, sauf si « Petite case : retirer le moins utile » est décoché : elles rapetissent alors pour toutes tenir. Les curseurs ne descendent pas sous la plus petite case où le nom, la vie, un de vos soins et un affaiblissement tiennent."], 0.6, 0.64, 0.7, true)

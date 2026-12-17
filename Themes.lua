@@ -1518,8 +1518,24 @@ function Z:ApplyShape(id)
 	local undo = { shape = Z.db.shape }
 	for _, key in ipairs(Z.shapeKeys) do undo[key] = Z.db[key] end
 	Z.shapeUndo = undo
-	Z.db.shape = id
-	for _, key in ipairs(Z.shapeKeys) do Z.db[key] = shape[key] end
+	-- C90 : la forme quittée garde sa taille, son texte et sa mana (les décalages des éléments se calculent dessus) ;
+	-- une forme déjà réglée les retrouve. Forme jamais réglée, ou forme déjà choisie cliquée : ses valeurs d'origine.
+	local db, sizes = Z.db, Z.db.shapeSizes
+	if type(sizes) ~= "table" then sizes = {} db.shapeSizes = sizes end
+	local back = db.shape ~= id and sizes[id] or nil
+	if db.shape ~= id then
+		local kept = {}
+		for _, key in ipairs(Z.shapeKeys) do kept[key] = undo[key] end
+		sizes[db.shape] = kept
+	else
+		sizes[id] = nil
+	end
+	db.shape = id
+	for _, key in ipairs(Z.shapeKeys) do
+		local value = type(back) == "table" and tonumber(back[key])
+		db[key] = value and math.max(Z.limits[key][1], math.min(Z.limits[key][2], value)) or shape[key]
+	end
+	Z.RaiseCell() -- (jamais sous la taille minimale de la forme)
 	Z:Refresh()
 end
 
