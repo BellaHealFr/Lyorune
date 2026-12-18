@@ -23705,6 +23705,25 @@ step("ciblage 1.70.0 : viseur, cible de ma focalisation, Assister", function()
     assert(Z.AimState() == nil and not Aimed(mage), "reglage coupe")
     local cell = CreateFrame("Frame", nil, UIParent) cell:SetSize(130, 46)
     Z.PaintAim(cell, "ORANGE") assert(cell.aim:IsShown(), "viseur") Z.PaintAim(cell, nil) assert(not cell.aim:IsShown())
+    -- cases factices : viseur sur le 1er tank du mode test, jamais dans le petit faux groupe des options (maquette) ;
+    -- vignettes du viseur sans couronne ni drapeau d'assistant (pose.leader == false)
+    Z.db.hitMark, Z.db.hitColor = true, "ORANGE"
+    local fake = Z.FakeCell(UIParent)
+    Z.DrawFakeCell(fake, 1, false, 130, 46)
+    assert(fake.aim and fake.aim:IsShown(), "mode test : viseur sur le premier tank")
+    fake.noAim = true
+    Z.DrawFakeCell(fake, 1, false, 130, 46)
+    assert(not fake.aim:IsShown(), "petit faux groupe des options : sans viseur")
+    local oldLeader = Z.db.showLeader
+    Z.db.showLeader = true
+    local fig = Z.FakeCell(UIParent)
+    Z.DrawFakeCell(fig, 1, false, 130, 46, nil, Z.FakePose({ class = "WARRIOR", name = "Torvald" }))
+    assert(fig.leader:IsShown(), "bande : couronne sur la case 1 par defaut")
+    Z.DrawFakeCell(fig, 1, false, 130, 46, nil, Z.FakePose({ class = "WARRIOR", name = "Torvald", leader = false }))
+    assert(not fig.leader:IsShown(), "bande du viseur : sans couronne")
+    Z.DrawFakeCell(fig, 6, false, 130, 46, nil, Z.FakePose({ class = "SHAMAN", name = "Garok", leader = false }))
+    assert(not fig.leader:IsShown(), "bande du viseur : sans drapeau d'assistant")
+    Z.db.showLeader, Z.db.hitMark = oldLeader, false
     -- surveillance des fonctions du jeu (/lyorune diag) : la barre de nom et le reglage des barres
     local watched = table.concat(Z.optionalAPI, "|")
     assert(watched:find("C_NamePlate.GetNamePlateForUnit", 1, true) and watched:find("GetCVarBool", 1, true), "fonctions du viseur surveillees")

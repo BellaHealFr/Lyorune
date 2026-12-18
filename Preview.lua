@@ -656,8 +656,8 @@ local function Fill(cell, index, sample, pose)
 	Z.PlaceLeader(cell) -- l'icône de rôle vient d'apparaître ou de disparaître (C24)
 	-- (retirée d'une petite case qui manque de place, comme en vrai : point E)
 	if db.showClassIcon and not enemy and not Z.Retreated(cell.rows, "class") then Z.SetClassIcon(cell.class, class) else cell.class:Hide() end
-	-- Chef de groupe sur la première case, un assistant par groupe de cinq en raid
-	local leader = db.showLeader and ((sample or index == 1) and "LeaderIcon" or size > 5 and slot == 0 and "AssistantIcon")
+	-- Chef de groupe sur la première case, un assistant par groupe de cinq en raid (bande : pose.leader == false, aucun)
+	local leader = db.showLeader and not (pose and pose.leader == false) and ((sample or index == 1) and "LeaderIcon" or size > 5 and slot == 0 and "AssistantIcon")
 	if leader then cell.leader:SetTexture("Interface\\GroupFrame\\UI-Group-" .. leader) end
 	cell.leader:SetShown(leader and true or false)
 	-- Barre de ressource comme sur les vraies cases : mana, rage, énergie ou focalisation selon la classe.
@@ -713,10 +713,11 @@ local function Fill(cell, index, sample, pose)
 	if state then threat = state.threat elseif sample or slot == 0 then threat = 3 end
 	Z.PaintThreat(cell, not dead and threat or nil)
 	-- viseur (Aim.lua). Bande : pose.aim (le viseur, s'il est coché). Mode test : le premier tank est frappé par ma cible.
+	-- (petit faux groupe des options, cell.noAim : jamais, comme la maquette)
 	local aimed
 	if pose then
 		aimed = pose.aim
-	elseif not sample and not cell.isPet then
+	elseif not sample and not cell.isPet and not cell.noAim then
 		aimed = db.hitMark and index == 1
 	end
 	Z.PaintAim(cell, not dead and aimed and db.hitColor or nil)
@@ -1095,7 +1096,7 @@ end
 -- health, mine (mon soin en route), others (celui d'un autre soigneur), shield, healAbsorb, hotLeft (mes soins sur
 -- la durée sur la barre), pending ; veil (voile de l'incantation, de 0 à 1), range (1 : hors de portée, 2 : très
 -- loin), los (œil hors de vue), dispelKind (un type que je dissipe : cadre et image du type), debuffs (la rangée des
--- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), threat (menace, 0 à 3), target (bordure de ma cible), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi), bigAura et controlAura (grande icône et contrôle subi), glow (contour doré),
+-- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), threat (menace, 0 à 3), target (bordure de ma cible), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi), bigAura et controlAura (grande icône et contrôle subi), glow (contour doré), leader (false : ni couronne ni drapeau d'assistant),
 -- private (images des auras privées) ; glide (posé par UI.Band : les barres glissent). Aucune valeur lue sur un vrai
 -- joueur.
 function Z.FakePose(fields)
