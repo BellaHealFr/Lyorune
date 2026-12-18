@@ -565,6 +565,8 @@ local function ApplyProfile(db, profile)
 		local accepted = Accept(key, value)
 		if accepted ~= nil then db[key] = accepted end
 	end
+	-- C90 : un profil d'avant la 1.70.0 n'a pas de tailles gardées par forme ; celles du profil quitté ne le suivent pas
+	if type(profile.shapeSizes) ~= "table" then db.shapeSizes = {} end
 end
 
 -- Charge un profil. Le profil en cours garde d'abord ce qui a été réglé pendant qu'il était actif.

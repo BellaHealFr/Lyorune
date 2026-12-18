@@ -45,6 +45,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 
 - A trinket can go with the spell.
 - Another click stops casting.
+- A click can also take the player's target (Assist).
 - A counter shows which clicks you really use.
 - Lyorune warns you if the game's click casting uses the same combination.
 - The game's ping key on a frame marks the player for the whole group.
@@ -90,6 +91,8 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - Resurrections and summons: in progress, received with the time left to accept, green check mark when the player
   gets back up.
 - Threat.
+- In dungeons and raids, player hit by my target (a crosshair on the four corners, following my target or my focus), through
+  the threat of enemy nameplates.
 - Range in three levels.
 - Group leader (never on top of the role icon).
 - Class and DPS icons if you wish.
@@ -168,7 +171,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - Separate frame for tanks.
 - Pets facing their owner.
 - Pinned players kept apart.
-- Target and focus cells: a friendly non-player character (an escort) is healed with a click too.
+- Target, target of target, focus and focus target cells (the last one with the player's auras, in combat too; an enemy shows none): a friendly non-player character (an escort) is healed with a click too.
 
 ## Test mode
 

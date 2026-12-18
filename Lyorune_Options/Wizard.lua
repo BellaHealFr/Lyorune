@@ -108,12 +108,14 @@ local function ShapePage(parent)
 	parent.Update, parent.thumbs, parent.real = Update, thumbs, real
 end
 
--- La page des formes pose la forme en direct : sans réponse validée, la forme d'avant revient
+-- La page des formes pose la forme en direct : sans réponse validée, la forme d'avant revient, avec les tailles
+-- gardées de chaque forme (C90 : un clic sur une vignette les range ou les remet à l'origine)
 local function RestoreShape()
 	local changed = false
 	for key, value in pairs(before.values) do
 		if Z.db[key] ~= value then Z.db[key], changed = value, true end
 	end
+	Z.db.shapeSizes = CopyTable(before.sizes)
 	Z.shapeUndo = before.undo
 	if changed then Z:Refresh() end
 end
@@ -210,7 +212,7 @@ function Z:StartWizard()
 	-- celle que sa page des formes a posée en direct (« Passer » la rétablit)
 	if not running then fromOptions = options and options:IsShown() or false end
 	if not window:IsShown() then
-		before = { values = { shape = Z.db.shape }, undo = Z.shapeUndo }
+		before = { values = { shape = Z.db.shape }, undo = Z.shapeUndo, sizes = CopyTable(type(Z.db.shapeSizes) == "table" and Z.db.shapeSizes or {}) }
 		for _, key in ipairs(Z.shapeKeys) do before.values[key] = Z.db[key] end
 	end
 	running = true

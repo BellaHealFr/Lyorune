@@ -712,6 +712,14 @@ local function Fill(cell, index, sample, pose)
 	local threat
 	if state then threat = state.threat elseif sample or slot == 0 then threat = 3 end
 	Z.PaintThreat(cell, not dead and threat or nil)
+	-- viseur (Aim.lua). Bande : pose.aim (le viseur, s'il est coché). Mode test : le premier tank est frappé par ma cible.
+	local aimed
+	if pose then
+		aimed = pose.aim
+	elseif not sample and not cell.isPet then
+		aimed = db.hitMark and index == 1
+	end
+	Z.PaintAim(cell, not dead and aimed and db.hitColor or nil)
 	local low = db.lowHealth and not dead and not cell.isPet and health <= db.lowHealthAt
 	cell.low.fill:SetAlpha(low and 1 or 0) -- vie restante en rouge ; montrée ici même hors combat, pour la voir (C32)
 	-- (bande : pose.target, la bordure blanche de ma cible ; sinon ma case du faux groupe la porte, comme avant)

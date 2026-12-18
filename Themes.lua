@@ -1511,38 +1511,55 @@ function Z.PassRows(pass)
 	return pass.rows
 end
 
+-- C90 : les tailles que prendrait la forme « id » si on la choisissait (Z:ApplyShape, et l'infobulle de sa vignette) :
+-- celles laissées à votre dernier passage, ramenées dans les bornes ; une valeur absente ou abîmée, une forme jamais
+-- réglée, ou la forme déjà choisie : ses valeurs d'origine. Renvoie aussi true si ce sont les vôtres.
+function Z.ShapeSizes(id)
+	local shape, sizes = Z.shapes[id], Z.db.shapeSizes
+	local back = id ~= Z.db.shape and type(sizes) == "table" and sizes[id] or nil
+	if type(back) ~= "table" then back = nil end
+	local values, mine = {}, false
+	for _, key in ipairs(Z.shapeKeys) do
+		local value = back and tonumber(back[key])
+		if value then mine = true end -- (une table vide ou abîmée ne compte pas : « gardées » serait faux)
+		values[key] = value and math.max(Z.limits[key][1], math.min(Z.limits[key][2], value)) or shape[key]
+	end
+	return values, mine
+end
+
+-- C90 : la forme quittée garde sa taille, son texte et sa mana (les décalages des éléments se calculent dessus)
+local function KeepSizes(db)
+	if type(db.shapeSizes) ~= "table" then db.shapeSizes = {} end
+	local kept = {}
+	for _, key in ipairs(Z.shapeKeys) do kept[key] = db[key] end
+	db.shapeSizes[db.shape] = kept
+end
+
 -- Choisit une forme. L'état d'avant est gardé : « Revenir » le rétablit (Z:UndoShape).
 function Z:ApplyShape(id)
-	local shape = Z.shapes[id]
-	if not shape then return end
-	local undo = { shape = Z.db.shape }
-	for _, key in ipairs(Z.shapeKeys) do undo[key] = Z.db[key] end
+	if not Z.shapes[id] then return end
+	local db = Z.db
+	local undo = { shape = db.shape }
+	for _, key in ipairs(Z.shapeKeys) do undo[key] = db[key] end
 	Z.shapeUndo = undo
-	-- C90 : la forme quittée garde sa taille, son texte et sa mana (les décalages des éléments se calculent dessus) ;
-	-- une forme déjà réglée les retrouve. Forme jamais réglée, ou forme déjà choisie cliquée : ses valeurs d'origine.
-	local db, sizes = Z.db, Z.db.shapeSizes
-	if type(sizes) ~= "table" then sizes = {} db.shapeSizes = sizes end
-	local back = db.shape ~= id and sizes[id] or nil
+	-- C90 : une forme déjà réglée retrouve ses tailles. Forme jamais réglée, ou forme déjà choisie cliquée : ses
+	-- valeurs d'origine.
+	local values = Z.ShapeSizes(id) -- (lu avant que la forme quittée ne soit rangée)
 	if db.shape ~= id then
-		local kept = {}
-		for _, key in ipairs(Z.shapeKeys) do kept[key] = undo[key] end
-		sizes[db.shape] = kept
+		KeepSizes(db)
 	else
-		sizes[id] = nil
+		if type(db.shapeSizes) == "table" then db.shapeSizes[id] = nil end
 	end
 	db.shape = id
-	for _, key in ipairs(Z.shapeKeys) do
-		local value = type(back) == "table" and tonumber(back[key])
-		db[key] = value and math.max(Z.limits[key][1], math.min(Z.limits[key][2], value)) or shape[key]
-	end
-	Z.RaiseCell() -- (jamais sous la taille minimale de la forme)
-	Z:Refresh()
+	for _, key in ipairs(Z.shapeKeys) do db[key] = values[key] end
+	Z:Refresh() -- (Z:Refresh commence par Z.RaiseCell : jamais sous la taille minimale de la forme)
 end
 
 function Z:UndoShape()
 	local undo = Z.shapeUndo
 	if not undo then return end
 	Z.shapeUndo = nil
+	if undo.shape ~= Z.db.shape then KeepSizes(Z.db) end -- (C90 : la forme quittée par « Revenir » garde aussi ses tailles)
 	for key, value in pairs(undo) do Z.db[key] = value end
 	Z:Refresh()
 end

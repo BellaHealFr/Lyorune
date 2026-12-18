@@ -1168,6 +1168,7 @@ local function UpdateAll(b)
 	UpdateCenter(b)
 	UpdateTarget(b)
 	UpdateAssign(b)
+	if Z.PaintAimCell then Z.PaintAimCell(b) end -- viseur (Aim.lua)
 	Z.QueueAuras(b)
 end
 
@@ -2313,13 +2314,14 @@ frameDefs[#frameDefs + 1] = { key = "pinned", name = "LyorunePinned", template =
 -- « Familiers » collée à droite des groupes (sous la première ligne si les groupes sont en lignes), qui les suit :
 -- son étiquette déplace tout le cadre principal.
 frameDefs[#frameDefs + 1] = { key = "pets", name = "LyorunePets", template = "SecureGroupPetHeaderTemplate", pos = "pos", label = "Familiers" }
--- Cadre « Cible » (#25) : trois cases fixes, chacune avec son interrupteur. Ce n'est pas un en-tête de groupe :
--- Lyorune crée lui-même les trois boutons sécurisés, et le jeu les montre ou les cache selon que l'unité existe.
+-- Cadre « Cible » (#25) : quatre cases fixes, chacune avec son interrupteur. Ce n'est pas un en-tête de groupe :
+-- Lyorune crée lui-même les quatre boutons sécurisés, et le jeu les montre ou les cache selon que l'unité existe.
 frameDefs[#frameDefs + 1] = { key = "extra", extra = true, name = "LyoruneExtra", template = "SecureHandlerStateTemplate", pos = "extraPos", label = "Cible", always = true }
 local EXTRA_SLOTS = {
 	{ unit = "target", option = "showTarget" },
 	{ unit = "targettarget", option = "showTargetTarget" }, -- aucun événement du jeu pour elle : revue avec la portée
 	{ unit = "focus", option = "showFocus" },
+	{ unit = "focustarget", option = "showFocusTarget" }, -- comme la cible de ma cible : revue avec la portée
 }
 local extraButtons = {}
 Z.extraButtons = extraButtons -- rangées à leur place, avec des trous (Clicks.lua : leur rang choisi)
@@ -3085,6 +3087,9 @@ function Z:Refresh()
 	rangeAlpha = db.rangeAlpha / 100
 	BuildCurves()
 	Z:Safe("layout", ApplyLayout)
+	if Z.WatchTargets then Z.WatchTargets() end -- cible de ma focalisation écoutée seulement si sa case est cochée
+	-- Viseur relu avant le passage sur les cases (Aim.lua), qui le dessinent : un seul passage
+	if Z.RefreshAim then Z:RefreshAim(true) end
 	if Z.BeginAuraPass then Z.BeginAuraPass() end -- filtres des conteneurs d'auras calculés une fois (Containers.lua)
 	local pass = {} -- rangées d'icônes des cases de joueurs : un seul calcul pour toutes (Z.PassRows)
 	for _, b in ipairs(buttons) do
@@ -3219,14 +3224,24 @@ function Z:CreateFrames()
 		end
 	end
 	Z:On("PLAYER_TARGET_CHANGED", RefreshExtra("target", "targettarget"))
-	Z:On("PLAYER_FOCUS_CHANGED", RefreshExtra("focus"))
-	-- Changement de cible de ma cible : écouté pour ma cible seulement (le jeu l'enverrait sinon pour chaque joueur
-	-- du raid et chaque plaque de nom)
+	Z:On("PLAYER_FOCUS_CHANGED", RefreshExtra("focus", "focustarget"))
+	-- Changement de cible de ma cible ou de ma focalisation : écouté pour elles seulement (le jeu l'enverrait sinon
+	-- pour chaque joueur du raid et chaque plaque de nom)
+	-- (la focalisation seulement si la case de sa cible est cochée : coupée, elle n'écoute rien ; Z:Refresh la revoit)
 	local targetWatch = CreateFrame("Frame")
-	pcall(targetWatch.RegisterUnitEvent, targetWatch, "UNIT_TARGET", "target")
-	local refreshTargetTarget = RefreshExtra("targettarget")
-	targetWatch:SetScript("OnEvent", function(_, event)
-		Z:Try(event, refreshTargetTarget)
+	local watchingFocus
+	function Z.WatchTargets()
+		local focus = db.showFocusTarget and true or false
+		if focus == watchingFocus then return end
+		watchingFocus = focus
+		targetWatch:UnregisterEvent("UNIT_TARGET")
+		if focus then pcall(targetWatch.RegisterUnitEvent, targetWatch, "UNIT_TARGET", "target", "focus")
+		else pcall(targetWatch.RegisterUnitEvent, targetWatch, "UNIT_TARGET", "target") end
+	end
+	Z.WatchTargets()
+	local refreshTargetTarget, refreshFocusTarget = RefreshExtra("targettarget"), RefreshExtra("focustarget")
+	targetWatch:SetScript("OnEvent", function(_, event, unit)
+		Z:Try(event, unit == "focus" and refreshFocusTarget or refreshTargetTarget)
 		if Z.FitExtra then Z:Try(event, Z.FitExtra) end -- son rang choisi et sa version tank suivent aussi
 	end)
 	Z:On("RAID_TARGET_UPDATE", ForVisible(UpdateMarker))
@@ -3391,12 +3406,13 @@ function Z:CreateFrames()
 	Z:On("PLAYER_LOGOUT", function() Z:SaveFrameState("frameStateLogout") end)
 
 	-- Portée : le seul contrôle périodique de l'addon (2 fois par seconde, coût négligeable)
-	-- Le même passage efface peu à peu les icônes de mes soins qui finissent (réglage « hotFade »), et revoit la
-	-- case « cible de ma cible », pour laquelle le jeu n'envoie aucun événement.
+	-- Le même passage efface peu à peu les icônes de mes soins qui finissent (réglage « hotFade »), et revoit les
+	-- cases « cible de ma cible » et « cible de ma focalisation », pour lesquelles le jeu n'envoie aucun événement,
+	-- pas même pour leurs auras : UpdateAll les relit en entier (portée et auras comprises, Containers.lua :
+	-- UpdateAllAuras pour les cases du cadre « Cible »).
 	-- Mode performance : une fois par seconde seulement.
 	local everyCell = ForVisible(function(b)
-		if b.unit == "targettarget" then UpdateAll(b) end
-		UpdateRange(b)
+		if b.unit == "targettarget" or b.unit == "focustarget" then UpdateAll(b) else UpdateRange(b) end
 		if b.buffFighting then CheckFighting(b) end -- (rien à demander au jeu pour les autres cases)
 		if fighting then UpdateLow(b) end -- vie basse : jamais bloquée si le jeu tarde à envoyer un changement de vie (C32)
 		if db.hotFade then Z.FadeHots(b) end

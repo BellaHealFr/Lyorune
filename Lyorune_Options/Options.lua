@@ -644,18 +644,14 @@ local function BuildThumb(parent, id, label, onClick, width)
 		if onClick then onClick(self) else RefreshShownPages() end
 	end)
 	thumb:SetScript("OnEnter", function(self)
-		local shape = Z.shapes[self.id]
 		self.hover = true
 		UI.PickColors(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:SetText(L[label], UI.accent[1], UI.accent[2], UI.accent[3])
-		-- (C90 : une forme déjà réglée revient à vos tailles, Z:ApplyShape)
-		local mine = self.id ~= Z.db.shape and type(Z.db.shapeSizes) == "table" and Z.db.shapeSizes[self.id]
-		if type(mine) == "table" and mine.width and mine.height and mine.fontSize then
-			GameTooltip:AddLine(L["Vos cases de %d x %d, texte %d, gardées de votre dernier passage."]:format(mine.width, mine.height, mine.fontSize), 1, 1, 1)
-		else
-			GameTooltip:AddLine(L["Cases de %d x %d, texte %d."]:format(shape.width, shape.height, shape.fontSize), 1, 1, 1)
-		end
+		-- (C90 : les tailles qu'un clic donnera, les vôtres si cette forme a déjà été réglée, Themes.lua)
+		local sizes, mine = Z.ShapeSizes(self.id)
+		local text = mine and L["Vos cases de %d x %d, texte %d, gardées de votre dernier passage."] or L["Cases de %d x %d, texte %d."]
+		GameTooltip:AddLine(text:format(sizes.width, sizes.height, sizes.fontSize), 1, 1, 1)
 		GameTooltip:AddLine(L["Chaque valeur se retouche ensuite dans le chapitre Apparence ; chaque forme garde les vôtres."], 0.6, 0.64, 0.7, true)
 		GameTooltip:AddLine(" ")
 		GameTooltip:AddLine(L[LINE.SHAPE.LAYOUT[self.id]], 1, 1, 1, true)
@@ -1538,7 +1534,7 @@ local rows, barIcons = {}, {}
 local CLICK_ROW = { H = 26, SIGN_W = 22, KEY_W = 150, X_W = 26, COUNT_W = 40, TRINKET = 16, TRINKET_GAP = 3, GAP = 6,
 	PAD = 6, HOVER = 0.06, UNUSED = 0.45, WARN = "f0a040", WARN_INK = "7a2e00", BANNER_H = 32, BANNER_GAP = 6, ADD_H = 26,
 	-- « À quoi ça sert » d'une ligne : l'aide de la maquette, puis les deux notes de la page d'avant (rien de perdu)
-	HELP = "Un clic sur le sort le change ; glissez un sort du grimoire sur la ligne pour le poser. « + » : une variante (sur un ennemi, en JcJ, sur un tank, hors combat) ; « × » : retirer. Un clic ou une touche par ligne, autant que vous voulez, avec Alt, Ctrl, Maj ou leurs combinaisons. Le sort part sur la case survolée. Au départ, Alt + clic gauche cible le joueur et Alt + clic droit ouvre son menu. « Cibler » et « Menu du joueur » se posent sur toute ligne : en haut de la fenêtre des sorts." }
+	HELP = "Un clic sur le sort le change ; glissez un sort du grimoire sur la ligne pour le poser. « + » : une variante (sur un ennemi, en JcJ, sur un tank, hors combat) ; « × » : retirer. Un clic ou une touche par ligne, autant que vous voulez, avec Alt, Ctrl, Maj ou leurs combinaisons. Le sort part sur la case survolée. Au départ, Alt + clic gauche cible le joueur et Alt + clic droit ouvre son menu. « Cibler », « Menu du joueur », « Assister » et « Arrêter l'incantation » se posent sur toute ligne : en haut de la fenêtre des sorts." }
 local HOME = {} -- Accueil (plus bas) ; son dessin des raccourcis sert aussi à « Mes raccourcis » (HOME.listBinds)
 local clickList, specLine -- lignes du chapitre Sorts et raccourcis, créées à sa première ouverture
 local homeBinds -- « Vos raccourcis » de l'Accueil (HOME.Binds), redessinés avec la liste
@@ -1812,6 +1808,11 @@ local function OpenPicker(title, onChoose, spellsOnly, side)
 		stop:SetPoint("TOPLEFT", target, "BOTTOMLEFT", 0, -4)
 		stop.label:SetJustifyH("CENTER")
 		stop.tip = L["Interrompt le sort en cours, par exemple un long soin devenu inutile."]
+		local assist = UI.Button(picker.actions, L["Assister"], 92, 22, function() Choose("@assist") end)
+		assist:SetPoint("LEFT", stop, "RIGHT", 6, 0)
+		assist.label:SetJustifyH("CENTER")
+		assist.tip = L["Prend la cible de ce joueur. Un clic sur la case du tank, et vous visez ce qu'il combat."]
+		picker.assist = assist -- (côté allié seulement, comme la maquette : montré ou caché à chaque ouverture)
 		picker.hint = UI.Text(picker, 11)
 		picker.hint:SetPoint("BOTTOMLEFT", 14, 44)
 		UI.Paint(picker.hint, "dim")
@@ -1909,6 +1910,7 @@ local function OpenPicker(title, onChoose, spellsOnly, side)
 	picker:SetHeight(-top + 72)
 	picker:ClearAllPoints()
 	picker:SetPoint("CENTER", (spellsOnly or not window) and UIParent or window, "CENTER")
+	if picker.assist then picker.assist:SetShown(side ~= "enemy") end -- (Assister : côté allié, comme la maquette)
 	picker:Show()
 	UI.Lift(picker) -- déjà ouverte : repasse au-dessus
 	return picker
@@ -5607,8 +5609,8 @@ end
 
 -- Cadres affichés : votre écran en groupe de cinq. Le cadre « Groupe » et les familiers en face de leur maître
 -- (Preview.lua : « Familier », couleur pâlie du maître, à la taille réglée) ; « Tanks » ; « Épinglés » (votre vraie
--- liste) ; « Cible » : un seul cadre de trois cases, comme Frames.lua (ma cible, la cible de ma cible, ma
--- focalisation). « En combat » dans le coin quand les cadres ne paraissent qu'en combat.
+-- liste) ; « Cible » : un seul cadre de quatre cases au plus, comme Frames.lua (ma cible, la cible de ma cible, ma
+-- focalisation, la cible de ma focalisation). « En combat » dans le coin quand les cadres ne paraissent qu'en combat.
 function ILL.BuildScreen(f)
 	local S = ILL.SCREEN
 	local a = CreateFrame("Frame", nil, f)
@@ -5680,15 +5682,20 @@ function ILL.PaintScreen(a)
 		ILL.Leads(blocks.pinned, blocks.pinned.band, "showPinned")
 	end
 	local target, go = {}, nil
+	local enemy = ILL.ENEMY
 	if db.showTarget then
-		target[#target + 1] = { L["Ennemi"], ILL.ENEMY[1], ILL.ENEMY[2], ILL.ENEMY[3] }
+		target[#target + 1] = { L["Ennemi"], enemy[1], enemy[2], enemy[3] }
 		go = "showTarget"
 	end
 	if db.showTargetTarget then target[#target + 1] = group[1]; go = go or "showTargetTarget" end
 	if db.showFocus then target[#target + 1] = group[3]; go = go or "showFocus" end
+	if db.showFocusTarget then -- (maquette : « Brute » ; un ennemi n'a pas d'auras sur sa case, Auras.lua)
+		target[#target + 1] = { L["Brute"], enemy[1], enemy[2], enemy[3] }
+		go = go or "showFocusTarget"
+	end
 	blocks.target:SetShown(#target > 0)
 	if #target > 0 then
-		ILL.FillBlock(blocks.target, Label("Cible"), S.LABEL, target, 3, false, false)
+		ILL.FillBlock(blocks.target, Label("Cible"), S.LABEL, target, 4, false, false)
 		blocks.target:ClearAllPoints()
 		blocks.target:SetPoint("TOPLEFT", 300, -16)
 		ILL.Leads(blocks.target, blocks.target.band, go)
@@ -5704,7 +5711,7 @@ ILL.Screen = ILL.Make(function()
 	if db.showPinned and #Z:PinnedList() == 0 then caption = caption .. L[" ; aucun joueur épinglé"] end
 	return { { kind = "ecran", go = "visibility", caption = caption, captionW = 250,
 		build = ILL.BuildScreen, paint = ILL.PaintScreen } }
-end, { "visibility", "showSolo", "showTanks", "showTarget", "showTargetTarget", "showFocus", "showPinned", "pets",
+end, { "visibility", "showSolo", "showTanks", "showTarget", "showTargetTarget", "showFocus", "showFocusTarget", "showPinned", "pets",
 	"petSize", "showGroupLabels", "lockMode", "groupPanel", "classIntensity",
 	function() return table.concat(Z:PinnedList(), ",") end })
 
@@ -5859,6 +5866,48 @@ ILL.Threat = ILL.Make(function()
 	end
 	return figs
 end, { "threatShow", "threatGlow" })
+
+-- Joueur frappé par ma cible (Aim.lua, maquette secTarget) : l'ennemi suivi, le tank qu'il frappe (le viseur), l'autre
+-- tank. Barres de nom masquées : rien. Réglage coupé (décision de l'auteur, 17/12/2026, maquette) : l'effet reste montré,
+-- avec sa vraie légende, pour voir à quoi il sert avant de le cocher, sous le voile de la partie coupée (dep).
+-- L'état des barres de nom fait partie de sa signature : la touche V la redessine (CVAR_UPDATE, plus bas).
+ILL.HIT_WHO = { AUTO = "focalisation", focus = "votre focalisation", target = "votre cible" }
+ILL.Hit = ILL.Make(function()
+	local db, P = Z.db, Z.FakePose
+	local see = not db.hitMark or Z.EnemyPlatesShown()
+	return {
+		{ index = 7, w = 130, h = 46, go = "hitFollow", pose = P({ health = 88, enemy = true, name = L["Gardien"],
+			text = L[ILL.HIT_WHO[db.hitFollow] or "votre cible"] }),
+			caption = L[db.hitFollow == "AUTO" and "L'ennemi en focalisation : vous ciblez une alliée, le viseur le suit quand même" or "L'ennemi"] },
+		{ index = 1, w = 130, h = 46, go = "hitMark", pose = P({ class = "WARRIOR", name = "Torvald", health = 46, text = "-17 100",
+			aim = see }), caption = L[see and "Il frappe Torvald : le viseur est sur sa case" or "Rien ne s'allume"] },
+		{ index = 6, w = 130, h = 46, go = "hitColor", pose = P({ class = "SHAMAN", name = "Garok", health = 92 }),
+			caption = L["L'autre tank : rien. À l'échange, le viseur change de case"] },
+	}, 26 -- (écart de la maquette)
+end, { "hitMark", "hitFollow", "hitColor", function() return tostring(Z.EnemyPlatesShown()) end })
+-- Réglage coupé : une ligne sous ses vignettes dit que l'effet montré n'est pas encore allumé
+ILL.HIT_OFF = { "Viseur coupé", "Les vignettes montrent le viseur que vous verrez une fois « Joueur frappé par ma cible » coché." }
+function ILL.HitOffText()
+	if Z.db.hitMark then return nil end
+	return L["Coupé. En pâle : ce que vous verrez une fois « %s » coché."]:format(L["Joueur frappé par ma cible"])
+end
+ILL.HitOff = ReadNote(ILL.HitOffText, ILL.HIT_OFF[1], ILL.HIT_OFF[2])
+-- Barres de nom des ennemis masquées (réglage du jeu, lu, jamais changé) : le viseur reste éteint
+ILL.PLATES = { "Barres de nom ennemies", "Le jeu ne dit qui chaque ennemi frappe que par ses barres de nom : touche V pour les afficher." }
+function ILL.PlatesText()
+	if Z.EnemyPlatesShown() then return nil end -- (viseur coupé aussi, comme la maquette : on le sait avant de cocher)
+	return "|cffffb347" .. L["Barres de nom ennemies masquées : le viseur reste éteint (touche V pour les afficher)."] .. "|r"
+end
+ILL.PlatesNote = ReadNote(ILL.PlatesText, ILL.PLATES[1], ILL.PLATES[2])
+-- Touche V (ou réglage du jeu changé) pendant que la fenêtre est ouverte : la ligne orange et les vignettes du viseur
+-- suivent tout de suite. Le premier argument de CVAR_UPDATE est le nom du réglage, comparé en minuscules.
+ILL.cvarWatch = CreateFrame("Frame")
+ILL.cvarWatch:RegisterEvent("CVAR_UPDATE")
+ILL.cvarWatch:SetScript("OnEvent", function(_, _, name)
+	if type(name) ~= "string" or name:lower() ~= "nameplateshowenemies" then return end
+	-- (la ligne orange par le grisage, la vignette du viseur par sa signature : rien d'autre n'est redessiné)
+	if window and window:IsShown() and AfterChange then Z:Try("barres de nom des ennemis", AfterChange) end
+end)
 
 -- Mana des soigneurs : un soigneur à 18 % de mana (la boisson sous le seuil), un autre qui boit
 ILL.LOW_MANA = 18
@@ -8644,6 +8693,11 @@ MINI.DISPO.threatShowOFF = { MINI.Px(0, 72, MINI.MAGE) }
 MINI.DISPO.threatShowBAR = { MINI.Px(0, 72, MINI.MAGE), MINI.Px(0, 72, MINI.THREAT, 3, 9) }
 MINI.DISPO.threatShowBORDER = { MINI.Px(0, 72, MINI.RED), MINI.Px(2, 68, MINI.MAGE, 8, 2) }
 MINI.DISPO.threatShowBOTH = { MINI.Px(0, 72, MINI.RED), MINI.Px(2, 68, MINI.MAGE, 8, 2), MINI.Px(0, 72, MINI.THREAT, 3, 9) }
+-- Viseur (maquette MB["hitColor:*"], MB["hitFollow:*"]) : la couleur pleine ; l'ennemi en rouge, l'alliée ciblée en bleu
+for id, rgb in pairs(Z.AIM_COLORS) do MINI.DISPO["hitColor" .. id] = { MINI.Px(0, 72, { rgb[1], rgb[2], rgb[3], 1 }) } end
+MINI.DISPO.hitFollowAUTO = { MINI.Px(0, 25.2, MINI.RED), MINI.Px(25.2, 25.2, MINI.MAGE) }
+MINI.DISPO.hitFollowtarget = { MINI.Px(0, 50.4, MINI.RED) }
+MINI.DISPO.hitFollowfocus = { MINI.Px(0, 50.4, MINI.MAGE) }
 for _, choice in ipairs(Z.choices.lowManaHealers) do
 	local at = choice[1]
 	MINI.DISPO["lowManaHealers" .. at] = { MINI.Px(0, 72, MINI.PANEL), MINI.Px(0, at == 0 and 72 or at * 1.8 * 0.72, MINI.MANA, 4) }
@@ -8751,6 +8805,8 @@ do
 		[LINE.LayoutNote] = { { LINE.LAYOUT[1], LINE.LAYOUT[2] } },
 		[LINE.SmallNote] = { { LINE.SMALL[1], LINE.SMALL[2], Hidden = function() return LINE.SmallText() == nil end } },
 		[LINE.KeptNote] = { { LINE.KEPT[1], LINE.KEPT[2], Hidden = function() return LINE.KeptText() == nil end } },
+		[ILL.PlatesNote] = { { ILL.PLATES[1], ILL.PLATES[2], Hidden = function() return ILL.PlatesText() == nil end } },
+		[ILL.HitOff] = { { ILL.HIT_OFF[1], ILL.HIT_OFF[2], Hidden = function() return ILL.HitOffText() == nil end } },
 		[ProfileBox] = { { "Copier une partie d'un profil" }, { "Enregistrer sous" }, { "Mes profils", ILL.PROFILE.HELP } },
 		[ProfileGrid] = One("Profils automatiques"),
 		[PresetButtons] = One("Profils prêts à l'emploi", ILL.READY.HELP),
@@ -8811,7 +8867,7 @@ local function Chapters()
 				{ "custom", ILL.Behave },
 				{ "check", "castOnDown", "Lancer le sort dès l'appui (plus rapide)", short = "Lancer dès l'appui" },
 				{ "check", "autoRes", "Le même clic relève un joueur mort", short = "Le même raccourci relève un mort", "Si la cible est morte, votre sort de soin est remplacé par votre résurrection." },
-				{ "check", "enemyGuard", "Aucun soin sur un ennemi", "Sur une case qui montre un ennemi (Cible, Focalisation, allié sous Contrôle mental), un raccourci sans variante « Sur un ennemi » ne fait rien : votre soin ne part jamais vers lui. Cibler, Menu du joueur et Arrêter l'incantation marchent partout.", desc = "Un raccourci sans variante ennemie n'y fait rien." },
+				{ "check", "enemyGuard", "Aucun soin sur un ennemi", "Sur une case qui montre un ennemi (Cible, Focalisation, allié sous Contrôle mental), un raccourci sans variante « Sur un ennemi » ne fait rien : votre soin ne part jamais vers lui. Cibler, Menu du joueur, Assister et Arrêter l'incantation marchent partout.", desc = "Un raccourci sans variante ennemie n'y fait rien." },
 				{ "check", "clicksPerSpec", "Clics propres à chaque spécialisation", short = "Raccourcis par spécialisation", "Chaque groupe de talents a ses clics et ses touches ; ils changent tout seuls avec vos talents. Décoché : les mêmes partout.", fine = true },
 				{ "check", "externalClicks", "Laisser Clique ou le jeu gérer les clics", "À cocher seulement si vous préférez Clique ou le clic-soin du jeu : les clics de Lyorune sont alors coupés.", fine = true, full = true },
 			} },
@@ -8958,6 +9014,7 @@ local function Chapters()
 				{ "check", "showTarget", "Case de ma cible", "Dans un petit cadre « Cible », déplaçable : mêmes raccourcis et même apparence que les autres cases. Un ennemi est en rouge, sans icônes." },
 				{ "check", "showTargetTarget", "Case de la cible de ma cible", "Par exemple le joueur que le boss frappe. Dans le cadre « Cible », sous votre cible. Revue deux fois par seconde : le jeu ne prévient pas quand elle change." },
 				{ "check", "showFocus", "Case de ma focalisation", "Dans le cadre « Cible », sous les deux autres." },
+				{ "check", "showFocusTarget", "Case de la cible de ma focalisation", short = "Cible de ma focalisation", "Dans le cadre « Cible », sous les autres : le joueur que votre focalisation frappe, ou l'ennemi que votre tank combat. Avec les auras du joueur (un ennemi n'en montre pas), en combat aussi, comme la cible de votre cible." },
 				{ "check", "showPinned", "Cadre des joueurs épinglés", "Un petit cadre « Épinglés » avec les joueurs de la liste ci-dessous, par exemple un 2e tank. Pour épingler : survolez sa case et tapez /lyorune epingler.", desc = "Pour épingler : survolez une case et tapez /lyorune epingler." },
 				ListBox("pinned", "Joueurs épinglés", "Montrés dans le cadre « Épinglés ». Tapez un nom puis Entrée.", Z.CleanPinName, { dep = { "showPinned", true } }),
 				{ "button", "Épingler ma cible", PinTarget, "Aussi : survolez une case et tapez /lyorune epingler (une macro sur une touche, par exemple).", dep = { "showPinned", true } },
@@ -9073,6 +9130,15 @@ local function Chapters()
 				{ "check", "showTooltip", "Infobulle au survol (hors combat)", short = "Infobulle hors combat" },
 				{ "check", "clickTooltip", "Mes clics dans l'infobulle", short = "Mes raccourcis dans l'infobulle", "Au survol d'une case, hors combat : chaque clic et chaque touche avec son sort ou sa macro.", fine = true },
 				{ "check", "pingCells", "Signal du jeu sur une case", "Survolez une case et appuyez sur la touche de signal du jeu : le joueur est marqué pour tout le groupe, sans viser son personnage.", fine = true },
+			} },
+			{ "Joueur frappé par ma cible", tab = "Ciblage", master = "hitMark", {
+				{ "check", "hitMark", "Joueur frappé par ma cible", "En donjon et en raid, la case du joueur que votre cible attaque prend un viseur à ses quatre angles. Vous ciblez le boss et vous voyez tout de suite qui soigner, même quand les tanks échangent. Barres de nom ennemies nécessaires (touche V). En champ de bataille, le jeu ne le dit pas.", desc = "Un viseur sur la case de celui que votre cible frappe." },
+				{ "custom", ILL.Hit, dep = { "hitMark", true } },
+				{ "custom", ILL.HitOff, only = function() return ILL.HitOffText() ~= nil end },
+				{ "seg", "hitFollow", "Suivre", pick = MINI.DispoPick("hitFollow"), nil, "Au départ, votre cible si c'est un ennemi, sinon votre focalisation : vous pouvez cibler vos alliés pour les soigner, le viseur suit toujours le boss mis en focalisation.", dep = { "hitMark", true } },
+				{ "seg", "hitColor", "Couleur du viseur", pick = MINI.DispoPick("hitColor"), nil, "La forme suffit à le reconnaître : il ne se confond ni avec le bord blanc de votre cible, ni avec la menace.", dep = { "hitMark", true } },
+				{ "custom", ILL.PlatesNote, only = function() return ILL.PlatesText() ~= nil end },
+				{ "note", "En donjon et en raid : le jeu dit qui chaque ennemi frappe. En champ de bataille, il le cache.", 18 },
 			} },
 		} },
 		{ name = "Buffs et répartition", family = "Groupe", rune = 8, intro = "Vos buffs sur les joueurs, et qui soigne ou buffe qui dans le groupe.", sections = {
@@ -10239,12 +10305,13 @@ end
 
 -- Nombre de réglages changés depuis l'ouverture (une liste compte pour un). Le profil en cours seul ne compte pas :
 -- enregistrer un profil ne change aucun réglage (il revient quand même avec le reste, sinon le profil d'avant
--- recevrait de mauvais réglages).
+-- recevrait de mauvais réglages). Les tailles gardées de chaque forme non plus : un aller-retour entre deux formes
+-- les remplit sans rien changer de visible (C90).
 local function ChangedSinceOpen()
 	local count = 0
 	if not opened then return count end
 	for key, value in pairs(opened) do
-		if key ~= "activeProfile" and not UI.Same(value, Z.db[key]) then count = count + 1 end
+		if key ~= "activeProfile" and key ~= "shapeSizes" and not UI.Same(value, Z.db[key]) then count = count + 1 end
 	end
 	return count
 end

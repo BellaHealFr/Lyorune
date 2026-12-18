@@ -6,7 +6,8 @@
 --   "shift-1" Maj + clic gauche, "ctrl-shift-2" Ctrl + Maj + clic droit, "alt-ctrl-shift-3"...
 --   Les modifications s'écrivent toujours dans l'ordre du jeu : alt, ctrl, shift.
 --   La valeur est un nom de sort, "@target" (cibler), "@menu" (menu du joueur), "@stop" (arrêter
---   l'incantation) ou "@macro:Nom" (une macro de ma bibliothèque, voir Macros.lua).
+--   l'incantation), "@assist" (assister : prendre la cible du joueur) ou "@macro:Nom" (une macro de ma
+--   bibliothèque, voir Macros.lua).
 -- BIJOUX. Chaque raccourci peut utiliser un bijou (emplacement 13, 14 ou les deux) juste avant son sort :
 --   clickTrinkets.PRIEST["shift-1"] = 1 (bijou du haut), 2 (bijou du bas) ou 3 (les deux). Une touche au survol
 --   a pour identifiant « key:F ». Le bijou n'est utilisé que sur un joueur vivant.
@@ -118,8 +119,8 @@ Z.TRINKET_SLOTS = { 13, 14 } -- bijou 1 (masque 1) et bijou 2 (masque 2)
 -- Rangement, par jeu de clics comme les bijoux : clickVariants.PRIEST["shift-1"] = { enemy = "...", pvp = "...",
 -- tank = "...", ooc = "..." } (identifiant Z.TriggerId : « key:F » pour une touche). Rien de propre à une classe.
 -- GARDE « AUCUN SOIN SUR UN ENNEMI » (réglage enemyGuard, allumé au départ) : un raccourci sans variante ennemie
--- ne fait rien sur un ennemi (le jeu peut sinon renvoyer le soin sur vous) ; Cibler, Menu et Arrêter l'incantation
--- marchent partout.
+-- ne fait rien sur un ennemi (le jeu peut sinon renvoyer le soin sur vous) ; Cibler, Menu, Assister et Arrêter
+-- l'incantation marchent partout.
 ----------------------------------------------------------------------------------------------------
 Z.variantKinds = {
 	{ "enemy", "Sur un ennemi" },
@@ -162,9 +163,18 @@ function Z.TriggerId(trigger)
 	return trigger.kind == "click" and trigger.key or "key:" .. trigger.key
 end
 
+-- Actions sans sort, à un seul endroit : type du bouton sécurisé du jeu, nom affiché, et texte de macro s'il en faut.
+-- Rien ne s'y joint (ni bijou, ni rang, ni variante hors combat) et la garde « aucun soin sur un ennemi » les laisse passer.
+local SPECIAL = {
+	["@target"] = { type = "target", name = "Cibler" },
+	["@menu"] = { type = "togglemenu", name = "Menu du joueur" },
+	["@assist"] = { type = "assist", name = "Assister" }, -- prend la cible de l'unité de la case
+	["@stop"] = { type = "macro", name = "Arrêter l'incantation", macrotext = "/stopcasting" },
+}
+
 -- Une action qui lance quelque chose sur le joueur : on peut y joindre un bijou (pas à « cibler », « menu »...)
 function Z.TakesTrinket(value)
-	return type(value) == "string" and value ~= "" and value ~= "@target" and value ~= "@menu" and value ~= "@stop"
+	return type(value) == "string" and value ~= "" and not SPECIAL[value]
 end
 
 -- Le masque contient-il le bijou « index » (1 ou 2) ?
@@ -287,11 +297,24 @@ function Z:GetBinding(trigger)
 	end
 end
 
+-- Action sans sort (Assister, Cibler...) : ni « Sur un tank » ni « Hors combat », sinon le tank recevrait l'ancien
+-- sort. Sur une copie : MoveBinding garde la table d'origine pour la rendre au sort échangé.
+function Z.StripSpellVariants(variants, id, value)
+	local entry = variants[id]
+	if not value or Z.TakesTrinket(value) or not entry or (entry.tank == nil and entry.ooc == nil) then return end
+	local copy = CopyTable(entry)
+	copy.tank, copy.ooc = nil, nil
+	variants[id] = next(copy) ~= nil and copy or nil
+end
+
 -- Pose « value » sur un déclencheur (nil ou "" : retire le raccourci). Une touche déjà présente garde sa place.
 function Z:SetBinding(trigger, value, noApply)
 	if value == "" then value = nil end
-	if not Z.TakesTrinket(value) then Z:GetTrinkets()[Z.TriggerId(trigger)] = nil end -- raccourci retiré : bijoux retirés
-	if not value then Z:GetVariants()[Z.TriggerId(trigger)] = nil end -- et ses variantes
+	local id = Z.TriggerId(trigger)
+	if not Z.TakesTrinket(value) then Z:GetTrinkets()[id] = nil end -- raccourci retiré : bijoux retirés
+	local variants = Z:GetVariants()
+	if not value then variants[id] = nil -- et ses variantes
+	else Z.StripSpellVariants(variants, id, value) end
 	if trigger.kind == "click" then
 		if not Z.ParseClickKey(trigger.key) then return end
 		Z:GetClicks()[trigger.key] = value
@@ -339,6 +362,8 @@ function Z:MoveBinding(from, to)
 	trinkets[toId] = Z.TakesTrinket(moving) and fromMask or nil
 	variants[fromId] = other and toVariants or nil
 	variants[toId] = moving and fromVariants or nil
+	Z.StripSpellVariants(variants, fromId, other)
+	Z.StripSpellVariants(variants, toId, moving)
 	Z:MoveClickStats(fromId, toId)
 	Z:ApplyClicks()
 end
@@ -423,9 +448,8 @@ end
 -- Texte lisible de ce que fait un clic : sort, cibler, menu, ou macro (en jaune, en rouge si elle n'existe plus)
 function Z:ActionText(value)
 	local L = Z.L
-	if value == "@target" then return L["Cibler"] end
-	if value == "@menu" then return L["Menu du joueur"] end
-	if value == "@stop" then return L["Arrêter l'incantation"] end
+	local special = SPECIAL[value] -- (lire t[nil] est permis : nil)
+	if special then return L[special.name] end
 	local ref = Z.MacroRef(value)
 	if ref then
 		return (Z:FindMacro(ref) and "|cffffd060" or "|cffff6060") .. L["Macro"] .. "|r " .. ref
@@ -604,13 +628,10 @@ local function AddAction(attributes, prefix, suffix, value, options)
 	options = options or {}
 	local use = Z.TakesTrinket(value) and Z.TrinketLines(options.trinkets) or ""
 	local ooc = options.ooc and Z.ValidVariant("ooc", options.ooc) and Z.CastOf(options.ooc) and Z.TakesTrinket(value) and options.ooc
-	if value == "@target" then
-		attributes[prefix .. "type" .. suffix] = "target"
-	elseif value == "@menu" then
-		attributes[prefix .. "type" .. suffix] = "togglemenu"
-	elseif value == "@stop" then
-		attributes[prefix .. "type" .. suffix] = "macro"
-		attributes[prefix .. "macrotext" .. suffix] = "/stopcasting"
+	local special = SPECIAL[value] -- (lire t[nil] est permis : nil)
+	if special then
+		attributes[prefix .. "type" .. suffix] = special.type
+		if special.macrotext then attributes[prefix .. "macrotext" .. suffix] = special.macrotext end
 	elseif Z.MacroRef(value) or Z.IsMacro(value) then
 		-- une macro de ma bibliothèque, ou écrite sur le clic (avant la 1.6.0), sans la résurrection automatique ;
 		-- hors combat, le sort de la variante part et la macro s'arrête là
@@ -761,6 +782,10 @@ function Z:ApplyClicks()
 
 	local resPrefix = ResPrefix()
 	local trinkets, variants = Z:GetTrinkets(), Z:GetVariants()
+	-- Variantes « Sur un tank » et « Hors combat » restées sur une action sans sort (données d'avant la 1.70.0, profil
+	-- importé) : retirées ici, là où tous les raccourcis passent ; l'infobulle et les options ne les montrent plus
+	for key, value in pairs(Z:GetClicks()) do Z.StripSpellVariants(variants, key, value) end
+	for _, entry in ipairs(Z:GetHoverKeys()) do Z.StripSpellVariants(variants, "key:" .. entry.key, entry.spell) end
 	local onEnter = "self:ClearBindings()"
 	appliedPvP = InPvP()
 	local anyTank = false
@@ -779,7 +804,7 @@ function Z:ApplyClicks()
 			local v = variants[id] or {}
 			local wanted, ooc = value, v.ooc
 			if appliedPvP and v.pvp then wanted = v.pvp
-			elseif set == "tank" and v.tank then wanted, ooc = v.tank, nil end
+			elseif set == "tank" and v.tank and Z.TakesTrinket(value) then wanted, ooc = v.tank, nil end
 			AddAction(attributes, prefix, suffix, wanted, { res = resPrefix, trinkets = trinkets[id], ooc = ooc })
 			AddEnemy(attributes, harmKey, vbutton, v.enemy, wanted)
 		end
@@ -1478,7 +1503,7 @@ for _, event in ipairs({ "UNIT_LEVEL", "PLAYER_ROLES_ASSIGNED" }) do
 	Z:On(event, function() Z:FitAllRanks() end)
 end
 -- Une autre cible ou focalisation : seules les cases « Cible » changent de joueur
--- (et la case « Cible de ma cible » quand ma cible change de cible, Frames.lua)
+-- (et les cases « Cible de ma cible » et « Cible de ma focalisation » quand l'une change de cible, Frames.lua)
 function Z.FitExtra()
 	if NothingToFit() or not Z.extraButtons then return end
 	for _, b in pairs(Z.extraButtons) do Z:FitRanks(b) end -- (avec des trous : la focalisation seule est la 3e)

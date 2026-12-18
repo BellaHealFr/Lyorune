@@ -155,6 +155,8 @@ local steps = {
 			if db.threatShow == "BAR" or db.threatShow == "BOTH" then -- étape 39
 				text = text .. "\n\n" .. L["Un trait lumineux en haut de la vie : sa menace. Jaune, il va prendre le monstre ; orange, il l'a mais va le perdre ; rouge, il l'a solidement."]
 			end
+			-- Ciblage (1.70.0) : seulement ce qui est allumé
+			if db.hitMark then text = text .. "\n\n" .. L["Un viseur aux quatre angles d'une case : le joueur que votre cible frappe."] end
 			-- Mana (étape 23) : seulement ce qui est allumé, et rien sur ma mana pour une classe sans mana
 			local mana = {}
 			local mine = Z.HasMyMana and Z.HasMyMana() -- (Mana.lua : le chasseur à mana compris)

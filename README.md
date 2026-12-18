@@ -49,8 +49,8 @@ Easy to set up, light in combat, pleasant to look at. I made it for everyone who
 
 | | |
 |:-:|---|
-| <img src="docs/images/runes/s.png" alt="" width="40"> | **Heal with one click** : every click casts the spell and rank of your choice, no targeting. |
-| <img src="docs/images/runes/u.png" alt="" width="40"> | **Everything at a glance** : health, incoming heals, shields, mana, threat (glowing line, never flashing) and range, even in combat; the bars glide smoothly, your heal fills up while you cast and warns you when it would be wasted, your heals over time show what they will still restore, and other healers' ones show too, with a grey border. |
+| <img src="docs/images/runes/s.png" alt="" width="40"> | **Heal with one click** : every click casts the spell and rank of your choice, no targeting; "Assist" takes a player's target. |
+| <img src="docs/images/runes/u.png" alt="" width="40"> | **Everything at a glance** : health, incoming heals, shields, mana, threat (glowing line, never flashing) and range, even in combat; in dungeons and raids, a crosshair on the player your target hits, and your focus's target cell; the bars glide smoothly, your heal fills up while you cast and warns you when it would be wasted, your heals over time show what they will still restore, and other healers' ones show too, with a grey border. |
 | <img src="docs/images/runes/d.png" alt="" width="40"> | **Dispel without searching** : the frame lights up when you can remove a debuff, and a small badge shows its type; hover an icon, even in combat, to see what the aura does. |
 | <img src="docs/images/runes/r.png" alt="" width="40"> | **Resurrect with the same click** : on a dead player, your heal click casts your resurrection; the cell shows the time they have left to accept it, then a green check mark when they get back up. |
 | <img src="docs/images/runes/g.png" alt="" width="40"> | **Your style** : five themes, four cell shapes that lay themselves out by size, even narrow, every element placed as you like, icons inside the cell or next to it (Bar and Strip), never under 16 pixels counted on your screen, ready-made "Raid 40" profile. |

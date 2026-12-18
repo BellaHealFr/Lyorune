@@ -35,6 +35,8 @@ Z.optionalAPI = {
 	"UnitOnTaxi", -- panneau des buffs caché en vol (Buffs.lua : Z.OnTaxi)
 	"C_Item.GetItemCount", -- composant de la version de groupe (Data.lua : Z.ReagentCount)
 	"GetShapeshiftForm", "GetShapeshiftFormInfo", -- posture ou forme de tank (Data.lua : Z.MyTankForm)
+	"C_NamePlate.GetNamePlateForUnit", -- joueur frappé par ma cible (Aim.lua : PlateOf)
+	"GetCVarBool", -- barres de nom des ennemis affichées (Aim.lua : Z.EnemyPlatesShown), sort au survol (Options.lua)
 }
 
 -- Fonctions absentes d'une liste (Z.requiredAPI au départ)

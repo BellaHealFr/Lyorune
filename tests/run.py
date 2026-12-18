@@ -1473,7 +1473,9 @@ step("C90 : chaque forme garde sa taille, son texte et sa mana", function()
   local bar = Z.db.shapeSizes.BAR
   assert(bar and bar.width == Z.shapes.BAR.width and bar.shape == nil, "Barre gardee, seulement les quatre reglages")
   Z:UndoShape() assert(Z.db.shape == "BAR", "Revenir marche toujours")
-  Z:ApplyShape("TILE") Z:ApplyShape("TILE")
+  assert(Z.db.shapeSizes.TILE and Z.db.shapeSizes.TILE.width == w, "Revenir : la forme quittee garde aussi ses tailles")
+  Z:ApplyShape("TILE") assert(Z.db.width == w and Z.db.height == h, "Tuile retrouvee apres Revenir")
+  Z:ApplyShape("TILE")
   assert(Z.db.width == Z.shapes.TILE.width and Z.db.shapeSizes.TILE == nil, "forme choisie recliquee : valeurs d'origine")
   -- ancien fichier ou valeur abimee : ramenee dans les limites, sinon valeur d'origine
   Z.db.shapeSizes.BAR = { width = 99999, fontSize = "x" }
@@ -1481,6 +1483,17 @@ step("C90 : chaque forme garde sa taille, son texte et sa mana", function()
   assert(Z.db.width == Z.limits.width[2] and Z.db.fontSize == Z.shapes.BAR.fontSize, "valeurs gardees bornees")
   Z.db.shapeSizes = "abime" Z:ApplyShape("TILE")
   assert(type(Z.db.shapeSizes) == "table" and Z.db.shapeSizes.BAR, "table refaite")
+  -- infobulle des vignettes (Z.ShapeSizes) : les tailles que le clic donnera, des nombres dans les bornes, meme abimees
+  Z.db.shapeSizes.BAR = { width = 99999, height = "x", fontSize = "x", powerHeight = 3 }
+  local sizes, mine = Z.ShapeSizes("BAR")
+  assert(mine and sizes.width == Z.limits.width[2] and sizes.height == Z.shapes.BAR.height and sizes.fontSize == Z.shapes.BAR.fontSize, "tailles de l'infobulle")
+  assert(not select(2, Z.ShapeSizes(Z.db.shape)), "forme en cours : valeurs d'origine")
+  -- un profil d'avant la 1.70.0 (sans tailles gardees) ne recoit pas celles du profil quitte
+  local active = Z.db.activeProfile
+  Z.db.profiles["Essai C90"] = { shape = Z.db.shape }
+  assert(Z:LoadProfile("Essai C90"), "profil ancien charge")
+  assert(next(Z.db.shapeSizes) == nil, "profil ancien : tailles du profil quitte laissees")
+  Z.db.profiles["Essai C90"], Z.db.activeProfile = nil, active
   for k, v in pairs(saved) do Z.db[k] = v end
   Z:Refresh()
 end)
@@ -3284,6 +3297,22 @@ step("etape 10 : panneau des buffs manquants, assistant de depart", function()
   assert(Z.db.shape == "BAR")
   w.close:Run("OnClick")
   assert(Z.db.shape == "TILE" and Z.db.width == 99, "passer garde la nouvelle forme : " .. tostring(Z.db.shape) .. " " .. tostring(Z.db.width))
+  -- C90 : « Passer » rend aussi les tailles gardees de chaque forme, meme apres un clic sur la forme deja posee
+  Z.db.shapeSizes = { SQUARE = { width = 80, height = 66, fontSize = 11, powerHeight = 4 } }
+  Z:StartWizard()
+  w.pages[1].buttons[1]:Run("OnClick") w.next:Run("OnClick")
+  w.pages[2].buttons[3]:Run("OnClick") w.next:Run("OnClick")
+  assert(Z.db.shape == "SQUARE" and Z.db.width == 80, "tailles gardees du Carre : " .. tostring(Z.db.width))
+  local square, bar
+  for _, thumb in ipairs(w.pages[3].thumbs) do
+    if thumb.id == "SQUARE" then square = thumb elseif thumb.id == "BAR" then bar = thumb end
+  end
+  Z.db.shapeSizes.BAR = { width = 99999, fontSize = "x" }
+  bar:Run("OnEnter") bar:Run("OnLeave") -- (infobulle d'une valeur abimee : sans erreur)
+  square:Run("OnClick") -- (Carre deja pose : valeurs d'origine, ses tailles gardees effacees)
+  w.close:Run("OnClick")
+  assert(Z.db.shapeSizes.SQUARE and Z.db.shapeSizes.SQUARE.width == 80, "passer rend les tailles gardees")
+  Z.db.shapeSizes = {}
   -- commande et options
   SlashCmdList.LYORUNE("assistant") assert(w:IsShown()) w.close:Run("OnClick")
   local labels = table.concat(Z:OptionLabels(), "|")
@@ -5562,6 +5591,10 @@ step("refonte 1.26.0, lot 6c quater : annuler mes changements, enregistrer mes r
   box.edit:SetText("Essai 6c") box.edit:Run("OnEnterPressed")
   assert(Z.db.profiles["Essai 6c"] and Z.db.activeProfile == "Essai 6c" and not box:IsShown(), "profil pas enregistre")
   assert(not w.undo:IsShown(), "Annuler montre apres un simple enregistrement")
+  -- C90 : un aller-retour entre deux formes ne change rien de visible (seules les tailles gardees de chaque forme)
+  local shapeNow = Z.db.shape
+  Z:ApplyShape(shapeNow == "BAR" and "TILE" or "BAR") Z:ApplyShape(shapeNow)
+  assert(not w.undo:IsShown(), "Annuler montre apres un aller-retour entre deux formes")
   w.save:Run("OnClick", "LeftButton")
   assert(box.edit:GetText() == "Essai 6c", "profil en cours propose")
   w.save:Run("OnClick", "LeftButton")
@@ -19008,7 +19041,7 @@ step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de l
       page.scroll:ScrollTo(0)
     end
   end
-  assert(parts == 62 and tabs == 25, "parties : " .. parts .. ", onglets : " .. tabs)
+  assert(parts == 63 and tabs == 26, "parties : " .. parts .. ", onglets : " .. tabs)
   -- Un seul en-tête visible, celui du chapitre ouvert ; il suit sa page
   w.Select("Apparence")
   local heads = 0
@@ -23549,6 +23582,307 @@ step("allegement : les textes des autres langues quittent la memoire", function(
   Z:SetLanguage()
 end)
 
+step("ciblage 1.70.0 : viseur, cible de ma focalisation, Assister", function()
+  local saved = { hitMark = Z.db.hitMark, hitFollow = Z.db.hitFollow, hitColor = Z.db.hitColor,
+    showFocusTarget = Z.db.showFocusTarget }
+  local oldThreat, oldPlates, oldCan, oldCVar, oldAnchor = UnitThreatSituation, C_NamePlate, UnitCanAttack, GetCVarBool, AnchorUtil
+  local oldIsUnit, oldRaid, oldCount = UnitIsUnit, RAID, GetNumGroupMembers
+  -- (des cases gardent les conteneurs d'auras d'une etape plus haut, qui a retire AnchorUtil du faux client ; le jeu l'a toujours)
+  AnchorUtil = AnchorUtil or { FlowDirection = { Right = 1, Left = 2, Up = 3, Down = 4 }, FlowLayoutAxis = { Horizontal = 1, Vertical = 2 } }
+  local function ErrorCounts()
+    local counts = {}
+    for _, e in ipairs(Z.db.errors) do counts[tostring(e.message)] = (counts[tostring(e.message)] or 0) + (e.count or 1) end
+    return counts
+  end
+  local errors = ErrorCounts()
+  local ok, err = pcall(function()
+    -- Assister : type du bouton securise du jeu, sans bijou, nomme dans les listes
+    assert(not Z.TakesTrinket("@assist"), "pas de bijou sur Assister")
+    assert(Z:ActionText("@assist") == "Assister" and Z:ActionText("@stop") == "Arrêter l'incantation", "nom des actions")
+    local b = Z.buttons[1]
+    Z:SetBinding({ kind = "click", key = "ctrl-3" }, "@assist")
+    assert(b:GetAttribute("ctrl-type3") == "assist", "type assist : " .. tostring(b:GetAttribute("ctrl-type3")))
+    -- un raccourci passe a Assister perd « Sur un tank » et « Hors combat » (sinon le tank recevrait l'ancien sort)
+    local trig = { kind = "click", key = "ctrl-3" }
+    Z:SetBinding(trig, "Soins")
+    Z:GetVariants()[Z.TriggerId(trig)] = { tank = "Soins rapides", ooc = "Soins" }
+    Z:SetBinding(trig, "@assist")
+    assert(Z:GetVariants()[Z.TriggerId(trig)] == nil, "Assister : variantes tank et hors combat retirees")
+    Z:SetBinding({ kind = "click", key = "ctrl-3" }, "@stop")
+    assert(b:GetAttribute("ctrl-type3") == "macro" and b:GetAttribute("ctrl-macrotext3") == "/stopcasting", "arreter l'incantation")
+    Z:SetBinding({ kind = "click", key = "ctrl-3" }, nil)
+    -- menace : le tank (party1) tient nameplate1 (ma cible) et nameplate2, le mage (party2) nameplate3 (ma focalisation)
+    local holds = { nameplate1 = "party1", nameplate2 = "party1", nameplate3 = "party2" }
+    local reads, secretFor = 0, nil
+    local alias = {} -- en raid : « raid3 » est le joueur que « party2 » designe encore
+    UnitThreatSituation = function(unit, mob)
+      reads = reads + 1
+      if unit == secretFor then return MakeSecret(3) end
+      return holds[mob] == (alias[unit] or unit) and 3 or 0
+    end
+    UnitIsUnit = function(a, c) return a == c or (a == "nameplate1" and c == "target") or (a == "nameplate3" and c == "focus") end
+    local plates = {}
+    for i = 1, 4 do plates[i] = { namePlateUnitToken = "nameplate" .. i } end
+    local platesOn = true
+    C_NamePlate = {
+      GetNamePlateForUnit = function(unit) if not platesOn then return nil end return unit == "target" and plates[1] or unit == "focus" and plates[3] or nil end,
+    }
+    UnitCanAttack = function(_, unit) return unit == "target" or unit == "focus" or unit:find("^nameplate") ~= nil end
+    GetCVarBool = function(name) if name == "nameplateShowEnemies" then return true end return oldCVar(name) end
+    local tank, mage
+    for _, c in ipairs(Z.buttons) do
+      if c:IsVisible() and c.unit == "party1" then tank = tank or c elseif c:IsVisible() and c.unit == "party2" then mage = mage or c end
+    end
+    assert(tank and mage, "cases du tank et du mage")
+    local function Aimed(c) return c.aim and c.aim:IsShown() or false end
+    Z.db.hitMark, Z.db.hitFollow, Z.db.hitColor = true, "AUTO", "CYAN"
+    Z:RefreshAim()
+    local aim, plate = Z.AimState()
+    assert(aim == "party1" and plate == "nameplate1", "viseur sur le tank que frappe ma cible : " .. tostring(aim))
+    assert(Aimed(tank) and not Aimed(mage), "viseur pose par le relu, sans appel a la main")
+    -- l'ennemi suivi change de main : le viseur suit, sur les cases, par l'evenement seul
+    holds.nameplate1 = "party2"
+    reads = 0
+    FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+    assert(Z.AimState() == "party2", "echange : " .. tostring(Z.AimState()))
+    assert(Aimed(mage) and not Aimed(tank), "le viseur passe sur la case du mage")
+    assert(reads <= 12, "relectures pour un ennemi : " .. reads)
+    -- il tient toujours : un seul appel, face au joueur d'avant
+    reads = 0
+    FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+    assert(reads == 1, "ennemi qui ne change pas de main : " .. reads .. " appels")
+    -- un autre ennemi, une barre qui apparait alors que l'ennemi suivi a la sienne : rien n'est relu
+    reads = 0
+    FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate2")
+    FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate4")
+    assert(reads == 0, "ennemi non suivi relu : " .. reads .. " appels")
+    -- menace secrete : non, sans erreur (le secret se teste avant toute comparaison)
+    secretFor = "party2"
+    FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+    assert(Z.AimState() == nil and not Aimed(mage), "menace secrete : rien")
+    secretFor = nil
+    FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+    assert(Z.AimState() == "party2", "menace lisible de nouveau")
+    -- la barre suivie s'en va (le jeu la donne encore pendant l'evenement) : le viseur s'eteint, puis revient avec elle
+    FireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    aim, plate = Z.AimState()
+    assert(aim == nil and plate == nil and not Aimed(mage), "barre partie : viseur eteint")
+    FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    assert(Z.AimState() == "party2" and Aimed(mage), "barre revenue : viseur rendu")
+    -- barre revenue alors que le jeu n'a pas encore pose son champ : le jeton de l'evenement suffit
+    FireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    plates[1].namePlateUnitToken = nil
+    FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    plates[1].namePlateUnitToken = "nameplate1"
+    assert(Z.AimState() == "party2" and Aimed(mage), "barre sans champ pose : viseur rendu")
+    -- une autre barre qui apparait (pas l'ennemi suivi) : rien
+    FireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate4")
+    assert(Z.AimState() == nil, "barre d'un autre ennemi : rien")
+    FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    -- le groupe devient un raid : « party2 » existe encore, mais la case porte « raid3 » ; le viseur la suit
+    RAID, GetNumGroupMembers, alias.raid3 = true, function() return 5 end, "party2"
+    Z:RefreshAim()
+    assert(Z.AimState() == "raid3", "passage en raid : " .. tostring(Z.AimState()))
+    RAID, GetNumGroupMembers, alias.raid3 = oldRaid, oldCount, nil
+    Z:RefreshAim()
+    assert(Z.AimState() == "party2", "retour en groupe")
+    -- sans barre de nom : rien ne s'allume (comme le disent les options), meme si la menace face a la cible se lit
+    platesOn = false Z:RefreshAim()
+    assert(Z.AimState() == nil and not Aimed(mage), "sans barre de nom : rien")
+    platesOn = true
+    -- « Ma focalisation » : nameplate3, tenu par party2
+    Z.db.hitFollow = "focus" Z:RefreshAim()
+    assert(Z.AimState() == "party2", "suivre ma focalisation")
+    -- ma cible alliee : AUTO suit ma focalisation
+    Z.db.hitFollow = "AUTO"
+    UnitCanAttack = function(_, unit) return unit == "focus" end
+    Z:RefreshAim()
+    assert(Z.AimState() == "party2", "AUTO : cible alliee, focalisation suivie")
+    -- coupe : rien n'est suivi, le viseur s'en va
+    Z.db.hitMark = false
+    Z:RefreshAim()
+    assert(Z.AimState() == nil and not Aimed(mage), "reglage coupe")
+    local cell = CreateFrame("Frame", nil, UIParent) cell:SetSize(130, 46)
+    Z.PaintAim(cell, "ORANGE") assert(cell.aim:IsShown(), "viseur") Z.PaintAim(cell, nil) assert(not cell.aim:IsShown())
+    -- surveillance des fonctions du jeu (/lyorune diag) : la barre de nom et le reglage des barres
+    local watched = table.concat(Z.optionalAPI, "|")
+    assert(watched:find("C_NamePlate.GetNamePlateForUnit", 1, true) and watched:find("GetCVarBool", 1, true), "fonctions du viseur surveillees")
+    -- cible de ma focalisation : 4e case du cadre « Cible », revue quand ma focalisation change de cible
+    Z.db.showFocusTarget = true Z:Refresh()
+    local ft = LyoruneExtra4
+    assert(ft and ft:GetAttribute("unit") == "focustarget", "case de la cible de ma focalisation")
+    ft:Show() ft.name:SetText("")
+    FireEvent("UNIT_TARGET", "focus")
+    assert(ft.name:GetText() ~= "", "cible de ma focalisation redessinee quand ma focalisation change de cible")
+    ft.name:SetText("")
+    FireEvent("PLAYER_FOCUS_CHANGED")
+    assert(ft.name:GetText() ~= "", "cible de ma focalisation redessinee quand ma focalisation change")
+    -- options : la bande du viseur sous son voile quand il est coupe, les deux phrases au bon moment, la touche V suivie
+    GetCVarBool = function(name) if name == "nameplateShowEnemies" then return false end return oldCVar(name) end
+    assert(not Z.EnemyPlatesShown(), "barres masquees lues")
+    Z:ToggleOptions("Joueurs")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Joueurs")
+    assert(page.content.settings.hitMark and page.content.settings.hitFollow, "partie Joueur frappe par ma cible")
+    local band, at
+    for i, part in ipairs(page.parts) do
+      if part.widget and part.widget.isBand and part.item and part.item.dep and part.item.dep[1] == "hitMark" then band, at = part.widget, i break end
+    end
+    assert(band, "bande du viseur")
+    local offNote, platesNote = page.parts[at + 1], page.parts[at + 4]
+    assert(offNote.item.only and platesNote.item.only and page.parts[at + 2].item[2] == "hitFollow", "phrases du viseur")
+    Z.SetOptions({ hitMark = false })
+    assert(band.off and not offNote.hidden and not platesNote.hidden, "coupe, barres masquees : voile, phrase « Coupe » et phrase orange (maquette)")
+    Z.SetOptions({ hitMark = true })
+    assert(not band.off and offNote.hidden and not platesNote.hidden, "coche, barres masquees : phrase orange")
+    GetCVarBool = function(name) if name == "nameplateShowEnemies" then return true end return oldCVar(name) end
+    FireEvent("CVAR_UPDATE", "nameplateShowEnemies")
+    assert(platesNote.hidden, "touche V, fenetre ouverte : la phrase orange s'en va")
+    Z:ToggleOptions()
+    local grew = {}
+    for message, n in pairs(ErrorCounts()) do if n > (errors[message] or 0) then grew[#grew + 1] = message end end
+    assert(#grew == 0, "erreurs notees : " .. table.concat(grew, " | "))
+  end)
+  UnitThreatSituation, C_NamePlate, UnitCanAttack, GetCVarBool, AnchorUtil = oldThreat, oldPlates, oldCan, oldCVar, oldAnchor
+  UnitIsUnit, RAID, GetNumGroupMembers = oldIsUnit, oldRaid, oldCount
+  for k, v in pairs(saved) do Z.db[k] = v end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("1.70.0, troisieme relecture : viseur, raccourcis echanges, cible de ma focalisation", function()
+  local saved = { hitMark = Z.db.hitMark, hitFollow = Z.db.hitFollow, hitColor = Z.db.hitColor,
+    showFocusTarget = Z.db.showFocusTarget }
+  local oldThreat, oldPlates, oldCan, oldCVar, oldIsUnit, oldDead = UnitThreatSituation, C_NamePlate, UnitCanAttack, GetCVarBool, UnitIsUnit, DEAD
+  local ok, err = pcall(function()
+    -- 1. Echange d'un sort a variante tank avec Cibler : la variante suit le sort, Cibler n'en a pas
+    local shift, alt = { kind = "click", key = "shift-1" }, { kind = "click", key = "alt-1" }
+    local keepShift, keepAlt = Z:GetBinding(shift), Z:GetBinding(alt)
+    Z:SetBinding(shift, "Rénovation", true)
+    Z:SetBinding(alt, "@target", true)
+    Z:GetVariants()["shift-1"] = { tank = "Soins rapides", pvp = "Soins" }
+    Z:MoveBinding(shift, alt)
+    local moved = Z:GetVariants()["alt-1"]
+    assert(Z:GetBinding(alt) == "Rénovation" and moved and moved.tank == "Soins rapides" and moved.pvp == "Soins",
+      "echange : variante tank perdue (" .. tostring(moved and moved.tank) .. ")")
+    assert(Z:GetBinding(shift) == "@target" and Z:GetVariants()["shift-1"] == nil, "echange : Cibler sans variante")
+    -- et dans l'autre sens
+    Z:MoveBinding(shift, alt)
+    assert(Z:GetVariants()["shift-1"] and Z:GetVariants()["shift-1"].tank == "Soins rapides", "echange retour : variante tank perdue")
+    -- 2. Variante tank restee sur une action sans sort (donnees d'avant, profil importe) : retiree a l'application
+    Z:SetBinding(alt, "@assist", true)
+    Z:GetVariants()["alt-1"] = { tank = "Soins rapides", enemy = "Châtiment" }
+    Z:ApplyClicks()
+    local left = Z:GetVariants()["alt-1"]
+    assert(left and left.tank == nil and left.enemy == "Châtiment", "variante tank d'une action sans sort retiree, les autres gardees")
+    Z:GetVariants()["shift-1"], Z:GetVariants()["alt-1"] = nil, nil
+    Z:SetBinding(shift, keepShift, true) Z:SetBinding(alt, keepAlt)
+
+    -- Viseur : le tank (party1) tient nameplate1 (ma cible), le mage (party2) nameplate3 (ma focalisation)
+    local holds = { nameplate1 = "party1", nameplate3 = "party2" }
+    UnitThreatSituation = function(unit, mob) return holds[mob] == unit and 3 or 0 end
+    local plates = {}
+    for i = 1, 4 do plates[i] = { namePlateUnitToken = "nameplate" .. i } end
+    local targetPlate = true
+    C_NamePlate = { GetNamePlateForUnit = function(unit)
+      if unit == "target" then return targetPlate and plates[1] or nil end
+      if unit == "focus" then return plates[3] end
+      local n = type(unit) == "string" and tonumber(unit:match("^nameplate(%d+)$"))
+      return n and plates[n] or nil
+    end }
+    local canTarget = true
+    UnitCanAttack = function(_, unit) if unit == "target" then return canTarget end return true end
+    GetCVarBool = function(name) if name == "nameplateShowEnemies" then return true end return oldCVar(name) end
+    UnitIsUnit = function() return MakeSecret(true) end -- reponse refusee, toujours
+    Z.db.hitMark, Z.db.hitFollow = true, "AUTO"
+    Z:RefreshAim()
+    assert(Z.AimState() == "party1", "viseur sur le tank de ma cible : " .. tostring(Z.AimState()))
+    -- 3. Barre de ma cible revenue, champ pas encore pose, UnitIsUnit secret : reconnue par son cadre
+    FireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    assert(Z.AimState() == nil, "barre partie")
+    plates[1].namePlateUnitToken = nil
+    FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    plates[1].namePlateUnitToken = "nameplate1"
+    local aim, plate = Z.AimState()
+    assert(aim == "party1" and plate == "nameplate1", "barre reconnue par son cadre : " .. tostring(aim) .. " " .. tostring(plate))
+    -- 4. Jeton de la barre suivie redonne (depart manque) : l'ennemi suivi est relu, sans menace changee
+    holds.nameplate1 = "party2"
+    FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+    assert(Z.AimState() == "party2", "jeton redonne : relu")
+    holds.nameplate1 = "party1"
+    FireEvent("UNIT_THREAT_LIST_UPDATE", "nameplate1")
+    -- 5. AUTO, UnitCanAttack secret : ma cible si elle a une barre, sinon ma focalisation
+    canTarget = MakeSecret(true)
+    Z:RefreshAim()
+    assert(Z.AimState() == "party1", "secret, cible avec barre : ma cible")
+    targetPlate = false
+    Z:RefreshAim()
+    assert(Z.AimState() == "party2", "secret, cible sans barre (alliee) : ma focalisation")
+    targetPlate, canTarget = true, true
+    -- 6. AUTO, cible morte : ma focalisation ; mort secret : vivante
+    DEAD = { target = true }
+    Z:RefreshAim()
+    assert(Z.AimState() == "party2", "cible morte : ma focalisation")
+    DEAD = { target = MakeSecret(true) }
+    Z:RefreshAim()
+    assert(Z.AimState() == "party1", "mort secret : ma cible")
+    DEAD = oldDead
+    -- 7. Ma cible devient hostile sans changer : UNIT_FACTION, ecoute pour ma cible seulement
+    canTarget = false
+    Z:RefreshAim()
+    assert(Z.AimState() == "party2", "cible amicale : ma focalisation")
+    local faction
+    for _, f in ipairs(MOCK_FRAMES) do if f._eventUnits and f._eventUnits.UNIT_FACTION then faction = f._eventUnits.UNIT_FACTION end end
+    assert(faction and #faction == 1 and faction[1] == "target", "UNIT_FACTION ecoute pour ma cible")
+    canTarget = true
+    FireEvent("UNIT_FACTION", "target")
+    assert(Z.AimState() == "party1", "cible devenue hostile : ma cible")
+    -- 8. Les angles suivent la taille de la case, meme sans nouveau dessin (taille changee a la fin du combat)
+    local cell = CreateFrame("Frame", nil, UIParent) cell:SetSize(130, 46)
+    Z.PaintAim(cell, "CYAN")
+    cell.aim:Run("OnSizeChanged", 130, 46) -- (le faux client ne rend pas la taille posee)
+    assert(cell.aim.arm == 12, "angles de 12 : " .. tostring(cell.aim.arm))
+    cell.aim:Run("OnSizeChanged", 60, 24)
+    assert(cell.aim.arm == 8, "angles revus a la nouvelle taille : " .. tostring(cell.aim.arm))
+    -- 9. Z:Refresh : le viseur est relu avant le passage sur les cases (un seul passage) et reste pose
+    Z:Refresh()
+    local tank
+    for _, c in ipairs(Z.buttons) do if c:IsVisible() and c.unit == "party1" then tank = tank or c end end
+    assert(tank and tank.aim and tank.aim:IsShown(), "viseur pose apres Z:Refresh")
+    -- 10. Cible de ma focalisation : la focalisation n'est ecoutee que si la case est cochee
+    local function TargetUnits()
+      for _, f in ipairs(MOCK_FRAMES) do
+        local units = f._eventUnits and f._eventUnits.UNIT_TARGET
+        if units then return table.concat(units, ",") end
+      end
+    end
+    Z.db.showFocusTarget = false Z:Refresh()
+    assert(TargetUnits() == "target", "case coupee : focalisation non ecoutee (" .. tostring(TargetUnits()) .. ")")
+    Z.db.showFocusTarget = true Z:Refresh()
+    assert(TargetUnits() == "target,focus", "case cochee : focalisation ecoutee (" .. tostring(TargetUnits()) .. ")")
+    -- et revue deux fois par seconde, comme la cible de ma cible
+    local ft = LyoruneExtra4
+    ft:Show() ft.name:SetText("")
+    TICK()
+    assert(ft.name:GetText() ~= "", "cible de ma focalisation revue avec la portee")
+    -- 11. Assister passe la garde « aucun soin sur un ennemi »
+    local guard = Z.db.enemyGuard
+    Z.db.enemyGuard = true
+    local three = { kind = "click", key = "ctrl-3" }
+    Z:SetBinding(three, "Soins")
+    assert(Z.buttons[1]:GetAttribute("ctrl-harmbutton3") == "zxnone", "garde : un soin bloque sur un ennemi (nom de l'attribut)")
+    Z:SetBinding(three, "@assist")
+    assert(Z.buttons[1]:GetAttribute("ctrl-harmbutton3") ~= "zxnone", "Assister bloque par la garde")
+    Z:SetBinding(three, nil)
+    Z.db.enemyGuard = guard
+  end)
+  UnitThreatSituation, C_NamePlate, UnitCanAttack, GetCVarBool, UnitIsUnit, DEAD = oldThreat, oldPlates, oldCan, oldCVar, oldIsUnit, oldDead
+  for k, v in pairs(saved) do Z.db[k] = v end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("C89 : en combat, le message de report ne parle qu'au joueur qui change un reglage", function()
   local printed, Print = {}, Z.Print
   Z.Print = function(_, text) printed[#printed + 1] = text end
@@ -23562,12 +23896,23 @@ step("C89 : en combat, le message de report ne parle qu'au joueur qui change un 
   Z:Safe("essai C89", function() ran = ran + 1 end)
   Z:Safe("essai C89 bis", function() ran = ran + 1 end)
   local told = #printed
+  local first = printed[1]
   COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
   LyoruneOptions:Hide()
+  -- une commande /lyorune en combat est un changement du joueur : annoncee aussi, une fois par combat
+  local lock = Z.db.lockMode
+  printed = {}
+  COMBAT = true
+  SlashCmdList.LYORUNE("verrou") SlashCmdList.LYORUNE("verrou")
+  local byCommand = 0
+  for _, text in ipairs(printed) do if tostring(text):find("fin du combat", 1, true) then byCommand = byCommand + 1 end end
+  COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
+  Z.db.lockMode = lock Z:Refresh()
   Z.Print = Print
-  assert(silent, "message sans fenetre de reglages : " .. tostring(printed[1]))
-  assert(told == 1 and printed[1]:find("fin du combat", 1, true), "fenetre ouverte : un seul message, " .. told)
+  assert(silent, "message sans fenetre de reglages : " .. tostring(first))
+  assert(told == 1 and first:find("fin du combat", 1, true), "fenetre ouverte : un seul message, " .. told)
   assert(ran == 2, "actions remises a la fin du combat : " .. ran)
+  assert(byCommand == 1, "commande /lyorune en combat : un seul message, " .. byCommand)
 end)
 
 step("aucune variable globale imprevue", function()

@@ -45,6 +45,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 
 - Un bijou peut partir avec le sort.
 - Un autre clic arrête l'incantation.
+- Un clic peut aussi prendre la cible du joueur (Assister).
 - Un compteur montre quels clics vous servent vraiment.
 - Lyorune vous prévient si le « clic pour lancer » du jeu prend la même combinaison.
 - La touche de signal du jeu sur une case marque le joueur pour tout le groupe.
@@ -92,6 +93,8 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Résurrection et invocation : en cours, reçue avec le temps qu'il reste pour accepter, coche verte quand le
   joueur se relève.
 - Menace.
+- En donjon et en raid, joueur frappé par ma cible (viseur aux quatre angles, qui suit ma cible ou ma focalisation), par la
+  menace des barres de nom ennemies.
 - Portée en trois paliers.
 - Chef de groupe (jamais sur l'icône de rôle).
 - Icônes de classe et des DPS au choix.
@@ -175,7 +178,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Cadre séparé pour les tanks.
 - Familiers en face de leur maître.
 - Joueurs épinglés à part.
-- Cases de la cible et de la focalisation : un personnage non joueur amical (une escorte) se soigne aussi d'un clic.
+- Cases de la cible, de sa cible, de la focalisation et de sa cible (avec les auras du joueur, en combat aussi ; un ennemi n'en montre pas) : un personnage non joueur amical (une escorte) se soigne aussi d'un clic.
 
 ## Mode test
 

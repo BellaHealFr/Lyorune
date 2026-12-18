@@ -60,6 +60,11 @@ Z.defaults = {
 	showTarget = false,        -- petite case de ma cible (cadre « Cible », déplaçable)
 	showTargetTarget = false,  -- case de la cible de ma cible
 	showFocus = false,         -- case de ma focalisation
+	showFocusTarget = false,   -- case de la cible de ma focalisation (1.70.0)
+	-- Ciblage (Aim.lua, 1.70.0) : en donjon et en raid, par la menace lue sur les barres de nom des ennemis
+	hitMark = false,           -- viseur sur la case du joueur que frappe ma cible
+	hitFollow = "AUTO",        -- ennemi suivi : ma cible si c'est un ennemi sinon ma focalisation, ma cible, ma focalisation
+	hitColor = "ORANGE",       -- couleur du viseur
 	showPinned = true,         -- cadre « Épinglés » : les joueurs de ma liste (vide, il ne s'affiche pas)
 	pinned = {},               -- joueurs épinglés, par nom : pinned["Nom-Royaume"] = true
 	-- Répartition entre soigneurs (Assign.lua) : les joueurs dont je m'occupe portent un repère « pour moi »
@@ -293,6 +298,8 @@ Z.choices = {
 	},
 	horizontal = { { false, "En colonnes" }, { true, "En lignes" } },
 	manaEdge = { { 0, "Non" }, { 10, "Sous 10 %" }, { 20, "Sous 20 %" }, { 30, "Sous 30 %" }, { 40, "Sous 40 %" } },
+	hitFollow = { { "AUTO", "Ma cible, sinon ma focalisation" }, { "target", "Ma cible" }, { "focus", "Ma focalisation" } },
+	hitColor = { { "ORANGE", "Orange" }, { "CYAN", "Turquoise" }, { "WHITE", "Blanc" } },
 	threatShow = { { "BAR", "Barre lumineuse" }, { "BORDER", "Bordure rouge" }, { "BOTH", "Les deux" }, { "OFF", "Non" } },
 	lowManaHealers = { { 0, "Non" }, { 10, "Sous 10 %" }, { 20, "Sous 20 %" }, { 30, "Sous 30 %" }, { 40, "Sous 40 %" } },
 	absorbStyle = { { "BAND", "Bande en bas" }, { "FOLLOW", "À la suite de la vie" } },
@@ -470,11 +477,14 @@ end)
 -- Actions interdites en combat (taille, disposition, clics) : remises à la fin du combat
 ----------------------------------------------------------------------------------------------------
 local pending = {}
--- C89 : prévenir seulement le joueur qui vient de changer un réglage (une fenêtre de réglages de Lyorune ouverte), une
--- fois par combat. Les remises automatiques (groupe qui change, sort appris, profil par taille) se font en silence.
-local SETTING_WINDOWS = { "LyoruneOptions", "LyoruneMacros", "LyorunePlacement", "LyoruneProfileCopy" }
-local told = false
+-- C89 : prévenir seulement le joueur qui vient de changer un réglage (une fenêtre de réglages de Lyorune ouverte, ou
+-- une commande /lyorune), une fois par combat. Sans elles, les remises automatiques (groupe qui change, sort appris,
+-- profil par taille) se font en silence.
+local SETTING_WINDOWS = { "LyoruneOptions", "LyoruneMacros", "LyorunePlacement", "LyoruneProfileCopy", "LyoruneWizard",
+	"LyoruneConfigPrompt" }
+local told, byCommand = false, false
 local function Settling()
+	if byCommand then return true end
 	for _, name in ipairs(SETTING_WINDOWS) do
 		local window = _G[name]
 		if window and window:IsShown() then return true end
@@ -892,7 +902,11 @@ end
 -- Commandes
 ----------------------------------------------------------------------------------------------------
 SLASH_LYORUNE1, SLASH_LYORUNE2 = "/lyorune", "/lyo"
-SlashCmdList.LYORUNE = function(msg) Z:Try("commande /lyorune", Z.Command, msg) end
+SlashCmdList.LYORUNE = function(msg)
+	byCommand = true -- (C89 : ce que la commande reporte en combat est annoncé)
+	Z:Try("commande /lyorune", Z.Command, msg)
+	byCommand = false
+end
 
 function Z.Command(msg)
 	msg = (msg or ""):match("^%s*(.-)%s*$")

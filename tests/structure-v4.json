@@ -272,6 +272,7 @@
      "showTarget",
      "showTargetTarget",
      "showFocus",
+     "showFocusTarget",
      "showPinned",
      "pets",
      "petSize"
@@ -438,9 +439,20 @@
      "clickTooltip",
      "pingCells"
     ]
+   },
+   {
+    "title": "Joueur frappé par ma cible",
+    "tab": "Ciblage",
+    "master": "hitMark",
+    "keys": [
+     "hitFollow",
+     "hitColor"
+    ]
    }
   ],
-  "fonctions": []
+  "fonctions": [
+   "En champ de bataille, il le cache."
+  ]
  },
  {
   "name": "Buffs et répartition",
