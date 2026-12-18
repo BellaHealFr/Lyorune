@@ -5880,8 +5880,8 @@ ILL.Hit = ILL.Make(function()
 			text = L[ILL.HIT_WHO[db.hitFollow] or "votre cible"] }),
 			caption = L[db.hitFollow == "AUTO" and "L'ennemi en focalisation : vous ciblez une alliée, le viseur le suit quand même" or "L'ennemi"] },
 		{ index = 1, w = 130, h = 46, go = "hitMark", pose = P({ class = "WARRIOR", name = "Torvald", health = 46, text = "-17 100",
-			aim = see, leader = false }), caption = L[see and "Il frappe Torvald : le viseur est sur sa case" or "Rien ne s'allume"] },
-		{ index = 6, w = 130, h = 46, go = "hitColor", pose = P({ class = "SHAMAN", name = "Garok", health = 92, leader = false }),
+			aim = see, leader = false, role = false }), caption = L[see and "Il frappe Torvald : le viseur est sur sa case" or "Rien ne s'allume"] },
+		{ index = 6, w = 130, h = 46, go = "hitColor", pose = P({ class = "SHAMAN", name = "Garok", health = 92, text = "", leader = false, role = false }),
 			caption = L["L'autre tank : rien. À l'échange, le viseur change de case"] },
 	}, 26 -- (écart de la maquette)
 end, { "hitMark", "hitFollow", "hitColor", function() return tostring(Z.EnemyPlatesShown()) end })

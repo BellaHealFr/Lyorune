@@ -651,12 +651,13 @@ local function Fill(cell, index, sample, pose)
 	if enemy then role = nil end
 	local icon = not enemy and (role == "TANK" and "roleicon-tiny-tank" or role == "HEALER" and "roleicon-tiny-healer"
 		or db.showDpsRole and "roleicon-tiny-dps") -- (C25, comme les vraies cases)
-	cell.role:SetShown(db.showRole and icon and true or false)
+	-- (bande du viseur : pose.role == false, aucune icône de rôle, comme la maquette ; le rôle garde ses effets)
+	cell.role:SetShown(db.showRole and icon and not (pose and pose.role == false) and true or false)
 	if icon then cell.role:SetAtlas(icon) end
 	Z.PlaceLeader(cell) -- l'icône de rôle vient d'apparaître ou de disparaître (C24)
 	-- (retirée d'une petite case qui manque de place, comme en vrai : point E)
 	if db.showClassIcon and not enemy and not Z.Retreated(cell.rows, "class") then Z.SetClassIcon(cell.class, class) else cell.class:Hide() end
-	-- Chef de groupe sur la première case, un assistant par groupe de cinq en raid (bande : pose.leader == false, aucun)
+	-- Chef de groupe sur la première case, un assistant par groupe de cinq en raid (bande du viseur : pose.leader == false, aucun)
 	local leader = db.showLeader and not (pose and pose.leader == false) and ((sample or index == 1) and "LeaderIcon" or size > 5 and slot == 0 and "AssistantIcon")
 	if leader then cell.leader:SetTexture("Interface\\GroupFrame\\UI-Group-" .. leader) end
 	cell.leader:SetShown(leader and true or false)
@@ -1076,7 +1077,7 @@ local function Needs(cell, index, sample, pose)
 	local signs = target or pose.marker or pose.assigned or pose.center or pose.los or pose.range == 2 or pose.dispel or pose.dispelKind
 		or pose.arrived or pose.rezCast or pose.offer or pose.summon or (pose.threat or 0) > 0
 		or pose.mana and pose.mana <= (tonumber(db.lowManaHealers) or 0)
-		or db.showLeader and (index == 1 or size > 5 and index % 5 == 1)
+		or db.showLeader and pose.leader ~= false and (index == 1 or size > 5 and index % 5 == 1) -- (comme Fill)
 	return segments, signs
 end
 
@@ -1096,7 +1097,7 @@ end
 -- health, mine (mon soin en route), others (celui d'un autre soigneur), shield, healAbsorb, hotLeft (mes soins sur
 -- la durée sur la barre), pending ; veil (voile de l'incantation, de 0 à 1), range (1 : hors de portée, 2 : très
 -- loin), los (œil hors de vue), dispelKind (un type que je dissipe : cadre et image du type), debuffs (la rangée des
--- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), threat (menace, 0 à 3), target (bordure de ma cible), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi), bigAura et controlAura (grande icône et contrôle subi), glow (contour doré), leader (false : ni couronne ni drapeau d'assistant),
+-- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), threat (menace, 0 à 3), target (bordure de ma cible), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi), bigAura et controlAura (grande icône et contrôle subi), glow (contour doré), leader (false : ni couronne ni drapeau d'assistant), role ("TANK", "HEALER", autre : un DPS ; false : sans icône de rôle),
 -- private (images des auras privées) ; glide (posé par UI.Band : les barres glissent). Aucune valeur lue sur un vrai
 -- joueur.
 function Z.FakePose(fields)

@@ -23583,7 +23583,7 @@ step("allegement : les textes des autres langues quittent la memoire", function(
 end)
 
 step("ciblage 1.70.0 : viseur, cible de ma focalisation, Assister", function()
-  local saved = { hitMark = Z.db.hitMark, hitFollow = Z.db.hitFollow, hitColor = Z.db.hitColor,
+  local saved = { hitMark = Z.db.hitMark, hitFollow = Z.db.hitFollow, hitColor = Z.db.hitColor, showLeader = Z.db.showLeader, showRole = Z.db.showRole,
     showFocusTarget = Z.db.showFocusTarget }
   local oldThreat, oldPlates, oldCan, oldCVar, oldAnchor = UnitThreatSituation, C_NamePlate, UnitCanAttack, GetCVarBool, AnchorUtil
   local oldIsUnit, oldRaid, oldCount = UnitIsUnit, RAID, GetNumGroupMembers
@@ -23714,15 +23714,28 @@ step("ciblage 1.70.0 : viseur, cible de ma focalisation, Assister", function()
     fake.noAim = true
     Z.DrawFakeCell(fake, 1, false, 130, 46)
     assert(not fake.aim:IsShown(), "petit faux groupe des options : sans viseur")
-    local oldLeader = Z.db.showLeader
+    local oldLeader, oldSize = Z.db.showLeader, Z:PreviewSize()
     Z.db.showLeader = true
+    Z:SetPreviewSize(10) -- (drapeau d'assistant : seulement en raid, plus de 5 joueurs)
     local fig = Z.FakeCell(UIParent)
     Z.DrawFakeCell(fig, 1, false, 130, 46, nil, Z.FakePose({ class = "WARRIOR", name = "Torvald" }))
     assert(fig.leader:IsShown(), "bande : couronne sur la case 1 par defaut")
     Z.DrawFakeCell(fig, 1, false, 130, 46, nil, Z.FakePose({ class = "WARRIOR", name = "Torvald", leader = false }))
     assert(not fig.leader:IsShown(), "bande du viseur : sans couronne")
+    Z.DrawFakeCell(fig, 6, false, 130, 46, nil, Z.FakePose({ class = "SHAMAN", name = "Garok" }))
+    assert(fig.leader:IsShown(), "bande : drapeau d'assistant sur la case 6 en raid par defaut")
     Z.DrawFakeCell(fig, 6, false, 130, 46, nil, Z.FakePose({ class = "SHAMAN", name = "Garok", leader = false }))
     assert(not fig.leader:IsShown(), "bande du viseur : sans drapeau d'assistant")
+    -- vignettes du viseur sans icone de role ni texte de vie sous Garok (maquette)
+    local oldRole = Z.db.showRole
+    Z.db.showRole = true
+    Z.DrawFakeCell(fig, 6, false, 130, 46, nil, Z.FakePose({ class = "SHAMAN", name = "Garok", health = 92 }))
+    assert(fig.role:IsShown() and fig.text:GetText() ~= "", "bande : icone de tank et texte de vie par defaut")
+    Z.DrawFakeCell(fig, 6, false, 130, 46, nil, Z.FakePose({ class = "SHAMAN", name = "Garok", health = 92, text = "", role = false }))
+    assert(not fig.role:IsShown() and fig.text:GetText() == "", "bande du viseur : sans icone de role ni texte sous Garok")
+    Z.db.showRole = oldRole
+    fake:Hide() fig:Hide()
+    Z:SetPreviewSize(oldSize)
     Z.db.showLeader, Z.db.hitMark = oldLeader, false
     -- surveillance des fonctions du jeu (/lyorune diag) : la barre de nom et le reglage des barres
     local watched = table.concat(Z.optionalAPI, "|")
