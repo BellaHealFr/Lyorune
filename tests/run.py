@@ -2099,8 +2099,11 @@ step("etape 3 : auras privees, absorption de soins, invocation, phase, infobulle
       and PRIVATE[b.privateAnchors[i]].iconInfo.iconAnchor.relativeTo == slot, "C91 : cadre a la taille de l'icone")
     slot.SetPoint = function(_, _, _, _, x) spots[i] = x end -- (espion : positions relues en refaisant les ancres)
   end
+  local function Anchors() local n = 0 for _ in pairs(PRIVATE) do n = n + 1 end return n end
+  local anchorCount = Anchors()
   Z.AnchorPrivateAuras(b)
   for _, slot in ipairs(slots) do slot.SetPoint = nil end
+  assert(Anchors() == anchorCount, "C91 : ancres refaites sans fuite ni double retrait : " .. Anchors() .. " / " .. anchorCount)
   assert(spots[1] and spots[2] and spots[2] - spots[1] >= width, "C91 : les deux cadres ne se recouvrent pas")
   b:SetAttribute("unit", "party3")
   assert(PRIVATE[b.privateAnchors[1]].unitToken == "party3", "les ancres suivent le joueur de la case")
