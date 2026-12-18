@@ -10,8 +10,8 @@ Une phrase courte (GitHub accepte 350 caractères, mais les aperçus coupent bie
 
 | Langue | Texte | Longueur |
 |---|---|---|
-| Anglais (en ligne depuis le 15 décembre 2026, 1.69.0) | Healing frames for WoW Forever that stay readable at any size: click-casting at the rank you choose, missing buffs for your spec, dispels, healer mana. Every feature optional, in English and French. | 198 |
-| Français | Cadres de soin pour WoW Forever, lisibles à toutes les tailles : clic-soin au rang choisi, buffs manquants selon votre spécialisation, dissipation, mana des soigneurs. Tout se coche, en français et en anglais. | 209 |
+| Anglais (en ligne depuis le 18 décembre 2026, 1.70.0) | Healing frames for WoW Forever that stay readable at any size: click-casting at the rank you choose, a crosshair on the player your target hits, missing buffs for your spec, dispels, healer mana. Every feature optional, in English and French. | 242 |
+| Français | Cadres de soin pour WoW Forever, lisibles à toutes les tailles : clic-soin au rang choisi, viseur sur le joueur que frappe votre cible, buffs manquants selon votre spécialisation, dissipation, mana des soigneurs. Tout se coche, en français et en anglais. | 254 |
 
 Le détail des fonctions, dont les nouveautés de chaque version (en 1.51.0 : affaiblissements « Toujours montrés »,
 Âme affaiblie et Longanimité, et leur liste à cocher ; en 1.51.1 : rôle du druide d'après ses talents), va dans le README et dans
