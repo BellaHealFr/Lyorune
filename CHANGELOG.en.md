@@ -6,6 +6,25 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.70.0] - 2026-12-18
+
+### Added
+
+- Player hit by my target: in dungeons and raids, a crosshair on the four corners of the cell of the player your target hits, or the boss you set as focus while you target your allies. Enemy nameplates needed (V key). Off by default. (Options › Players › Player hit by my target)
+- Focus target cell, in the "Target" frame: the player your focus hits, with their auras, in combat too. (Options › Layout › My focus's target cell)
+- Assist: a binding takes the target of the clicked player; one click on the tank's cell and you aim at what they fight. (Options › Spells and bindings)
+
+### Improved
+
+- A feature that is off still shows its effect in its thumbnails, faded, with an "Off" line: you see what it does before ticking it.
+
+### Fixed
+
+- The low mana drink always shows in front of the group leader's crown.
+- In combat, the postponed message no longer shows by itself: only when you change a setting, once, with the reason.
+- Each cell shape keeps its size, text and mana; when you come back to a shape, its icons are in place.
+- Each private aura in the centre of the cells shows its tooltip on hover again.
+
 ## [1.69.1] - 2026-12-15
 
 ### Fixed
@@ -1394,6 +1413,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.70.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.69.1...v1.70.0
 [1.69.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.69.0...v1.69.1
 [1.69.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.68.1...v1.69.0
 [1.68.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.68.0...v1.68.1

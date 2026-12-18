@@ -8,6 +8,23 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.70.0", date = "2026-12-18",
+		added = {
+			"Joueur frappé par ma cible : en donjon et en raid, un viseur aux quatre angles sur la case du joueur que frappe votre cible, ou le boss mis en focalisation pendant que vous ciblez vos alliés. Barres de nom ennemies nécessaires (touche V). Éteint au départ. (Options › Joueurs › Joueur frappé par ma cible)",
+			"Case de la cible de ma focalisation, dans le cadre « Cible » : le joueur que votre focalisation frappe, avec ses auras, en combat aussi. (Options › Disposition › Case de la cible de ma focalisation)",
+			"Assister : un raccourci prend la cible du joueur cliqué ; un clic sur la case du tank et vous visez ce qu'il combat. (Options › Sorts et raccourcis)",
+		},
+		improved = {
+			"Une fonction coupée montre quand même son effet dans ses vignettes, en pâle, avec la phrase « Coupé » : vous voyez à quoi elle sert avant de la cocher.",
+		},
+		fixed = {
+			"La boisson de mana basse passe toujours devant la couronne du chef de groupe.",
+			"En combat, le message de report ne part plus tout seul : seulement quand vous changez un réglage, une fois, avec la raison.",
+			"Chaque forme de case garde sa taille, son texte et sa mana ; en revenant sur une forme, ses icônes sont à leur place.",
+			"Chaque aura privée au centre des cases a de nouveau son infobulle au survol.",
+		},
+	},
+	{
 		version = "1.69.1", date = "2026-12-15",
 		added = {
 		},

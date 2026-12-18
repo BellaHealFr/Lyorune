@@ -6,6 +6,25 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.70.0] - 2026-12-18
+
+### Ajouté
+
+- Joueur frappé par ma cible : en donjon et en raid, un viseur aux quatre angles sur la case du joueur que frappe votre cible, ou le boss mis en focalisation pendant que vous ciblez vos alliés. Barres de nom ennemies nécessaires (touche V). Éteint au départ. (Options › Joueurs › Joueur frappé par ma cible)
+- Case de la cible de ma focalisation, dans le cadre « Cible » : le joueur que votre focalisation frappe, avec ses auras, en combat aussi. (Options › Disposition › Case de la cible de ma focalisation)
+- Assister : un raccourci prend la cible du joueur cliqué ; un clic sur la case du tank et vous visez ce qu'il combat. (Options › Sorts et raccourcis)
+
+### Amélioré
+
+- Une fonction coupée montre quand même son effet dans ses vignettes, en pâle, avec la phrase « Coupé » : vous voyez à quoi elle sert avant de la cocher.
+
+### Corrigé
+
+- La boisson de mana basse passe toujours devant la couronne du chef de groupe.
+- En combat, le message de report ne part plus tout seul : seulement quand vous changez un réglage, une fois, avec la raison.
+- Chaque forme de case garde sa taille, son texte et sa mana ; en revenant sur une forme, ses icônes sont à leur place.
+- Chaque aura privée au centre des cases a de nouveau son infobulle au survol.
+
 ## [1.69.1] - 2026-12-15
 
 ### Corrigé
@@ -1394,6 +1413,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.70.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.69.1...v1.70.0
 [1.69.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.69.0...v1.69.1
 [1.69.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.68.1...v1.69.0
 [1.68.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.68.0...v1.68.1
