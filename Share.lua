@@ -479,12 +479,17 @@ end
 -- chaque spécialisation. La seconde spécialisation reprend le choix de la première quand rien n'est choisi
 -- pour elle ; en champ de bataille sans choix, la règle de la taille du groupe s'applique. Le changement
 -- se fait sans /reload, à la fin du combat si besoin.
+-- Un profil par taille de champ de bataille (1.71.0, réglage bgSizes) : 10, 15 ou 40 par camp, lue dès l'entrée ; ses
+-- lignes se règlent dans le chapitre Champ de bataille, la ligne « Champ de bataille » de Profils se cache alors.
 -- Copie d'une partie (#44) : les réglages d'un chapitre des options (Disposition, Apparence, Vie et portée, Mes
 -- soins, Affaiblissements, Joueurs, Buffs et répartition, Alertes) d'un profil vers un autre. La partie d'un réglage est le chapitre où il se règle
 -- (Z.TabOfSetting, Options.lua) : un nouveau réglage suit tout seul son chapitre.
 ----------------------------------------------------------------------------------------------------
 local MAX_PROFILES, MAX_NAME = 20, 24
 Z.profileSizes = { "5", "10", "20", "40", "BG" }
+-- Un profil par taille de champ de bataille (réglage bgSizes, chapitre Champ de bataille) : « BG10 », « BG15 », « BG40 »
+Z.battleProfileSizes = {}
+for i, size in ipairs(Z.battleSizes) do Z.battleProfileSizes[i] = "BG" .. size end
 Z.profileParts = { "Disposition", "Apparence", "Vie et portée", "Mes soins", "Affaiblissements", "Joueurs",
 	"Buffs et répartition", "Alertes" }
 
@@ -643,7 +648,8 @@ end
 -- Partie d'un réglage du profil : le chapitre où il se règle. Ce qui n'est dans aucun de ces chapitres (forme,
 -- bouton « Placer les éléments », mode performance du chapitre Général et aide) est rangé ici.
 -- Le mode performance compte pour la taille du raid : il reste copié avec Disposition.
-local OTHER_PART = { shape = "Apparence", cornerSpells = "Mes soins", perfMode = "Disposition" }
+-- (flagMark : réglé dans Champ de bataille, chapitre sans partie à copier ; copié avec les autres repères du ciblage)
+local OTHER_PART = { shape = "Apparence", cornerSpells = "Mes soins", perfMode = "Disposition", flagMark = "Joueurs" }
 
 function Z.ProfilePart(key)
 	if not InProfile(key) then return nil end
@@ -722,15 +728,37 @@ function Z.InPvPMatch()
 	return Z.RestrictionActive("PvPMatch")
 end
 
--- Où l'on est, pour les profils automatiques : le champ de bataille, sinon la taille du groupe
-function Z.Situation()
-	return Z.PvPKind() or Z.GroupSize()
+-- Taille d'un champ de bataille, en palier de Z.battleSizes (10, 15, 40) : celle que le jeu prévoit pour l'instance,
+-- dès l'entrée (5e réponse de GetInstanceInfo ; 10 au Goulet, relevé du 17/12/2026), sinon le nombre de joueurs du
+-- groupe. Aucune liste de cartes : un nouveau champ de bataille marche tout seul. size : un nombre de joueurs donné
+-- (frise des options) au lieu de la partie en cours.
+function Z.BattleSize(size)
+	local count = tonumber(size)
+	if not count then
+		local ok, _, _, _, _, most = pcall(GetInstanceInfo)
+		if ok and not Z.IsSecret(most) and type(most) == "number" and most > 5 then count = most
+		else count = GetNumGroupMembers() end
+	end
+	for _, step in ipairs(Z.battleSizes) do
+		if count <= step then return step end
+	end
+	return Z.battleSizes[#Z.battleSizes]
 end
 
--- Nom lisible d'une situation : « 20 joueurs », « champ de bataille »
+-- Où l'on est, pour les profils automatiques : le champ de bataille (« BG », ou « BG15 » avec un profil par taille),
+-- sinon la taille du groupe
+function Z.Situation()
+	local pvp = Z.PvPKind()
+	if pvp and Z.db.bgSizes then return pvp .. Z.BattleSize() end
+	return pvp or Z.GroupSize()
+end
+
+-- Nom lisible d'une situation : « 20 joueurs », « champ de bataille », « champ de bataille de 15 »
 function Z.SituationLabel(size)
 	local L = Z.L
 	if size == "BG" then return L["champ de bataille"] end
+	local battle = type(size) == "string" and size:match("^BG(%d+)$")
+	if battle then return (L["champ de bataille de %s"]):format(battle) end
 	return (L["%s joueurs"]):format(size)
 end
 
@@ -743,11 +771,14 @@ end
 
 -- Le profil voulu maintenant, ou nil (aucun choix : on garde les réglages du moment)
 -- Ordre : ma spécialisation puis la 1re, d'abord pour le champ de bataille, puis pour la taille du groupe.
+-- Un profil par taille de champ de bataille (bgSizes) : la ligne de sa taille (« BG15 ») à la place de « BG ».
 -- size (et pvp, « BG » ou nil) : pour cette situation au lieu de celle du moment (frise d'une soirée des options)
 function Z:WantedProfile(size, pvp)
 	local group, rules = Z:SpecGroup(), Z.db.autoProfiles
 	local own, first = group > 1 and rules[Z.class .. group], rules[Z.class]
-	if not size then size, pvp = Z.GroupSize(), Z.PvPKind() end
+	local live = not size
+	if live then size, pvp = Z.GroupSize(), Z.PvPKind() end
+	if pvp == "BG" and Z.db.bgSizes then pvp = "BG" .. Z.BattleSize(not live and size or nil) end
 	for _, size in ipairs({ pvp or false, size }) do
 		if size then
 			for _, set in ipairs({ own or false, first or false }) do

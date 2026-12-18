@@ -722,12 +722,26 @@ local function Fill(cell, index, sample, pose)
 		aimed = db.hitMark and index == 1
 	end
 	Z.PaintAim(cell, not dead and aimed and db.hitColor or nil)
+	-- porteur du drapeau (Flag.lua), à la place de la couronne. Bande : pose.flag (Alliance, Horde, Neutral). Mode
+	-- test : la 3e case porte le drapeau de l'autre camp (petit faux groupe des options, cell.noAim : jamais)
+	local flag
+	if pose then
+		flag = pose.flag
+	elseif not sample and not cell.isPet and not cell.noAim then
+		flag = db.flagMark and index == 3 and Z.EnemyFlag() or nil
+	end
+	Z.PaintFlag(cell, not dead and flag or nil)
 	local low = db.lowHealth and not dead and not cell.isPet and health <= db.lowHealthAt
 	cell.low.fill:SetAlpha(low and 1 or 0) -- vie restante en rouge ; montrée ici même hors combat, pour la voir (C32)
-	-- (bande : pose.target, la bordure blanche de ma cible ; sinon ma case du faux groupe la porte, comme avant)
-	local target = pose and pose.target
-	if target == nil then target = index == 2 and not sample end
+	-- Contour de ma cible et de ma focalisation, chacun s'il est coché : la deuxième et la quatrième case du faux
+	-- groupe (maquette secMine : Ishka et Liss). Bande : pose.target, pose.focus ; pose.mark : montré même coupé (la
+	-- bande « Ma cible sur les cases » montre en pâle ce qu'on verra une fois coché).
+	local target = db.targetMark or pose and pose.mark
+	local focused = db.targetMark and db.focusMark or pose and pose.mark
+	if pose and pose.target ~= nil then target = target and pose.target else target = target and index == 2 and not sample end
+	if pose and pose.focus ~= nil then focused = focused and pose.focus else focused = focused and index == 4 and not sample end
 	cell.selected:SetAlpha(target and 1 or 0)
+	cell.focused:SetAlpha(focused and not target and 1 or 0)
 	-- Répartition entre soigneurs : mes groupes (en raid) portent le repère, un joueur choisi est montré par le
 	-- premier tank ; la case témoin le porte dès qu'un choix existe. Les autres s'estompent (réglage assignFade).
 	local groups, players = Z.AssignChoice()
@@ -1069,12 +1083,13 @@ local function Needs(cell, index, sample, pose)
 		local health = cell.fakeHealth or HEALTH[(index - 1) % #HEALTH + 1]
 		local groups, players = Z.AssignChoice()
 		return health > 0 and (index % 5 == 2 or index % 2 == 0 and health < 90),
-			index % 5 == 1 or index % 5 == 2 or index % 6 == 3 or next(groups) ~= nil or next(players) ~= nil
+			index % 5 == 1 or index % 5 == 2 or index % 6 == 3 or db.targetMark and db.focusMark and index == 4 or next(groups) ~= nil or next(players) ~= nil
 	end
 	local segments = pose.mine > 0 or pose.others > 0 or pose.shield > 0 or pose.healAbsorb > 0 or pose.hotLeft or pose.pending or pose.veil
 	local target = pose.target
 	if target == nil then target = index == 2 end
-	local signs = target or pose.marker or pose.assigned or pose.center or pose.los or pose.range == 2 or pose.dispel or pose.dispelKind
+	target = target or (db.targetMark and db.focusMark or pose.mark) and (pose.focus or pose.focus == nil and index == 4) -- (contour de ma focalisation : Fill)
+	local signs = target or pose.flag or pose.marker or pose.assigned or pose.center or pose.los or pose.range == 2 or pose.dispel or pose.dispelKind
 		or pose.arrived or pose.rezCast or pose.offer or pose.summon or (pose.threat or 0) > 0
 		or pose.mana and pose.mana <= (tonumber(db.lowManaHealers) or 0)
 		or db.showLeader and pose.leader ~= false and (index == 1 or size > 5 and index % 5 == 1) -- (comme Fill)
@@ -1097,7 +1112,7 @@ end
 -- health, mine (mon soin en route), others (celui d'un autre soigneur), shield, healAbsorb, hotLeft (mes soins sur
 -- la durée sur la barre), pending ; veil (voile de l'incantation, de 0 à 1), range (1 : hors de portée, 2 : très
 -- loin), los (œil hors de vue), dispelKind (un type que je dissipe : cadre et image du type), debuffs (la rangée des
--- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), threat (menace, 0 à 3), target (bordure de ma cible), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi), bigAura et controlAura (grande icône et contrôle subi), glow (contour doré), leader (false : ni couronne ni drapeau d'assistant), role ("TANK", "HEALER", autre : un DPS ; false : sans icône de rôle),
+-- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), threat (menace, 0 à 3), target (bordure de ma cible), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi), bigAura et controlAura (grande icône et contrôle subi), glow (contour doré), leader (false : ni couronne ni drapeau d'assistant), role ("TANK", "HEALER", autre : un DPS ; false : sans icône de rôle), flag (fanion du porteur du drapeau : "Alliance", "Horde" ou "Neutral"),
 -- private (images des auras privées) ; glide (posé par UI.Band : les barres glissent). Aucune valeur lue sur un vrai
 -- joueur.
 function Z.FakePose(fields)

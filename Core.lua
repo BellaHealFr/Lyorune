@@ -38,6 +38,9 @@ Z.IsSecret = issecretvalue
 -- Tailles de groupe de WoW Forever (C69) : donjon 5, raids 10, 20 et 40 (Blizzard, décembre 2026), aucune de 25.
 -- Mode test, miniature de l'Accueil et commande /lyorune test ; paliers des profils : Z.GroupSize (Share.lua).
 Z.groupSizes = { 5, 10, 20, 40 }
+-- Champs de bataille de WoW Forever : 10, 15 ou 40 joueurs par camp (Goulet, Arathi et Îles des Sombrelances, Alterac ;
+-- sites de joueurs). Un profil par taille (réglage bgSizes) : Z.BattleSize (Share.lua).
+Z.battleSizes = { 10, 15, 40 }
 
 Z.defaults = {
 	-- Cadres
@@ -65,6 +68,15 @@ Z.defaults = {
 	hitMark = false,           -- viseur sur la case du joueur que frappe ma cible
 	hitFollow = "AUTO",        -- ennemi suivi : ma cible si c'est un ennemi sinon ma focalisation, ma cible, ma focalisation
 	hitColor = "ORANGE",       -- couleur du viseur
+	-- Ma cible sur les cases (Frames.lua, 1.71.0) : un contour autour de la case, hors de la menace et de la dissipation
+	targetMark = true,         -- contour sur la case de ma cible (avant la 1.71.0 : un bord blanc de 1 pixel, sans réglage)
+	targetSize = "THIN",       -- épaisseur : fine (2 pixels à l'écran) ou épaisse (3)
+	targetColor = "WHITE",     -- couleur du contour de ma cible
+	focusMark = false,         -- le même contour sur la case de ma focalisation
+	focusColor = "PINK",       -- sa couleur
+	-- Champ de bataille (Flag.lua, Share.lua, 1.71.0)
+	flagMark = false,          -- fanion du jeu sur la case du porteur du drapeau, et sur la case Cible ou Focalisation
+	bgSizes = false,           -- un profil par taille de champ de bataille (10, 15, 40) au lieu d'un seul
 	showPinned = true,         -- cadre « Épinglés » : les joueurs de ma liste (vide, il ne s'affiche pas)
 	pinned = {},               -- joueurs épinglés, par nom : pinned["Nom-Royaume"] = true
 	-- Répartition entre soigneurs (Assign.lua) : les joueurs dont je m'occupe portent un repère « pour moi »
@@ -300,6 +312,9 @@ Z.choices = {
 	manaEdge = { { 0, "Non" }, { 10, "Sous 10 %" }, { 20, "Sous 20 %" }, { 30, "Sous 30 %" }, { 40, "Sous 40 %" } },
 	hitFollow = { { "AUTO", "Ma cible, sinon ma focalisation" }, { "target", "Ma cible" }, { "focus", "Ma focalisation" } },
 	hitColor = { { "ORANGE", "Orange" }, { "CYAN", "Turquoise" }, { "WHITE", "Blanc" } },
+	targetSize = { { "THIN", "Fine" }, { "THICK", "Épaisse" } },
+	targetColor = { { "WHITE", "Blanc" }, { "YELLOW", "Jaune" }, { "PINK", "Rose" } },
+	focusColor = { { "WHITE", "Blanc" }, { "YELLOW", "Jaune" }, { "PINK", "Rose" } },
 	threatShow = { { "BAR", "Barre lumineuse" }, { "BORDER", "Bordure rouge" }, { "BOTH", "Les deux" }, { "OFF", "Non" } },
 	lowManaHealers = { { 0, "Non" }, { 10, "Sous 10 %" }, { 20, "Sous 20 %" }, { 30, "Sous 30 %" }, { 40, "Sous 40 %" } },
 	absorbStyle = { { "BAND", "Bande en bas" }, { "FOLLOW", "À la suite de la vie" } },
@@ -357,7 +372,7 @@ Z.notInProfile = {
 	assignMark = true, assignGroups = true, assignPlayers = true, assignFade = true, assignAccept = true,
 	manaAlert = true, manaThreshold = true, manaText = true, regenAlert = true, regenThreshold = true, regenText = true,
 	resAlert = true, resText = true, alertChannel = true, soundDispel = true, soundMana = true,
-	profiles = true, activeProfile = true, autoProfile = true, autoProfiles = true,
+	profiles = true, activeProfile = true, autoProfile = true, autoProfiles = true, bgSizes = true,
 	language = true, showNews = true, syncEnabled = true, versionNotice = true, acceptConfigs = true, resSync = true, showRunes = true, windowTheme = true,
 	reduceMotion = true, magicEffects = true, logoAnimation = true, errorNotice = true, tutorialDone = true, wizardDone = true,
 	buffPanel = true, combatKey = true, buffPlace = true, castIndicator = true, buffWatch = true, buffRenew = true, buffGroupAt = true,

@@ -223,6 +223,12 @@ function CopyTable(t) local c = {} for k, v in pairs(t) do c[k] = type(v) == "ta
 PixelUtil = {
 	SetWidth = function(t, w, pixels) t._w, t._pixels = w, pixels end,
 	SetHeight = function(t, h, pixels) t._h, t._pixels = h, pixels end,
+	-- (comme le jeu, un pixel de l'écran valant une unité à l'échelle 1 : arrondi, puis au moins minPixels)
+	GetNearestPixelSize = function(size, scale, minPixels)
+		local n = math.floor(size * scale + 0.5)
+		if minPixels and n < minPixels then n = minPixels end
+		return n / scale
+	end,
 }
 tinsert = table.insert
 UISpecialFrames = {}

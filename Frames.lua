@@ -916,7 +916,8 @@ local function UpdateClass(b)
 end
 
 local function UpdateLeader(b)
-	if not db.showLeader then return b.leader:Hide() end
+	-- porteur du drapeau (Flag.lua) : le fanion a pris la place de la couronne
+	if not db.showLeader or b.flag and b.flag.kind then return b.leader:Hide() end
 	local unit = b.unit
 	local leader = UnitIsGroupLeader(unit)
 	if issecret(leader) then return end
@@ -929,6 +930,7 @@ local function UpdateLeader(b)
 	end
 	b.leader:SetShown(leader or assist or false)
 end
+Z.UpdateLeader = UpdateLeader -- la couronne revient quand le drapeau est lâché (Flag.lua)
 
 -- Icônes du jeu pour la résurrection et l'invocation (C45) : l'atlas des cadres de raid quand ce client le connaît
 -- (vérifié par C_Texture.GetAtlasInfo, une seule fois par nom), sinon le fichier du même dessin. L'ancien nom
@@ -1128,10 +1130,57 @@ function Z.FrozenCenterClock(cell, left, length)
 	if clock.Pause then clock:Pause() end
 end
 
--- Bordure blanche : c'est ma cible
+-- Le contour (maquette secMine, 1.71.0) : autour de la case, jamais dessus. De la case vers l'extérieur : la menace
+-- (1 pixel, b.threat), sous elle un trait noir, puis la couleur, 2 ou 3 pixels à l'écran (PixelUtil, vérifié dans
+-- un autre addon, AD_Factory.lua : jamais moins, à toute échelle). La dissipation reste dedans : aucun ne cache l'autre.
+-- Une case légère (fausses cases des options) le reçoit aussi : c'est un cadre à part, montré par son opacité.
+Z.MARK_COLORS = { WHITE = { 1, 1, 1 }, YELLOW = { 1, 0.824, 0.227 }, PINK = { 1, 0.373, 0.824 } }
+Z.MARK_PIXELS = { THIN = 2, THICK = 3 }
+function Z.MarkRing(parent)
+	local ring = CreateFrame("Frame", nil, parent)
+	ring:SetAllPoints()
+	ring.back = UI.Border(ring, 1, 1)
+	ring.back:SetColor(0, 0, 0, 1)
+	ring.line = UI.Border(ring, 2, 3)
+	ring:SetAlpha(0)
+	return ring
+end
+-- Épaisseur et couleur (réglages targetSize et la couleur donnée), recalculées seulement quand elles changent
+function Z.StyleMark(ring, color, rounded)
+	if not ring or not ring.line then return end -- (case légère : rien à poser)
+	local px = Z.MARK_PIXELS[db.targetSize] or 2
+	local scale = ring:GetEffectiveScale()
+	local one, size = 1, px
+	if PixelUtil and PixelUtil.GetNearestPixelSize and scale and scale > 0 then
+		one = PixelUtil.GetNearestPixelSize(1, scale, 1)
+		size = PixelUtil.GetNearestPixelSize(px, scale, px)
+	end
+	local key = one .. ":" .. size .. ":" .. tostring(rounded)
+	if ring.key ~= key then
+		ring.key = key
+		local line, back = ring.line, ring.back
+		back:ClearAllPoints()
+		back:SetPoint("TOPLEFT", ring, "TOPLEFT", -one, one)
+		back:SetPoint("BOTTOMRIGHT", ring, "BOTTOMRIGHT", one, -one)
+		back:SetThickness(one)
+		line:ClearAllPoints()
+		line:SetPoint("TOPLEFT", ring, "TOPLEFT", -(one + size), one + size)
+		line:SetPoint("BOTTOMRIGHT", ring, "BOTTOMRIGHT", one + size, -(one + size))
+		line:SetThickness(size)
+		back:SetRounded(rounded)
+		line:SetRounded(rounded)
+	end
+	local rgb = Z.MARK_COLORS[color] or Z.MARK_COLORS.WHITE
+	ring.line:SetColor(rgb[1], rgb[2], rgb[3], 1)
+end
+
+-- Contour de ma cible, et de ma focalisation (réglages targetMark, focusMark) : le jeu dit si c'est elle, même en combat
+-- (valeur secrète, passée telle quelle). La case Cible (ou Focalisation) n'a pas besoin de le dire.
 local function UpdateTarget(b)
-	if b.unit == "target" then return b.selected:SetAlpha(0) end -- la case de ma cible n'a pas besoin de le dire
-	b.selected:SetAlphaFromBoolean(UnitIsUnit(b.unit, "target"), 1, 0)
+	if not db.targetMark or b.unit == "target" then b.selected:SetAlpha(0)
+	else b.selected:SetAlphaFromBoolean(UnitIsUnit(b.unit, "target"), 1, 0) end
+	if not (db.targetMark and db.focusMark) or b.unit == "focus" then b.focused:SetAlpha(0) -- (section coupée : tout)
+	else b.focused:SetAlphaFromBoolean(UnitIsUnit(b.unit, "focus"), 1, 0) end
 end
 
 -- Barres animées (réglage smooth) : posées d'un coup à leur valeur, quand la case change de joueur
@@ -1163,6 +1212,7 @@ local function UpdateAll(b)
 	UpdateThreat(b)
 	UpdateRole(b)
 	UpdateClass(b)
+	if Z.PaintFlagCell then Z.PaintFlagCell(b, true) end -- porteur du drapeau (Flag.lua), avant la couronne qu'il cache
 	UpdateLeader(b)
 	UpdateMarker(b)
 	UpdateCenter(b)
@@ -1561,7 +1611,9 @@ local function Style(b, rows, partsOnly)
 	b.bgRound:SetShown(rounded)
 	b.border:SetThickness(theme.borderSize)
 	b.border:SetColor(theme.border[1], theme.border[2], theme.border[3], 1)
-	for _, border in ipairs({ b.border, b.threat, b.dispel, b.selected, b.glow and b.glow.border }) do border:SetRounded(rounded) end
+	for _, border in ipairs({ b.border, b.threat, b.dispel, b.glow and b.glow.border }) do border:SetRounded(rounded) end
+	Z.StyleMark(b.focused, db.focusColor, rounded)
+	Z.StyleMark(b.selected, db.targetColor, rounded) -- (après : ma cible passe devant si c'est aussi ma focalisation)
 	for _, veil in ipairs({ b.hover, b.dispel.fill }) do Cover(veil, rounded and inset or 0) end
 	-- Couleurs vives : un relief plus léger, pour ne pas ternir la couleur de la classe
 	local shade = db.classIntensity == "VIVID" and 0.5 or 1
@@ -1695,7 +1747,7 @@ ABSENT.IsShown = function() return false end
 ABSENT.fill = ABSENT -- (b.dispel.fill)
 local PARTS = { "incoming", "incomingOthers", "hot", "hotNext", "pending", "overheal", "overhealMore", "castFill", "landing",
 	"landingFlash", "healAbsorb", "absorb", "stripes", "overAbsorb", "absorbSwitch", "absorbText", "incomingSwitch", "incomingText",
-	"hover", "leader", "marker", "center", "lowMana", "threat", "threatBar", "threatGlowDown", "threatGlowUp", "dispel", "selected", "assign" }
+	"hover", "leader", "marker", "center", "lowMana", "threat", "threatBar", "threatGlowDown", "threatGlowUp", "dispel", "selected", "focused", "assign" }
 local function LightParts(b)
 	for _, key in ipairs(PARTS) do b[key] = ABSENT end
 	b.pendingEdges, b.lostBars, b.lostHots, b.lostMores = {}, {}, {}, {}
@@ -1946,6 +1998,10 @@ function Z.CellSigns(b)
 	b.leader = top:CreateTexture(nil, "OVERLAY") -- chef de groupe ou assistant
 	b.leader:SetPoint("TOPLEFT", 2, -2)
 	b.leader:Hide()
+	-- Porteur du drapeau (Flag.lua) : à la place et à la taille de la couronne, qu'il cache le temps du port
+	b.flag = top:CreateTexture(nil, "OVERLAY")
+	b.flag:SetAllPoints(b.leader)
+	b.flag:Hide()
 
 
 	-- Icône centrale : sous l'affaiblissement important (niveau +4) et le contrôle (+5), à la même place (point C) :
@@ -2000,9 +2056,9 @@ function Z.CellSigns(b)
 	b.dispel.fill = UI.Tex(over, "ARTWORK", 1, 1, 1, 1)
 	b.dispel.fill:SetAllPoints()
 	b.dispel.fill:Hide()
-	b.selected = UI.Border(over, 1)
-	b.selected:SetColor(1, 1, 1, 1)
-	b.selected:SetAlpha(0)
+	b.focused = Z.MarkRing(over) -- (d'abord : celui de ma cible est posé au-dessus)
+	b.selected = Z.MarkRing(over)
+	b.threat:SetFrameLevel(b.selected:GetFrameLevel() + 2) -- la menace garde sa place, devant le trait noir du contour
 
 	-- Un de mes joueurs (répartition entre soigneurs) : trait doré au bord gauche de la vie, au-dessus des bordures
 	b.assign = top:CreateTexture(nil, "ARTWORK")
@@ -3090,6 +3146,7 @@ function Z:Refresh()
 	if Z.WatchTargets then Z.WatchTargets() end -- cible de ma focalisation écoutée seulement si sa case est cochée
 	-- Viseur relu avant le passage sur les cases (Aim.lua), qui le dessinent : un seul passage
 	if Z.RefreshAim then Z:RefreshAim(true) end
+	if Z.RefreshFlags then Z:RefreshFlags(true) end -- porteurs du drapeau (Flag.lua), dessinés par le même passage
 	if Z.BeginAuraPass then Z.BeginAuraPass() end -- filtres des conteneurs d'auras calculés une fois (Containers.lua)
 	local pass = {} -- rangées d'icônes des cases de joueurs : un seul calcul pour toutes (Z.PassRows)
 	for _, b in ipairs(buttons) do
@@ -3211,6 +3268,7 @@ function Z:CreateFrames()
 	Z.RefreshRoles = ForVisible(UpdateRole) -- rôle tiré des talents, le mien ou annoncé par un druide (Roles.lua)
 	Z:On("PARTY_LEADER_CHANGED", ForVisible(UpdateLeader))
 	Z:On("PLAYER_TARGET_CHANGED", ForVisible(UpdateTarget))
+	Z:On("PLAYER_FOCUS_CHANGED", ForVisible(UpdateTarget)) -- (contour de ma focalisation)
 	-- Cases cible et focalisation : leur unité change de personne sans que la case se cache ni s'affiche
 	local function RefreshExtra(...)
 		local units = { ... }

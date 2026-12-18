@@ -441,8 +441,19 @@
     ]
    },
    {
-    "title": "Joueur frappé par ma cible",
+    "title": "Ma cible sur les cases",
     "tab": "Ciblage",
+    "master": "targetMark",
+    "keys": [
+     "targetSize",
+     "targetColor",
+     "focusMark",
+     "focusColor"
+    ]
+   },
+   {
+    "title": "Joueur frappé par ma cible",
+    "tab": null,
     "master": "hitMark",
     "keys": [
      "hitFollow",
@@ -550,6 +561,36 @@
    "{mana}",
    "{nom}",
    "Tester"
+  ]
+ },
+ {
+  "name": "Champ de bataille",
+  "sections": [
+   {
+    "title": "Porteur du drapeau",
+    "tab": "Drapeau",
+    "master": "flagMark",
+    "keys": []
+   },
+   {
+    "title": "Un profil par taille",
+    "tab": "Profils",
+    "master": "bgSizes",
+    "keys": []
+   },
+   {
+    "title": "Ailleurs dans les options",
+    "tab": "Ailleurs",
+    "master": null,
+    "keys": []
+   }
+  ],
+  "fonctions": [
+   "Variante « En JcJ » d'un raccourci",
+   "Buffs surveillés, colonne JcJ",
+   "Mes buffs en champ de bataille",
+   "Profils automatiques",
+   "Spé. 1"
   ]
  },
  {

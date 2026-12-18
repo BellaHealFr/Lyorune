@@ -237,10 +237,10 @@ step("combat avec valeurs secretes", function()
   FireEvent("PLAYER_REGEN_ENABLED") Z:Refresh() RunUpdates()
 end)
 
-step("options : treize chapitres, recherche, libelles traduits", function()
+step("options : quatorze chapitres, recherche, libelles traduits", function()
   SlashCmdList.LYORUNE("")
   local w = Z:OptionsWindow()
-  assert(w and w:IsShown() and #w.chapters == 13, "treize chapitres")
+  assert(w and w:IsShown() and #w.chapters == 14, "quatorze chapitres")
   assert(Z:OptionChapter() == "Accueil", "premiere ouverture de la partie : l'Accueil")
   for i = 1, 13 do w.Select(i) end
   w.Select("Clics") w.Select("Inconnu")
@@ -2213,7 +2213,7 @@ step("etape 4 : forme des cases, angles, fond par groupe, couleurs de classe", f
   for k, v in pairs(saved) do Z.db[k] = v end
   -- #15 angles arrondis : fond et bordures arrondis, barres en retrait
   Z.db.corners = "ROUND" Z:Refresh()
-  assert(b.bgRound:IsShown() and not b.bg:IsShown() and b.border.rounded and b.threat.rounded and b.selected.rounded)
+  assert(b.bgRound:IsShown() and not b.bg:IsShown() and b.border.rounded and b.threat.rounded and b.selected.line.rounded and b.focused.line.rounded)
   assert(b.border.round:IsShown() and not b.border[1]:IsShown())
   Z.db.corners = "SHARP" Z:Refresh()
   assert(b.bg:IsShown() and not b.bgRound:IsShown() and not b.border.rounded and b.border[1]:IsShown())
@@ -4683,9 +4683,9 @@ step("refonte 1.26.0, lot 2 : fenetre a chapitres, defilement, recherche", funct
   Z:ToggleOptions("Accueil")
   local w = Z:OptionsWindow()
   local chapters = w.chapters
-  -- Treize chapitres dans la barre latérale, dans l'ordre de la maquette (par famille), textes traduits
+  -- Quatorze chapitres dans la barre latérale, dans l'ordre de la maquette (par famille), textes traduits
   local names = { "Accueil", "Sorts et raccourcis", "Mes soins", "Vie et portée", "Affaiblissements", "Disposition", "Apparence",
-    "Joueurs", "Buffs et répartition", "Alertes", "Profils et partage", "Général et aide", "Les amis de Lyorune" }
+    "Joueurs", "Buffs et répartition", "Alertes", "Champ de bataille", "Profils et partage", "Général et aide", "Les amis de Lyorune" }
   local missing, inChapters = {}, {}
   local function Need(text) if text and not Z.translations.enUS[text] then missing[#missing + 1] = text end end
   for i, chapter in ipairs(chapters) do
@@ -5495,11 +5495,11 @@ step("refonte 1.26.0, lot 6c ter : fenetres a la mesure de l'ecran, jamais l'une
   Screen(1024, 768) UI.Fit(w)
   assert(math.abs(w:GetScale() - 984 / 1080) < 0.001 and w:GetHeight() == 708, "options reduites d'un bloc : " .. w:GetScale())
   Screen(1365, 600) UI.Fit(w)
-  local step = math.min(36, math.floor((540 - 58 - 34 - 16 - 5 * 20) / 13)) -- cinq noms de famille
+  local step = math.min(36, math.floor((540 - 58 - 34 - 16 - 5 * 20) / 14)) -- cinq noms de famille
   assert(w:GetScale() == 1 and w:GetHeight() == 540 and w.chapters[1].button:GetHeight() == step - 2, "options moins hautes")
   -- l'échelle de l'interface change, fenêtre ouverte : elle reprend sa taille
   w:Show() Screen(1365, 768) FireEvent("UI_SCALE_CHANGED")
-  assert(w:GetHeight() == 708 and w.chapters[1].button:GetHeight() == 34, "taille reprise")
+  assert(w:GetHeight() == 708 and w.chapters[1].button:GetHeight() == math.min(36, math.floor((708 - 58 - 34 - 16 - 5 * 20) / 14)) - 2, "taille reprise")
   Screen(2560, 1440) FireEvent("DISPLAY_SIZE_CHANGED")
   assert(w:GetScale() == 1 and w:GetHeight() == 708, "grand ecran")
 
@@ -19001,7 +19001,7 @@ step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de l
   -- Inventaire (sous-lot 10a) : 13 chapitres, chacun en page entière, chaque partie sous son titre. Une partie qui
   -- porte « tab » ouvre un onglet, les suivantes le partagent ; Accueil et Alertes n'en ont pas.
   local chapters, parts, tabs = Z:OptionsTabs(), 0, 0
-  assert(#chapters == 13, "chapitres : " .. #chapters)
+  assert(#chapters == 14, "chapitres : " .. #chapters)
   for _, chapter in ipairs(chapters) do
     local page = w.Select(chapter.name)
     local want = 0
@@ -19041,7 +19041,7 @@ step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de l
       page.scroll:ScrollTo(0)
     end
   end
-  assert(parts == 63 and tabs == 26, "parties : " .. parts .. ", onglets : " .. tabs)
+  assert(parts == 67 and tabs == 29, "parties : " .. parts .. ", onglets : " .. tabs)
   -- Un seul en-tête visible, celui du chapitre ouvert ; il suit sa page
   w.Select("Apparence")
   local heads = 0
@@ -23945,6 +23945,161 @@ step("C89 : en combat, le message de report ne parle qu'au joueur qui change un 
   assert(told == 1 and first:find("fin du combat", 1, true), "fenetre ouverte : un seul message, " .. told)
   assert(ran == 2, "actions remises a la fin du combat : " .. ran)
   assert(byCommand == 1, "commande /lyorune en combat : un seul message, " .. byCommand)
+end)
+
+step("1.71.0 : ma cible sur les cases (contour autour de la case, ma focalisation aussi)", function()
+  local saved = { targetMark = Z.db.targetMark, targetSize = Z.db.targetSize, targetColor = Z.db.targetColor,
+    focusMark = Z.db.focusMark, focusColor = Z.db.focusColor }
+  local ok, err = pcall(function()
+    local b
+    for _, c in ipairs(Z.buttons) do if c:IsVisible() and c.unit == "party1" and c.selected.line then b = c break end end
+    assert(b, "case de party1 complete")
+    -- reglages : une seule fois, choix valides, allume au depart (le bord d'avant gagne un interrupteur)
+    assert(Z.defaults.targetMark == true and Z.defaults.focusMark == false and Z.defaults.targetSize == "THIN", "valeurs d'installation")
+    for _, key in ipairs({ "targetSize", "targetColor", "focusColor" }) do
+      for _, choice in ipairs(Z.choices[key]) do
+        local table_ = key == "targetSize" and Z.MARK_PIXELS or Z.MARK_COLORS
+        assert(table_[choice[1]], "choix sans dessin : " .. key .. " " .. choice[1])
+      end
+    end
+    -- le jeu dit si c'est ma cible (valeur secrete passee telle quelle), seulement si c'est coche
+    local calls = {}
+    b.selected.SetAlphaFromBoolean = function(self, v) calls.target = (calls.target or 0) + 1 end
+    b.focused.SetAlphaFromBoolean = function(self, v) calls.focus = (calls.focus or 0) + 1 end
+    Z.db.targetMark, Z.db.focusMark = true, false
+    Z:Refresh()
+    calls = {}
+    FireEvent("PLAYER_TARGET_CHANGED") RunUpdates()
+    assert(calls.target and not calls.focus and b.focused:GetAlpha() == 0, "ma cible seule")
+    Z.db.focusMark = true
+    calls = {}
+    FireEvent("PLAYER_FOCUS_CHANGED") RunUpdates()
+    assert(calls.focus and calls.target, "focalisation ecoutee : les deux contours relus")
+    Z.db.targetMark = false
+    calls = {}
+    FireEvent("PLAYER_TARGET_CHANGED") RunUpdates()
+    assert(not calls.target and not calls.focus and b.selected:GetAlpha() == 0 and b.focused:GetAlpha() == 0,
+      "section coupee : aucun contour, ni celui de la focalisation")
+    Z.db.targetMark = true
+    -- epaisseur : 2 puis 3 pixels, la couleur choisie, hors de la menace (trait noir de 1, couleur au-dela)
+    Z.db.targetSize, Z.db.targetColor = "THIN", "YELLOW"
+    Z:Refresh()
+    local line = b.selected.line
+    assert(line.size == 2 and line[1]._pixels == 2 and b.selected.back.size == 1, "fine : 2 pixels, trait noir de 1")
+    assert(line.color[1] == Z.MARK_COLORS.YELLOW[1] and line.color[3] == Z.MARK_COLORS.YELLOW[3], "couleur jaune")
+    Z.db.targetSize = "THICK"
+    Z:Refresh()
+    assert(line.size == 3 and line[1]._pixels == 3, "epaisse : 3 pixels")
+    -- case plus petite a l'ecran (echelle 0,5) : toujours 3 pixels, donc 6 unites
+    b.selected.GetEffectiveScale = function() return 0.5 end
+    Z.StyleMark(b.selected, "WHITE", false)
+    assert(line.size == 6 and b.selected.back.size == 2, "echelle 0,5 : jamais moins de 3 pixels (" .. tostring(line.size) .. ")")
+    b.selected.GetEffectiveScale = nil
+    -- la menace garde sa place devant le trait noir ; ma cible devant ma focalisation
+    assert(b.threat:GetFrameLevel() > b.selected.back:GetFrameLevel(), "menace devant le contour")
+    assert(b.selected:GetFrameLevel() >= b.focused:GetFrameLevel(), "ma cible devant ma focalisation")
+    -- la case Cible ne le montre pas
+    local unit = b.unit
+    b.unit = "target"
+    FireEvent("PLAYER_TARGET_CHANGED") RunUpdates()
+    assert(b.selected:GetAlpha() == 0, "rien sur la case Cible")
+    b.unit = unit
+    b.selected.SetAlphaFromBoolean, b.focused.SetAlphaFromBoolean = nil, nil
+    -- fausses cases : coupe, la bande montre quand meme le contour (pose.mark) ; le faux groupe ne le montre pas
+    Z.db.targetMark = false
+    local cell = Z.FakeCell(UIParent)
+    local w, h = Z.CellSize()
+    Z.DrawFakeCell(cell, 3, false, w, h, nil, Z.FakePose({ class = "MAGE", target = true, focus = false, mark = true }))
+    assert(cell.selected:GetAlpha() == 1, "bande : contour montre meme coupe")
+    Z.DrawFakeCell(cell, 2, false, w, h, nil, nil)
+    assert(cell.selected:GetAlpha() == 0, "faux groupe : coupe, pas de contour")
+    Z.db.targetMark, Z.db.focusMark = true, true
+    Z.DrawFakeCell(cell, 2, false, w, h, nil, nil)
+    assert(cell.selected:GetAlpha() == 1 and cell.focused:GetAlpha() == 0, "faux groupe : la deuxieme case est ma cible")
+    local cell4 = Z.FakeCell(UIParent)
+    Z.DrawFakeCell(cell4, 4, false, w, h, nil, nil)
+    assert(cell4.focused:GetAlpha() == 1 and cell4.selected:GetAlpha() == 0, "faux groupe : la quatrieme est ma focalisation")
+  end)
+  for k, v in pairs(saved) do Z.db[k] = v end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("1.71.0 : champ de bataille (porteur du drapeau, un profil par taille)", function()
+  local saved = { flagMark = Z.db.flagMark, bgSizes = Z.db.bgSizes, showLeader = Z.db.showLeader, autoProfile = Z.db.autoProfile }
+  local name_, faction_, info_, leader_ = UnitName, UnitFactionGroup, GetInstanceInfo, LEADER
+  local ok, err = pcall(function()
+    assert(Z.defaults.flagMark == false and Z.defaults.bgSizes == false, "eteints au depart")
+    local b
+    for _, c in ipairs(Z.buttons) do if c:IsVisible() and c.unit == "party1" and c.flag then b = c break end end
+    assert(b, "case de party1 avec son fanion")
+    -- le porteur : l'emplacement d'arene porte le nom d'un joueur de la case
+    local slots = {}
+    UnitName = function(u) if slots[u] ~= nil then return slots[u] end if u:match("^arena") then return nil end return name_(u) end
+    local factions = {}
+    UnitFactionGroup = function(u) if factions[u] ~= nil then return factions[u], factions[u] end return faction_(u) end
+    Z.db.showLeader, LEADER = true, "party1"
+    Z.db.flagMark = true
+    INSTANCE_TYPE = "pvp" FireEvent("ZONE_CHANGED_NEW_AREA")
+    local _, listening = Z.FlagState()
+    assert(listening, "a l'ecoute en champ de bataille, case cochee")
+    slots.arena1, factions.arena1 = name_("party1"), "Alliance"
+    FireEvent("ARENA_OPPONENT_UPDATE", "arena1", "seen") RunUpdates()
+    assert(b.flag:IsShown() and b.flag.kind == "Horde", "porteur de mon camp : le drapeau de l'autre " .. tostring(b.flag.kind))
+    assert(not b.leader:IsShown(), "le fanion prend la place de la couronne")
+    -- camp illisible : le drapeau neutre
+    factions.arena1 = MakeSecret()
+    FireEvent("ARENA_OPPONENT_UPDATE", "arena1", "seen")
+    assert(b.flag:IsShown() and b.flag.kind == "Neutral", "camp secret : drapeau neutre")
+    -- drapeau lache : le fanion part, la couronne revient
+    slots.arena1 = nil
+    FireEvent("ARENA_OPPONENT_UPDATE", "arena1", "cleared")
+    assert(not b.flag:IsShown() and b.leader:IsShown(), "drapeau lache : la couronne revient")
+    -- nom secret : rien
+    slots.arena1 = MakeSecret()
+    FireEvent("ARENA_OPPONENT_UPDATE", "arena1", "seen")
+    assert(not b.flag:IsShown(), "nom secret : pas de fanion")
+    -- decoche, puis hors champ de bataille : plus d'ecoute, plus de fanion
+    slots.arena1, factions.arena1 = name_("party1"), "Alliance"
+    FireEvent("ARENA_OPPONENT_UPDATE", "arena1", "seen")
+    assert(b.flag:IsShown())
+    Z.db.flagMark = false Z:Refresh()
+    assert(not b.flag:IsShown() and b.leader:IsShown(), "decoche : rien")
+    Z.db.flagMark = true Z:Refresh()
+    assert(b.flag:IsShown(), "recoche : le porteur tout de suite")
+    INSTANCE_TYPE = "none" FireEvent("ZONE_CHANGED_NEW_AREA")
+    local carriers, still = Z.FlagState()
+    assert(not still and next(carriers) == nil and not b.flag:IsShown(), "sortie du champ de bataille : plus rien")
+    assert(Z.EnemyFlag() == "Horde", "mode test : le drapeau de l'autre camp")
+    -- un profil par taille : la taille prevue par le jeu, sinon le groupe
+    local most = 15
+    GetInstanceInfo = function() return "Bassin", "pvp", 0, "", most end
+    assert(Z.BattleSize() == 15)
+    most = 40 assert(Z.BattleSize() == 40)
+    most = 0 assert(Z.BattleSize() == 10, "taille inconnue : le groupe")
+    most = MakeSecret() assert(Z.BattleSize() == 10, "taille secrete : le groupe")
+    assert(Z.BattleSize(12) == 15 and Z.BattleSize(41) == 40)
+    most = 15
+    INSTANCE_TYPE = "pvp"
+    Z.db.bgSizes = false assert(Z.Situation() == "BG")
+    Z.db.bgSizes = true assert(Z.Situation() == "BG15" and Z.SituationLabel("BG15") == "champ de bataille de 15")
+    local profile = "Essai champ de bataille"
+    Z.db.profiles[profile] = {}
+    local rules = Z:ProfileRules(1)
+    local before = { BG = rules.BG, BG15 = rules.BG15, BG40 = rules.BG40 }
+    rules.BG, rules.BG15, rules.BG40 = nil, profile, nil
+    assert(Z:WantedProfile() == profile, "la ligne de sa taille")
+    Z.db.bgSizes = false assert(Z:WantedProfile() ~= profile or rules[Z.GroupSize()] == profile, "coupe : la ligne BG")
+    Z.db.bgSizes = true
+    assert(Z:WantedProfile(40, "BG") ~= profile or rules[40] == profile, "frise : la taille donnee")
+    for k, v in pairs(before) do rules[k] = v end
+    Z.db.profiles[profile] = nil
+  end)
+  UnitName, UnitFactionGroup, GetInstanceInfo, LEADER = name_, faction_, info_, leader_
+  INSTANCE_TYPE = "none" FireEvent("ZONE_CHANGED_NEW_AREA")
+  for k, v in pairs(saved) do Z.db[k] = v end
+  Z:Refresh()
+  assert(ok, err)
 end)
 
 step("aucune variable globale imprevue", function()

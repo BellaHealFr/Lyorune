@@ -1,6 +1,6 @@
 -- Lyorune (c) 2026 BellaDroode. Tous droits réservés, voir LICENSE.
 -- Lyorune - Options.lua : la fenêtre /lyorune.
--- Une barre latérale de treize chapitres en cinq familles, le plus utile d'abord, chaque réglage à un seul endroit
+-- Une barre latérale de quatorze chapitres en cinq familles, le plus utile d'abord, chaque réglage à un seul endroit
 -- (rangement des options, 1.56.0 ; familles, refonte des options) :
 --   Commencer   Accueil              de quoi bien commencer
 --   Soigner     Sorts et raccourcis  souris, touches au survol, rangs, macros (ancien nom : Clics)
@@ -67,6 +67,9 @@ local function Applied(keys)
 	local clicks = false
 	for _, key in ipairs(keys) do clicks = clicks or CLICK_OPTIONS[key] == true end
 	if clicks then Z:ApplyClicks() elseif Z.RefreshClicks then Z.RefreshClicks() end -- liste des clics à l'écran
+	for _, key in ipairs(keys) do
+		if key == "bgSizes" then Z:CheckAutoProfile() end -- un profil par taille de champ de bataille : relu tout de suite
+	end
 	if AfterChange then AfterChange() end
 	if witness then witness.Spark() end -- éclat de soin sur la case témoin (effets magiques)
 end
@@ -2684,14 +2687,22 @@ local function ProfileBox(page, width)
 end
 
 -- Profils automatiques : une ligne par situation (taille du groupe, champ de bataille), une colonne par
--- spécialisation. Clic : profil suivant, clic droit : précédent.
+-- spécialisation. Clic : profil suivant, clic droit : précédent. Le même tableau sert au chapitre Champ de bataille,
+-- une ligne par taille (« BG10 », « BG15 », « BG40 », réglage bgSizes) ; la ligne « Champ de bataille » des Profils se
+-- cache alors (un seul endroit pour la régler, maquette du 18/12/2026).
 local SIZE_LABELS = { ["5"] = "Seul, 5", ["10"] = "10 joueurs", ["20"] = "20 joueurs", ["40"] = "40 joueurs", BG = "Champ de bataille" }
+local function SizeLabel(size)
+	local battle = size:match("^BG(%d+)$")
+	if battle then return L["Champ de bataille, %s"]:format(battle) end
+	return L[SIZE_LABELS[size]]
+end
 
-local function ProfileGrid(page, width)
+-- sizes : les lignes ; hidden(size) : vrai pour une ligne cachée ; name, help : sa place dans la recherche
+local function RuleGrid(page, width, sizes, hidden, name, help)
 	local grid = CreateFrame("Frame", nil, page)
 	local LABEL_W = 150
 	local CELL_W = math.floor((width - LABEL_W - 6) / 2)
-	grid:SetSize(width, 18 + #Z.profileSizes * 24)
+	grid:SetSize(width, 18 + #sizes * 24)
 	local heads = {}
 	for group = 1, 2 do
 		local head = UI.Label(grid, 11, nil, "accent")
@@ -2707,12 +2718,12 @@ local function ProfileGrid(page, width)
 		heads[group] = head
 	end
 	local CLICK_HINT = L["Clic : profil suivant, clic droit : précédent."]
-	local cells = {}
-	for i, size in ipairs(Z.profileSizes) do
-		local y = -16 - (i - 1) * 24
+	local cells, rows = {}, {}
+	for i, size in ipairs(sizes) do
 		local label = UI.Label(grid, 11)
-		label:SetPoint("TOPLEFT", 0, y - 5)
-		label:SetText(L[SIZE_LABELS[size]])
+		label:SetText(SizeLabel(size))
+		local row = { size = size, label = label, cells = {} }
+		rows[i] = row
 		for group = 1, 2 do
 			local cell = UI.Button(grid, "", CELL_W, 22, function(self, mouseButton)
 				local rules = Z:ProfileRules(group)
@@ -2729,11 +2740,10 @@ local function ProfileGrid(page, width)
 				UpdateFoot() -- « Annuler mes changements » paraît, même si aucun profil ne change tout de suite
 			end)
 			cell:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-			cell:SetPoint("TOPLEFT", LABEL_W + (group - 1) * (CELL_W + 6), y)
 			cell.label:SetJustifyH("CENTER")
 			cell.Update = function(self)
 				local wanted = Z:ProfileRules(group)[size]
-				local pvp = size == "BG"
+				local pvp = size:find("^BG") ~= nil
 				self.label:SetText(wanted or (group == 2 and L["comme 1"] or pvp and L["selon la taille"] or "-"))
 				if wanted then
 					self.tip = wanted
@@ -2748,17 +2758,81 @@ local function ProfileGrid(page, width)
 			end
 			cell.size, cell.group = size, group
 			cells[#cells + 1] = cell
+			row.cells[group] = cell
 		end
 	end
 	grid.profileCells = cells
 	grid.Update = function()
-		for _, cell in ipairs(cells) do cell:Update() end
+		local shown = 0
+		for _, row in ipairs(rows) do
+			local show = not (hidden and hidden(row.size))
+			row.label:SetShown(show)
+			for group, cell in ipairs(row.cells) do
+				cell:SetShown(show)
+				if show then
+					local y = -16 - shown * 24
+					if group == 1 then
+						row.label:ClearAllPoints()
+						row.label:SetPoint("TOPLEFT", 0, y - 5)
+					end
+					cell:ClearAllPoints()
+					cell:SetPoint("TOPLEFT", LABEL_W + (group - 1) * (CELL_W + 6), y)
+					cell:Update()
+				end
+			end
+			if show then shown = shown + 1 end
+		end
 		for group, head in ipairs(heads) do head.now:SetShown(Z:SpecGroup() == group) end
+		Fit(grid, 18 + shown * 24)
 	end
 	grid:SetScript("OnShow", grid.Update)
 	grid:Update()
-	Register(page, L["Profils automatiques"], grid)
+	Register(page, L[name], grid, help and L[help])
 	return grid
+end
+
+local function ProfileGrid(page, width)
+	return RuleGrid(page, width, Z.profileSizes, function(size) return size == "BG" and Z.db.bgSizes end, "Profils automatiques")
+end
+
+-- Champ de bataille : une ligne par taille, 10, 15 et 40 joueurs par camp (maquette htmlBG, .ag6)
+local BATTLE_GRID = { "Un profil par taille", "Le profil à charger pour chaque taille de champ de bataille et chaque spécialisation. Clic : profil suivant, clic droit : précédent. Spé. 2 vide : celui de la Spé. 1. Taille vide : celui de la taille du groupe." }
+local function BattleGrid(page, width)
+	local grid = RuleGrid(page, width, Z.battleProfileSizes, nil, BATTLE_GRID[1], BATTLE_GRID[2])
+	grid.battleCells, grid.profileCells = grid.profileCells, nil -- (tests : distinct du tableau des Profils)
+	return grid
+end
+
+-- Ailleurs dans les options (chapitre Champ de bataille) : les réglages JcJ d'aujourd'hui restent sur leur ligne ;
+-- ici, un lien par réglage, comme « Vos réglages changés » de l'Accueil (ChangedRow) : un clic mène à la ligne et
+-- l'éclaire. Rien ne se règle ici. { texte, chapitre, key = réglage } ou { texte, chapitre, label = nom d'une partie }
+local BATTLE_LINKS = {
+	{ "Variante « En JcJ » d'un raccourci", "Sorts et raccourcis", label = "Mes raccourcis" },
+	{ "Buffs surveillés, colonne JcJ", "Buffs et répartition", label = "Mes buffs surveillés" },
+	{ "Mes buffs en champ de bataille", "Buffs et répartition", key = "pvpBuffs" },
+	{ "Profils automatiques", "Profils et partage", key = "autoProfile" },
+}
+local BATTLE_LINKS_HELP = { "Ailleurs dans les options", "Rien ne se règle ici : chaque réglage n'existe qu'à un seul endroit." }
+local function BattleLinks(page, width)
+	local box = CreateFrame("Frame", nil, page)
+	box:SetSize(width, #BATTLE_LINKS * 24)
+	for i, link in ipairs(BATTLE_LINKS) do
+		local row = UI.Button(box, "", width, 22, function()
+			if link.key then Z:GoToOption(link.key) else Z:GoToOptionLabel(L[link.label], link[2]) end
+		end)
+		row:SetPoint("TOPLEFT", 0, -(i - 1) * 24)
+		row.label:ClearAllPoints()
+		row.label:SetPoint("LEFT", 6, 0)
+		row.label:SetJustifyH("LEFT")
+		row.label:SetText(L[link[1]])
+		row.where = UI.Label(row, 11, nil, "dim")
+		row.where:SetPoint("RIGHT", -6, 0)
+		row.where:SetJustifyH("RIGHT")
+		row.where:SetText(L[link[2]])
+		row.tip = L["Aller au réglage"]
+	end
+	Register(page, L[BATTLE_LINKS_HELP[1]], box, L[BATTLE_LINKS_HELP[2]])
+	return box
 end
 
 -- Profils prêts à l'emploi, sous leur bande (ILL.Ready) : le dernier appliqué, et « Revenir » (maquette .row6)
@@ -5867,6 +5941,56 @@ ILL.Threat = ILL.Make(function()
 	return figs
 end, { "threatShow", "threatGlow" })
 
+-- Ma cible sur les cases (Frames.lua, maquette secMine, 1.71.0) : une colonne de cinq joueurs (Ishka, ma cible ;
+-- Liss, ma focalisation si elle est cochée), ma cible avec une magie à dissiper, ma cible qui a la menace. Coupé : le
+-- contour reste montré (pose.mark), sous le voile de la partie coupée, avec la ligne « Coupé. En pâle... ».
+ILL.MINE = { W = 104, H = 26, GAP = 3, COLUMN = { { "WARRIOR", "Torvald", 58 }, { "MAGE", "Ishka", 71, "target" },
+	{ "DEATHKNIGHT", "Kesh", 90 }, { "HUNTER", "Liss", 64, "focus" }, { "ROGUE", "Oryn", 100 } } }
+function ILL.MineColumn(f)
+	local art = CreateFrame("Frame", nil, f)
+	art.cells = {}
+	for i = 1, #ILL.MINE.COLUMN do art.cells[i] = Z.FakeCell(art) end
+	return art
+end
+function ILL.PaintMineColumn(art)
+	local M, db = ILL.MINE, Z.db
+	local cellW, cellH = Z.CellSize()
+	local side = Z.SideRoom(cellW, cellH) -- (icônes hors de la case comprises, comme les autres figures)
+	local scale = math.min(M.W / (cellW + side), M.H / cellH)
+	for i, who in ipairs(M.COLUMN) do
+		local cell = art.cells[i]
+		cell:SetScale(scale)
+		Z.DrawFakeCell(cell, 3, false, cellW, cellH, nil, Z.FakePose({ class = who[1], name = who[2], health = who[3],
+			leader = false, role = false, mark = true, target = who[4] == "target", focus = db.focusMark and who[4] == "focus" }))
+		cell:ClearAllPoints()
+		-- (décalages dans l'échelle de la case : l'écart entre les cases reste de 3 pixels dans la bande)
+		cell:SetPoint("TOPLEFT", art, "TOPLEFT", side / 2, -(i - 1) * (cellH + M.GAP / scale))
+	end
+	art:SetSize((cellW + side) * scale, #M.COLUMN * cellH * scale + (#M.COLUMN - 1) * M.GAP)
+end
+ILL.MINE_THREAT = { BORDER = "La menace rouge garde sa place, entre la case et le contour", OFF = "Le contour seul, autour de la case",
+	BAR = "La menace reste visible : le contour est autour de la case" }
+ILL.Mine = ILL.Make(function()
+	local db, P = Z.db, Z.FakePose
+	local column = L["Ishka, votre cible : le contour se voit d'un coup d'œil"]
+	if db.focusMark then column = column .. L[" ; Liss, votre focalisation, à sa couleur"] end
+	local threat = (db.threatShow == "BORDER" or db.threatShow == "BOTH") and "BORDER" or db.threatShow == "OFF" and "OFF" or "BAR"
+	return {
+		{ kind = "mineColumn", build = ILL.MineColumn, paint = ILL.PaintMineColumn, go = "targetMark", caption = column },
+		{ index = 3, w = 130, h = 46, go = "targetSize", pose = P({ class = "MAGE", name = "Ishka", health = 66, text = "-9 800",
+			dispelKind = "Magic", mark = true, target = true, focus = false, leader = false, role = false }),
+			caption = L[db.showDispel and "Une magie à dissiper : sa couleur dedans, votre contour autour" or "Votre cible : le contour autour de la case"] },
+		{ index = 3, w = 130, h = 46, go = "targetColor", pose = P({ class = "WARRIOR", name = "Torvald", health = 44, text = "-18 300",
+			threat = 3, mark = true, target = true, focus = false, leader = false, role = false }), caption = L[ILL.MINE_THREAT[threat]] },
+	}, 30 -- (écart de la maquette)
+end, { "targetMark", "targetSize", "targetColor", "focusMark", "focusColor", "showDispel", "threatShow", "threatGlow" })
+ILL.MINE_OFF = { "Contour coupé", "Les vignettes montrent le contour que vous verrez une fois « Ma cible sur les cases » coché." }
+function ILL.MineOffText()
+	if Z.db.targetMark then return nil end
+	return L["Coupé. En pâle : ce que vous verrez une fois « %s » coché."]:format(L["Ma cible sur les cases"])
+end
+ILL.MineOff = ReadNote(ILL.MineOffText, ILL.MINE_OFF[1], ILL.MINE_OFF[2])
+
 -- Joueur frappé par ma cible (Aim.lua, maquette secTarget) : l'ennemi suivi, le tank qu'il frappe (le viseur), l'autre
 -- tank. Barres de nom masquées : rien. Réglage coupé (décision de l'auteur, 17/12/2026, maquette) : l'effet reste montré,
 -- avec sa vraie légende, pour voir à quoi il sert avant de le cocher, sous le voile de la partie coupée (dep).
@@ -5899,6 +6023,55 @@ function ILL.PlatesText()
 	return "|cffffb347" .. L["Barres de nom ennemies masquées : le viseur reste éteint (touche V pour les afficher)."] .. "|r"
 end
 ILL.PlatesNote = ReadNote(ILL.PlatesText, ILL.PLATES[1], ILL.PLATES[2])
+
+-- Porteur du drapeau (Flag.lua, maquette htmlBG) : un joueur de mon camp avec le drapeau de l'autre camp, un porteur du
+-- drapeau neutre, un porteur ennemi pris pour cible. Le fanion prend la place de la couronne. Coupé (décision de
+-- l'auteur, 17/12/2026) : l'effet reste montré, avec sa vraie légende, sous le voile de la partie coupée.
+ILL.FLAG_CAPTION = { Alliance = "Liss porte le drapeau de l'Alliance : le fanion prend la place de la couronne",
+	Horde = "Liss porte le drapeau de la Horde : le fanion prend la place de la couronne" }
+ILL.Flag = ILL.Make(function()
+	local P, ours = Z.FakePose, Z.EnemyFlag()
+	local theirs = ours == "Alliance" and "Horde" or ours == "Horde" and "Alliance" or "Neutral"
+	local none = { target = false, focus = false, leader = false, role = false }
+	local function Pose(fields)
+		for key, value in pairs(none) do fields[key] = value end
+		return P(fields)
+	end
+	return {
+		{ index = 2, w = 130, h = 46, go = "flagMark", pose = Pose({ class = "HUNTER", name = "Liss", health = 63, text = "", flag = ours }),
+			caption = L[ILL.FLAG_CAPTION[ours] or ILL.FLAG_CAPTION.Alliance] },
+		{ index = 4, w = 130, h = 46, go = "flagMark", pose = Pose({ class = "PALADIN", name = "Brann", health = 81, text = "", flag = "Neutral" }),
+			caption = L["Drapeau neutre (Îles des Sombrelances) : le fanion neutre"] },
+		{ index = 7, w = 130, h = 46, go = "flagMark", pose = Pose({ health = 70, enemy = true, name = "Wdasjg", text = L["votre cible"], flag = theirs }),
+			caption = L["Un porteur ennemi pris pour cible ou en focalisation : le même fanion"] },
+	}, 14 -- (écart de la maquette : trois vignettes de 150 px tiennent dans la bande)
+end, { "flagMark" })
+ILL.FLAG_OFF = { "Porteur du drapeau coupé", "Les vignettes montrent le fanion que vous verrez une fois « Porteur du drapeau » coché." }
+function ILL.FlagOffText()
+	if Z.db.flagMark then return nil end
+	return L["Coupé. En pâle : ce que vous verrez une fois « %s » coché."]:format(L["Porteur du drapeau"])
+end
+ILL.FlagOff = ReadNote(ILL.FlagOffText, ILL.FLAG_OFF[1], ILL.FLAG_OFF[2])
+-- Un profil par taille : ce qu'il fait, coché ou non ; profils automatiques coupés : en orange (maquette)
+ILL.BATTLE_SIZES = { "Taille d'un champ de bataille", "Le jeu dit la taille prévue dès l'entrée : rien à régler pour un nouveau champ de bataille." }
+function ILL.BattleSizesText()
+	return L[Z.db.bgSizes and "10, 15 ou 40 joueurs par camp : chaque taille prend son profil dès l'entrée."
+		or "Coupé : un seul profil pour tous les champs de bataille, comme aujourd'hui."]
+end
+ILL.BattleSizesNote = ReadNote(ILL.BattleSizesText, ILL.BATTLE_SIZES[1], ILL.BATTLE_SIZES[2])
+ILL.BATTLE_AUTO = { "Profils automatiques coupés", "Ces lignes ne servent que si « Changer de profil tout seul » est coché, dans Profils et partage." }
+function ILL.BattleAutoText()
+	if Z.db.autoProfile then return nil end
+	return "|cffffb347" .. L["Les profils automatiques sont coupés : ces lignes servent quand ils sont allumés, dans Profils et partage."] .. "|r"
+end
+ILL.BattleAutoNote = ReadNote(ILL.BattleAutoText, ILL.BATTLE_AUTO[1], ILL.BATTLE_AUTO[2])
+-- Profils automatiques, un profil par taille coché : la ligne « Champ de bataille » est partie dans son chapitre
+ILL.BATTLE_MOVED = { "Champ de bataille, par taille", "Un profil par taille de champ de bataille est coché : ses trois lignes se règlent dans le chapitre Champ de bataille." }
+function ILL.BattleMovedText()
+	if not Z.db.bgSizes then return nil end
+	return L["« Champ de bataille » a trois lignes, une par taille : elles se règlent dans Champ de bataille."]
+end
+ILL.BattleMovedNote = ReadNote(ILL.BattleMovedText, ILL.BATTLE_MOVED[1], ILL.BATTLE_MOVED[2])
 -- Touche V (ou réglage du jeu changé) pendant que la fenêtre est ouverte : la ligne orange et les vignettes du viseur
 -- suivent tout de suite. Le premier argument de CVAR_UPDATE est le nom du réglage, comparé en minuscules.
 ILL.cvarWatch = CreateFrame("Frame")
@@ -7997,6 +8170,7 @@ end
 -- Lire une case (maquette illRead) : chaque couleur sur une vraie case, telle que vos réglages la dessinent (ce que
 -- le réglage cache le dit) ; un clic mène au réglage. Noms de la maquette, cinq par rangée.
 ILL.READ = { W = 86, H = 32, CLASSES = { "WARRIOR", "MAGE", "PRIEST", "ROGUE", "HUNTER" } }
+ILL.READ_MARK = { WHITE = "contour blanc autour", YELLOW = "contour jaune autour", PINK = "contour rose autour" }
 ILL.READ_THREAT = { BAR = "barre rouge en haut", BORDER = "bordure rouge", BOTH = "barre et bordure rouges", OFF = "menace cachée" }
 ILL.READ_DISPEL = { { "Magic", "Magie", "cadre bleu, à dissiper" }, { "Curse", "Malédiction", "cadre violet" },
 	{ "Disease", "Maladie", "cadre brun" }, { "Poison", "Poison", "cadre vert" } }
@@ -8013,7 +8187,7 @@ ILL.Read = ILL.Make(function()
 		-- (un soigneur qui a de la mana : sa barre se montre aussi avec « Soigneurs », Preview.lua)
 		{ "Mana", { mana = 62, role = "HEALER" }, "manaBars", db.manaBars == "OFF" and "barre de mana cachée" or "barre bleue sous la vie" },
 		{ "Attaqué", { threat = 3 }, "threatShow", ILL.READ_THREAT[db.threatShow] or ILL.READ_THREAT.BAR },
-		{ "Votre cible", { target = true }, nil, "bordure blanche" },
+		{ "Votre cible", { target = true, focus = false }, "targetMark", db.targetMark and ILL.READ_MARK[db.targetColor] or "contour coupé" },
 	}
 	for _, kind in ipairs(ILL.READ_DISPEL) do
 		list[#list + 1] = { kind[2], { dispelKind = kind[1] }, "showDispel", db.showDispel and kind[3] or "cadre de dissipation coupé" }
@@ -8028,7 +8202,7 @@ ILL.Read = ILL.Make(function()
 			br = i == 6 }
 	end
 	return figs
-end, { "showIncoming", "incomingSplit", "showAbsorb", "absorbStyle", "manaBars", "threatShow", "threatGlow", "showDispel", "dispelIcon" })
+end, { "showIncoming", "incomingSplit", "showAbsorb", "absorbStyle", "manaBars", "threatShow", "threatGlow", "showDispel", "dispelIcon", "targetMark", "targetColor", "targetSize" })
 -- (la recherche trouve la partie et ses couleurs, comme l'ancienne légende)
 ILL.READ_HELP = "Chaque couleur d'une case sur une vraie case : soins en route, bouclier, mana, menace, votre cible, magie, malédiction, maladie, poison, hors de portée. Un clic mène au réglage."
 function ILL.ReadBand(page, width)
@@ -8693,6 +8867,15 @@ MINI.DISPO.threatShowOFF = { MINI.Px(0, 72, MINI.MAGE) }
 MINI.DISPO.threatShowBAR = { MINI.Px(0, 72, MINI.MAGE), MINI.Px(0, 72, MINI.THREAT, 3, 9) }
 MINI.DISPO.threatShowBORDER = { MINI.Px(0, 72, MINI.RED), MINI.Px(2, 68, MINI.MAGE, 8, 2) }
 MINI.DISPO.threatShowBOTH = { MINI.Px(0, 72, MINI.RED), MINI.Px(2, 68, MINI.MAGE, 8, 2), MINI.Px(0, 72, MINI.THREAT, 3, 9) }
+-- Contour de ma cible (maquette MB["targetSize:*"], MB["targetColor:*"]) : un cadre de la couleur autour du fond sombre
+MINI.MARK_BG = { 0.110, 0.114, 0.129, 1 } -- (#1c1d21)
+for id, px in pairs(Z.MARK_PIXELS) do
+	MINI.DISPO["targetSize" .. id] = { MINI.Px(0, 72, { 1, 1, 1, 1 }), MINI.Px(px, 72 - 2 * px, MINI.MARK_BG, MINI.H - 2 * px, px) }
+end
+for id, rgb in pairs(Z.MARK_COLORS) do
+	local frame = { MINI.Px(0, 72, { rgb[1], rgb[2], rgb[3], 1 }), MINI.Px(2, 68, MINI.MARK_BG, MINI.H - 4, 2) }
+	MINI.DISPO["targetColor" .. id], MINI.DISPO["focusColor" .. id] = frame, frame
+end
 -- Viseur (maquette MB["hitColor:*"], MB["hitFollow:*"]) : la couleur pleine ; l'ennemi en rouge, l'alliée ciblée en bleu
 for id, rgb in pairs(Z.AIM_COLORS) do MINI.DISPO["hitColor" .. id] = { MINI.Px(0, 72, { rgb[1], rgb[2], rgb[3], 1 }) } end
 MINI.DISPO.hitFollowAUTO = { MINI.Px(0, 25.2, MINI.RED), MINI.Px(25.2, 25.2, MINI.MAGE) }
@@ -8807,8 +8990,15 @@ do
 		[LINE.KeptNote] = { { LINE.KEPT[1], LINE.KEPT[2], Hidden = function() return LINE.KeptText() == nil end } },
 		[ILL.PlatesNote] = { { ILL.PLATES[1], ILL.PLATES[2], Hidden = function() return ILL.PlatesText() == nil end } },
 		[ILL.HitOff] = { { ILL.HIT_OFF[1], ILL.HIT_OFF[2], Hidden = function() return ILL.HitOffText() == nil end } },
+		[ILL.MineOff] = { { ILL.MINE_OFF[1], ILL.MINE_OFF[2], Hidden = function() return ILL.MineOffText() == nil end } },
 		[ProfileBox] = { { "Copier une partie d'un profil" }, { "Enregistrer sous" }, { "Mes profils", ILL.PROFILE.HELP } },
 		[ProfileGrid] = One("Profils automatiques"),
+		[BattleGrid] = One(BATTLE_GRID[1], BATTLE_GRID[2]),
+		[BattleLinks] = One(BATTLE_LINKS_HELP[1], BATTLE_LINKS_HELP[2]),
+		[ILL.FlagOff] = { { ILL.FLAG_OFF[1], ILL.FLAG_OFF[2], Hidden = function() return ILL.FlagOffText() == nil end } },
+		[ILL.BattleSizesNote] = { { ILL.BATTLE_SIZES[1], ILL.BATTLE_SIZES[2] } },
+		[ILL.BattleAutoNote] = { { ILL.BATTLE_AUTO[1], ILL.BATTLE_AUTO[2], Hidden = function() return ILL.BattleAutoText() == nil end } },
+		[ILL.BattleMovedNote] = { { ILL.BATTLE_MOVED[1], ILL.BATTLE_MOVED[2], Hidden = function() return ILL.BattleMovedText() == nil end } },
 		[PresetButtons] = One("Profils prêts à l'emploi", ILL.READY.HELP),
 		[ShareBox] = { { "Donner ma configuration" }, { "Recevoir une configuration" }, { "Annuler l'import" } },
 		[ResetBox] = { { "Reprendre les clics proposés pour ma classe" }, { "Tout réinitialiser" } },
@@ -9131,12 +9321,22 @@ local function Chapters()
 				{ "check", "clickTooltip", "Mes clics dans l'infobulle", short = "Mes raccourcis dans l'infobulle", "Au survol d'une case, hors combat : chaque clic et chaque touche avec son sort ou sa macro.", fine = true },
 				{ "check", "pingCells", "Signal du jeu sur une case", "Survolez une case et appuyez sur la touche de signal du jeu : le joueur est marqué pour tout le groupe, sans viser son personnage.", fine = true },
 			} },
-			{ "Joueur frappé par ma cible", tab = "Ciblage", master = "hitMark", {
+			{ "Ma cible sur les cases", tab = "Ciblage", master = "targetMark", {
+				{ "check", "targetMark", "Ma cible sur les cases", "La case du joueur que vous ciblez prend un contour, posé autour de la case : il ne cache ni la couleur d'une dissipation, ni la menace, ni le viseur. Le jeu dit qui est votre cible même en combat : le contour ne se perd jamais. Rien sur la case Cible, qui l'est déjà.", desc = "Un contour autour de la case du joueur que vous ciblez." },
+				{ "custom", ILL.Mine, dep = { "targetMark", true } },
+				{ "custom", ILL.MineOff, only = function() return ILL.MineOffText() ~= nil end },
+				{ "seg", "targetSize", "Épaisseur", pick = MINI.DispoPick("targetSize"), nil, "Fine : 2 pixels à l'écran. Épaisse : 3 pixels. Jamais moins, même quand les cases rapetissent dans un raid de 40.", dep = { "targetMark", true } },
+				{ "seg", "targetColor", "Couleur du contour", pick = MINI.DispoPick("targetColor"), nil, "Blanc au départ. Aucune de ces couleurs ne sert à la dissipation ni à la menace.", dep = { "targetMark", true } },
+				{ "check", "focusMark", "Ma focalisation aussi", "Le joueur mis en focalisation prend le même contour, de sa propre couleur. S'il est aussi votre cible, la couleur de la cible passe devant.", full = true, dep = { "targetMark", true } },
+				{ "seg", "focusColor", "Couleur pour la focalisation", pick = MINI.DispoPick("focusColor"), nil, "Une autre couleur que celle de la cible, pour ne pas les confondre.", only = { "focusMark", true }, dep = { "targetMark", true } },
+				{ "note", "Le contour prend l'écart entre les cases : avec moins de 3 pixels d'écart (Disposition), il mord un peu sur la case voisine.", 18 },
+			} },
+			{ "Joueur frappé par ma cible", master = "hitMark", {
 				{ "check", "hitMark", "Joueur frappé par ma cible", "En donjon et en raid, la case du joueur que votre cible attaque prend un viseur à ses quatre angles. Vous ciblez le boss et vous voyez tout de suite qui soigner, même quand les tanks échangent. Barres de nom ennemies nécessaires (touche V). En champ de bataille, le jeu ne le dit pas.", desc = "Un viseur sur la case de celui que votre cible frappe." },
 				{ "custom", ILL.Hit, dep = { "hitMark", true } },
 				{ "custom", ILL.HitOff, only = function() return ILL.HitOffText() ~= nil end },
 				{ "seg", "hitFollow", "Suivre", pick = MINI.DispoPick("hitFollow"), nil, "Au départ, votre cible si c'est un ennemi, sinon votre focalisation : vous pouvez cibler vos alliés pour les soigner, le viseur suit toujours le boss mis en focalisation.", dep = { "hitMark", true } },
-				{ "seg", "hitColor", "Couleur du viseur", pick = MINI.DispoPick("hitColor"), nil, "La forme suffit à le reconnaître : il ne se confond ni avec le bord blanc de votre cible, ni avec la menace.", dep = { "hitMark", true } },
+				{ "seg", "hitColor", "Couleur du viseur", pick = MINI.DispoPick("hitColor"), nil, "La forme suffit à le reconnaître : il ne se confond ni avec le contour de votre cible, ni avec la menace.", dep = { "hitMark", true } },
 				{ "custom", ILL.PlatesNote, only = function() return ILL.PlatesText() ~= nil end },
 				{ "note", "En donjon et en raid : le jeu dit qui chaque ennemi frappe. En champ de bataille, il le cache.", 18 },
 			} },
@@ -9206,6 +9406,26 @@ local function Chapters()
 				{ "seg", "manaEdge", "Liseré de ma mana basse", pick = MINI.DispoPick("manaEdge"), nil, "Un liseré bleu doux au bord de l'écran, de plus en plus net à mesure que votre mana descend sous ce seuil. Le jeu le calcule lui-même : il marche en combat, même quand la mana est cachée.", desc = "Un liseré bleu doux au bord de l'écran.", idle = ILL.NoMana },
 			} },
 		} },
+		{ name = "Champ de bataille", family = "Groupe", rune = 15, intro = "Ce qui ne sert qu'en champ de bataille : le drapeau, un profil par taille.", sections = {
+			-- (maquette htmlBG, demande de l'auteur du 17/12/2026 : seulement ce qui ne sert qu'en JcJ ; ce qui sert aussi en
+			-- donjon reste à sa place)
+			{ "Porteur du drapeau", tab = "Drapeau", master = "flagMark", {
+				{ "check", "flagMark", "Porteur du drapeau", "En champ de bataille, le joueur de votre groupe qui porte le drapeau a sur sa case le fanion du jeu, à la place de la couronne du chef : le drapeau de l'autre camp, ou le drapeau neutre. Un porteur ennemi pris pour cible ou en focalisation l'a aussi. Tout de suite, dans toutes les langues du jeu.", desc = "Le fanion du jeu sur la case du porteur." },
+				{ "custom", ILL.Flag, dep = { "flagMark", true } },
+				{ "custom", ILL.FlagOff, only = function() return ILL.FlagOffText() ~= nil end },
+				{ "note", "Le jeu dit qui porte le drapeau, des deux côtés : rien à régler pour un nouveau champ de bataille.", 18 },
+			} },
+			{ "Un profil par taille", tab = "Profils", master = "bgSizes", {
+				{ "check", "bgSizes", "Un profil par taille de champ de bataille", "10, 15 ou 40 joueurs. Décoché : un seul profil pour tous, comme aujourd'hui.", desc = "10, 15 ou 40 joueurs par camp." },
+				{ "custom", BattleGrid, dep = { "bgSizes", true } },
+				{ "custom", ILL.BattleSizesNote },
+				{ "custom", ILL.BattleAutoNote, only = function() return ILL.BattleAutoText() ~= nil end },
+			} },
+			{ "Ailleurs dans les options", tab = "Ailleurs", {
+				{ "note", "Ces réglages servent aussi en champ de bataille, mais restent sur leur ligne : un clic y mène.", 18 },
+				{ "custom", BattleLinks },
+			} },
+		} },
 		{ name = "Profils et partage", family = "Partager", rune = 20, old = { "Profils" }, intro = "Vos profils, le partage avec vos amis et la synchronisation.", sections = {
 			{ "Mes profils", tab = "Mes profils", {
 				{ "custom", ProfileBox },
@@ -9214,6 +9434,7 @@ local function Chapters()
 				{ "check", "autoProfile", "Changer de profil tout seul", "Selon la taille du groupe, le champ de bataille et votre spécialisation, sans /reload. En combat, le changement attend la fin du combat." },
 				{ "custom", ILL.Auto }, -- (maquette : la soirée, puis le tableau des règles)
 				{ "custom", ProfileGrid },
+				{ "custom", ILL.BattleMovedNote, only = function() return ILL.BattleMovedText() ~= nil end },
 			} },
 			{ "Profils prêts à l'emploi", {
 				{ "custom", ILL.Ready },
@@ -10707,6 +10928,21 @@ function Z:GoToOption(key)
 	if not index then return false end
 	UI.Reopen(window)
 	GoToSetting(key, index)
+	return true
+end
+
+-- Ouvre les options sur un élément sans clé (une liste, un tableau), par son nom traduit, dans ce chapitre (liens
+-- « Ailleurs dans les options » du chapitre Champ de bataille). Introuvable : le chapitre seul.
+function Z:GoToOptionLabel(label, chapter)
+	if not window then Build() end
+	local index = ChapterIndex(chapter)
+	if not index then return false end
+	UI.Reopen(window)
+	BuildChapter(index)
+	for _, entry in ipairs(searchIndex) do
+		if entry.label == label and entry.chapter == index then return window.Go(entry) end
+	end
+	Select(index)
 	return true
 end
 
