@@ -600,7 +600,7 @@ façon de Lyorune. Rien n'est repris d'un autre addon. Les points marqués
 ### Vérifié avant ajout : alerte de la chronologie des boss (21 novembre 2026), non retenue pour l'instant
 Idée : avant une grosse technique de boss, les cases s'éclairent ou affichent « dans 5 s ».
 - La chronologie existe sur ce client : `C_EncounterTimeline` et les modules `Blizzard_EncounterTimeline` et
-  `Blizzard_EncounterWarnings` sont dans le code du jeu (branche `forever`). un autre addon installé l'utilise.
+  `Blizzard_EncounterWarnings` sont dans le code du jeu (branche `forever`).
 - Mais pour une technique de boss, tout ce qui dit de quoi il s'agit est secret (`SecretWhenEncounterEvent`) :
   nom, numéro du sort, icônes « soigneur », « tank », « mortel », gravité, couleur. Seuls le numéro de l'évènement,
   sa source, sa durée et le temps qui reste sont lisibles. Lyorune ne peut donc pas choisir « dégâts de groupe »
@@ -1022,8 +1022,8 @@ du type en élément à part avec liseré coloré ; Longanimité comme Âme affa
 ## Étape 30 : buffs manquants en champ de bataille, correction C15 (1.44.1), PRIORITÉ TRÈS HAUTE
 Demande de l'auteur (23 novembre 2026) : **prochaine étape, avant toute autre**. Détail du bug, recherche et
 mesures dans la fiche C15 de `CORRECTIONS.md`. Résumé : aucun addon ne montre les buffs manquants des autres en
-match JcJ ; sur Forever tous les buffs de groupe sont secrets selon le contexte (mesures publiées par
-un autre addon) ; la 1.35.0 ne marche pas en jeu.
+match JcJ ; sur Forever tous les buffs de groupe sont secrets selon le contexte (mesures publiées
+par d'autres) ; la 1.35.0 ne marche pas en jeu.
 - **Publiée : 1.44.1 (23 novembre 2026)**, pas encore essayée en champ de bataille. **RAPPEL : essai à faire par
   l'auteur** au prochain champ de bataille (commandes dans la fiche C15 de `CORRECTIONS.md`) ; à redemander au début
   de chaque session tant que le résultat n'est pas collé dans la conversation.
@@ -1041,8 +1041,8 @@ un autre addon) ; la 1.35.0 ne marche pas en jeu.
   il cache les buffs : la case passe en mode mémoire au lieu d'abandonner (`FindMissingBuffs`, `FindMyUniques`,
   Auras.lua), une lecture refusée ailleurs ne propose rien comme avant. Pendant une restriction (match JcJ, boss,
   `Z.AurasRestricted`, BuffMemory.lua), même une liste vide ou lisible passe en mode mémoire : selon la version, le
-  jeu rend des noms secrets, une erreur ou une liste vide (recherche du 23 novembre 2026 : un autre addon, un autre addon, un autre addon, un autre addon, un autre addon, téléchargés dans `essais/addons-c15`, rien
-  repris ; tous figent leur affichage en match, aucun ne suit les buffs des autres). Nom secret : le joueur reste au panneau,
+  jeu rend des noms secrets, une erreur ou une liste vide (recherche du 23 novembre 2026 : cinq addons
+  téléchargés dans `essais/addons-c15`, rien repris ; tous figent leur affichage en match, aucun ne suit les buffs des autres). Nom secret : le joueur reste au panneau,
   nommé par la liste du raid ou « Groupe N » (`ShownName`, Buffs.lua). Joueurs en combat gardés quand le jeu
   cache les buffs (`Fighting`). Toutes les cases relues quand la restriction devient active. Le panneau reste
   caché quand je suis en combat (boutons du jeu verrouillés) : les repères dessinés par le jeu (`pvpBuffs`)

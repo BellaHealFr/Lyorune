@@ -91,6 +91,9 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - Resurrections and summons: in progress, received with the time left to accept, green check mark when the player
   gets back up.
 - Threat.
+- My target on the cells: an outline around my target's cell (and my focus's if I want), thin or thick, white,
+  yellow or pink.
+- In battlegrounds, flag carrier: a pennant in place of the crown.
 - In dungeons and raids, player hit by my target (a crosshair on the four corners, following my target or my focus), through
   the threat of enemy nameplates.
 - Range in three levels.
@@ -197,7 +200,8 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 
 <img src="images/runes/p.png" alt="" width="40">
 
-- One profile per group size, battleground and specialization, applied automatically.
+- One profile per group size, battleground and specialization, applied automatically; if I want, one per battleground
+  size (10, 15, 40).
 - Copy just one part of a profile to another.
 - Send your configuration to a friend, with a code or directly in game.
 

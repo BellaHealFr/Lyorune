@@ -473,8 +473,9 @@ local function TopBand(width, sizes, badge)
 	local top = Z.CornerShift(sizes, "TOPLEFT") + Z.CornerShift(sizes, "TOPRIGHT")
 	while width < r[2] do
 		local each = math.min(sizes.iconSize - 2, math.max(MIN_ICON, math.floor(width * 0.2)))
-		local leader = db.showLeader and (badge and math.ceil(badge / 2) or 1 + each) or 0
-		local column = ((db.showRole or db.showLeader) and each or 0) + leader
+		local crown = db.showLeader or db.flagMark -- (place de la couronne, gardée pour le fanion du porteur du drapeau)
+		local leader = crown and (badge and math.ceil(badge / 2) or 1 + each) or 0
+		local column = ((db.showRole or crown) and each or 0) + leader
 		if 4 + top + column + GAP + FLOOR <= width then break end
 		width = width + r[3]
 	end
@@ -901,7 +902,7 @@ local function Lay(W, H, trial, floor, extra)
 	local inline = rules.inline
 	local canWrap = rules.wrap and not inline and Z.CanWrapAuras()
 	local roleOn, buffOn = db.showRole and true or false, db.missingBuffs and true or false
-	local leaderOn = db.showLeader and true or false
+	local leaderOn = (db.showLeader or db.flagMark) and true or false -- (le fanion du drapeau prend la place de la couronne)
 	local classOn = db.showClassIcon and true or false
 	-- (les barres fines prennent la zone des icônes de mes soins : point F, rows.bars plus bas)
 	local hotsOn = db.showHots and true or false

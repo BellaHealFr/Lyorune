@@ -10688,7 +10688,7 @@ step("1.41.0 : afficher ou masquer chaque element dans l'editeur de placement, m
 end)
 
 step("1.41.1 : la place d'un element masque profite aux autres, plafond a 300 %, Remplir la place", function()
-  local keys = { "shape", "showRole", "showLeader", "missingBuffs", "showHots", "showDebuffs", "hotStyle", "manaBars", "width", "height", "smallRetreat" }
+  local keys = { "shape", "showRole", "showLeader", "flagMark", "missingBuffs", "showHots", "showDebuffs", "hotStyle", "manaBars", "width", "height", "smallRetreat" }
   local old = { placement = CopyTable(Z.db.placement) }
   for _, key in ipairs(keys) do old[key] = Z.db[key] end
   local ok, err = pcall(function()
@@ -10705,7 +10705,10 @@ step("1.41.1 : la place d'un element masque profite aux autres, plafond a 300 %,
     Z.db.showRole = false Z:Refresh()
     -- C34 : la ligne s'arrête aussi au chef de groupe, à gauche du rôle
     assert(Z.AuraRows().hots.blocker == "ROLE", "chef de groupe oublie par la rangee de mes soins")
-    Z.db.showLeader = false Z:Refresh()
+    Z.db.showLeader, Z.db.flagMark = false, true Z:Refresh()
+    -- 1.71.0 (decision de l'auteur) : la place de la couronne reste gardee pour le fanion du porteur du drapeau
+    assert(Z.AuraRows().hots.blocker == "ROLE", "place de la couronne perdue pour le fanion")
+    Z.db.flagMark = false Z:Refresh()
     rows = Z.AuraRows()
     assert(rows.hots.size > before and rows.hots.blocker == nil, "role masque : mes soins n'ont pas grandi " .. before .. " -> " .. rows.hots.size)
     assert(Z.buttons[1].rows.hots.size == rows.hots.size, "vraie case qui ne suit pas")
@@ -22766,7 +22769,7 @@ step("C83 : buffs de tank (seul, role, posture, Toujours) et avertissement", fun
   local ok, err = pcall(function()
     local tank = { tank = true, names = { ["Fureur vertueuse"] = true } }
     Z.db.tankBuffs, Z.db.tankBuffWarn = "TANK", true
-    -- seul : propose, quelle que soit la specialisation (comme un autre addon)
+    -- seul : propose, quelle que soit la specialisation
     GROUPED = false UnitGroupRolesAssigned = function() return "NONE" end
     assert(Z.BuffForMe(tank), "seul : propose")
     -- en groupe : soigneur pour le groupe, non ; aucun role ni talent, oui ; tank, oui
@@ -23974,7 +23977,7 @@ step("1.71.0 : ma cible sur les cases (contour autour de la case, ma focalisatio
     Z.db.focusMark = true
     calls = {}
     FireEvent("PLAYER_FOCUS_CHANGED") RunUpdates()
-    assert(calls.focus and calls.target, "focalisation ecoutee : les deux contours relus")
+    assert(calls.focus and not calls.target, "focalisation ecoutee : seul son contour relu")
     Z.db.targetMark = false
     calls = {}
     FireEvent("PLAYER_TARGET_CHANGED") RunUpdates()
@@ -23992,12 +23995,18 @@ step("1.71.0 : ma cible sur les cases (contour autour de la case, ma focalisatio
     assert(line.size == 3 and line[1]._pixels == 3, "epaisse : 3 pixels")
     -- case plus petite a l'ecran (echelle 0,5) : toujours 3 pixels, donc 6 unites
     b.selected.GetEffectiveScale = function() return 0.5 end
-    Z.StyleMark(b.selected, "WHITE", false)
-    assert(line.size == 6 and b.selected.back.size == 2, "echelle 0,5 : jamais moins de 3 pixels (" .. tostring(line.size) .. ")")
+    Z.StyleMarks(b, false)
+    -- (epaisseur donnee en pixels, arrondie une seule fois par le jeu ; decalages en unites : 1 pixel = 2 unites)
+    assert(line.size == 3 and line[1]._pixels == 3 and b.selected.back.size == 1 and b.selected.back[1]._pixels == 1
+      and b.selected.key == "2:6:false", "echelle 0,5 : 3 pixels, sans double arrondi (" .. tostring(b.selected.key) .. ")")
     b.selected.GetEffectiveScale = nil
     -- la menace garde sa place devant le trait noir ; ma cible devant ma focalisation
     assert(b.threat:GetFrameLevel() > b.selected.back:GetFrameLevel(), "menace devant le contour")
-    assert(b.selected:GetFrameLevel() >= b.focused:GetFrameLevel(), "ma cible devant ma focalisation")
+    assert(b.selected:GetFrameLevel() > b.focused:GetFrameLevel() and b.selected.line:GetFrameLevel() > b.focused.line:GetFrameLevel(),
+      "ma cible devant ma focalisation, a coup sur")
+    -- sous over : la bordure et la dissipation (d'une voisine aussi) passent devant le contour
+    assert(b.dispel:GetFrameLevel() > b.selected.line:GetFrameLevel() and b.border:GetFrameLevel() > b.selected.line:GetFrameLevel(),
+      "dissipation et bordure devant le contour")
     -- la case Cible ne le montre pas
     local unit = b.unit
     b.unit = "target"
@@ -24019,6 +24028,19 @@ step("1.71.0 : ma cible sur les cases (contour autour de la case, ma focalisatio
     local cell4 = Z.FakeCell(UIParent)
     Z.DrawFakeCell(cell4, 4, false, w, h, nil, nil)
     assert(cell4.focused:GetAlpha() == 1 and cell4.selected:GetAlpha() == 0, "faux groupe : la quatrieme est ma focalisation")
+    -- options, Joueurs > Ciblage : la bande du contour (colonne de cinq joueurs), pas celle de la repartition
+    Z:ToggleOptions("Joueurs")
+    local page = Z:OptionsWindow().Select("Joueurs")
+    local band
+    for _, part in ipairs(page.parts) do
+      if part.widget and part.widget.isBand and part.item and part.item.dep and part.item.dep[1] == "targetMark" then band = part.widget break end
+    end
+    assert(band, "bande « Ma cible sur les cases »")
+    Z:OptionsWindow().Reveal(band)
+    band:Update()
+    local column = band.figs[1].arts and band.figs[1].arts.targetColumn
+    assert(column and #column.cells == 5, "colonne de cinq joueurs dessinee")
+    Z:ToggleOptions()
   end)
   for k, v in pairs(saved) do Z.db[k] = v end
   Z:Refresh()
@@ -24029,7 +24051,7 @@ step("1.71.0 : champ de bataille (porteur du drapeau, un profil par taille)", fu
   local saved = { flagMark = Z.db.flagMark, bgSizes = Z.db.bgSizes, showLeader = Z.db.showLeader, autoProfile = Z.db.autoProfile }
   local name_, faction_, info_, leader_ = UnitName, UnitFactionGroup, GetInstanceInfo, LEADER
   local ok, err = pcall(function()
-    assert(Z.defaults.flagMark == false and Z.defaults.bgSizes == false, "eteints au depart")
+    assert(Z.defaults.flagMark == true and Z.defaults.showLeader == true and Z.defaults.bgSizes == false, "drapeau et couronne allumes, taille eteinte au depart")
     local b
     for _, c in ipairs(Z.buttons) do if c:IsVisible() and c.unit == "party1" and c.flag then b = c break end end
     assert(b, "case de party1 avec son fanion")

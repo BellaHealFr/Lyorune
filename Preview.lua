@@ -31,8 +31,8 @@ Z.PET_CLASSES = PET_CLASSES -- (Buffs.lua, PetDrop)
 
 -- Le faux joueur index tient-il le rôle de tank (le premier de chaque groupe de cinq) ?
 -- Icône claire de la rangée des soins, sans cercle ni nombre (la place a pu porter l'Âme affaiblie, assombrie)
--- Cercle d'une bande des options : figé à sa part (Cooldown:Pause du jeu), repris avant d'être reposé (Resume),
--- comme un autre addon et un autre addon le font ; hors bande (pose nil), rien
+-- Cercle d'une bande des options : figé à sa part (Cooldown:Pause du jeu), repris avant d'être reposé (Resume) ;
+-- hors bande (pose nil), rien
 local function Freeze(pose, cooldown) if pose and cooldown.Pause then cooldown:Pause() end end
 local function Thaw(cooldown) if cooldown.Resume then cooldown:Resume() end end
 

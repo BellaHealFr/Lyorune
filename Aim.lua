@@ -2,7 +2,7 @@
 -- Lyorune - Aim.lua : joueur frappé par ma cible (viseur, réglage « hitMark »).
 -- En donjon et en raid, le jeu dit à l'addon, par la menace, quel joueur tient chaque ennemi (statut 2 ou 3) : lisible
 -- face au jeton de la barre de nom de l'ennemi (« nameplateN »), secret face à un jeton composé (« targettarget »).
--- Relevés en jeu du 17/12/2026 (CIBLAGE-PVP.md, § 4) ; même voie que un autre addon et un autre addon, sans leur minuterie.
+-- Relevés en jeu du 17/12/2026 (CIBLAGE-PVP.md, § 4), sans minuterie.
 -- Pas de boucle : seule la barre de nom de l'ennemi suivi est relue, à chaque UNIT_THREAT_LIST_UPDATE qui la
 -- concerne, d'abord face au joueur qui le tenait déjà (un seul appel le plus souvent), le groupe entier seulement
 -- quand il a changé de main. Sans barre de nom (barres masquées, ennemi trop loin) : rien ne s'allume, comme le

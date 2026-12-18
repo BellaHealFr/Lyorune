@@ -250,8 +250,7 @@ Z.totemSlots = {
 	SHAMAN = { "Feu", "Terre", "Eau", "Air" },
 }
 -- Image d'exemple de chaque emplacement, dans le même ordre (dessin « Recharges et totems » des options) : Totem
--- incendiaire, Totem de peau de pierre, Totem guérisseur, Totem de glèbe. Noms d'icônes vérifiés hors jeu
--- (un autre addon, Constants.lua, porté sur Forever).
+-- incendiaire, Totem de peau de pierre, Totem guérisseur, Totem de glèbe. Noms d'icônes vérifiés hors jeu.
 Z.totemIcons = {
 	SHAMAN = { "Interface\\Icons\\Spell_Fire_SearingTotem", "Interface\\Icons\\Spell_Nature_StoneSkinTotem",
 		"Interface\\Icons\\INV_Spear_04", "Interface\\Icons\\Spell_Nature_InvisibilityTotem" },

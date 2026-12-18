@@ -93,6 +93,9 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Résurrection et invocation : en cours, reçue avec le temps qu'il reste pour accepter, coche verte quand le
   joueur se relève.
 - Menace.
+- Ma cible sur les cases : un contour autour de la case de ma cible (et de ma focalisation si je veux), fin ou épais,
+  blanc, jaune ou rose.
+- En champ de bataille, porteur du drapeau : un fanion à la place de la couronne.
 - En donjon et en raid, joueur frappé par ma cible (viseur aux quatre angles, qui suit ma cible ou ma focalisation), par la
   menace des barres de nom ennemies.
 - Portée en trois paliers.
@@ -204,7 +207,8 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 
 <img src="images/runes/p.png" alt="" width="40">
 
-- Un profil par taille de groupe, champ de bataille et spécialisation, appliqué tout seul.
+- Un profil par taille de groupe, champ de bataille et spécialisation, appliqué tout seul ; si je veux, un par taille
+  de champ de bataille (10, 15, 40).
 - Copie d'une seule partie d'un profil à un autre.
 - Envoyez votre configuration à un ami, par un code ou directement en jeu.
 

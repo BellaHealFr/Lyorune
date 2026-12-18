@@ -31,7 +31,7 @@ end
 local function Shared(key)
 	local default = Z.defaults[key]
 	if default == nil or type(default) == "table" or Z.private[key] then return false end
-	if key == "autoProfile" or key == "activeProfile" then return false end -- sans mes profils (jamais partagés), ils n'ont pas de sens
+	if key == "autoProfile" or key == "activeProfile" or key == "bgSizes" then return false end -- sans mes profils (jamais partagés), ils n'ont pas de sens
 	return type(default) ~= "string" or Z.choices[key] ~= nil or key == "theme" or key == "texture"
 end
 
@@ -745,12 +745,21 @@ function Z.BattleSize(size)
 	return Z.battleSizes[#Z.battleSizes]
 end
 
--- Où l'on est, pour les profils automatiques : le champ de bataille (« BG », ou « BG15 » avec un profil par taille),
--- sinon la taille du groupe
+-- Ligne des profils d'un champ de bataille : « BG15 » avec un profil par taille, sinon pvp tel quel (« BG », ou nil
+-- hors champ de bataille). size : un nombre de joueurs donné (frise des options) au lieu de la partie en cours.
+function Z.BattleRow(pvp, size)
+	if pvp and Z.db.bgSizes then return pvp .. Z.BattleSize(size) end
+	return pvp
+end
+
+-- Une ligne des profils propre aux champs de bataille (« BG », « BG10 »...)
+function Z.IsBattleRow(size)
+	return type(size) == "string" and size:find("^BG") ~= nil
+end
+
+-- Où l'on est, pour les profils automatiques : la ligne du champ de bataille, sinon la taille du groupe
 function Z.Situation()
-	local pvp = Z.PvPKind()
-	if pvp and Z.db.bgSizes then return pvp .. Z.BattleSize() end
-	return pvp or Z.GroupSize()
+	return Z.BattleRow(Z.PvPKind()) or Z.GroupSize()
 end
 
 -- Nom lisible d'une situation : « 20 joueurs », « champ de bataille », « champ de bataille de 15 »
@@ -772,13 +781,14 @@ end
 -- Le profil voulu maintenant, ou nil (aucun choix : on garde les réglages du moment)
 -- Ordre : ma spécialisation puis la 1re, d'abord pour le champ de bataille, puis pour la taille du groupe.
 -- Un profil par taille de champ de bataille (bgSizes) : la ligne de sa taille (« BG15 ») à la place de « BG ».
--- size (et pvp, « BG » ou nil) : pour cette situation au lieu de celle du moment (frise d'une soirée des options)
-function Z:WantedProfile(size, pvp)
+-- size (et pvp, « BG » ou nil ; battle, joueurs par camp) : pour cette situation au lieu de celle du moment (frise
+-- d'une soirée des options)
+function Z:WantedProfile(size, pvp, battle)
 	local group, rules = Z:SpecGroup(), Z.db.autoProfiles
 	local own, first = group > 1 and rules[Z.class .. group], rules[Z.class]
 	local live = not size
 	if live then size, pvp = Z.GroupSize(), Z.PvPKind() end
-	if pvp == "BG" and Z.db.bgSizes then pvp = "BG" .. Z.BattleSize(not live and size or nil) end
+	pvp = Z.BattleRow(pvp, not live and (battle or size) or nil)
 	for _, size in ipairs({ pvp or false, size }) do
 		if size then
 			for _, set in ipairs({ own or false, first or false }) do

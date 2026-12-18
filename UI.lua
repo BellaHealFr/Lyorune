@@ -681,7 +681,7 @@ local function BorderSetThickness(self, size)
 	Line(self[2], true, size)
 	self[3]:SetPoint("TOPLEFT", 0, -size) self[3]:SetPoint("BOTTOMLEFT", 0, size) Line(self[3], false, size)
 	self[4]:SetPoint("TOPRIGHT", 0, -size) self[4]:SetPoint("BOTTOMRIGHT", 0, size) Line(self[4], false, size)
-	if self.round then self.round:SetTexture(UI.ROUND .. (size >= 2 and "2" or "1")) end
+	if self.round then self.round:SetTexture(UI.ROUND .. (size >= 3 and "3" or size >= 2 and "2" or "1")) end
 end
 
 -- Angles droits (quatre traits) ou arrondis (une image de contour)
@@ -902,7 +902,7 @@ end
 -- lueur du thème : partent du bas, montent de 48 pixels en 3 à 5 s. Flocons (skin.motes = "SNOW") : blancs, partent
 -- du haut, descendent de 52 pixels en glissant de 4 vers la gauche, en 5 à 9 s. Chacun s'allume sur le premier
 -- cinquième (le premier septième pour un flocon) et s'éteint sur le reste, à vitesse constante. Chacun part d'un
--- instant à lui de sa boucle (Play(false, décalage), vérifié : un autre addon), comme le délai
+-- instant à lui de sa boucle (Play(false, décalage)), comme le délai
 -- négatif de la maquette : jamais d'attente où la particule resterait allumée et immobile (règle C1).
 local MOTES = { COUNT = 12, SIZE = 2, HEIGHT = 50, PHASE = 6,
 	SPARK = { y = 48, x = 0, min = 3, spread = 2, light = 0.2, alpha = 0.7 },

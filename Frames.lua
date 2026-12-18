@@ -1131,55 +1131,65 @@ function Z.FrozenCenterClock(cell, left, length)
 end
 
 -- Le contour (maquette secMine, 1.71.0) : autour de la case, jamais dessus. De la case vers l'extérieur : la menace
--- (1 pixel, b.threat), sous elle un trait noir, puis la couleur, 2 ou 3 pixels à l'écran (PixelUtil, vérifié dans
--- un autre addon, AD_Factory.lua : jamais moins, à toute échelle). La dissipation reste dedans : aucun ne cache l'autre.
+-- (1 pixel, b.threat), sous elle un trait noir, puis la couleur, 2 ou 3 pixels à l'écran (PixelUtil du jeu :
+-- jamais moins, à toute échelle). La dissipation reste dedans : aucun ne cache l'autre.
 -- Une case légère (fausses cases des options) le reçoit aussi : c'est un cadre à part, montré par son opacité.
 Z.MARK_COLORS = { WHITE = { 1, 1, 1 }, YELLOW = { 1, 0.824, 0.227 }, PINK = { 1, 0.373, 0.824 } }
 Z.MARK_PIXELS = { THIN = 2, THICK = 3 }
-function Z.MarkRing(parent)
+function Z.MarkRing(parent, level)
 	local ring = CreateFrame("Frame", nil, parent)
 	ring:SetAllPoints()
+	ring:SetFrameLevel(level) -- (avant ses traits, qui se posent juste au-dessus)
 	ring.back = UI.Border(ring, 1, 1)
 	ring.back:SetColor(0, 0, 0, 1)
 	ring.line = UI.Border(ring, 2, 3)
 	ring:SetAlpha(0)
 	return ring
 end
--- Épaisseur et couleur (réglages targetSize et la couleur donnée), recalculées seulement quand elles changent
-function Z.StyleMark(ring, color, rounded)
-	if not ring or not ring.line then return end -- (case légère : rien à poser)
+-- Les deux contours d'une case (réglages targetSize, targetColor, focusColor) : épaisseur réelle calculée une fois
+function Z.StyleMarks(b, rounded)
+	local selected = b.selected
+	if not (selected and selected.line) then return end -- (case légère : rien à poser)
 	local px = Z.MARK_PIXELS[db.targetSize] or 2
-	local scale = ring:GetEffectiveScale()
+	local scale = selected:GetEffectiveScale() -- (les deux contours, enfants de la case : la même)
 	local one, size = 1, px
 	if PixelUtil and PixelUtil.GetNearestPixelSize and scale and scale > 0 then
 		one = PixelUtil.GetNearestPixelSize(1, scale, 1)
 		size = PixelUtil.GetNearestPixelSize(px, scale, px)
 	end
 	local key = one .. ":" .. size .. ":" .. tostring(rounded)
-	if ring.key ~= key then
-		ring.key = key
-		local line, back = ring.line, ring.back
-		back:ClearAllPoints()
-		back:SetPoint("TOPLEFT", ring, "TOPLEFT", -one, one)
-		back:SetPoint("BOTTOMRIGHT", ring, "BOTTOMRIGHT", one, -one)
-		back:SetThickness(one)
-		line:ClearAllPoints()
-		line:SetPoint("TOPLEFT", ring, "TOPLEFT", -(one + size), one + size)
-		line:SetPoint("BOTTOMRIGHT", ring, "BOTTOMRIGHT", one + size, -(one + size))
-		line:SetThickness(size)
-		back:SetRounded(rounded)
-		line:SetRounded(rounded)
+	for i = 1, 2 do -- (ma focalisation, puis ma cible)
+		local ring = i == 1 and b.focused or selected
+		if ring.key ~= key then -- posé seulement quand l'épaisseur ou les angles changent
+			ring.key = key
+			local line, back = ring.line, ring.back
+			back:ClearAllPoints()
+			back:SetPoint("TOPLEFT", ring, "TOPLEFT", -one, one)
+			back:SetPoint("BOTTOMRIGHT", ring, "BOTTOMRIGHT", one, -one)
+			back:SetThickness(1) -- (Line arrondit lui-même au pixel : une taille déjà arrondie le serait deux fois)
+			line:ClearAllPoints()
+			line:SetPoint("TOPLEFT", ring, "TOPLEFT", -(one + size), one + size)
+			line:SetPoint("BOTTOMRIGHT", ring, "BOTTOMRIGHT", one + size, -(one + size))
+			line:SetThickness(px)
+			back:SetRounded(rounded)
+			line:SetRounded(rounded)
+		end
+		local rgb = Z.MARK_COLORS[i == 1 and db.focusColor or db.targetColor] or Z.MARK_COLORS.WHITE
+		ring.line:SetColor(rgb[1], rgb[2], rgb[3], 1)
 	end
-	local rgb = Z.MARK_COLORS[color] or Z.MARK_COLORS.WHITE
-	ring.line:SetColor(rgb[1], rgb[2], rgb[3], 1)
 end
 
 -- Contour de ma cible, et de ma focalisation (réglages targetMark, focusMark) : le jeu dit si c'est elle, même en combat
 -- (valeur secrète, passée telle quelle). La case Cible (ou Focalisation) n'a pas besoin de le dire.
-local function UpdateTarget(b)
-	if not db.targetMark or b.unit == "target" then b.selected:SetAlpha(0)
+-- (une seule variable locale pour les trois : Frames.lua est au plafond de 200 du langage)
+local Mark = {}
+-- (les cases Cible et Focalisation n'en ont aucun : ce sont déjà elles)
+function Mark.Target(b)
+	if not db.targetMark or b.unit == "target" or b.unit == "focus" then b.selected:SetAlpha(0)
 	else b.selected:SetAlphaFromBoolean(UnitIsUnit(b.unit, "target"), 1, 0) end
-	if not (db.targetMark and db.focusMark) or b.unit == "focus" then b.focused:SetAlpha(0) -- (section coupée : tout)
+end
+function Mark.Focus(b)
+	if not (db.targetMark and db.focusMark) or b.unit == "target" or b.unit == "focus" then b.focused:SetAlpha(0) -- (section coupée : tout)
 	else b.focused:SetAlphaFromBoolean(UnitIsUnit(b.unit, "focus"), 1, 0) end
 end
 
@@ -1216,7 +1226,7 @@ local function UpdateAll(b)
 	UpdateLeader(b)
 	UpdateMarker(b)
 	UpdateCenter(b)
-	UpdateTarget(b)
+	Mark.Target(b) Mark.Focus(b)
 	UpdateAssign(b)
 	if Z.PaintAimCell then Z.PaintAimCell(b) end -- viseur (Aim.lua)
 	Z.QueueAuras(b)
@@ -1247,7 +1257,10 @@ local unitEvents = {
 		Z.CheckHots(b.unit, info) -- (rien à faire sans soin retenu : réglage éteint compris)
 	end,
 	UNIT_CONNECTION = UpdateAll,
-	UNIT_NAME_UPDATE = UpdateName,
+	UNIT_NAME_UPDATE = function(b) -- (et le fanion : le porteur se reconnaît à son nom, arrivé en retard)
+		UpdateName(b)
+		if Z.PaintFlagCell then Z.PaintFlagCell(b) end
+	end,
 	UNIT_FLAGS = function(b) UpdateState(b) CheckFighting(b) end,
 	UNIT_THREAT_SITUATION_UPDATE = UpdateThreat,
 	INCOMING_RESURRECT_CHANGED = UpdateCenter,
@@ -1612,8 +1625,7 @@ local function Style(b, rows, partsOnly)
 	b.border:SetThickness(theme.borderSize)
 	b.border:SetColor(theme.border[1], theme.border[2], theme.border[3], 1)
 	for _, border in ipairs({ b.border, b.threat, b.dispel, b.glow and b.glow.border }) do border:SetRounded(rounded) end
-	Z.StyleMark(b.focused, db.focusColor, rounded)
-	Z.StyleMark(b.selected, db.targetColor, rounded) -- (après : ma cible passe devant si c'est aussi ma focalisation)
+	Z.StyleMarks(b, rounded)
 	for _, veil in ipairs({ b.hover, b.dispel.fill }) do Cover(veil, rounded and inset or 0) end
 	-- Couleurs vives : un relief plus léger, pour ne pas ternir la couleur de la classe
 	local shade = db.classIntensity == "VIVID" and 0.5 or 1
@@ -2056,9 +2068,10 @@ function Z.CellSigns(b)
 	b.dispel.fill = UI.Tex(over, "ARTWORK", 1, 1, 1, 1)
 	b.dispel.fill:SetAllPoints()
 	b.dispel.fill:Hide()
-	b.focused = Z.MarkRing(over) -- (d'abord : celui de ma cible est posé au-dessus)
-	b.selected = Z.MarkRing(over)
-	b.threat:SetFrameLevel(b.selected:GetFrameLevel() + 2) -- la menace garde sa place, devant le trait noir du contour
+	-- Les contours, sous over et ses bordures : sur la case voisine (écart plus petit que le contour), sa bordure et sa
+	-- dissipation passent devant ; la menace (over) reste devant le trait noir. Ma cible au-dessus de ma focalisation.
+	b.focused = Z.MarkRing(b, b:GetFrameLevel() + 1)
+	b.selected = Z.MarkRing(b, b:GetFrameLevel() + 2)
 
 	-- Un de mes joueurs (répartition entre soigneurs) : trait doré au bord gauche de la vie, au-dessus des bordures
 	b.assign = top:CreateTexture(nil, "ARTWORK")
@@ -3267,8 +3280,10 @@ function Z:CreateFrames()
 	Z:On("PLAYER_ROLES_ASSIGNED", ForVisible(UpdateRole))
 	Z.RefreshRoles = ForVisible(UpdateRole) -- rôle tiré des talents, le mien ou annoncé par un druide (Roles.lua)
 	Z:On("PARTY_LEADER_CHANGED", ForVisible(UpdateLeader))
-	Z:On("PLAYER_TARGET_CHANGED", ForVisible(UpdateTarget))
-	Z:On("PLAYER_FOCUS_CHANGED", ForVisible(UpdateTarget)) -- (contour de ma focalisation)
+	-- Contours : seulement celui qui a changé, et rien quand il est décoché (Z:Refresh les a déjà éteints, UpdateAll)
+	local markTarget, markFocus = ForVisible(Mark.Target), ForVisible(Mark.Focus)
+	Z:On("PLAYER_TARGET_CHANGED", function() if db.targetMark then markTarget() end end)
+	Z:On("PLAYER_FOCUS_CHANGED", function() if db.targetMark and db.focusMark then markFocus() end end)
 	-- Cases cible et focalisation : leur unité change de personne sans que la case se cache ni s'affiche
 	local function RefreshExtra(...)
 		local units = { ... }

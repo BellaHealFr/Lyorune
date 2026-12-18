@@ -3,6 +3,7 @@
 #   Media/Angle.tga   un rectangle plein aux coins arrondis (fond de la case, fond d'un groupe)
 #   Media/Angle1.tga  son contour, 1 pixel d'épaisseur (bordure)
 #   Media/Angle2.tga  son contour, 2 pixels d'épaisseur (bordure épaisse, contour lumineux)
+#   Media/Angle3.tga  son contour, 3 pixels d'épaisseur (contour épais de ma cible)
 #   pip install pillow
 #   python outils/angles.py
 # Blanc sur fond transparent : la couleur est donnée en jeu. Le jeu étire le milieu de l'image et garde les coins
@@ -30,7 +31,7 @@ def dessiner(epaisseur):
 
 
 def main():
-    for nom, epaisseur in (('Angle', 0), ('Angle1', 1), ('Angle2', 2)):
+    for nom, epaisseur in (('Angle', 0), ('Angle1', 1), ('Angle2', 2), ('Angle3', 3)):
         chemin = os.path.join(ROOT, 'Media', nom + '.tga')
         dessiner(epaisseur).save(chemin)
         print('Media/%s.tga : %d x %d, rayon %d' % (nom, TAILLE, TAILLE, RAYON))

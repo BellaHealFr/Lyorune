@@ -75,7 +75,7 @@ Z.defaults = {
 	focusMark = false,         -- le même contour sur la case de ma focalisation
 	focusColor = "PINK",       -- sa couleur
 	-- Champ de bataille (Flag.lua, Share.lua, 1.71.0)
-	flagMark = false,          -- fanion du jeu sur la case du porteur du drapeau, et sur la case Cible ou Focalisation
+	flagMark = true,           -- fanion du jeu sur la case du porteur du drapeau, et sur la case Cible ou Focalisation
 	bgSizes = false,           -- un profil par taille de champ de bataille (10, 15, 40) au lieu d'un seul
 	showPinned = true,         -- cadre « Épinglés » : les joueurs de ma liste (vide, il ne s'affiche pas)
 	pinned = {},               -- joueurs épinglés, par nom : pinned["Nom-Royaume"] = true

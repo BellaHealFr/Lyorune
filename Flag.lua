@@ -13,7 +13,7 @@
 local _, Z = ...
 local issecret = Z.IsSecret
 
--- Fanion du jeu, celui de ses barres de nom (ElvUI Forever, un autre addon pvpclassificationindicator.lua ; un autre addon). Repli si
+-- Fanion du jeu, celui de ses barres de nom. Repli si
 -- ce client n'a pas l'atlas : l'icône du camp que le jeu pose sur ses cadres de porteur.
 local ATLAS = { Alliance = "nameplates-icon-flag-alliance", Horde = "nameplates-icon-flag-horde",
 	Neutral = "nameplates-icon-flag-neutral" }
@@ -23,15 +23,15 @@ local OTHER = { Alliance = "Horde", Horde = "Alliance" }
 local SLOTS = 5 -- MAX_ARENA_ENEMIES du jeu
 
 local carriers = {} -- nom du porteur (Z.FlagNameKey) -> drapeau porté (Alliance, Horde, Neutral)
-local inBattle, listening = false, false
+local listening = false
 local later -- relecture prévue 0,5 s après un message du champ de bataille (une seule à la fois)
 local watch = CreateFrame("Frame")
 
 -- Nom d'une unité, en deux parties (sur WoW Forever, la 2e est le nom de famille ; ailleurs, le royaume) : même clé
--- pour la case et l'emplacement d'arène. Secret, absent ou refusé : nil.
+-- pour la case et l'emplacement d'arène. Secret, absent, refusé ou pas encore reçu (« Inconnu ») : nil.
 function Z.FlagNameKey(unit)
 	local ok, first, second = pcall(UnitName, unit)
-	if not ok or issecret(first) or type(first) ~= "string" or first == "" then return end
+	if not ok or issecret(first) or type(first) ~= "string" or first == "" or first == UNKNOWNOBJECT then return end
 	if issecret(second) then return end
 	return first .. "|" .. (type(second) == "string" and second or "")
 end
@@ -95,8 +95,8 @@ end
 
 -- noLeader : la couronne sera relue juste après par l'appelant (Frames.lua, UpdateAll)
 function Z.PaintFlagCell(b, noLeader)
-	if not b.flag then return end
-	local kind = Z.db.flagMark and CarrierOf(b) or nil
+	if not b.flag or not listening and not b.flag.kind then return end -- (hors champ de bataille : rien à faire)
+	local kind = CarrierOf(b) -- (rien sans écoute : case décochée ou hors champ de bataille)
 	local was = b.flag.kind
 	Z.PaintFlag(b, kind)
 	if was and not kind and not noLeader and Z.UpdateLeader then Z.UpdateLeader(b) end -- la couronne revient
@@ -108,16 +108,20 @@ local function RepaintAll()
 	end
 end
 
--- Les porteurs du moment, lus dans les emplacements d'arène ; les cases repeintes seulement si ça change
-local function Reread()
+-- Les porteurs du moment, lus dans les emplacements d'arène
+local function ReadSlots()
 	local now = {}
-	if listening then
-		for i = 1, SLOTS do
-			local slot = "arena" .. i
-			local key = Z.FlagNameKey(slot)
-			if key then now[key] = FlagOf(slot) end
-		end
+	for i = 1, SLOTS do
+		local slot = "arena" .. i
+		local key = Z.FlagNameKey(slot)
+		if key then now[key] = FlagOf(slot) end
 	end
+	return now
+end
+
+-- Les cases repeintes seulement si les porteurs changent
+local function Reread()
+	local now = listening and ReadSlots() or {}
 	local changed = false
 	for key, kind in pairs(carriers) do if now[key] ~= kind then changed = true end end
 	for key in pairs(now) do if carriers[key] == nil then changed = true end end
@@ -155,8 +159,7 @@ watch:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 -- quiet : sans repeindre (Z:Refresh repeint toutes les cases juste après, Frames.lua)
 function Z:RefreshFlags(quiet)
 	local _, kind = IsInInstance()
-	inBattle = kind == "pvp"
-	local wanted = Z.db and Z.db.flagMark and inBattle or false
+	local wanted = Z.db and Z.db.flagMark and kind == "pvp" or false
 	if wanted ~= listening then
 		listening = wanted
 		for _, event in ipairs(EVENTS) do
@@ -170,11 +173,7 @@ function Z:RefreshFlags(quiet)
 		return
 	end
 	if quiet then
-		carriers = {}
-		for i = 1, SLOTS do
-			local key = Z.FlagNameKey("arena" .. i)
-			if key then carriers[key] = FlagOf("arena" .. i) end
-		end
+		carriers = ReadSlots()
 	else
 		Reread()
 	end
