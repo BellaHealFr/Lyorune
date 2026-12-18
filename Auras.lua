@@ -771,18 +771,26 @@ function Z.AnchorPrivateAuras(b)
 	local holder, size = Z.PrivateHolder(b)
 	holder:Show()
 
+	-- Un cadre par aura, à la taille de son icône (C91) : le jeu étend l'infobulle d'une aura privée à tout son
+	-- cadre ; sur un cadre commun, la zone de la seconde recouvrait la première, qui restait muette
+	holder.slots = holder.slots or {}
 	b.privateAnchors = {}
 	for index = 1, PRIVATE_SLOTS do
+		local slot = holder.slots[index] or CreateFrame("Frame", nil, holder)
+		holder.slots[index] = slot
+		slot:SetSize(size, size)
+		slot:ClearAllPoints()
+		slot:SetPoint("LEFT", holder, "LEFT", (index - 1) * (size + 2), 0)
 		local ok, id = pcall(AddPrivateAnchor, {
 			unitToken = b.unit,
 			auraIndex = index,
-			parent = holder,
+			parent = slot,
 			showCountdownFrame = true,
 			showCountdownNumbers = false,
 			iconInfo = {
 				iconWidth = size,
 				iconHeight = size,
-				iconAnchor = { point = "LEFT", relativeTo = holder, relativePoint = "LEFT", offsetX = (index - 1) * (size + 2), offsetY = 0 },
+				iconAnchor = { point = "CENTER", relativeTo = slot, relativePoint = "CENTER", offsetX = 0, offsetY = 0 },
 			},
 		})
 		if ok and id then b.privateAnchors[#b.privateAnchors + 1] = id end

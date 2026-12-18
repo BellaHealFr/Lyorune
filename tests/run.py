@@ -2090,6 +2090,18 @@ step("etape 3 : auras privees, absorption de soins, invocation, phase, infobulle
   -- (refonte des icônes, point F : taille au plus, bornée à la place libre au centre)
   local width = PRIVATE[b.privateAnchors[1]].iconInfo.iconWidth
   assert(width == b.rows.privateSize and width <= 30 and width >= 5, "taille des auras privees : " .. width)
+  -- C91 : un cadre par aura, a la taille de l'icone (le jeu etend l'infobulle a tout le cadre : pas de recouvrement)
+  local p1, p2 = PRIVATE[b.privateAnchors[1]], PRIVATE[b.privateAnchors[2]]
+  assert(p1.parent ~= p2.parent and p1.parent ~= b.privateHolder, "C91 : un cadre par aura privee")
+  local slots, spots = { p1.parent, p2.parent }, {}
+  for i, slot in ipairs(slots) do
+    assert(slot:GetWidth() == width and slot:GetHeight() == width and slot:GetParent() == b.privateHolder
+      and PRIVATE[b.privateAnchors[i]].iconInfo.iconAnchor.relativeTo == slot, "C91 : cadre a la taille de l'icone")
+    slot.SetPoint = function(_, _, _, _, x) spots[i] = x end -- (espion : positions relues en refaisant les ancres)
+  end
+  Z.AnchorPrivateAuras(b)
+  for _, slot in ipairs(slots) do slot.SetPoint = nil end
+  assert(spots[1] and spots[2] and spots[2] - spots[1] >= width, "C91 : les deux cadres ne se recouvrent pas")
   b:SetAttribute("unit", "party3")
   assert(PRIVATE[b.privateAnchors[1]].unitToken == "party3", "les ancres suivent le joueur de la case")
   b:SetAttribute("unit", "player")
