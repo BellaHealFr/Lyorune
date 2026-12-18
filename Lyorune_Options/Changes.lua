@@ -8,6 +8,16 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.70.1", date = "2026-12-18",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Options, onglet Ciblage : les vignettes du viseur montrent seulement le viseur, comme prévu (sans couronne, drapeau, icône de rôle ni texte de vie en trop) ; le petit faux groupe sous la case témoin n'affiche plus de viseur.",
+		},
+	},
+	{
 		version = "1.70.0", date = "2026-12-18",
 		added = {
 			"Joueur frappé par ma cible : en donjon et en raid, un viseur aux quatre angles sur la case du joueur que frappe votre cible, ou le boss mis en focalisation pendant que vous ciblez vos alliés. Barres de nom ennemies nécessaires (touche V). Éteint au départ. (Options › Joueurs › Joueur frappé par ma cible)",

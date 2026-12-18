@@ -2118,4 +2118,5 @@ Z.translations.enUS = {
 	["En combat, le message de report ne part plus tout seul : seulement quand vous changez un réglage, une fois, avec la raison."] = "In combat, the postponed message no longer shows by itself: only when you change a setting, once, with the reason.",
 	["Chaque forme de case garde sa taille, son texte et sa mana ; en revenant sur une forme, ses icônes sont à leur place."] = "Each cell shape keeps its size, text and mana; when you come back to a shape, its icons are in place.",
 	["Chaque aura privée au centre des cases a de nouveau son infobulle au survol."] = "Each private aura in the centre of the cells shows its tooltip on hover again.",
+	["Options, onglet Ciblage : les vignettes du viseur montrent seulement le viseur, comme prévu (sans couronne, drapeau, icône de rôle ni texte de vie en trop) ; le petit faux groupe sous la case témoin n'affiche plus de viseur."] = "Options, Targeting tab: the crosshair pictures now show only the crosshair, as intended (no extra crown, flag, role icon or health text); the small sample group under the preview cell no longer shows a crosshair.",
 }
