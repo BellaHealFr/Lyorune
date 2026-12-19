@@ -6,6 +6,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.71.0] - 2026-12-19
+
+### Added
+
+- My target on the cells: a clear outline around the cell of the player you target, Thin or Thick, in the colour of your choice; your focus too, in another colour. It hides neither the dispel colour, nor threat, nor the crosshair. (Options › Players › My target on the cells)
+- Flag carrier: in a battleground, the player carrying the flag has the game's pennant on their cell, in place of the leader's crown; an enemy carrier you target or focus has it too. On by default. (Options › Battleground › Flag carrier)
+- One profile per battleground size: 10, 15 or 40 players per side, each size has its own row of automatic profiles. (Options › Battleground › One profile per battleground size)
+
 ## [1.70.1] - 2026-12-18
 
 ### Fixed
@@ -1419,6 +1427,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.71.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.70.1...v1.71.0
 [1.70.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.70.0...v1.70.1
 [1.70.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.69.1...v1.70.0
 [1.69.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.69.0...v1.69.1

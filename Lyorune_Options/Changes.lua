@@ -8,6 +8,18 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.71.0", date = "2026-12-19",
+		added = {
+			"Ma cible sur les cases : un contour bien visible autour de la case du joueur que vous ciblez, Fine ou Épaisse, de la couleur de votre choix ; votre focalisation aussi, d'une autre couleur. Il ne cache ni la dissipation, ni la menace, ni le viseur. (Options › Joueurs › Ma cible sur les cases)",
+			"Porteur du drapeau : en champ de bataille, le joueur qui porte le drapeau a le fanion du jeu sur sa case, à la place de la couronne du chef ; un porteur ennemi en cible ou en focalisation l'a aussi. Allumé au départ. (Options › Champ de bataille › Porteur du drapeau)",
+			"Un profil par taille de champ de bataille : 10, 15 ou 40 joueurs par camp, chaque taille a sa ligne de profils automatiques. (Options › Champ de bataille › Un profil par taille de champ de bataille)",
+		},
+		improved = {
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.70.1", date = "2026-12-18",
 		added = {
 		},
