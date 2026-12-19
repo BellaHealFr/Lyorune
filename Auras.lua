@@ -453,6 +453,7 @@ function Z.DrinkIcon(b)
 	icon:SetSize(size, size)
 	icon:ClearAllPoints()
 	icon:SetPoint(point, relative == "HP" and b.hp or b.over, relPoint, x, y)
+	icon:SetFrameLevel(b.over:GetFrameLevel() + 8) -- devant la couronne du chef (+7, Frames.lua : C99)
 	b.drinkIcon = icon
 	return icon
 end

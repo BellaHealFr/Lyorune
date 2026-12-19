@@ -1044,7 +1044,9 @@ local function Build(b, plan)
 	-- au-dessus des autres icônes et de l'affaiblissement important (même place, point C) : un joueur qui ne peut
 	-- plus agir se voit d'abord
 	boxes.controls = NewBox(b, 5)
-	boxes.drink = NewBox(b, 1)
+	-- boisson d'un soigneur, avec son temps restant : au-dessus de la couronne du chef et des textes (+7, Frames.lua),
+	-- comme l'image de mana basse posée à la même place (C88, C99)
+	boxes.drink = NewBox(b, 8)
 	boxes.slots = NewBox(b, 4) -- au-dessus des icônes, sous les auras privées
 	if plan.useful then -- « Utiles » : le jeu marque chaque aura comme pour ses cadres de raid
 		Call(boxes.debuffs, "SetAuraProcessingPolicy", CustomAuraContainerAuraProcessingPolicy.ProcessAura,
