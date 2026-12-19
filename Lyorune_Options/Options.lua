@@ -9028,14 +9028,26 @@ MINI.DISPO.threatShowOFF = { MINI.Px(0, 72, MINI.MAGE) }
 MINI.DISPO.threatShowBAR = { MINI.Px(0, 72, MINI.MAGE), MINI.Px(0, 72, MINI.THREAT, 3, 9) }
 MINI.DISPO.threatShowBORDER = { MINI.Px(0, 72, MINI.RED), MINI.Px(2, 68, MINI.MAGE, 8, 2) }
 MINI.DISPO.threatShowBOTH = { MINI.Px(0, 72, MINI.RED), MINI.Px(2, 68, MINI.MAGE, 8, 2), MINI.Px(0, 72, MINI.THREAT, 3, 9) }
--- Contour de ma cible (maquette MB["targetSize:*"], MB["targetColor:*"]) : un cadre de la couleur autour du fond sombre
+-- Contour de ma cible (maquette MB["targetSize:*"], MB["targetColor:*"]) : un cadre de la couleur autour du fond sombre,
+-- en vrais pixels comme sur les cases (Z.StyleMarks) : juste dans le trait noir de la vignette, 2 ou 3 pixels (C97 : en
+-- unités de la vignette, le trait noir couvrait un pixel de la couleur et l'arrondi effaçait parfois tout un côté)
 MINI.MARK_BG = { 0.110, 0.114, 0.129, 1 } -- (#1c1d21)
-for id, px in pairs(Z.MARK_PIXELS) do
-	MINI.DISPO["targetSize" .. id] = { MINI.Px(0, 72, { 1, 1, 1, 1 }), MINI.Px(px, 72 - 2 * px, MINI.MARK_BG, MINI.H - 2 * px, px) }
-end
-for id, rgb in pairs(Z.MARK_COLORS) do
-	local frame = { MINI.Px(0, 72, { rgb[1], rgb[2], rgb[3], 1 }), MINI.Px(2, 68, MINI.MARK_BG, MINI.H - 4, 2) }
-	MINI.DISPO["targetColor" .. id], MINI.DISPO["focusColor" .. id] = frame, frame
+MINI.MARK_FILL = { MINI.Px(0, 72, MINI.MARK_BG) }
+function MINI.MarkPick(key)
+	return { height = MINI.H, draw = function(tile, value)
+		local thick = key == "targetSize" -- (l'épaisseur en blanc ; les couleurs à l'épaisseur fine)
+		local px, rgb = Z.MARK_PIXELS[thick and value or "THIN"], Z.MARK_COLORS[thick and "WHITE" or value]
+		MINI.Paint(tile, MINI.MARK_FILL)
+		local art = tile.art
+		art.ring = art.ring or UI.Border(art, px)
+		local one, scale = 1, art:GetEffectiveScale()
+		if PixelUtil and PixelUtil.GetNearestPixelSize and scale and scale > 0 then one = PixelUtil.GetNearestPixelSize(1, scale, 1) end
+		art.ring:ClearAllPoints()
+		art.ring:SetPoint("TOPLEFT", art, "TOPLEFT", one, -one)
+		art.ring:SetPoint("BOTTOMRIGHT", art, "BOTTOMRIGHT", -one, one)
+		art.ring:SetThickness(px) -- (Line arrondit lui-même au pixel, au moins px)
+		art.ring:SetColor(rgb[1], rgb[2], rgb[3], 1)
+	end }
 end
 -- Viseur (maquette MB["hitColor:*"], MB["hitFollow:*"]) : la couleur pleine ; l'ennemi en rouge, l'alliée ciblée en bleu
 for id, rgb in pairs(Z.AIM_COLORS) do MINI.DISPO["hitColor" .. id] = { MINI.Px(0, 72, { rgb[1], rgb[2], rgb[3], 1 }) } end
@@ -9498,10 +9510,10 @@ local function Chapters()
 				{ "check", "targetMark", "Ma cible sur les cases", "La case du joueur que vous ciblez prend un contour, posé autour de la case : il ne cache ni la couleur d'une dissipation, ni la menace, ni le viseur. Le jeu dit qui est votre cible même en combat : le contour ne se perd jamais. Rien sur la case Cible, qui l'est déjà.", desc = "Un contour autour de la case du joueur que vous ciblez." },
 				{ "custom", ILL.Target, dep = { "targetMark", true } },
 				{ "custom", ILL.TargetOff, only = function() return ILL.TargetOffText() ~= nil end },
-				{ "seg", "targetSize", "Épaisseur", pick = MINI.DispoPick("targetSize"), nil, "Fine : 2 pixels à l'écran. Épaisse : 3 pixels. Jamais moins, même quand les cases rapetissent dans un raid de 40.", dep = { "targetMark", true } },
-				{ "seg", "targetColor", "Couleur du contour", pick = MINI.DispoPick("targetColor"), nil, "Blanc au départ. Aucune de ces couleurs ne sert à la dissipation ni à la menace.", dep = { "targetMark", true } },
+				{ "seg", "targetSize", "Épaisseur", pick = MINI.MarkPick("targetSize"), nil, "Fine : 2 pixels à l'écran. Épaisse : 3 pixels. Jamais moins, même quand les cases rapetissent dans un raid de 40.", dep = { "targetMark", true } },
+				{ "seg", "targetColor", "Couleur du contour", pick = MINI.MarkPick("targetColor"), nil, "Blanc au départ. Aucune de ces couleurs ne sert à la dissipation ni à la menace.", dep = { "targetMark", true } },
 				{ "check", "focusMark", "Ma focalisation aussi", "Le joueur mis en focalisation prend le même contour, de sa propre couleur. S'il est aussi votre cible, la couleur de la cible passe devant.", full = true, dep = { "targetMark", true } },
-				{ "seg", "focusColor", "Couleur pour la focalisation", pick = MINI.DispoPick("focusColor"), nil, "Une autre couleur que celle de la cible, pour ne pas les confondre.", only = { "focusMark", true }, dep = { "targetMark", true } },
+				{ "seg", "focusColor", "Couleur pour la focalisation", pick = MINI.MarkPick("focusColor"), nil, "Une autre couleur que celle de la cible, pour ne pas les confondre.", only = { "focusMark", true }, dep = { "targetMark", true } },
 				{ "note", "Le contour se loge dans l'écart entre les cases : 3 pixels en Fine, 4 en Épaisse. Avec un écart plus petit (Disposition), il passe sous la case voisine, qui reste entière.", 18 },
 			} },
 			{ "Joueur frappé par ma cible", master = "hitMark", {
