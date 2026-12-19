@@ -8864,13 +8864,40 @@ MINI.DISPO.petsRAID = { MINI.DISPO.petsPARTY[1], MINI.DISPO.petsPARTY[2], MINI.D
 -- la bordure rouge ; la mana basse en barre bleue à sa part du seuil
 MINI.THREAT = { 1, 0.188, 0.125, 1 } -- (#ff3020)
 MINI.MANA = { 0.169, 0.424, 1, 1 } -- (#2b6cff)
+-- Cadre de couleur d'une vignette, en vrais pixels comme sur les cases (Z.StyleMarks) : juste dans le trait noir de son
+-- bord, « px » pixels (C97, C98 : en unités de la vignette, le trait noir couvrait un pixel de la couleur et l'arrondi
+-- effaçait parfois tout un côté). Sans px, le cadre est caché.
+function MINI.Ring(tile, px, color)
+	local art = tile.art
+	if not px then
+		if art.ring then art.ring:Hide() end
+		return
+	end
+	art.ring = art.ring or UI.Border(art, px)
+	local one, scale = 1, art:GetEffectiveScale()
+	if PixelUtil and PixelUtil.GetNearestPixelSize and scale and scale > 0 then one = PixelUtil.GetNearestPixelSize(1, scale, 1) end
+	art.ring:ClearAllPoints()
+	art.ring:SetPoint("TOPLEFT", art, "TOPLEFT", one, -one)
+	art.ring:SetPoint("BOTTOMRIGHT", art, "BOTTOMRIGHT", -one, one)
+	art.ring:SetThickness(px) -- (Line arrondit lui-même au pixel, au moins px)
+	art.ring:SetColor(color[1], color[2], color[3], color[4] or 1)
+	art.ring[1]:Show()
+	art.ring:Show()
+	return art.ring
+end
+-- Menace : la bordure rouge de 2 pixels en cadre de couleur ; avec « Les deux », le trait de menace prend le haut (le
+-- côté du haut du cadre s'efface, comme sous le trait de la maquette)
 MINI.DISPO.threatShowOFF = { MINI.Px(0, 72, MINI.MAGE) }
 MINI.DISPO.threatShowBAR = { MINI.Px(0, 72, MINI.MAGE), MINI.Px(0, 72, MINI.THREAT, 3, 9) }
-MINI.DISPO.threatShowBORDER = { MINI.Px(0, 72, MINI.RED), MINI.Px(2, 68, MINI.MAGE, 8, 2) }
-MINI.DISPO.threatShowBOTH = { MINI.Px(0, 72, MINI.RED), MINI.Px(2, 68, MINI.MAGE, 8, 2), MINI.Px(0, 72, MINI.THREAT, 3, 9) }
+MINI.DISPO.threatShowBORDER = MINI.DISPO.threatShowOFF
+MINI.DISPO.threatShowBOTH = MINI.DISPO.threatShowBAR
+MINI.ThreatPick = { height = MINI.H, draw = function(tile, value)
+	MINI.Paint(tile, MINI.DISPO["threatShow" .. value])
+	local ring = MINI.Ring(tile, (value == "BORDER" or value == "BOTH") and 2 or nil, MINI.RED)
+	if ring and value == "BOTH" then ring[1]:Hide() end
+end }
 -- Contour de ma cible (maquette MB["targetSize:*"], MB["targetColor:*"]) : un cadre de la couleur autour du fond sombre,
--- en vrais pixels comme sur les cases (Z.StyleMarks) : juste dans le trait noir de la vignette, 2 ou 3 pixels (C97 : en
--- unités de la vignette, le trait noir couvrait un pixel de la couleur et l'arrondi effaçait parfois tout un côté)
+-- 2 ou 3 pixels
 MINI.MARK_BG = { 0.110, 0.114, 0.129, 1 } -- (#1c1d21)
 MINI.MARK_FILL = { MINI.Px(0, 72, MINI.MARK_BG) }
 function MINI.MarkPick(key)
@@ -8878,15 +8905,7 @@ function MINI.MarkPick(key)
 		local thick = key == "targetSize" -- (l'épaisseur en blanc ; les couleurs à l'épaisseur fine)
 		local px, rgb = Z.MARK_PIXELS[thick and value or "THIN"], Z.MARK_COLORS[thick and "WHITE" or value]
 		MINI.Paint(tile, MINI.MARK_FILL)
-		local art = tile.art
-		art.ring = art.ring or UI.Border(art, px)
-		local one, scale = 1, art:GetEffectiveScale()
-		if PixelUtil and PixelUtil.GetNearestPixelSize and scale and scale > 0 then one = PixelUtil.GetNearestPixelSize(1, scale, 1) end
-		art.ring:ClearAllPoints()
-		art.ring:SetPoint("TOPLEFT", art, "TOPLEFT", one, -one)
-		art.ring:SetPoint("BOTTOMRIGHT", art, "BOTTOMRIGHT", -one, one)
-		art.ring:SetThickness(px) -- (Line arrondit lui-même au pixel, au moins px)
-		art.ring:SetColor(rgb[1], rgb[2], rgb[3], 1)
+		MINI.Ring(tile, px, rgb)
 	end }
 end
 -- Viseur (maquette MB["hitColor:*"], MB["hitFollow:*"]) : la couleur pleine ; l'ennemi en rouge, l'alliée ciblée en bleu
@@ -8914,18 +8933,13 @@ MINI.DISPO.alertChannelSAY = { MINI.Px(0, 72, MINI.SCREEN), MINI.Px(4, 26, { 1, 
 	MINI.Px(33, 34, { 0.867, 0.867, 0.867, 1 }, 2, 5) }
 MINI.DISPO.alertChannelGROUP = { MINI.Px(0, 72, MINI.SCREEN), MINI.Px(4, 26, { 0.667, 0.667, 1, 1 }, 2, 5),
 	MINI.Px(33, 34, { 1, 0.498, 0, 1 }, 2, 5) }
-for _, choice in ipairs(Z.choices.manaEdge) do
-	local at = choice[1]
-	local parts = { MINI.Px(0, 72, MINI.SCREEN) }
-	if at > 0 then
-		local edge, color = at >= 30 and 2 or 1, { 0.35, 0.62, 1, 0.25 + at / 80 }
-		parts[2] = MINI.Px(0, 72, color, edge, MINI.H - edge)
-		parts[3] = MINI.Px(0, 72, color, edge, 0)
-		parts[4] = MINI.Px(0, edge, color)
-		parts[5] = MINI.Px(72 - edge, edge, color)
-	end
-	MINI.DISPO["manaEdge" .. at] = parts
-end
+-- (le liseré en cadre de couleur, C98 : 2 pixels sous 10 et 20 %, 3 sous 30 et 40 %, de plus en plus opaque)
+MINI.SCREEN_FILL = { MINI.Px(0, 72, MINI.SCREEN) }
+MINI.ManaEdgePick = { height = MINI.H, draw = function(tile, value)
+	local at = tonumber(value) or 0
+	MINI.Paint(tile, MINI.SCREEN_FILL)
+	MINI.Ring(tile, at > 0 and (at >= 30 and 3 or 2) or nil, { 0.35, 0.62, 1, 0.25 + at / 80 })
+end }
 -- (valeur vraie ou fausse de « Sens des groupes » : écrite en mots pour la clé)
 function MINI.DispoPick(key)
 	return { height = MINI.H, draw = function(tile, value) MINI.Paint(tile, MINI.DISPO[key .. tostring(value)]) end }
@@ -9320,7 +9334,7 @@ local function Chapters()
 			} },
 			{ "Menace", tab = "Menace, mana et survol", {
 				{ "custom", ILL.Threat },
-				{ "seg", "threatShow", "Montrer la menace", pick = MINI.DispoPick("threatShow"), nil, "Barre lumineuse : un trait en haut de la vie, jaune quand le joueur va prendre le monstre, orange quand il l'a mais va le perdre, rouge quand il l'a solidement. Bordure rouge : le tour de la case, seulement quand il a le monstre.", desc = "Barre lumineuse en haut de la vie, bordure rouge, ou les deux." },
+				{ "seg", "threatShow", "Montrer la menace", pick = MINI.ThreatPick, nil, "Barre lumineuse : un trait en haut de la vie, jaune quand le joueur va prendre le monstre, orange quand il l'a mais va le perdre, rouge quand il l'a solidement. Bordure rouge : le tour de la case, seulement quand il a le monstre.", desc = "Barre lumineuse en haut de la vie, bordure rouge, ou les deux." },
 				{ "step", "threatGlow", "Intensité de la surbrillance (%)", short = "Halo autour du trait", "Halo doux de la même couleur autour du trait, pour le voir d'un coup d'œil. Fixe, sans clignotement. 0 : pas de halo.", fine = true, dep = { "threatShow", { "BAR", "BOTH" } } },
 			} },
 			{ "Mana des soigneurs", {
@@ -9416,7 +9430,7 @@ local function Chapters()
 			{ "Signaux de ma mana", {
 				{ "custom", ILL.Signals },
 				{ "check", "fiveSecondRule", "Règle des 5 secondes sur ma case", "Après un sort qui coûte de la mana, le jeu coupe votre régénération pendant 5 secondes. Un trait fin sur votre case se vide pendant ce temps : quand il a disparu, votre mana remonte de nouveau.", desc = "Un trait qui se vide jusqu'au retour de la régénération.", idle = ILL.NoMana },
-				{ "seg", "manaEdge", "Liseré de ma mana basse", pick = MINI.DispoPick("manaEdge"), nil, "Un liseré bleu doux au bord de l'écran, de plus en plus net à mesure que votre mana descend sous ce seuil. Le jeu le calcule lui-même : il marche en combat, même quand la mana est cachée.", desc = "Un liseré bleu doux au bord de l'écran.", idle = ILL.NoMana },
+				{ "seg", "manaEdge", "Liseré de ma mana basse", pick = MINI.ManaEdgePick, nil, "Un liseré bleu doux au bord de l'écran, de plus en plus net à mesure que votre mana descend sous ce seuil. Le jeu le calcule lui-même : il marche en combat, même quand la mana est cachée.", desc = "Un liseré bleu doux au bord de l'écran.", idle = ILL.NoMana },
 			} },
 		} },
 		{ name = "Champ de bataille", family = "Groupe", rune = 15, intro = "Ce qui ne sert qu'en champ de bataille : le drapeau, un profil par taille.", sections = {
