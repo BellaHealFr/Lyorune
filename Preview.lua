@@ -731,6 +731,21 @@ local function Fill(cell, index, sample, pose)
 		flag = db.flagMark and index == 3 and Z.EnemyFlag() or nil
 	end
 	Z.PaintFlag(cell, not dead and flag or nil)
+	-- sort incanté sur moi (Targeted.lua). Bande : pose.castOnMe (le repère du jeu), pose.castCC (sort important :
+	-- la teinte), pose.caster (case de l'incantateur : teinte et pose.castWho, « sur : nom »). Mode test : ma case
+	-- est visée par un sort important si « Sort important » est coché (petit faux groupe des options : jamais).
+	if Z.PaintCastMark then
+		local onMe, important
+		if pose then
+			onMe, important = pose.castOnMe, pose.castCC
+		elseif not sample and not cell.isPet and not cell.noAim and index == 2 then
+			onMe = (db.castOnMe or db.castCC) and true or nil
+			important = db.castCC and true or nil
+		end
+		Z.PaintCastMark(cell, "test", not dead and onMe or nil, important)
+		if pose and pose.caster then Z.PaintCaster(cell, true, pose.castCC, pose.castWho, pose.castWhoClass)
+		elseif cell.ccTint or cell.castWhoOn then Z.PaintCaster(cell, false) end
+	end
 	local low = db.lowHealth and not dead and not cell.isPet and health <= db.lowHealthAt
 	cell.low.fill:SetAlpha(low and 1 or 0) -- vie restante en rouge ; montrée ici même hors combat, pour la voir (C32)
 	-- Contour de ma cible et de ma focalisation, chacun s'il est coché : la deuxième et la quatrième case du faux
@@ -1112,7 +1127,7 @@ end
 -- health, mine (mon soin en route), others (celui d'un autre soigneur), shield, healAbsorb, hotLeft (mes soins sur
 -- la durée sur la barre), pending ; veil (voile de l'incantation, de 0 à 1), range (1 : hors de portée, 2 : très
 -- loin), los (œil hors de vue), dispelKind (un type que je dissipe : cadre et image du type), debuffs (la rangée des
--- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), threat (menace, 0 à 3), target (bordure de ma cible), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi), bigAura et controlAura (grande icône et contrôle subi), glow (contour doré), leader (false : ni couronne ni drapeau d'assistant), role ("TANK", "HEALER", autre : un DPS ; false : sans icône de rôle), flag (fanion du porteur du drapeau : "Alliance", "Horde" ou "Neutral"),
+-- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), threat (menace, 0 à 3), target (bordure de ma cible), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi), bigAura et controlAura (grande icône et contrôle subi), glow (contour doré), leader (false : ni couronne ni drapeau d'assistant), role ("TANK", "HEALER", autre : un DPS ; false : sans icône de rôle), flag (fanion du porteur du drapeau : "Alliance", "Horde" ou "Neutral"), castOnMe, castCC, caster, castWho, castWhoClass (sort incanté sur moi, Targeted.lua),
 -- private (images des auras privées) ; glide (posé par UI.Band : les barres glissent). Aucune valeur lue sur un vrai
 -- joueur.
 function Z.FakePose(fields)

@@ -459,6 +459,18 @@
      "hitFollow",
      "hitColor"
     ]
+   },
+   {
+    "title": "Sort incanté sur moi",
+    "tab": null,
+    "master": null,
+    "keys": [
+     "castOnMe",
+     "castTarget",
+     "castCC",
+     "interruptMe",
+     "castCCColor"
+    ]
    }
   ],
   "fonctions": [

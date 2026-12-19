@@ -19220,7 +19220,7 @@ step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de l
       page.scroll:ScrollTo(0)
     end
   end
-  assert(parts == 67 and tabs == 29, "parties : " .. parts .. ", onglets : " .. tabs)
+  assert(parts == 68 and tabs == 29, "parties : " .. parts .. ", onglets : " .. tabs)
   -- Un seul en-tête visible, celui du chapitre ouvert ; il suit sa page
   w.Select("Apparence")
   local heads = 0
@@ -24295,6 +24295,169 @@ step("1.71.0 : champ de bataille (porteur du drapeau, un profil par taille)", fu
   end)
   UnitName, UnitFactionGroup, GetInstanceInfo, LEADER = name_, faction_, info_, leader_
   INSTANCE_TYPE = "none" FireEvent("ZONE_CHANGED_NEW_AREA")
+  for k, v in pairs(saved) do Z.db[k] = v end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("1.72.0 : sort incante sur moi (repere du jeu, nom du joueur vise, sort important, qui a coupe mon sort)", function()
+  local keys = { "castOnMe", "castTarget", "castCC", "castCCColor", "interruptMe", "showTarget", "showFocus" }
+  local saved = {}
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  local old = { UnitCastingInfo = UnitCastingInfo, UnitChannelInfo = UnitChannelInfo, PlayerIsSpellTarget = PlayerIsSpellTarget,
+    UnitSpellTargetName = UnitSpellTargetName, UnitSpellTargetClass = UnitSpellTargetClass,
+    UnitShouldDisplaySpellTargetName = UnitShouldDisplaySpellTargetName, GetPlayerInfoByGUID = GetPlayerInfoByGUID,
+    UnitTokenFromGUID = UnitTokenFromGUID, UnitExists = UnitExists, After = C_Timer.After, UnitCanAttack = UnitCanAttack }
+  UnitCanAttack = UnitCanAttack or function() return false end -- (le viseur relit aussi ma cible quand elle change)
+  local oldImportant, oldClass, oldMine = C_Spell.IsSpellImportant, C_ClassColor.GetClassColor, Z.MyCell
+  local ok, err = pcall(function()
+    -- tout coupe : aucune ecoute
+    for _, k in ipairs(keys) do if k ~= "castCCColor" then Z.db[k] = false end end
+    Z:Refresh()
+    local active, watched, listening, platesOn, interruptOn = Z.TargetedState()
+    assert(not listening and not platesOn and not interruptOn, "tout coupe : rien n'ecoute")
+    -- le faux monde : qui incante quoi, sur qui
+    local casts, onMe, important, victim = {}, {}, {}, {}
+    UnitCastingInfo = function(u) local c = casts[u] if c then return c.name, "", 0, 0, 0, false, "guid", false, c.id end end
+    UnitChannelInfo = function() return nil end
+    PlayerIsSpellTarget = function(u) return onMe[u] or false end
+    C_Spell.IsSpellImportant = function(id) return important[id] or false end
+    UnitShouldDisplaySpellTargetName = function() return true end
+    UnitSpellTargetName = function(u) return victim[u] end
+    UnitSpellTargetClass = function(u) return victim[u] and "DRUID" or nil end
+    C_ClassColor.GetClassColor = function(class)
+      local c = class == "DRUID" and { r = 1, g = 0.49, b = 0.04 } or { r = 1, g = 1, b = 1 } -- (le jeu : r, g, b et GetRGB)
+      c.GetRGB = function(self) return self.r, self.g, self.b end
+      return c
+    end
+    local plates = {} -- barres de nom presentes
+    UnitExists = function(u) if u:find("^nameplate") then return plates[u] or false end return old.UnitExists(u) end
+    -- On incante sur moi : seulement ma cible, ma focalisation et les barres de nom
+    Z.db.castOnMe = true
+    Z:Refresh()
+    active, watched, listening, platesOn = Z.TargetedState()
+    assert(listening and platesOn, "on incante sur moi : ecoute ouverte, barres de nom comprises")
+    local me = Z.MyCell() or CreateFrame("Button", nil, UIParent) -- (etape lancee seule : pas de groupe, un cadre fait ma case)
+    assert(me, "ma case")
+    Z.MyCell = function() return me end
+    casts.target, onMe.target = { name = "Boule de feu", id = 133 }, true
+    FireEvent("UNIT_SPELLCAST_START", "target")
+    local mark = me.castMarks and me.castMarks.target
+    assert(mark and mark:IsShown() and mark.ring:IsShown(), "ma cible m'incante un sort : le repere sur ma case")
+    assert(mark.ring._atlas == "ui-hud-nameplates-targetedbyenemy" or mark.ring.SetColor, "l'image du jeu (ou son trait de repli)")
+    -- la reponse du jeu passe par l'opacite, jamais par un test : secrete, sans erreur
+    local given
+    mark.SetAlphaFromBoolean = function(self, v, a, b) given = v end
+    onMe.target = MakeSecret(true)
+    FireEvent("UNIT_SPELLCAST_START", "target")
+    assert(issecretvalue(given) and mark:IsShown(), "reponse secrete : posee telle quelle sur l'opacite")
+    -- fin de l'incantation : le repere s'en va
+    casts.target = nil
+    FireEvent("UNIT_SPELLCAST_STOP", "target")
+    assert(not mark:IsShown(), "incantation finie : repere retire")
+    -- une barre de nom qui incante deja quand elle parait, puis qui s'en va
+    plates.nameplate5, casts.nameplate5, onMe.nameplate5 = true, { name = "Eclair", id = 403 }, true
+    FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate5")
+    active, watched = Z.TargetedState()
+    assert(watched.nameplate5 and active.nameplate5 == me and me.castMarks.nameplate5:IsShown(), "barre de nom : son repere")
+    FireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate5")
+    plates.nameplate5 = nil
+    active, watched = Z.TargetedState()
+    assert(not watched.nameplate5 and not active.nameplate5 and not me.castMarks.nameplate5:IsShown(), "barre partie : repere retire")
+    -- Sort important et nom du joueur vise, sur la case Cible
+    Z.db.showTarget, Z.db.castCC, Z.db.castTarget, Z.db.castCCColor = true, true, true, "RED"
+    Z:Refresh()
+    local target = LyoruneExtra1
+    assert(target and target.unit == "target", "case Cible")
+    target:Show()
+    casts.target, onMe.target, important[5782], victim.target = { name = "Peur", id = 5782 }, true, true, "Bella"
+    FireEvent("UNIT_SPELLCAST_START", "target")
+    mark = me.castMarks.target
+    local tint
+    mark.cc.SetAlphaFromBoolean = function(self, v) tint = v end
+    FireEvent("UNIT_SPELLCAST_START", "target")
+    assert(tint == true, "sort important : la teinte sur ma case")
+    local rgb = mark.cc.fill._color
+    assert(rgb and math.abs(rgb[1] - 1) < 0.01 and math.abs(rgb[2] - 0.231) < 0.01 and math.abs(rgb[4] - 0.45) < 0.01, "teinte rouge a 0,45")
+    assert(target.ccTint and target.castWho and target.castWho:IsShown(), "case Cible : teinte et « sur : »")
+    assert(target.castWho:GetText():find("Bella", 1, true) and target.castWho:GetText():find("sur :", 1, true), "sur : Bella")
+    local c = target.castWho._color
+    assert(c and math.abs(c[1] - 1) < 0.01 and math.abs(c[2] - 0.49) < 0.01, "a la couleur de sa classe")
+    assert(target.text:GetAlpha() == 0, "le texte de vie laisse la place")
+    -- la vie change pendant l'incantation : le texte de vie reste cache
+    Z.cellUpdates.health(target)
+    assert(target.text:GetAlpha() == 0, "vie relue : texte toujours cache")
+    -- nom et classe secrets : ecrits tels quels, sans erreur
+    victim.target = MakeSecret("Bella")
+    FireEvent("UNIT_SPELLCAST_START", "target")
+    assert(target.castWho:IsShown(), "nom secret : ecrit")
+    -- sort ordinaire : pas de teinte ; fin : texte de vie rendu
+    important[5782] = false
+    FireEvent("UNIT_SPELLCAST_START", "target")
+    assert(tint == false, "sort ordinaire : pas de teinte")
+    casts.target, victim.target = nil, nil
+    FireEvent("UNIT_SPELLCAST_STOP", "target")
+    assert(not target.castWho:IsShown() and target.castWhoOn == nil, "fin : plus de « sur : »")
+    assert(target.text:GetAlpha() > 0, "fin : texte de vie rendu")
+    -- ma cible change pendant une incantation : relu
+    casts.target, onMe.target = { name = "Peur", id = 5782 }, true
+    FireEvent("PLAYER_TARGET_CHANGED")
+    assert(me.castMarks.target:IsShown(), "nouvelle cible qui incante : repere")
+    casts.target = nil
+    FireEvent("PLAYER_TARGET_CHANGED")
+    assert(not me.castMarks.target:IsShown(), "nouvelle cible sans incantation : rien")
+    -- Qui a coupe mon sort
+    local timers = {}
+    C_Timer.After = function(t, fn) timers[#timers + 1] = fn end
+    Z.db.interruptMe = true
+    Z:Refresh()
+    local _, _, _, _, on = Z.TargetedState()
+    assert(on, "ecoute de mes sorts coupes")
+    GetPlayerInfoByGUID = function(guid) if guid == "Player-1-AAA" then return "", "", "", "", 0, "Wdasjg" end end
+    UnitTokenFromGUID = function(guid) if guid == "Creature-1-BBB" then return "target" end end
+    FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", 8936, "Player-1-AAA")
+    local first = #timers -- (d'autres parties de l'addon posent aussi leurs minuteries sur cet evenement)
+    local note
+    for _, f in ipairs(MOCK_FRAMES) do if f.text and f.text._text and tostring(f.text._text):find("coup", 1, true) then note = f end end
+    assert(note and note:IsShown() and note.text._text:find("Wdasjg", 1, true), "coupe par un joueur : son nom")
+    assert(note:GetWidth() >= 300, "au moins 300 de large")
+    -- un monstre que je vois (ma cible) : son nom ; inconnu : sans nom ; vide : rien
+    FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", 8936, "Creature-1-BBB")
+    assert(note.text._text:find("par", 1, true), "monstre vu : nomme")
+    FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", 8936, "Creature-1-CCC")
+    assert(not note.text._text:find("par", 1, true), "monstre invisible : sans nom")
+    note.text._text = "rien"
+    FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", 8936, "")
+    FireEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player", "cast", 8936)
+    assert(note.text._text == "rien", "sort arrete sans personne : aucun message")
+    FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", MakeSecret(8936), MakeSecret("Player-1-AAA"))
+    assert(note:IsShown(), "identifiant secret : message sans nom, sans erreur")
+    -- l'effacement : seul le dernier message compte
+    assert(first >= 1 and #timers > first, "un effacement par message")
+    for i = 1, first do timers[i]() end
+    assert(note:IsShown(), "un ancien effacement ne cache pas le dernier message")
+    for i = first + 1, #timers do timers[i]() end
+    assert(not note:IsShown(), "efface apres son instant")
+    -- tout coupe de nouveau : ecoute fermee, rien d'allume
+    casts.target, onMe.target = { name = "Peur", id = 5782 }, true
+    FireEvent("UNIT_SPELLCAST_START", "target")
+    for _, k in ipairs({ "castOnMe", "castTarget", "castCC", "interruptMe" }) do Z.db[k] = false end
+    Z:Refresh()
+    active, watched, listening, platesOn, interruptOn = Z.TargetedState()
+    assert(not listening and not platesOn and not interruptOn and not next(watched), "coupe : ecoute fermee")
+    assert(not me.castMarks.target:IsShown(), "coupe : repere eteint")
+    -- mode test et bande des options : la meme fonction sur une fausse case
+    local fake = Z.FakeCell(UIParent)
+    Z.DrawFakeCell(fake, 2, false, 80, 40, nil, Z.FakePose({ castOnMe = true, castCC = true }))
+    assert(fake.castMarks and fake.castMarks.test and fake.castMarks.test:IsShown(), "bande : repere sur la fausse case")
+    Z.DrawFakeCell(fake, 7, false, 80, 40, nil, Z.FakePose({ caster = true, castWho = "Bella", castWhoClass = "DRUID", enemy = true }))
+    assert(not fake.castMarks.test:IsShown(), "bande suivante : repere retire")
+  end)
+  UnitCastingInfo, UnitChannelInfo, PlayerIsSpellTarget = old.UnitCastingInfo, old.UnitChannelInfo, old.PlayerIsSpellTarget
+  UnitSpellTargetName, UnitSpellTargetClass, UnitShouldDisplaySpellTargetName = old.UnitSpellTargetName, old.UnitSpellTargetClass, old.UnitShouldDisplaySpellTargetName
+  GetPlayerInfoByGUID, UnitTokenFromGUID, UnitExists, C_Timer.After = old.GetPlayerInfoByGUID, old.UnitTokenFromGUID, old.UnitExists, old.After
+  UnitCanAttack = old.UnitCanAttack
+  C_Spell.IsSpellImportant, C_ClassColor.GetClassColor, Z.MyCell = oldImportant, oldClass, oldMine
   for k, v in pairs(saved) do Z.db[k] = v end
   Z:Refresh()
   assert(ok, err)

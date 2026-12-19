@@ -160,6 +160,9 @@ local steps = {
 				text = text .. "\n\n" .. L[db.focusMark and "Un contour autour d'une case : votre cible ; d'une autre couleur, votre focalisation." or "Un contour autour d'une case : votre cible."]
 			end
 			if db.hitMark then text = text .. "\n\n" .. L["Un viseur aux quatre angles d'une case : le joueur que votre cible frappe."] end
+			-- Sort incanté sur moi (1.72.0)
+			if db.castOnMe then text = text .. "\n\n" .. L["Un contour rouge lumineux autour de votre case : un ennemi incante un sort sur vous."] end
+			if db.castCC then text = text .. "\n\n" .. L["Une teinte sur la case de votre cible et sur la vôtre : le sort qu'elle incante est important, selon le jeu."] end
 			if db.flagMark then text = text .. "\n\n" .. L["Un fanion à la place de la couronne : en champ de bataille, ce joueur porte le drapeau."] end
 			-- Mana (étape 23) : seulement ce qui est allumé, et rien sur ma mana pour une classe sans mana
 			local mana = {}

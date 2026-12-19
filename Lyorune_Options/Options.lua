@@ -5978,10 +5978,10 @@ ILL.Target = ILL.Make(function()
 	local threat = (db.threatShow == "BORDER" or db.threatShow == "BOTH") and "BORDER" or db.threatShow == "OFF" and "OFF" or "BAR"
 	return {
 		{ kind = "targetColumn", build = ILL.TargetColumn, paint = ILL.PaintTargetColumn, go = "targetMark", caption = column },
-		{ index = 3, w = 130, h = 46, go = "targetSize", pose = P({ class = "MAGE", name = "Ishka", health = 66, text = "-9 800",
+		{ index = 3, w = 130, h = 44, go = "targetSize", pose = P({ class = "MAGE", name = "Ishka", health = 66, text = "-9 800",
 			dispelKind = "Magic", mark = true, target = true, focus = false, leader = false, role = false }),
 			caption = L[db.showDispel and "Une magie à dissiper : sa couleur dedans, votre contour autour" or "Votre cible : le contour autour de la case"] },
-		{ index = 3, w = 130, h = 46, go = "targetColor", pose = P({ class = "WARRIOR", name = "Torvald", health = 44, text = "-18 300",
+		{ index = 3, w = 130, h = 44, go = "targetColor", pose = P({ class = "WARRIOR", name = "Torvald", health = 44, text = "-18 300",
 			threat = 3, mark = true, target = true, focus = false, leader = false, role = false }), caption = L[ILL.TARGET_THREAT[threat]] },
 	}, 14 -- (écart des bandes de Joueurs à trois vignettes, décision de l'auteur du 18/12 : la bande tient sans réduction)
 end, { "targetMark", "targetSize", "targetColor", "focusMark", "focusColor", "showDispel", "threatShow", "threatGlow" })
@@ -6001,14 +6001,14 @@ ILL.Hit = ILL.Make(function()
 	local db, P = Z.db, Z.FakePose
 	local see = not db.hitMark or Z.EnemyPlatesShown()
 	return {
-		{ index = 7, w = 130, h = 46, go = "hitFollow", pose = P({ health = 88, enemy = true, name = L["Gardien"],
+		{ index = 7, w = 130, h = 44, go = "hitFollow", pose = P({ health = 88, enemy = true, name = L["Gardien"],
 			text = L[ILL.HIT_WHO[db.hitFollow] or "votre cible"] }),
 			caption = L[db.hitFollow == "AUTO" and "L'ennemi en focalisation : vous ciblez une alliée, le viseur le suit quand même" or "L'ennemi"] },
-		{ index = 1, w = 130, h = 46, go = "hitMark", pose = P({ class = "WARRIOR", name = "Torvald", health = 46, text = "-17 100",
+		{ index = 1, w = 130, h = 44, go = "hitMark", pose = P({ class = "WARRIOR", name = "Torvald", health = 46, text = "-17 100",
 			aim = see, leader = false, role = false }), caption = L[see and "Il frappe Torvald : le viseur est sur sa case" or "Rien ne s'allume"] },
-		{ index = 6, w = 130, h = 46, go = "hitColor", pose = P({ class = "SHAMAN", name = "Garok", health = 92, text = "", leader = false, role = false }),
+		{ index = 6, w = 130, h = 44, go = "hitColor", pose = P({ class = "SHAMAN", name = "Garok", health = 92, text = "", leader = false, role = false }),
 			caption = L["L'autre tank : rien. À l'échange, le viseur change de case"] },
-	}, 26 -- (écart de la maquette)
+	}, 14 -- (écart du chapitre Joueurs dans la maquette)
 end, { "hitMark", "hitFollow", "hitColor", function() return tostring(Z.EnemyPlatesShown()) end })
 -- Réglage coupé : une ligne sous ses vignettes dit que l'effet montré n'est pas encore allumé
 ILL.HIT_OFF = { "Viseur coupé", "Les vignettes montrent le viseur que vous verrez une fois « Joueur frappé par ma cible » coché." }
@@ -6025,6 +6025,43 @@ function ILL.PlatesText()
 end
 ILL.PlatesNote = ReadNote(ILL.PlatesText, ILL.PLATES[1], ILL.PLATES[2])
 
+-- Sort incanté sur moi (Targeted.lua, maquette secCast) : ma cible incante, ma case. Sans « Sort important », un sort
+-- ordinaire (Boule de feu), sinon un sort que le jeu juge important (Peur) : la maquette le choisit à la main, en jeu
+-- c'est le jeu qui le dit. Rien de coupé n'est montré : chaque interrupteur ajoute ce qu'il fait.
+ILL.CastOnMe = ILL.Make(function()
+	local db, P = Z.db, Z.FakePose
+	local cc = db.castCC and true or nil
+	local spell = L[cc and "Peur" or "Boule de feu"]
+	local none = { leader = false, role = false, target = false, focus = false }
+	local function Pose(fields)
+		for key, value in pairs(none) do fields[key] = value end
+		return P(fields)
+	end
+	local mine = L[db.castOnMe and "Votre case : le repère du jeu, le temps de l'incantation" or "Rien ne vous prévient"]
+	if cc then mine = mine .. ". " .. L["Le jeu le juge important : la même teinte sur sa case et la vôtre"] end
+	return {
+		{ index = 7, w = 130, h = 44, go = "castTarget", pose = Pose({ health = 81, enemy = true, name = L["Invocateur"], text = "",
+			caster = true, castCC = cc, castWho = "Bella", castWhoClass = "DRUID" }),
+			caption = (db.castTarget and L["Votre cible incante %s, et vous lisez sur qui, à la couleur de sa classe"]
+				or L["Votre cible incante %s"]):format(spell) },
+		{ index = 2, w = 130, h = 44, go = "castOnMe", pose = Pose({ class = "DRUID", name = "Bella", health = 74, text = L["vous"],
+			castOnMe = (db.castOnMe or cc) and true or nil, castCC = cc }), caption = mine },
+	}, 14 -- (écart du chapitre Joueurs dans la maquette)
+end, { "castOnMe", "castTarget", "castCC", "castCCColor" })
+-- Qui a coupé mon sort : le message, avec le nom, puis sans (un monstre que Lyorune ne voit pas)
+ILL.INTERRUPT_BY = "Wdasjg Bearmantle"
+function ILL.InterruptFig(name, caption, br)
+	return { kind = "interrupt", br = br, captionW = 340, caption = L[caption], go = "interruptMe",
+		build = function(f) return Z.InterruptNote(f) end,
+		paint = function(note) Z.InterruptText(note, Z.SpellName(8936) or L["Rétablissement"], name) end }
+end
+ILL.Interrupt = ILL.Make(function()
+	return {
+		ILL.InterruptFig(ILL.INTERRUPT_BY, "Un instant au-dessus de vos cases, puis il s'efface"),
+		ILL.InterruptFig(nil, "Un monstre que Lyorune ne voit pas (ni votre cible, ni une barre de nom) : sans nom", true),
+	}
+end, { "interruptMe" }, nil, true)
+
 -- Porteur du drapeau (Flag.lua, maquette htmlBG) : un joueur de mon camp avec le drapeau de l'autre camp, un porteur du
 -- drapeau neutre, un porteur ennemi pris pour cible. Le fanion prend la place de la couronne. Coupé (décision de
 -- l'auteur, 17/12/2026) : l'effet reste montré, avec sa vraie légende, sous le voile de la partie coupée.
@@ -6039,11 +6076,11 @@ ILL.Flag = ILL.Make(function()
 		return P(fields)
 	end
 	return {
-		{ index = 2, w = 130, h = 46, go = "flagMark", pose = Pose({ class = "HUNTER", name = "Liss", health = 63, text = "", flag = ours }),
+		{ index = 2, w = 130, h = 44, go = "flagMark", pose = Pose({ class = "HUNTER", name = "Liss", health = 63, text = "", flag = ours }),
 			caption = L[ILL.FLAG_CAPTION[ours] or ILL.FLAG_CAPTION.Alliance] },
-		{ index = 4, w = 130, h = 46, go = "flagMark", pose = Pose({ class = "PALADIN", name = "Brann", health = 81, text = "", flag = "Neutral" }),
+		{ index = 4, w = 130, h = 44, go = "flagMark", pose = Pose({ class = "PALADIN", name = "Brann", health = 81, text = "", flag = "Neutral" }),
 			caption = L["Drapeau neutre : le fanion neutre"] },
-		{ index = 7, w = 130, h = 46, go = "flagMark", pose = Pose({ health = 70, enemy = true, name = "Wdasjg", text = L["votre cible"], flag = theirs }),
+		{ index = 7, w = 130, h = 44, go = "flagMark", pose = Pose({ health = 70, enemy = true, name = "Wdasjg", text = L["votre cible"], flag = theirs }),
 			caption = L["Un porteur ennemi pris pour cible ou en focalisation : le même fanion"] },
 	}, 14 -- (écart de la maquette : trois vignettes de 150 px tiennent dans la bande)
 end, { "flagMark" })
@@ -8879,6 +8916,10 @@ for id, rgb in pairs(Z.MARK_COLORS) do
 end
 -- Viseur (maquette MB["hitColor:*"], MB["hitFollow:*"]) : la couleur pleine ; l'ennemi en rouge, l'alliée ciblée en bleu
 for id, rgb in pairs(Z.AIM_COLORS) do MINI.DISPO["hitColor" .. id] = { MINI.Px(0, 72, { rgb[1], rgb[2], rgb[3], 1 }) } end
+-- Teinte du sort important (maquette MB["castCCColor:*"]) : la couleur voilée (0,45) sur le fond sombre
+for id, rgb in pairs(Z.CAST_CC_COLORS) do
+	MINI.DISPO["castCCColor" .. id] = { MINI.Px(0, 72, MINI.MARK_BG), MINI.Px(0, 72, { rgb[1], rgb[2], rgb[3], 0.45 }) }
+end
 MINI.DISPO.hitFollowAUTO = { MINI.Px(0, 25.2, MINI.RED), MINI.Px(25.2, 25.2, MINI.MAGE) }
 MINI.DISPO.hitFollowtarget = { MINI.Px(0, 50.4, MINI.RED) }
 MINI.DISPO.hitFollowfocus = { MINI.Px(0, 50.4, MINI.MAGE) }
@@ -9340,6 +9381,16 @@ local function Chapters()
 				{ "seg", "hitColor", "Couleur du viseur", pick = MINI.DispoPick("hitColor"), nil, "La forme suffit à le reconnaître : il ne se confond ni avec le contour de votre cible, ni avec la menace.", dep = { "hitMark", true } },
 				{ "custom", ILL.PlatesNote, only = function() return ILL.PlatesText() ~= nil end },
 				{ "note", "En donjon et en raid : le jeu dit qui chaque ennemi frappe. En champ de bataille, il le cache.", 18 },
+			} },
+			{ "Sort incanté sur moi", {
+				{ "custom", ILL.CastOnMe },
+				{ "check", "castOnMe", "On incante sur moi", "Pendant que votre cible, votre focalisation ou un ennemi proche (barres de nom affichées) incante un sort sur vous, votre case prend le repère que le jeu met sur ses barres de nom. Le jeu cache la réponse à l'addon : Lyorune peut la montrer, mais pas jouer un son." },
+				{ "check", "castTarget", "Nom du joueur visé", "Sur les cases Cible et Focalisation : le nom de celui sur qui le sort est incanté, à la couleur de sa classe." },
+				{ "check", "castCC", "Sort important", "Quand le sort que votre cible ou votre focalisation incante est un sort que le jeu juge important (gros dégâts, contrôle, soin puissant...), sa case et la vôtre prennent une teinte. C'est le jeu qui décide : rien à tenir à jour." },
+				{ "check", "interruptMe", "Qui a coupé mon sort", "Quand un ennemi interrompt votre sort, son nom s'affiche un instant au-dessus de vos cases. Le jeu le dit pour vos sorts seulement." },
+				{ "seg", "castCCColor", "Teinte du sort important", pick = MINI.DispoPick("castCCColor"), nil, "Une couleur qui ne sert nulle part ailleurs sur la case.", only = { "castCC", true } },
+				{ "custom", ILL.Interrupt, only = { "interruptMe", true } },
+				{ "note", "Le jeu ne dit pas à l'addon si le sort vous vise ni s'il est important : il le montre lui-même sur la case. Pour cela, pas de son possible.", 18 },
 			} },
 		} },
 		{ name = "Buffs et répartition", family = "Groupe", rune = 8, intro = "Vos buffs sur les joueurs, et qui soigne ou buffe qui dans le groupe.", sections = {

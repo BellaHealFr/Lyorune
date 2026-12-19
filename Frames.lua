@@ -616,6 +616,8 @@ local function UpdateHealth(b)
 			b.text:SetText("")
 		end
 	end
+	-- case Cible ou Focalisation qui écrit sur qui son joueur incante (Targeted.lua) : le texte de vie attend
+	if b.castWhoOn and not b.status then b.text:SetAlpha(0) end
 	Z.SetHealthyAlpha(b, healthy)
 	Predict(b, max)
 end
@@ -3204,6 +3206,7 @@ function Z:Refresh()
 	-- Viseur relu avant le passage sur les cases (Aim.lua), qui le dessinent : un seul passage
 	if Z.RefreshAim then Z:RefreshAim(true) end
 	if Z.RefreshFlags then Z:RefreshFlags(true) end -- porteurs du drapeau (Flag.lua), dessinés par le même passage
+	if Z.RefreshTargeted then Z:RefreshTargeted() end -- sort incanté sur moi (Targeted.lua)
 	if Z.BeginAuraPass then Z.BeginAuraPass() end -- filtres des conteneurs d'auras calculés une fois (Containers.lua)
 	local pass = {} -- rangées d'icônes des cases de joueurs : un seul calcul pour toutes (Z.PassRows)
 	for _, b in ipairs(buttons) do

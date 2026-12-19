@@ -96,6 +96,8 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - In battlegrounds, flag carrier: a pennant in place of the crown.
 - In dungeons and raids, player hit by my target (a crosshair on the four corners, following my target or my focus), through
   the threat of enemy nameplates.
+- Spell cast on me: the game's outline on my cell while an enemy casts a spell on me, the name of the targeted player on
+  the Target and Focus cells, a tint when the game deems the spell important, and who interrupted my spell.
 - Range in three levels.
 - Group leader (never on top of the role icon).
 - Class and DPS icons if you wish.

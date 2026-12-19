@@ -74,6 +74,13 @@ Z.defaults = {
 	targetColor = "WHITE",     -- couleur du contour de ma cible
 	focusMark = false,         -- le même contour sur la case de ma focalisation
 	focusColor = "PINK",       -- sa couleur
+	-- Sort incanté sur moi (Targeted.lua, 1.72.0) : ce que le jeu dit d'une incantation de ma cible, de ma focalisation
+	-- et des ennemis à barre de nom ; réponses secrètes montrées telles quelles, jamais comparées
+	castOnMe = false,          -- ma case prend le repère du jeu pendant qu'on incante un sort sur moi
+	castTarget = false,        -- cases Cible et Focalisation : « sur : nom » du joueur visé, à la couleur de sa classe
+	castCC = false,            -- sort que le jeu juge important : une teinte sur la case de l'incantateur et la mienne
+	castCCColor = "VIOLET",    -- cette teinte
+	interruptMe = false,       -- un instant au-dessus de mes cases : qui a coupé mon sort
 	-- Champ de bataille (Flag.lua, Share.lua, 1.71.0)
 	flagMark = true,           -- fanion du jeu sur la case du porteur du drapeau, et sur la case Cible ou Focalisation
 	bgSizes = false,           -- un profil par taille de champ de bataille (10, 15, 40) au lieu d'un seul
@@ -312,6 +319,7 @@ Z.choices = {
 	manaEdge = { { 0, "Non" }, { 10, "Sous 10 %" }, { 20, "Sous 20 %" }, { 30, "Sous 30 %" }, { 40, "Sous 40 %" } },
 	hitFollow = { { "AUTO", "Ma cible, sinon ma focalisation" }, { "target", "Ma cible" }, { "focus", "Ma focalisation" } },
 	hitColor = { { "ORANGE", "Orange" }, { "CYAN", "Turquoise" }, { "WHITE", "Blanc" } },
+	castCCColor = { { "VIOLET", "Violet" }, { "RED", "Rouge" }, { "YELLOW", "Jaune" } },
 	targetSize = { { "THIN", "Fine" }, { "THICK", "Épaisse" } },
 	targetColor = { { "WHITE", "Blanc" }, { "YELLOW", "Jaune" }, { "PINK", "Rose" } },
 	focusColor = { { "WHITE", "Blanc" }, { "YELLOW", "Jaune" }, { "PINK", "Rose" } },

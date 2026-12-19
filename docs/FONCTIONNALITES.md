@@ -98,6 +98,8 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - En champ de bataille, porteur du drapeau : un fanion à la place de la couronne.
 - En donjon et en raid, joueur frappé par ma cible (viseur aux quatre angles, qui suit ma cible ou ma focalisation), par la
   menace des barres de nom ennemies.
+- Sort incanté sur moi : le contour du jeu sur ma case pendant qu'un ennemi m'incante un sort, le nom du joueur visé
+  sur les cases Cible et Focalisation, une teinte quand le jeu juge le sort important, et qui a coupé mon sort.
 - Portée en trois paliers.
 - Chef de groupe (jamais sur l'icône de rôle).
 - Icônes de classe et des DPS au choix.
