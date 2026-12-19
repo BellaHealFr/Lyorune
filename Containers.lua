@@ -899,7 +899,8 @@ local function Dresser(b, entry)
 	end
 	-- contrôle que je peux dissiper : liseré à la couleur de son type, posé par le jeu (même en combat)
 	if how == "ccDispel" then
-		return function(button) DressIcon(button, false, entry.size, nil, false, Numbers("ccDispel"), true, true) end
+		local badge = Z.db.dispelIcon and true or false -- (badge du type, comme les affaiblissements que je dissipe)
+		return function(button) DressIcon(button, false, entry.size, nil, false, Numbers("ccDispel"), true, true, badge) end
 	end
 	if how == "lockout" then
 		return function(button) DressIcon(button, false, entry.size, nil, true, Numbers("lockouts"), nil, true) end
@@ -1070,7 +1071,7 @@ local function Build(b, plan)
 		if not boxes.ccDispel then error("création refusée") end
 	end
 	boxes.drink = NewBox(b, 1)
-	boxes.slots = NewBox(b, 4) -- au-dessus des icônes, sous les auras privées
+	boxes.slots = NewBox(b, 3) -- au-dessus des icônes, sous la perte de contrôle (+4, Loss.lua) et les auras privées
 	if plan.useful then -- « Utiles » : le jeu marque chaque aura comme pour ses cadres de raid
 		Call(boxes.debuffs, "SetAuraProcessingPolicy", CustomAuraContainerAuraProcessingPolicy.ProcessAura,
 			{ displayOnlyDispellableDebuffs = false })

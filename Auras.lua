@@ -318,7 +318,7 @@ local function GetCorner(b, point)
 	local square = b.corners[point]
 	if not square then
 		square = CreateFrame("Frame", nil, b.over)
-		square:SetFrameLevel(b.over:GetFrameLevel() + 4)
+		square:SetFrameLevel(b.over:GetFrameLevel() + 3) -- (+4 : la perte de contrôle, Loss.lua)
 		square.fill = square:CreateTexture(nil, "ARTWORK")
 		square.fill:SetAllPoints()
 		square.border = UI.Border(square, 1, 1)
@@ -486,12 +486,28 @@ function Z.ControlIcon(b)
 	return b.controlIcon
 end
 
+-- Perte de contrôle (Loss.lua, 1.72.0) : à la place et à la taille du contrôle, un cran dessous (+4, sous le contrôle
+-- +5 et ses conteneurs) : quand le jeu montre le contrôle comme une aura, il la couvre, une seule icône se voit
+function Z.LossIcon(b)
+	local dx, dy = Z.Offset("controls")
+	b.lossList = b.lossList or {}
+	b.lossIcon = RowIcon(b, b.lossList, 1, (b.rows or Z.AuraRows()).controls, dx, dy)
+	b.lossIcon:SetFrameLevel(b.over:GetFrameLevel() + 4)
+	b.lossIcon.border:SetColor(Z.CONTROL_EDGE[1], Z.CONTROL_EDGE[2], Z.CONTROL_EDGE[3], 1)
+	local cooldown = b.lossIcon.cooldown
+	if not cooldown.cell then -- la fin du cadran relit la case (le jeu ne prévient pas toujours) : elle se cache, ou une autre suit
+		cooldown.cell = b
+		cooldown:SetScript("OnCooldownDone", function(self) Z.UpdateLoss(self.cell) end)
+	end
+	return b.lossIcon
+end
+
 function Z.BigIcon(b)
 	local dx, dy = Z.Offset("big")
 	b.bigList = b.bigList or {}
 	local home = (b.rows or Z.AuraRows()).homes.big
 	b.bigIcon = GetIcon(b, b.bigList, 1, home.point, home.x + dx, home.y + dy, 1, home.w)
-	b.bigIcon:SetFrameLevel(b.over:GetFrameLevel() + 4)
+	b.bigIcon:SetFrameLevel(b.over:GetFrameLevel() + 3)
 	return b.bigIcon
 end
 
@@ -698,6 +714,10 @@ function Z.HideAuras(b)
 	Z.HideBuffIcons(b)
 	if b.drinkIcon then b.drinkIcon:Hide() end
 	if b.glow then b.glow:Hide() end
+	-- perte de contrôle (Loss.lua) : cachée, puis remise à sa nouvelle place sur une vraie case qui l'écoute
+	if b.lossIcon then b.lossIcon:Hide() end
+	if b.lossEdge then b.lossEdge:Hide() end
+	if b.lossListen and Z.UpdateLoss then Z.UpdateLoss(b) end
 end
 
 -- Contour lumineux qui pulse autour de la case. Le cadre porteur reçoit l'opacité décidée par le jeu,
@@ -1496,6 +1516,8 @@ local function UpdateWithReading(b)
 		ShowAura(icon, unit, control[1], false, db.debuffCountdown)
 		local color = typed and GetDispelColor(unit, control[1].auraInstanceID, Z.EdgeCurve())
 		if color then icon.border:SetColor(color:GetRGBA()) end -- (sinon le liseré rouge de Z.ControlIcon)
+		-- badge du type (« Icône du type à dissiper ») : seulement quand le type se lit (hors combat)
+		Z.DispelBadge(icon, (typed and db.dispelIcon) and control[1].dispelName or nil)
 	elseif b.controlIcon then
 		b.controlIcon:Hide()
 	end

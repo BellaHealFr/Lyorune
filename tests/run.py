@@ -21872,7 +21872,7 @@ step("refonte des options, sous-lot 10g2 : Affaiblissements, l'important en gran
     Z:ToggleOptions("Affaiblissements")
     local w = Z:OptionsWindow()
     local page = w.Select("Affaiblissements")
-    local important, private = page.bands[3], page.bands[5] -- (bands[4] : contrôle à dissiper d'abord, 1.72.0)
+    local important, private = page.bands[3], page.bands[6] -- (bands[4] et [5] : contrôle à dissiper d'abord, perte de contrôle, 1.72.0)
     assert(important and private and important.count == 2 and private.count == 1, "deux bandes de plus")
     Z.SetOptions({ bossDebuffs = true, importantGlow = true, showControls = true, showDebuffs = true, debuffMode = "ALL" })
     local boss, ctl = important.figs[1].cell, important.figs[2].cell
@@ -24465,7 +24465,7 @@ end)
 
 step("1.72.0 : controle a dissiper d'abord (conteneur a lui, ancien affichage, mode test, bande des options)", function()
   local L = Z.L
-  local keys = { "ccFirst", "showControls", "showDispel", "debuffCountdown" }
+  local keys = { "ccFirst", "showControls", "showDispel", "debuffCountdown", "dispelIcon" }
   local saved = {}
   for _, k in ipairs(keys) do saved[k] = Z.db[k] end
   assert(Z.defaults.ccFirst == false, "eteint au depart")
@@ -24575,7 +24575,7 @@ step("1.72.0 : controle a dissiper d'abord (conteneur a lui, ancien affichage, m
     assert(fake.controlIcon.border.color[1] == Z.CONTROL_EDGE[1], "bande, coupe : rouge")
 
     -- 4. Options : la bande suit le reglage, l'interrupteur depend des controles
-    Z.SetOptions({ ccFirst = true, showControls = true, showDispel = true })
+    Z.SetOptions({ ccFirst = true, showControls = true, showDispel = true, dispelIcon = false })
     Z:ToggleOptions("Affaiblissements")
     local w = Z:OptionsWindow()
     local page = w.Select("Affaiblissements")
@@ -24585,7 +24585,13 @@ step("1.72.0 : controle a dissiper d'abord (conteneur a lui, ancien affichage, m
     assert(band.figs[1].said == L["Sommeil (poison) que vous dissipez : couleur du type, et la case s'allume"], "legende coche")
     assert(cell.controlIcon:IsShown() and cell.controlIcon.border.color[1] == P[1], "bande : liseré vert")
     assert(cell.dispel and cell.dispel:IsShown(), "bande : la case s'allume")
+    -- badge du type (1.72.0, lot 3c) : seulement avec « Icône du type à dissiper »
+    assert(not (cell.controlIcon.badge and cell.controlIcon.badge:IsShown()), "sans icone du type : pas de badge")
+    Z.SetOptions({ dispelIcon = true })
+    assert(band.figs[1].said == L["Sommeil (poison) que vous dissipez : couleur du type, badge du poison, et la case s'allume"], "legende avec badge")
+    assert(cell.controlIcon.badge and cell.controlIcon.badge:IsShown() and cell.controlIcon.badge._atlas == Z.DISPEL_ATLAS.Poison, "badge du poison")
     Z.SetOptions({ ccFirst = false })
+    assert(not cell.controlIcon.badge:IsShown(), "coupe : pas de badge")
     assert(band.figs[1].said == L["Liseré rouge pour tous les contrôles"] and not cell.dispel:IsShown(), "legende coupe")
     assert(cell.controlIcon.border.color[1] == Z.CONTROL_EDGE[1], "bande coupe : rouge")
     Z.SetOptions({ showControls = false })
@@ -24597,6 +24603,129 @@ step("1.72.0 : controle a dissiper d'abord (conteneur a lui, ancien affichage, m
   Enum.CustomAuraButtonDispelTypeTextureStyle = nil
   for _, button in ipairs(made) do pcall(button.SetAttribute, button, "unit", nil) end
   AURAS = {}
+  Z.SetOptions(saved)
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("1.72.0 : perte de controle (icone, temps restant, cadenas, une seule icone, soigneur, mode test, options)", function()
+  local L = Z.L
+  local keys = { "locShow", "locHealer", "showControls", "ccFirst", "debuffCountdown", "dispelIcon" }
+  local saved = {}
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  assert(Z.defaults.locShow == false and Z.defaults.locHealer == false, "eteints au depart")
+  local oldLoc, oldRole = C_LossOfControl, UnitGroupRolesAssigned
+  local made = {}
+  -- faux jeu : pour chaque unite, ses pertes de controle ; detail secret, priorite et type d'affichage lisibles
+  local LOC, asked = {}, {}
+  local function Entry(e)
+    local d = { locType = MakeSecret(), spellID = MakeSecret(), iconTexture = MakeSecret(), lockoutSchool = MakeSecret(),
+      priority = e.priority, displayType = e.displayType or 2 }
+    if e.aura then d.auraInstanceID = MakeSecret() end
+    d.tex = e.tex
+    return d
+  end
+  C_LossOfControl = {
+    GetActiveLossOfControlDataCountByUnit = function(unit) return #(LOC[unit] or {}) end,
+    GetActiveLossOfControlDataByUnit = function(unit, i) local e = (LOC[unit] or {})[i] return e and Entry(e) end,
+    GetActiveLossOfControlDuration = function(unit, i) asked[#asked + 1] = unit .. ":" .. i return { duration = true, index = i } end,
+  }
+  local ok, err = pcall(function()
+    local b = CreateFrame("Button", "LyoruneHeaderUnitButton451", Z.header)
+    Z.header:InitButton(b:GetName())
+    made[#made + 1] = b
+    b:SetAttribute("unit", "player")
+    -- 1. coupe : n'ecoute rien, ne montre rien
+    Z.db.locShow, Z.db.locHealer = false, false
+    Z:Refresh()
+    assert(not b._events.LOSS_OF_CONTROL_ADDED, "coupe : n'ecoute pas")
+    LOC.player = { { priority = 5, aura = true } }
+    assert(not (b.lossIcon and b.lossIcon:IsShown()), "coupe : rien")
+    -- 2. coche : ecoute par unite, l'icone, son cadran, sous le controle, a sa place
+    Z.db.locShow = true
+    Z:Refresh()
+    assert(b._events.LOSS_OF_CONTROL_ADDED == "player" and b._events.LOSS_OF_CONTROL_UPDATE == "player", "ecoute par unite")
+    FireEvent("LOSS_OF_CONTROL_ADDED", "player", 1)
+    local icon = b.lossIcon
+    assert(icon and icon:IsShown(), "icone montree")
+    assert(#asked > 0 and asked[#asked] == "player:1", "temps restant demande au jeu")
+    assert(not (icon.lock and icon.lock:IsShown()), "aura derriere : pas de cadenas")
+    local control = Z.ControlIcon(b)
+    assert(icon:GetFrameLevel() < control:GetFrameLevel(), "sous le controle : il la couvre")
+    assert(icon:GetFrameLevel() > b.over:GetFrameLevel() + 3, "au-dessus de la grande icone")
+    local p1, p2 = { icon:GetPoint() }, { control:GetPoint() }
+    assert(p1[1] == p2[1] and p1[4] == p2[4] and p1[5] == p2[5] and icon:GetWidth() == control:GetWidth(), "meme place et meme taille que le controle")
+    control:Hide()
+    -- 3. la plus haute priorite, jamais un type que le jeu ne montre pas ; une interruption : cadenas
+    LOC.player = { { priority = 9, displayType = 0, aura = true }, { priority = 2 }, { priority = 1, aura = true } }
+    FireEvent("LOSS_OF_CONTROL_UPDATE", "player")
+    assert(asked[#asked] == "player:2", "la plus haute priorite montree : " .. asked[#asked])
+    assert(icon.lock and icon.lock:IsShown() and icon.lock._atlas == "AdventureMapIcon-Lock", "cadenas du jeu")
+    -- 4. soigneur : liseré rouge seulement avec le reglage
+    UnitGroupRolesAssigned = function(u) if u == "player" then return "HEALER" end return "NONE" end
+    Z:Refresh()
+    assert(not (b.lossEdge and b.lossEdge:IsShown()), "sans le reglage : pas de liseré")
+    Z.db.locHealer = true Z:Refresh()
+    assert(b.lossEdge and b.lossEdge:IsShown(), "soigneur : liseré rouge")
+    -- 5. fin : rien ; la fin du cadran relit la case
+    LOC.player = {}
+    icon.cooldown:Run("OnCooldownDone")
+    assert(not icon:IsShown() and not b.lossEdge:IsShown(), "fin : tout s'efface")
+    -- 6. reponse secrete du nombre : rien, sans erreur
+    C_LossOfControl.GetActiveLossOfControlDataCountByUnit = function() return MakeSecret() end
+    FireEvent("LOSS_OF_CONTROL_UPDATE", "player")
+    assert(not icon:IsShown(), "nombre secret : rien")
+    -- 7. coupe de nouveau : n'ecoute plus
+    Z.db.locShow = false Z:Refresh()
+    assert(b.lossListen == false and not icon:IsShown(), "coupe : plus d'ecoute") -- (le faux client ne retire pas un evenement seul)
+    -- 8. case Cible : jamais
+    Z.db.locShow = true
+    local t = CreateFrame("Button", "LyoruneHeaderUnitButton452", Z.header)
+    Z.header:InitButton(t:GetName())
+    made[#made + 1] = t
+    t:SetAttribute("unit", "target")
+    Z:Refresh()
+    assert(not t._events.LOSS_OF_CONTROL_ADDED, "case Cible : n'ecoute pas")
+
+    -- 9. Mode test et bandes : silence, cadenas, liseré du soigneur
+    local fake = Z.FakeCell(UIParent)
+    Z.db.locShow, Z.db.locHealer = true, true
+    Z.DrawFakeCell(fake, 2, false, 130, 50, nil, Z.FakePose({ role = "HEALER", loss = { left = 4, duration = 6 } }))
+    assert(fake.lossIcon and fake.lossIcon:IsShown() and not (fake.lossIcon.lock and fake.lossIcon.lock:IsShown()), "bande : silence sans cadenas")
+    assert(fake.lossEdge and fake.lossEdge:IsShown(), "bande : liseré du soigneur")
+    Z.DrawFakeCell(fake, 4, false, 130, 50, nil, Z.FakePose({ role = false, loss = { left = 3, duration = 4, lock = true } })) -- (4 : un DPS)
+    assert(fake.lossIcon:IsShown() and fake.lossIcon.lock:IsShown() and not fake.lossEdge:IsShown(), "bande : cadenas, pas de liseré")
+    Z.db.locShow = false
+    Z.DrawFakeCell(fake, 2, false, 130, 50, nil, Z.FakePose({ loss = { left = 3, duration = 4 } }))
+    assert(not fake.lossIcon:IsShown(), "bande, coupe : rien")
+    -- badge du controle a dissiper (mode test, ancien affichage)
+    Z.db.showControls, Z.db.ccFirst, Z.db.dispelIcon = true, true, true
+    Z.DrawFakeCell(fake, 2, false, 130, 50, nil, Z.FakePose({ controlAura = { name = "S", texture = "x", left = 6, duration = 8, dispelName = "Poison" } }))
+    assert(fake.controlIcon.badge and fake.controlIcon.badge:IsShown(), "badge sur le controle a dissiper")
+    Z.db.dispelIcon = false
+    Z.DrawFakeCell(fake, 2, false, 130, 50, nil, Z.FakePose({ controlAura = { name = "S", texture = "x", left = 6, duration = 8, dispelName = "Poison" } }))
+    assert(not fake.controlIcon.badge:IsShown(), "sans icone du type : pas de badge")
+
+    -- 10. Options : la bande et les deux interrupteurs
+    Z.SetOptions({ locShow = true, locHealer = false, showControls = true, ccFirst = true, dispelIcon = true })
+    Z:ToggleOptions("Affaiblissements")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Affaiblissements")
+    local band = page.bands[5]
+    assert(band and band.count == 3, "bande de la perte de controle")
+    assert(band.figs[1].said == L["Ishka, soigneur, réduit au silence : 4 s"], "legende 1")
+    assert(band.figs[2].said == L["Interrompu : école du Sacré verrouillée 3 s, cadenas"], "legende 2")
+    assert(band.figs[2].cell.lossIcon.lock:IsShown(), "vignette 2 : cadenas")
+    local third = band.figs[3].cell
+    assert(third.controlIcon:IsShown() and third.lossIcon:IsShown() and third.lossIcon:GetFrameLevel() < third.controlIcon:GetFrameLevel(), "vignette 3 : le controle couvre")
+    Z.SetOptions({ locHealer = true })
+    assert(band.figs[1].said == L["Ishka, soigneur, réduit au silence : 4 s"] .. L[", liseré rouge"] and band.figs[1].cell.lossEdge:IsShown(), "liseré rouge")
+    Z.SetOptions({ locShow = false })
+    assert(band.figs[1].said == L["Un silence ne se voit pas"] and not band.figs[1].cell.lossIcon:IsShown(), "coupe")
+    w:Hide()
+  end)
+  C_LossOfControl, UnitGroupRolesAssigned = oldLoc, oldRole
+  for _, button in ipairs(made) do pcall(button.SetAttribute, button, "unit", nil) end
   Z.SetOptions(saved)
   Z:Refresh()
   assert(ok, err)

@@ -5564,11 +5564,40 @@ ILL.CcFirst = ILL.Make(function()
 	return {
 		{ index = ILL.PLACES[1], w = 130, h = 50, go = "ccFirst",
 			caption = L[not db.showControls and "Contrôle non montré"
+				or on and db.dispelIcon and "Sommeil (poison) que vous dissipez : couleur du type, badge du poison, et la case s'allume"
 				or on and "Sommeil (poison) que vous dissipez : couleur du type, et la case s'allume"
 				or "Liseré rouge pour tous les contrôles"],
 			pose = Z.FakePose({ class = "WARRIOR", health = 81, controlAura = sleep, dispelKind = on and "Poison" or nil }) },
 	}, 12
-end, { "showControls", "ccFirst", "showDispel", "debuffCountdown" })
+end, { "showControls", "ccFirst", "showDispel", "dispelIcon", "debuffCountdown" })
+
+-- Perte de contrôle (maquette du ciblage : secLoc, 1.72.0) : un soigneur réduit au silence (liseré rouge au choix), un
+-- joueur interrompu (école verrouillée, cadenas), et le même sommeil vu par les deux (le contrôle couvre la perte de
+-- contrôle : une seule icône). Images vérifiées sur Forever : Silence, Coup de pied.
+ILL.SILENCE = { name = "Réduit au silence", texture = "Spell_Shadow_ImpPhaseShift", left = 4, duration = 6 }
+ILL.KICK = { name = "École verrouillée", texture = "Ability_Kick", left = 3, duration = 4 }
+ILL.Loss = ILL.Make(function()
+	local db = Z.db
+	local on = db.locShow
+	local sleep = ILL.Posed(ILL.SLEEP)
+	sleep.dispelName = "Poison"
+	local silence, kick = ILL.Posed(ILL.SILENCE), ILL.Posed(ILL.KICK)
+	kick.lock = true
+	local first = db.showControls and db.ccFirst
+	return {
+		{ index = ILL.PLACES[1], w = 130, h = 50, go = "locShow",
+			caption = on and (L["Ishka, soigneur, réduit au silence : 4 s"] .. (db.locHealer and L[", liseré rouge"] or ""))
+				or L["Un silence ne se voit pas"],
+			pose = Z.FakePose({ class = "PRIEST", name = "", health = 72, role = "HEALER", loss = silence }) },
+		{ index = ILL.PLACES[2], w = 130, h = 50, go = "locShow",
+			caption = L[on and "Interrompu : école du Sacré verrouillée 3 s, cadenas" or "Rien ne dit qu'il est interrompu"],
+			pose = Z.FakePose({ class = "PALADIN", name = "", health = 85, role = false, loss = kick }) },
+		{ index = ILL.PLACES[3], w = 130, h = 50, go = "locShow",
+			caption = L[on and "Le même sommeil vu par les deux : une seule icône" or "Un sommeil : l'icône des contrôles"],
+			pose = Z.FakePose({ class = "WARRIOR", name = "", health = 81, role = false, controlAura = sleep, loss = sleep,
+				dispelKind = first and "Poison" or nil }) },
+	}, 12
+end, { "locShow", "locHealer", "showControls", "ccFirst", "showDispel", "dispelIcon", "debuffCountdown" })
 
 -- Auras privées des boss (maquette : illPrivate) : deux auras à la place et à la taille réglées, au cadre où le jeu
 -- dessine les vraies (Z.PrivateHolder, Auras.lua). Images déjà employées par le mode test (Preview.lua).
@@ -9246,6 +9275,10 @@ local function Chapters()
 				{ "check", "showControls", "Joueur sous contrôle", "Étourdi, apeuré, métamorphosé, endormi... : l'icône du contrôle au centre de la case, avec un liseré rouge. Le jeu le reconnaît lui-même, même en combat.", desc = "Étourdi, apeuré, métamorphosé : son icône au centre de la case." },
 				{ "custom", ILL.CcFirst },
 				{ "check", "ccFirst", "Contrôle à dissiper d'abord", "Un contrôle que vous pouvez dissiper passe devant les autres, au centre de la case, avec la couleur de son type.", dep = { "showControls", true } },
+				{ "custom", ILL.Loss },
+				{ "check", "locShow", "Perte de contrôle", "L'icône et le temps restant de ce que le jeu appelle une perte de contrôle : étourdi, apeuré, réduit au silence, ou une école de sorts verrouillée par une interruption. Le jeu cache le détail à l'addon, mais dessine lui-même l'icône et le temps. Le silence et l'école verrouillée ne sont pas des affaiblissements : sans ce réglage, rien ne les montre." },
+				{ "check", "locHealer", "Liseré rouge pour un soigneur", "Un soigneur qui ne peut plus soigner : sa case prend un liseré rouge le temps de la perte de contrôle.", dep = { "locShow", true } },
+				{ "note", "C'est le jeu qui dit quand un joueur perd le contrôle : rien à tenir à jour pour une nouvelle classe.", 18 },
 				{ "check", "importantSound", "Son pour ceux de ma liste", short = "Son pour ma liste", "Un son d'alerte quand un affaiblissement de la liste « À mettre en avant » est posé. En combat, le jeu cache souvent le nom des affaiblissements de boss : le son ne peut alors pas partir." },
 				ListBox("importantNames", "À mettre en avant", "Toujours montrés en tête de la rangée, quel que soit le mode, même s'ils sont dans « À ignorer » ; en grand comme ceux des boss, avec contour lumineux et son. Un nom, un numéro, ou Maj-clic sur un sort. Un nom en gris n'est pas encore reconnu en combat : survolez-le.", nil, nil, ImportantStatus),
 			} },

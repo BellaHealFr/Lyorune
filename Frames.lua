@@ -901,6 +901,8 @@ local function UpdateRole(b)
 		if not drinks and b.drinkIcon then b.drinkIcon:Hide() end
 		if drinks and not b.boxes and Z.QueueAuras then Z.QueueAuras(b) end
 	end
+	-- Perte de contrôle (Loss.lua, 1.72.0) : seulement sur les cases du groupe (joueurs et familiers), comme la maquette
+	if Z.WatchLoss and unit and (unit == "player" or unit:find("^party") or unit:find("^raid")) then Z.WatchLoss(b, role == "HEALER") end
 	-- Les événements de mana servent à la barre comme à l'icône
 	local listen = wanted or drop
 	if listen ~= b.powerListen then
@@ -1307,7 +1309,7 @@ end
 -- Chaque événement d'une case passe par Z:Try : une erreur est notée au journal de Lyorune, même quand un autre
 -- addon a pris le gestionnaire d'erreurs du jeu, et n'empêche pas les événements suivants.
 local function OnEvent(b, event, ...)
-	if b.unit then Z:Try(event, unitEvents[event] or powerEvents[event], b, ...) end
+	if b.unit then Z:Try(event, unitEvents[event] or powerEvents[event] or Z.lossEvents[event], b, ...) end -- (perte de contrôle : Loss.lua)
 end
 
 -- L'en-tête sécurisé du jeu attribue un joueur à la case en changeant son attribut « unit »
@@ -1325,7 +1327,7 @@ local function OnAttributeChanged(b, name, value)
 		LayoutBars(b)
 		Z.PlaceUniques(b)
 	end
-	b.powerListen, b.lowManaShown = false, false -- événements retirés ci-dessus : UpdateRole les reprendra
+	b.powerListen, b.lowManaShown, b.lossListen = false, false, false -- événements retirés ci-dessus : UpdateRole les reprendra
 	b.drinkShown = nil -- le rôle du joueur d'avant : UpdateRole repose celui du nouveau
 	b.lowMana:Hide()
 	if value and (not b.owner or b:IsShown()) then -- un familier collé caché n'écoute rien (PetShown)
@@ -1353,7 +1355,7 @@ end
 local function PetHidden(b)
 	if Z.PetMoved then Z.PetMoved() end
 	b:UnregisterAllEvents()
-	b.powerListen, b.lowManaShown = false, false -- UpdateRole les reprend quand il revient
+	b.powerListen, b.lowManaShown, b.lossListen = false, false, false -- UpdateRole les reprend quand il revient
 end
 
 -- Infobulle hors combat : le joueur (infobulle du jeu), puis mes clics et touches (option)

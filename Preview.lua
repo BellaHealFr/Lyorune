@@ -265,6 +265,9 @@ local function NewLive()
 			if i == 3 then s.kind = 3 end -- (poison : avec le contrôle ci-dessous, le sommeil de poison de « ccFirst »)
 		end
 		if alive and i % 11 == 3 then s.control = 6 end -- une métamorphose qui finit par passer
+		-- perte de contrôle (1.72.0) : un soigneur réduit au silence, un joueur interrompu (école verrouillée) ; la fin du
+		-- cadran les efface, comme sur les vraies cases
+		if alive and (i == 7 or i == 13) then s.loss = { start = now, duration = i == 7 and 12 or 9, lock = i == 13 } end
 		s.buffs = alive and MissingAtStart(i) or {}
 		-- mes coins et l'Âme affaiblie, déjà là sur quelques joueurs (ensuite, ce sont mes sorts qui les posent)
 		s.corners = {}
@@ -980,9 +983,28 @@ local function Fill(cell, index, sample, pose)
 			Sample(icon, "Interface\\Icons\\Spell_Nature_Sleep", L["Contrôle à dissiper"], true)
 			local rgb = posedKind and Z.DISPEL_RGB[posedKind] or DISPEL_COLORS[kind]
 			icon.border:SetColor(rgb[1], rgb[2], rgb[3], 1)
+			Z.DispelBadge(icon, db.dispelIcon and (posedKind or DISPEL_KINDS[kind]) or nil) -- (badge du type)
 		else
 			Sample(icon, "Interface\\Icons\\Spell_Nature_Polymorph", L["Joueur sous contrôle"], true)
+			Z.DispelBadge(icon, nil)
 		end
+	end
+	-- Perte de contrôle (Loss.lua, 1.72.0) : à la place du contrôle, un cran dessous (le contrôle la couvre) ; cadenas
+	-- sur une école verrouillée, liseré rouge d'un soigneur. pose.loss : { lock, left, duration }, figée dans les bandes
+	local loss = db.locShow and not dead and ((pose and pose.loss)
+		or (state and state.loss and now < state.loss.start + state.loss.duration and state.loss)
+		or (not pose and not state and (sample or index % 13 == 7) and { left = 4, duration = 6 }))
+	if loss then
+		local icon = Z.LossIcon(cell)
+		Tip(icon, L[loss.lock and "École verrouillée" or "Réduit au silence"], true)
+		PlainIcon(icon, loss.lock and "Interface\\Icons\\Ability_Kick" or "Interface\\Icons\\Spell_Shadow_ImpPhaseShift")
+		local start = loss.start or now - (loss.duration - loss.left)
+		icon.cooldown:SetCooldown(start, loss.duration)
+		icon.cooldown:SetDrawSwipe(true)
+		Z.SetCountdown(icon, db.debuffCountdown)
+		Freeze(pose, icon.cooldown)
+		Z.LossLock(icon, loss.lock and true or false)
+		Z.LossEdge(cell, db.locHealer and role == "HEALER")
 	end
 	-- Bande des affaiblissements importants (Options.lua, 10g2) : la grande icône (bigAura) et le contrôle subi
 	-- (controlAura), { name, texture, left, duration }, figés à leur part, aux places des vraies cases (Auras.lua) ;
@@ -1002,6 +1024,7 @@ local function Fill(cell, index, sample, pose)
 			Posed(icon, pose.controlAura)
 			-- (contrôle à dissiper d'abord : le liseré de son type, comme les vraies cases)
 			if kind and Z.DISPEL_RGB[kind] then icon.border:SetColor(Z.DISPEL_RGB[kind][1], Z.DISPEL_RGB[kind][2], Z.DISPEL_RGB[kind][3], 1) end
+			Z.DispelBadge(icon, (kind and db.dispelIcon) and kind or nil) -- (et son badge, avec « Icône du type à dissiper »)
 		end
 		if pose.glow and db.importantGlow then Z.ImportantGlow(cell):Show() end
 	end

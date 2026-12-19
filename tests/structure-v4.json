@@ -240,6 +240,8 @@
      "importantGlow",
      "showControls",
      "ccFirst",
+     "locShow",
+     "locHealer",
      "importantSound"
     ]
    },
