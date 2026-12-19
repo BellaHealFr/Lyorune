@@ -526,17 +526,32 @@ end
 -- Buff unique numéro « index » (C33) : exactement sur la place de son repère gris (Z.BuffIcon), qu'il recouvre
 -- entièrement (liseré noir compris) tant qu'il est là. Accroché à la case, jamais à la barre de vie : un bouton
 -- protégé accroché à elle empêcherait de la replacer en combat (LayoutBars, Frames.lua).
+-- La place donnée est retenue (b.uniqueSpots) : le jeu verrouille ses boutons tant que les auras sont secrètes, en
+-- combat comme pendant tout un champ de bataille (C92) ; le repère gris se pose alors sur le bouton, là où il est
+-- resté (Z.UniqueSpot, Auras.lua), jamais à côté.
 local function PlaceUnique(b, button, index)
 	local x, y, size, dir = Z.BuffMarkPlace(b)
 	Call(button, "SetSize", size, size)
 	Call(button, "ClearAllPoints")
 	local inset = Z.UI.Inset(Z:Theme().borderSize, Z.db.corners == "ROUND") -- (le coin de la barre de vie)
-	Call(button, "SetPoint", "BOTTOMLEFT", b.over, "BOTTOMLEFT", inset + x + dir * (index - 1) * (size + 2),
-		Z.HealthFoot(inset, b.powerShown) + y)
+	-- la barre de mana que le joueur aura, pas celle du moment : créé pendant un changement de joueur, le bouton
+	-- verrouillé ensuite ne la suivrait plus (C92)
+	local power = Z.PowerWantedFor and Z.PowerWantedFor(b)
+	if power == nil then power = b.powerShown end
+	local spotX, spotY = inset + x + dir * (index - 1) * (size + 2), Z.HealthFoot(inset, power) + y
+	Call(button, "SetPoint", "BOTTOMLEFT", b.over, "BOTTOMLEFT", spotX, spotY)
+	b.uniqueSpots = b.uniqueSpots or {}
+	b.uniqueSpots[index] = { x = spotX, y = spotY, size = size }
 end
 
--- Mes buffs uniques à leur place quand la barre de mana paraît ou part. Ceux que le jeu ne laisse pas toucher (en
--- combat) attendent sa fin.
+-- Place réelle du bouton de mon buff unique numéro « index » (x, y depuis le coin bas gauche de b.over, taille), ou
+-- nil s'il n'a pas encore de place
+function Z.UniqueSpot(b, index)
+	return b.uniqueSpots and b.uniqueSpots[index]
+end
+
+-- Mes buffs uniques à leur place quand la barre de mana paraît ou part. Ceux que le jeu ne laisse pas toucher
+-- attendent la fin du combat ou du blocage (champ de bataille : C92), puis leur case relit ses repères gris.
 local late = {}
 function Z.PlaceUniques(b)
 	for index = 1, b.slots and #(Z.uniqueChecks or {}) or 0 do
@@ -546,12 +561,17 @@ function Z.PlaceUniques(b)
 	end
 end
 
-Z:On("PLAYER_REGEN_ENABLED", function()
+local function PlaceLate()
 	if not next(late) then return end
 	local cells = late
 	late = {}
-	for b in pairs(cells) do Z:Try("buffs uniques", Z.PlaceUniques, b) end
-end)
+	for b in pairs(cells) do
+		Z:Try("buffs uniques", Z.PlaceUniques, b)
+		if b.unit and Z.QueueAuras then Z.QueueAuras(b) end -- le repère gris suit le bouton à sa nouvelle place
+	end
+end
+Z:On("PLAYER_REGEN_ENABLED", PlaceLate)
+Z:On("ADDON_RESTRICTION_STATE_CHANGED", PlaceLate)
 
 local function DressCorner(b, point)
 	return function(button)
@@ -949,6 +969,8 @@ local function Place(b)
 			elseif key == "boss" or key == "listed" then PlaceBig(b, button)
 			elseif key == "bossTip" or key == "listedTip" then PlaceTip(b, button)
 			elseif key:match("^unique%d+$") then PlaceUnique(b, button, tonumber(key:match("%d+"))) end
+		elseif key:match("^unique%d+$") then
+			late[b] = true -- verrouillé : replacé à la fin du blocage (PlaceLate)
 		end
 	end
 	for _, button in ipairs(b.boxButtons.hots or {}) do
@@ -992,6 +1014,7 @@ local function Drop(b)
 	EachBox(b, "Hide")
 	EachBox(b, "SetEnabled", false)
 	b.boxes, b.boxButtons, b.slots, b.boxesSig, b.boxesRefused = nil, nil, nil, nil, nil
+	b.uniqueSpots = nil -- (places des boutons partis)
 end
 
 local function Build(b, plan)

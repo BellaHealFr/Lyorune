@@ -1764,6 +1764,14 @@ UpdateBuffs = function(b, unit, enemy)
 	local places, gray = UniquePlaces(b, unit, enemy)
 	for index = 1, places do
 		local icon = Z.BuffIcon(b, index)
+		-- sous le bouton du jeu, là où il est vraiment : verrouillé en champ de bataille, il peut ne pas avoir suivi
+		-- la barre de mana (C92, Containers.lua)
+		local spot = gray[index] and Z.UniqueSpot(b, index)
+		if spot then
+			icon:SetSize(spot.size, spot.size)
+			icon:ClearAllPoints()
+			icon:SetPoint("BOTTOMLEFT", b.over, "BOTTOMLEFT", spot.x, spot.y)
+		end
 		if gray[index] then GrayMark(icon, gray[index].icon, gray[index].spell) else icon:Hide() end
 	end
 	local shown = places

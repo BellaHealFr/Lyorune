@@ -2023,6 +2023,19 @@ step("etape 2 : cadres par groupe, etiquettes, verrou, position par personnage, 
   CTRL = false FireEvent("MODIFIER_STATE_CHANGED")
   assert(not raid3.handle:IsShown())
   Z.db.showGroupLabels = true Z.db.lockMode = "FREE" Z:Refresh()
+  -- C93 : un glissement finit toujours, meme sans OnDragStop (cadres colles a la souris en champ de bataille)
+  local down = true
+  IsMouseButtonDown = function() return down end
+  raid3.handle:Run("OnDragStart") raid3.handle:Run("OnHide")
+  assert(moved == 2 and not Z.anchor:GetScript("OnUpdate"), "C93 : etiquette cachee en plein glissement, cadres colles")
+  raid3.handle:Run("OnDragStart") FireEvent("PLAYER_REGEN_DISABLED")
+  assert(moved == 3, "C93 : glissement pas arrete au debut du combat")
+  raid3.handle:Run("OnDragStart") Z.anchor:Run("OnUpdate", 0.1)
+  assert(moved == 3, "C93 : arrete alors que le bouton est tenu")
+  down = false Z.anchor:Run("OnUpdate", 0.1)
+  assert(moved == 4 and not Z.anchor:GetScript("OnUpdate"), "C93 : bouton lache ailleurs, cadres colles")
+  raid3.handle:Run("OnDragStop") assert(moved == 4, "C93 : arrete deux fois")
+  IsMouseButtonDown = nil
   -- clic droit sur l'etiquette : ouvre les options, sauf si le joueur l'a coupe (l'infobulle n'en parle alors plus)
   local toggle, opened, addLine, said = Z.ToggleOptions, 0, GameTooltip.AddLine, {}
   Z.ToggleOptions = function() opened = opened + 1 end
@@ -9882,14 +9895,40 @@ step("33 ter (C33) : buff unique en temps reel sur son porteur (place du jeu ave
     -- la barre de mana parait ou part : le bouton du jeu suit son repere ; en combat, des la fin du combat
     local real, points = place.SetPoint, {}
     place.SetPoint = function(self, ...) points[#points + 1] = select(5, ...) return real(self, ...) end
-    local shown = c.powerShown
-    c.powerShown = false Z.PlaceUniques(c)
-    c.powerShown = true Z.PlaceUniques(c)
+    local shown, bars = c.powerShown, Z.db.manaBars
+    local function Mana(on) Z.db.manaBars = on and "ALL" or "OFF" c.powerShown = on end
+    Mana(false) Z.PlaceUniques(c)
+    Mana(true) Z.PlaceUniques(c)
     assert(#points == 2 and points[2] - points[1] == Z.PowerHeight() + 1, "buff unique : ne suit pas la barre de mana")
-    COMBAT = true c.powerShown = false Z.PlaceUniques(c)
+    COMBAT = true Mana(false) Z.PlaceUniques(c)
     assert(#points == 2, "buff unique touche en combat")
     COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
-    assert(#points > 2 and points[#points] == (c.powerShown and points[2] or points[1]), "buff unique pas remis a la fin du combat")
+    assert(#points > 2 and points[#points] == points[1], "buff unique pas remis a la fin du combat")
+    local low, high = points[1], points[2]
+    -- C92 : pendant un changement de joueur, la barre de mana vient d'etre retiree (UpdateRole la remet ensuite) ;
+    -- le bouton se pose deja au-dessus de la mana que le joueur aura, verrouille ensuite il n'aurait plus bouge
+    Z.db.manaBars = "ALL" c.powerShown = false Z.PlaceUniques(c)
+    assert(points[#points] == high, "C92 : bouton pose sur la barre de mana pendant le changement de joueur")
+    -- en champ de bataille, le jeu verrouille le bouton hors combat aussi : il reste ou il est, le repere gris se
+    -- pose sur lui (jamais l'un sous l'autre), et le bouton suit des que le blocage tombe
+    place.CanBeAccessedInContext = function() return false end
+    Mana(false) Z.PlaceUniques(c) Z.StyleAuraBoxes(c)
+    local count = #points
+    Mana(true) Z.PlaceUniques(c) Mana(false)
+    assert(#points == count, "C92 : bouton verrouille touche")
+    NOW = NOW + 1 Z.QueueAuras(c) RunUpdates()
+    local mark = Shown(1)
+    local at = mark and mark._points and mark._points.BOTTOMLEFT
+    local spot = Z.UniqueSpot(c, 1)
+    assert(at and at[2] == c.over and spot and at[4] == spot.x and at[5] == spot.y and at[5] == high,
+      "C92 : repere gris pas sur le bouton reste en place")
+    place.CanBeAccessedInContext = nil
+    FireEvent("ADDON_RESTRICTION_STATE_CHANGED") RunUpdates()
+    assert(points[#points] == low and Z.UniqueSpot(c, 1).y == low, "C92 : bouton pas remis a la fin du blocage")
+    mark = Shown(1)
+    at = mark and mark._points and mark._points.BOTTOMLEFT
+    assert(at and at[5] == low, "C92 : repere gris ne suit pas le bouton remis")
+    Z.db.manaBars = bars
     c.powerShown, place.SetPoint = shown, nil
     -- un autre joueur que le porteur : aucun repere en premiere place
     local realBearer = Z.UniqueBearer

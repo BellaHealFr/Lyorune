@@ -812,6 +812,40 @@ local function LayoutBars(b)
 	b.hp:SetPoint("BOTTOMRIGHT", -inset, Z.HealthFoot(inset, b.powerShown))
 end
 
+-- La ressource montrée par le jeu pour ce joueur. Réponse secrète ou inconnue : celle déjà connue, sinon
+-- celle de sa classe (Data.lua), sinon la mana. Relue à la sortie de combat.
+function Z.PowerOf(b, unit)
+	local powerType, token = UnitPowerType(unit)
+	if issecret(powerType) or type(powerType) ~= "number" then
+		local _, class = UnitClass(unit)
+		local guess = Z.classPower[not issecret(class) and class or ""]
+		if b.powerType then
+			powerType, token = b.powerType, b.powerToken
+		elseif guess then
+			powerType, token = guess[1], guess[2]
+		else
+			powerType, token = MANA, "MANA"
+		end
+	end
+	if issecret(token) or type(token) ~= "string" then token = nil end
+	return powerType, token
+end
+
+-- Barre de ressource voulue. Tous : chaque joueur avec sa ressource ; Soigneurs : leur mana
+function Z.PowerWanted(role, powerType)
+	return db.manaBars == "ALL" or (db.manaBars == "HEALERS" and role == "HEALER" and powerType == MANA)
+end
+
+-- La barre de mana que ce joueur aura, sans attendre UpdateRole : mes buffs uniques s'y posent dès leur création
+-- (C92). Le jeu crée leur bouton pendant le changement de joueur, quand la barre vient d'être retirée ; en champ de
+-- bataille il le verrouille ensuite tout le match, et le bouton restait sur la barre de mana.
+function Z.PowerWantedFor(b)
+	if db.manaBars == "ALL" then return true end
+	if db.manaBars ~= "HEALERS" or not b.unit then return false end
+	local role = Z.UnitRole(b.unit)
+	return role == "HEALER" and Z.PowerWanted(role, (Z.PowerOf(b, b.unit)))
+end
+
 -- Rôle : icône, et barre de ressource pour les soigneurs (ou tous) selon l'option. Appelé aussi quand la
 -- ressource change (UNIT_DISPLAYPOWER : druide en forme d'ours ou de félin, véhicule).
 local function UpdateRole(b)
@@ -832,28 +866,13 @@ local function UpdateRole(b)
 	end
 	if b.role:IsShown() ~= had then Z.PlaceLeader(b) end -- l'icône de rôle est apparue ou partie (défini plus bas)
 
-	-- La ressource montrée par le jeu pour ce joueur. Réponse secrète ou inconnue : celle déjà connue, sinon
-	-- celle de sa classe (Data.lua), sinon la mana. Relue à la sortie de combat.
-	local powerType, token = UnitPowerType(unit)
-	if issecret(powerType) or type(powerType) ~= "number" then
-		local _, class = UnitClass(unit)
-		local guess = Z.classPower[not issecret(class) and class or ""]
-		if b.powerType then
-			powerType, token = b.powerType, b.powerToken
-		elseif guess then
-			powerType, token = guess[1], guess[2]
-		else
-			powerType, token = MANA, "MANA"
-		end
-	end
-	if issecret(token) or type(token) ~= "string" then token = nil end
+	local powerType, token = Z.PowerOf(b, unit)
 	local hasMana = powerType == MANA
 	if powerType ~= b.powerType or token ~= b.powerToken then
 		b.powerType, b.powerToken = powerType, token
 		b.power:SetStatusBarColor(Z.PowerColor(powerType, token))
 	end
-	-- Tous : chaque joueur avec sa ressource ; Soigneurs : leur mana
-	local wanted = db.manaBars == "ALL" or (db.manaBars == "HEALERS" and role == "HEALER" and hasMana)
+	local wanted = Z.PowerWanted(role, powerType)
 	if wanted ~= b.powerShown then
 		b.powerShown = wanted
 		b.power:SetShown(wanted)
@@ -2509,6 +2528,24 @@ local function CreateHandle(h, def)
 	return handle
 end
 
+-- Fin d'un glissement : les cadres restent où ils sont, leur place est gardée. C93 : sans fin, les cadres
+-- suivaient la souris sans arrêt (champ de bataille). Elle vient aussi quand la poignée se cache en plein glissement
+-- (groupe qui change), quand le bouton de la souris est lâché ailleurs, et au début d'un combat, juste avant que le
+-- jeu verrouille les cadres (PLAYER_REGEN_DISABLED, juste dessous). En combat, plus rien n'est permis.
+function Z.StopDrag(pos)
+	local anchor = anchors[pos]
+	if not (anchor and anchor.moving) or InCombatLockdown() then return end -- glissement refusé : rien à arrêter
+	anchor.moving = false
+	anchor:SetScript("OnUpdate", nil)
+	anchor:StopMovingOrSizing()
+	local point, _, _, x, y = anchor:GetPoint(1)
+	Z.char[pos] = { point, x, y }
+	if Z.QueueBuffPanel then Z:QueueBuffPanel() end -- les buffs manquants collés aux cadres suivent
+end
+
+-- le combat commence : le jeu prévient juste avant de verrouiller les cadres, le glissement s'arrête là
+Z:On("PLAYER_REGEN_DISABLED", function() for key in pairs(anchors) do Z.StopDrag(key) end end)
+
 -- Rend un cadre (étiquette « Groupe », bandeau du mode test) capable de déplacer une position enregistrée,
 -- selon le verrou choisi (libre, verrouillé, ou avec Alt, Ctrl ou Maj). title() donne le titre de l'infobulle.
 function Z.MakeDragHandle(handle, pos, title)
@@ -2519,17 +2556,11 @@ function Z.MakeDragHandle(handle, pos, title)
 		local anchor = anchors[pos]
 		anchor.moving = true
 		anchor:StartMoving()
+		-- pendant le glissement seulement : le bouton gauche lâché sans que le jeu prévienne la poignée
+		anchor:SetScript("OnUpdate", function() if not IsMouseButtonDown("LeftButton") then Z.StopDrag(pos) end end)
 	end)
-	handle:SetScript("OnDragStop", function()
-		local anchor = anchors[pos]
-		if not anchor.moving then return end -- glissement refusé : rien à arrêter
-		anchor.moving = false
-		if InCombatLockdown() then return end -- le combat a commencé pendant le glissement : le jeu a déjà figé le cadre
-		anchor:StopMovingOrSizing()
-		local point, _, _, x, y = anchor:GetPoint(1)
-		Z.char[pos] = { point, x, y }
-		if Z.QueueBuffPanel then Z:QueueBuffPanel() end -- les buffs manquants collés aux cadres suivent
-	end)
+	handle:SetScript("OnDragStop", function() Z.StopDrag(pos) end)
+	handle:SetScript("OnHide", function() Z.StopDrag(pos) end)
 	handle:SetScript("OnMouseUp", function(_, button)
 		if button == "RightButton" and db.labelOptions then Z:ToggleOptions() end
 	end)
