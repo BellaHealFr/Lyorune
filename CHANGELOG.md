@@ -6,6 +6,15 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.71.1] - 2026-12-19
+
+### Corrigé
+
+- Champ de bataille : votre buff unique (Épines par exemple) n'apparaît plus deux fois sur votre case, en couleur et en gris juste au-dessus.
+- Les cadres ne restent plus collés à la souris après un glisser sur l'étiquette du groupe, même si le groupe change ou si le combat commence.
+- Plus de carrés noirs vides sur les cases après un écran de chargement (téléport, instance).
+- L'icône de boisson (mana basse) ne s'affiche plus sur un joueur mort ou déconnecté.
+
 ## [1.71.0] - 2026-12-19
 
 ### Ajouté
@@ -1427,6 +1436,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.71.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.71.0...v1.71.1
 [1.71.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.70.1...v1.71.0
 [1.70.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.70.0...v1.70.1
 [1.70.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.69.1...v1.70.0

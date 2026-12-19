@@ -8,6 +8,19 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.71.1", date = "2026-12-19",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Champ de bataille : votre buff unique (Épines par exemple) n'apparaît plus deux fois sur votre case, en couleur et en gris juste au-dessus.",
+			"Les cadres ne restent plus collés à la souris après un glisser sur l'étiquette du groupe, même si le groupe change ou si le combat commence.",
+			"Plus de carrés noirs vides sur les cases après un écran de chargement (téléport, instance).",
+			"L'icône de boisson (mana basse) ne s'affiche plus sur un joueur mort ou déconnecté.",
+		},
+	},
+	{
 		version = "1.71.0", date = "2026-12-19",
 		added = {
 			"Ma cible sur les cases : un contour bien visible autour de la case du joueur que vous ciblez, Fine ou Épaisse, de la couleur de votre choix ; votre focalisation aussi, d'une autre couleur. Il ne cache ni la dissipation, ni la menace, ni le viseur. (Options › Joueurs › Ma cible sur les cases)",

@@ -6,6 +6,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.71.1] - 2026-12-19
+
+### Fixed
+
+- Battlegrounds: your one-target buff (Thorns for example) no longer shows twice on your frame, in color and in gray just above.
+- Frames no longer stick to the mouse after dragging the group label, even if the group changes or combat starts.
+- No more empty black squares on the frames after a loading screen (teleport, instance).
+- The drink icon (low mana) no longer shows on a dead or disconnected player.
+
 ## [1.71.0] - 2026-12-19
 
 ### Added
@@ -1427,6 +1436,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.71.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.71.0...v1.71.1
 [1.71.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.70.1...v1.71.0
 [1.70.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.70.0...v1.70.1
 [1.70.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.69.1...v1.70.0
