@@ -936,7 +936,8 @@ local function PlaceRow(b, box, row, dx, dy)
 	if Z.boxWrap then Call(box, "SetFlowLayoutMaximumLineSize", line) end
 end
 
-local waiting = {} -- cases à construire à la fin du combat (Rebuild)
+local waiting = {} -- cases à construire à la fin du combat, d'un blocage ou d'un chargement (Rebuild, Settle)
+local deferLogged = false -- (une ligne de journal par session : C94)
 
 -- Places des conteneurs dans la case (les conteneurs ne sont pas protégés : refait librement). Une case qui
 -- attend la fin du combat pour être refaite (une taille changée) garde les rangées de ses boutons d'avant.
@@ -1009,10 +1010,26 @@ end
 
 -- Anciens conteneurs : cachés, éteints (le jeu cesse de suivre leurs auras) et oubliés (le jeu ne sait pas retirer
 -- un groupe). Jamais en combat (Rebuild attend la fin du combat avant d'appeler Drop).
+-- C94 : un ancien conteneur que le jeu refuse de cacher n'est jamais oublié à l'écran (ses icônes y restaient en
+-- cadres noirs vides). Il est gardé ici et caché dès la fin du blocage (Settle, plus bas).
+local orphans = {}
+local orphanLogged = false
+local function HideOld(box)
+	if pcall(box.Hide, box) and not box:IsShown() then
+		orphans[box] = nil
+		pcall(box.SetEnabled, box, false) -- le jeu cesse de suivre ses auras
+		return
+	end
+	orphans[box] = true
+	if not orphanLogged then
+		orphanLogged = true
+		Z:Log("Conteneur d'auras", "ancien conteneur que le jeu refuse de cacher, réessayé à la fin du blocage (C94)", "")
+	end
+end
+
 local function Drop(b)
 	if not b.boxes then return end
-	EachBox(b, "Hide")
-	EachBox(b, "SetEnabled", false)
+	for _, box in pairs(b.boxes) do HideOld(box) end
 	b.boxes, b.boxButtons, b.slots, b.boxesSig, b.boxesRefused = nil, nil, nil, nil, nil
 	b.uniqueSpots = nil -- (places des boutons partis)
 end
@@ -1121,7 +1138,17 @@ local function Rebuild(b)
 	local plan = Plan(b)
 	local signature = Signature(plan)
 	if b.boxes and b.boxesSig == signature then return end
-	if InCombatLockdown() then waiting[b] = true return end
+	-- C94 : jamais en combat. Une case qui a déjà ses conteneurs n'est pas refaite non plus pendant un écran de
+	-- chargement : les anciens restaient à l'écran, vides. Une case sans conteneurs les reçoit quand même (sinon, aucune
+	-- icône). Auras secrètes (champ de bataille, boss) : refaite, un ancien conteneur refusé attend dans orphans.
+	if InCombatLockdown() or (b.boxes and Z.loadingScreen) then
+		if b.boxes and not InCombatLockdown() and not deferLogged then
+			deferLogged = true
+			Z:Log("Conteneur d'auras", "reconstruction reportée pendant un chargement (C94)", "")
+		end
+		waiting[b] = true
+		return
+	end
 	waiting[b] = nil
 	Drop(b)
 	local ok, err = pcall(Build, b, plan)
@@ -1139,12 +1166,71 @@ local function Rebuild(b)
 	return true
 end
 
-Z:On("PLAYER_REGEN_ENABLED", function()
-	for b in pairs(waiting) do
-		waiting[b] = nil
-		Z:Try("conteneurs d'auras", Rebuild, b)
+-- Après un écran de chargement, le jeu redessine ses conteneurs au prochain changement d'aura seulement :
+-- UpdateAllAuras, venu d'un addon, ne fait que les marquer. Les cacher puis les remontrer dans la même image (rien
+-- ne se dessine entre les deux) les fait tout relire. Hors combat ; sinon à sa fin.
+-- Auras secrètes : le jeu pourrait accepter Hide et refuser Show ; attendu à la fin du blocage (Settle).
+local bouncePending, bounceLogged = false, false
+local function Bounce()
+	if InCombatLockdown() or Z.AurasHidden() then bouncePending = true return end
+	bouncePending = false
+	for _, b in ipairs(Z.buttons or {}) do
+		if b.boxes and b.unit and b:IsVisible() then
+			local failed = false
+			for _, box in pairs(b.boxes) do
+				if box:IsShown() then
+					pcall(box.Hide, box)
+					if not (pcall(box.Show, box) and box:IsShown()) then failed = true end
+				end
+			end
+			if failed then -- (la case reprend l'état voulu, sinon à la fin du blocage)
+				Visibility(b)
+				bouncePending = true
+				if not bounceLogged then
+					bounceLogged = true
+					Z:Log("Conteneur d'auras", "conteneur pas remontré après un chargement, réessayé (C94)", "")
+				end
+			end
+		end
 	end
+end
+
+-- Fin du combat, d'un blocage ou d'un chargement : les anciens conteneurs restés à l'écran sont cachés, les cases
+-- en attente refaites (Rebuild les remet en attente si le blocage dure)
+local function Settle()
+	if InCombatLockdown() then return end -- (PLAYER_REGEN_ENABLED rappellera)
+	for box in pairs(orphans) do HideOld(box) end
+	if next(waiting) then
+		local list = waiting
+		waiting = {}
+		for b in pairs(list) do Z:Try("conteneurs d'auras", Rebuild, b) end
+	end
+	if bouncePending then Bounce() end
+end
+Z:On("PLAYER_REGEN_ENABLED", Settle)
+Z:On("ADDON_RESTRICTION_STATE_CHANGED", function() Z:Try("conteneurs d'auras", Settle) end)
+
+-- Écran de chargement (téléport, instance, champ de bataille) : rien n'est refait pendant ; 1 s après sa fin, ce
+-- qui attendait est fait et les conteneurs sont relus (une seconde : les cases arrivent parfois un peu après)
+-- Chaque chargement a son numéro : un minuteur d'un chargement fini n'agit pas pendant le suivant.
+local loadingId = 0
+local function AfterLoading(id)
+	if id ~= loadingId then return end -- (un autre chargement a commencé depuis)
+	Z.loadingScreen = nil
+	Settle()
+	Bounce()
+end
+local function AfterLoadingIn(seconds)
+	local id = loadingId
+	C_Timer.After(seconds, function() Z:Try("conteneurs d'auras", AfterLoading, id) end)
+end
+Z:On("LOADING_SCREEN_ENABLED", function()
+	loadingId = loadingId + 1
+	Z.loadingScreen = true
 end)
+Z:On("LOADING_SCREEN_DISABLED", function() AfterLoadingIn(1) end)
+-- (secours : jamais bloqué si la fin du chargement ne vient pas)
+Z:On("PLAYER_ENTERING_WORLD", function() if Z.loadingScreen then AfterLoadingIn(5) end end)
 
 -- Le joueur de la case change : les conteneurs le suivent (SetUnit est permis en combat)
 function Z.BindAuraBoxes(b)

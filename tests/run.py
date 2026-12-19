@@ -4394,6 +4394,13 @@ step("1.24.1 : mana basse des soigneurs, bouclier a la suite de la vie", functio
     assert(not b.lowMana:IsShown() and not b.lowManaShown, "boisson restee sur une case vide")
     b:SetAttribute("unit", "party1") Z:Refresh()
     assert(b.lowMana:IsShown(), "boisson non revenue")
+    -- C95 : mort, sa mana a 0 ne veut pas dire qu'il doit boire ; relevé, la courbe reprend
+    DEAD = { party1 = true } FireEvent("UNIT_HEALTH", "party1") b:Run("OnEvent", "UNIT_HEALTH", "party1") RunUpdates()
+    assert(b.status and b.lowMana:GetAlpha() == 0, "C95 : boisson sur un mort")
+    b:Run("OnEvent", "UNIT_POWER_UPDATE", "party1", "MANA")
+    assert(b.lowMana:GetAlpha() == 0, "C95 : boisson revenue sur un mort avec sa mana")
+    DEAD = nil b:Run("OnEvent", "UNIT_HEALTH", "party1") RunUpdates()
+    assert(not b.status and b.lowMana:GetAlpha() == 1, "C95 : boisson pas revenue apres le releve")
     -- bouclier : bande en bas, ou a la suite de la vie avec le trait du bouclier en trop
     assert(not b.overAbsorb:IsShown(), "trait du bouclier en trop en style bande")
     Z.db.absorbStyle = "FOLLOW" Z:Refresh()
@@ -9930,6 +9937,61 @@ step("33 ter (C33) : buff unique en temps reel sur son porteur (place du jeu ave
     assert(at and at[5] == low, "C92 : repere gris ne suit pas le bouton remis")
     Z.db.manaBars = bars
     c.powerShown, place.SetPoint = shown, nil
+    -- C94 : auras secretes (champ de bataille) : la case est refaite quand meme, jamais laissee a ses anciennes places
+    local before = c.boxes
+    hidden = true
+    Z.db.uniqueLive = false Z:Refresh() RunUpdates()
+    assert(c.boxes ~= before and not c.boxes.slots.slots.unique1, "C94 : case pas refaite sous auras secretes")
+    hidden = false
+    -- un ancien conteneur que le jeu refuse de cacher n'est jamais oublie : cache a la fin du blocage
+    before = c.boxes
+    before.hots.Hide = function() error("verrouille") end
+    Z.db.uniqueLive = true Z:Refresh() RunUpdates()
+    assert(c.boxes ~= before and before.hots:IsShown(), "C94 : refus du jeu non simule")
+    before.hots.Hide = nil
+    FireEvent("PLAYER_REGEN_ENABLED")
+    assert(not before.hots:IsShown() and not before.debuffs:IsShown(), "C94 : ancien conteneur reste a l'ecran")
+    -- ecran de chargement : rien n'est refait pendant ; ensuite ce qui attendait, et chaque conteneur montre est cache
+    -- puis remontre (le jeu relit alors toutes ses auras)
+    local after = C_Timer.After
+    C_Timer.After = function(s, f) f() end
+    FireEvent("LOADING_SCREEN_ENABLED")
+    before = c.boxes
+    Z.db.uniqueLive = false Z:Refresh() RunUpdates()
+    assert(c.boxes == before and Z.loadingScreen, "C94 : conteneurs refaits pendant un chargement")
+    local bounced = 0
+    FireEvent("LOADING_SCREEN_DISABLED")
+    assert(not Z.loadingScreen and c.boxes ~= before and not c.boxes.slots.slots.unique1, "C94 : rien de refait apres le chargement")
+    local realHide = c.boxes.debuffs.Hide
+    c.boxes.debuffs.Hide = function(self) bounced = bounced + 1 return realHide(self) end
+    FireEvent("LOADING_SCREEN_ENABLED") FireEvent("LOADING_SCREEN_DISABLED")
+    assert(bounced == 1 and c.boxes.debuffs:IsShown(), "C94 : conteneurs pas relus apres le chargement")
+    c.boxes.debuffs.Hide = nil
+    -- deux chargements rapproches : le minuteur du premier n'agit pas pendant le second
+    local timers = {}
+    C_Timer.After = function(s, f) timers[#timers + 1] = f end
+    FireEvent("LOADING_SCREEN_ENABLED") FireEvent("LOADING_SCREEN_DISABLED") FireEvent("LOADING_SCREEN_ENABLED")
+    for _, f in ipairs(timers) do f() end
+    assert(Z.loadingScreen, "C94 : chargement en cours tenu pour fini par le minuteur du precedent")
+    timers = {} FireEvent("LOADING_SCREEN_DISABLED")
+    for _, f in ipairs(timers) do f() end
+    assert(not Z.loadingScreen, "C94 : fin du second chargement pas vue")
+    -- en combat, la fin d'un blocage ne touche a rien (fin du combat ensuite)
+    C_Timer.After = function(s, f) f() end
+    before = c.boxes
+    before.hots.Hide = function() error("verrouille") end
+    Z.db.uniqueLive = true Z:Refresh() RunUpdates()
+    before.hots.Hide = nil
+    local realEnabled, touched = before.hots.SetEnabled, false
+    before.hots.SetEnabled = function(self, on) touched = true return realEnabled(self, on) end
+    COMBAT = true FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+    assert(not touched and before.hots:IsShown(), "C94 : ancien conteneur touche en combat")
+    COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
+    assert(touched and not before.hots:IsShown(), "C94 : ancien conteneur pas cache a la fin du combat")
+    before.hots.SetEnabled = nil
+    Z.db.uniqueLive = false Z:Refresh() RunUpdates()
+    C_Timer.After = after
+    Z.db.uniqueLive = true Z:Refresh() RunUpdates()
     -- un autre joueur que le porteur : aucun repere en premiere place
     local realBearer = Z.UniqueBearer
     Z.UniqueBearer = function() return "party4" end

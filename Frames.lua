@@ -523,6 +523,9 @@ local function UpdateState(b)
 	-- mort, relevé, déconnecté : le panneau des buffs se relit (un buff à une personne change de porteur)
 	local changed = status ~= b.status
 	b.status = status
+	if changed and b.lowManaShown then -- mana basse : jamais sur un mort ni un déconnecté (C95)
+		b.lowMana:SetAlpha(status and 0 or UnitPowerPercent(unit, MANA, false, lowManaCurve).a)
+	end
 	if changed and Z.QueueBuffPanel then
 		Z:QueueBuffPanel()
 		if Z.QueueAuras then Z.QueueAuras(b) end -- relevé, reconnecté : ses buffs aussi (C67)
@@ -638,7 +641,8 @@ end
 
 local function UpdatePower(b)
 	-- Icône de mana basse d'un soigneur : opacité donnée par la courbe du jeu, même quand la mana est secrète
-	if b.lowManaShown then b.lowMana:SetAlpha(UnitPowerPercent(b.unit, MANA, false, lowManaCurve).a) end
+	-- (mort, fantôme ou déconnecté : sa mana à 0 ne veut pas dire qu'il doit boire, C95)
+	if b.lowManaShown then b.lowMana:SetAlpha(b.status and 0 or UnitPowerPercent(b.unit, MANA, false, lowManaCurve).a) end
 	if not b.powerShown then return end
 	local powerType = b.powerType or MANA -- la ressource du joueur : mana, rage, énergie...
 	b.power:SetMinMaxValues(0, UnitPowerMax(b.unit, powerType))
