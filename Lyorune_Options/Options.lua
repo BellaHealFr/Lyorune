@@ -68,10 +68,10 @@ local function Applied(keys)
 	local clicks, battle = false, false
 	for _, key in ipairs(keys) do
 		clicks = clicks or CLICK_OPTIONS[key] == true
-		battle = battle or key == "bgSizes"
+		battle = battle or key == "bgSizes" or key == "zoneProfile"
 	end
 	if clicks then Z:ApplyClicks() elseif Z.RefreshClicks then Z.RefreshClicks() end -- liste des clics à l'écran
-	if battle then Z:CheckAutoProfile() end -- un profil par taille de champ de bataille : relu tout de suite
+	if battle then Z:CheckAutoProfile() end -- un profil par taille de champ de bataille, profil dès l'entrée : relu tout de suite
 	if AfterChange then AfterChange() end
 	if witness then witness.Spark() end -- éclat de soin sur la case témoin (effets magiques)
 end
@@ -6156,6 +6156,82 @@ function ILL.BattleMovedText()
 	return L["« Champ de bataille » a trois lignes, une par taille : elles se règlent dans Champ de bataille."]
 end
 ILL.BattleMovedNote = ReadNote(ILL.BattleMovedText, ILL.BATTLE_MOVED[1], ILL.BATTLE_MOVED[2])
+-- Profil dès l'entrée en instance (1.72.0, maquette « Entrée dans un raid de 40 », .relt) : les joueurs qui arrivent,
+-- puis le profil que l'on a à chaque moment. Coupé : un profil par palier, liseré orange à chaque changement ; coché :
+-- le profil de 40 dès le premier joueur, liseré vert. Noms d'exemple fixes (décision de l'auteur, 19/12/2026).
+ILL.ZONE = { LABEL_W = 105, COL_W = 62, GAP_X = 5, GAP_Y = 4, CELL_H = 19, SIZE = 10.5, ARRIVED = { 4, 9, 18, 31, 40 },
+	MUTE = { 0.667, 0.690, 0.722 }, FILL = { 0.141, 0.149, 0.173 }, EDGE = { 0.227, 0.235, 0.259 }, NAME = { 0.902, 0.902, 0.902 },
+	ON = { 0.247, 0.725, 0.314 }, CHANGE = { 0.878, 0.627, 0.188 },
+	OFF = { { "Groupe" }, { "Raid 10", true }, { "Raid 20", true }, { "Raid 40", true }, { "Raid 40" } } }
+function ILL.BuildZone(f)
+	local Z_ = ILL.ZONE
+	local art = CreateFrame("Frame", nil, f)
+	local function Head(text, y)
+		local t = UI.Text(art, Z_.SIZE)
+		t:SetTextColor(Z_.MUTE[1], Z_.MUTE[2], Z_.MUTE[3])
+		t:SetJustifyH("LEFT")
+		t:SetWidth(Z_.LABEL_W)
+		t:SetWordWrap(false)
+		t:SetPoint("LEFT", art, "TOPLEFT", 0, y)
+		return t
+	end
+	local top = -7 -- (milieu de la ligne des joueurs arrivés)
+	local cellY = top - 7 - Z_.GAP_Y
+	art.arrived = Head(L["Joueurs arrivés"], top)
+	art.profile = Head("", cellY - Z_.CELL_H / 2)
+	art.cells = {}
+	for i, count in ipairs(Z_.ARRIVED) do
+		local x = Z_.LABEL_W + Z_.GAP_X + (i - 1) * (Z_.COL_W + Z_.GAP_X)
+		local n = UI.Text(art, Z_.SIZE)
+		n:SetTextColor(Z_.MUTE[1], Z_.MUTE[2], Z_.MUTE[3])
+		n:SetPoint("CENTER", art, "TOPLEFT", x + Z_.COL_W / 2, top)
+		n:SetText(count)
+		local c = CreateFrame("Frame", nil, art)
+		c:SetSize(Z_.COL_W, Z_.CELL_H)
+		c:SetPoint("TOPLEFT", x, cellY)
+		c.bg = UI.Tex(c, "BACKGROUND", Z_.FILL[1], Z_.FILL[2], Z_.FILL[3], 1)
+		c.bg:SetAllPoints()
+		c.edge = UI.Border(c, 1)
+		c.name = UI.Text(c, Z_.SIZE)
+		c.name:SetTextColor(Z_.NAME[1], Z_.NAME[2], Z_.NAME[3])
+		c.name:SetPoint("CENTER")
+		c.name:SetWidth(Z_.COL_W - 4)
+		c.name:SetWordWrap(false)
+		art.cells[i] = c
+	end
+	art:SetSize(Z_.LABEL_W + #Z_.ARRIVED * (Z_.COL_W + Z_.GAP_X), -(cellY - Z_.CELL_H))
+	return art
+end
+function ILL.PaintZone(art)
+	local Z_, on = ILL.ZONE, Z.db.zoneProfile
+	art.profile:SetText(L[on and "Votre profil" or "Coupé"])
+	for i, c in ipairs(art.cells) do
+		local step = on and { "Raid 40" } or Z_.OFF[i]
+		local edge = on and Z_.ON or step[2] and Z_.CHANGE or Z_.EDGE
+		c.name:SetText(L[step[1]])
+		c.edge:SetColor(edge[1], edge[2], edge[3], 1)
+	end
+end
+ILL.ZoneBand = ILL.Make(function()
+	return { { kind = "entree", go = "zoneProfile", build = ILL.BuildZone, paint = ILL.PaintZone, captionW = 440, caption = "" } }
+end, { "zoneProfile" }, nil, true)
+-- Titre de la vignette (maquette .lab : 11,5 px, gris clair)
+ILL.ZONE_TITLE = { "Entrée dans un raid de 40", "Profil dès l'entrée en instance : ce que vous voyez pendant que le raid se remplit." }
+function ILL.ZoneTitle(page, width)
+	local box = CreateFrame("Frame", nil, page)
+	box:SetSize(width, 18)
+	box.text = UI.Label(box, 11.5, nil, "dim")
+	box.text:SetPoint("BOTTOMLEFT", 0, 3)
+	box.text:SetText(L[ILL.ZONE_TITLE[1]])
+	Register(page, L[ILL.ZONE_TITLE[1]], box, L[ILL.ZONE_TITLE[2]])
+	return box
+end
+ILL.ZONE_NOTE = { "Profil dès l'entrée", "En raid et en champ de bataille, la taille prévue par l'instance choisit le profil dès l'entrée." }
+function ILL.ZoneText()
+	return L[Z.db.zoneProfile and "Le bon profil dès l'entrée : les cases ne changent plus de taille pendant que le raid se remplit."
+		or "Trois changements d'apparence pendant que le raid se remplit."]
+end
+ILL.ZoneNote = ReadNote(ILL.ZoneText, ILL.ZONE_NOTE[1], ILL.ZONE_NOTE[2])
 -- Touche V (ou réglage du jeu changé) pendant que la fenêtre est ouverte : la ligne orange et les vignettes du viseur
 -- suivent tout de suite. Le premier argument de CVAR_UPDATE est le nom du réglage, comparé en minuscules.
 ILL.cvarWatch = CreateFrame("Frame")
@@ -9087,6 +9163,8 @@ do
 		[ILL.BattleSizesNote] = { { ILL.BATTLE_SIZES[1], ILL.BATTLE_SIZES[2] } },
 		[ILL.BattleAutoNote] = { { ILL.BATTLE_AUTO[1], ILL.BATTLE_AUTO[2], Hidden = function() return ILL.BattleAutoText() == nil end } },
 		[ILL.BattleMovedNote] = { { ILL.BATTLE_MOVED[1], ILL.BATTLE_MOVED[2], Hidden = function() return ILL.BattleMovedText() == nil end } },
+		[ILL.ZoneTitle] = One(ILL.ZONE_TITLE[1], ILL.ZONE_TITLE[2]),
+		[ILL.ZoneNote] = { { ILL.ZONE_NOTE[1], ILL.ZONE_NOTE[2] } },
 		[PresetButtons] = One("Profils prêts à l'emploi", ILL.READY.HELP),
 		[ShareBox] = { { "Donner ma configuration" }, { "Recevoir une configuration" }, { "Annuler l'import" } },
 		[ResetBox] = { { "Reprendre les clics proposés pour ma classe" }, { "Tout réinitialiser" } },
@@ -9538,6 +9616,10 @@ local function Chapters()
 				{ "check", "autoProfile", "Changer de profil tout seul", "Selon la taille du groupe, le champ de bataille et votre spécialisation, sans /reload. En combat, le changement attend la fin du combat." },
 				{ "custom", ILL.Auto }, -- (maquette : la soirée, puis le tableau des règles)
 				{ "custom", ProfileGrid },
+				{ "custom", ILL.ZoneTitle },
+				{ "custom", ILL.ZoneBand },
+				{ "custom", ILL.ZoneNote, only = function() return true end }, -- (« only » en fonction : relue à chaque réglage changé)
+				{ "check", "zoneProfile", "Profil dès l'entrée en instance", "En raid et en champ de bataille, Lyorune prend tout de suite le profil de la taille prévue, au lieu de changer pendant que le groupe se remplit.", dep = { "autoProfile", true } },
 				{ "custom", ILL.BattleMovedNote, only = function() return ILL.BattleMovedText() ~= nil end },
 			} },
 			{ "Profils prêts à l'emploi", {

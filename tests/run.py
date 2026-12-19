@@ -22514,7 +22514,7 @@ step("refonte des options, sous-lot 10k1 : Profils et partage, vignettes des pro
     box.tiles[2]:Click()
     assert(box.tiles[2].chosen and box.load.label:GetText() == L["Charger « %s »"]:format("Raid") and box.load:GetAlpha() == 1, "profil choisi")
     -- Soiree : le profil de vos regles a chaque etape ; le message du jeu de l'etape choisie
-    local auto, ready, sync, offer = unpack(page.bands)
+    local auto, zone, ready, sync, offer = unpack(page.bands) -- (zone : profil dès l'entrée, 1.72.0)
     local evening = auto.figs[1].arts.soiree
     assert(evening.steps[1].name:GetText() == "Petit" and evening.steps[3].name:GetText() == "Raid" and evening.steps[4].name:GetText() == "Raid", "profils de la soiree")
     evening.steps[3]:Click()
@@ -24272,6 +24272,8 @@ step("1.71.0 : champ de bataille (porteur du drapeau, un profil par taille)", fu
     -- un profil par taille : la taille prevue par le jeu, sinon le groupe
     local most = 15
     GetInstanceInfo = function() return "Bassin", "pvp", 0, "", most end
+    local inside = INSTANCE
+    INSTANCE, INSTANCE_TYPE = true, "pvp" -- (taille de l'instance : seulement dedans, Z.InstanceSize)
     assert(Z.BattleSize() == 15)
     most = 40 assert(Z.BattleSize() == 40)
     most = 0 assert(Z.BattleSize() == 10, "taille inconnue : le groupe")
@@ -24292,6 +24294,7 @@ step("1.71.0 : champ de bataille (porteur du drapeau, un profil par taille)", fu
     assert(Z:WantedProfile(40, "BG") ~= profile or rules[40] == profile, "frise : la taille donnee")
     for k, v in pairs(before) do rules[k] = v end
     Z.db.profiles[profile] = nil
+    INSTANCE = inside
   end)
   UnitName, UnitFactionGroup, GetInstanceInfo, LEADER = name_, faction_, info_, leader_
   INSTANCE_TYPE = "none" FireEvent("ZONE_CHANGED_NEW_AREA")
@@ -24726,6 +24729,69 @@ step("1.72.0 : perte de controle (icone, temps restant, cadenas, une seule icone
   end)
   C_LossOfControl, UnitGroupRolesAssigned = oldLoc, oldRole
   for _, button in ipairs(made) do pcall(button.SetAttribute, button, "unit", nil) end
+  Z.SetOptions(saved)
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("1.72.0 : profil des l'entree (taille prevue par l'instance, seul, reponse 0 ou secrete, sortie, options)", function()
+  local L = Z.L
+  local saved = { zoneProfile = Z.db.zoneProfile, bgSizes = Z.db.bgSizes, autoProfile = Z.db.autoProfile }
+  local info_, count_, raid_, inside_ = GetInstanceInfo, GetNumGroupMembers, RAID, INSTANCE
+  local ok, err = pcall(function()
+    assert(Z.defaults.zoneProfile == false and Z.notInProfile.zoneProfile, "eteint au depart, hors des profils")
+    local most, members = 40, 4
+    GetInstanceInfo = function() return "Coeur du Magma", INSTANCE_TYPE, 9, "", most end
+    GetNumGroupMembers = function() return members end
+    RAID, INSTANCE, INSTANCE_TYPE = true, true, "raid"
+    Z.db.zoneProfile = false
+    assert(Z.GroupSize() == "10", "coupe : les joueurs arrives")
+    Z.db.zoneProfile = true
+    assert(Z.InstanceSize() == 40 and Z.GroupSize() == "40", "coche : la taille prevue des le 4e joueur")
+    most = 20 assert(Z.GroupSize() == "20")
+    most = 30 assert(Z.GroupSize() == "40", "30 : palier 40")
+    most = 0 assert(Z.InstanceSize() == nil and Z.GroupSize() == "10", "reponse 0 : les joueurs arrives")
+    most = MakeSecret() assert(Z.InstanceSize() == nil and Z.GroupSize() == "10", "reponse secrete : les joueurs arrives")
+    most = 40
+    RAID = false assert(Z.GroupSize() == "5", "seul dans un ancien raid : 5")
+    RAID = true INSTANCE_TYPE = "party" assert(Z.InstanceSize() == nil and Z.GroupSize() == "10", "donjon : les joueurs")
+    INSTANCE, INSTANCE_TYPE = false, "none" assert(Z.GroupSize() == "10", "hors instance : les joueurs")
+    INSTANCE = true
+    -- champ de bataille sans ligne a lui : la taille prevue, comme en raid
+    INSTANCE_TYPE = "pvp" most = 15 Z.db.bgSizes = false
+    assert(Z.GroupSize() == "20" and Z.Situation() == "BG")
+    Z.db.bgSizes = true assert(Z.Situation() == "BG15" and Z.BattleSize() == 15)
+    INSTANCE_TYPE = "arena" most = 5 assert(Z.InstanceSize() == nil, "arene : rien")
+    -- le profil choisi pendant que le raid se remplit : un seul
+    INSTANCE_TYPE = "raid" most = 40
+    local profile = "Essai entree"
+    Z.db.profiles[profile] = {}
+    local rules = Z:ProfileRules(1)
+    local before = { ["10"] = rules["10"], ["40"] = rules["40"] }
+    rules["10"], rules["40"] = nil, profile
+    for _, n in ipairs({ 4, 9, 18, 31, 40 }) do members = n assert(Z:WantedProfile() == profile, "joueurs : " .. n) end
+    for k, v in pairs(before) do rules[k] = v end
+    Z.db.profiles[profile] = nil
+    -- options : la vignette, sa ligne et l'interrupteur grise sans les profils automatiques
+    Z.SetOptions({ autoProfile = true, zoneProfile = false })
+    Z:ToggleOptions("Profils et partage")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Profils et partage")
+    local art
+    for _, band in ipairs(page.bands or {}) do
+      local f = band.figs[1]
+      if f and f.arts and f.arts.entree then art = f.arts.entree end
+    end
+    assert(art and #art.cells == 5, "vignette de l'entree")
+    assert(art.profile:GetText() == L["Coupé"] and art.cells[1].name:GetText() == L["Groupe"] and art.cells[4].name:GetText() == L["Raid 40"], "coupe : un profil par palier")
+    Z.SetOptions({ zoneProfile = true })
+    for _, band in ipairs(page.bands) do band:Update() end
+    assert(art.profile:GetText() == L["Votre profil"] and art.cells[1].name:GetText() == L["Raid 40"], "coche : 40 des l'entree")
+    assert(page.content.settings and page.content.settings.zoneProfile, "interrupteur dans Profils automatiques")
+    w:Hide()
+  end)
+  GetInstanceInfo, GetNumGroupMembers, RAID, INSTANCE = info_, count_, raid_, inside_
+  INSTANCE_TYPE = "none" FireEvent("ZONE_CHANGED_NEW_AREA")
   Z.SetOptions(saved)
   Z:Refresh()
   assert(ok, err)

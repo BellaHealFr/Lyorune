@@ -261,6 +261,7 @@ Z.defaults = {
 	profiles = {},             -- profiles["Raid"] = { width = 80, ... } : seulement les réglages d'apparence
 	activeProfile = "",        -- profil en cours ("" : aucun), enregistré tout seul avant d'en changer
 	autoProfile = false,       -- changer de profil tout seul selon la taille du groupe et la spécialisation
+	zoneProfile = false,       -- en raid et champ de bataille : le profil de la taille prévue par l'instance dès l'entrée
 	autoProfiles = {},         -- par classe et spécialisation : autoProfiles.PRIEST["20"] = "Raid" (PRIEST2 : 2e spécialisation)
 
 	-- Divers
@@ -383,7 +384,7 @@ Z.notInProfile = {
 	assignMark = true, assignGroups = true, assignPlayers = true, assignFade = true, assignAccept = true,
 	manaAlert = true, manaThreshold = true, manaText = true, regenAlert = true, regenThreshold = true, regenText = true,
 	resAlert = true, resText = true, alertChannel = true, soundDispel = true, soundMana = true,
-	profiles = true, activeProfile = true, autoProfile = true, autoProfiles = true, bgSizes = true,
+	profiles = true, activeProfile = true, autoProfile = true, autoProfiles = true, bgSizes = true, zoneProfile = true,
 	language = true, showNews = true, syncEnabled = true, versionNotice = true, acceptConfigs = true, resSync = true, showRunes = true, windowTheme = true,
 	reduceMotion = true, magicEffects = true, logoAnimation = true, errorNotice = true, tutorialDone = true, wizardDone = true,
 	buffPanel = true, combatKey = true, buffPlace = true, castIndicator = true, buffWatch = true, buffRenew = true, buffGroupAt = true,
