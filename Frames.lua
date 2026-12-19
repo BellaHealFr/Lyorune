@@ -882,6 +882,8 @@ local function UpdateRole(b)
 		b.power:SetShown(wanted)
 		LayoutBars(b)
 		Z.PlaceUniques(b) -- mes buffs uniques suivent la barre de mana (Containers.lua)
+		-- leur repère gris aussi (posé sur le bouton du jeu, C92) : véhicule, sans changement d'aura
+		if Z.QueueAuras then Z.QueueAuras(b) end
 	end
 	-- Mana basse d'un soigneur (seulement si le jeu a UnitPowerPercent : jamais de comparaison de la mana)
 	local drop = (hasMana and (tonumber(db.lowManaHealers) or 0) > 0 and role == "HEALER" and UnitPowerPercent ~= nil) or false
@@ -1314,6 +1316,7 @@ local function OnAttributeChanged(b, name, value)
 	b.assign:Hide() -- le repère « pour moi » aussi (UpdateAssign repose celui du nouveau)
 	b.assignDim = nil
 	b:UnregisterAllEvents()
+	b.powerType, b.powerToken = nil, nil -- la ressource du joueur d'avant (avant PlaceUniques) : UpdateRole repose la sienne
 	if b.powerShown then
 		b.powerShown = false
 		b.power:Hide()
@@ -1322,7 +1325,6 @@ local function OnAttributeChanged(b, name, value)
 	end
 	b.powerListen, b.lowManaShown = false, false -- événements retirés ci-dessus : UpdateRole les reprendra
 	b.drinkShown = nil -- le rôle du joueur d'avant : UpdateRole repose celui du nouveau
-	b.powerType, b.powerToken = nil, nil -- la ressource du joueur d'avant : UpdateRole repose la sienne
 	b.lowMana:Hide()
 	if value and (not b.owner or b:IsShown()) then -- un familier collé caché n'écoute rien (PetShown)
 		if not b.segments then Z.CompleteCell(b) end
@@ -2534,12 +2536,12 @@ end
 
 -- Fin d'un glissement : les cadres restent où ils sont, leur place est gardée. C93 : sans fin, les cadres
 -- suivaient la souris sans arrêt (champ de bataille). Elle vient aussi quand la poignée se cache en plein glissement
--- (groupe qui change), quand le bouton de la souris est lâché ailleurs, et au début d'un combat, juste avant que le
+-- (groupe qui change ; seulement celle qui glisse, plusieurs déplacent la même position), quand le bouton de la souris est lâché ailleurs, et au début d'un combat, juste avant que le
 -- jeu verrouille les cadres (PLAYER_REGEN_DISABLED, juste dessous). En combat, plus rien n'est permis.
 function Z.StopDrag(pos)
 	local anchor = anchors[pos]
 	if not (anchor and anchor.moving) or InCombatLockdown() then return end -- glissement refusé : rien à arrêter
-	anchor.moving = false
+	anchor.moving, anchor.mover = false, nil
 	anchor:SetScript("OnUpdate", nil)
 	anchor:StopMovingOrSizing()
 	local point, _, _, x, y = anchor:GetPoint(1)
@@ -2554,17 +2556,20 @@ Z:On("PLAYER_REGEN_DISABLED", function() for key in pairs(anchors) do Z.StopDrag
 -- selon le verrou choisi (libre, verrouillé, ou avec Alt, Ctrl ou Maj). title() donne le titre de l'infobulle.
 function Z.MakeDragHandle(handle, pos, title)
 	handle:RegisterForDrag("LeftButton")
-	handle:SetScript("OnDragStart", function()
+	local function stop() Z.StopDrag(pos) end
+	-- pendant le glissement seulement : le bouton gauche lâché sans que le jeu prévienne la poignée
+	local function watch() if not IsMouseButtonDown("LeftButton") then stop() end end
+	handle:SetScript("OnDragStart", function(self)
 		if InCombatLockdown() then return Z:Print(L["impossible de déplacer les cadres en combat."]) end
 		if not CanMove() then return end
 		local anchor = anchors[pos]
-		anchor.moving = true
+		anchor.moving, anchor.mover = true, self
 		anchor:StartMoving()
-		-- pendant le glissement seulement : le bouton gauche lâché sans que le jeu prévienne la poignée
-		anchor:SetScript("OnUpdate", function() if not IsMouseButtonDown("LeftButton") then Z.StopDrag(pos) end end)
+		anchor:SetScript("OnUpdate", watch)
 	end)
-	handle:SetScript("OnDragStop", function() Z.StopDrag(pos) end)
-	handle:SetScript("OnHide", function() Z.StopDrag(pos) end)
+	handle:SetScript("OnDragStop", stop)
+	-- la poignée d'un autre groupe qui se cache ne coupe pas le glissement en cours
+	handle:SetScript("OnHide", function(self) if anchors[pos].mover == self then stop() end end)
 	handle:SetScript("OnMouseUp", function(_, button)
 		if button == "RightButton" and db.labelOptions then Z:ToggleOptions() end
 	end)

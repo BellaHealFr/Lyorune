@@ -2035,6 +2035,10 @@ step("etape 2 : cadres par groupe, etiquettes, verrou, position par personnage, 
   down = false Z.anchor:Run("OnUpdate", 0.1)
   assert(moved == 4 and not Z.anchor:GetScript("OnUpdate"), "C93 : bouton lache ailleurs, cadres colles")
   raid3.handle:Run("OnDragStop") assert(moved == 4, "C93 : arrete deux fois")
+  -- l'etiquette d'un autre groupe qui se cache (dernier membre parti) ne coupe pas le glissement en cours
+  down = true raid1.handle:Run("OnDragStart") raid3.handle:Run("OnHide")
+  assert(moved == 4 and Z.anchor:GetScript("OnUpdate"), "C93 : glissement coupe par l'etiquette d'un autre groupe")
+  raid1.handle:Run("OnHide") assert(moved == 5 and not Z.anchor:GetScript("OnUpdate"), "C93 : etiquette qui glisse cachee")
   IsMouseButtonDown = nil
   -- clic droit sur l'etiquette : ouvre les options, sauf si le joueur l'a coupe (l'infobulle n'en parle alors plus)
   local toggle, opened, addLine, said = Z.ToggleOptions, 0, GameTooltip.AddLine, {}
@@ -4401,6 +4405,10 @@ step("1.24.1 : mana basse des soigneurs, bouclier a la suite de la vie", functio
     assert(b.lowMana:GetAlpha() == 0, "C95 : boisson revenue sur un mort avec sa mana")
     DEAD = nil b:Run("OnEvent", "UNIT_HEALTH", "party1") RunUpdates()
     assert(not b.status and b.lowMana:GetAlpha() == 1, "C95 : boisson pas revenue apres le releve")
+    OFFLINE = true b:Run("OnEvent", "UNIT_CONNECTION", "party1") RunUpdates()
+    assert(b.status and b.lowMana:GetAlpha() == 0, "C95 : boisson sur un deconnecte")
+    OFFLINE = nil b:Run("OnEvent", "UNIT_CONNECTION", "party1") RunUpdates()
+    assert(not b.status and b.lowMana:GetAlpha() == 1, "C95 : boisson pas revenue a la reconnexion")
     -- bouclier : bande en bas, ou a la suite de la vie avec le trait du bouclier en trop
     assert(not b.overAbsorb:IsShown(), "trait du bouclier en trop en style bande")
     Z.db.absorbStyle = "FOLLOW" Z:Refresh()
@@ -9916,6 +9924,15 @@ step("33 ter (C33) : buff unique en temps reel sur son porteur (place du jeu ave
     -- le bouton se pose deja au-dessus de la mana que le joueur aura, verrouille ensuite il n'aurait plus bouge
     Z.db.manaBars = "ALL" c.powerShown = false Z.PlaceUniques(c)
     assert(points[#points] == high, "C92 : bouton pose sur la barre de mana pendant le changement de joueur")
+    -- mode Soigneurs : la barre que UpdateRole donnera, soigneur a mana oui, tank non
+    local realRole = Z.UnitRole
+    Z.db.manaBars = "HEALERS"
+    Z.UnitRole = function() return "HEALER" end
+    assert(Z.PowerWantedFor(c), "C92 : soigneur a mana sans barre prevue")
+    Z.UnitRole = function() return "TANK" end
+    assert(not Z.PowerWantedFor(c), "C92 : barre prevue pour un tank")
+    Z.UnitRole = realRole
+    Z.db.manaBars = "ALL"
     -- en champ de bataille, le jeu verrouille le bouton hors combat aussi : il reste ou il est, le repere gris se
     -- pose sur lui (jamais l'un sous l'autre), et le bouton suit des que le blocage tombe
     place.CanBeAccessedInContext = function() return false end
@@ -9967,6 +9984,35 @@ step("33 ter (C33) : buff unique en temps reel sur son porteur (place du jeu ave
     FireEvent("LOADING_SCREEN_ENABLED") FireEvent("LOADING_SCREEN_DISABLED")
     assert(bounced == 1 and c.boxes.debuffs:IsShown(), "C94 : conteneurs pas relus apres le chargement")
     c.boxes.debuffs.Hide = nil
+    -- cache accepte, remontre refuse : remis dans l'etat voulu au reessai (fin du blocage)
+    local box = c.boxes.debuffs
+    box.Show = function() error("verrouille") end
+    FireEvent("LOADING_SCREEN_ENABLED") FireEvent("LOADING_SCREEN_DISABLED")
+    assert(not box:IsShown(), "C94 : refus du jeu non simule (remontre)")
+    box.Show = nil
+    FireEvent("PLAYER_REGEN_ENABLED")
+    assert(box:IsShown(), "C94 : conteneur cache apres un chargement, jamais remontre")
+    -- case vide a la fin du chargement : sa reconstruction attend son joueur, puis se fait
+    FireEvent("LOADING_SCREEN_ENABLED")
+    before = c.boxes
+    Z.db.uniqueLive = true Z:Refresh() RunUpdates()
+    assert(c.boxes == before, "C94 : refaite pendant un chargement")
+    local unit = c.unit
+    c.unit = nil FireEvent("LOADING_SCREEN_DISABLED") c.unit = unit
+    assert(c.boxes == before, "C94 : case vide refaite")
+    Z.BindAuraBoxes(c)
+    assert(c.boxes ~= before and c.boxes.slots.slots.unique1, "C94 : reconstruction perdue sur une case vide")
+    -- SetUnit refuse pendant un chargement : les auras de l'ancien joueur ne restent pas montrees
+    FireEvent("LOADING_SCREEN_ENABLED")
+    before = c.boxes
+    local realSet = before.debuffs.SetUnit
+    before.debuffs.SetUnit = function() error("verrouille") end
+    Z.BindAuraBoxes(c)
+    assert(c.boxes == before and not before.debuffs:IsShown(), "C94 : auras de l'ancien joueur montrees pendant un chargement")
+    before.debuffs.SetUnit = realSet
+    FireEvent("LOADING_SCREEN_DISABLED")
+    assert(c.boxes ~= before and c.boxes.debuffs:IsShown(), "C94 : case pas refaite apres le chargement")
+    Z.db.uniqueLive = false Z:Refresh() RunUpdates()
     -- deux chargements rapproches : le minuteur du premier n'agit pas pendant le second
     local timers = {}
     C_Timer.After = function(s, f) timers[#timers + 1] = f end
@@ -16307,6 +16353,12 @@ step("audit lot 5 : joueur refuse par les conteneurs, anciens conteneurs eteints
     refuse = 1
     Z.BindAuraBoxes(c)
     assert(c.boxes and c.boxes.hots ~= hots and c.boxes.slots:IsShown() and not c.boxesFailed, "refus hors combat non repare")
+    -- ancien et nouveau conteneur refuses hors combat : la case renonce proprement, sans erreur
+    refuse = 2
+    local okBind, errBind = pcall(Z.BindAuraBoxes, c)
+    assert(okBind, "echec de reconstruction : " .. tostring(errBind))
+    assert(c.boxesFailed and not c.boxes, "second refus non simule")
+    c.boxesFailed = nil
   end)
   CreateFrame, Z.ShownOff, Z.db.hotCountdown, COMBAT = old.create, old.shownOff, old.countdown, false
   AuraContainerSortMethod, AnchorUtil, Enum.CustomAuraButtonDispelTypeTextureStyle, Z.boxWrap = nil, nil, nil, nil
