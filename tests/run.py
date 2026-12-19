@@ -22036,6 +22036,17 @@ step("refonte des options, sous-lot 10h2 : Joueurs, cinq bandes dessinees par le
     -- vignettes : les deux choix en images
     local line = page.content.settings.threatShow.part.widget
     assert(line and line.tiles and #line.tiles == 4, "quatre vignettes de menace")
+    -- bordure rouge (C98) : 2 vrais pixels juste dans le trait noir, le haut laisse au trait de menace avec « Les deux »
+    for _, t in ipairs(line.tiles) do
+      local ring, border = t.art.ring, t.value == "BORDER" or t.value == "BOTH"
+      if border then
+        assert(ring and ring:IsShown() and ring.size == 2 and ring[3]._pixels == 2, t.value .. " : 2 pixels")
+        assert(ring._points.TOPLEFT[4] == 1 and ring._points.BOTTOMRIGHT[5] == 1, t.value .. " : juste dans le trait noir")
+        assert(math.abs(ring.color[1] - 0.753) < 0.001 and ring[1]:IsShown() == (t.value == "BORDER"), t.value .. " : rouge, haut selon le trait")
+      else
+        assert(not (ring and ring:IsShown()), t.value .. " : sans bordure")
+      end
+    end
     w:Hide()
   end)
   Z.SetOptions(saved)
@@ -22623,6 +22634,18 @@ step("refonte des options, sous-lot 10j2 : Alertes, ecran et discussion (Tester 
     -- Vignettes : deux canaux, cinq liserés
     assert(#page.content.settings.alertChannel.part.widget.tiles == 2 and #page.content.settings.manaEdge.part.widget.tiles == 5, "vignettes")
     assert(not page.content.settings.manaEdge.part.dimmed, "druide : mana active")
+    -- liseré (C98) : 2 vrais pixels sous 10 et 20 %, 3 sous 30 et 40 %, juste dans le trait noir, plus opaque a mesure
+    for _, t in ipairs(page.content.settings.manaEdge.part.widget.tiles) do
+      local ring, at = t.art.ring, tonumber(t.value)
+      if at == 0 then
+        assert(not (ring and ring:IsShown()), "liseré coupe : rien")
+      else
+        local px = at >= 30 and 3 or 2
+        assert(ring and ring:IsShown() and ring.size == px and ring[1]._pixels == px and ring[4]._pixels == px, at .. " % : " .. px .. " pixels")
+        assert(ring._points.TOPLEFT[5] == -1 and ring._points.BOTTOMRIGHT[4] == -1, at .. " % : juste dans le trait noir")
+        assert(math.abs(ring.color[4] - (0.25 + at / 80)) < 0.001, at .. " % : opacite")
+      end
+    end
     w:Hide()
     -- Guerrier : la mana des alertes grisee, la resurrection non
     Z.class = "WARRIOR"
