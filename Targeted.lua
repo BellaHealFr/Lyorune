@@ -10,7 +10,8 @@
 --   castCC : sort que le jeu juge important (C_Spell.IsSpellImportant, le jeu décide) : une teinte sur la case de
 --     l'incantateur, et sur la mienne si le sort me vise. Deux réponses secrètes ne se combinent pas : la teinte est
 --     posée dans le repère, chacun règle sa propre opacité (le sort me vise, puis le sort est important).
---   interruptMe : qui a coupé mon sort (interruptedBy, lisible pour mes sorts seulement), un instant au-dessus des cases.
+--   interruptMe : qui a coupé mon sort (interruptedBy, lisible pour mes sorts seulement), un instant au-dessus des cases ;
+--     nommé comme le fait la barre d'incantation du jeu (UnitNameFromGUID, CastingBarFrame.lua).
 -- Comme le jeu, la réponse est lue au début de l'incantation ; elle est relue à chaque événement d'incantation de
 -- l'unité, et quand ma cible ou ma focalisation change. Écoute par unité : ma cible et ma focalisation (un cadre),
 -- et un petit cadre par barre de nom affichée. Aucune minuterie, sauf l'effacement du message « coupé ».
@@ -59,7 +60,7 @@ end
 -- on : le sort est important (booléen secret ou non) ; nil : pas de teinte
 local function PaintTint(f, on)
 	if on == nil then return f:SetAlpha(0) end
-	local rgb = Z.CAST_CC_COLORS[Z.db.castCCColor] or Z.CAST_CC_COLORS.VIOLET
+	local rgb = Z.CAST_CC_COLORS[Z.db.castCCColor] or Z.CAST_CC_COLORS.YELLOW
 	f.fill:SetVertexColor(rgb[1], rgb[2], rgb[3], TINT_ALPHA)
 	f.edge:SetColor(rgb[1], rgb[2], rgb[3], 1)
 	f:SetAlphaFromBoolean(on, 1, 0)
@@ -320,15 +321,14 @@ local function Note()
 	return note
 end
 
--- Le nom de celui qui a coupé : un joueur par son identifiant, sinon une unité que je vois (ma cible, une barre de nom)
+-- Le nom de celui qui a coupé, joueur ou monstre, comme le message « Interrompu par » du jeu : vide quand le jeu ne le
+-- connaît pas (rien : message sans nom) ; secret quand le jeu cache son identité (écrit tel quel, sans test)
 local function NameOf(guid)
-	local ok, _, _, _, _, _, name = pcall(GetPlayerInfoByGUID, guid)
-	if ok and (issecret(name) or name ~= nil) then return name end
-	if not UnitTokenFromGUID then return end
-	local okToken, token = pcall(UnitTokenFromGUID, guid)
-	if not okToken or not (issecret(token) or token ~= nil) then return end
-	local okName, unitName = pcall(UnitName, token)
-	if okName and (issecret(unitName) or unitName ~= nil) then return unitName end
+	if not UnitNameFromGUID then return end
+	local ok, name = pcall(UnitNameFromGUID, guid)
+	if not ok then return end
+	if issecret(name) then return name end
+	if type(name) == "string" and name ~= "" then return name end
 end
 
 -- by : identifiant de celui qui a coupé (vide ou absent : sort arrêté sans lui, rien à dire)

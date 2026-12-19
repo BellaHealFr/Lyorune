@@ -2229,7 +2229,7 @@ Z.translations.enUS = {
 	["Votre cible incante %s, et vous lisez sur qui, à la couleur de sa classe"] = "Your target casts %s, and you read on whom, in their class colour",
 	["Votre cible incante %s"] = "Your target casts %s",
 	["Un instant au-dessus de vos cases, puis il s'efface"] = "A moment above your cells, then it fades",
-	["Un monstre que Lyorune ne voit pas (ni votre cible, ni une barre de nom) : sans nom"] = "A monster Lyorune does not see (neither your target nor a nameplate): no name",
+	["Quand le jeu ne donne pas son nom : le message sans nom"] = "When the game does not give their name: the message with no name",
 	-- Contrôle à dissiper d'abord (1.72.0)
 	["Contrôle à dissiper d'abord"] = "Dispellable crowd control first",
 	["Un contrôle que vous pouvez dissiper passe devant les autres, au centre de la case, avec la couleur de son type."] = "A crowd control you can dispel comes before the others, in the centre of the cell, in the colour of its type.",

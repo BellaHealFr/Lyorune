@@ -24305,12 +24305,13 @@ end)
 
 step("1.72.0 : sort incante sur moi (repere du jeu, nom du joueur vise, sort important, qui a coupe mon sort)", function()
   local keys = { "castOnMe", "castTarget", "castCC", "castCCColor", "interruptMe", "showTarget", "showFocus" }
+  assert(Z.defaults.castCCColor == "YELLOW", "teinte du sort important : jaune au depart (decision de l'auteur)")
   local saved = {}
   for _, k in ipairs(keys) do saved[k] = Z.db[k] end
   local old = { UnitCastingInfo = UnitCastingInfo, UnitChannelInfo = UnitChannelInfo, PlayerIsSpellTarget = PlayerIsSpellTarget,
     UnitSpellTargetName = UnitSpellTargetName, UnitSpellTargetClass = UnitSpellTargetClass,
-    UnitShouldDisplaySpellTargetName = UnitShouldDisplaySpellTargetName, GetPlayerInfoByGUID = GetPlayerInfoByGUID,
-    UnitTokenFromGUID = UnitTokenFromGUID, UnitExists = UnitExists, After = C_Timer.After, UnitCanAttack = UnitCanAttack }
+    UnitShouldDisplaySpellTargetName = UnitShouldDisplaySpellTargetName, UnitNameFromGUID = UnitNameFromGUID,
+    UnitExists = UnitExists, After = C_Timer.After, UnitCanAttack = UnitCanAttack }
   local hostile = { target = true, focus = true, nameplate5 = true } -- (ennemis du test ; un allie ne pose pas le repere)
   UnitCanAttack = function(_, u) return hostile[u] or false end
   local oldImportant, oldClass, oldMine = C_Spell.IsSpellImportant, C_ClassColor.GetClassColor, Z.MyCell
@@ -24434,19 +24435,23 @@ step("1.72.0 : sort incante sur moi (repere du jeu, nom du joueur vise, sort imp
     Z:Refresh()
     local _, _, _, _, on = Z.TargetedState()
     assert(on, "ecoute de mes sorts coupes")
-    GetPlayerInfoByGUID = function(guid) if guid == "Player-1-AAA" then return "", "", "", "", 0, "Wdasjg" end end
-    UnitTokenFromGUID = function(guid) if guid == "Creature-1-BBB" then return "target" end end
+    -- (le jeu : nom et royaume, chaines vides quand il ne connait pas l'unite)
+    local known = { ["Player-1-AAA"] = "Wdasjg", ["Creature-1-BBB"] = "Gardien de pierre" }
+    UnitNameFromGUID = function(guid) return known[guid] or "", "" end
     FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", 8936, "Player-1-AAA")
     local first = #timers -- (d'autres parties de l'addon posent aussi leurs minuteries sur cet evenement)
     local note
     for _, f in ipairs(MOCK_FRAMES) do if f.text and f.text._text and tostring(f.text._text):find("coup", 1, true) then note = f end end
     assert(note and note:IsShown() and note.text._text:find("Wdasjg", 1, true), "coupe par un joueur : son nom")
     assert(note:GetWidth() >= 300, "au moins 300 de large")
-    -- un monstre que je vois (ma cible) : son nom ; inconnu : sans nom ; vide : rien
+    -- un monstre que le jeu connait : son nom, comme le message du jeu ; inconnu du jeu : sans nom ; nom secret : ecrit ; vide : rien
     FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", 8936, "Creature-1-BBB")
-    assert(note.text._text:find("par", 1, true), "monstre vu : nomme")
+    assert(note.text._text:find("Gardien de pierre", 1, true), "monstre connu du jeu : nomme")
     FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", 8936, "Creature-1-CCC")
-    assert(not note.text._text:find("par", 1, true), "monstre invisible : sans nom")
+    assert(not note.text._text:find("par", 1, true), "inconnu du jeu : sans nom")
+    known["Player-1-DDD"] = MakeSecret("Cache")
+    FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", 8936, "Player-1-DDD")
+    assert(note:IsShown(), "nom secret : ecrit tel quel, sans erreur")
     note.text._text = "rien"
     FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", 8936, "")
     FireEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player", "cast", 8936)
@@ -24482,13 +24487,13 @@ step("1.72.0 : sort incante sur moi (repere du jeu, nom du joueur vise, sort imp
     -- surveillance des fonctions du jeu (/lyorune diag)
     local optional = "|" .. table.concat(Z.optionalAPI, "|") .. "|"
     for _, name in ipairs({ "PlayerIsSpellTarget", "UnitSpellTargetName", "UnitSpellTargetClass", "UnitShouldDisplaySpellTargetName",
-      "C_Spell.IsSpellImportant", "GetPlayerInfoByGUID", "UnitTokenFromGUID" }) do
+      "C_Spell.IsSpellImportant", "UnitNameFromGUID" }) do
       assert(optional:find("|" .. name .. "|", 1, true), "fonction surveillee : " .. name)
     end
   end)
   UnitCastingInfo, UnitChannelInfo, PlayerIsSpellTarget = old.UnitCastingInfo, old.UnitChannelInfo, old.PlayerIsSpellTarget
   UnitSpellTargetName, UnitSpellTargetClass, UnitShouldDisplaySpellTargetName = old.UnitSpellTargetName, old.UnitSpellTargetClass, old.UnitShouldDisplaySpellTargetName
-  GetPlayerInfoByGUID, UnitTokenFromGUID, UnitExists, C_Timer.After = old.GetPlayerInfoByGUID, old.UnitTokenFromGUID, old.UnitExists, old.After
+  UnitNameFromGUID, UnitExists, C_Timer.After = old.UnitNameFromGUID, old.UnitExists, old.After
   UnitCanAttack = old.UnitCanAttack
   C_Spell.IsSpellImportant, C_ClassColor.GetClassColor, Z.MyCell = oldImportant, oldClass, oldMine
   for k, v in pairs(saved) do Z.db[k] = v end

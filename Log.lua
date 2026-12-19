@@ -40,7 +40,7 @@ Z.optionalAPI = {
 	"PlayerIsSpellTarget", -- sort incanté sur moi (Targeted.lua : Refresh)
 	"UnitShouldDisplaySpellTargetName", "UnitSpellTargetName", "UnitSpellTargetClass", -- nom du joueur visé (Targeted.lua : VictimOf)
 	"C_Spell.IsSpellImportant", -- sort important (Targeted.lua : Important)
-	"GetPlayerInfoByGUID", "UnitTokenFromGUID", -- qui a coupé mon sort (Targeted.lua : NameOf)
+	"UnitNameFromGUID", -- qui a coupé mon sort (Targeted.lua : NameOf)
 	"C_LossOfControl.GetActiveLossOfControlDataByUnit", "C_LossOfControl.GetActiveLossOfControlDataCountByUnit",
 	"C_LossOfControl.GetActiveLossOfControlDuration", -- perte de contrôle sur la case (Loss.lua : Z.HasLoss, Z.UpdateLoss)
 }

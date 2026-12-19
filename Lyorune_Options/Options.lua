@@ -6100,7 +6100,7 @@ ILL.CastOnMe = ILL.Make(function()
 			castOnMe = (db.castOnMe or cc) and true or nil, castCC = cc }), caption = mine },
 	}, 14 -- (écart du chapitre Joueurs dans la maquette)
 end, { "castOnMe", "castTarget", "castCC", "castCCColor" })
--- Qui a coupé mon sort : le message, avec le nom, puis sans (un monstre que Lyorune ne voit pas)
+-- Qui a coupé mon sort : le message, avec le nom, puis sans (le jeu ne le connaît pas)
 ILL.INTERRUPT_BY = "Wdasjg Bearmantle"
 function ILL.InterruptFig(name, caption, br)
 	return { kind = "interrupt", br = br, captionW = 340, caption = L[caption], go = "interruptMe",
@@ -6110,7 +6110,7 @@ end
 ILL.Interrupt = ILL.Make(function()
 	return {
 		ILL.InterruptFig(ILL.INTERRUPT_BY, "Un instant au-dessus de vos cases, puis il s'efface"),
-		ILL.InterruptFig(nil, "Un monstre que Lyorune ne voit pas (ni votre cible, ni une barre de nom) : sans nom", true),
+		ILL.InterruptFig(nil, "Quand le jeu ne donne pas son nom : le message sans nom", true),
 	}
 end, { "interruptMe" }, nil, true)
 

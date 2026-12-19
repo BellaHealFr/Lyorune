@@ -79,7 +79,7 @@ Z.defaults = {
 	castOnMe = false,          -- ma case prend le repère du jeu pendant qu'on incante un sort sur moi
 	castTarget = false,        -- cases Cible et Focalisation : « sur : nom » du joueur visé, à la couleur de sa classe
 	castCC = false,            -- sort que le jeu juge important : une teinte sur la case de l'incantateur et la mienne
-	castCCColor = "VIOLET",    -- cette teinte
+	castCCColor = "YELLOW",    -- cette teinte (jaune au départ, décision de l'auteur du 19/12/2026)
 	interruptMe = false,       -- un instant au-dessus de mes cases : qui a coupé mon sort
 	-- Champ de bataille (Flag.lua, Share.lua, 1.71.0)
 	flagMark = true,           -- fanion du jeu sur la case du porteur du drapeau, et sur la case Cible ou Focalisation
