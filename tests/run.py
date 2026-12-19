@@ -24216,6 +24216,26 @@ step("1.71.0 : ma cible sur les cases (contour autour de la case, ma focalisatio
     band:Update()
     local column = band.figs[1].arts and band.figs[1].arts.targetColumn
     assert(column and #column.cells == 5, "colonne de cinq joueurs dessinee")
+    -- vignettes de l'epaisseur et des couleurs (C97) : le contour en vrais pixels, juste dans le trait noir de la vignette
+    local settings = page.content.settings
+    for key, sizes in pairs({ targetSize = { THIN = 2, THICK = 3 }, targetColor = false, focusColor = false }) do
+      local picks = settings[key]
+      assert(picks and picks.tiles and #picks.tiles >= 2, key .. " en vignettes")
+      for _, t in ipairs(picks.tiles) do
+        local ring, px, what = t.art.ring, sizes and sizes[t.value] or 2, key .. " " .. t.value
+        assert(ring and ring.size == px and ring[1]._pixels == px and ring[3]._pixels == px, what .. " : " .. px .. " pixels")
+        assert(ring._points.TOPLEFT[4] == 1 and ring._points.TOPLEFT[5] == -1 and ring._points.BOTTOMRIGHT[4] == -1
+          and ring._points.BOTTOMRIGHT[5] == 1, what .. " : juste dans le trait noir")
+        local rgb = Z.MARK_COLORS[sizes and "WHITE" or t.value]
+        assert(ring.color[1] == rgb[1] and ring.color[2] == rgb[2] and ring.color[3] == rgb[3], what .. " : sa couleur")
+      end
+    end
+    -- vignette plus petite a l'ecran (echelle 0,5) : toujours 3 pixels, le trait noir d'un pixel vaut 2 unites
+    local thick = settings.targetSize.tiles[2]
+    thick.art.GetEffectiveScale = function() return 0.5 end
+    settings.targetSize:Update()
+    assert(thick.art.ring._points.TOPLEFT[4] == 2 and thick.art.ring.size == 3, "echelle 0,5 : decale d'un pixel, 3 pixels")
+    thick.art.GetEffectiveScale = nil
     Z:ToggleOptions()
   end)
   for k, v in pairs(saved) do Z.db[k] = v end
