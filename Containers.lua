@@ -1070,7 +1070,9 @@ local function Build(b, plan)
 		boxes.ccDispel = NewBox(b, 6)
 		if not boxes.ccDispel then error("création refusée") end
 	end
-	boxes.drink = NewBox(b, 1)
+	-- boisson d'un soigneur, avec son temps restant : au-dessus de la couronne du chef et des textes (+7, Frames.lua),
+	-- comme l'image de mana basse posée à la même place (C88, C99)
+	boxes.drink = NewBox(b, 8)
 	boxes.slots = NewBox(b, 3) -- au-dessus des icônes, sous la perte de contrôle (+4, Loss.lua) et les auras privées
 	if plan.useful then -- « Utiles » : le jeu marque chaque aura comme pour ses cadres de raid
 		Call(boxes.debuffs, "SetAuraProcessingPolicy", CustomAuraContainerAuraProcessingPolicy.ProcessAura,

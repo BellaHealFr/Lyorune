@@ -911,6 +911,8 @@ step("mode test vivant : groupe plus vivant (portee, menace, defensifs, absorpti
   assert(cell.lowMana._layer == cell.leader._layer and (cell.lowMana._sublevel or 0) > (cell.leader._sublevel or 0), "boisson derriere la couronne")
   live[7].mana = 10 Z.PreviewTick()
   assert(live[7].drink and cellOf(7).drinkIcon and cellOf(7).drinkIcon:IsShown(), "il boit")
+  -- C99 : la boisson qui dit le temps restant passe elle aussi devant la couronne (calque des textes, +7)
+  assert(cellOf(7).drinkIcon:GetFrameLevel() > cell.top:GetFrameLevel(), "boisson en cours derriere la couronne")
   for _ = 1, 30 do Z.PreviewTick() end
   assert(not live[7].drink and live[7].mana > 80 and not cellOf(7).lowMana:IsShown(), "il a fini de boire")
   math.random = old.random
@@ -4327,7 +4329,8 @@ step("1.24.1 : icones d'auras dessinees par le jeu (conteneurs), en combat, hors
     assert(not b.slots.dispelType, "icone du type a part")
     -- le nom et la vie restent lisibles : au-dessus des conteneurs, sous les auras privees
     local level = b.top:GetFrameLevel()
-    for _, box in pairs(b.boxes) do assert(box:GetFrameLevel() < level, "conteneur au-dessus du nom") end
+    -- (sauf la boisson : devant la couronne du chef, comme l'image de mana basse à la même place, C99)
+    for key, box in pairs(b.boxes) do assert(key == "drink" or box:GetFrameLevel() < level, "conteneur au-dessus du nom") end
     assert(b.name:GetParent() == b.top and b.text:GetParent() == b.top, "textes hors du premier plan")
 
     -- EN COMBAT : auras secretes, Lyorune ne lit plus rien, le jeu affiche tout
@@ -8099,6 +8102,7 @@ step("etape 23, lot 2 : sorts externes, Ame affaiblie au bout de mes soins (donn
     assert(drink and drink.filter == "HELPFUL" and drink.max == 1 and drink.candidates.includeSpellIDs[430], "groupe boisson")
     assert(not drink.candidates.includeSpellIDs[26473], "boisson au mauvais nom dans le filtre")
     assert(c.boxes.drink:IsShown(), "boisson cachee sur un soigneur")
+    assert(c.boxes.drink:GetFrameLevel() > c.top:GetFrameLevel(), "boisson derriere la couronne du chef (C99)")
     -- C34 : sous l'icône de mana basse (Tuile, Carré), à sa droite (Barre, Bandeau)
     local x, y, size, point = Z.DrinkPlace()
     local low = Z.AuraRows().homes.lowMana
