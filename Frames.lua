@@ -1844,11 +1844,11 @@ function Z.BuildVisuals(b, light)
 	b.low = low
 
 	-- Premier plan : nom, vie et signes restent lisibles au-dessus des icônes d'auras
-	-- (conteneurs du jeu jusqu'au niveau +5, auras privées des boss au niveau +7). Point G : le nom n'est jamais
-	-- couvert, même par une alerte du centre.
+	-- (conteneurs du jeu jusqu'au niveau +6, contrôle à dissiper compris, auras privées des boss au niveau +8). Point G :
+	-- le nom n'est jamais couvert, même par une alerte du centre.
 	local top = CreateFrame("Frame", nil, over)
 	top:SetAllPoints()
-	top:SetFrameLevel(over:GetFrameLevel() + 6)
+	top:SetFrameLevel(over:GetFrameLevel() + 7)
 	b.top = top
 
 	b.name = UI.Text(top, 11)

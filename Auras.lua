@@ -746,7 +746,7 @@ function Z.PrivateHolder(b)
 	local holder = b.privateHolder
 	if not holder then
 		holder = CreateFrame("Frame", nil, b.over)
-		holder:SetFrameLevel(b.over:GetFrameLevel() + 7) -- au-dessus des icônes et des textes de la case
+		holder:SetFrameLevel(b.over:GetFrameLevel() + 8) -- au-dessus des icônes et des textes de la case (+7, Frames.lua)
 		b.privateHolder = holder
 	end
 	holder:SetSize(PRIVATE_SLOTS * (size + 2) - 2, size)
@@ -1483,9 +1483,19 @@ local function UpdateWithReading(b)
 		end
 	end
 	for i = shown + 1, #(b.defensives or {}) do b.defensives[i]:Hide() end
-	local control = not enemy and db.showControls and Auras(unit, "HARMFUL|CROWD_CONTROL", 1)
+	-- Contrôle à dissiper d'abord (1.72.0) : celui que je peux dissiper (filtre RAID du jeu) passe devant les autres,
+	-- liseré à la couleur de son type (la courbe du jeu : jamais lu, même secret)
+	local control, typed
+	if not enemy and db.showControls then
+		control = db.ccFirst and Auras(unit, Z.DISPEL_MINE .. "|CROWD_CONTROL", 1)
+		typed = control and control[1] ~= nil
+		if not typed then control = Auras(unit, "HARMFUL|CROWD_CONTROL", 1) end
+	end
 	if control and control[1] then
-		ShowAura(Z.ControlIcon(b), unit, control[1], false, db.debuffCountdown)
+		local icon = Z.ControlIcon(b)
+		ShowAura(icon, unit, control[1], false, db.debuffCountdown)
+		local color = typed and GetDispelColor(unit, control[1].auraInstanceID, Z.EdgeCurve())
+		if color then icon.border:SetColor(color:GetRGBA()) end -- (sinon le liseré rouge de Z.ControlIcon)
 	elseif b.controlIcon then
 		b.controlIcon:Hide()
 	end

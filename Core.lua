@@ -166,6 +166,7 @@ Z.defaults = {
 	dispelCount = 2,           -- affaiblissements que je peux dissiper montrés avant les autres (le plus important d'abord)
 	bossDebuffs = true,        -- affaiblissement important en grand
 	showControls = true,       -- joueur sous contrôle (étourdi, apeuré, métamorphosé) : l'icône au centre de sa case
+	ccFirst = false,           -- contrôle que je peux dissiper (filtre RAID du jeu) : devant les autres, liseré de son type (1.72.0)
 	showDefensives = true,     -- gros défensifs posés par n'importe qui (Z.defensives, Data.lua) : leur icône sur la case
 	lowHealth = true, lowHealthAt = 25,
 	missingBuffs = true,       -- buff de groupe manquant (hors combat)

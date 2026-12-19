@@ -21872,7 +21872,7 @@ step("refonte des options, sous-lot 10g2 : Affaiblissements, l'important en gran
     Z:ToggleOptions("Affaiblissements")
     local w = Z:OptionsWindow()
     local page = w.Select("Affaiblissements")
-    local important, private = page.bands[3], page.bands[4]
+    local important, private = page.bands[3], page.bands[5] -- (bands[4] : contrôle à dissiper d'abord, 1.72.0)
     assert(important and private and important.count == 2 and private.count == 1, "deux bandes de plus")
     Z.SetOptions({ bossDebuffs = true, importantGlow = true, showControls = true, showDebuffs = true, debuffMode = "ALL" })
     local boss, ctl = important.figs[1].cell, important.figs[2].cell
@@ -24459,6 +24459,145 @@ step("1.72.0 : sort incante sur moi (repere du jeu, nom du joueur vise, sort imp
   UnitCanAttack = old.UnitCanAttack
   C_Spell.IsSpellImportant, C_ClassColor.GetClassColor, Z.MyCell = oldImportant, oldClass, oldMine
   for k, v in pairs(saved) do Z.db[k] = v end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("1.72.0 : controle a dissiper d'abord (conteneur a lui, ancien affichage, mode test, bande des options)", function()
+  local L = Z.L
+  local keys = { "ccFirst", "showControls", "showDispel", "debuffCountdown" }
+  local saved = {}
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  assert(Z.defaults.ccFirst == false, "eteint au depart")
+  local oldCreate = CreateFrame
+  local made = {}
+  local ok, err = pcall(function()
+    -- 1. Ancien affichage (sans conteneurs) : celui que je dissipe d'abord, liseré de son type ; sinon le premier, en rouge
+    AURAS = {}
+    local b = CreateFrame("Button", "LyoruneHeaderUnitButton441", Z.header)
+    Z.header:InitButton(b:GetName())
+    made[#made + 1] = b
+    b:SetAttribute("unit", "player")
+    local stun = { name = "Etourdi", icon = 11, auraInstanceID = 71, spellId = 408 }
+    local sleep = { name = "Sommeil", icon = 12, auraInstanceID = 72, spellId = 19386, dispelName = "Poison" }
+    AURAS["HARMFUL|CROWD_CONTROL"] = { stun, sleep }
+    AURAS[Z.DISPEL_MINE .. "|CROWD_CONTROL"] = { sleep }
+    Z.db.showControls, Z.db.ccFirst = true, false
+    Z:Refresh() Z.UpdateAurasNow(b)
+    local icon = b.controlIcon
+    assert(icon and icon:IsShown() and icon.texture._tex == 11, "coupe : le premier controle")
+    local c = icon.border.color
+    assert(c[1] == Z.CONTROL_EDGE[1] and c[2] == Z.CONTROL_EDGE[2], "coupe : liseré rouge")
+    Z.db.ccFirst = true Z.UpdateAurasNow(b)
+    assert(icon:IsShown() and icon.texture._tex == 12, "coche : celui que je dissipe passe devant")
+    c = icon.border.color
+    assert(not (c[1] == Z.CONTROL_EDGE[1] and c[2] == Z.CONTROL_EDGE[2]), "coche : liseré de son type, pas rouge")
+    -- rien a dissiper : le premier controle, en rouge
+    AURAS[Z.DISPEL_MINE .. "|CROWD_CONTROL"] = {}
+    Z.UpdateAurasNow(b)
+    assert(icon.texture._tex == 11 and icon.border.color[1] == Z.CONTROL_EDGE[1], "rien a dissiper : rouge")
+    -- controles coupes : rien, meme coche
+    Z.db.showControls = false Z.UpdateAurasNow(b)
+    assert(not icon:IsShown(), "controles coupes : rien")
+    Z.db.showControls = true
+    AURAS = {}
+    pcall(b.SetAttribute, b, "unit", nil)
+
+    -- 2. Conteneurs du jeu : un conteneur a lui, un cran au-dessus, sous le nom ; les autres en !RAID
+    CreateFrame = function(kind, name, parent, template)
+      local f = oldCreate(kind, name, parent, template)
+      function f:SetFrameLevel(level) self.level = level end
+      function f:GetFrameLevel() return self.level or 1 end
+      if kind ~= "AuraContainer" then return f end
+      f.groups, f.slots = {}, {}
+      function f:AddAuraGroup(key, filter, options)
+        self.groups[key] = { filter = filter, candidates = options.candidateFilters or {}, max = options.maxFrameCount,
+          size = options.layout.elementWidth }
+        options.initializeFrame(oldCreate("Button", nil, self))
+      end
+      function f:AddAuraSlot(key, filter, options)
+        local button = oldCreate("Button", nil, self)
+        self.slots[key] = { filter = filter, button = button }
+        options.initializeFrame(button)
+        return button
+      end
+      function f:SetEnabled(on) self.enabled = on end
+      function f:SetUnit(unit) self.unit = unit end
+      function f:UpdateAllAuras() end
+      return f
+    end
+    AuraContainerSortMethod = { Default = 0 } AuraContainerSortDirection = { Normal = 0 }
+    AnchorUtil = { FlowDirection = { Right = 1, Left = 2, Up = 3, Down = 4 }, FlowLayoutAxis = { Horizontal = 1, Vertical = 2 } }
+    Enum.CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 1, Icon = 3 }
+    Z.db.ccFirst = false
+    local box = CreateFrame("Button", "LyoruneHeaderUnitButton442", Z.header)
+    Z.header:InitButton(box:GetName())
+    made[#made + 1] = box
+    box:SetAttribute("unit", "player")
+    Z:Refresh()
+    assert(box.boxes and box.boxes.controls, "conteneurs")
+    assert(not box.boxes.ccDispel, "coupe : pas de conteneur de plus")
+    assert(box.boxes.controls.groups.controls.filter == "HARMFUL|CROWD_CONTROL", "coupe : tous les controles")
+    Z.db.ccFirst = true Z:Refresh()
+    local mine, others = box.boxes.ccDispel, box.boxes.controls
+    assert(mine and mine.unit == "player" and mine.enabled, "coche : conteneur du controle a dissiper")
+    local g = mine.groups.ccDispel
+    assert(g and g.filter == "HARMFUL|RAID|CROWD_CONTROL" and g.max == 1, "filtre : " .. tostring(g and g.filter))
+    assert(g.size == others.groups.controls.size, "meme taille que les controles")
+    assert(others.groups.controls.filter == "HARMFUL|!RAID|CROWD_CONTROL", "les autres : le contraire exact")
+    assert(mine:GetFrameLevel() > others:GetFrameLevel(), "le mien par-dessus")
+    assert(mine:GetFrameLevel() < box.top:GetFrameLevel(), "sous le nom")
+    assert(not box.privateHolder or box.privateHolder:GetFrameLevel() > box.top:GetFrameLevel(), "auras privees au-dessus")
+    local p1, p2 = { mine:GetPoint() }, { others:GetPoint() }
+    assert(p1[1] == p2[1] and p1[4] == p2[4] and p1[5] == p2[5], "meme place que les controles")
+    local lines = {}
+    Z.DescribeAuraBoxes(box, function(line) lines[#lines + 1] = line end)
+    local said = table.concat(lines, "\n")
+    assert(said:find("ccDispel :", 1, true) and said:find("slots :", 1, true), "relevé /lyorune auras")
+    Z.db.showControls = false Z:Refresh()
+    assert(not box.boxes.ccDispel and not box.boxes.controls.groups.controls, "controles coupes : rien")
+    Z.db.showControls = true
+    pcall(box.SetAttribute, box, "unit", nil)
+    CreateFrame = oldCreate
+    AuraContainerSortMethod, AuraContainerSortDirection, AnchorUtil = nil, nil, nil
+    Enum.CustomAuraButtonDispelTypeTextureStyle = nil
+    Z:Refresh()
+
+    -- 3. Mode test et bande : le sommeil a la couleur de son type
+    local fake = Z.FakeCell(UIParent)
+    local posed = { name = "Sommeil", texture = "x", left = 6, duration = 8, dispelName = "Poison" }
+    Z.db.ccFirst = true
+    Z.DrawFakeCell(fake, 2, false, 130, 50, nil, Z.FakePose({ controlAura = posed }))
+    local P = Z.DISPEL_RGB.Poison
+    assert(fake.controlIcon:IsShown() and fake.controlIcon.border.color[1] == P[1] and fake.controlIcon.border.color[2] == P[2], "bande : vert du poison")
+    Z.db.ccFirst = false
+    Z.DrawFakeCell(fake, 2, false, 130, 50, nil, Z.FakePose({ controlAura = posed }))
+    assert(fake.controlIcon.border.color[1] == Z.CONTROL_EDGE[1], "bande, coupe : rouge")
+
+    -- 4. Options : la bande suit le reglage, l'interrupteur depend des controles
+    Z.SetOptions({ ccFirst = true, showControls = true, showDispel = true })
+    Z:ToggleOptions("Affaiblissements")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Affaiblissements")
+    local band = page.bands[4]
+    assert(band and band.count == 1, "bande du controle a dissiper")
+    local cell = band.figs[1].cell
+    assert(band.figs[1].said == L["Sommeil (poison) que vous dissipez : couleur du type, et la case s'allume"], "legende coche")
+    assert(cell.controlIcon:IsShown() and cell.controlIcon.border.color[1] == P[1], "bande : liseré vert")
+    assert(cell.dispel and cell.dispel:IsShown(), "bande : la case s'allume")
+    Z.SetOptions({ ccFirst = false })
+    assert(band.figs[1].said == L["Liseré rouge pour tous les contrôles"] and not cell.dispel:IsShown(), "legende coupe")
+    assert(cell.controlIcon.border.color[1] == Z.CONTROL_EDGE[1], "bande coupe : rouge")
+    Z.SetOptions({ showControls = false })
+    assert(band.figs[1].said == L["Contrôle non montré"], "legende sans controles")
+    w:Hide()
+  end)
+  CreateFrame = oldCreate
+  AuraContainerSortMethod, AuraContainerSortDirection, AnchorUtil = nil, nil, nil
+  Enum.CustomAuraButtonDispelTypeTextureStyle = nil
+  for _, button in ipairs(made) do pcall(button.SetAttribute, button, "unit", nil) end
+  AURAS = {}
+  Z.SetOptions(saved)
   Z:Refresh()
   assert(ok, err)
 end)

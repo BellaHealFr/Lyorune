@@ -5553,6 +5553,23 @@ ILL.Important = ILL.Make(function()
 	}, 12
 end, { "bossDebuffs", "importantGlow", "showControls", "showDebuffs", "debuffMode", "debuffCountdown", "corners" })
 
+-- Contrôle à dissiper d'abord (maquette du ciblage : addDebuffs, 1.72.0) : un sommeil de poison sur une case. Coché :
+-- liseré à la couleur du type et cadre de dissipation (s'il est allumé) ; décoché : le liseré rouge des contrôles
+ILL.SLEEP = { name = "Sommeil (poison)", texture = "Spell_Nature_Sleep", left = 6, duration = 8 }
+ILL.CcFirst = ILL.Make(function()
+	local db = Z.db
+	local sleep = ILL.Posed(ILL.SLEEP)
+	sleep.dispelName = "Poison"
+	local on = db.showControls and db.ccFirst
+	return {
+		{ index = ILL.PLACES[1], w = 130, h = 50, go = "ccFirst",
+			caption = L[not db.showControls and "Contrôle non montré"
+				or on and "Sommeil (poison) que vous dissipez : couleur du type, et la case s'allume"
+				or "Liseré rouge pour tous les contrôles"],
+			pose = Z.FakePose({ class = "WARRIOR", health = 81, controlAura = sleep, dispelKind = on and "Poison" or nil }) },
+	}, 12
+end, { "showControls", "ccFirst", "showDispel", "debuffCountdown" })
+
 -- Auras privées des boss (maquette : illPrivate) : deux auras à la place et à la taille réglées, au cadre où le jeu
 -- dessine les vraies (Z.PrivateHolder, Auras.lua). Images déjà employées par le mode test (Preview.lua).
 ILL.PRIVATE = { ILL.ICONS .. "Spell_Shadow_AbominationExplosion", ILL.ICONS .. "Spell_Nature_Slow" }
@@ -9227,6 +9244,8 @@ local function Chapters()
 				{ "check", "bossDebuffs", "Affaiblissement important en grand", short = "Important en grand", "Ceux des boss, et ceux de votre liste « À mettre en avant », plus bas." },
 				{ "check", "importantGlow", "Contour lumineux si important", short = "Contour lumineux", "La case s'entoure d'un contour doré qui pulse. Marche en combat pour les affaiblissements de boss : le jeu décide lui-même." },
 				{ "check", "showControls", "Joueur sous contrôle", "Étourdi, apeuré, métamorphosé, endormi... : l'icône du contrôle au centre de la case, avec un liseré rouge. Le jeu le reconnaît lui-même, même en combat.", desc = "Étourdi, apeuré, métamorphosé : son icône au centre de la case." },
+				{ "custom", ILL.CcFirst },
+				{ "check", "ccFirst", "Contrôle à dissiper d'abord", "Un contrôle que vous pouvez dissiper passe devant les autres, au centre de la case, avec la couleur de son type.", dep = { "showControls", true } },
 				{ "check", "importantSound", "Son pour ceux de ma liste", short = "Son pour ma liste", "Un son d'alerte quand un affaiblissement de la liste « À mettre en avant » est posé. En combat, le jeu cache souvent le nom des affaiblissements de boss : le son ne peut alors pas partir." },
 				ListBox("importantNames", "À mettre en avant", "Toujours montrés en tête de la rangée, quel que soit le mode, même s'ils sont dans « À ignorer » ; en grand comme ceux des boss, avec contour lumineux et son. Un nom, un numéro, ou Maj-clic sur un sort. Un nom en gris n'est pas encore reconnu en combat : survolez-le.", nil, nil, ImportantStatus),
 			} },

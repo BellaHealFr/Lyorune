@@ -163,6 +163,8 @@ local steps = {
 			-- Sort incanté sur moi (1.72.0)
 			if db.castOnMe then text = text .. "\n\n" .. L["Un contour rouge lumineux autour de votre case : un ennemi incante un sort sur vous."] end
 			if db.castCC then text = text .. "\n\n" .. L["Une teinte sur la case de votre cible et sur la vôtre : le sort qu'elle incante est important, selon le jeu."] end
+			-- Contrôle à dissiper d'abord (1.72.0)
+			if db.ccFirst and db.showControls then text = text .. "\n\n" .. L["Au centre, une icône au liseré bleu, violet, brun ou vert : un contrôle que vous pouvez dissiper (Métamorphose, Peur...). Il passe devant les autres contrôles."] end
 			if db.flagMark then text = text .. "\n\n" .. L["Un fanion à la place de la couronne : en champ de bataille, ce joueur porte le drapeau."] end
 			-- Mana (étape 23) : seulement ce qui est allumé, et rien sur ma mana pour une classe sans mana
 			local mana = {}

@@ -262,6 +262,7 @@ local function NewLive()
 		if alive and (i % 6 == 3 or i % 7 == 5) then
 			s.debuff, s.kind = 6 + i % 9, math.floor(i / 6) % #DISPEL_COLORS + 1
 			s.dispel = i % 6 == 3
+			if i == 3 then s.kind = 3 end -- (poison : avec le contrôle ci-dessous, le sommeil de poison de « ccFirst »)
 		end
 		if alive and i % 11 == 3 then s.control = 6 end -- une métamorphose qui finit par passer
 		s.buffs = alive and MissingAtStart(i) or {}
@@ -973,7 +974,15 @@ local function Fill(cell, index, sample, pose)
 		end
 	end
 	if db.showControls and not dead and (sample or (state and state.control) or (not state and index % 11 == 3)) then
-		Sample(Z.ControlIcon(cell), "Interface\\Icons\\Spell_Nature_Polymorph", L["Joueur sous contrôle"], true)
+		local icon = Z.ControlIcon(cell)
+		if db.ccFirst and toDispel then
+			-- contrôle à dissiper d'abord (1.72.0) : un sommeil que je dissipe, liseré à la couleur du cadre de dissipation
+			Sample(icon, "Interface\\Icons\\Spell_Nature_Sleep", L["Contrôle à dissiper"], true)
+			local rgb = posedKind and Z.DISPEL_RGB[posedKind] or DISPEL_COLORS[kind]
+			icon.border:SetColor(rgb[1], rgb[2], rgb[3], 1)
+		else
+			Sample(icon, "Interface\\Icons\\Spell_Nature_Polymorph", L["Joueur sous contrôle"], true)
+		end
 	end
 	-- Bande des affaiblissements importants (Options.lua, 10g2) : la grande icône (bigAura) et le contrôle subi
 	-- (controlAura), { name, texture, left, duration }, figés à leur part, aux places des vraies cases (Auras.lua) ;
@@ -988,7 +997,12 @@ local function Fill(cell, index, sample, pose)
 			Freeze(pose, icon.cooldown)
 		end
 		if pose.bigAura and db.bossDebuffs then Posed(Z.BigIcon(cell), pose.bigAura) end
-		if pose.controlAura and db.showControls then Posed(Z.ControlIcon(cell), pose.controlAura) end
+		if pose.controlAura and db.showControls then
+			local icon, kind = Z.ControlIcon(cell), db.ccFirst and pose.controlAura.dispelName
+			Posed(icon, pose.controlAura)
+			-- (contrôle à dissiper d'abord : le liseré de son type, comme les vraies cases)
+			if kind and Z.DISPEL_RGB[kind] then icon.border:SetColor(Z.DISPEL_RGB[kind][1], Z.DISPEL_RGB[kind][2], Z.DISPEL_RGB[kind][3], 1) end
+		end
 		if pose.glow and db.importantGlow then Z.ImportantGlow(cell):Show() end
 	end
 	if pose and pose.private and db.privateAuras and not dead then -- (cadre gardé par l'éditeur de placement : sans pose, rien)
@@ -1127,7 +1141,7 @@ end
 -- health, mine (mon soin en route), others (celui d'un autre soigneur), shield, healAbsorb, hotLeft (mes soins sur
 -- la durée sur la barre), pending ; veil (voile de l'incantation, de 0 à 1), range (1 : hors de portée, 2 : très
 -- loin), los (œil hors de vue), dispelKind (un type que je dissipe : cadre et image du type), debuffs (la rangée des
--- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), threat (menace, 0 à 3), target (bordure de ma cible), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi), bigAura et controlAura (grande icône et contrôle subi), glow (contour doré), leader (false : ni couronne ni drapeau d'assistant), role ("TANK", "HEALER", autre : un DPS ; false : sans icône de rôle), flag (fanion du porteur du drapeau : "Alliance", "Horde" ou "Neutral"), castOnMe, castCC, caster, castWho, castWhoClass (sort incanté sur moi, Targeted.lua),
+-- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), threat (menace, 0 à 3), target (bordure de ma cible), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi), bigAura et controlAura (grande icône et contrôle subi ; controlAura.dispelName : un contrôle que je dissipe, liseré de son type avec « ccFirst »), glow (contour doré), leader (false : ni couronne ni drapeau d'assistant), role ("TANK", "HEALER", autre : un DPS ; false : sans icône de rôle), flag (fanion du porteur du drapeau : "Alliance", "Horde" ou "Neutral"), castOnMe, castCC, caster, castWho, castWhoClass (sort incanté sur moi, Targeted.lua),
 -- private (images des auras privées) ; glide (posé par UI.Band : les barres glissent). Aucune valeur lue sur un vrai
 -- joueur.
 function Z.FakePose(fields)

@@ -2219,4 +2219,12 @@ Z.translations.enUS = {
 	["Votre cible incante %s"] = "Your target casts %s",
 	["Un instant au-dessus de vos cases, puis il s'efface"] = "A moment above your cells, then it fades",
 	["Un monstre que Lyorune ne voit pas (ni votre cible, ni une barre de nom) : sans nom"] = "A monster Lyorune does not see (neither your target nor a nameplate): no name",
+	-- Contrôle à dissiper d'abord (1.72.0)
+	["Contrôle à dissiper d'abord"] = "Dispellable crowd control first",
+	["Un contrôle que vous pouvez dissiper passe devant les autres, au centre de la case, avec la couleur de son type."] = "A crowd control you can dispel comes before the others, in the centre of the cell, in the colour of its type.",
+	["Contrôle à dissiper"] = "Crowd control to dispel",
+	["Sommeil (poison)"] = "Sleep (poison)",
+	["Sommeil (poison) que vous dissipez : couleur du type, et la case s'allume"] = "Sleep (poison) you dispel: colour of its type, and the cell lights up",
+	["Au centre, une icône au liseré bleu, violet, brun ou vert : un contrôle que vous pouvez dissiper (Métamorphose, Peur...). Il passe devant les autres contrôles."] = "In the centre, an icon with a blue, purple, brown or green edge: a crowd control you can dispel (Polymorph, Fear...). It comes before the other crowd controls.",
+	["Liseré rouge pour tous les contrôles"] = "Red edge for every crowd control",
 }

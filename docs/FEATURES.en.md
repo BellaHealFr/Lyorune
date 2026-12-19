@@ -140,6 +140,8 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - The frame lights up when you can remove a magic effect, a curse, a disease or a poison.
 - A small type badge (magic drop, curse skull...) sits on the corner of each debuff you can dispel, and each icon's edge takes the colour of its type.
 - Up to 3 debuffs to dispel per cell, the most important first, with their seconds left, even in combat.
+- Dispellable crowd control first (optional): a crowd control you can dispel comes before the others in the centre of
+  the cell, its edge in the colour of its type.
 - Hover a debuff on the cell: the game's small tooltip tells what it does, even in combat; clicks and hover keys
   always go to the cell (Always, Out of combat or No). If you like, every icon gets one (heals over time,
   defensives, corners).

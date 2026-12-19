@@ -145,6 +145,8 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
   couleur de son type.
 - Jusqu'à 3 affaiblissements à dissiper par case, le plus important d'abord, avec leurs secondes restantes, même en
   combat.
+- Contrôle à dissiper d'abord (au choix) : un contrôle que vous pouvez dissiper passe devant les autres au centre de la
+  case, liseré à la couleur de son type.
 - Survolez un affaiblissement de la case : la petite infobulle du jeu dit ce qu'il fait, même en combat ; le clic et
   les touches au survol partent toujours sur la case (Toujours, Hors combat ou Non). Au choix, toutes les icônes
   en ont une (soins sur la durée, défensifs, coins).
