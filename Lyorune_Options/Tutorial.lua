@@ -162,7 +162,7 @@ local steps = {
 			if db.hitMark then text = text .. "\n\n" .. L["Un viseur aux quatre angles d'une case : le joueur que votre cible frappe."] end
 			-- Sort incanté sur moi (1.72.0)
 			if db.castOnMe then text = text .. "\n\n" .. L["Un contour rouge lumineux autour de votre case : un ennemi incante un sort sur vous."] end
-			if db.castCC then text = text .. "\n\n" .. L["Une teinte sur la case de votre cible et sur la vôtre : le sort qu'elle incante est important, selon le jeu."] end
+			if db.castCC then text = text .. "\n\n" .. L["Une teinte sur la case de votre cible, et sur la vôtre si le sort vous vise : le sort qu'elle incante est important, selon le jeu."] end
 			-- Contrôle à dissiper d'abord (1.72.0)
 			if db.ccFirst and db.showControls then text = text .. "\n\n" .. L["Au centre, une icône au liseré bleu, violet, brun ou vert : un contrôle que vous pouvez dissiper (Métamorphose, Peur...). Il passe devant les autres contrôles."] end
 			-- Perte de contrôle (1.72.0)

@@ -96,7 +96,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - In battlegrounds, flag carrier: a pennant in place of the crown.
 - In dungeons and raids, player hit by my target (a crosshair on the four corners, following my target or my focus), through
   the threat of enemy nameplates.
-- Spell cast on me: the game's outline on my cell while an enemy casts a spell on me, the name of the targeted player on
+- Spell cast on me (optional): the game's outline on my cell while an enemy casts a spell on me, the name of the targeted player on
   the Target and Focus cells, a tint when the game deems the spell important, and who interrupted my spell.
 - Range in three levels.
 - Group leader (never on top of the role icon).
@@ -209,6 +209,8 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 
 - One profile per group size, battleground and specialization, applied automatically; if I want, one per battleground
   size (10, 15, 40).
+- Profile as soon as you enter an instance (optional): in raids and battlegrounds, the profile for the size the instance
+  expects, right from the start, instead of changing while the group fills up; in a raid group only.
 - Copy just one part of a profile to another.
 - Send your configuration to a friend, with a code or directly in game.
 

@@ -37,6 +37,12 @@ Z.optionalAPI = {
 	"GetShapeshiftForm", "GetShapeshiftFormInfo", -- posture ou forme de tank (Data.lua : Z.MyTankForm)
 	"C_NamePlate.GetNamePlateForUnit", -- joueur frappé par ma cible (Aim.lua : PlateOf)
 	"GetCVarBool", -- barres de nom des ennemis affichées (Aim.lua : Z.EnemyPlatesShown), sort au survol (Options.lua)
+	"PlayerIsSpellTarget", -- sort incanté sur moi (Targeted.lua : Refresh)
+	"UnitShouldDisplaySpellTargetName", "UnitSpellTargetName", "UnitSpellTargetClass", -- nom du joueur visé (Targeted.lua : VictimOf)
+	"C_Spell.IsSpellImportant", -- sort important (Targeted.lua : Important)
+	"GetPlayerInfoByGUID", "UnitTokenFromGUID", -- qui a coupé mon sort (Targeted.lua : NameOf)
+	"C_LossOfControl.GetActiveLossOfControlDataByUnit", "C_LossOfControl.GetActiveLossOfControlDataCountByUnit",
+	"C_LossOfControl.GetActiveLossOfControlDuration", -- perte de contrôle sur la case (Loss.lua : Z.HasLoss, Z.UpdateLoss)
 }
 
 -- Fonctions absentes d'une liste (Z.requiredAPI au départ)

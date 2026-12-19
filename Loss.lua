@@ -74,7 +74,8 @@ function Z.LossLock(icon, shown)
 	lock:Show()
 end
 
--- Liseré rouge du soigneur : le dessin du cadre de dissipation (2 pixels dans la case), au-dessus de lui
+-- Liseré rouge du soigneur : le dessin du cadre de dissipation (2 pixels dans la case), au-dessus de lui : +4, comme
+-- l'icône de perte de contrôle (le cadre de dissipation des conteneurs est dans les places fixes, +3 ; l'ancien, +1)
 function Z.LossEdge(b, shown)
 	local edge = b.lossEdge
 	if not shown then
@@ -83,7 +84,7 @@ function Z.LossEdge(b, shown)
 	end
 	if not edge then
 		edge = UI.Border(b.over, 2)
-		edge:SetFrameLevel(b.over:GetFrameLevel() + 2)
+		edge:SetFrameLevel(b.over:GetFrameLevel() + 4)
 		local rgb = Z.LOSS_HEALER_EDGE
 		edge:SetColor(rgb[1], rgb[2], rgb[3], 1)
 		b.lossEdge = edge
@@ -100,7 +101,7 @@ end
 function Z.UpdateLoss(b)
 	local db = Z.db
 	local unit = b.unit
-	if not (b.lossListen and unit and Z.HasLoss()) then return Clear(b) end
+	if not (b.lossListen and db.locShow and unit and Z.HasLoss()) then return Clear(b) end
 	local data, index = Pick(unit)
 	if not data then return Clear(b) end
 	local icon = Z.LossIcon(b)

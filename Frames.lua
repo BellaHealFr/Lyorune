@@ -902,7 +902,7 @@ local function UpdateRole(b)
 		if drinks and not b.boxes and Z.QueueAuras then Z.QueueAuras(b) end
 	end
 	-- Perte de contrôle (Loss.lua, 1.72.0) : seulement sur les cases du groupe (joueurs et familiers), comme la maquette
-	if Z.WatchLoss and unit and (unit == "player" or unit:find("^party") or unit:find("^raid")) then Z.WatchLoss(b, role == "HEALER") end
+	if Z.WatchLoss and unit and (unit == "player" or unit == "pet" or unit:find("^party") or unit:find("^raid")) then Z.WatchLoss(b, role == "HEALER") end
 	-- Les événements de mana servent à la barre comme à l'icône
 	local listen = wanted or drop
 	if listen ~= b.powerListen then

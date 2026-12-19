@@ -1,6 +1,6 @@
 -- Lyorune (c) 2026 BellaDroode. Tous droits réservés, voir LICENSE.
 -- Lyorune - Targeted.lua : sort incanté sur moi (chapitre Joueurs, onglet Ciblage, 1.72.0).
---   castOnMe : ma case prend le repère du jeu pendant que ma cible, ma focalisation ou un ennemi à barre de nom
+--   castOnMe : ma case prend le repère du jeu pendant qu'un ennemi (ma cible, ma focalisation ou une barre de nom)
 --     incante un sort sur moi. Le jeu le dit par PlayerIsSpellTarget (réponse secrète), et pose lui-même l'image
 --     « ui-hud-nameplates-targetedbyenemy » autour de sa barre d'incantation, 4 pixels plus grande de chaque côté
 --     (code du jeu, branche forever : CastingBarFrame.lua, UpdateHighlightWhenCastTarget ; Blizzard_NamePlateCastingBar.lua).
@@ -199,22 +199,34 @@ local function VictimOf(token)
 	return name, class
 end
 
--- La case Cible ou Focalisation de cette unité, si elle est montrée
+-- La case Cible ou Focalisation de cette unité, même cachée : le jeu ne la montre qu'à l'image suivante (RegisterUnitWatch,
+-- SecureStateDriver.lua), elle est déjà juste quand elle paraît
 local function CasterCell(token)
 	for _, b in pairs(Z.extraButtons or {}) do
-		if b.unit == token and b:IsVisible() then return b end
+		if b.unit == token then return b end
 	end
+end
+
+-- Un ennemi ? Le jeu répond pour toute unité qui incante sur moi, un allié qui me soigne compris (PlayerIsSpellTarget) :
+-- le repère est celui des ennemis. Lu à chaque fois (un allié sous contrôle mental devient ennemi) ; réponse jamais
+-- secrète (documentation, UnitCanAttack) ; sans réponse, comme avant : le jeu décide seul.
+local function Hostile(token)
+	local ok, yes = pcall(UnitCanAttack, "player", token)
+	if not ok or issecret(yes) then return true end
+	return yes and true or false
 end
 
 -- Tout ce qu'une incantation de token change : mon repère, sa case. gone : barre de nom partie (rien à relire).
 local function Refresh(token, gone)
 	local db = Z.db
+	local own = token == "target" or token == "focus" -- (sa case montre aussi l'incantation d'un allié)
+	local enemy = listening and not gone and Hostile(token)
 	local casting, spell = false, nil
-	if listening and not gone then casting, spell = CastOf(token) end
+	if enemy or (listening and not gone and own) then casting, spell = CastOf(token) end
 	local important
 	if casting and db.castCC then important = Important(spell) end
-	-- ma case : le repère, et la teinte si le sort me vise
-	local cell = casting and (db.castOnMe or db.castCC) and Z.MyCell and Z.MyCell() or nil
+	-- ma case : le repère d'un ennemi, et la teinte si le sort me vise
+	local cell = casting and enemy and (db.castOnMe or db.castCC) and Z.MyCell and Z.MyCell() or nil
 	local before = active[token]
 	if before and before ~= cell then Z.PaintCastMark(before, token, nil) end
 	active[token] = cell
@@ -225,7 +237,7 @@ local function Refresh(token, gone)
 		Z.PaintCastMark(cell, token, onMe, important)
 	end
 	-- sa case, Cible ou Focalisation : la teinte, et sur qui
-	if token == "target" or token == "focus" then
+	if own then
 		local caster = CasterCell(token)
 		if caster then
 			local name, class
@@ -332,10 +344,13 @@ function Z.ShowInterrupt(spellID, by)
 	if not issecret(by) then name = NameOf(by) end
 	local f = Note()
 	Z.InterruptText(f, spell, name)
-	-- au-dessus de mes cases, sinon en haut de l'écran
+	-- au-dessus de mes cases (le premier cadre montré : « Groupe », sinon le premier groupe du raid), sinon en haut de l'écran
 	f:ClearAllPoints()
-	local header = Z.header
-	if header and header:IsVisible() then f:SetPoint("BOTTOM", header, "TOP", 0, 22)
+	local header
+	for _, h in ipairs(Z.headers or {}) do
+		if not (h.def and h.def.extra) and h:IsVisible() then header = h break end
+	end
+	if header then f:SetPoint("BOTTOM", header, "TOP", 0, 22)
 	else f:SetPoint("TOP", UIParent, "TOP", 0, -180) end
 	f:Show()
 	noteSerial = noteSerial + 1
@@ -343,7 +358,9 @@ function Z.ShowInterrupt(spellID, by)
 	C_Timer.After(NOTE_TIME, function() if serial == noteSerial then f:Hide() end end)
 end
 
-mine:SetScript("OnEvent", function(_, event, _, _, spellID, by)
+-- (sort renforcé : le 4e argument dit s'il est allé au bout, celui qui l'a coupé vient en 5e ; documentation de l'API)
+mine:SetScript("OnEvent", function(_, event, _, _, spellID, by, byEmpower)
+	if event == "UNIT_SPELLCAST_EMPOWER_STOP" then by = byEmpower end
 	if Z.db.interruptMe then Z:Try(event, Z.ShowInterrupt, spellID, by) end
 end)
 
@@ -383,7 +400,7 @@ function Z:RefreshTargeted()
 	local wantInterrupt = db.interruptMe and true or false
 	if wantInterrupt ~= interruptOn then
 		interruptOn = wantInterrupt
-		for _, event in ipairs({ "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_CHANNEL_STOP" }) do
+		for _, event in ipairs({ "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_EMPOWER_STOP" }) do
 			if wantInterrupt then pcall(mine.RegisterUnitEvent, mine, event, "player") else mine:UnregisterEvent(event) end
 		end
 	end
@@ -391,7 +408,6 @@ function Z:RefreshTargeted()
 	Refresh("target")
 	Refresh("focus")
 	for token in pairs(watched) do Refresh(token) end
-	for token in pairs(active) do if not watched[token] and token ~= "target" and token ~= "focus" then Refresh(token, true) end end
 end
 
 -- Connexion, /reload : l'écoute s'ouvre d'elle-même si un réglage est coché (après Core.lua : les cases existent)

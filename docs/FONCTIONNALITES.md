@@ -98,7 +98,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - En champ de bataille, porteur du drapeau : un fanion à la place de la couronne.
 - En donjon et en raid, joueur frappé par ma cible (viseur aux quatre angles, qui suit ma cible ou ma focalisation), par la
   menace des barres de nom ennemies.
-- Sort incanté sur moi : le contour du jeu sur ma case pendant qu'un ennemi m'incante un sort, le nom du joueur visé
+- Sort incanté sur moi (au choix) : le contour du jeu sur ma case pendant qu'un ennemi m'incante un sort, le nom du joueur visé
   sur les cases Cible et Focalisation, une teinte quand le jeu juge le sort important, et qui a coupé mon sort.
 - Portée en trois paliers.
 - Chef de groupe (jamais sur l'icône de rôle).
@@ -216,6 +216,8 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 
 - Un profil par taille de groupe, champ de bataille et spécialisation, appliqué tout seul ; si je veux, un par taille
   de champ de bataille (10, 15, 40).
+- Profil dès l'entrée en instance (au choix) : en raid et en champ de bataille, le profil de la taille prévue par
+  l'instance dès l'entrée, au lieu de changer pendant que le groupe se remplit ; en groupe de raid seulement.
 - Copie d'une seule partie d'un profil à un autre.
 - Envoyez votre configuration à un ami, par un code ou directement en jeu.
 

@@ -475,31 +475,33 @@ function Z.DefensiveIcon(b, index)
 	return icon
 end
 
+-- Une icône à la place et à la taille du contrôle (point C), à son niveau, liseré rouge des contrôles
+local function CenterIcon(b, listKey, iconKey, level)
+	local dx, dy = Z.Offset("controls")
+	b[listKey] = b[listKey] or {}
+	local icon = RowIcon(b, b[listKey], 1, (b.rows or Z.AuraRows()).controls, dx, dy)
+	b[iconKey] = icon
+	icon:SetFrameLevel(b.over:GetFrameLevel() + level)
+	icon.border:SetColor(Z.CONTROL_EDGE[1], Z.CONTROL_EDGE[2], Z.CONTROL_EDGE[3], 1)
+	return icon
+end
+
 -- Contrôle et affaiblissement important : au centre, l'un sur l'autre (point C), le contrôle par-dessus, comme les
 -- conteneurs du jeu (Containers.lua) ; l'icône centrale reste dessous (Frames.lua)
 function Z.ControlIcon(b)
-	local dx, dy = Z.Offset("controls")
-	b.controlList = b.controlList or {}
-	b.controlIcon = RowIcon(b, b.controlList, 1, (b.rows or Z.AuraRows()).controls, dx, dy)
-	b.controlIcon:SetFrameLevel(b.over:GetFrameLevel() + 5)
-	b.controlIcon.border:SetColor(Z.CONTROL_EDGE[1], Z.CONTROL_EDGE[2], Z.CONTROL_EDGE[3], 1)
-	return b.controlIcon
+	return CenterIcon(b, "controlList", "controlIcon", 5)
 end
 
 -- Perte de contrôle (Loss.lua, 1.72.0) : à la place et à la taille du contrôle, un cran dessous (+4, sous le contrôle
 -- +5 et ses conteneurs) : quand le jeu montre le contrôle comme une aura, il la couvre, une seule icône se voit
 function Z.LossIcon(b)
-	local dx, dy = Z.Offset("controls")
-	b.lossList = b.lossList or {}
-	b.lossIcon = RowIcon(b, b.lossList, 1, (b.rows or Z.AuraRows()).controls, dx, dy)
-	b.lossIcon:SetFrameLevel(b.over:GetFrameLevel() + 4)
-	b.lossIcon.border:SetColor(Z.CONTROL_EDGE[1], Z.CONTROL_EDGE[2], Z.CONTROL_EDGE[3], 1)
-	local cooldown = b.lossIcon.cooldown
+	local icon = CenterIcon(b, "lossList", "lossIcon", 4)
+	local cooldown = icon.cooldown
 	if not cooldown.cell then -- la fin du cadran relit la case (le jeu ne prévient pas toujours) : elle se cache, ou une autre suit
 		cooldown.cell = b
-		cooldown:SetScript("OnCooldownDone", function(self) Z.UpdateLoss(self.cell) end)
+		cooldown:SetScript("OnCooldownDone", function(self) Z:Try("perte de contrôle", Z.UpdateLoss, self.cell) end)
 	end
-	return b.lossIcon
+	return icon
 end
 
 function Z.BigIcon(b)
@@ -714,10 +716,8 @@ function Z.HideAuras(b)
 	Z.HideBuffIcons(b)
 	if b.drinkIcon then b.drinkIcon:Hide() end
 	if b.glow then b.glow:Hide() end
-	-- perte de contrôle (Loss.lua) : cachée, puis remise à sa nouvelle place sur une vraie case qui l'écoute
-	if b.lossIcon then b.lossIcon:Hide() end
-	if b.lossEdge then b.lossEdge:Hide() end
-	if b.lossListen and Z.UpdateLoss then Z.UpdateLoss(b) end
+	-- perte de contrôle (Loss.lua) : cachée, ou remise à sa nouvelle place sur une vraie case qui l'écoute
+	if Z.UpdateLoss then Z.UpdateLoss(b) end
 end
 
 -- Contour lumineux qui pulse autour de la case. Le cadre porteur reçoit l'opacité décidée par le jeu,

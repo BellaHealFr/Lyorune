@@ -700,7 +700,7 @@ end
 
 -- Joueurs prévus par l'instance de raid ou le champ de bataille où l'on est (5e réponse de GetInstanceInfo, jamais
 -- secrète selon la documentation ; 10 au Goulet, relevé du 17/12/2026), sinon nil : hors instance, en donjon, ou quand
--- le jeu ne la donne pas encore (0 juste après l'entrée : relue au prochain changement de zone ou du groupe).
+-- le jeu ne la donne pas encore (0 juste après l'entrée : relue une fois 2 secondes plus tard, voir Entered).
 function Z.InstanceSize()
 	local inside, kind = IsInInstance()
 	if not inside or (kind ~= "raid" and kind ~= "pvp") then return nil end
@@ -832,8 +832,20 @@ do
 		lastSize = size
 		Z:CheckAutoProfile()
 	end
+	-- Entrée dans une zone. Profil dès l'entrée : juste après l'entrée, le jeu peut encore répondre 0 joueur prévu ; une
+	-- seule relecture, 2 secondes plus tard (une par entrée, jamais de boucle)
+	local waiting
+	local function Entered()
+		Changed()
+		if waiting or not (Z.db and Z.db.zoneProfile) then return end
+		local inside, kind = IsInInstance()
+		if inside and (kind == "raid" or kind == "pvp") and not Z.InstanceSize() then
+			waiting = true
+			C_Timer.After(2, function() waiting = nil Changed() end)
+		end
+	end
 	Z:OnRosterSettled(Changed) -- palier lu une fois le groupe stable : un seul changement de profil par rafale (C17)
-	Z:On("PLAYER_ENTERING_WORLD", Changed)
+	Z:On("PLAYER_ENTERING_WORLD", Entered)
 	Z:On("ZONE_CHANGED_NEW_AREA", Changed)
 	Z:On("PLAYER_LOGIN", function()
 		Z:MakeCharProfile()

@@ -76,6 +76,12 @@ local HEALTH = { 100, 62, 100, 18, 85, 100, 0, 45, 100, 73 } -- vie des faux jou
 local CLASS_POWER = Z.classPower -- ressource de chaque classe quand ce n'est pas la mana (Data.lua)
 local DISPEL_COLORS = { Z.DISPEL_RGB.Magic, Z.DISPEL_RGB.Curse, Z.DISPEL_RGB.Poison } -- (couleurs des vraies cases, Auras.lua)
 local DISPEL_KINDS = { "Magic", "Curse", "Poison" } -- les mêmes types, pour l'icône du type à dissiper
+
+-- Contrôle à dissiper d'abord (1.72.0) : le liseré à la couleur de son type (rgb, rien : inchangé) et son badge (nil : aucun)
+local function TypedControl(icon, rgb, badge)
+	if rgb then icon.border:SetColor(rgb[1], rgb[2], rgb[3], 1) end
+	Z.DispelBadge(icon, badge)
+end
 -- Icônes d'exemple : affaiblissements, gros défensifs, buffs à reposer (créées une fois, lues à chaque dessin)
 local DEBUFF_TEXTURES = { "Interface\\Icons\\Spell_Shadow_CurseOfTounges", "Interface\\Icons\\Spell_Nature_Slow",
 	"Interface\\Icons\\Spell_Shadow_AbominationExplosion" }
@@ -981,9 +987,8 @@ local function Fill(cell, index, sample, pose)
 		if db.ccFirst and toDispel then
 			-- contrôle à dissiper d'abord (1.72.0) : un sommeil que je dissipe, liseré à la couleur du cadre de dissipation
 			Sample(icon, "Interface\\Icons\\Spell_Nature_Sleep", L["Contrôle à dissiper"], true)
-			local rgb = posedKind and Z.DISPEL_RGB[posedKind] or DISPEL_COLORS[kind]
-			icon.border:SetColor(rgb[1], rgb[2], rgb[3], 1)
-			Z.DispelBadge(icon, db.dispelIcon and (posedKind or DISPEL_KINDS[kind]) or nil) -- (badge du type)
+			TypedControl(icon, posedKind and Z.DISPEL_RGB[posedKind] or DISPEL_COLORS[kind],
+				db.dispelIcon and (posedKind or DISPEL_KINDS[kind]) or nil)
 		else
 			Sample(icon, "Interface\\Icons\\Spell_Nature_Polymorph", L["Joueur sous contrôle"], true)
 			Z.DispelBadge(icon, nil)
@@ -1002,7 +1007,7 @@ local function Fill(cell, index, sample, pose)
 		icon.cooldown:SetCooldown(start, loss.duration)
 		icon.cooldown:SetDrawSwipe(true)
 		Z.SetCountdown(icon, db.debuffCountdown)
-		Freeze(pose, icon.cooldown)
+		Freeze(pose or not state, icon.cooldown) -- (figée aussi sur une case fixe : la fin du cadran la cacherait, Z.LossIcon)
 		Z.LossLock(icon, loss.lock and true or false)
 		Z.LossEdge(cell, db.locHealer and role == "HEALER")
 	end
@@ -1022,9 +1027,8 @@ local function Fill(cell, index, sample, pose)
 		if pose.controlAura and db.showControls then
 			local icon, kind = Z.ControlIcon(cell), db.ccFirst and pose.controlAura.dispelName
 			Posed(icon, pose.controlAura)
-			-- (contrôle à dissiper d'abord : le liseré de son type, comme les vraies cases)
-			if kind and Z.DISPEL_RGB[kind] then icon.border:SetColor(Z.DISPEL_RGB[kind][1], Z.DISPEL_RGB[kind][2], Z.DISPEL_RGB[kind][3], 1) end
-			Z.DispelBadge(icon, (kind and db.dispelIcon) and kind or nil) -- (et son badge, avec « Icône du type à dissiper »)
+			-- (contrôle à dissiper d'abord : le liseré de son type, et son badge avec « Icône du type à dissiper »)
+			TypedControl(icon, kind and Z.DISPEL_RGB[kind], (kind and db.dispelIcon) and kind or nil)
 		end
 		if pose.glow and db.importantGlow then Z.ImportantGlow(cell):Show() end
 	end

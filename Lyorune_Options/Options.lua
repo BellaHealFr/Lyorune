@@ -5554,48 +5554,53 @@ ILL.Important = ILL.Make(function()
 end, { "bossDebuffs", "importantGlow", "showControls", "showDebuffs", "debuffMode", "debuffCountdown", "corners" })
 
 -- Contrôle à dissiper d'abord (maquette du ciblage : addDebuffs, 1.72.0) : un sommeil de poison sur une case. Coché :
--- liseré à la couleur du type et cadre de dissipation (s'il est allumé) ; décoché : le liseré rouge des contrôles
+-- liseré à la couleur du type ; décoché : le liseré rouge des contrôles. Le cadre de dissipation s'allume dans les deux
+-- cas s'il est coché (comme en jeu : il vient de la liste des affaiblissements à dissiper, pas de ce réglage)
 ILL.SLEEP = { name = "Sommeil (poison)", texture = "Spell_Nature_Sleep", left = 6, duration = 8 }
-ILL.CcFirst = ILL.Make(function()
-	local db = Z.db
+function ILL.PoisonSleep()
 	local sleep = ILL.Posed(ILL.SLEEP)
 	sleep.dispelName = "Poison"
+	return sleep
+end
+ILL.CcFirst = ILL.Make(function()
+	local db = Z.db
 	local on = db.showControls and db.ccFirst
+	local badge, lit = on and db.dispelIcon, on and db.showDispel
 	return {
 		{ index = ILL.PLACES[1], w = 130, h = 50, go = "ccFirst",
 			caption = L[not db.showControls and "Contrôle non montré"
-				or on and db.dispelIcon and "Sommeil (poison) que vous dissipez : couleur du type, badge du poison, et la case s'allume"
-				or on and "Sommeil (poison) que vous dissipez : couleur du type, et la case s'allume"
+				or badge and lit and "Sommeil (poison) que vous dissipez : couleur du type, badge du poison, et la case s'allume"
+				or badge and "Sommeil (poison) que vous dissipez : couleur du type et badge du poison"
+				or lit and "Sommeil (poison) que vous dissipez : couleur du type, et la case s'allume"
+				or on and "Sommeil (poison) que vous dissipez : couleur du type"
 				or "Liseré rouge pour tous les contrôles"],
-			pose = Z.FakePose({ class = "WARRIOR", health = 81, controlAura = sleep, dispelKind = on and "Poison" or nil }) },
+			pose = Z.FakePose({ class = "WARRIOR", health = 81, controlAura = ILL.PoisonSleep(), dispelKind = "Poison" }) },
 	}, 12
 end, { "showControls", "ccFirst", "showDispel", "dispelIcon", "debuffCountdown" })
 
 -- Perte de contrôle (maquette du ciblage : secLoc, 1.72.0) : un soigneur réduit au silence (liseré rouge au choix), un
--- joueur interrompu (école verrouillée, cadenas), et le même sommeil vu par les deux (le contrôle couvre la perte de
--- contrôle : une seule icône). Images vérifiées sur Forever : Silence, Coup de pied.
+-- joueur interrompu (école verrouillée, cadenas), et un sommeil à la fois contrôle et perte de contrôle (le contrôle
+-- couvre la perte de contrôle : une seule icône). Images vérifiées sur Forever : Silence, Coup de pied.
 ILL.SILENCE = { name = "Réduit au silence", texture = "Spell_Shadow_ImpPhaseShift", left = 4, duration = 6 }
 ILL.KICK = { name = "École verrouillée", texture = "Ability_Kick", left = 3, duration = 4 }
 ILL.Loss = ILL.Make(function()
 	local db = Z.db
 	local on = db.locShow
-	local sleep = ILL.Posed(ILL.SLEEP)
-	sleep.dispelName = "Poison"
+	local sleep = ILL.PoisonSleep()
 	local silence, kick = ILL.Posed(ILL.SILENCE), ILL.Posed(ILL.KICK)
 	kick.lock = true
-	local first = db.showControls and db.ccFirst
 	return {
 		{ index = ILL.PLACES[1], w = 130, h = 50, go = "locShow",
-			caption = on and (L["Ishka, soigneur, réduit au silence : 4 s"] .. (db.locHealer and L[", liseré rouge"] or ""))
+			caption = on and (L["Soigneur réduit au silence : 4 s"] .. (db.locHealer and L[", liseré rouge"] or ""))
 				or L["Un silence ne se voit pas"],
 			pose = Z.FakePose({ class = "PRIEST", name = "", health = 72, role = "HEALER", loss = silence }) },
 		{ index = ILL.PLACES[2], w = 130, h = 50, go = "locShow",
 			caption = L[on and "Interrompu : école du Sacré verrouillée 3 s, cadenas" or "Rien ne dit qu'il est interrompu"],
 			pose = Z.FakePose({ class = "PALADIN", name = "", health = 85, role = false, loss = kick }) },
 		{ index = ILL.PLACES[3], w = 130, h = 50, go = "locShow",
-			caption = L[on and "Le même sommeil vu par les deux : une seule icône" or "Un sommeil : l'icône des contrôles"],
+			caption = L[on and "Un sommeil, contrôle et perte de contrôle à la fois : une seule icône" or "Un sommeil : l'icône des contrôles"],
 			pose = Z.FakePose({ class = "WARRIOR", name = "", health = 81, role = false, controlAura = sleep, loss = sleep,
-				dispelKind = first and "Poison" or nil }) },
+				dispelKind = "Poison" }) },
 	}, 12
 end, { "locShow", "locHealer", "showControls", "ccFirst", "showDispel", "dispelIcon", "debuffCountdown" })
 
@@ -6074,17 +6079,18 @@ ILL.PlatesNote = ReadNote(ILL.PlatesText, ILL.PLATES[1], ILL.PLATES[2])
 -- Sort incanté sur moi (Targeted.lua, maquette secCast) : ma cible incante, ma case. Sans « Sort important », un sort
 -- ordinaire (Boule de feu), sinon un sort que le jeu juge important (Peur) : la maquette le choisit à la main, en jeu
 -- c'est le jeu qui le dit. Rien de coupé n'est montré : chaque interrupteur ajoute ce qu'il fait.
+-- Une case de bande sans couronne, icône de rôle ni contour de cible ou de focalisation (sort incanté, drapeau)
+ILL.BARE = { leader = false, role = false, target = false, focus = false }
+function ILL.BarePose(fields)
+	for key, value in pairs(ILL.BARE) do fields[key] = value end
+	return Z.FakePose(fields)
+end
 ILL.CastOnMe = ILL.Make(function()
-	local db, P = Z.db, Z.FakePose
+	local db, Pose = Z.db, ILL.BarePose
 	local cc = db.castCC and true or nil
 	local spell = L[cc and "Peur" or "Boule de feu"]
-	local none = { leader = false, role = false, target = false, focus = false }
-	local function Pose(fields)
-		for key, value in pairs(none) do fields[key] = value end
-		return P(fields)
-	end
 	local mine = L[db.castOnMe and "Votre case : le repère du jeu, le temps de l'incantation" or "Rien ne vous prévient"]
-	if cc then mine = mine .. ". " .. L["Le jeu le juge important : la même teinte sur sa case et la vôtre"] end
+	if cc then mine = mine .. ". " .. L["Le jeu le juge important et il vous vise : la même teinte sur sa case et la vôtre"] end
 	return {
 		{ index = 7, w = 130, h = 44, go = "castTarget", pose = Pose({ health = 81, enemy = true, name = L["Invocateur"], text = "",
 			caster = true, castCC = cc, castWho = "Bella", castWhoClass = "DRUID" }),
@@ -6114,13 +6120,8 @@ end, { "interruptMe" }, nil, true)
 ILL.FLAG_CAPTION = { Alliance = "Liss porte le drapeau de l'Alliance : le fanion prend la place de la couronne",
 	Horde = "Liss porte le drapeau de la Horde : le fanion prend la place de la couronne" }
 ILL.Flag = ILL.Make(function()
-	local P, ours = Z.FakePose, Z.EnemyFlag()
+	local Pose, ours = ILL.BarePose, Z.EnemyFlag()
 	local theirs = ours == "Alliance" and "Horde" or ours == "Horde" and "Alliance" or "Neutral"
-	local none = { target = false, focus = false, leader = false, role = false }
-	local function Pose(fields)
-		for key, value in pairs(none) do fields[key] = value end
-		return P(fields)
-	end
 	return {
 		{ index = 2, w = 130, h = 44, go = "flagMark", pose = Pose({ class = "HUNTER", name = "Liss", health = 63, text = "", flag = ours }),
 			caption = L[ILL.FLAG_CAPTION[ours] or ILL.FLAG_CAPTION.Alliance] },
@@ -9514,11 +9515,11 @@ local function Chapters()
 			} },
 			{ "Sort incanté sur moi", {
 				{ "custom", ILL.CastOnMe },
-				{ "check", "castOnMe", "On incante sur moi", "Pendant que votre cible, votre focalisation ou un ennemi proche (barres de nom affichées) incante un sort sur vous, votre case prend le repère que le jeu met sur ses barres de nom. Le jeu cache la réponse à l'addon : Lyorune peut la montrer, mais pas jouer un son." },
+				{ "check", "castOnMe", "On incante sur moi", "Pendant qu'un ennemi incante un sort sur vous (votre cible, votre focalisation, ou un ennemi proche quand les barres de nom sont affichées), votre case prend le repère que le jeu met sur ses barres de nom." },
 				{ "check", "castTarget", "Nom du joueur visé", "Sur les cases Cible et Focalisation : le nom de celui sur qui le sort est incanté, à la couleur de sa classe." },
-				{ "check", "castCC", "Sort important", "Quand le sort que votre cible ou votre focalisation incante est un sort que le jeu juge important (gros dégâts, contrôle, soin puissant...), sa case et la vôtre prennent une teinte. C'est le jeu qui décide : rien à tenir à jour." },
+				{ "check", "castCC", "Sort important", "Quand votre cible ou votre focalisation incante un sort que le jeu juge important (gros dégâts, contrôle, soin puissant...), sa case prend une teinte, et la vôtre aussi quand un ennemi vous vise avec un tel sort. C'est le jeu qui décide : rien à tenir à jour." },
 				{ "check", "interruptMe", "Qui a coupé mon sort", "Quand un ennemi interrompt votre sort, son nom s'affiche un instant au-dessus de vos cases. Le jeu le dit pour vos sorts seulement." },
-				{ "seg", "castCCColor", "Teinte du sort important", pick = MINI.DispoPick("castCCColor"), nil, "Une couleur qui ne sert nulle part ailleurs sur la case.", only = { "castCC", true } },
+				{ "seg", "castCCColor", "Teinte du sort important", pick = MINI.DispoPick("castCCColor"), nil, "Choisissez celle qui se distingue le mieux des autres couleurs de vos cases.", only = { "castCC", true } },
 				{ "custom", ILL.Interrupt, only = { "interruptMe", true } },
 				{ "note", "Le jeu ne dit pas à l'addon si le sort vous vise ni s'il est important : il le montre lui-même sur la case. Pour cela, pas de son possible.", 18 },
 			} },
