@@ -3106,7 +3106,11 @@ local function BigLayers(b, lines)
 			local okShown, visible = pcall(region.IsVisible, region)
 			if not okShown or (not issecret(visible) and not visible) then return end -- secrète : décrite quand même (C44)
 			local _, r, g, bl, a = pcall(region.GetVertexColor, region)
-			local _, alpha = pcall(region.GetEffectiveAlpha, region)
+			-- opacité vue : celle de la texture fois celle, effective, de son cadre (une texture n'a pas GetEffectiveAlpha, C96)
+			local okAlpha, own, seen = pcall(function()
+				return region:GetAlpha(), region:GetParent():GetEffectiveAlpha()
+			end)
+			local alpha = not okAlpha and "?" or (issecret(own) or issecret(seen)) and "secret" or own * seen
 			local _, layer = pcall(region.GetDrawLayer, region)
 			lines[#lines + 1] = ("    couche %s : %s %dx%d couleur=%s,%s,%s,%s opacite=%s"):format(name, tostring(layer),
 				math.floor(w + 0.5), math.floor(h + 0.5), text(r), text(g), text(bl), text(a), text(alpha))

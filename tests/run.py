@@ -12158,6 +12158,29 @@ step("C23 : journal qui s'ouvre malgre une valeur secrete", function()
   assert(ok, err)
 end)
 
+step("C96 : opacite des couches du releve d'etat", function()
+  -- une texture qui couvre la case : son opacite fois celle de la case, jamais le message d'une fonction absente
+  local b = Z.buttons[1]
+  local tex = b:CreateTexture(nil, "OVERLAY")
+  tex:SetAlpha(0.5) b:SetAlpha(0.8) tex._w, tex._h = b._w, b._h
+  local size = function(self) return self._w, self._h end
+  b.GetSize, tex.GetSize, b.GetRegions = size, size, function() return tex end
+  tex.IsObjectType = function(_, kind) return kind == "Texture" end
+  Z.header:SetAttribute("child1", b)
+  local ok, err = pcall(function()
+    local state = table.concat(Z:FrameState(), "\n")
+    assert(not state:find("attempt to call", 1, true), "fonction absente : " .. state)
+    assert(state:find("opacite=0.40", 1, true), "opacite de la couche : " .. state)
+    tex.GetAlpha = function() return MakeSecret(0.5) end
+    state = table.concat(Z:FrameState(), "\n")
+    assert(state:find("opacite=secret", 1, true), "opacite secrete non remplacee")
+  end)
+  b.GetSize, b.GetRegions = nil, nil
+  b:SetAlpha(nil) tex:Hide()
+  Z.header:SetAttribute("child1", nil)
+  assert(ok, err)
+end)
+
 step("C24 et C25 : chef jamais sur l'icone de role, icone des DPS", function()
   local b = Z.buttons[1]
   local old = { shape = Z.db.shape, offset = Z.Offset, roles = UnitGroupRolesAssigned, dps = Z.db.showDpsRole }

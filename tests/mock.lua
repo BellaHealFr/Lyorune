@@ -158,6 +158,12 @@ function Obj:SetDrawLayer(layer, sub) self._layer, self._sublevel = layer, sub e
 function Obj:SetToTargetValue() self._snapped = true end
 function Obj:GetValue() return self._value end
 function Obj:GetAlpha() return self._alpha or 1 end
+-- comme le jeu : pas d'opacité effective sur une texture (C96), seulement sur un cadre
+function Obj:GetEffectiveAlpha()
+	if self._kind == "Texture" then error("attempt to call a nil value", 2) end
+	local parent = self._parent
+	return (self._alpha or 1) * (parent and parent.GetEffectiveAlpha and parent:GetEffectiveAlpha() or 1)
+end
 function Obj:SetFrameStrata(strata) self._strata = strata end
 function Obj:GetFrameStrata() return self._strata or "MEDIUM" end
 function Obj:EnableMouse(on) self._mouse = on and true or false end
