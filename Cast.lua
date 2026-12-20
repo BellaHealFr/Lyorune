@@ -50,6 +50,7 @@ local function MyCell()
 		if Z.MainCell(b) and Z.IsMe(b.unit) then return b end
 	end
 end
+Z.MyCell = MyCell -- (Targeted.lua : le repère « on incante sur moi » se pose sur la même case)
 
 -- Bords d'un cadre en unités de l'interface, et son échelle ; rien si le jeu les cache ou ne les connaît pas
 local function Edges(frame)

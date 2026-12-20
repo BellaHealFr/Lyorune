@@ -74,6 +74,13 @@ Z.defaults = {
 	targetColor = "WHITE",     -- couleur du contour de ma cible
 	focusMark = false,         -- le même contour sur la case de ma focalisation
 	focusColor = "PINK",       -- sa couleur
+	-- Sort incanté sur moi (Targeted.lua, 1.72.0) : ce que le jeu dit d'une incantation de ma cible, de ma focalisation
+	-- et des ennemis à barre de nom ; réponses secrètes montrées telles quelles, jamais comparées
+	castOnMe = false,          -- ma case prend le repère du jeu pendant qu'on incante un sort sur moi
+	castTarget = false,        -- cases Cible et Focalisation : « sur : nom » du joueur visé, à la couleur de sa classe
+	castCC = false,            -- sort que le jeu juge important : une teinte sur la case de l'incantateur et la mienne
+	castCCColor = "YELLOW",    -- cette teinte (jaune au départ, décision de l'auteur du 19/12/2026)
+	interruptMe = false,       -- un instant au-dessus de mes cases : qui a coupé mon sort
 	-- Champ de bataille (Flag.lua, Share.lua, 1.71.0)
 	flagMark = true,           -- fanion du jeu sur la case du porteur du drapeau, et sur la case Cible ou Focalisation
 	bgSizes = false,           -- un profil par taille de champ de bataille (10, 15, 40) au lieu d'un seul
@@ -159,6 +166,9 @@ Z.defaults = {
 	dispelCount = 2,           -- affaiblissements que je peux dissiper montrés avant les autres (le plus important d'abord)
 	bossDebuffs = true,        -- affaiblissement important en grand
 	showControls = true,       -- joueur sous contrôle (étourdi, apeuré, métamorphosé) : l'icône au centre de sa case
+	ccFirst = false,           -- contrôle que je peux dissiper (filtre RAID du jeu) : devant les autres, liseré de son type (1.72.0)
+	locShow = false,           -- perte de contrôle du jeu (silence, école verrouillée...) : icône et temps restant (Loss.lua, 1.72.0)
+	locHealer = false,         -- un soigneur qui perd le contrôle : liseré rouge sur sa case (Loss.lua, 1.72.0)
 	showDefensives = true,     -- gros défensifs posés par n'importe qui (Z.defensives, Data.lua) : leur icône sur la case
 	lowHealth = true, lowHealthAt = 25,
 	missingBuffs = true,       -- buff de groupe manquant (hors combat)
@@ -251,6 +261,7 @@ Z.defaults = {
 	profiles = {},             -- profiles["Raid"] = { width = 80, ... } : seulement les réglages d'apparence
 	activeProfile = "",        -- profil en cours ("" : aucun), enregistré tout seul avant d'en changer
 	autoProfile = false,       -- changer de profil tout seul selon la taille du groupe et la spécialisation
+	zoneProfile = false,       -- en raid et champ de bataille : le profil de la taille prévue par l'instance dès l'entrée
 	autoProfiles = {},         -- par classe et spécialisation : autoProfiles.PRIEST["20"] = "Raid" (PRIEST2 : 2e spécialisation)
 
 	-- Divers
@@ -312,6 +323,7 @@ Z.choices = {
 	manaEdge = { { 0, "Non" }, { 10, "Sous 10 %" }, { 20, "Sous 20 %" }, { 30, "Sous 30 %" }, { 40, "Sous 40 %" } },
 	hitFollow = { { "AUTO", "Ma cible, sinon ma focalisation" }, { "target", "Ma cible" }, { "focus", "Ma focalisation" } },
 	hitColor = { { "ORANGE", "Orange" }, { "CYAN", "Turquoise" }, { "WHITE", "Blanc" } },
+	castCCColor = { { "VIOLET", "Violet" }, { "RED", "Rouge" }, { "YELLOW", "Jaune" } },
 	targetSize = { { "THIN", "Fine" }, { "THICK", "Épaisse" } },
 	targetColor = { { "WHITE", "Blanc" }, { "YELLOW", "Jaune" }, { "PINK", "Rose" } },
 	focusColor = { { "WHITE", "Blanc" }, { "YELLOW", "Jaune" }, { "PINK", "Rose" } },
@@ -372,7 +384,7 @@ Z.notInProfile = {
 	assignMark = true, assignGroups = true, assignPlayers = true, assignFade = true, assignAccept = true,
 	manaAlert = true, manaThreshold = true, manaText = true, regenAlert = true, regenThreshold = true, regenText = true,
 	resAlert = true, resText = true, alertChannel = true, soundDispel = true, soundMana = true,
-	profiles = true, activeProfile = true, autoProfile = true, autoProfiles = true, bgSizes = true,
+	profiles = true, activeProfile = true, autoProfile = true, autoProfiles = true, bgSizes = true, zoneProfile = true,
 	language = true, showNews = true, syncEnabled = true, versionNotice = true, acceptConfigs = true, resSync = true, showRunes = true, windowTheme = true,
 	reduceMotion = true, magicEffects = true, logoAnimation = true, errorNotice = true, tutorialDone = true, wizardDone = true,
 	buffPanel = true, combatKey = true, buffPlace = true, castIndicator = true, buffWatch = true, buffRenew = true, buffGroupAt = true,

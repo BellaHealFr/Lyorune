@@ -76,6 +76,12 @@ local HEALTH = { 100, 62, 100, 18, 85, 100, 0, 45, 100, 73 } -- vie des faux jou
 local CLASS_POWER = Z.classPower -- ressource de chaque classe quand ce n'est pas la mana (Data.lua)
 local DISPEL_COLORS = { Z.DISPEL_RGB.Magic, Z.DISPEL_RGB.Curse, Z.DISPEL_RGB.Poison } -- (couleurs des vraies cases, Auras.lua)
 local DISPEL_KINDS = { "Magic", "Curse", "Poison" } -- les mêmes types, pour l'icône du type à dissiper
+
+-- Contrôle à dissiper d'abord (1.72.0) : le liseré à la couleur de son type (rgb, rien : inchangé) et son badge (nil : aucun)
+local function TypedControl(icon, rgb, badge)
+	if rgb then icon.border:SetColor(rgb[1], rgb[2], rgb[3], 1) end
+	Z.DispelBadge(icon, badge)
+end
 -- Icônes d'exemple : affaiblissements, gros défensifs, buffs à reposer (créées une fois, lues à chaque dessin)
 local DEBUFF_TEXTURES = { "Interface\\Icons\\Spell_Shadow_CurseOfTounges", "Interface\\Icons\\Spell_Nature_Slow",
 	"Interface\\Icons\\Spell_Shadow_AbominationExplosion" }
@@ -262,8 +268,12 @@ local function NewLive()
 		if alive and (i % 6 == 3 or i % 7 == 5) then
 			s.debuff, s.kind = 6 + i % 9, math.floor(i / 6) % #DISPEL_COLORS + 1
 			s.dispel = i % 6 == 3
+			if i == 3 then s.kind = 3 end -- (poison : avec le contrôle ci-dessous, le sommeil de poison de « ccFirst »)
 		end
 		if alive and i % 11 == 3 then s.control = 6 end -- une métamorphose qui finit par passer
+		-- perte de contrôle (1.72.0) : un soigneur réduit au silence, un joueur interrompu (école verrouillée) ; la fin du
+		-- cadran les efface, comme sur les vraies cases
+		if alive and (i == 7 or i == 13) then s.loss = { start = now, duration = i == 7 and 12 or 9, lock = i == 13 } end
 		s.buffs = alive and MissingAtStart(i) or {}
 		-- mes coins et l'Âme affaiblie, déjà là sur quelques joueurs (ensuite, ce sont mes sorts qui les posent)
 		s.corners = {}
@@ -731,6 +741,21 @@ local function Fill(cell, index, sample, pose)
 		flag = db.flagMark and index == 3 and Z.EnemyFlag() or nil
 	end
 	Z.PaintFlag(cell, not dead and flag or nil)
+	-- sort incanté sur moi (Targeted.lua). Bande : pose.castOnMe (le repère du jeu), pose.castCC (sort important :
+	-- la teinte), pose.caster (case de l'incantateur : teinte et pose.castWho, « sur : nom »). Mode test : ma case
+	-- est visée par un sort important si « Sort important » est coché (petit faux groupe des options : jamais).
+	if Z.PaintCastMark then
+		local onMe, important
+		if pose then
+			onMe, important = pose.castOnMe, pose.castCC
+		elseif not sample and not cell.isPet and not cell.noAim and index == 2 then
+			onMe = (db.castOnMe or db.castCC) and true or nil
+			important = db.castCC and true or nil
+		end
+		Z.PaintCastMark(cell, "test", not dead and onMe or nil, important)
+		if pose and pose.caster then Z.PaintCaster(cell, true, pose.castCC, pose.castWho, pose.castWhoClass)
+		elseif cell.ccTint or cell.castWhoOn then Z.PaintCaster(cell, false) end
+	end
 	local low = db.lowHealth and not dead and not cell.isPet and health <= db.lowHealthAt
 	cell.low.fill:SetAlpha(low and 1 or 0) -- vie restante en rouge ; montrée ici même hors combat, pour la voir (C32)
 	-- Contour de ma cible et de ma focalisation, chacun s'il est coché : la deuxième et la quatrième case du faux
@@ -958,7 +983,33 @@ local function Fill(cell, index, sample, pose)
 		end
 	end
 	if db.showControls and not dead and (sample or (state and state.control) or (not state and index % 11 == 3)) then
-		Sample(Z.ControlIcon(cell), "Interface\\Icons\\Spell_Nature_Polymorph", L["Joueur sous contrôle"], true)
+		local icon = Z.ControlIcon(cell)
+		if db.ccFirst and toDispel then
+			-- contrôle à dissiper d'abord (1.72.0) : un sommeil que je dissipe, liseré à la couleur du cadre de dissipation
+			Sample(icon, "Interface\\Icons\\Spell_Nature_Sleep", L["Contrôle à dissiper"], true)
+			TypedControl(icon, posedKind and Z.DISPEL_RGB[posedKind] or DISPEL_COLORS[kind],
+				db.dispelIcon and (posedKind or DISPEL_KINDS[kind]) or nil)
+		else
+			Sample(icon, "Interface\\Icons\\Spell_Nature_Polymorph", L["Joueur sous contrôle"], true)
+			Z.DispelBadge(icon, nil)
+		end
+	end
+	-- Perte de contrôle (Loss.lua, 1.72.0) : à la place du contrôle, un cran dessous (le contrôle la couvre) ; cadenas
+	-- sur une école verrouillée, liseré rouge d'un soigneur. pose.loss : { lock, left, duration }, figée dans les bandes
+	local loss = db.locShow and not dead and ((pose and pose.loss)
+		or (state and state.loss and now < state.loss.start + state.loss.duration and state.loss)
+		or (not pose and not state and (sample or index % 13 == 7) and { left = 4, duration = 6 }))
+	if loss then
+		local icon = Z.LossIcon(cell)
+		Tip(icon, L[loss.lock and "École verrouillée" or "Réduit au silence"], true)
+		PlainIcon(icon, loss.lock and "Interface\\Icons\\Ability_Kick" or "Interface\\Icons\\Spell_Shadow_ImpPhaseShift")
+		local start = loss.start or now - (loss.duration - loss.left)
+		icon.cooldown:SetCooldown(start, loss.duration)
+		icon.cooldown:SetDrawSwipe(true)
+		Z.SetCountdown(icon, db.debuffCountdown)
+		Freeze(pose or not state, icon.cooldown) -- (figée aussi sur une case fixe : la fin du cadran la cacherait, Z.LossIcon)
+		Z.LossLock(icon, loss.lock and true or false)
+		Z.LossEdge(cell, db.locHealer and role == "HEALER")
 	end
 	-- Bande des affaiblissements importants (Options.lua, 10g2) : la grande icône (bigAura) et le contrôle subi
 	-- (controlAura), { name, texture, left, duration }, figés à leur part, aux places des vraies cases (Auras.lua) ;
@@ -973,7 +1024,12 @@ local function Fill(cell, index, sample, pose)
 			Freeze(pose, icon.cooldown)
 		end
 		if pose.bigAura and db.bossDebuffs then Posed(Z.BigIcon(cell), pose.bigAura) end
-		if pose.controlAura and db.showControls then Posed(Z.ControlIcon(cell), pose.controlAura) end
+		if pose.controlAura and db.showControls then
+			local icon, kind = Z.ControlIcon(cell), db.ccFirst and pose.controlAura.dispelName
+			Posed(icon, pose.controlAura)
+			-- (contrôle à dissiper d'abord : le liseré de son type, et son badge avec « Icône du type à dissiper »)
+			TypedControl(icon, kind and Z.DISPEL_RGB[kind], (kind and db.dispelIcon) and kind or nil)
+		end
 		if pose.glow and db.importantGlow then Z.ImportantGlow(cell):Show() end
 	end
 	if pose and pose.private and db.privateAuras and not dead then -- (cadre gardé par l'éditeur de placement : sans pose, rien)
@@ -1112,7 +1168,7 @@ end
 -- health, mine (mon soin en route), others (celui d'un autre soigneur), shield, healAbsorb, hotLeft (mes soins sur
 -- la durée sur la barre), pending ; veil (voile de l'incantation, de 0 à 1), range (1 : hors de portée, 2 : très
 -- loin), los (œil hors de vue), dispelKind (un type que je dissipe : cadre et image du type), debuffs (la rangée des
--- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), threat (menace, 0 à 3), target (bordure de ma cible), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi), bigAura et controlAura (grande icône et contrôle subi), glow (contour doré), leader (false : ni couronne ni drapeau d'assistant), role ("TANK", "HEALER", autre : un DPS ; false : sans icône de rôle), flag (fanion du porteur du drapeau : "Alliance", "Horde" ou "Neutral"),
+-- affaiblissements, déjà triée : { name, texture, dispelName, left, duration }), threat (menace, 0 à 3), target (bordure de ma cible), channel (trait de canalisation, de 0 à 1), class, name, text (à la place du texte de vie), enemy (couleur d'un ennemi), bigAura et controlAura (grande icône et contrôle subi ; controlAura.dispelName : un contrôle que je dissipe, liseré de son type avec « ccFirst »), glow (contour doré), leader (false : ni couronne ni drapeau d'assistant), role ("TANK", "HEALER", autre : un DPS ; false : sans icône de rôle), flag (fanion du porteur du drapeau : "Alliance", "Horde" ou "Neutral"), castOnMe, castCC, caster, castWho, castWhoClass (sort incanté sur moi, Targeted.lua),
 -- private (images des auras privées) ; glide (posé par UI.Band : les barres glissent). Aucune valeur lue sur un vrai
 -- joueur.
 function Z.FakePose(fields)

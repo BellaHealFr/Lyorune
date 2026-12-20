@@ -68,10 +68,10 @@ local function Applied(keys)
 	local clicks, battle = false, false
 	for _, key in ipairs(keys) do
 		clicks = clicks or CLICK_OPTIONS[key] == true
-		battle = battle or key == "bgSizes"
+		battle = battle or key == "bgSizes" or key == "zoneProfile"
 	end
 	if clicks then Z:ApplyClicks() elseif Z.RefreshClicks then Z.RefreshClicks() end -- liste des clics à l'écran
-	if battle then Z:CheckAutoProfile() end -- un profil par taille de champ de bataille : relu tout de suite
+	if battle then Z:CheckAutoProfile() end -- un profil par taille de champ de bataille, profil dès l'entrée : relu tout de suite
 	if AfterChange then AfterChange() end
 	if witness then witness.Spark() end -- éclat de soin sur la case témoin (effets magiques)
 end
@@ -5553,6 +5553,57 @@ ILL.Important = ILL.Make(function()
 	}, 12
 end, { "bossDebuffs", "importantGlow", "showControls", "showDebuffs", "debuffMode", "debuffCountdown", "corners" })
 
+-- Contrôle à dissiper d'abord (maquette du ciblage : addDebuffs, 1.72.0) : un sommeil de poison sur une case. Coché :
+-- liseré à la couleur du type ; décoché : le liseré rouge des contrôles. Le cadre de dissipation s'allume dans les deux
+-- cas s'il est coché (comme en jeu : il vient de la liste des affaiblissements à dissiper, pas de ce réglage)
+ILL.SLEEP = { name = "Sommeil (poison)", texture = "Spell_Nature_Sleep", left = 6, duration = 8 }
+function ILL.PoisonSleep()
+	local sleep = ILL.Posed(ILL.SLEEP)
+	sleep.dispelName = "Poison"
+	return sleep
+end
+ILL.CcFirst = ILL.Make(function()
+	local db = Z.db
+	local on = db.showControls and db.ccFirst
+	local badge, lit = on and db.dispelIcon, on and db.showDispel
+	return {
+		{ index = ILL.PLACES[1], w = 130, h = 50, go = "ccFirst",
+			caption = L[not db.showControls and "Contrôle non montré"
+				or badge and lit and "Sommeil (poison) que vous dissipez : couleur du type, badge du poison, et la case s'allume"
+				or badge and "Sommeil (poison) que vous dissipez : couleur du type et badge du poison"
+				or lit and "Sommeil (poison) que vous dissipez : couleur du type, et la case s'allume"
+				or on and "Sommeil (poison) que vous dissipez : couleur du type"
+				or "Liseré rouge pour tous les contrôles"],
+			pose = Z.FakePose({ class = "WARRIOR", health = 81, controlAura = ILL.PoisonSleep(), dispelKind = "Poison" }) },
+	}, 12
+end, { "showControls", "ccFirst", "showDispel", "dispelIcon", "debuffCountdown" })
+
+-- Perte de contrôle (maquette du ciblage : secLoc, 1.72.0) : un soigneur réduit au silence (liseré rouge au choix), un
+-- joueur interrompu (école verrouillée, cadenas), et un sommeil à la fois contrôle et perte de contrôle (le contrôle
+-- couvre la perte de contrôle : une seule icône). Images vérifiées sur Forever : Silence, Coup de pied.
+ILL.SILENCE = { name = "Réduit au silence", texture = "Spell_Shadow_ImpPhaseShift", left = 4, duration = 6 }
+ILL.KICK = { name = "École verrouillée", texture = "Ability_Kick", left = 3, duration = 4 }
+ILL.Loss = ILL.Make(function()
+	local db = Z.db
+	local on = db.locShow
+	local sleep = ILL.PoisonSleep()
+	local silence, kick = ILL.Posed(ILL.SILENCE), ILL.Posed(ILL.KICK)
+	kick.lock = true
+	return {
+		{ index = ILL.PLACES[1], w = 130, h = 50, go = "locShow",
+			caption = on and (L["Soigneur réduit au silence : 4 s"] .. (db.locHealer and L[", liseré rouge"] or ""))
+				or L["Un silence ne se voit pas"],
+			pose = Z.FakePose({ class = "PRIEST", name = "", health = 72, role = "HEALER", loss = silence }) },
+		{ index = ILL.PLACES[2], w = 130, h = 50, go = "locShow",
+			caption = L[on and "Interrompu : école du Sacré verrouillée 3 s, cadenas" or "Rien ne dit qu'il est interrompu"],
+			pose = Z.FakePose({ class = "PALADIN", name = "", health = 85, role = false, loss = kick }) },
+		{ index = ILL.PLACES[3], w = 130, h = 50, go = "locShow",
+			caption = L[on and "Un sommeil, contrôle et perte de contrôle à la fois : une seule icône" or "Un sommeil : l'icône des contrôles"],
+			pose = Z.FakePose({ class = "WARRIOR", name = "", health = 81, role = false, controlAura = sleep, loss = sleep,
+				dispelKind = "Poison" }) },
+	}, 12
+end, { "locShow", "locHealer", "showControls", "ccFirst", "showDispel", "dispelIcon", "debuffCountdown" })
+
 -- Auras privées des boss (maquette : illPrivate) : deux auras à la place et à la taille réglées, au cadre où le jeu
 -- dessine les vraies (Z.PrivateHolder, Auras.lua). Images déjà employées par le mode test (Preview.lua).
 ILL.PRIVATE = { ILL.ICONS .. "Spell_Shadow_AbominationExplosion", ILL.ICONS .. "Spell_Nature_Slow" }
@@ -5978,10 +6029,10 @@ ILL.Target = ILL.Make(function()
 	local threat = (db.threatShow == "BORDER" or db.threatShow == "BOTH") and "BORDER" or db.threatShow == "OFF" and "OFF" or "BAR"
 	return {
 		{ kind = "targetColumn", build = ILL.TargetColumn, paint = ILL.PaintTargetColumn, go = "targetMark", caption = column },
-		{ index = 3, w = 130, h = 46, go = "targetSize", pose = P({ class = "MAGE", name = "Ishka", health = 66, text = "-9 800",
+		{ index = 3, w = 130, h = 44, go = "targetSize", pose = P({ class = "MAGE", name = "Ishka", health = 66, text = "-9 800",
 			dispelKind = "Magic", mark = true, target = true, focus = false, leader = false, role = false }),
 			caption = L[db.showDispel and "Une magie à dissiper : sa couleur dedans, votre contour autour" or "Votre cible : le contour autour de la case"] },
-		{ index = 3, w = 130, h = 46, go = "targetColor", pose = P({ class = "WARRIOR", name = "Torvald", health = 44, text = "-18 300",
+		{ index = 3, w = 130, h = 44, go = "targetColor", pose = P({ class = "WARRIOR", name = "Torvald", health = 44, text = "-18 300",
 			threat = 3, mark = true, target = true, focus = false, leader = false, role = false }), caption = L[ILL.TARGET_THREAT[threat]] },
 	}, 14 -- (écart des bandes de Joueurs à trois vignettes, décision de l'auteur du 18/12 : la bande tient sans réduction)
 end, { "targetMark", "targetSize", "targetColor", "focusMark", "focusColor", "showDispel", "threatShow", "threatGlow" })
@@ -6001,14 +6052,14 @@ ILL.Hit = ILL.Make(function()
 	local db, P = Z.db, Z.FakePose
 	local see = not db.hitMark or Z.EnemyPlatesShown()
 	return {
-		{ index = 7, w = 130, h = 46, go = "hitFollow", pose = P({ health = 88, enemy = true, name = L["Gardien"],
+		{ index = 7, w = 130, h = 44, go = "hitFollow", pose = P({ health = 88, enemy = true, name = L["Gardien"],
 			text = L[ILL.HIT_WHO[db.hitFollow] or "votre cible"] }),
 			caption = L[db.hitFollow == "AUTO" and "L'ennemi en focalisation : vous ciblez une alliée, le viseur le suit quand même" or "L'ennemi"] },
-		{ index = 1, w = 130, h = 46, go = "hitMark", pose = P({ class = "WARRIOR", name = "Torvald", health = 46, text = "-17 100",
+		{ index = 1, w = 130, h = 44, go = "hitMark", pose = P({ class = "WARRIOR", name = "Torvald", health = 46, text = "-17 100",
 			aim = see, leader = false, role = false }), caption = L[see and "Il frappe Torvald : le viseur est sur sa case" or "Rien ne s'allume"] },
-		{ index = 6, w = 130, h = 46, go = "hitColor", pose = P({ class = "SHAMAN", name = "Garok", health = 92, text = "", leader = false, role = false }),
+		{ index = 6, w = 130, h = 44, go = "hitColor", pose = P({ class = "SHAMAN", name = "Garok", health = 92, text = "", leader = false, role = false }),
 			caption = L["L'autre tank : rien. À l'échange, le viseur change de case"] },
-	}, 26 -- (écart de la maquette)
+	}, 14 -- (écart du chapitre Joueurs dans la maquette)
 end, { "hitMark", "hitFollow", "hitColor", function() return tostring(Z.EnemyPlatesShown()) end })
 -- Réglage coupé : une ligne sous ses vignettes dit que l'effet montré n'est pas encore allumé
 ILL.HIT_OFF = { "Viseur coupé", "Les vignettes montrent le viseur que vous verrez une fois « Joueur frappé par ma cible » coché." }
@@ -6025,25 +6076,58 @@ function ILL.PlatesText()
 end
 ILL.PlatesNote = ReadNote(ILL.PlatesText, ILL.PLATES[1], ILL.PLATES[2])
 
+-- Sort incanté sur moi (Targeted.lua, maquette secCast) : ma cible incante, ma case. Sans « Sort important », un sort
+-- ordinaire (Boule de feu), sinon un sort que le jeu juge important (Peur) : la maquette le choisit à la main, en jeu
+-- c'est le jeu qui le dit. Rien de coupé n'est montré : chaque interrupteur ajoute ce qu'il fait.
+-- Une case de bande sans couronne, icône de rôle ni contour de cible ou de focalisation (sort incanté, drapeau)
+ILL.BARE = { leader = false, role = false, target = false, focus = false }
+function ILL.BarePose(fields)
+	for key, value in pairs(ILL.BARE) do fields[key] = value end
+	return Z.FakePose(fields)
+end
+ILL.CastOnMe = ILL.Make(function()
+	local db, Pose = Z.db, ILL.BarePose
+	local cc = db.castCC and true or nil
+	local spell = L[cc and "Peur" or "Boule de feu"]
+	local mine = L[db.castOnMe and "Votre case : le repère du jeu, le temps de l'incantation" or "Rien ne vous prévient"]
+	if cc then mine = mine .. ". " .. L["Le jeu le juge important et il vous vise : la même teinte sur sa case et la vôtre"] end
+	return {
+		{ index = 7, w = 130, h = 44, go = "castTarget", pose = Pose({ health = 81, enemy = true, name = L["Invocateur"], text = "",
+			caster = true, castCC = cc, castWho = "Bella", castWhoClass = "DRUID" }),
+			caption = (db.castTarget and L["Votre cible incante %s, et vous lisez sur qui, à la couleur de sa classe"]
+				or L["Votre cible incante %s"]):format(spell) },
+		{ index = 2, w = 130, h = 44, go = "castOnMe", pose = Pose({ class = "DRUID", name = "Bella", health = 74, text = L["vous"],
+			castOnMe = (db.castOnMe or cc) and true or nil, castCC = cc }), caption = mine },
+	}, 14 -- (écart du chapitre Joueurs dans la maquette)
+end, { "castOnMe", "castTarget", "castCC", "castCCColor" })
+-- Qui a coupé mon sort : le message, avec le nom, puis sans (le jeu ne le connaît pas)
+ILL.INTERRUPT_BY = "Wdasjg Bearmantle"
+function ILL.InterruptFig(name, caption, br)
+	return { kind = "interrupt", br = br, captionW = 340, caption = L[caption], go = "interruptMe",
+		build = function(f) return Z.InterruptNote(f) end,
+		paint = function(note) Z.InterruptText(note, Z.SpellName(8936) or L["Rétablissement"], name) end }
+end
+ILL.Interrupt = ILL.Make(function()
+	return {
+		ILL.InterruptFig(ILL.INTERRUPT_BY, "Un instant au-dessus de vos cases, puis il s'efface"),
+		ILL.InterruptFig(nil, "Quand le jeu ne donne pas son nom : le message sans nom", true),
+	}
+end, { "interruptMe" }, nil, true)
+
 -- Porteur du drapeau (Flag.lua, maquette htmlBG) : un joueur de mon camp avec le drapeau de l'autre camp, un porteur du
 -- drapeau neutre, un porteur ennemi pris pour cible. Le fanion prend la place de la couronne. Coupé (décision de
 -- l'auteur, 17/12/2026) : l'effet reste montré, avec sa vraie légende, sous le voile de la partie coupée.
 ILL.FLAG_CAPTION = { Alliance = "Liss porte le drapeau de l'Alliance : le fanion prend la place de la couronne",
 	Horde = "Liss porte le drapeau de la Horde : le fanion prend la place de la couronne" }
 ILL.Flag = ILL.Make(function()
-	local P, ours = Z.FakePose, Z.EnemyFlag()
+	local Pose, ours = ILL.BarePose, Z.EnemyFlag()
 	local theirs = ours == "Alliance" and "Horde" or ours == "Horde" and "Alliance" or "Neutral"
-	local none = { target = false, focus = false, leader = false, role = false }
-	local function Pose(fields)
-		for key, value in pairs(none) do fields[key] = value end
-		return P(fields)
-	end
 	return {
-		{ index = 2, w = 130, h = 46, go = "flagMark", pose = Pose({ class = "HUNTER", name = "Liss", health = 63, text = "", flag = ours }),
+		{ index = 2, w = 130, h = 44, go = "flagMark", pose = Pose({ class = "HUNTER", name = "Liss", health = 63, text = "", flag = ours }),
 			caption = L[ILL.FLAG_CAPTION[ours] or ILL.FLAG_CAPTION.Alliance] },
-		{ index = 4, w = 130, h = 46, go = "flagMark", pose = Pose({ class = "PALADIN", name = "Brann", health = 81, text = "", flag = "Neutral" }),
+		{ index = 4, w = 130, h = 44, go = "flagMark", pose = Pose({ class = "PALADIN", name = "Brann", health = 81, text = "", flag = "Neutral" }),
 			caption = L["Drapeau neutre : le fanion neutre"] },
-		{ index = 7, w = 130, h = 46, go = "flagMark", pose = Pose({ health = 70, enemy = true, name = "Wdasjg", text = L["votre cible"], flag = theirs }),
+		{ index = 7, w = 130, h = 44, go = "flagMark", pose = Pose({ health = 70, enemy = true, name = "Wdasjg", text = L["votre cible"], flag = theirs }),
 			caption = L["Un porteur ennemi pris pour cible ou en focalisation : le même fanion"] },
 	}, 14 -- (écart de la maquette : trois vignettes de 150 px tiennent dans la bande)
 end, { "flagMark" })
@@ -6073,6 +6157,82 @@ function ILL.BattleMovedText()
 	return L["« Champ de bataille » a trois lignes, une par taille : elles se règlent dans Champ de bataille."]
 end
 ILL.BattleMovedNote = ReadNote(ILL.BattleMovedText, ILL.BATTLE_MOVED[1], ILL.BATTLE_MOVED[2])
+-- Profil dès l'entrée en instance (1.72.0, maquette « Entrée dans un raid de 40 », .relt) : les joueurs qui arrivent,
+-- puis le profil que l'on a à chaque moment. Coupé : un profil par palier, liseré orange à chaque changement ; coché :
+-- le profil de 40 dès le premier joueur, liseré vert. Noms d'exemple fixes (décision de l'auteur, 19/12/2026).
+ILL.ZONE = { LABEL_W = 105, COL_W = 62, GAP_X = 5, GAP_Y = 4, CELL_H = 19, SIZE = 10.5, ARRIVED = { 4, 9, 18, 31, 40 },
+	MUTE = { 0.667, 0.690, 0.722 }, FILL = { 0.141, 0.149, 0.173 }, EDGE = { 0.227, 0.235, 0.259 }, NAME = { 0.902, 0.902, 0.902 },
+	ON = { 0.247, 0.725, 0.314 }, CHANGE = { 0.878, 0.627, 0.188 },
+	OFF = { { "Groupe" }, { "Raid 10", true }, { "Raid 20", true }, { "Raid 40", true }, { "Raid 40" } } }
+function ILL.BuildZone(f)
+	local Z_ = ILL.ZONE
+	local art = CreateFrame("Frame", nil, f)
+	local function Head(text, y)
+		local t = UI.Text(art, Z_.SIZE)
+		t:SetTextColor(Z_.MUTE[1], Z_.MUTE[2], Z_.MUTE[3])
+		t:SetJustifyH("LEFT")
+		t:SetWidth(Z_.LABEL_W)
+		t:SetWordWrap(false)
+		t:SetPoint("LEFT", art, "TOPLEFT", 0, y)
+		return t
+	end
+	local top = -7 -- (milieu de la ligne des joueurs arrivés)
+	local cellY = top - 7 - Z_.GAP_Y
+	art.arrived = Head(L["Joueurs arrivés"], top)
+	art.profile = Head("", cellY - Z_.CELL_H / 2)
+	art.cells = {}
+	for i, count in ipairs(Z_.ARRIVED) do
+		local x = Z_.LABEL_W + Z_.GAP_X + (i - 1) * (Z_.COL_W + Z_.GAP_X)
+		local n = UI.Text(art, Z_.SIZE)
+		n:SetTextColor(Z_.MUTE[1], Z_.MUTE[2], Z_.MUTE[3])
+		n:SetPoint("CENTER", art, "TOPLEFT", x + Z_.COL_W / 2, top)
+		n:SetText(count)
+		local c = CreateFrame("Frame", nil, art)
+		c:SetSize(Z_.COL_W, Z_.CELL_H)
+		c:SetPoint("TOPLEFT", x, cellY)
+		c.bg = UI.Tex(c, "BACKGROUND", Z_.FILL[1], Z_.FILL[2], Z_.FILL[3], 1)
+		c.bg:SetAllPoints()
+		c.edge = UI.Border(c, 1)
+		c.name = UI.Text(c, Z_.SIZE)
+		c.name:SetTextColor(Z_.NAME[1], Z_.NAME[2], Z_.NAME[3])
+		c.name:SetPoint("CENTER")
+		c.name:SetWidth(Z_.COL_W - 4)
+		c.name:SetWordWrap(false)
+		art.cells[i] = c
+	end
+	art:SetSize(Z_.LABEL_W + #Z_.ARRIVED * (Z_.COL_W + Z_.GAP_X), -(cellY - Z_.CELL_H))
+	return art
+end
+function ILL.PaintZone(art)
+	local Z_, on = ILL.ZONE, Z.db.zoneProfile
+	art.profile:SetText(L[on and "Votre profil" or "Coupé"])
+	for i, c in ipairs(art.cells) do
+		local step = on and { "Raid 40" } or Z_.OFF[i]
+		local edge = on and Z_.ON or step[2] and Z_.CHANGE or Z_.EDGE
+		c.name:SetText(L[step[1]])
+		c.edge:SetColor(edge[1], edge[2], edge[3], 1)
+	end
+end
+ILL.ZoneBand = ILL.Make(function()
+	return { { kind = "entree", go = "zoneProfile", build = ILL.BuildZone, paint = ILL.PaintZone, captionW = 440, caption = "" } }
+end, { "zoneProfile" }, nil, true)
+-- Titre de la vignette (maquette .lab : 11,5 px, gris clair)
+ILL.ZONE_TITLE = { "Entrée dans un raid de 40", "Profil dès l'entrée en instance : ce que vous voyez pendant que le raid se remplit." }
+function ILL.ZoneTitle(page, width)
+	local box = CreateFrame("Frame", nil, page)
+	box:SetSize(width, 18)
+	box.text = UI.Label(box, 11.5, nil, "dim")
+	box.text:SetPoint("BOTTOMLEFT", 0, 3)
+	box.text:SetText(L[ILL.ZONE_TITLE[1]])
+	Register(page, L[ILL.ZONE_TITLE[1]], box, L[ILL.ZONE_TITLE[2]])
+	return box
+end
+ILL.ZONE_NOTE = { "Profil dès l'entrée", "En raid et en champ de bataille, la taille prévue par l'instance choisit le profil dès l'entrée." }
+function ILL.ZoneText()
+	return L[Z.db.zoneProfile and "Le bon profil dès l'entrée : les cases ne changent plus de taille pendant que le raid se remplit."
+		or "Trois changements d'apparence pendant que le raid se remplit."]
+end
+ILL.ZoneNote = ReadNote(ILL.ZoneText, ILL.ZONE_NOTE[1], ILL.ZONE_NOTE[2])
 -- Touche V (ou réglage du jeu changé) pendant que la fenêtre est ouverte : la ligne orange et les vignettes du viseur
 -- suivent tout de suite. Le premier argument de CVAR_UPDATE est le nom du réglage, comparé en minuscules.
 ILL.cvarWatch = CreateFrame("Frame")
@@ -8910,6 +9070,10 @@ function MINI.MarkPick(key)
 end
 -- Viseur (maquette MB["hitColor:*"], MB["hitFollow:*"]) : la couleur pleine ; l'ennemi en rouge, l'alliée ciblée en bleu
 for id, rgb in pairs(Z.AIM_COLORS) do MINI.DISPO["hitColor" .. id] = { MINI.Px(0, 72, { rgb[1], rgb[2], rgb[3], 1 }) } end
+-- Teinte du sort important (maquette MB["castCCColor:*"]) : la couleur voilée (0,45) sur le fond sombre
+for id, rgb in pairs(Z.CAST_CC_COLORS) do
+	MINI.DISPO["castCCColor" .. id] = { MINI.Px(0, 72, MINI.MARK_BG), MINI.Px(0, 72, { rgb[1], rgb[2], rgb[3], 0.45 }) }
+end
 MINI.DISPO.hitFollowAUTO = { MINI.Px(0, 25.2, MINI.RED), MINI.Px(25.2, 25.2, MINI.MAGE) }
 MINI.DISPO.hitFollowtarget = { MINI.Px(0, 50.4, MINI.RED) }
 MINI.DISPO.hitFollowfocus = { MINI.Px(0, 50.4, MINI.MAGE) }
@@ -9026,6 +9190,8 @@ do
 		[ILL.BattleSizesNote] = { { ILL.BATTLE_SIZES[1], ILL.BATTLE_SIZES[2] } },
 		[ILL.BattleAutoNote] = { { ILL.BATTLE_AUTO[1], ILL.BATTLE_AUTO[2], Hidden = function() return ILL.BattleAutoText() == nil end } },
 		[ILL.BattleMovedNote] = { { ILL.BATTLE_MOVED[1], ILL.BATTLE_MOVED[2], Hidden = function() return ILL.BattleMovedText() == nil end } },
+		[ILL.ZoneTitle] = One(ILL.ZONE_TITLE[1], ILL.ZONE_TITLE[2]),
+		[ILL.ZoneNote] = { { ILL.ZONE_NOTE[1], ILL.ZONE_NOTE[2] } },
 		[PresetButtons] = One("Profils prêts à l'emploi", ILL.READY.HELP),
 		[ShareBox] = { { "Donner ma configuration" }, { "Recevoir une configuration" }, { "Annuler l'import" } },
 		[ResetBox] = { { "Reprendre les clics proposés pour ma classe" }, { "Tout réinitialiser" } },
@@ -9212,6 +9378,12 @@ local function Chapters()
 				{ "check", "bossDebuffs", "Affaiblissement important en grand", short = "Important en grand", "Ceux des boss, et ceux de votre liste « À mettre en avant », plus bas." },
 				{ "check", "importantGlow", "Contour lumineux si important", short = "Contour lumineux", "La case s'entoure d'un contour doré qui pulse. Marche en combat pour les affaiblissements de boss : le jeu décide lui-même." },
 				{ "check", "showControls", "Joueur sous contrôle", "Étourdi, apeuré, métamorphosé, endormi... : l'icône du contrôle au centre de la case, avec un liseré rouge. Le jeu le reconnaît lui-même, même en combat.", desc = "Étourdi, apeuré, métamorphosé : son icône au centre de la case." },
+				{ "custom", ILL.CcFirst },
+				{ "check", "ccFirst", "Contrôle à dissiper d'abord", "Un contrôle que vous pouvez dissiper passe devant les autres, au centre de la case, avec la couleur de son type.", dep = { "showControls", true } },
+				{ "custom", ILL.Loss },
+				{ "check", "locShow", "Perte de contrôle", "L'icône et le temps restant de ce que le jeu appelle une perte de contrôle : étourdi, apeuré, réduit au silence, ou une école de sorts verrouillée par une interruption. Le jeu cache le détail à l'addon, mais dessine lui-même l'icône et le temps. Le silence et l'école verrouillée ne sont pas des affaiblissements : sans ce réglage, rien ne les montre." },
+				{ "check", "locHealer", "Liseré rouge pour un soigneur", "Un soigneur qui ne peut plus soigner : sa case prend un liseré rouge le temps de la perte de contrôle.", dep = { "locShow", true } },
+				{ "note", "C'est le jeu qui dit quand un joueur perd le contrôle : rien à tenir à jour pour une nouvelle classe.", 18 },
 				{ "check", "importantSound", "Son pour ceux de ma liste", short = "Son pour ma liste", "Un son d'alerte quand un affaiblissement de la liste « À mettre en avant » est posé. En combat, le jeu cache souvent le nom des affaiblissements de boss : le son ne peut alors pas partir." },
 				ListBox("importantNames", "À mettre en avant", "Toujours montrés en tête de la rangée, quel que soit le mode, même s'ils sont dans « À ignorer » ; en grand comme ceux des boss, avec contour lumineux et son. Un nom, un numéro, ou Maj-clic sur un sort. Un nom en gris n'est pas encore reconnu en combat : survolez-le.", nil, nil, ImportantStatus),
 			} },
@@ -9367,6 +9539,16 @@ local function Chapters()
 				{ "custom", ILL.PlatesNote, only = function() return ILL.PlatesText() ~= nil end },
 				{ "note", "En donjon et en raid : le jeu dit qui chaque ennemi frappe. En champ de bataille, il le cache.", 18 },
 			} },
+			{ "Sort incanté sur moi", {
+				{ "custom", ILL.CastOnMe },
+				{ "check", "castOnMe", "On incante sur moi", "Pendant qu'un ennemi incante un sort sur vous (votre cible, votre focalisation, ou un ennemi proche quand les barres de nom sont affichées), votre case prend le repère que le jeu met sur ses barres de nom." },
+				{ "check", "castTarget", "Nom du joueur visé", "Sur les cases Cible et Focalisation : le nom de celui sur qui le sort est incanté, à la couleur de sa classe." },
+				{ "check", "castCC", "Sort important", "Quand votre cible ou votre focalisation incante un sort que le jeu juge important (gros dégâts, contrôle, soin puissant...), sa case prend une teinte, et la vôtre aussi quand un ennemi vous vise avec un tel sort. C'est le jeu qui décide : rien à tenir à jour." },
+				{ "check", "interruptMe", "Qui a coupé mon sort", "Quand un ennemi interrompt votre sort, son nom s'affiche un instant au-dessus de vos cases. Le jeu le dit pour vos sorts seulement." },
+				{ "seg", "castCCColor", "Teinte du sort important", pick = MINI.DispoPick("castCCColor"), nil, "Choisissez celle qui se distingue le mieux des autres couleurs de vos cases.", only = { "castCC", true } },
+				{ "custom", ILL.Interrupt, only = { "interruptMe", true } },
+				{ "note", "Le jeu ne dit pas à l'addon si le sort vous vise ni s'il est important : il le montre lui-même sur la case. Pour cela, pas de son possible.", 18 },
+			} },
 		} },
 		{ name = "Buffs et répartition", family = "Groupe", rune = 8, intro = "Vos buffs sur les joueurs, et qui soigne ou buffe qui dans le groupe.", sections = {
 			{ "Mes buffs sur les cases", tab = "Mes buffs", master = "missingBuffs", {
@@ -9461,6 +9643,10 @@ local function Chapters()
 				{ "check", "autoProfile", "Changer de profil tout seul", "Selon la taille du groupe, le champ de bataille et votre spécialisation, sans /reload. En combat, le changement attend la fin du combat." },
 				{ "custom", ILL.Auto }, -- (maquette : la soirée, puis le tableau des règles)
 				{ "custom", ProfileGrid },
+				{ "custom", ILL.ZoneTitle },
+				{ "custom", ILL.ZoneBand },
+				{ "custom", ILL.ZoneNote, only = function() return true end }, -- (« only » en fonction : relue à chaque réglage changé)
+				{ "check", "zoneProfile", "Profil dès l'entrée en instance", "En raid et en champ de bataille, Lyorune prend tout de suite le profil de la taille prévue, au lieu de changer pendant que le groupe se remplit.", dep = { "autoProfile", true } },
 				{ "custom", ILL.BattleMovedNote, only = function() return ILL.BattleMovedText() ~= nil end },
 			} },
 			{ "Profils prêts à l'emploi", {

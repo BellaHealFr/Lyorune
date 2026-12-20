@@ -19224,7 +19224,7 @@ step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de l
       page.scroll:ScrollTo(0)
     end
   end
-  assert(parts == 67 and tabs == 29, "parties : " .. parts .. ", onglets : " .. tabs)
+  assert(parts == 68 and tabs == 29, "parties : " .. parts .. ", onglets : " .. tabs)
   -- Un seul en-tête visible, celui du chapitre ouvert ; il suit sa page
   w.Select("Apparence")
   local heads = 0
@@ -21876,7 +21876,7 @@ step("refonte des options, sous-lot 10g2 : Affaiblissements, l'important en gran
     Z:ToggleOptions("Affaiblissements")
     local w = Z:OptionsWindow()
     local page = w.Select("Affaiblissements")
-    local important, private = page.bands[3], page.bands[4]
+    local important, private = page.bands[3], page.bands[6] -- (bands[4] et [5] : contrôle à dissiper d'abord, perte de contrôle, 1.72.0)
     assert(important and private and important.count == 2 and private.count == 1, "deux bandes de plus")
     Z.SetOptions({ bossDebuffs = true, importantGlow = true, showControls = true, showDebuffs = true, debuffMode = "ALL" })
     local boss, ctl = important.figs[1].cell, important.figs[2].cell
@@ -22529,7 +22529,7 @@ step("refonte des options, sous-lot 10k1 : Profils et partage, vignettes des pro
     box.tiles[2]:Click()
     assert(box.tiles[2].chosen and box.load.label:GetText() == L["Charger « %s »"]:format("Raid") and box.load:GetAlpha() == 1, "profil choisi")
     -- Soiree : le profil de vos regles a chaque etape ; le message du jeu de l'etape choisie
-    local auto, ready, sync, offer = unpack(page.bands)
+    local auto, zone, ready, sync, offer = unpack(page.bands) -- (zone : profil dès l'entrée, 1.72.0)
     local evening = auto.figs[1].arts.soiree
     assert(evening.steps[1].name:GetText() == "Petit" and evening.steps[3].name:GetText() == "Raid" and evening.steps[4].name:GetText() == "Raid", "profils de la soiree")
     evening.steps[3]:Click()
@@ -24319,6 +24319,8 @@ step("1.71.0 : champ de bataille (porteur du drapeau, un profil par taille)", fu
     -- un profil par taille : la taille prevue par le jeu, sinon le groupe
     local most = 15
     GetInstanceInfo = function() return "Bassin", "pvp", 0, "", most end
+    local inside = INSTANCE
+    INSTANCE, INSTANCE_TYPE = true, "pvp" -- (taille de l'instance : seulement dedans, Z.InstanceSize)
     assert(Z.BattleSize() == 15)
     most = 40 assert(Z.BattleSize() == 40)
     most = 0 assert(Z.BattleSize() == 10, "taille inconnue : le groupe")
@@ -24339,10 +24341,599 @@ step("1.71.0 : champ de bataille (porteur du drapeau, un profil par taille)", fu
     assert(Z:WantedProfile(40, "BG") ~= profile or rules[40] == profile, "frise : la taille donnee")
     for k, v in pairs(before) do rules[k] = v end
     Z.db.profiles[profile] = nil
+    INSTANCE = inside
   end)
   UnitName, UnitFactionGroup, GetInstanceInfo, LEADER = name_, faction_, info_, leader_
   INSTANCE_TYPE = "none" FireEvent("ZONE_CHANGED_NEW_AREA")
   for k, v in pairs(saved) do Z.db[k] = v end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("1.72.0 : sort incante sur moi (repere du jeu, nom du joueur vise, sort important, qui a coupe mon sort)", function()
+  local keys = { "castOnMe", "castTarget", "castCC", "castCCColor", "interruptMe", "showTarget", "showFocus" }
+  assert(Z.defaults.castCCColor == "YELLOW", "teinte du sort important : jaune au depart (decision de l'auteur)")
+  local saved = {}
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  local old = { UnitCastingInfo = UnitCastingInfo, UnitChannelInfo = UnitChannelInfo, PlayerIsSpellTarget = PlayerIsSpellTarget,
+    UnitSpellTargetName = UnitSpellTargetName, UnitSpellTargetClass = UnitSpellTargetClass,
+    UnitShouldDisplaySpellTargetName = UnitShouldDisplaySpellTargetName, UnitNameFromGUID = UnitNameFromGUID,
+    UnitExists = UnitExists, After = C_Timer.After, UnitCanAttack = UnitCanAttack }
+  local hostile = { target = true, focus = true, nameplate5 = true } -- (ennemis du test ; un allie ne pose pas le repere)
+  UnitCanAttack = function(_, u) return hostile[u] or false end
+  local oldImportant, oldClass, oldMine = C_Spell.IsSpellImportant, C_ClassColor.GetClassColor, Z.MyCell
+  local ok, err = pcall(function()
+    -- tout coupe : aucune ecoute
+    for _, k in ipairs(keys) do if k ~= "castCCColor" then Z.db[k] = false end end
+    Z:Refresh()
+    local active, watched, listening, platesOn, interruptOn = Z.TargetedState()
+    assert(not listening and not platesOn and not interruptOn, "tout coupe : rien n'ecoute")
+    -- le faux monde : qui incante quoi, sur qui
+    local casts, onMe, important, victim = {}, {}, {}, {}
+    UnitCastingInfo = function(u) local c = casts[u] if c then return c.name, "", 0, 0, 0, false, "guid", false, c.id end end
+    UnitChannelInfo = function() return nil end
+    PlayerIsSpellTarget = function(u) return onMe[u] or false end
+    C_Spell.IsSpellImportant = function(id) return important[id] or false end
+    UnitShouldDisplaySpellTargetName = function() return true end
+    UnitSpellTargetName = function(u) return victim[u] end
+    UnitSpellTargetClass = function(u) return victim[u] and "DRUID" or nil end
+    C_ClassColor.GetClassColor = function(class)
+      local c = class == "DRUID" and { r = 1, g = 0.49, b = 0.04 } or { r = 1, g = 1, b = 1 } -- (le jeu : r, g, b et GetRGB)
+      c.GetRGB = function(self) return self.r, self.g, self.b end
+      return c
+    end
+    local plates = {} -- barres de nom presentes
+    UnitExists = function(u) if u:find("^nameplate") then return plates[u] or false end return old.UnitExists(u) end
+    -- On incante sur moi : seulement ma cible, ma focalisation et les barres de nom
+    Z.db.castOnMe = true
+    Z:Refresh()
+    active, watched, listening, platesOn = Z.TargetedState()
+    assert(listening and platesOn, "on incante sur moi : ecoute ouverte, barres de nom comprises")
+    local me = Z.MyCell() or CreateFrame("Button", nil, UIParent) -- (etape lancee seule : pas de groupe, un cadre fait ma case)
+    assert(me, "ma case")
+    Z.MyCell = function() return me end
+    casts.target, onMe.target = { name = "Boule de feu", id = 133 }, true
+    FireEvent("UNIT_SPELLCAST_START", "target")
+    local mark = me.castMarks and me.castMarks.target
+    assert(mark and mark:IsShown() and mark.ring:IsShown(), "ma cible m'incante un sort : le repere sur ma case")
+    assert(mark.ring._atlas == "ui-hud-nameplates-targetedbyenemy" or mark.ring.SetColor, "l'image du jeu (ou son trait de repli)")
+    -- la reponse du jeu passe par l'opacite, jamais par un test : secrete, sans erreur
+    local given
+    mark.SetAlphaFromBoolean = function(self, v, a, b) given = v end
+    onMe.target = MakeSecret(true)
+    FireEvent("UNIT_SPELLCAST_START", "target")
+    assert(issecretvalue(given) and mark:IsShown(), "reponse secrete : posee telle quelle sur l'opacite")
+    -- fin de l'incantation : le repere s'en va
+    casts.target = nil
+    FireEvent("UNIT_SPELLCAST_STOP", "target")
+    assert(not mark:IsShown(), "incantation finie : repere retire")
+    -- une barre de nom qui incante deja quand elle parait, puis qui s'en va
+    plates.nameplate5, casts.nameplate5, onMe.nameplate5 = true, { name = "Eclair", id = 403 }, true
+    FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate5")
+    active, watched = Z.TargetedState()
+    assert(watched.nameplate5 and active.nameplate5 == me and me.castMarks.nameplate5:IsShown(), "barre de nom : son repere")
+    FireEvent("NAME_PLATE_UNIT_REMOVED", "nameplate5")
+    plates.nameplate5 = nil
+    active, watched = Z.TargetedState()
+    assert(not watched.nameplate5 and not active.nameplate5 and not me.castMarks.nameplate5:IsShown(), "barre partie : repere retire")
+    -- Sort important et nom du joueur vise, sur la case Cible
+    Z.db.showTarget, Z.db.castCC, Z.db.castTarget, Z.db.castCCColor = true, true, true, "RED"
+    Z:Refresh()
+    local target = LyoruneExtra1
+    assert(target and target.unit == "target", "case Cible")
+    target:Show()
+    casts.target, onMe.target, important[5782], victim.target = { name = "Peur", id = 5782 }, true, true, "Bella"
+    FireEvent("UNIT_SPELLCAST_START", "target")
+    mark = me.castMarks.target
+    local tint
+    mark.cc.SetAlphaFromBoolean = function(self, v) tint = v end
+    FireEvent("UNIT_SPELLCAST_START", "target")
+    assert(tint == true, "sort important : la teinte sur ma case")
+    local rgb = mark.cc.fill._color
+    assert(rgb and math.abs(rgb[1] - 1) < 0.01 and math.abs(rgb[2] - 0.231) < 0.01 and math.abs(rgb[4] - 0.45) < 0.01, "teinte rouge a 0,45")
+    assert(target.ccTint and target.castWho and target.castWho:IsShown(), "case Cible : teinte et « sur : »")
+    assert(target.castWho:GetText():find("Bella", 1, true) and target.castWho:GetText():find("sur :", 1, true), "sur : Bella")
+    local c = target.castWho._color
+    assert(c and math.abs(c[1] - 1) < 0.01 and math.abs(c[2] - 0.49) < 0.01, "a la couleur de sa classe")
+    assert(target.text:GetAlpha() == 0, "le texte de vie laisse la place")
+    -- la vie change pendant l'incantation : le texte de vie reste cache
+    Z.cellUpdates.health(target)
+    assert(target.text:GetAlpha() == 0, "vie relue : texte toujours cache")
+    -- nom et classe secrets : ecrits tels quels, sans erreur
+    victim.target = MakeSecret("Bella")
+    FireEvent("UNIT_SPELLCAST_START", "target")
+    assert(target.castWho:IsShown(), "nom secret : ecrit")
+    -- sort ordinaire : pas de teinte ; fin : texte de vie rendu
+    important[5782] = false
+    FireEvent("UNIT_SPELLCAST_START", "target")
+    assert(tint == false, "sort ordinaire : pas de teinte")
+    casts.target, victim.target = nil, nil
+    FireEvent("UNIT_SPELLCAST_STOP", "target")
+    assert(not target.castWho:IsShown() and target.castWhoOn == nil, "fin : plus de « sur : »")
+    assert(target.text:GetAlpha() > 0, "fin : texte de vie rendu")
+    -- un allie (ma cible) qui me soigne : pas le repere des ennemis sur ma case, mais « sur : » sur sa case
+    hostile.target = false
+    casts.target, onMe.target, victim.target = { name = "Soins", id = 2061 }, true, "Bella"
+    FireEvent("UNIT_SPELLCAST_START", "target")
+    assert(not me.castMarks.target:IsShown(), "allie qui m'incante un soin : aucun repere")
+    assert(target.castWho:IsShown(), "allie : sur qui, sur sa case")
+    casts.target, victim.target, hostile.target = nil, nil, true
+    FireEvent("UNIT_SPELLCAST_STOP", "target")
+    -- nouvelle cible qui incante deja : sa case, encore cachee (le jeu la montre a l'image suivante), est peinte
+    target:Hide()
+    casts.target, victim.target = { name = "Peur", id = 5782 }, "Bella"
+    FireEvent("PLAYER_TARGET_CHANGED")
+    assert(target.castWho and target.castWho:IsShown() and target.castWhoOn, "case Cible encore cachee : deja peinte")
+    casts.target, victim.target = nil, nil
+    FireEvent("PLAYER_TARGET_CHANGED")
+    assert(not target.castWhoOn, "plus d'incantation : case Cible rendue")
+    target:Show()
+    -- ma cible change pendant une incantation : relu
+    casts.target, onMe.target = { name = "Peur", id = 5782 }, true
+    FireEvent("PLAYER_TARGET_CHANGED")
+    assert(me.castMarks.target:IsShown(), "nouvelle cible qui incante : repere")
+    casts.target = nil
+    FireEvent("PLAYER_TARGET_CHANGED")
+    assert(not me.castMarks.target:IsShown(), "nouvelle cible sans incantation : rien")
+    -- Qui a coupe mon sort
+    local timers = {}
+    C_Timer.After = function(t, fn) timers[#timers + 1] = fn end
+    Z.db.interruptMe = true
+    Z:Refresh()
+    local _, _, _, _, on = Z.TargetedState()
+    assert(on, "ecoute de mes sorts coupes")
+    -- (le jeu : nom et royaume, chaines vides quand il ne connait pas l'unite)
+    local known = { ["Player-1-AAA"] = "Wdasjg", ["Creature-1-BBB"] = "Gardien de pierre" }
+    UnitNameFromGUID = function(guid) return known[guid] or "", "" end
+    FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", 8936, "Player-1-AAA")
+    local first = #timers -- (d'autres parties de l'addon posent aussi leurs minuteries sur cet evenement)
+    local note
+    for _, f in ipairs(MOCK_FRAMES) do if f.text and f.text._text and tostring(f.text._text):find("coup", 1, true) then note = f end end
+    assert(note and note:IsShown() and note.text._text:find("Wdasjg", 1, true), "coupe par un joueur : son nom")
+    assert(note:GetWidth() >= 300, "au moins 300 de large")
+    -- un monstre que le jeu connait : son nom, comme le message du jeu ; inconnu du jeu : sans nom ; nom secret : ecrit ; vide : rien
+    FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", 8936, "Creature-1-BBB")
+    assert(note.text._text:find("Gardien de pierre", 1, true), "monstre connu du jeu : nomme")
+    FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", 8936, "Creature-1-CCC")
+    assert(not note.text._text:find("par", 1, true), "inconnu du jeu : sans nom")
+    known["Player-1-DDD"] = MakeSecret("Cache")
+    FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", 8936, "Player-1-DDD")
+    assert(note:IsShown(), "nom secret : ecrit tel quel, sans erreur")
+    note.text._text = "rien"
+    FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", 8936, "")
+    FireEvent("UNIT_SPELLCAST_CHANNEL_STOP", "player", "cast", 8936)
+    assert(note.text._text == "rien", "sort arrete sans personne : aucun message")
+    note.text._text = "rien"
+    FireEvent("UNIT_SPELLCAST_EMPOWER_STOP", "player", "cast", 8936, false, "Player-1-AAA")
+    assert(note.text._text:find("Wdasjg", 1, true), "sort renforce coupe : celui qui coupe est le 5e argument")
+    note.text._text = "rien"
+    FireEvent("UNIT_SPELLCAST_EMPOWER_STOP", "player", "cast", 8936, true, "")
+    assert(note.text._text == "rien", "sort renforce alle au bout : aucun message")
+    FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", "cast", MakeSecret(8936), MakeSecret("Player-1-AAA"))
+    assert(note:IsShown(), "identifiant secret : message sans nom, sans erreur")
+    -- l'effacement : seul le dernier message compte
+    assert(first >= 1 and #timers > first, "un effacement par message")
+    for i = 1, first do timers[i]() end
+    assert(note:IsShown(), "un ancien effacement ne cache pas le dernier message")
+    for i = first + 1, #timers do timers[i]() end
+    assert(not note:IsShown(), "efface apres son instant")
+    -- tout coupe de nouveau : ecoute fermee, rien d'allume
+    casts.target, onMe.target = { name = "Peur", id = 5782 }, true
+    FireEvent("UNIT_SPELLCAST_START", "target")
+    for _, k in ipairs({ "castOnMe", "castTarget", "castCC", "interruptMe" }) do Z.db[k] = false end
+    Z:Refresh()
+    active, watched, listening, platesOn, interruptOn = Z.TargetedState()
+    assert(not listening and not platesOn and not interruptOn and not next(watched), "coupe : ecoute fermee")
+    assert(not me.castMarks.target:IsShown(), "coupe : repere eteint")
+    -- mode test et bande des options : la meme fonction sur une fausse case
+    local fake = Z.FakeCell(UIParent)
+    Z.DrawFakeCell(fake, 2, false, 80, 40, nil, Z.FakePose({ castOnMe = true, castCC = true }))
+    assert(fake.castMarks and fake.castMarks.test and fake.castMarks.test:IsShown(), "bande : repere sur la fausse case")
+    Z.DrawFakeCell(fake, 7, false, 80, 40, nil, Z.FakePose({ caster = true, castWho = "Bella", castWhoClass = "DRUID", enemy = true }))
+    assert(not fake.castMarks.test:IsShown(), "bande suivante : repere retire")
+    -- surveillance des fonctions du jeu (/lyorune diag)
+    local optional = "|" .. table.concat(Z.optionalAPI, "|") .. "|"
+    for _, name in ipairs({ "PlayerIsSpellTarget", "UnitSpellTargetName", "UnitSpellTargetClass", "UnitShouldDisplaySpellTargetName",
+      "C_Spell.IsSpellImportant", "UnitNameFromGUID" }) do
+      assert(optional:find("|" .. name .. "|", 1, true), "fonction surveillee : " .. name)
+    end
+  end)
+  UnitCastingInfo, UnitChannelInfo, PlayerIsSpellTarget = old.UnitCastingInfo, old.UnitChannelInfo, old.PlayerIsSpellTarget
+  UnitSpellTargetName, UnitSpellTargetClass, UnitShouldDisplaySpellTargetName = old.UnitSpellTargetName, old.UnitSpellTargetClass, old.UnitShouldDisplaySpellTargetName
+  UnitNameFromGUID, UnitExists, C_Timer.After = old.UnitNameFromGUID, old.UnitExists, old.After
+  UnitCanAttack = old.UnitCanAttack
+  C_Spell.IsSpellImportant, C_ClassColor.GetClassColor, Z.MyCell = oldImportant, oldClass, oldMine
+  for k, v in pairs(saved) do Z.db[k] = v end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("1.72.0 : controle a dissiper d'abord (conteneur a lui, ancien affichage, mode test, bande des options)", function()
+  local L = Z.L
+  local keys = { "ccFirst", "showControls", "showDispel", "debuffCountdown", "dispelIcon" }
+  local saved = {}
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  assert(Z.defaults.ccFirst == false, "eteint au depart")
+  local oldCreate = CreateFrame
+  local made = {}
+  local ok, err = pcall(function()
+    -- 1. Ancien affichage (sans conteneurs) : celui que je dissipe d'abord, liseré de son type ; sinon le premier, en rouge
+    AURAS = {}
+    local b = CreateFrame("Button", "LyoruneHeaderUnitButton441", Z.header)
+    Z.header:InitButton(b:GetName())
+    made[#made + 1] = b
+    b:SetAttribute("unit", "player")
+    local stun = { name = "Etourdi", icon = 11, auraInstanceID = 71, spellId = 408 }
+    local sleep = { name = "Sommeil", icon = 12, auraInstanceID = 72, spellId = 19386, dispelName = "Poison" }
+    AURAS["HARMFUL|CROWD_CONTROL"] = { stun, sleep }
+    AURAS[Z.DISPEL_MINE .. "|CROWD_CONTROL"] = { sleep }
+    Z.db.showControls, Z.db.ccFirst = true, false
+    Z:Refresh() Z.UpdateAurasNow(b)
+    local icon = b.controlIcon
+    assert(icon and icon:IsShown() and icon.texture._tex == 11, "coupe : le premier controle")
+    local c = icon.border.color
+    assert(c[1] == Z.CONTROL_EDGE[1] and c[2] == Z.CONTROL_EDGE[2], "coupe : liseré rouge")
+    Z.db.ccFirst = true Z.UpdateAurasNow(b)
+    assert(icon:IsShown() and icon.texture._tex == 12, "coche : celui que je dissipe passe devant")
+    c = icon.border.color
+    assert(not (c[1] == Z.CONTROL_EDGE[1] and c[2] == Z.CONTROL_EDGE[2]), "coche : liseré de son type, pas rouge")
+    -- rien a dissiper : le premier controle, en rouge
+    AURAS[Z.DISPEL_MINE .. "|CROWD_CONTROL"] = {}
+    Z.UpdateAurasNow(b)
+    assert(icon.texture._tex == 11 and icon.border.color[1] == Z.CONTROL_EDGE[1], "rien a dissiper : rouge")
+    -- controles coupes : rien, meme coche
+    Z.db.showControls = false Z.UpdateAurasNow(b)
+    assert(not icon:IsShown(), "controles coupes : rien")
+    Z.db.showControls = true
+    AURAS = {}
+    pcall(b.SetAttribute, b, "unit", nil)
+
+    -- 2. Conteneurs du jeu : un conteneur a lui, un cran au-dessus, sous le nom ; les autres en !RAID
+    CreateFrame = function(kind, name, parent, template)
+      local f = oldCreate(kind, name, parent, template)
+      function f:SetFrameLevel(level) self.level = level end
+      function f:GetFrameLevel() return self.level or 1 end
+      if kind ~= "AuraContainer" then return f end
+      f.groups, f.slots = {}, {}
+      function f:AddAuraGroup(key, filter, options)
+        self.groups[key] = { filter = filter, candidates = options.candidateFilters or {}, max = options.maxFrameCount,
+          size = options.layout.elementWidth }
+        options.initializeFrame(oldCreate("Button", nil, self))
+      end
+      function f:AddAuraSlot(key, filter, options)
+        local button = oldCreate("Button", nil, self)
+        self.slots[key] = { filter = filter, button = button }
+        options.initializeFrame(button)
+        return button
+      end
+      function f:SetEnabled(on) self.enabled = on end
+      function f:SetUnit(unit) self.unit = unit end
+      function f:UpdateAllAuras() end
+      return f
+    end
+    AuraContainerSortMethod = { Default = 0 } AuraContainerSortDirection = { Normal = 0 }
+    AnchorUtil = { FlowDirection = { Right = 1, Left = 2, Up = 3, Down = 4 }, FlowLayoutAxis = { Horizontal = 1, Vertical = 2 } }
+    Enum.CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 1, Icon = 3 }
+    Z.db.ccFirst = false
+    local box = CreateFrame("Button", "LyoruneHeaderUnitButton442", Z.header)
+    Z.header:InitButton(box:GetName())
+    made[#made + 1] = box
+    box:SetAttribute("unit", "player")
+    Z:Refresh()
+    assert(box.boxes and box.boxes.controls, "conteneurs")
+    assert(not box.boxes.ccDispel, "coupe : pas de conteneur de plus")
+    assert(box.boxes.controls.groups.controls.filter == "HARMFUL|CROWD_CONTROL", "coupe : tous les controles")
+    Z.db.ccFirst = true Z:Refresh()
+    local mine, others = box.boxes.ccDispel, box.boxes.controls
+    assert(mine and mine.unit == "player" and mine.enabled, "coche : conteneur du controle a dissiper")
+    local g = mine.groups.ccDispel
+    assert(g and g.filter == "HARMFUL|RAID|CROWD_CONTROL" and g.max == 1, "filtre : " .. tostring(g and g.filter))
+    assert(g.size == others.groups.controls.size, "meme taille que les controles")
+    assert(others.groups.controls.filter == "HARMFUL|!RAID|CROWD_CONTROL", "les autres : le contraire exact")
+    assert(mine:GetFrameLevel() > others:GetFrameLevel(), "le mien par-dessus")
+    assert(mine:GetFrameLevel() < box.top:GetFrameLevel(), "sous le nom")
+    assert(not box.privateHolder or box.privateHolder:GetFrameLevel() > box.top:GetFrameLevel(), "auras privees au-dessus")
+    local p1, p2 = { mine:GetPoint() }, { others:GetPoint() }
+    assert(p1[1] == p2[1] and p1[4] == p2[4] and p1[5] == p2[5], "meme place que les controles")
+    local lines = {}
+    Z.DescribeAuraBoxes(box, function(line) lines[#lines + 1] = line end)
+    local said = table.concat(lines, "\n")
+    assert(said:find("ccDispel :", 1, true) and said:find("slots :", 1, true), "relevé /lyorune auras")
+    Z.db.showControls = false Z:Refresh()
+    assert(not box.boxes.ccDispel and not box.boxes.controls.groups.controls, "controles coupes : rien")
+    Z.db.showControls = true
+    pcall(box.SetAttribute, box, "unit", nil)
+    CreateFrame = oldCreate
+    AuraContainerSortMethod, AuraContainerSortDirection, AnchorUtil = nil, nil, nil
+    Enum.CustomAuraButtonDispelTypeTextureStyle = nil
+    Z:Refresh()
+
+    -- 3. Mode test et bande : le sommeil a la couleur de son type
+    local fake = Z.FakeCell(UIParent)
+    local posed = { name = "Sommeil", texture = "x", left = 6, duration = 8, dispelName = "Poison" }
+    Z.db.ccFirst = true
+    Z.DrawFakeCell(fake, 2, false, 130, 50, nil, Z.FakePose({ controlAura = posed }))
+    local P = Z.DISPEL_RGB.Poison
+    assert(fake.controlIcon:IsShown() and fake.controlIcon.border.color[1] == P[1] and fake.controlIcon.border.color[2] == P[2], "bande : vert du poison")
+    Z.db.ccFirst = false
+    Z.DrawFakeCell(fake, 2, false, 130, 50, nil, Z.FakePose({ controlAura = posed }))
+    assert(fake.controlIcon.border.color[1] == Z.CONTROL_EDGE[1], "bande, coupe : rouge")
+
+    -- 4. Options : la bande suit le reglage, l'interrupteur depend des controles
+    Z.SetOptions({ ccFirst = true, showControls = true, showDispel = true, dispelIcon = false })
+    Z:ToggleOptions("Affaiblissements")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Affaiblissements")
+    local band = page.bands[4]
+    assert(band and band.count == 1, "bande du controle a dissiper")
+    local cell = band.figs[1].cell
+    assert(band.figs[1].said == L["Sommeil (poison) que vous dissipez : couleur du type, et la case s'allume"], "legende coche")
+    assert(cell.controlIcon:IsShown() and cell.controlIcon.border.color[1] == P[1], "bande : liseré vert")
+    assert(cell.dispel and cell.dispel:IsShown(), "bande : la case s'allume")
+    -- badge du type (1.72.0, lot 3c) : seulement avec « Icône du type à dissiper »
+    assert(not (cell.controlIcon.badge and cell.controlIcon.badge:IsShown()), "sans icone du type : pas de badge")
+    Z.SetOptions({ dispelIcon = true })
+    assert(band.figs[1].said == L["Sommeil (poison) que vous dissipez : couleur du type, badge du poison, et la case s'allume"], "legende avec badge")
+    assert(cell.controlIcon.badge and cell.controlIcon.badge:IsShown() and cell.controlIcon.badge._atlas == Z.DISPEL_ATLAS.Poison, "badge du poison")
+    -- sans le cadre coloré de dissipation : la legende ne dit pas que la case s'allume
+    Z.SetOptions({ showDispel = false })
+    assert(band.figs[1].said == L["Sommeil (poison) que vous dissipez : couleur du type et badge du poison"] and not cell.dispel:IsShown(), "legende sans cadre")
+    Z.SetOptions({ showDispel = true })
+    Z.SetOptions({ ccFirst = false })
+    assert(not cell.controlIcon.badge:IsShown(), "coupe : pas de badge")
+    -- (le cadre de dissipation vient des affaiblissements a dissiper, pas de ce reglage : la case s'allume quand meme, comme en jeu)
+    assert(band.figs[1].said == L["Liseré rouge pour tous les contrôles"] and cell.dispel:IsShown(), "legende coupe")
+    assert(cell.controlIcon.border.color[1] == Z.CONTROL_EDGE[1], "bande coupe : rouge")
+    Z.SetOptions({ showControls = false })
+    assert(band.figs[1].said == L["Contrôle non montré"], "legende sans controles")
+    w:Hide()
+  end)
+  CreateFrame = oldCreate
+  AuraContainerSortMethod, AuraContainerSortDirection, AnchorUtil = nil, nil, nil
+  Enum.CustomAuraButtonDispelTypeTextureStyle = nil
+  for _, button in ipairs(made) do pcall(button.SetAttribute, button, "unit", nil) end
+  AURAS = {}
+  Z.SetOptions(saved)
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("1.72.0 : perte de controle (icone, temps restant, cadenas, une seule icone, soigneur, mode test, options)", function()
+  local L = Z.L
+  local keys = { "locShow", "locHealer", "showControls", "ccFirst", "debuffCountdown", "dispelIcon" }
+  local saved = {}
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  assert(Z.defaults.locShow == false and Z.defaults.locHealer == false, "eteints au depart")
+  local oldLoc, oldRole = C_LossOfControl, UnitGroupRolesAssigned
+  local made = {}
+  -- faux jeu : pour chaque unite, ses pertes de controle ; detail secret, priorite et type d'affichage lisibles
+  local LOC, asked = {}, {}
+  local function Entry(e)
+    local d = { locType = MakeSecret(), spellID = MakeSecret(), iconTexture = MakeSecret(), lockoutSchool = MakeSecret(),
+      priority = e.priority, displayType = e.displayType or 2 }
+    if e.aura then d.auraInstanceID = MakeSecret() end
+    d.tex = e.tex
+    return d
+  end
+  C_LossOfControl = {
+    GetActiveLossOfControlDataCountByUnit = function(unit) return #(LOC[unit] or {}) end,
+    GetActiveLossOfControlDataByUnit = function(unit, i) local e = (LOC[unit] or {})[i] return e and Entry(e) end,
+    GetActiveLossOfControlDuration = function(unit, i) asked[#asked + 1] = unit .. ":" .. i return { duration = true, index = i } end,
+  }
+  local ok, err = pcall(function()
+    local b = CreateFrame("Button", "LyoruneHeaderUnitButton451", Z.header)
+    Z.header:InitButton(b:GetName())
+    made[#made + 1] = b
+    b:SetAttribute("unit", "player")
+    -- 1. coupe : n'ecoute rien, ne montre rien
+    Z.db.locShow, Z.db.locHealer = false, false
+    Z:Refresh()
+    assert(not b._events.LOSS_OF_CONTROL_ADDED, "coupe : n'ecoute pas")
+    LOC.player = { { priority = 5, aura = true } }
+    assert(not (b.lossIcon and b.lossIcon:IsShown()), "coupe : rien")
+    -- 2. coche : ecoute par unite, l'icone, son cadran, sous le controle, a sa place
+    Z.db.locShow = true
+    Z:Refresh()
+    assert(b._events.LOSS_OF_CONTROL_ADDED == "player" and b._events.LOSS_OF_CONTROL_UPDATE == "player", "ecoute par unite")
+    FireEvent("LOSS_OF_CONTROL_ADDED", "player", 1)
+    local icon = b.lossIcon
+    assert(icon and icon:IsShown(), "icone montree")
+    assert(#asked > 0 and asked[#asked] == "player:1", "temps restant demande au jeu")
+    assert(not (icon.lock and icon.lock:IsShown()), "aura derriere : pas de cadenas")
+    local control = Z.ControlIcon(b)
+    assert(icon:GetFrameLevel() < control:GetFrameLevel(), "sous le controle : il la couvre")
+    assert(icon:GetFrameLevel() > b.over:GetFrameLevel() + 3, "au-dessus de la grande icone")
+    local p1, p2 = { icon:GetPoint() }, { control:GetPoint() }
+    assert(p1[1] == p2[1] and p1[4] == p2[4] and p1[5] == p2[5] and icon:GetWidth() == control:GetWidth(), "meme place et meme taille que le controle")
+    control:Hide()
+    -- 3. la plus haute priorite, jamais un type que le jeu ne montre pas ; une interruption : cadenas
+    LOC.player = { { priority = 9, displayType = 0, aura = true }, { priority = 2 }, { priority = 1, aura = true } }
+    FireEvent("LOSS_OF_CONTROL_UPDATE", "player")
+    assert(asked[#asked] == "player:2", "la plus haute priorite montree : " .. asked[#asked])
+    assert(icon.lock and icon.lock:IsShown() and icon.lock._atlas == "AdventureMapIcon-Lock", "cadenas du jeu")
+    -- 4. soigneur : liseré rouge seulement avec le reglage
+    UnitGroupRolesAssigned = function(u) if u == "player" then return "HEALER" end return "NONE" end
+    Z:Refresh()
+    assert(not (b.lossEdge and b.lossEdge:IsShown()), "sans le reglage : pas de liseré")
+    Z.db.locHealer = true Z:Refresh()
+    assert(b.lossEdge and b.lossEdge:IsShown(), "soigneur : liseré rouge")
+    assert(b.lossEdge:GetFrameLevel() > b.over:GetFrameLevel() + 3 and b.lossEdge:GetFrameLevel() < Z.ControlIcon(b):GetFrameLevel(),
+      "liseré au-dessus du cadre de dissipation (places fixes), sous le controle")
+    Z.ControlIcon(b):Hide()
+    -- 5. fin : rien ; la fin du cadran relit la case
+    LOC.player = {}
+    icon.cooldown:Run("OnCooldownDone")
+    assert(not icon:IsShown() and not b.lossEdge:IsShown(), "fin : tout s'efface")
+    -- 6. reponse secrete du nombre : rien, sans erreur
+    C_LossOfControl.GetActiveLossOfControlDataCountByUnit = function() return MakeSecret() end
+    FireEvent("LOSS_OF_CONTROL_UPDATE", "player")
+    assert(not icon:IsShown(), "nombre secret : rien")
+    -- 7. coupe de nouveau : n'ecoute plus
+    Z.db.locShow = false Z:Refresh()
+    assert(b.lossListen == false and not icon:IsShown(), "coupe : plus d'ecoute") -- (le faux client ne retire pas un evenement seul)
+    -- coupe pendant que l'ecoute est encore ouverte (case cachee, relue a son retour) : l'evenement ne montre rien
+    Z.db.locShow = true Z:Refresh()
+    C_LossOfControl.GetActiveLossOfControlDataCountByUnit = function(unit) return #(LOC[unit] or {}) end
+    LOC.player = { { priority = 5, aura = true } }
+    FireEvent("LOSS_OF_CONTROL_UPDATE", "player")
+    assert(icon:IsShown(), "de nouveau cochee : montree")
+    Z.db.locShow = false
+    FireEvent("LOSS_OF_CONTROL_UPDATE", "player")
+    assert(b.lossListen and not icon:IsShown(), "reglage coupe, ecoute pas encore fermee : rien")
+    LOC.player = {}
+    -- mon familier en groupe (« pet ») : ecoute comme les autres familiers
+    Z.db.locShow = true
+    local pet = CreateFrame("Button", "LyoruneHeaderUnitButton453", Z.header)
+    Z.header:InitButton(pet:GetName())
+    made[#made + 1] = pet
+    pet:SetAttribute("unit", "pet")
+    Z:Refresh()
+    assert(pet._events.LOSS_OF_CONTROL_ADDED == "pet", "mon familier : ecoute")
+    -- 8. case Cible : jamais
+    Z.db.locShow = true
+    local t = CreateFrame("Button", "LyoruneHeaderUnitButton452", Z.header)
+    Z.header:InitButton(t:GetName())
+    made[#made + 1] = t
+    t:SetAttribute("unit", "target")
+    Z:Refresh()
+    assert(not t._events.LOSS_OF_CONTROL_ADDED, "case Cible : n'ecoute pas")
+
+    -- 9. Mode test et bandes : silence, cadenas, liseré du soigneur
+    local fake = Z.FakeCell(UIParent)
+    Z.db.locShow, Z.db.locHealer = true, true
+    Z.DrawFakeCell(fake, 2, false, 130, 50, nil, Z.FakePose({ role = "HEALER", loss = { left = 4, duration = 6 } }))
+    assert(fake.lossIcon and fake.lossIcon:IsShown() and not (fake.lossIcon.lock and fake.lossIcon.lock:IsShown()), "bande : silence sans cadenas")
+    assert(fake.lossEdge and fake.lossEdge:IsShown(), "bande : liseré du soigneur")
+    Z.DrawFakeCell(fake, 4, false, 130, 50, nil, Z.FakePose({ role = false, loss = { left = 3, duration = 4, lock = true } })) -- (4 : un DPS)
+    assert(fake.lossIcon:IsShown() and fake.lossIcon.lock:IsShown() and not fake.lossEdge:IsShown(), "bande : cadenas, pas de liseré")
+    Z.db.locShow = false
+    Z.DrawFakeCell(fake, 2, false, 130, 50, nil, Z.FakePose({ loss = { left = 3, duration = 4 } }))
+    assert(not fake.lossIcon:IsShown(), "bande, coupe : rien")
+    -- case temoin (ni bande ni mode test vivant) : cadran fige, sa fin ne cache pas l'exemple
+    Z.db.locShow = true
+    Z.DrawFakeCell(fake, 2, true, 130, 50)
+    local paused
+    fake.lossIcon.cooldown.Pause = function() paused = true end
+    Z.DrawFakeCell(fake, 2, true, 130, 50)
+    assert(fake.lossIcon:IsShown() and paused, "case temoin : perte de controle figee")
+    fake.lossIcon.cooldown.Pause = nil
+    Z.db.locShow = false
+    -- badge du controle a dissiper (mode test, ancien affichage)
+    Z.db.showControls, Z.db.ccFirst, Z.db.dispelIcon = true, true, true
+    Z.DrawFakeCell(fake, 2, false, 130, 50, nil, Z.FakePose({ controlAura = { name = "S", texture = "x", left = 6, duration = 8, dispelName = "Poison" } }))
+    assert(fake.controlIcon.badge and fake.controlIcon.badge:IsShown(), "badge sur le controle a dissiper")
+    Z.db.dispelIcon = false
+    Z.DrawFakeCell(fake, 2, false, 130, 50, nil, Z.FakePose({ controlAura = { name = "S", texture = "x", left = 6, duration = 8, dispelName = "Poison" } }))
+    assert(not fake.controlIcon.badge:IsShown(), "sans icone du type : pas de badge")
+
+    -- 10. Options : la bande et les deux interrupteurs
+    Z.SetOptions({ locShow = true, locHealer = false, showControls = true, ccFirst = true, dispelIcon = true })
+    Z:ToggleOptions("Affaiblissements")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Affaiblissements")
+    local band = page.bands[5]
+    assert(band and band.count == 3, "bande de la perte de controle")
+    assert(band.figs[1].said == L["Soigneur réduit au silence : 4 s"], "legende 1")
+    assert(band.figs[2].said == L["Interrompu : école du Sacré verrouillée 3 s, cadenas"], "legende 2")
+    assert(band.figs[2].cell.lossIcon.lock:IsShown(), "vignette 2 : cadenas")
+    local third = band.figs[3].cell
+    assert(third.controlIcon:IsShown() and third.lossIcon:IsShown() and third.lossIcon:GetFrameLevel() < third.controlIcon:GetFrameLevel(), "vignette 3 : le controle couvre")
+    Z.SetOptions({ locHealer = true })
+    assert(band.figs[1].said == L["Soigneur réduit au silence : 4 s"] .. L[", liseré rouge"] and band.figs[1].cell.lossEdge:IsShown(), "liseré rouge")
+    Z.SetOptions({ locShow = false })
+    assert(band.figs[1].said == L["Un silence ne se voit pas"] and not band.figs[1].cell.lossIcon:IsShown(), "coupe")
+    w:Hide()
+  end)
+  C_LossOfControl, UnitGroupRolesAssigned = oldLoc, oldRole
+  for _, button in ipairs(made) do pcall(button.SetAttribute, button, "unit", nil) end
+  Z.SetOptions(saved)
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("1.72.0 : profil des l'entree (taille prevue par l'instance, seul, reponse 0 ou secrete, sortie, options)", function()
+  local L = Z.L
+  local saved = { zoneProfile = Z.db.zoneProfile, bgSizes = Z.db.bgSizes, autoProfile = Z.db.autoProfile }
+  local info_, count_, raid_, inside_ = GetInstanceInfo, GetNumGroupMembers, RAID, INSTANCE
+  local ok, err = pcall(function()
+    assert(Z.defaults.zoneProfile == false and Z.notInProfile.zoneProfile, "eteint au depart, hors des profils")
+    local most, members = 40, 4
+    GetInstanceInfo = function() return "Coeur du Magma", INSTANCE_TYPE, 9, "", most end
+    GetNumGroupMembers = function() return members end
+    RAID, INSTANCE, INSTANCE_TYPE = true, true, "raid"
+    Z.db.zoneProfile = false
+    assert(Z.GroupSize() == "10", "coupe : les joueurs arrives")
+    Z.db.zoneProfile = true
+    assert(Z.InstanceSize() == 40 and Z.GroupSize() == "40", "coche : la taille prevue des le 4e joueur")
+    most = 20 assert(Z.GroupSize() == "20")
+    most = 30 assert(Z.GroupSize() == "40", "30 : palier 40")
+    most = 0 assert(Z.InstanceSize() == nil and Z.GroupSize() == "10", "reponse 0 : les joueurs arrives")
+    most = MakeSecret() assert(Z.InstanceSize() == nil and Z.GroupSize() == "10", "reponse secrete : les joueurs arrives")
+    most = 40
+    RAID = false assert(Z.GroupSize() == "5", "seul dans un ancien raid : 5")
+    RAID = true INSTANCE_TYPE = "party" assert(Z.InstanceSize() == nil and Z.GroupSize() == "10", "donjon : les joueurs")
+    INSTANCE, INSTANCE_TYPE = false, "none" assert(Z.GroupSize() == "10", "hors instance : les joueurs")
+    INSTANCE = true
+    -- champ de bataille sans ligne a lui : la taille prevue, comme en raid
+    INSTANCE_TYPE = "pvp" most = 15 Z.db.bgSizes = false
+    assert(Z.GroupSize() == "20" and Z.Situation() == "BG")
+    Z.db.bgSizes = true assert(Z.Situation() == "BG15" and Z.BattleSize() == 15)
+    INSTANCE_TYPE = "arena" most = 5 assert(Z.InstanceSize() == nil, "arene : rien")
+    -- reponse 0 juste apres l'entree : une seule relecture, plus tard (une par entree, jamais de boucle)
+    local timers, oldAfter = {}, C_Timer.After
+    C_Timer.After = function(t, fn) timers[#timers + 1] = { t = t, fn = fn, mine = debug.getinfo(fn, "S").source == "@Share.lua" } end
+    local function Enter() -- (les autres parties de l'addon posent aussi les leurs : seules celles de Share.lua comptent)
+      timers = {}
+      FireEvent("PLAYER_ENTERING_WORLD")
+      local mine = {}
+      for _, t in ipairs(timers) do if t.mine then mine[#mine + 1] = t end end
+      return mine
+    end
+    local function Run(list) for _, t in ipairs(list) do t.fn() end end
+    INSTANCE_TYPE, most = "raid", 40
+    assert(#Enter() == 0, "taille connue : rien a relire")
+    most = 0
+    local retry = Enter()
+    assert(#retry == 1 and retry[1].t == 2, "reponse 0 : une relecture, 2 s plus tard")
+    assert(#Enter() == 0, "deja prevue : pas une de plus")
+    most = 40
+    Run(retry)
+    assert(#Enter() == 0, "relue, taille connue : plus rien")
+    Z.db.zoneProfile = false most = 0
+    assert(#Enter() == 0, "coupe : rien a relire")
+    C_Timer.After = oldAfter
+    Z.db.zoneProfile, most = true, 40
+    -- le profil choisi pendant que le raid se remplit : un seul
+    INSTANCE_TYPE = "raid" most = 40
+    local profile = "Essai entree"
+    Z.db.profiles[profile] = {}
+    local rules = Z:ProfileRules(1)
+    local before = { ["10"] = rules["10"], ["40"] = rules["40"] }
+    rules["10"], rules["40"] = nil, profile
+    for _, n in ipairs({ 4, 9, 18, 31, 40 }) do members = n assert(Z:WantedProfile() == profile, "joueurs : " .. n) end
+    for k, v in pairs(before) do rules[k] = v end
+    Z.db.profiles[profile] = nil
+    -- options : la vignette, sa ligne et l'interrupteur grise sans les profils automatiques
+    Z.SetOptions({ autoProfile = true, zoneProfile = false })
+    Z:ToggleOptions("Profils et partage")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Profils et partage")
+    local art
+    for _, band in ipairs(page.bands or {}) do
+      local f = band.figs[1]
+      if f and f.arts and f.arts.entree then art = f.arts.entree end
+    end
+    assert(art and #art.cells == 5, "vignette de l'entree")
+    assert(art.profile:GetText() == L["Coupé"] and art.cells[1].name:GetText() == L["Groupe"] and art.cells[4].name:GetText() == L["Raid 40"], "coupe : un profil par palier")
+    Z.SetOptions({ zoneProfile = true })
+    for _, band in ipairs(page.bands) do band:Update() end
+    assert(art.profile:GetText() == L["Votre profil"] and art.cells[1].name:GetText() == L["Raid 40"], "coche : 40 des l'entree")
+    assert(page.content.settings and page.content.settings.zoneProfile, "interrupteur dans Profils automatiques")
+    w:Hide()
+  end)
+  GetInstanceInfo, GetNumGroupMembers, RAID, INSTANCE = info_, count_, raid_, inside_
+  INSTANCE_TYPE = "none" FireEvent("ZONE_CHANGED_NEW_AREA")
+  Z.SetOptions(saved)
   Z:Refresh()
   assert(ok, err)
 end)

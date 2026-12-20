@@ -318,7 +318,7 @@ local function GetCorner(b, point)
 	local square = b.corners[point]
 	if not square then
 		square = CreateFrame("Frame", nil, b.over)
-		square:SetFrameLevel(b.over:GetFrameLevel() + 4)
+		square:SetFrameLevel(b.over:GetFrameLevel() + 3) -- (+4 : la perte de contrôle, Loss.lua)
 		square.fill = square:CreateTexture(nil, "ARTWORK")
 		square.fill:SetAllPoints()
 		square.border = UI.Border(square, 1, 1)
@@ -476,15 +476,33 @@ function Z.DefensiveIcon(b, index)
 	return icon
 end
 
+-- Une icône à la place et à la taille du contrôle (point C), à son niveau, liseré rouge des contrôles
+local function CenterIcon(b, listKey, iconKey, level)
+	local dx, dy = Z.Offset("controls")
+	b[listKey] = b[listKey] or {}
+	local icon = RowIcon(b, b[listKey], 1, (b.rows or Z.AuraRows()).controls, dx, dy)
+	b[iconKey] = icon
+	icon:SetFrameLevel(b.over:GetFrameLevel() + level)
+	icon.border:SetColor(Z.CONTROL_EDGE[1], Z.CONTROL_EDGE[2], Z.CONTROL_EDGE[3], 1)
+	return icon
+end
+
 -- Contrôle et affaiblissement important : au centre, l'un sur l'autre (point C), le contrôle par-dessus, comme les
 -- conteneurs du jeu (Containers.lua) ; l'icône centrale reste dessous (Frames.lua)
 function Z.ControlIcon(b)
-	local dx, dy = Z.Offset("controls")
-	b.controlList = b.controlList or {}
-	b.controlIcon = RowIcon(b, b.controlList, 1, (b.rows or Z.AuraRows()).controls, dx, dy)
-	b.controlIcon:SetFrameLevel(b.over:GetFrameLevel() + 5)
-	b.controlIcon.border:SetColor(Z.CONTROL_EDGE[1], Z.CONTROL_EDGE[2], Z.CONTROL_EDGE[3], 1)
-	return b.controlIcon
+	return CenterIcon(b, "controlList", "controlIcon", 5)
+end
+
+-- Perte de contrôle (Loss.lua, 1.72.0) : à la place et à la taille du contrôle, un cran dessous (+4, sous le contrôle
+-- +5 et ses conteneurs) : quand le jeu montre le contrôle comme une aura, il la couvre, une seule icône se voit
+function Z.LossIcon(b)
+	local icon = CenterIcon(b, "lossList", "lossIcon", 4)
+	local cooldown = icon.cooldown
+	if not cooldown.cell then -- la fin du cadran relit la case (le jeu ne prévient pas toujours) : elle se cache, ou une autre suit
+		cooldown.cell = b
+		cooldown:SetScript("OnCooldownDone", function(self) Z:Try("perte de contrôle", Z.UpdateLoss, self.cell) end)
+	end
+	return icon
 end
 
 function Z.BigIcon(b)
@@ -492,7 +510,7 @@ function Z.BigIcon(b)
 	b.bigList = b.bigList or {}
 	local home = (b.rows or Z.AuraRows()).homes.big
 	b.bigIcon = GetIcon(b, b.bigList, 1, home.point, home.x + dx, home.y + dy, 1, home.w)
-	b.bigIcon:SetFrameLevel(b.over:GetFrameLevel() + 4)
+	b.bigIcon:SetFrameLevel(b.over:GetFrameLevel() + 3)
 	return b.bigIcon
 end
 
@@ -699,6 +717,8 @@ function Z.HideAuras(b)
 	Z.HideBuffIcons(b)
 	if b.drinkIcon then b.drinkIcon:Hide() end
 	if b.glow then b.glow:Hide() end
+	-- perte de contrôle (Loss.lua) : cachée, ou remise à sa nouvelle place sur une vraie case qui l'écoute
+	if Z.UpdateLoss then Z.UpdateLoss(b) end
 end
 
 -- Contour lumineux qui pulse autour de la case. Le cadre porteur reçoit l'opacité décidée par le jeu,
@@ -747,7 +767,7 @@ function Z.PrivateHolder(b)
 	local holder = b.privateHolder
 	if not holder then
 		holder = CreateFrame("Frame", nil, b.over)
-		holder:SetFrameLevel(b.over:GetFrameLevel() + 7) -- au-dessus des icônes et des textes de la case
+		holder:SetFrameLevel(b.over:GetFrameLevel() + 8) -- au-dessus des icônes et des textes de la case (+7, Frames.lua)
 		b.privateHolder = holder
 	end
 	holder:SetSize(PRIVATE_SLOTS * (size + 2) - 2, size)
@@ -1484,9 +1504,21 @@ local function UpdateWithReading(b)
 		end
 	end
 	for i = shown + 1, #(b.defensives or {}) do b.defensives[i]:Hide() end
-	local control = not enemy and db.showControls and Auras(unit, "HARMFUL|CROWD_CONTROL", 1)
+	-- Contrôle à dissiper d'abord (1.72.0) : celui que je peux dissiper (filtre RAID du jeu) passe devant les autres,
+	-- liseré à la couleur de son type (la courbe du jeu : jamais lu, même secret)
+	local control, typed
+	if not enemy and db.showControls then
+		control = db.ccFirst and Auras(unit, Z.DISPEL_MINE .. "|CROWD_CONTROL", 1)
+		typed = control and control[1] ~= nil
+		if not typed then control = Auras(unit, "HARMFUL|CROWD_CONTROL", 1) end
+	end
 	if control and control[1] then
-		ShowAura(Z.ControlIcon(b), unit, control[1], false, db.debuffCountdown)
+		local icon = Z.ControlIcon(b)
+		ShowAura(icon, unit, control[1], false, db.debuffCountdown)
+		local color = typed and GetDispelColor(unit, control[1].auraInstanceID, Z.EdgeCurve())
+		if color then icon.border:SetColor(color:GetRGBA()) end -- (sinon le liseré rouge de Z.ControlIcon)
+		-- badge du type (« Icône du type à dissiper ») : seulement quand le type se lit (hors combat)
+		Z.DispelBadge(icon, (typed and db.dispelIcon) and control[1].dispelName or nil)
 	elseif b.controlIcon then
 		b.controlIcon:Hide()
 	end

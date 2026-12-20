@@ -160,6 +160,13 @@ local steps = {
 				text = text .. "\n\n" .. L[db.focusMark and "Un contour autour d'une case : votre cible ; d'une autre couleur, votre focalisation." or "Un contour autour d'une case : votre cible."]
 			end
 			if db.hitMark then text = text .. "\n\n" .. L["Un viseur aux quatre angles d'une case : le joueur que votre cible frappe."] end
+			-- Sort incanté sur moi (1.72.0)
+			if db.castOnMe then text = text .. "\n\n" .. L["Un contour rouge lumineux autour de votre case : un ennemi incante un sort sur vous."] end
+			if db.castCC then text = text .. "\n\n" .. L["Une teinte sur la case de votre cible, et sur la vôtre si le sort vous vise : le sort qu'elle incante est important, selon le jeu."] end
+			-- Contrôle à dissiper d'abord (1.72.0)
+			if db.ccFirst and db.showControls then text = text .. "\n\n" .. L["Au centre, une icône au liseré bleu, violet, brun ou vert : un contrôle que vous pouvez dissiper (Métamorphose, Peur...). Il passe devant les autres contrôles."] end
+			-- Perte de contrôle (1.72.0)
+			if db.locShow then text = text .. "\n\n" .. L["Au centre, une icône avec ses secondes : ce joueur a perdu le contrôle (silence, école verrouillée avec un cadenas...)."] end
 			if db.flagMark then text = text .. "\n\n" .. L["Un fanion à la place de la couronne : en champ de bataille, ce joueur porte le drapeau."] end
 			-- Mana (étape 23) : seulement ce qui est allumé, et rien sur ma mana pour une classe sans mana
 			local mana = {}
@@ -295,7 +302,7 @@ local steps = {
 	},
 	{
 		title = "Recherche et Accueil",
-		text = "Un réglage introuvable ? Tapez un mot dans la |cff33dd88recherche|r (|cff33dd88Ctrl F|r) : un réglage, avec sa valeur, ou un chapitre ; un clic vous y mène. Votre |cff33dd88profil|r, en haut à droite, mène à Profils et partage : une vignette par profil, avec la forme et la taille de ses cases.\n\n"
+		text = "Un réglage introuvable ? Tapez un mot dans la |cff33dd88recherche|r (|cff33dd88Ctrl F|r) : un réglage, avec sa valeur, ou un chapitre ; un clic vous y mène. Votre |cff33dd88profil|r, en haut à droite, mène à Profils et partage : une vignette par profil, avec la forme et la taille de ses cases, et en raid le bon profil dès l'entrée si vous le voulez.\n\n"
 			.. "L'|cff33dd88Accueil|r, en haut de la barre, montre votre |cff33dd88cadre de raid|r en miniature (un clic sur sa légende, un repère ou une case mène au réglage), vos |cff33dd88raccourcis|r dessinés (un clic sur l'un mène à sa ligne), vos réglages changés et la dernière version, et relance ce tutoriel. "
 			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : |cff33dd88Me montrer dans|r mène au chapitre de chacune. "
 			.. "Tout en bas, |cff33dd88Les amis de Lyorune|r : Lyorune en chiffres, le canal des soigneurs tel qu'il paraît dans la discussion, votre carnet et sa ligne du bilan, le mur des remerciements.",

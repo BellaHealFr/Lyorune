@@ -3,7 +3,7 @@
 -- En combat, le jeu refuse à tout addon la lecture des auras (« auras secrètes »). Il prête en revanche des
 -- conteneurs : Lyorune leur dit quoi montrer (filtres, numéros de sorts) et où, le jeu y dessine les auras,
 -- leur durée et la couleur de dissipation. Rien n'est lu, rien ne tourne en boucle.
--- Sept conteneurs par case (mes buffs n'en ont plus, C31 : seul ce qu'il faut reposer, en gris, Auras.lua ; sauf mes
+-- Sept conteneurs par case, huit avec le contrôle à dissiper (mes buffs n'en ont plus, C31 : seul ce qu'il faut reposer, en gris, Auras.lua ; sauf mes
 -- buffs uniques, C33, une place fixe chacun dans « slots », posée sur leur repère gris) :
 --   hots       : mes soins sur la durée en icônes (place et taille selon la forme, Z.AuraRows dans Themes.lua),
 --                puis, assombri, l'affaiblissement qui bloque un de mes sorts (Âme affaiblie, Z.lockouts)
@@ -11,6 +11,8 @@
 --   debuffs    : affaiblissements (selon la forme aussi), celui que je peux dissiper en premier
 --   defensives : gros défensifs posés par n'importe qui (Z.defensives, Data.lua)
 --   controls   : contrôle subi (étourdi, apeuré, métamorphosé), filtre « CROWD_CONTROL » du jeu
+--   ccDispel   : seulement avec « Contrôle à dissiper d'abord » (1.72.0) : le contrôle que je peux dissiper, à la place
+--                du précédent et un cran au-dessus, liseré de son type ; « controls » garde alors les autres
 --   drink      : la boisson d'un soigneur qui boit (Z.drinkSpells), à côté de sa mana basse
 --   slots      : places fixes : un carré par coin, la bordure de dissipation, l'icône du type à dissiper, la
 --                grande icône et son contour, mes buffs uniques (Bouclier de terre, avec ses charges)
@@ -116,7 +118,9 @@ local function Show(value)
 end
 
 function Z.DescribeAuraBoxes(b, Add)
-	for _, name in ipairs({ "hots", "bars", "debuffs", "defensives", "controls", "drink", "slots" }) do
+	local names = { "hots", "bars", "debuffs", "defensives", "controls", "drink", "slots" }
+	if b.boxes.ccDispel then table.insert(names, 6, "ccDispel") end -- (seulement avec « Contrôle à dissiper d'abord »)
+	for _, name in ipairs(names) do
 		local box = b.boxes[name]
 		local ok, text = pcall(function()
 			local point, relative, _, x, y = box:GetPoint()
@@ -411,7 +415,7 @@ end)
 local function Numbers(key)
 	local db = Z.db
 	if key == "lockouts" then return db.lockoutCountdown and true or false end
-	if key == "listedRow" or key == "dispellable" or key == "others" or key == "controls" then return db.debuffCountdown and true or false end
+	if key == "listedRow" or key == "dispellable" or key == "others" or key == "controls" or key == "ccDispel" then return db.debuffCountdown and true or false end
 	return false
 end
 
@@ -805,9 +809,18 @@ local function Plan(b)
 		Group("defensives", "defensives", "HELPFUL", { includeSpellIDs = defensives }, Z.DefensiveCount(), 1,
 			"LyoruneAuraIcon", "defensive")
 	end
+	-- Contrôle à dissiper d'abord (1.72.0) : celui que je peux dissiper (filtre RAID du jeu) dans son conteneur, un
+	-- cran au-dessus, et les autres (!RAID : le contraire exact) dans celui des contrôles. Le jeu n'a pas de plafond
+	-- commun à deux groupes d'un conteneur : deux conteneurs à la même place, le mien par-dessus.
 	if db.showControls then
-		Group("controls", "controls", "HARMFUL|CROWD_CONTROL", { excludeSpellIDs = excluded }, 1, 1, "LyoruneAuraIcon",
-			"control")
+		local first = db.ccFirst and true or false
+		plan.ccFirst = first
+		if first then
+			Group("ccDispel", "ccDispel", Z.DISPEL_MINE .. "|CROWD_CONTROL", { excludeSpellIDs = excluded }, 1, 1,
+				"LyoruneAuraIcon", "ccDispel", rows.controls.size)
+		end
+		Group("controls", "controls", (first and Z.DISPEL_OTHERS or "HARMFUL") .. "|CROWD_CONTROL",
+			{ excludeSpellIDs = excluded }, 1, 1, "LyoruneAuraIcon", "control")
 	end
 	-- Mes buffs uniques (C33) : une place fixe chacun, à l'endroit de son repère gris (Auras.lua, UpdateBuffs)
 	for index, set in ipairs(uniques) do
@@ -883,6 +896,11 @@ local function Dresser(b, entry)
 	if how == "defensive" then return function(button) DressIcon(button, false, entry.size, Z.DEFENSIVE_EDGE) end end
 	if how == "control" then
 		return function(button) DressIcon(button, false, entry.size, Z.CONTROL_EDGE, false, Numbers("controls"), nil, true) end
+	end
+	-- contrôle que je peux dissiper : liseré à la couleur de son type, posé par le jeu (même en combat)
+	if how == "ccDispel" then
+		local badge = Z.db.dispelIcon and true or false -- (badge du type, comme les affaiblissements que je dissipe)
+		return function(button) DressIcon(button, false, entry.size, nil, false, Numbers("ccDispel"), true, true, badge) end
 	end
 	if how == "lockout" then
 		return function(button) DressIcon(button, false, entry.size, nil, true, Numbers("lockouts"), nil, true) end
@@ -960,6 +978,7 @@ local function Place(b)
 	PlaceRow(b, boxes.debuffs, rows.debuffs, dx, dy)
 	PlaceRow(b, boxes.defensives, rows.defensives, Z.Offset("defensives"))
 	PlaceRow(b, boxes.controls, rows.controls, Z.Offset("controls"))
+	if boxes.ccDispel then PlaceRow(b, boxes.ccDispel, rows.controls, Z.Offset("controls")) end
 
 	Call(boxes.slots, "SetAllPoints", b.over)
 
@@ -978,7 +997,7 @@ local function Place(b)
 		if Open(button) then StyleIcon(button, true, rows.hots.size) end
 	end
 	for key, row in pairs({ listedRow = rows.debuffs, dispellable = rows.debuffs, others = rows.debuffs, defensives = rows.defensives,
-		controls = rows.controls, lockouts = rows.hots, otherHots = rows.hots }) do
+		controls = rows.controls, ccDispel = rows.controls, lockouts = rows.hots, otherHots = rows.hots }) do
 		for _, button in ipairs(b.boxButtons[key] or {}) do
 			if Open(button) then StyleIcon(button, false, key == "dispellable" and row.big or row.size, Numbers(key)) end
 		end
@@ -999,6 +1018,7 @@ local function Visibility(b)
 	Call(b.boxes.debuffs, "SetShown", shown)
 	Call(b.boxes.defensives, "SetShown", shown)
 	Call(b.boxes.controls, "SetShown", shown)
+	Call(b.boxes.ccDispel, "SetShown", shown) -- (absent sans « Contrôle à dissiper d'abord » : Call ne fait rien)
 	Call(b.boxes.hots, "SetShown", shown and not bars)
 	Call(b.boxes.bars, "SetShown", shown and bars)
 	Call(b.boxes.drink, "SetShown", shown and b.drinkShown == true)
@@ -1044,10 +1064,16 @@ local function Build(b, plan)
 	-- au-dessus des autres icônes et de l'affaiblissement important (même place, point C) : un joueur qui ne peut
 	-- plus agir se voit d'abord
 	boxes.controls = NewBox(b, 5)
+	-- contrôle que je peux dissiper (1.72.0) : à la même place, par-dessus (toujours sous le nom et les textes, +7,
+	-- Frames.lua) ; créé seulement si le réglage le demande
+	if plan.ccFirst then
+		boxes.ccDispel = NewBox(b, 6)
+		if not boxes.ccDispel then error("création refusée") end
+	end
 	-- boisson d'un soigneur, avec son temps restant : au-dessus de la couronne du chef et des textes (+7, Frames.lua),
 	-- comme l'image de mana basse posée à la même place (C88, C99)
 	boxes.drink = NewBox(b, 8)
-	boxes.slots = NewBox(b, 4) -- au-dessus des icônes, sous les auras privées
+	boxes.slots = NewBox(b, 3) -- au-dessus des icônes, sous la perte de contrôle (+4, Loss.lua) et les auras privées
 	if plan.useful then -- « Utiles » : le jeu marque chaque aura comme pour ses cadres de raid
 		Call(boxes.debuffs, "SetAuraProcessingPolicy", CustomAuraContainerAuraProcessingPolicy.ProcessAura,
 			{ displayOnlyDispellableDebuffs = false })

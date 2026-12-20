@@ -616,6 +616,8 @@ local function UpdateHealth(b)
 			b.text:SetText("")
 		end
 	end
+	-- case Cible ou Focalisation qui écrit sur qui son joueur incante (Targeted.lua) : le texte de vie attend
+	if b.castWhoOn and not b.status then b.text:SetAlpha(0) end
 	Z.SetHealthyAlpha(b, healthy)
 	Predict(b, max)
 end
@@ -899,6 +901,8 @@ local function UpdateRole(b)
 		if not drinks and b.drinkIcon then b.drinkIcon:Hide() end
 		if drinks and not b.boxes and Z.QueueAuras then Z.QueueAuras(b) end
 	end
+	-- Perte de contrôle (Loss.lua, 1.72.0) : seulement sur les cases du groupe (joueurs et familiers), comme la maquette
+	if Z.WatchLoss and unit and (unit == "player" or unit == "pet" or unit:find("^party") or unit:find("^raid")) then Z.WatchLoss(b, role == "HEALER") end
 	-- Les événements de mana servent à la barre comme à l'icône
 	local listen = wanted or drop
 	if listen ~= b.powerListen then
@@ -1305,7 +1309,7 @@ end
 -- Chaque événement d'une case passe par Z:Try : une erreur est notée au journal de Lyorune, même quand un autre
 -- addon a pris le gestionnaire d'erreurs du jeu, et n'empêche pas les événements suivants.
 local function OnEvent(b, event, ...)
-	if b.unit then Z:Try(event, unitEvents[event] or powerEvents[event], b, ...) end
+	if b.unit then Z:Try(event, unitEvents[event] or powerEvents[event] or Z.lossEvents[event], b, ...) end -- (perte de contrôle : Loss.lua)
 end
 
 -- L'en-tête sécurisé du jeu attribue un joueur à la case en changeant son attribut « unit »
@@ -1323,7 +1327,7 @@ local function OnAttributeChanged(b, name, value)
 		LayoutBars(b)
 		Z.PlaceUniques(b)
 	end
-	b.powerListen, b.lowManaShown = false, false -- événements retirés ci-dessus : UpdateRole les reprendra
+	b.powerListen, b.lowManaShown, b.lossListen = false, false, false -- événements retirés ci-dessus : UpdateRole les reprendra
 	b.drinkShown = nil -- le rôle du joueur d'avant : UpdateRole repose celui du nouveau
 	b.lowMana:Hide()
 	if value and (not b.owner or b:IsShown()) then -- un familier collé caché n'écoute rien (PetShown)
@@ -1351,7 +1355,7 @@ end
 local function PetHidden(b)
 	if Z.PetMoved then Z.PetMoved() end
 	b:UnregisterAllEvents()
-	b.powerListen, b.lowManaShown = false, false -- UpdateRole les reprend quand il revient
+	b.powerListen, b.lowManaShown, b.lossListen = false, false, false -- UpdateRole les reprend quand il revient
 end
 
 -- Infobulle hors combat : le joueur (infobulle du jeu), puis mes clics et touches (option)
@@ -1842,11 +1846,11 @@ function Z.BuildVisuals(b, light)
 	b.low = low
 
 	-- Premier plan : nom, vie et signes restent lisibles au-dessus des icônes d'auras
-	-- (conteneurs du jeu jusqu'au niveau +5, auras privées des boss au niveau +7). Point G : le nom n'est jamais
-	-- couvert, même par une alerte du centre.
+	-- (conteneurs du jeu jusqu'au niveau +6, contrôle à dissiper compris, auras privées des boss au niveau +8). Point G :
+	-- le nom n'est jamais couvert, même par une alerte du centre.
 	local top = CreateFrame("Frame", nil, over)
 	top:SetAllPoints()
-	top:SetFrameLevel(over:GetFrameLevel() + 6)
+	top:SetFrameLevel(over:GetFrameLevel() + 7)
 	b.top = top
 
 	b.name = UI.Text(top, 11)
@@ -3204,6 +3208,7 @@ function Z:Refresh()
 	-- Viseur relu avant le passage sur les cases (Aim.lua), qui le dessinent : un seul passage
 	if Z.RefreshAim then Z:RefreshAim(true) end
 	if Z.RefreshFlags then Z:RefreshFlags(true) end -- porteurs du drapeau (Flag.lua), dessinés par le même passage
+	if Z.RefreshTargeted then Z:RefreshTargeted() end -- sort incanté sur moi (Targeted.lua)
 	if Z.BeginAuraPass then Z.BeginAuraPass() end -- filtres des conteneurs d'auras calculés une fois (Containers.lua)
 	local pass = {} -- rangées d'icônes des cases de joueurs : un seul calcul pour toutes (Z.PassRows)
 	for _, b in ipairs(buttons) do

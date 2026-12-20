@@ -98,6 +98,8 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - En champ de bataille, porteur du drapeau : un fanion à la place de la couronne.
 - En donjon et en raid, joueur frappé par ma cible (viseur aux quatre angles, qui suit ma cible ou ma focalisation), par la
   menace des barres de nom ennemies.
+- Sort incanté sur moi (au choix) : le contour du jeu sur ma case pendant qu'un ennemi m'incante un sort, le nom du joueur visé
+  sur les cases Cible et Focalisation, une teinte quand le jeu juge le sort important, et qui a coupé mon sort.
 - Portée en trois paliers.
 - Chef de groupe (jamais sur l'icône de rôle).
 - Icônes de classe et des DPS au choix.
@@ -143,6 +145,11 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
   couleur de son type.
 - Jusqu'à 3 affaiblissements à dissiper par case, le plus important d'abord, avec leurs secondes restantes, même en
   combat.
+- Contrôle à dissiper d'abord (au choix) : un contrôle que vous pouvez dissiper passe devant les autres au centre de la
+  case, liseré à la couleur de son type, avec le badge du type si « Icône du type à dissiper » est coché.
+- Perte de contrôle (au choix) : l'icône et les secondes restantes d'un joueur étourdi, apeuré, réduit au silence ou
+  dont une école de sorts est verrouillée par une interruption (avec un cadenas), même en combat ; liseré rouge pour un
+  soigneur (au choix). Une seule icône quand c'est aussi un contrôle.
 - Survolez un affaiblissement de la case : la petite infobulle du jeu dit ce qu'il fait, même en combat ; le clic et
   les touches au survol partent toujours sur la case (Toujours, Hors combat ou Non). Au choix, toutes les icônes
   en ont une (soins sur la durée, défensifs, coins).
@@ -209,6 +216,8 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 
 - Un profil par taille de groupe, champ de bataille et spécialisation, appliqué tout seul ; si je veux, un par taille
   de champ de bataille (10, 15, 40).
+- Profil dès l'entrée en instance (au choix) : en raid et en champ de bataille, le profil de la taille prévue par
+  l'instance dès l'entrée, au lieu de changer pendant que le groupe se remplit ; en groupe de raid seulement.
 - Copie d'une seule partie d'un profil à un autre.
 - Envoyez votre configuration à un ami, par un code ou directement en jeu.
 

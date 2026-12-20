@@ -698,10 +698,22 @@ function Z:DeleteProfile(name)
 	return true
 end
 
--- Taille du groupe, en palier : « 5 » seul ou en groupe, puis « 10 », « 20 » ou « 40 » selon le raid
+-- Joueurs prévus par l'instance de raid ou le champ de bataille où l'on est (5e réponse de GetInstanceInfo, jamais
+-- secrète selon la documentation ; 10 au Goulet, relevé du 17/12/2026), sinon nil : hors instance, en donjon, ou quand
+-- le jeu ne la donne pas encore (0 juste après l'entrée : relue une fois 2 secondes plus tard, voir Entered).
+function Z.InstanceSize()
+	local inside, kind = IsInInstance()
+	if not inside or (kind ~= "raid" and kind ~= "pvp") then return nil end
+	local ok, _, _, _, _, most = pcall(GetInstanceInfo)
+	if ok and not Z.IsSecret(most) and type(most) == "number" and most > 5 then return most end
+end
+
+-- Taille du groupe, en palier : « 5 » seul ou en groupe, puis « 10 », « 20 » ou « 40 » selon le raid. Profil dès
+-- l'entrée (réglage zoneProfile, 1.72.0) : en raid, la taille prévue par l'instance plutôt que les joueurs déjà
+-- arrivés, sans liste de cartes ; hors d'un groupe de raid, rien ne change (seul dans un ancien raid : « 5 »).
 function Z.GroupSize()
 	if not IsInRaid() then return "5" end
-	local members = GetNumGroupMembers()
+	local members = Z.db and Z.db.zoneProfile and Z.InstanceSize() or GetNumGroupMembers()
 	return members <= 10 and "10" or members <= 20 and "20" or "40"
 end
 
@@ -735,9 +747,7 @@ end
 function Z.BattleSize(size)
 	local count = tonumber(size)
 	if not count then
-		local ok, _, _, _, _, most = pcall(GetInstanceInfo)
-		if ok and not Z.IsSecret(most) and type(most) == "number" and most > 5 then count = most
-		else count = GetNumGroupMembers() end
+		count = Z.InstanceSize() or GetNumGroupMembers()
 	end
 	for _, step in ipairs(Z.battleSizes) do
 		if count <= step then return step end
@@ -822,8 +832,20 @@ do
 		lastSize = size
 		Z:CheckAutoProfile()
 	end
+	-- Entrée dans une zone. Profil dès l'entrée : juste après l'entrée, le jeu peut encore répondre 0 joueur prévu ; une
+	-- seule relecture, 2 secondes plus tard (une par entrée, jamais de boucle)
+	local waiting
+	local function Entered()
+		Changed()
+		if waiting or not (Z.db and Z.db.zoneProfile) then return end
+		local inside, kind = IsInInstance()
+		if inside and (kind == "raid" or kind == "pvp") and not Z.InstanceSize() then
+			waiting = true
+			C_Timer.After(2, function() waiting = nil Changed() end)
+		end
+	end
 	Z:OnRosterSettled(Changed) -- palier lu une fois le groupe stable : un seul changement de profil par rafale (C17)
-	Z:On("PLAYER_ENTERING_WORLD", Changed)
+	Z:On("PLAYER_ENTERING_WORLD", Entered)
 	Z:On("ZONE_CHANGED_NEW_AREA", Changed)
 	Z:On("PLAYER_LOGIN", function()
 		Z:MakeCharProfile()
