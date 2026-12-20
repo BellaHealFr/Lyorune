@@ -8,6 +8,16 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.74.0", date = "2026-12-20",
+		added = {
+			"Fenêtre des options à votre taille : tirez son coin bas droit pour l'agrandir ou la réduire d'un bloc, de 75 à 115 % (double-clic : taille normale). La taille est retenue pour tous vos personnages.",
+		},
+		improved = {
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.73.0", date = "2026-12-20",
 		added = {
 			"Nouveautés discrètes : après une mise à jour, une seule ligne dans le chat avec le lien [Voir les nouveautés], et un point d'or sur le bouton de la mini-carte tant qu'elles ne sont pas lues. Au choix : ligne dans le chat, fenêtre ou rien. (Options › Général et aide › Aide)",

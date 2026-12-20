@@ -2292,4 +2292,5 @@ Z.translations.enUS = {
 	["Taille de la fenêtre : %d %%"] = "Window size: %d %%",
 	["Limitée par la taille de l'écran."] = "Limited by the size of the screen.",
 	["Tirez pour agrandir ou réduire toute la fenêtre. Double-clic : taille normale."] = "Drag to enlarge or shrink the whole window. Double-click: normal size.",
+	["Fenêtre des options à votre taille : tirez son coin bas droit pour l'agrandir ou la réduire d'un bloc, de 75 à 115 % (double-clic : taille normale). La taille est retenue pour tous vos personnages."] = "Options window at your size: drag its bottom right corner to enlarge or shrink it in one piece, from 75 to 115 % (double-click: normal size). The size is kept for all your characters.",
 }

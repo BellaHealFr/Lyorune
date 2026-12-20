@@ -6,6 +6,12 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.74.0] - 2026-12-20
+
+### Ajouté
+
+- Fenêtre des options à votre taille : tirez son coin bas droit pour l'agrandir ou la réduire d'un bloc, de 75 à 115 % (double-clic : taille normale). La taille est retenue pour tous vos personnages.
+
 ## [1.73.0] - 2026-12-20
 
 ### Ajouté
@@ -1467,6 +1473,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.74.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.73.0...v1.74.0
 [1.73.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.72.0...v1.73.0
 [1.72.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.71.1...v1.72.0
 [1.71.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.71.0...v1.71.1
