@@ -8,6 +8,20 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.73.0", date = "2026-12-20",
+		added = {
+			"Nouveautés discrètes : après une mise à jour, une seule ligne dans le chat avec le lien [Voir les nouveautés], et un point d'or sur le bouton de la mini-carte tant qu'elles ne sont pas lues. Au choix : ligne dans le chat, fenêtre ou rien. (Options › Général et aide › Aide)",
+			"Aide et signalement : le bouton « Un souci ? », en haut des options, ouvre une petite fenêtre avec Signaler un bug, le journal d'erreurs et les adresses Discord, CurseForge et GitHub à copier. Aussi : /lyorune souci.",
+		},
+		improved = {
+			"Les fenêtres de Lyorune restent d'un bloc : celle d'un autre addon ouverte en même temps ne se mélange plus avec elles, et le texte des nouveautés a un fond plein dans tous les thèmes.",
+			"Le rapport de bug donne aussi le Discord et CurseForge, pour qui n'a pas de compte GitHub.",
+		},
+		fixed = {
+			"Une fenêtre rouverte pendant son fondu de fermeture (assistant de macro, import, choix d'un sort) ne se referme plus aussitôt.",
+		},
+	},
+	{
 		version = "1.72.0", date = "2026-12-20",
 		added = {
 			"On incante sur moi : pendant qu'un ennemi vous incante un sort, votre case prend le repère que le jeu met sur ses barres de nom ; au choix, le nom du joueur visé sur les cases Cible et Focalisation, une teinte quand le jeu juge le sort important, et le nom de celui qui a coupé votre sort. Éteint au départ. (Options › Joueurs › On incante sur moi)",

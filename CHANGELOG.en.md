@@ -6,6 +6,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.73.0] - 2026-12-20
+
+### Added
+
+- Quieter news: after an update, a single chat line with the [See what's new] link, and a gold dot on the minimap button until you have read it. Your choice: chat line, window or nothing. (Options › General and help › Help)
+- Help and reporting: the "Something wrong?" button, at the top of the options, opens a small window with Report a bug, the error log and the Discord, CurseForge and GitHub addresses to copy. Also: /lyorune souci.
+
+### Improved
+
+- Lyorune's windows stay in one piece: another addon's window open at the same time no longer mixes with them, and the news text has a solid background in every theme.
+- The bug report also gives the Discord and CurseForge, for those without a GitHub account.
+
+### Fixed
+
+- A window reopened while it fades out (macro wizard, import, spell picker) no longer closes right away.
+
 ## [1.72.0] - 2026-12-20
 
 ### Added
@@ -1451,6 +1467,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.73.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.72.0...v1.73.0
 [1.72.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.71.1...v1.72.0
 [1.71.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.71.0...v1.71.1
 [1.71.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.70.1...v1.71.0

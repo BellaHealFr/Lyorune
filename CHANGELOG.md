@@ -6,6 +6,22 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.73.0] - 2026-12-20
+
+### Ajouté
+
+- Nouveautés discrètes : après une mise à jour, une seule ligne dans le chat avec le lien [Voir les nouveautés], et un point d'or sur le bouton de la mini-carte tant qu'elles ne sont pas lues. Au choix : ligne dans le chat, fenêtre ou rien. (Options › Général et aide › Aide)
+- Aide et signalement : le bouton « Un souci ? », en haut des options, ouvre une petite fenêtre avec Signaler un bug, le journal d'erreurs et les adresses Discord, CurseForge et GitHub à copier. Aussi : /lyorune souci.
+
+### Amélioré
+
+- Les fenêtres de Lyorune restent d'un bloc : celle d'un autre addon ouverte en même temps ne se mélange plus avec elles, et le texte des nouveautés a un fond plein dans tous les thèmes.
+- Le rapport de bug donne aussi le Discord et CurseForge, pour qui n'a pas de compte GitHub.
+
+### Corrigé
+
+- Une fenêtre rouverte pendant son fondu de fermeture (assistant de macro, import, choix d'un sort) ne se referme plus aussitôt.
+
 ## [1.72.0] - 2026-12-20
 
 ### Ajouté
@@ -1451,6 +1467,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.73.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.72.0...v1.73.0
 [1.72.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.71.1...v1.72.0
 [1.71.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.71.0...v1.71.1
 [1.71.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.70.1...v1.71.0
