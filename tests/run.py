@@ -2026,7 +2026,7 @@ step("etape 2 : cadres par groupe, etiquettes, verrou, position par personnage, 
   assert(not raid3.handle:IsShown())
   Z.db.showGroupLabels = true Z.db.lockMode = "FREE" Z:Refresh()
   -- C93 : un glissement finit toujours, meme sans OnDragStop (cadres colles a la souris en champ de bataille)
-  local down = true
+  local down, mouseDown = true, IsMouseButtonDown
   IsMouseButtonDown = function() return down end
   raid3.handle:Run("OnDragStart") raid3.handle:Run("OnHide")
   assert(moved == 2 and not Z.anchor:GetScript("OnUpdate"), "C93 : etiquette cachee en plein glissement, cadres colles")
@@ -2041,7 +2041,7 @@ step("etape 2 : cadres par groupe, etiquettes, verrou, position par personnage, 
   down = true raid1.handle:Run("OnDragStart") raid3.handle:Run("OnHide")
   assert(moved == 4 and Z.anchor:GetScript("OnUpdate"), "C93 : glissement coupe par l'etiquette d'un autre groupe")
   raid1.handle:Run("OnHide") assert(moved == 5 and not Z.anchor:GetScript("OnUpdate"), "C93 : etiquette qui glisse cachee")
-  IsMouseButtonDown = nil
+  IsMouseButtonDown = mouseDown
   -- clic droit sur l'etiquette : ouvre les options, sauf si le joueur l'a coupe (l'infobulle n'en parle alors plus)
   local toggle, opened, addLine, said = Z.ToggleOptions, 0, GameTooltip.AddLine, {}
   Z.ToggleOptions = function() opened = opened + 1 end
@@ -4755,7 +4755,7 @@ step("refonte 1.26.0, lot 2 : fenetre a chapitres, defilement, recherche", funct
   local keys = Z:OptionKeys()
   for key, where in pairs(keys) do assert(#where == 1, "reglage en double : " .. key .. " (" .. table.concat(where, ", ") .. ")") end
   for key, chapter in pairs(inChapters) do assert(keys[key] and keys[key][1] == chapter, "reglage sans ligne : " .. key) end
-  local elsewhere = { tutorialDone = true, wizardDone = true, minimapAngle = true, macroAutoTarget = true } -- réglés ailleurs
+  local elsewhere = { tutorialDone = true, wizardDone = true, minimapAngle = true, macroAutoTarget = true, optionsScale = true } -- réglés ailleurs (optionsScale : le coin de la fenêtre)
   for key, value in pairs(Z.defaults) do
     if (type(value) == "boolean" or type(value) == "number" or Z.choices[key]) and not elsewhere[key] then
       assert(keys[key], "reglage absent des options : " .. key)
@@ -5542,6 +5542,62 @@ step("refonte 1.26.0, lot 6c ter : fenetres a la mesure de l'ecran, jamais l'une
   assert(w:GetHeight() == 708 and w.chapters[1].button:GetHeight() == math.min(36, math.floor((708 - 58 - 34 - 16 - 5 * 20) / 14)) - 2, "taille reprise")
   Screen(2560, 1440) FireEvent("DISPLAY_SIZE_CHANGED")
   assert(w:GetScale() == 1 and w:GetHeight() == 708, "grand ecran")
+
+  -- Poignée du coin : toute la fenêtre de 75 à 115 %, le coin haut gauche ne bouge pas, léger arrêt à 100 %,
+  -- double-clic : 100 % ; réglage personnel (ni profil, ni partage, ni réinitialisation), jamais plus grande que l'écran
+  assert(Z.db.optionsScale == 100 and Z.private.optionsScale and Z.notInProfile.optionsScale, "taille : 100 %, personnelle")
+  local grip = w.grip
+  w.GetLeft = function() return 200 end w.GetTop = function() return 900 end
+  -- Échelle de l'interface à 0,8 : le curseur arrive en pixels, la poignée calcule en points de l'écran
+  local K = 0.8
+  UIParent.GetEffectiveScale = function() return K end
+  local function Drag(x, start)
+    CURSOR_X = (start or 200 + 1080) * K grip:Run("OnMouseDown", "LeftButton")
+    assert(grip._scripts.OnUpdate, "glisse : calcul pose au clic")
+    CURSOR_X = x * K grip:Run("OnUpdate", 0.01)
+    grip:Run("OnMouseUp", "LeftButton")
+    assert(not grip._scripts.OnUpdate, "glisse : calcul retire au relache")
+    return Z.db.optionsScale
+  end
+  assert(Drag(1280 + 108) == 110 and math.abs(w:GetScale() - 1.1) < 0.001, "tiree de 108 points : 110 % " .. Z.db.optionsScale)
+  local p = w._points.TOPLEFT
+  assert(p[2] == UIParent and p[3] == "BOTTOMLEFT" and math.abs(p[4] - 200 / 1.1) < 0.001 and math.abs(p[5] - 900 / 1.1) < 0.001, "coin haut gauche en place")
+  assert(Drag(5000) == 115, "jamais plus de 115 %")
+  assert(Drag(300) == 75 and math.abs(w:GetScale() - 0.75) < 0.001, "jamais moins de 75 %")
+  -- de 75 % : bord gauche à 150 points, 1130 jusqu'au clic ; léger arrêt à 100 %, de 98 à 102 seulement
+  assert(Drag(150 + 1130 * 101.2 / 75) == 100, "leger arret a 100 % (101) " .. Z.db.optionsScale)
+  assert(Drag(200 + 1080 * 103 / 100) == 103, "103 % reste 103 % " .. Z.db.optionsScale)
+  Z.db.optionsScale = 100 UI.Fit(w)
+  assert(Drag(200 + 1080 * 98 / 100) == 100, "98 % s'arrete a 100 %")
+  assert(Drag(200 + 1080 * 97 / 100) == 97, "97 % reste 97 % " .. Z.db.optionsScale)
+  -- clic droit pendant le glissé : il continue ; bouton lâché hors du jeu : le calcul s'arrête seul
+  CURSOR_X = 1280 * K grip:Run("OnMouseDown", "LeftButton")
+  grip:Run("OnMouseUp", "RightButton") assert(grip._scripts.OnUpdate, "un clic droit n'arrete pas le glisse")
+  MOUSE_RELEASED = true grip:Run("OnUpdate", 0.01) MOUSE_RELEASED = nil
+  assert(not grip._scripts.OnUpdate and not grip.drag, "bouton lache hors du jeu : glisse arrete")
+  -- petit écran : la fenêtre tient toujours ; un simple clic sur le coin garde la taille voulue
+  Z.db.optionsScale = 115 Screen(1024, 768) UI.Fit(w)
+  assert(math.abs(w:GetScale() - 984 / 1080) < 0.001, "petit ecran : la fenetre tient toujours")
+  w.GetLeft = function() return 20 end
+  assert(Drag(20 * 984 / 1080 + 984, 20 * 984 / 1080 + 984) == 115, "simple clic : la taille voulue reste 115 %")
+  Screen(2560, 1440) UI.Fit(w)
+  assert(math.abs(w:GetScale() - 1.15) < 0.001 and w:GetHeight() == 708, "grand ecran : 115 %")
+  grip:Run("OnDoubleClick", "LeftButton")
+  assert(Z.db.optionsScale == 100 and w:GetScale() == 1, "double-clic : taille normale")
+  -- une fenêtre posée à côté des options reprend sa place quand elles changent de taille
+  w.GetLeft = function() return 200 end w.GetRight = function() return 1280 end
+  w:Show() LyoruneBug:Show() LyoruneBug:ClearAllPoints()
+  assert(Drag(1280 + 108) == 110 and LyoruneBug._points and LyoruneBug._points.TOPLEFT and LyoruneBug._points.TOPLEFT[2] == w,
+    "fenetre a cote replacee apres le glisse")
+  LyoruneBug:Hide() LyoruneBug:Run("OnHide")
+  grip:Run("OnDoubleClick", "LeftButton")
+  w.GetRight = nil
+  -- valeur hors bornes (fichier modifié à la main) : ramenée dans 75 à 115 %
+  Z.db.optionsScale = 500 UI.Fit(w) assert(math.abs(w:GetScale() - 1.15) < 0.001, "500 % lu comme 115 %")
+  Z.db.optionsScale = 0 UI.Fit(w) assert(math.abs(w:GetScale() - 0.75) < 0.001, "0 % lu comme 75 %")
+  Z.db.optionsScale = 100 UI.Fit(w)
+  UIParent.GetEffectiveScale = nil
+  CURSOR_X = nil
 
   -- Écran de 1365 : aucune fenêtre ne tient à côté, les options s'effacent puis reviennent sur le même chapitre
   Screen(1365, 768)
@@ -22446,7 +22502,10 @@ step("refonte des options, sous-lot 10m2a : encres et voile du MMORPG, orange du
       assert(w.side._points.TOPLEFT[2] == m and w.witness._points.TOPRIGHT[2] == -m, theme .. " : corps a sa marge")
       assert(w.close._w == 26 and w.close._points.TOPRIGHT[2] == -edge - 12, theme .. " : croix a 12 pixels du bord")
       assert(w.logo._points.TOPLEFT[4] == edge + 14, theme .. " : logo a 12 pixels du bord (centre de la maquette)")
-      assert(w.save._points.BOTTOMRIGHT[2] == -edge - 12 and w.undo._points.BOTTOMLEFT[2] == edge + 12 and w.save:GetHeight() == 26, theme .. " : pied")
+      assert(w.save._points.BOTTOMRIGHT[2] == -edge - 24 and w.undo._points.BOTTOMLEFT[2] == edge + 12 and w.save:GetHeight() == 26, theme .. " : pied")
+      local g = math.max(edge, 3) + 2
+      assert(w.grip._points.BOTTOMRIGHT[2] == -g and w.grip._points.BOTTOMRIGHT[3] == math.max(UI.FootLift() + 2, g),
+        theme .. " : poignee dans le coin, a egale distance des bords interieurs, libre d'Enregistrer")
       -- Gris pâle (le gris secondaire à 80 % sur le fond) : 4,5 pour 1 au moins sur le fond et sur les panneaux
       local function Lum(c)
         local function f(v) return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end

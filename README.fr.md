@@ -48,7 +48,7 @@ Simple à régler, léger en combat, agréable à regarder. Je l'ai fait pour to
 | <img src="docs/images/runes/r.png" alt="" width="40"> | **Relever sans changer de touche** : sur un joueur mort, votre clic de soin lance votre résurrection ; la case montre le temps qu'il lui reste pour l'accepter, puis une coche verte quand il se relève. |
 | <img src="docs/images/runes/g.png" alt="" width="40"> | **À votre goût** : cinq thèmes, quatre formes de case qui se rangent seules selon leur taille, même étroites, chaque élément placé à votre idée, icônes dans la case ou à côté (Barre et Bandeau), jamais sous 16 pixels comptés sur votre écran, profil prêt « Raid 40 », et en raid le bon profil dès l'entrée, sans changer pendant que le groupe se remplit. |
 | <img src="docs/images/runes/m.png" alt="" width="40"> | **Mode test** : un faux groupe de 5 à 40 joueurs qui vit comme un vrai ; vos clics y lancent vos vrais sorts et les cases réagissent. |
-| <img src="docs/images/runes/f.png" alt="" width="40"> | **Facile à régler** : quatorze chapitres rangés par ce que vous regardez, une case témoin qui montre chaque réglage en direct, et neuf habillages de fenêtre, dont Noël et les quatre classes de soin. |
+| <img src="docs/images/runes/f.png" alt="" width="40"> | **Facile à régler** : quatorze chapitres rangés par ce que vous regardez, une case témoin qui montre chaque réglage en direct, une fenêtre à votre taille (tirez son coin, de 75 à 115 %), et neuf habillages de fenêtre, dont Noël et les quatre classes de soin. |
 | <img src="docs/images/runes/n.png" alt="" width="40"> | **Rien n'est obligatoire** : chaque élément a sa case à cocher. |
 
 **[Toutes les fonctionnalités en détail](docs/FONCTIONNALITES.md)**

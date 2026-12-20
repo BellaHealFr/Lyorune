@@ -276,6 +276,7 @@ Z.defaults = {
 	blessingSync = true,       -- entente entre paladins : chacun annonce ses bénédictions, aucun ne pose celle d'un autre
 	showRunes = true,          -- inscription runique animée au bas de la fenêtre d'options
 	windowTheme = "MODERN",    -- thème des fenêtres de Lyorune (pas des cases) : Moderne, Classique, MMORPG, classes, Noël
+	optionsScale = 100,        -- taille de la fenêtre des options, en % : tirée par son coin bas droit (UI.ScaleGrip)
 	reduceMotion = false,      -- animations réduites : fondus courts seulement, rien en boucle
 	magicEffects = true,       -- effets magiques des fenêtres : animation du logo, particules, étincelle de soin
 	logoAnimation = "AURORA",  -- animation autour du logo des options (avec les effets magiques) : Aurore, Sceau, Souffle, Aucune
@@ -291,6 +292,7 @@ Z.limits = {
 	lowHealthAt = { 10, 60, 5, unit = "%" }, threatGlow = { 0, 100, 25, unit = "%" }, healthyFadeAt = { 50, 100, 5, unit = "%" }, powerHeight = { 2, 60, 1 }, privateAuraSize = { 12, 40, 2, unit = "px" }, hotCount = { 1, 6, 1 }, otherHotCount = { 1, 3, 1 }, debuffCount = { 2, 5, 1 }, dispelCount = { 1, 3, 1 }, manaThreshold = { 5, 80, 5, unit = "%" }, regenThreshold = { 50, 100, 5, unit = "%" },
 	buffRenew = { 0, 900, 15, unit = "s" }, buffGroupAt = { 2, 5, 1, unit = "joueurs" },
 	reagentLow = { 0, 20, 1 },
+	optionsScale = { 75, 115, 1, unit = "%" },
 }
 
 -- Le plus petit nombre permis pour un réglage : celui de la forme (Z.shapes, « min », Themes.lua), sinon Z.limits.
@@ -366,6 +368,7 @@ Z.choices = {
 -- Réglages propres à l'ordinateur ou au personnage : ni partagés, ni réinitialisés avec le reste
 Z.private = { minimapAngle = true, tutorialDone = true, wizardDone = true, language = true,
 	newsMode = true, -- comment je veux être prévenu des mises à jour : jamais pris d'une configuration partagée
+	optionsScale = true, -- la taille de ma fenêtre des options : idem, et gardée par la réinitialisation
 	macros = true, -- mes macros : jamais partagées, jamais effacées par la réinitialisation
 	pinned = true, -- mes joueurs épinglés : des noms, jamais partagés
 	assignGroups = true, assignPlayers = true, -- ma part de la répartition : propre à chaque raid, jamais partagée
@@ -387,7 +390,7 @@ Z.notInProfile = {
 	manaAlert = true, manaThreshold = true, manaText = true, regenAlert = true, regenThreshold = true, regenText = true,
 	resAlert = true, resText = true, alertChannel = true, soundDispel = true, soundMana = true,
 	profiles = true, activeProfile = true, autoProfile = true, autoProfiles = true, bgSizes = true, zoneProfile = true,
-	language = true, newsMode = true, syncEnabled = true, versionNotice = true, acceptConfigs = true, resSync = true, showRunes = true, windowTheme = true,
+	language = true, newsMode = true, syncEnabled = true, versionNotice = true, acceptConfigs = true, resSync = true, showRunes = true, windowTheme = true, optionsScale = true,
 	reduceMotion = true, magicEffects = true, logoAnimation = true, errorNotice = true, tutorialDone = true, wizardDone = true,
 	buffPanel = true, combatKey = true, buffPlace = true, castIndicator = true, buffWatch = true, buffRenew = true, buffGroupAt = true,
 	cooldownPanel = true, cooldownShow = true, cooldownIgnored = true, groupCooldowns = true, cooldownShare = true, totemPanel = true,

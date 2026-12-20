@@ -10921,7 +10921,12 @@ local function PlacePages()
 	window.foot:SetPoint("BOTTOMLEFT", m, foot)
 	window.foot:SetPoint("BOTTOMRIGHT", -m, foot)
 	window.undo:SetPoint("BOTTOMLEFT", edge, foot - FOOT + 8)
-	window.save:SetPoint("BOTTOMRIGHT", -edge, foot - FOOT + 6) -- à 6 pixels du bas, comme la maquette
+	-- à 6 pixels du bas, comme la maquette ; 12 pixels plus à gauche, le coin reste libre pour la poignée
+	window.save:SetPoint("BOTTOMRIGHT", -edge - 12, foot - FOOT + 6)
+	-- Poignée : à 2 pixels du bord intérieur du cadre, à droite comme en bas (au-dessus du métal du MMORPG), jamais
+	-- dans l'angle arrondi du Moderne
+	local grip = math.max(edge - 12, 3) + 2
+	window.grip:SetPoint("BOTTOMRIGHT", -grip, math.max(foot - FOOT + 2, grip))
 	PlaceSide(window:GetHeight()) -- boutons des chapitres dans la hauteur qui reste
 	col.title:SetPoint("TOPLEFT", 15, -12 - top)
 	col.intro:SetPoint("TOPLEFT", 15, -32 - top)
@@ -10933,6 +10938,11 @@ end
 
 local function Build()
 	window = UI.Window("LyoruneOptions", "Lyorune", WIDTH, HEIGHT)
+	-- Taille de toute la fenêtre, tirée par son coin bas droit (placé par PlacePages) ; réglage personnel du compte
+	-- (bornée à la lecture : une valeur hors bornes d'un fichier modifié à la main revient dans 75 à 115 %)
+	local size = Z.limits.optionsScale
+	window.grip = UI.ScaleGrip(window, function() return math.max(size[1], math.min(size[2], Z.db.optionsScale)) end,
+		function(pct) Z.db.optionsScale = pct end, size[1], size[2])
 	tinsert(UISpecialFrames, "LyoruneOptions")
 	UI.main = window -- les fenêtres secondaires s'ouvrent à côté d'elle (UI.PlaceBeside)
 	chapters = Chapters()

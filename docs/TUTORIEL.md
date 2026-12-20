@@ -11,6 +11,8 @@ Au tout premier lancement, un **assistant** pose trois questions avant la visite
 
 Tapez `/lyorune` (ou cliquez sur le bouton de Lyorune au bord de la mini-carte). La fenêtre a trois colonnes.
 
+**Trop petite ou trop grande ?** Tirez le coin bas droit de la fenêtre : elle grandit ou rétrécit d'un bloc, de 75 à 115 %, sans que rien ne change de place à l'intérieur. Une bulle donne la taille pendant que vous tirez ; un double-clic sur le coin la remet à 100 %. Lyorune retient cette taille pour tous vos personnages. Sur un petit écran, la fenêtre ne dépasse jamais de l'écran : grandie, elle garde la hauteur de l'écran et sa page défile un peu plus.
+
 La fenêtre d'options est dans son propre dossier, `Lyorune_Options`, chargé seulement quand vous l'ouvrez : tant que vous n'en avez pas besoin, elle ne prend pas de mémoire. Si vous l'ouvrez pour la première fois en plein combat, elle attend la fin du combat, puis s'ouvre toute seule ; ensuite, elle s'ouvre aussi en combat.
 
 **À gauche, la barre latérale** : quatorze chapitres, chacun avec sa rune, rangés en cinq familles dont le nom, discret, les précède : Commencer, Soigner, Voir, Groupe, Partager. Un clic ouvre un chapitre. À chaque connexion, la fenêtre s'ouvre sur l'Accueil ; pendant la partie, elle rouvre le dernier chapitre utilisé. Un chiffre d'or, au bout de chaque chapitre, compte les réglages que vous avez choisis vous-même et qui diffèrent de l'installation : Lyorune ne change rien tout seul.

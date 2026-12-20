@@ -211,6 +211,7 @@ function Obj:GetEffectiveScale() return 1 end
 function Obj:SetScale(s) self._scale = s end
 function Obj:GetScale() return self._scale or 1 end
 function GetCursorPosition() return CURSOR_X or 500, CURSOR_Y or 300 end
+function IsMouseButtonDown() return not MOUSE_RELEASED end -- MOUSE_RELEASED : bouton lâché hors du jeu
 GameTooltip = new("GameTooltip", "GameTooltip")
 function CreateFont(name) return new("Font", name) end
 function CreateFrame(kind, name, parent)
