@@ -261,7 +261,7 @@ function Z:ShowHelp()
 		thanks:SetPoint("BOTTOMLEFT", 16, 18)
 		thanks:SetWidth(428)
 		thanks:SetJustifyH("LEFT")
-		thanks:SetText(L["Merci ! Les joueurs qui aident le plus (bugs signalés, idées, essais) sont remerciés dans « Les amis de Lyorune », s'ils sont d'accord."])
+		thanks:SetText(L["Lyorune grandit grâce à vous : vos signalements le rendent plus sûr, vos idées deviennent les prochaines nouveautés. Les plus actifs entrent dans « Les amis de Lyorune »."])
 	end
 	UI.Reopen(help)
 	Z.UI.Front(help)

@@ -490,7 +490,7 @@ Z.translations.enUS = {
 	["Une question ? L'auteur et les soigneurs répondent."] = "A question? The author and the healers answer.",
 	["Un commentaire ou une note sur la page de Lyorune."] = "A comment or a rating on the Lyorune page.",
 	["Un rapport de bug à coller, une idée à proposer."] = "A bug report to paste, an idea to suggest.",
-	["Merci ! Les joueurs qui aident le plus (bugs signalés, idées, essais) sont remerciés dans « Les amis de Lyorune », s'ils sont d'accord."] = "Thank you! The players who help the most (bugs reported, ideas, tests) are thanked in \"Friends of Lyorune\", if they agree.",
+	["Lyorune grandit grâce à vous : vos signalements le rendent plus sûr, vos idées deviennent les prochaines nouveautés. Les plus actifs entrent dans « Les amis de Lyorune »."] = "Lyorune grows thanks to you: your reports make it more reliable, your ideas become the next features. The most active join \"Friends of Lyorune\".",
 	["Pas de compte GitHub ? Sur le Discord, ou en commentaire sur CurseForge :"] = "No GitHub account? On the Discord, or as a comment on CurseForge:",
 	-- Aide (10k2b) : la fenêtre des nouveautés et le message d'erreur dessinés
 	["Nouveautés après une mise à jour"] = "What's new after an update", ["Prévenir d'une erreur"] = "Warn of an error",
