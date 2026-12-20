@@ -14,7 +14,7 @@ end
 
 -- Fenêtres posées sur une autre (UI.OnTop) : comme dans le jeu, les cacher lance OnHide, qui rend à
 -- UISpecialFrames les noms retirés (ailleurs, les tests lancent OnHide à la main)
-local HIDE_RUNS_ONHIDE = { LyorunePicker = true, LyoruneMacroImport = true, LyoruneMacroWizard = true }
+local HIDE_RUNS_ONHIDE = { LyorunePicker = true, LyoruneMacroImport = true, LyoruneMacroWizard = true, LyoruneRanks = true }
 
 local function new(kind, name, parent)
 	local o = setmetatable({ _kind = kind, _name = name, _parent = parent, _scripts = {}, _attr = {}, _events = {}, _shown = true, _w = 100, _h = 20,
@@ -32,6 +32,9 @@ function Obj:SetScript(n, f)
 	if f and MOUSE_SCRIPTS[n] then self._mouse = true end
 end
 function Obj:SetHyperlinksEnabled(on) self._links = on end
+function Obj:SetToplevel(on) self._toplevel = on end
+function Obj:IsToplevel() return self._toplevel or false end
+function Obj:Raise() self._raised = (self._raised or 0) + 1 end
 function Obj:GetScript(n) return self._scripts[n] end
 function Obj:HookScript(n, f)
 	local old = self._scripts[n]
@@ -296,6 +299,10 @@ local names = { [2061] = "Soins rapides", [2060] = "Soins supérieurs", [139] = 
 	[10060] = "Infusion de puissance", [6788] = "Âme affaiblie", [430] = "Boisson", [431] = "Boisson", [1133] = "Boisson", [26473] = "Nourriture" }
 C_AddOns = { GetAddOnMetadata = function() return TOC_VERSION or "0.0.0" end }
 C_Timer = { After = function(_, f) f() end, NewTicker = function(_, f) TICK = f end }
+-- Liens « addon » du chat : un clic lance l'événement SetItemRef de EventRegistry (CLICK_LINK le simule)
+ITEM_REF = {}
+EventRegistry = { RegisterCallback = function(_, event, fn, owner) if event == "SetItemRef" then ITEM_REF[#ITEM_REF + 1] = { fn, owner } end end }
+function CLICK_LINK(link) for _, cb in ipairs(ITEM_REF) do cb[1](cb[2], link) end end
 C_Spell = {
 	GetSpellName = function(id) return names[id] end,
 	GetSpellTexture = function(id) return 1234 end,

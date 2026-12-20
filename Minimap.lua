@@ -1,6 +1,7 @@
 -- Lyorune (c) 2026 BellaDroode. Tous droits réservés, voir LICENSE.
 -- Lyorune - Minimap.lua : le bouton au bord de la mini-carte. Facultatif (réglage « minimapButton »).
 -- Clic gauche : options. Clic droit : mode test. Glisser : le déplacer autour de la mini-carte.
+-- Un point d'or en haut à droite tant que les nouveautés d'une mise à jour ne sont pas lues (Z:NewsPending).
 -- Un simple bouton natif, sans bibliothèque, créé seulement quand le réglage est actif.
 
 local _, Z = ...
@@ -52,6 +53,21 @@ local function Create()
 	button.border:SetSize(50, 50)
 	button.border:SetPoint("TOPLEFT")
 	button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+	-- Point d'or des nouveautés : un rond noir et son cœur d'or (masque rond du jeu, comme le logo)
+	button.dot = CreateFrame("Frame", nil, button)
+	button.dot:SetSize(9, 9)
+	button.dot:SetPoint("CENTER", button, "TOPRIGHT", -8, -8)
+	for i, color in ipairs({ { 0, 0, 0 }, { 1, 0.82, 0.3 } }) do
+		local t = button.dot:CreateTexture(nil, "OVERLAY", nil, i)
+		t:SetColorTexture(color[1], color[2], color[3], 1)
+		t:SetPoint("TOPLEFT", i - 1, 1 - i)
+		t:SetPoint("BOTTOMRIGHT", 1 - i, i - 1)
+		local mask = button.dot:CreateMaskTexture()
+		mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+		mask:SetAllPoints(t)
+		t:AddMaskTexture(mask)
+	end
+	button.dot:Hide()
 	button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	button:RegisterForDrag("LeftButton")
 	button:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", Follow) end)
@@ -69,6 +85,10 @@ local function Create()
 	button:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_LEFT")
 		GameTooltip:AddLine("Lyorune", 0.93, 0.75, 0.35)
+		-- (le point d'or s'explique ici : pourquoi il est là, et comment le faire partir)
+		if Z:NewsPending() then
+			GameTooltip:AddLine(L["Point d'or : une mise à jour a des nouveautés que vous n'avez pas lues. Il s'en va quand vous les fermez."], 1, 0.82, 0.3, true)
+		end
 		GameTooltip:AddLine(L["Clic gauche : ouvrir les options"], 1, 1, 1)
 		GameTooltip:AddLine(L["Clic droit : mode test"], 1, 1, 1)
 		GameTooltip:AddLine(L["Maj + clic gauche : nouveautés"], 1, 1, 1)
@@ -85,6 +105,12 @@ function Z:RefreshMinimap()
 	if not button then return end
 	button:SetShown(Z.db.minimapButton)
 	if Z.db.minimapButton then Place() end
+	Z:RefreshNewsDot()
+end
+
+-- Le point d'or suit les nouveautés : à la connexion, à leur lecture, au changement du réglage
+function Z:RefreshNewsDot()
+	if button then button.dot:SetShown(Z:NewsPending()) end
 end
 
 Z:On("PLAYER_LOGIN", function() Z:RefreshMinimap() end)

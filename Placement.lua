@@ -1398,7 +1398,7 @@ end
 function Z:OpenPlacement()
 	if not win then BuildWindow() end
 	UI.Reopen(win)
-	win:Raise()
+	Z.UI.Front(win)
 end
 
 -- Appelé après chaque changement d'option : la case d'exemple suit la forme, le thème et les tailles

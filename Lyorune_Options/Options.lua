@@ -1773,7 +1773,7 @@ local function OpenRanks(icon)
 	ranks:SetHeight(height + 16)
 	ranks:ClearAllPoints()
 	ranks:SetPoint("TOPLEFT", picker, "TOPRIGHT", 4, 0)
-	ranks:Show()
+	UI.Reopen(ranks) -- (même pendant son fondu de fermeture)
 	UI.Lift(ranks)
 end
 
@@ -1916,7 +1916,7 @@ local function OpenPicker(title, onChoose, spellsOnly, side)
 	picker:ClearAllPoints()
 	picker:SetPoint("CENTER", (spellsOnly or not window) and UIParent or window, "CENTER")
 	if picker.assist then picker.assist:SetShown(side ~= "enemy") end -- (Assister : côté allié, comme la maquette)
-	picker:Show()
+	UI.Reopen(picker)
 	UI.Lift(picker) -- déjà ouverte : repasse au-dessus
 	return picker
 end
@@ -7828,7 +7828,7 @@ function ILL.NoticeLine()
 	if not db.syncEnabled then return L["Synchronisation coupée : rien ne part, rien n'est lu."], true end
 	if not db.versionNotice then return L["Pas d'avis de nouvelle version."], true end
 	local later = ILL.NextVersion()
-	return ILL.LYO .. L["Lyorune %s est sortie (vous avez %s). Ce qu'elle apporte : github.com/BellaHealFr/Lyorune/releases/tag/v%s (seule source officielle). Après la mise à jour, la fenêtre des nouveautés détaille chaque changement en jeu."]:format(later, Z.version, later)
+	return ILL.LYO .. L["Lyorune %s est sortie (vous avez %s). Ce qu'elle apporte : github.com/BellaHealFr/Lyorune/releases/tag/v%s (seule source officielle). Après la mise à jour, les nouveautés détaillent chaque changement en jeu."]:format(later, Z.version, later)
 end
 ILL.SyncBand = ILL.Make(function()
 	local on = Z.db.syncEnabled
@@ -8258,8 +8258,8 @@ local function PerfMeasure(page, width)
 	return box
 end
 
--- Aide (maquette illHelp) : ce qui arrive après une mise à jour (la fenêtre des nouveautés, ou le compteur d'or de
--- l'en-tête, Z:NewsUnread) et quand Lyorune rencontre une erreur (le vrai message de Log.lua, ou rien)
+-- Aide (maquette illHelp) : ce qui arrive après une mise à jour (la ligne du chat, la fenêtre des nouveautés, ou le
+-- compteur d'or de l'en-tête, Z:NewsUnread) et quand Lyorune rencontre une erreur (le vrai message de Log.lua, ou rien)
 ILL.HELP = { NEWS_W = 190, SAY_W = 290, TITLE = { 0.902, 0.753, 0.416 }, DIM = { 0.702, 0.702, 0.702 } }
 function ILL.BuildNews(f)
 	local H = ILL.HELP
@@ -8290,7 +8290,7 @@ function ILL.BuildNews(f)
 	return c
 end
 function ILL.PaintNews(c)
-	local open = Z.db.showNews and true or false
+	local open = Z.db.newsMode == "WINDOW"
 	c.title:SetShown(open)
 	c.sub:SetShown(open)
 	c.button:SetShown(not open)
@@ -8310,17 +8310,23 @@ function ILL.PaintNews(c)
 end
 ILL.Help = ILL.Make(function()
 	local db = Z.db
-	local figs = {
-		{ kind = "nouveautes", go = "showNews", build = ILL.BuildNews, paint = ILL.PaintNews, captionW = ILL.HELP.NEWS_W,
-			caption = L[db.showNews and "Après une mise à jour, la fenêtre des nouveautés s'ouvre une fois"
-				or "Rien ne s'ouvre : le compteur d'or attend dans l'en-tête"] },
-	}
+	local figs
+	if db.newsMode == "CHAT" then -- la ligne du chat (Z:NewsLine), son lien en bleu clair comme dans le jeu
+		local line = ILL.SayFig("nouveautes-chat", "newsMode", ILL.LYO .. L["version %s installée."]:format(Z.version)
+			.. " |cff71d5ff[" .. L["Voir les nouveautés"] .. "]|r", false, ILL.HELP.NEWS_W)
+		line.caption = L["Une ligne dans le chat, et un point d'or sur le bouton de la mini-carte"]
+		figs = { line }
+	else
+		figs = { { kind = "nouveautes", go = "newsMode", build = ILL.BuildNews, paint = ILL.PaintNews, captionW = ILL.HELP.NEWS_W,
+			caption = L[db.newsMode == "WINDOW" and "Après une mise à jour, la fenêtre des nouveautés s'ouvre une fois"
+				or "Rien ne s'ouvre : le compteur d'or attend dans l'en-tête"] } }
+	end
 	local say = ILL.SayFig("erreur", "errorNotice", db.errorNotice and ILL.LYO .. L["Lyorune a rencontré un problème. Tapez |cff33dd88/lyorune bug|r pour le signaler."]
 		or L["Aucun message : l'erreur reste dans le journal d'erreurs."], not db.errorNotice, ILL.HELP.SAY_W)
 	say.caption = L[db.errorNotice and "Une seule fois par session, jamais de fenêtre" or "Prévenir d'une erreur : coupé"]
 	figs[2] = say
 	return figs
-end, { "showNews", "errorNotice", function() return Z:NewsUnread() end })
+end, { "newsMode", "errorNotice", function() return Z:NewsUnread() end })
 -- (nouveautés lues, page ouverte : le chiffre d'or suit celui de l'en-tête ; window.UpdateNews, Z.RefreshHelpNews)
 function ILL.HelpBand(page, width)
 	local band = ILL.Help(page, width)
@@ -8378,7 +8384,6 @@ end
 -- rejoints, Channels.lua), mon carnet (Tally.lua) et la ligne du bilan, la lettre de l'auteur, le mur des
 -- remerciements (noms donnés par l'auteur, joueurs d'accord seulement). Des exemples, rien n'est envoyé.
 ----------------------------------------------------------------------------------------------------
-ILL.DISCORD = "discord.gg/uRaEPTGePu"
 
 local Grouped = Z.Grouped -- 12345 -> "12 345" (Tally.lua)
 
@@ -8424,9 +8429,9 @@ function ILL.FriendsNumbers(page, width)
 	box.linkLabel = UI.Label(box, 12)
 	box.linkLabel:SetText(L["Discord de Lyorune (Ctrl+C)"])
 	box.link = UI.Edit(box, 220)
-	box.link:SetText(ILL.DISCORD)
+	box.link:SetText(Z.links.discord) -- (Core.lua, une seule liste des adresses)
 	box.link:SetScript("OnTextChanged", function(self)
-		if self:GetText() ~= ILL.DISCORD then self:SetText(ILL.DISCORD) self:HighlightText() end
+		if self:GetText() ~= Z.links.discord then self:SetText(Z.links.discord) self:HighlightText() end
 	end)
 	Explain(box.link, L["Discord de Lyorune"], LINE.HELP.DISCORD[1])
 	Register(page, L["Discord de Lyorune"], box.link, LINE.Help("DISCORD"))
@@ -8870,7 +8875,8 @@ local COMMANDS = {
 	{ " pourmoi", "ajouter ou retirer le joueur survolé de mes joueurs" }, { " repartir", "répartir les soigneurs" },
 	{ " cadres", "afficher ou masquer les cadres" }, { " sorts", "quels sorts Lyorune propose" }, { " buffs", "buffs lisibles ici, ou cachés par le jeu" },
 	{ " groupe", "qui a Lyorune dans le groupe" }, { " annuler", "annuler le dernier import" },
-	{ " mesure", "mesurer les performances" }, { " bug", "signaler un bug" }, { " diag", "compatibilité avec le jeu" },
+	{ " mesure", "mesurer les performances" }, { " bug", "signaler un bug" }, { " souci", "aide et signalement" },
+	{ " diag", "compatibilité avec le jeu" },
 }
 -- (ce que la liste courte de la maquette ne dit plus passe dans l'aide, rien ne se perd)
 local COMMANDS_HELP = "À taper dans la discussion. /lyorune repartir : chef ou assistant du groupe. /lyorune sorts dit aussi pourquoi un sort manque."
@@ -8894,7 +8900,7 @@ local function CommandList(page, width)
 	-- les raccourcis du jeu (Bindings.xml) : où les trouver, aucune touche n'étant posée au départ
 	box.keys:SetText(L["Touches au choix dans les raccourcis du jeu (Échap, Options, Raccourcis, AddOns, Lyorune) : ouvrir les options, afficher ou masquer les cadres, poser le prochain buff manquant, mode test. Aucune touche au départ."])
 	box.Update = function()
-		local c, first = "|cff" .. UI.Hex("accent", box.columns[1]), math.floor(#COMMANDS / 2) -- (maquette : /lyorune repartir ouvre la 2e colonne)
+		local c, first = "|cff" .. UI.Hex("accent", box.columns[1]), math.floor(#COMMANDS / 2) -- (la moitié des commandes dans chaque colonne)
 		local lines = { {}, {} }
 		for i, command in ipairs(COMMANDS) do
 			local col = lines[i <= first and 1 or 2]
@@ -9671,7 +9677,7 @@ local function Chapters()
 			{ "Langue et mini-carte", tab = "Réglages", {
 				{ "custom", ILL.Minimap, aside = true, width = ILL.GENERAL.MAP.W }, -- (maquette : la mini-carte à droite de la langue et de la case ; Layout)
 				{ "cycle", "language", "Langue de Lyorune", short = "Langue de Lyorune (après /reload)", pick = ILL.PICK_LANG, width = ROW - ILL.GENERAL.MAP.W - 18, desc = "Le changement s'applique après /reload." },
-				{ "check", "minimapButton", "Bouton sur la mini-carte", "Clic gauche : options. Clic droit : mode test. Faites-le glisser pour le déplacer.", full = true },
+				{ "check", "minimapButton", "Bouton sur la mini-carte", "Clic gauche : options. Clic droit : mode test. Faites-le glisser pour le déplacer. Un point d'or en haut à droite du bouton : une mise à jour a des nouveautés que vous n'avez pas lues (Maj + clic gauche pour les lire ; il s'en va quand vous les fermez).", full = true },
 			} },
 			{ "Fenêtres de Lyorune", {
 				{ "cycle", "windowTheme", "Thème des fenêtres", short = "Thème des fenêtres (pas des cases) : un clic habille cette fenêtre", pick = ILL.PICK_WINDOW, nil, "Options, visite guidée et petites fenêtres (pas les cases). Moderne : net, ardoise, or du logo et runes de givre. Classique : comme les fenêtres du jeu. MMORPG : pierre sombre, cadre doré et runes gravées. Noël : une nuit du Voile d'hiver, forêt enneigée et cadre de métal du jeu, guirlande, bonshommes de neige et neige qui tombe. Classes : Songe d'émeraude (druide), Lumière et Ombre (prêtre), Lumière incarnée (paladin), Les Quatre Éléments (chaman) ; Ma classe prend celui de votre personnage (Moderne pour une autre classe).", desc = "Options, visite guidée et petites fenêtres (pas les cases)." },
@@ -9688,11 +9694,10 @@ local function Chapters()
 			} },
 			{ "Aide", tab = "Aide", {
 				{ "custom", ILL.HelpBand }, -- (maquette : la fenêtre des nouveautés et le message d'erreur, puis les deux cases et les boutons)
-				{ "check", "showNews", "Montrer les nouveautés après une mise à jour", short = "Nouveautés après une mise à jour", "Après une mise à jour de Lyorune, la fenêtre des nouveautés s'ouvre une fois, quelques secondes après votre arrivée en jeu. Décoché : rien ne s'ouvre ; le chiffre d'or du bouton Nouveautés, en haut de cette fenêtre, compte les versions à lire (aussi : Maj + clic sur le bouton de la mini-carte, /lyorune nouveautes).", desc = "La fenêtre des nouveautés s'ouvre une fois après une mise à jour." },
+				{ "seg", "newsMode", "Annoncer les nouveautés après une mise à jour", short = "Nouveautés après une mise à jour", nil, "Ligne dans le chat : une seule ligne à votre arrivée, avec le lien [Voir les nouveautés], et un point d'or sur le bouton de la mini-carte tant qu'elles ne sont pas lues. Fenêtre : la fenêtre des nouveautés s'ouvre une fois, quelques secondes après votre arrivée. Rien : aucun message. Toujours : le chiffre d'or du bouton Nouveautés, en haut de cette fenêtre, compte les versions à lire (aussi : Maj + clic sur le bouton de la mini-carte, /lyorune nouveautes).", desc = "Une ligne dans le chat, la fenêtre, ou rien." },
 				{ "check", "errorNotice", "Me prévenir quand Lyorune rencontre une erreur", short = "Prévenir d'une erreur", "Un seul message discret par session, jamais de fenêtre. Décoché : aucun message ; l'erreur reste dans le journal d'erreurs.", desc = "Un seul message discret par session, jamais de fenêtre." },
 				{ "buttons", {
-					{ "button", "Signaler un bug", function() Z:ShowBug() end, "Trois questions, et un rapport prêt à copier, aussi pour un défaut d'affichage. Aussi : /lyorune bug." },
-					{ "button", "Journal d'erreurs", function() Z:ShowLog() end, "Chaque erreur avec son contexte, à copier pour obtenir de l'aide." },
+					{ "button", "Aide et signalement", function() Z:ShowHelp() end, "Signaler un bug, le journal d'erreurs, et où écrire à l'auteur (Discord, CurseForge, GitHub). Aussi : le bouton « Un souci ? » en haut de cette fenêtre, /lyorune souci." },
 				} },
 			} },
 			{ "Lire une case", {
@@ -11021,6 +11026,13 @@ local function Build()
 	news.count:SetPoint("LEFT", news.rune, "RIGHT", 2, 0)
 	news.gap = 7 + 10 + 2 -- écart, rune et écart entre le mot et le chiffre (ancres ci-dessus)
 	window.news = news
+	-- « Un souci ? », à gauche de Nouveautés : la fenêtre « Aide et signalement » (rapport de bug, journal
+	-- d'erreurs, où écrire à l'auteur), à un clic de n'importe quel chapitre
+	local trouble = UI.FitButton(UI.Button(window, L["Un souci ?"], 96, 22, function() Z:ShowHelp() end))
+	trouble:SetPoint("RIGHT", news, "LEFT", -8, 0)
+	trouble.label:SetJustifyH("CENTER")
+	trouble.tip = L["Signaler un bug, le journal d'erreurs, et où écrire à l'auteur (Discord, CurseForge, GitHub)."]
+	window.trouble = trouble
 
 	-- Profil actif, à droite de la recherche : un simple lien vers « Profils et partage » (jamais un second
 	-- sélecteur de profil)

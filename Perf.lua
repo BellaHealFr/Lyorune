@@ -295,7 +295,7 @@ function Z:ShowMeasure()
 	if not window then Build() end
 	Show(result)
 	Z.UI.Reopen(window)
-	window:Raise()
+	Z.UI.Front(window)
 	local last, mine = result.groups[#result.groups], result.addons[1]
 	Z:Print(Z.L["mesure faite : %d joueurs, %s ms par seconde en combat chargé (%s %%), mémoire %s."]:format(
 		last.count, Z.Decimal(last.perSecond, 2), Percent(last.perSecond / 10), Kilo(mine.memory)))

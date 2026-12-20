@@ -2089,6 +2089,11 @@ local function Build()
 	-- sorts sous la plaque, filtre et notes à l'encre (UI.InkZone), sous l'ornement du haut de la page.
 	window.plate = UI.ReadingPlate(window)
 	window.plate:SetPoint("TOPLEFT", LIST_W + 14, -HEAD)
+	-- Sous la plaque, un fond plein à la couleur du thème : même page que les options, et rien d'une autre fenêtre
+	-- ne se lit au travers du texte (vitre de Noël comprise)
+	window.backing = UI.Paint(UI.Tex(window, "BACKGROUND"), "bg", 1)
+	window.backing:SetDrawLayer("BACKGROUND", 7)
+	window.backing:SetAllPoints(window.plate)
 	window.pageArt = UI.PageArt(window, "right")
 	window.pageArt:SetAllPoints(window.plate)
 	local page = UI.InkZone(CreateFrame("Frame", nil, window))
@@ -2136,7 +2141,7 @@ local function Build()
 
 	-- Pied : où régler l'ouverture après une mise à jour, et le journal complet (placés par Place)
 	window.foot = UI.Label(window, 11, nil, "dim")
-	window.foot:SetText(L["S'ouvre seule après une mise à jour : réglage dans « Général et aide »."])
+	window.foot:SetText(L["Annonce après une mise à jour : réglage dans « Général et aide »."])
 	window.all = UI.Button(window, "", 190, 22, function() Pick(nil) end)
 	window.all.label:SetJustifyH("CENTER")
 	Place()
@@ -2150,6 +2155,7 @@ local function Build()
 		Z.db.newsSeen = Z.version
 		local options = Z:OptionsWindow()
 		if options and options.UpdateNews then options.UpdateNews() end -- le chiffre des Nouveautés s'en va
+		Z:RefreshNewsDot() -- et le point d'or du bouton de la mini-carte
 	end)
 end
 
@@ -2161,5 +2167,5 @@ function Z:ShowNews()
 	window.filter:Update()
 	Pick(FillList())
 	Z.UI.Reopen(window)
-	window:Raise()
+	Z.UI.Front(window)
 end

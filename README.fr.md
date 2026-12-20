@@ -84,6 +84,7 @@ Simple à régler, léger en combat, agréable à regarder. Je l'ai fait pour to
 - **Un carnet de soigneur.** Vos soins, résurrections et buffs réussis, par personnage, avec un bilan en sortant d'un donjon. Il reste sur votre ordinateur.
 - **Un canal des soigneurs.** En français et en anglais, pour échanger entre soigneurs sur vos façons de jouer et vos spécialisations, si vous le voulez.
 - **Prêt en une minute.** Aucune dépendance à installer, un tutoriel intégré dès la première connexion, et un mode test pour tout essayer sans groupe.
+- **Discret.** Après une mise à jour, une seule ligne dans le chat avec un lien vers les nouveautés, jamais une fenêtre qui s'impose ; le bouton « Un souci ? » réunit le rapport de bug, le journal d'erreurs et les adresses où écrire.
 - **À côté de votre interface.** Lyorune ne touche à aucun cadre qui n'est pas le sien : il fonctionne avec ElvUI et Clique.
 
 ## Installation
@@ -106,6 +107,7 @@ Pas de groupe sous la main ? Tapez `/lyorune test` : un faux groupe apparaît, a
 | `/lyorune tuto` | Relancer le tutoriel |
 | `/lyorune verrou` | Verrouiller ou libérer la position des cadres |
 | `/lyorune bug` | Signaler un problème |
+| `/lyorune souci` | Aide et signalement : rapport de bug, journal d'erreurs, où écrire |
 | `/lyorune nouveautes` | Voir les nouveautés, avec « Me montrer » pour aller au réglage |
 
 Le guide complet pour les joueurs est dans [docs/TUTORIEL.md](docs/TUTORIEL.md).
@@ -135,7 +137,7 @@ Allumez « Mode performance » (chapitre Général et aide, partie Performances)
 
 ## Un souci ? Dites-le-moi
 
-Chaque signalement rend Lyorune meilleur pour tout le monde. En jeu, tapez `/lyorune bug`, répondez aux trois questions, copiez le rapport (Ctrl+C) et collez-le dans le [formulaire de signalement](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug.yml). Pour un défaut d'affichage, joignez une capture d'écran.
+Chaque signalement rend Lyorune meilleur pour tout le monde. En jeu, le bouton « Un souci ? » en haut des options réunit le rapport de bug, le journal d'erreurs et les adresses où écrire (Discord, CurseForge, GitHub). Tapez `/lyorune bug`, répondez aux trois questions, copiez le rapport (Ctrl+C) et collez-le dans le [formulaire de signalement](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug.yml). Pour un défaut d'affichage, joignez une capture d'écran.
 
 Première fois sur GitHub ? Le pas à pas est dans [docs/SIGNALER_UN_BUG.md](docs/SIGNALER_UN_BUG.md) : trois minutes, sans connaissance technique.
 

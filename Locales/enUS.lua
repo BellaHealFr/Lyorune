@@ -454,12 +454,12 @@ Z.translations.enUS = {
 	["Envoi impossible pour le moment (combat ou joueur introuvable)."] = "Cannot send right now (combat or player not found).",
 	["Configuration envoyée à %s. Il doit avoir Lyorune et l'accepter."] = "Configuration sent to %s. They need Lyorune and must accept it.",
 	["%s vous propose sa configuration Lyorune (apparence, clics, alertes). Votre configuration actuelle sera remplacée."] = "%s offers you their Lyorune configuration (look, clicks, alerts). Your current configuration will be replaced.",
-	["Lyorune %s est sortie (vous avez %s). Ce qu'elle apporte : github.com/BellaHealFr/Lyorune/releases/tag/v%s (seule source officielle). Après la mise à jour, la fenêtre des nouveautés détaille chaque changement en jeu."] = "Lyorune %s is out (you have %s). What it brings: github.com/BellaHealFr/Lyorune/releases/tag/v%s (the only official source). After updating, the news window details every change in game.",
+	["Lyorune %s est sortie (vous avez %s). Ce qu'elle apporte : github.com/BellaHealFr/Lyorune/releases/tag/v%s (seule source officielle). Après la mise à jour, les nouveautés détaillent chaque changement en jeu."] = "Lyorune %s is out (you have %s). What it brings: github.com/BellaHealFr/Lyorune/releases/tag/v%s (the only official source). After updating, what's new details every change in game.",
 
 	-- Aide
 	["Lire une case"] = "Reading a cell", ["Commandes"] = "Commands", ["Découvrir"] = "Discover",
 	["Bouton sur la mini-carte"] = "Minimap button",
-	["Clic gauche : options. Clic droit : mode test. Faites-le glisser pour le déplacer."] = "Left click: options. Right click: test mode. Drag it to move it.",
+	["Clic gauche : options. Clic droit : mode test. Faites-le glisser pour le déplacer. Un point d'or en haut à droite du bouton : une mise à jour a des nouveautés que vous n'avez pas lues (Maj + clic gauche pour les lire ; il s'en va quand vous les fermez)."] = "Left click: options. Right click: test mode. Drag it to move it. A gold dot at the top right of the button: an update has news you have not read (Shift + left click to read it; it goes away when you close it).",
 	["Clic gauche : ouvrir les options"] = "Left click: open the options", ["Clic droit : mode test"] = "Right click: test mode",
 	["Maj + clic gauche : nouveautés"] = "Shift + left click: what's new", ["Nouveautés"] = "What's new",
 	["Relire les nouveautés de chaque version, avec « Me montrer » pour aller au réglage."] = "Read again what's new in each version, with Show me to reach the setting.",
@@ -471,7 +471,27 @@ Z.translations.enUS = {
 	["« Quiconque s'emparera de cette lame détiendra un pouvoir éternel. »"] = "\"Whomsoever takes up this blade shall wield power eternal.\"",
 	["Runes du socle de Deuillegivre, déchiffrées par Muradin (Warcraft III)."] = "Runes on Frostmourne's dais, read by Muradin (Warcraft III).",
 	["Lancer le tutoriel"] = "Start the tutorial", ["Nouveautés de Lyorune"] = "What's new in Lyorune",
-	["Montrer les nouveautés après une mise à jour"] = "Show what's new after an update",
+	["Annoncer les nouveautés après une mise à jour"] = "Announce what's new after an update",
+	-- Nouveautés discrètes et aide (1.73.0)
+	["Ligne dans le chat"] = "Chat line", ["Fenêtre"] = "Window", ["Rien"] = "Nothing",
+	["version %s installée."] = "version %s installed.", ["Voir les nouveautés"] = "See what's new",
+	["Point d'or : une mise à jour a des nouveautés que vous n'avez pas lues. Il s'en va quand vous les fermez."] = "Gold dot: an update has news you have not read. It goes away when you close it.",
+	["Ligne dans le chat : une seule ligne à votre arrivée, avec le lien [Voir les nouveautés], et un point d'or sur le bouton de la mini-carte tant qu'elles ne sont pas lues. Fenêtre : la fenêtre des nouveautés s'ouvre une fois, quelques secondes après votre arrivée. Rien : aucun message. Toujours : le chiffre d'or du bouton Nouveautés, en haut de cette fenêtre, compte les versions à lire (aussi : Maj + clic sur le bouton de la mini-carte, /lyorune nouveautes)."] =
+		"Chat line: a single line when you arrive, with the [See what's new] link, and a gold dot on the minimap button until you read it. Window: the what's new window opens once, a few seconds after you arrive. Nothing: no message. Always: the gold number on the What's new button, at the top of this window, counts the versions to read (also: Shift + click on the minimap button, /lyorune news).",
+	["Une ligne dans le chat, la fenêtre, ou rien."] = "A line in the chat, the window, or nothing.",
+	["Une ligne dans le chat, et un point d'or sur le bouton de la mini-carte"] = "A line in the chat, and a gold dot on the minimap button",
+	["Un souci ?"] = "Something wrong?", ["Aide et signalement"] = "Help and reporting", ["aide et signalement"] = "help and reporting",
+	["Signaler un bug, le journal d'erreurs, et où écrire à l'auteur (Discord, CurseForge, GitHub)."] = "Report a bug, the error log, and where to write to the author (Discord, CurseForge, GitHub).",
+	["Signaler un bug, le journal d'erreurs, et où écrire à l'auteur (Discord, CurseForge, GitHub). Aussi : le bouton « Un souci ? » en haut de cette fenêtre, /lyorune souci."] =
+		"Report a bug, the error log, and where to write to the author (Discord, CurseForge, GitHub). Also: the \"Something wrong?\" button at the top of this window, /lyorune souci.",
+	["Un souci, une question, une idée ? Tout est ici."] = "A problem, a question, an idea? It is all here.",
+	["Le rapport se prépare en trois questions, rien n'est envoyé : vous le copiez et le collez où vous voulez."] = "The report takes three questions, nothing is sent: you copy it and paste it where you want.",
+	["Où écrire (cliquez dans le champ, puis Ctrl+C) :"] = "Where to write (click in the field, then Ctrl+C):",
+	["Une question ? L'auteur et les soigneurs répondent."] = "A question? The author and the healers answer.",
+	["Un commentaire ou une note sur la page de Lyorune."] = "A comment or a rating on the Lyorune page.",
+	["Un rapport de bug à coller, une idée à proposer."] = "A bug report to paste, an idea to suggest.",
+	["Merci ! Les joueurs qui aident le plus (bugs signalés, idées, essais) sont remerciés dans « Les amis de Lyorune », s'ils sont d'accord."] = "Thank you! The players who help the most (bugs reported, ideas, tests) are thanked in \"Friends of Lyorune\", if they agree.",
+	["Pas de compte GitHub ? Sur le Discord, ou en commentaire sur CurseForge :"] = "No GitHub account? On the Discord, or as a comment on CurseForge:",
 	-- Aide (10k2b) : la fenêtre des nouveautés et le message d'erreur dessinés
 	["Nouveautés après une mise à jour"] = "What's new after an update", ["Prévenir d'une erreur"] = "Warn of an error",
 	["Nouveautés de Lyorune %s"] = "What's new in Lyorune %s", ["s'ouvre une fois après la mise à jour"] = "opens once after the update",
@@ -480,8 +500,6 @@ Z.translations.enUS = {
 	["Aucun message : l'erreur reste dans le journal d'erreurs."] = "No message: the error stays in the error log.",
 	["Une seule fois par session, jamais de fenêtre"] = "Only once per session, never a window",
 	["Prévenir d'une erreur : coupé"] = "Warn of an error: off",
-	["Après une mise à jour de Lyorune, la fenêtre des nouveautés s'ouvre une fois, quelques secondes après votre arrivée en jeu. Décoché : rien ne s'ouvre ; le chiffre d'or du bouton Nouveautés, en haut de cette fenêtre, compte les versions à lire (aussi : Maj + clic sur le bouton de la mini-carte, /lyorune nouveautes)."] = "After a Lyorune update, the what's new window opens once, a few seconds after you enter the game. Unchecked: nothing opens; the gold number on the What's new button, at the top of this window, counts the versions to read (also: Shift + click on the minimap button, /lyorune news).",
-	["La fenêtre des nouveautés s'ouvre une fois après une mise à jour."] = "The what's new window opens once after an update.",
 	["Un seul message discret par session, jamais de fenêtre. Décoché : aucun message ; l'erreur reste dans le journal d'erreurs."] = "A single discreet message per session, never a window. Unchecked: no message; the error stays in the error log.",
 	["À taper dans la discussion. /lyorune repartir : chef ou assistant du groupe. /lyorune sorts dit aussi pourquoi un sort manque."] = "To type in the chat. /lyorune repartir: group leader or assistant. /lyorune sorts also tells why a spell is missing.",
 	["Journal d'erreurs"] = "Error log",
@@ -608,9 +626,10 @@ Z.translations.enUS = {
 		"The |cff33dd88preview cell|r follows every setting live, with a fake group below it; \"Replay\" plays its healing burst again.\n\nJust below the cell, |cff33dd88Place the cell elements...|r; the \"5\", \"10\", \"20\" and \"40\" buttons open test mode. At the very bottom, |cff33dd88What it does|r explains the setting under your mouse.",
 	["Un réglage introuvable ? Tapez un mot dans la |cff33dd88recherche|r (|cff33dd88Ctrl F|r) : un réglage, avec sa valeur, ou un chapitre ; un clic vous y mène. Votre |cff33dd88profil|r, en haut à droite, mène à Profils et partage : une vignette par profil, avec la forme et la taille de ses cases, et en raid le bon profil dès l'entrée si vous le voulez.\n\n"
 			.. "L'|cff33dd88Accueil|r, en haut de la barre, montre votre |cff33dd88cadre de raid|r en miniature (un clic sur sa légende, un repère ou une case mène au réglage), vos |cff33dd88raccourcis|r dessinés (un clic sur l'un mène à sa ligne), vos réglages changés et la dernière version, et relance ce tutoriel. "
-			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : |cff33dd88Me montrer dans|r mène au chapitre de chacune. "
+			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : |cff33dd88Me montrer dans|r mène au chapitre de chacune ; après une mise à jour, une ligne dans la discussion vous les propose. "
+			.. "Un souci ? Le bouton |cff33dd88Un souci ?|r, juste à côté : signaler un bug, le journal d'erreurs, et où écrire à l'auteur. "
 			.. "Tout en bas, |cff33dd88Les amis de Lyorune|r : Lyorune en chiffres, le canal des soigneurs tel qu'il paraît dans la discussion, votre carnet et sa ligne du bilan, le mur des remerciements."] =
-		"Cannot find a setting? Type a word in the |cff33dd88search|r box (|cff33dd88Ctrl F|r): a setting, with its value, or a chapter; a click takes you there. Your |cff33dd88profile|r, at the top right, leads to Profiles and sharing: one thumbnail per profile, with the shape and size of its cells, and in raids the right profile as soon as you enter if you wish.\n\n|cff33dd88Home|r, at the top of the sidebar, shows your |cff33dd88raid frame|r in miniature (a click on its legend, a marker or a cell leads to the setting), your |cff33dd88bindings|r drawn (a click on one leads to its line), your changed settings and the latest version, and starts this tutorial again. The |cff33dd88What's new|r button, next to the search box, opens the news again (its golden number: the versions not read yet): |cff33dd88Show me in|r leads to the chapter of each one. At the very bottom, |cff33dd88Friends of Lyorune|r: Lyorune in numbers, the healers' channel as it shows in the chat, your notebook and its summary line, the thank you wall.",
+		"Cannot find a setting? Type a word in the |cff33dd88search|r box (|cff33dd88Ctrl F|r): a setting, with its value, or a chapter; a click takes you there. Your |cff33dd88profile|r, at the top right, leads to Profiles and sharing: one thumbnail per profile, with the shape and size of its cells, and in raids the right profile as soon as you enter if you wish.\n\n|cff33dd88Home|r, at the top of the sidebar, shows your |cff33dd88raid frame|r in miniature (a click on its legend, a marker or a cell leads to the setting), your |cff33dd88bindings|r drawn (a click on one leads to its line), your changed settings and the latest version, and starts this tutorial again. The |cff33dd88What's new|r button, next to the search box, opens the news again (its golden number: the versions not read yet): |cff33dd88Show me in|r leads to the chapter of each one; after an update, a line in the chat offers it to you. Something wrong? The |cff33dd88Something wrong?|r button, right next to it: report a bug, the error log, and where to write to the author. At the very bottom, |cff33dd88Friends of Lyorune|r: Lyorune in numbers, the healers' channel as it shows in the chat, your notebook and its summary line, the thank you wall.",
 	["Vous savez l'essentiel. Bon soin !\n\nAstuce : avant un combat important, vérifiez le chapitre Sorts et raccourcis. "
 			.. "Les changements de clics et de taille demandés en combat s'appliquent dès qu'il se termine.\n\n"
 			.. "Le bouton Lyorune au bord de la mini-carte ouvre les options (clic gauche) ou le mode test (clic droit). "
@@ -1430,7 +1449,7 @@ Z.translations.enUS = {
 	["1 version depuis votre dernière visite"] = "1 version since your last visit",
 	["%d versions depuis votre dernière visite"] = "%d versions since your last visit",
 	["Journal complet (%d versions)"] = "Full log (%d versions)",
-	["S'ouvre seule après une mise à jour : réglage dans « Général et aide »."] = "Opens by itself after an update: setting in \"General and help\".",
+	["Annonce après une mise à jour : réglage dans « Général et aide »."] = "Announcement after an update: setting in \"General and help\".",
 	["Un mot de BellaDroode"] = "A word from BellaDroode",
 	["Merci"] = "Thank you",
 	["Votre nom ici ?"] = "Your name here?",

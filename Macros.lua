@@ -977,7 +977,7 @@ function Z:OpenMacroImport()
 	importer:SetHeight(96 + math.ceil(math.max(#macros, 1) / perRow) * (size + 3))
 	importer:ClearAllPoints()
 	importer:SetPoint("CENTER", win or UIParent, "CENTER")
-	importer:Show()
+	UI.Reopen(importer) -- (même pendant son fondu de fermeture)
 	UI.Lift(importer) -- déjà ouverte : repasse au-dessus
 	return importer
 end
@@ -1070,7 +1070,7 @@ function Z:OpenMacroWizard()
 	wizard.Update()
 	wizard:ClearAllPoints()
 	wizard:SetPoint("CENTER", win or UIParent, "CENTER")
-	wizard:Show()
+	UI.Reopen(wizard)
 	UI.Lift(wizard) -- déjà ouvert : repasse au-dessus
 	return wizard
 end

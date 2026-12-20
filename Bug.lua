@@ -1,5 +1,5 @@
 -- Lyorune (c) 2026 BellaDroode. Tous droits réservés, voir LICENSE.
--- Lyorune - Bug.lua : signaler un bug à l'auteur, et diagnostics de position (/lyorune position) et de soins (/lyorune soins).
+-- Lyorune - Bug.lua : la fenêtre « Aide et signalement », signaler un bug à l'auteur, et diagnostics de position (/lyorune position) et de soins (/lyorune soins).
 --
 -- Un addon ne peut rien envoyer sur internet. /lyorune bug pose donc trois questions et prépare un rapport
 -- compact que le joueur copie (Ctrl+C) et colle à l'adresse indiquée. Aucune fenêtre ne s'ouvre toute seule.
@@ -108,10 +108,18 @@ end
 
 local window
 
+-- Champ d'une adresse à copier : un clic sélectionne tout (UI.Edit, puis Ctrl+C), une frappe ne change rien
+local function CopyField(parent, width, text)
+	local field = Z.UI.Edit(parent, width)
+	field:SetText(text)
+	field:HookScript("OnTextChanged", function(self, byUser) if byUser then self:SetText(text) self:HighlightText() end end)
+	return field
+end
+
 function Z:ShowBug()
 	local UI, L = Z.UI, Z.L
 	if not window then
-		window = UI.Window("LyoruneBug", L["Signaler un bug"], 600, 520)
+		window = UI.Window("LyoruneBug", L["Signaler un bug"], 600, 576)
 		window.beside = true -- à côté des options, jamais dessous ni par-dessus
 		window:SetFrameStrata("FULLSCREEN_DIALOG")
 		tinsert(UISpecialFrames, "LyoruneBug")
@@ -142,7 +150,7 @@ function Z:ShowBug()
 
 		local scroll = CreateFrame("ScrollFrame", nil, window)
 		scroll:SetPoint("TOPLEFT", 16, -220)
-		scroll:SetPoint("BOTTOMRIGHT", -16, 110)
+		scroll:SetPoint("BOTTOMRIGHT", -16, 166)
 		scroll.bg = UI.Paint(UI.Tex(scroll, "BACKGROUND"), "panel")
 		scroll.bg:SetAllPoints()
 		UI.Field(scroll, scroll.bg) -- zone de texte habillée selon le thème
@@ -166,7 +174,7 @@ function Z:ShowBug()
 			report:SetFocus()
 			report:HighlightText()
 		end)
-		select:SetPoint("BOTTOMLEFT", 16, 78)
+		select:SetPoint("BOTTOMLEFT", 16, 134)
 		select.label:SetJustifyH("CENTER")
 
 		window.hint = UI.Label(window, 11, nil, "accent")
@@ -175,12 +183,15 @@ function Z:ShowBug()
 		window.hint:SetJustifyH("LEFT")
 
 		local where = UI.Label(window, 12)
-		where:SetPoint("BOTTOMLEFT", 16, 50)
+		where:SetPoint("BOTTOMLEFT", 16, 106)
 		where:SetText(L["Collez votre rapport ici :"])
-		local link = UI.Edit(window, 568)
-		link:SetPoint("BOTTOMLEFT", 16, 20)
-		link:SetText(Z:ReportURL())
-		link:HookScript("OnTextChanged", function(self, byUser) if byUser then self:SetText(Z:ReportURL()) end end)
+		CopyField(window, 568, Z:ReportURL()):SetPoint("BOTTOMLEFT", 16, 76)
+		-- Sans compte GitHub : le Discord, ou un commentaire sur CurseForge (mêmes adresses que « Aide et signalement »)
+		local other = UI.Label(window, 12)
+		other:SetPoint("BOTTOMLEFT", 16, 50)
+		other:SetText(L["Pas de compte GitHub ? Sur le Discord, ou en commentaire sur CurseForge :"])
+		CopyField(window, 278, Z.links.discord):SetPoint("BOTTOMLEFT", 16, 20)
+		CopyField(window, 278, Z.links.curseforge):SetPoint("BOTTOMRIGHT", -16, 20)
 	end
 	-- Nouvelle ouverture : réponses vides. Rappelée alors qu'elle est ouverte : elle passe devant, réponses gardées.
 	if not window:IsShown() then
@@ -190,7 +201,70 @@ function Z:ShowBug()
 	window.hint:SetText(hasError and "" or L["Aucune erreur technique enregistrée : pensez à joindre une capture d'écran du défaut."])
 	window.Update()
 	UI.Reopen(window)
-	window:Raise()
+	Z.UI.Front(window)
+end
+
+----------------------------------------------------------------------------------------------------
+-- « Aide et signalement » (bouton « Un souci ? » en haut des options, /lyorune souci) : les deux outils (rapport
+-- de bug, journal d'erreurs), puis où écrire à l'auteur, chaque adresse avec son usage, et le merci des amis de
+-- Lyorune. Construite à la première ouverture seulement.
+----------------------------------------------------------------------------------------------------
+local HELP_LINKS = {
+	{ "discord", "Discord", "Une question ? L'auteur et les soigneurs répondent." },
+	{ "curseforge", "CurseForge", "Un commentaire ou une note sur la page de Lyorune." },
+	{ "github", "GitHub", "Un rapport de bug à coller, une idée à proposer." },
+}
+local help
+
+function Z:ShowHelp()
+	local UI, L = Z.UI, Z.L
+	if not help then
+		help = UI.Window("LyoruneHelp", L["Aide et signalement"], 460, 372)
+		help.beside = true -- à côté des options, jamais dessous ni par-dessus
+		help:SetFrameStrata("FULLSCREEN_DIALOG")
+		tinsert(UISpecialFrames, "LyoruneHelp")
+		local intro = UI.Label(help, 12)
+		intro:SetPoint("TOPLEFT", 16, -46)
+		intro:SetWidth(428)
+		intro:SetJustifyH("LEFT")
+		intro:SetText(L["Un souci, une question, une idée ? Tout est ici."])
+		local bug = UI.Button(help, L["Signaler un bug"], 210, 24, function() Z:ShowBug() end)
+		bug:SetPoint("TOPLEFT", 16, -70)
+		bug.label:SetJustifyH("CENTER")
+		local log = UI.Button(help, L["Journal d'erreurs"], 210, 24, function() Z:ShowLog() end)
+		log:SetPoint("TOPRIGHT", -16, -70)
+		log.label:SetJustifyH("CENTER")
+		local note = UI.Label(help, 11, nil, "dim")
+		note:SetPoint("TOPLEFT", 16, -100)
+		note:SetWidth(428)
+		note:SetJustifyH("LEFT")
+		note:SetText(L["Le rapport se prépare en trois questions, rien n'est envoyé : vous le copiez et le collez où vous voulez."])
+		local where = UI.Text(help, 12)
+		where:SetPoint("TOPLEFT", 16, -130)
+		where:SetText(L["Où écrire (cliquez dans le champ, puis Ctrl+C) :"])
+		UI.Paint(where, "accent")
+		for i, entry in ipairs(HELP_LINKS) do
+			local y = -152 - (i - 1) * 48
+			local name = UI.Label(help, 12)
+			name:SetPoint("TOPLEFT", 16, y)
+			name:SetText(entry[2])
+			local use = UI.Label(help, 11, nil, "dim")
+			-- (deux points sur la même rangée : en haut du nom, un pixel plus bas pour la police plus petite)
+			use:SetPoint("TOPLEFT", name, "TOPRIGHT", 8, -1)
+			use:SetPoint("TOPRIGHT", help, "TOPRIGHT", -16, y - 1)
+			use:SetJustifyH("LEFT")
+			use:SetWordWrap(false)
+			use:SetText(L[entry[3]])
+			CopyField(help, 428, Z.links[entry[1]]):SetPoint("TOPLEFT", 16, y - 18)
+		end
+		local thanks = UI.Label(help, 11, nil, "gold")
+		thanks:SetPoint("BOTTOMLEFT", 16, 18)
+		thanks:SetWidth(428)
+		thanks:SetJustifyH("LEFT")
+		thanks:SetText(L["Merci ! Les joueurs qui aident le plus (bugs signalés, idées, essais) sont remerciés dans « Les amis de Lyorune », s'ils sont d'accord."])
+	end
+	UI.Reopen(help)
+	Z.UI.Front(help)
 end
 
 ----------------------------------------------------------------------------------------------------

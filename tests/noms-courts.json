@@ -315,8 +315,8 @@
   "short": "Performances"
  },
  {
-  "key": "showNews",
-  "long": "Montrer les nouveautés après une mise à jour",
+  "key": "newsMode",
+  "long": "Annoncer les nouveautés après une mise à jour",
   "short": "Nouveautés après une mise à jour"
  },
  {
