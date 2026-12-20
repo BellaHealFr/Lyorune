@@ -3572,18 +3572,101 @@ end
 -- sans rien changer à sa disposition, jamais sous 75 % pour rester lisible (elle ne peut de toute façon pas
 -- sortir de l'écran). Une fenêtre qui a sa fonction Stretch (les options) garde sa largeur réduite et prend la
 -- hauteur qui reste, sa page défile. Refait à chaque ouverture et quand l'écran ou l'échelle de l'interface change.
+-- want : la taille choisie par le joueur (fenêtre qui a sa poignée, w.wantScale), à la place de 100 %.
 local MARGIN_X, MARGIN_Y, MIN_SCALE = 40, 60, 0.75
-function UI.FitScale(width, height, screenW, screenH)
-	if not (screenW and screenH and screenW > MARGIN_X and screenH > MARGIN_Y) then return 1 end
-	return math.max(MIN_SCALE, math.min(1, (screenW - MARGIN_X) / width, (screenH - MARGIN_Y) / height))
+function UI.FitScale(width, height, screenW, screenH, want)
+	want = want or 1
+	if not (screenW and screenH and screenW > MARGIN_X and screenH > MARGIN_Y) then return want end
+	return math.max(MIN_SCALE, math.min(want, (screenW - MARGIN_X) / width, (screenH - MARGIN_Y) / height))
 end
 
 function UI.Fit(w)
 	if InCombatLockdown() and w:IsProtected() then return end -- un cadre qui porte des boutons sécurisés
 	local screenW, screenH = UIParent:GetWidth(), UIParent:GetHeight()
-	local scale = UI.FitScale(w:GetWidth(), w.Stretch and 1 or w:GetHeight(), screenW, screenH)
+	local scale = UI.FitScale(w:GetWidth(), w.Stretch and 1 or w:GetHeight(), screenW, screenH, w.wantScale and w.wantScale())
 	if w.Stretch then w.Stretch(screenH and screenH / scale) end
 	if math.abs(w:GetScale() - scale) > 0.001 then w:SetScale(scale) end
+end
+
+-- Poignée du coin bas droit : on la tire, toute la fenêtre grandit ou rétrécit d'un bloc (de min à max %, un léger
+-- arrêt à 100 %), son coin haut gauche ne bouge pas ; double-clic : 100 %. get et set lisent et gardent la taille en %.
+-- Le calcul ne tourne que pendant le glissé : OnUpdate posé au clic, retiré au relâché. Pas de StartSizing, qui
+-- se trompe sur une fenêtre mise à l'échelle. La taille passe par UI.Fit : jamais plus grande que l'écran.
+local GRIP = "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-"
+local function GripTip(grip)
+	local pct = grip.get()
+	GameTooltip:SetOwner(grip, "ANCHOR_TOP")
+	GameTooltip:SetText(L["Taille de la fenêtre : %d %%"]:format(pct), 1, 1, 1)
+	if math.abs(grip:GetParent():GetScale() * 100 - pct) > 0.5 then -- écran trop petit : la fenêtre s'arrête à sa taille
+		GameTooltip:AddLine(L["Limitée par la taille de l'écran."], 1, 0.82, 0)
+	end
+	if not grip.drag then
+		GameTooltip:AddLine(L["Tirez pour agrandir ou réduire toute la fenêtre. Double-clic : taille normale."], 0.8, 0.8, 0.8, true)
+	end
+	GameTooltip:Show()
+end
+-- Nouvelle taille, en gardant le coin haut gauche à sa place (en points de l'écran) ; vrai si elle a changé
+local function GripApply(grip, pct)
+	pct = math.max(grip.min, math.min(grip.max, math.floor(pct + 0.5)))
+	if math.abs(pct - 100) <= 2 then pct = 100 end -- léger arrêt à la taille normale
+	if pct == grip.get() then return end
+	local w = grip:GetParent()
+	local left, top, old = w:GetLeft(), w:GetTop(), w:GetScale()
+	grip.set(pct)
+	UI.Fit(w)
+	if left and top then
+		local new = w:GetScale()
+		w:ClearAllPoints()
+		w:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * old / new, top * old / new)
+	end
+	if GameTooltip:IsOwned(grip) then GripTip(grip) end
+	return true
+end
+-- Fin du glissé (relâché, bouton lâché hors du jeu, fenêtre fermée) : les fenêtres posées à côté reprennent leur place
+local function GripStop(grip)
+	local d = grip.drag
+	grip.drag = nil
+	grip:SetScript("OnUpdate", nil)
+	if d and d.changed then UI.Resized(grip:GetParent()) end
+end
+local function GripMove(grip)
+	if not IsMouseButtonDown("LeftButton") then return GripStop(grip) end -- relâché jamais reçu (Alt+Tab)
+	local d, x = grip.drag, GetCursorPosition() / UIParent:GetEffectiveScale()
+	-- Rien tant que la souris n'a pas bougé : un simple clic garde la taille voulue, même limitée par l'écran
+	if math.abs(x - d.x0) < 1 or d.x0 - d.left <= 1 then return end
+	if GripApply(grip, d.pct * (x - d.left) / (d.x0 - d.left)) then d.changed = true end
+end
+function UI.ScaleGrip(w, get, set, min, max)
+	local grip = CreateFrame("Button", nil, w)
+	grip:SetSize(16, 16)
+	grip:SetFrameLevel(w:GetFrameLevel() + 20)
+	grip:SetNormalTexture(GRIP .. "Up")
+	grip:SetHighlightTexture(GRIP .. "Highlight")
+	grip:SetPushedTexture(GRIP .. "Down")
+	grip.get, grip.set, grip.min, grip.max = get, set, min, max
+	w.wantScale = function() return get() / 100 end
+	grip:SetScript("OnMouseDown", function(self, button)
+		if button ~= "LeftButton" then return end
+		local left = w:GetLeft()
+		if not left then return end
+		-- tout en points de l'écran : bord gauche de la fenêtre, curseur, taille en % au départ
+		self.drag = { left = left * w:GetScale(), x0 = GetCursorPosition() / UIParent:GetEffectiveScale(), pct = w:GetScale() * 100 }
+		self:SetScript("OnUpdate", GripMove)
+		GripTip(self)
+	end)
+	grip:SetScript("OnMouseUp", function(self, button)
+		if button ~= "LeftButton" then return end -- un clic droit pendant le glissé ne l'arrête pas
+		GripStop(self)
+		if self:IsMouseOver() then GripTip(self) else GameTooltip:Hide() end
+	end)
+	grip:SetScript("OnDoubleClick", function(self) if GripApply(self, 100) then UI.Resized(w) end end)
+	grip:SetScript("OnEnter", GripTip)
+	grip:SetScript("OnLeave", function(self) if not self.drag then GameTooltip:Hide() end end)
+	grip:SetScript("OnHide", function(self) -- fenêtre fermée pendant le glissé
+		GripStop(self)
+		if GameTooltip:IsOwned(self) then GameTooltip:Hide() end
+	end)
+	return grip
 end
 
 -- Bords d'une fenêtre (gauche, droite, haut) en points de l'écran, quelle que soit son échelle
@@ -3812,16 +3895,27 @@ function UI.CloseBeside()
 end
 
 -- Écran ou échelle de l'interface changés : chaque fenêtre ouverte reprend sa taille, puis sa place
-local function Refit()
-	for _, w in ipairs(windows) do
-		if w:IsShown() then UI.Fit(w) end
-	end
+local function Rebeside()
 	for _, w in ipairs(windows) do
 		if w.beside and w:IsShown() then
 			UI.PlaceBeside(w)
 			if w.Placed then w.Placed() end -- ce qui suit la place des options (consigne de Mes macros)
 		end
 	end
+end
+local function Refit()
+	for _, w in ipairs(windows) do
+		if w:IsShown() then UI.Fit(w) end
+	end
+	Rebeside()
+end
+
+-- Options agrandies ou réduites par leur poignée (UI.ScaleGrip) : la fenêtre posée à côté reprend sa place. La place
+-- d'avant leur glissement pour elle est oubliée (notée à l'ancienne taille) : elles restent où le joueur les voit.
+function UI.Resized(w)
+	if w ~= UI.main then return end
+	slid = nil
+	Rebeside()
 end
 Z:On("UI_SCALE_CHANGED", Refit)
 Z:On("DISPLAY_SIZE_CHANGED", Refit)

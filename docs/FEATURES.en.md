@@ -228,6 +228,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 <img src="images/runes/f.png" alt="" width="40">
 
 - An options window in fourteen chapters, sorted by what you look at, with a preview cell that shows every setting live while you change it.
+- A window at your size: drag its bottom right corner, from 75 to 115 % (double-click: 100 %), kept for all your characters.
 - A golden rune marks what you changed (one click resets it).
 - Each part shows all its settings in view, the most common first.
 - A search finds any setting, even in the explanations.

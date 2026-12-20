@@ -236,6 +236,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 
 - Une fenêtre d'options en quatorze chapitres, rangés par ce que vous regardez, avec une case témoin qui montre chaque réglage en direct pendant que vous
   le changez.
+- Une fenêtre à votre taille : tirez son coin bas droit, de 75 à 115 % (double-clic : 100 %), retenue pour tous vos personnages.
 - Une rune d'or marque ce que vous avez modifié (un clic le rétablit).
 - Chaque partie montre tous ses réglages, les plus courants en premier.
 - Une recherche retrouve n'importe quel réglage, jusque dans les explications.
