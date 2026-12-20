@@ -2854,6 +2854,15 @@ step("etape 2 : reprise des anciens reglages", function()
   assert(db.threatShow == "BAR", "39 : barre pour tous")
   db.threatShow = "OFF" FireEvent("ADDON_LOADED", "Lyorune")
   assert(db.threatShow == "OFF", "39 : un choix fait ensuite est respecte")
+  -- 1.73.0 : « Montrer les nouveautes » devient un choix a trois valeurs ; l'ancienne cle s'efface
+  db.newsMode, db.showNews = nil, false FireEvent("ADDON_LOADED", "Lyorune")
+  assert(db.newsMode == "OFF" and db.showNews == nil, "1.73.0 : decoche -> Rien")
+  db.newsMode, db.showNews = nil, true FireEvent("ADDON_LOADED", "Lyorune")
+  assert(db.newsMode == "CHAT" and db.showNews == nil, "1.73.0 : coche -> ligne du chat")
+  db.newsMode = nil FireEvent("ADDON_LOADED", "Lyorune")
+  assert(db.newsMode == "CHAT", "1.73.0 : absent -> ligne du chat")
+  db.newsMode, db.showNews = "WINDOW", false FireEvent("ADDON_LOADED", "Lyorune")
+  assert(db.newsMode == "WINDOW" and db.showNews == nil, "1.73.0 : un choix fait ensuite est respecte")
   LyoruneDB, LyoruneCharDB = savedDB, savedChar
   FireEvent("ADDON_LOADED", "Lyorune")
 end)
@@ -6303,12 +6312,25 @@ step("refonte 1.26.0, lot 6c septies d : corrections de Macros.lua (relecture)",
   end
   local wiz = Z:OpenMacroWizard()
   assert(Listed("LyoruneMacroWizard") and not Listed("LyoruneMacros") and not Listed("LyoruneOptions"), "M7 : assistant")
+  -- 1.73.0 : fenetres d'un bloc, sauf celles couvertes par une fenetre posee par-dessus (un clic sur Mes macros
+  -- cachait l'assistant)
+  assert(wiz._toplevel and not LyoruneMacros._toplevel, "M7 : Mes macros reste d'un bloc sous l'assistant")
   wiz.spell:Run("OnClick", "LeftButton") -- choix d'un sort par-dessus l'assistant
   assert(LyorunePicker:IsShown() and Listed("LyorunePicker") and not Listed("LyoruneMacroWizard"), "M7 : choix d'un sort")
+  assert(LyorunePicker._toplevel and not wiz._toplevel, "M7 : assistant d'un bloc sous le choix d'un sort")
   LyorunePicker:Hide()
   assert(Listed("LyoruneMacroWizard") and not Listed("LyoruneMacros"), "M7 : assistant rendu")
+  assert(wiz._toplevel and not LyoruneMacros._toplevel, "M7 : assistant rendu d'un bloc, Mes macros toujours couverte")
   wiz:Hide()
   assert(Listed("LyoruneMacros") and Listed("LyoruneOptions") and Listed("LyorunePicker"), "M7 : noms rendus")
+  assert(LyoruneMacros._toplevel, "M7 : Mes macros redevient d'un bloc")
+  -- l'assistant ferme en premier, le choix d'un sort encore ouvert : Mes macros reste couverte, Echap aussi
+  wiz = Z:OpenMacroWizard()
+  wiz.spell:Run("OnClick", "LeftButton")
+  wiz:Hide()
+  assert(LyorunePicker:IsShown() and not LyoruneMacros._toplevel and not Listed("LyoruneMacros"), "M7 : assistant ferme sous le choix d'un sort")
+  LyorunePicker:Hide()
+  assert(LyoruneMacros._toplevel and Listed("LyoruneMacros") and Listed("LyoruneMacroWizard"), "M7 : tout rendu a la fermeture du dessus")
   -- M11 c : classe sans résurrection, la suite remonte d'une ligne
   local res = Z.classRes[Z.class]
   Z.classRes[Z.class] = nil
@@ -12859,6 +12881,85 @@ step("nouveautes : toujours relisibles (en-tete des options, mini-carte, rappel 
   Z.db.newsSeen, Z.db.minimapButton = old.seen, old.button
   Z:RefreshMinimap()
   if LyoruneNews then LyoruneNews:Hide() end
+  assert(ok, err)
+end)
+
+step("1.73.0 : nouveautes discretes (ligne du chat, lien, point d'or), fenetres d'un bloc, aide et signalement", function()
+  local old = { seen = Z.db.newsSeen, mode = Z.db.newsMode, button = Z.db.minimapButton }
+  local ok, err = pcall(function()
+    -- ligne du chat : le lien du jeu et la commande ; un clic sur le lien ouvre les nouveautes
+    if LyoruneNews then LyoruneNews:Hide() end
+    local count = #PRINTED
+    Z:NewsLine()
+    assert(#PRINTED == count + 1, "pas de ligne")
+    local line = PRINTED[#PRINTED]
+    assert(line:find("|Haddon:Lyorune:news|h[", 1, true) and line:find("/lyorune nouveautes", 1, true), "ligne : " .. line)
+    CLICK_LINK("addon:AutreAddon:news")
+    assert(not (LyoruneNews and LyoruneNews:IsShown()), "lien d'un autre addon")
+    CLICK_LINK(MakeSecret("addon:Lyorune:news")) -- (en combat, un lien peut etre secret : jamais compare)
+    assert(not (LyoruneNews and LyoruneNews:IsShown()), "lien secret")
+    CLICK_LINK("addon:Lyorune:news")
+    assert(LyoruneNews and LyoruneNews:IsShown(), "le lien n'ouvre pas les nouveautes")
+    LyoruneNews:Hide()
+    -- point d'or de la mini-carte : nouveautes pas lues, sauf reglage sur Rien ; s'en va a la lecture
+    Z.db.minimapButton = true
+    Z.db.newsMode, Z.db.newsSeen = "CHAT", "1.0.0"
+    Z:RefreshMinimap()
+    local dot = LyoruneMinimapButton.dot
+    assert(Z:NewsPending() and dot:IsShown(), "point d'or absent")
+    Z.db.newsMode = "OFF" Z:RefreshNewsDot()
+    assert(not Z:NewsPending() and not dot:IsShown(), "point d'or sur Rien")
+    Z.db.newsMode = "WINDOW" Z:RefreshNewsDot()
+    assert(dot:IsShown(), "point d'or sur Fenetre")
+    Z:ShowNews() LyoruneNews:Hide() LyoruneNews:Run("OnHide")
+    assert(Z.db.newsSeen == Z.version and not dot:IsShown(), "point d'or reste apres lecture")
+    -- fenetres d'un bloc, passees devant a l'ouverture ; fond plein sous le texte des nouveautes
+    for _, w in ipairs(Z.UI.Windows()) do assert(w._toplevel, "fenetre pas d'un bloc : " .. tostring(w:GetName())) end
+    assert(LyoruneNews.backing and LyoruneNews._raised, "nouveautes : fond plein ou passage devant")
+    -- « Un souci ? » en haut des options : la fenetre d'aide, ses deux outils et les trois adresses
+    local w = Z:OptionsWindow() w:Show()
+    assert(w.trouble and w.trouble:IsShown(), "bouton Un souci absent")
+    w.trouble:Run("OnClick", "LeftButton")
+    local help = assert(LyoruneHelp, "fenetre d'aide absente")
+    assert(help:IsShown(), "fenetre d'aide fermee")
+    local texts = {}
+    for _, f in ipairs(MOCK_FRAMES) do
+      if f._parent == help and f.GetText then texts[#texts + 1] = tostring(f:GetText()) end
+      if f._parent == help and f.label then texts[#texts + 1] = tostring(f.label:GetText()) end
+    end
+    local all = table.concat(texts, "|")
+    for _, want in ipairs({ Z.links.discord, Z.links.curseforge, Z.links.github, "Signaler un bug", "Journal d'erreurs" }) do
+      assert(all:find(want, 1, true), "fenetre d'aide sans : " .. want)
+    end
+    help:Hide()
+    Z.Command("souci")
+    assert(help:IsShown(), "/lyorune souci")
+    help:Hide() w:Hide()
+    -- rapport de bug : GitHub, puis le Discord et CurseForge pour qui n'a pas de compte
+    Z:ShowBug()
+    local bugTexts = {}
+    for _, f in ipairs(MOCK_FRAMES) do
+      if f._parent == LyoruneBug and f.GetText then bugTexts[#bugTexts + 1] = tostring(f:GetText()) end
+    end
+    local bugAll = table.concat(bugTexts, "|")
+    assert(bugAll:find(Z.links.discord, 1, true) and bugAll:find(Z.links.curseforge, 1, true), "rapport sans Discord ni CurseForge")
+    LyoruneBug:Hide()
+    -- « Annoncer les nouveautes » reste personnel : ni pris d'une configuration partagee, ni remis par la reinitialisation
+    Z.db.newsMode = "OFF"
+    local code = Z:Export()
+    Z.db.newsMode = "CHAT"
+    assert(Z:Import(code), "import de mon propre code refuse")
+    assert(Z.db.newsMode == "CHAT", "newsMode pris d'une configuration partagee")
+    assert(Z.private.newsMode, "newsMode pas personnel")
+    for _, key in ipairs({ "version %s installée.", "Voir les nouveautés", "Point d'or : une mise à jour a des nouveautés que vous n'avez pas lues. Il s'en va quand vous les fermez.", "Un souci ?",
+      "Aide et signalement", "Ligne dans le chat", "Fenêtre", "Rien",
+      "Pas de compte GitHub ? Sur le Discord, ou en commentaire sur CurseForge :" }) do
+      assert(Z.translations.enUS[key], "sans traduction anglaise : " .. key)
+    end
+  end)
+  Z.db.newsSeen, Z.db.newsMode, Z.db.minimapButton = old.seen, old.mode, old.button
+  Z:RefreshMinimap()
+  for _, name in ipairs({ "LyoruneNews", "LyoruneHelp", "LyoruneBug" }) do if _G[name] then _G[name]:Hide() end end
   assert(ok, err)
 end)
 
@@ -19577,7 +19678,7 @@ step("refonte des options, lot 5 : nouveautes en deux colonnes, Me montrer dans 
     end
     for _, key in ipairs({ "Me montrer dans %s", "Ouvre les options sur le chapitre de cette nouveauté.", "Rien de ce type à montrer ici.",
       "Tout", "Depuis votre visite", "Tout est lu", "1 version depuis votre dernière visite", "%d versions depuis votre dernière visite",
-      "Journal complet (%d versions)", "S'ouvre seule après une mise à jour : réglage dans « Général et aide »." }) do
+      "Journal complet (%d versions)", "Annonce après une mise à jour : réglage dans « Général et aide »." }) do
       assert(Z.translations.enUS[key], "sans traduction anglaise : " .. key)
     end
     Z:OptionsWindow():Hide()
@@ -22136,11 +22237,11 @@ end)
 
 step("refonte des options, sous-lot 10k2b : General et aide, onglet Aide : nouveautes et message d'erreur dessines, Lire une case en vraies cases, commandes sur deux colonnes", function()
   local L = Z.L
-  local keys = { "showNews", "errorNotice", "threatShow", "showDispel", "showAbsorb", "absorbStyle", "manaBars", "showIncoming", "lowHealth", "lowHealthAt" }
+  local keys = { "newsMode", "errorNotice", "threatShow", "showDispel", "showAbsorb", "absorbStyle", "manaBars", "showIncoming", "lowHealth", "lowHealthAt" }
   local saved = {}
   for _, k in ipairs(keys) do saved[k] = Z.db[k] end
   local ok, err = pcall(function()
-    Z.SetOptions({ showNews = true, errorNotice = true, threatShow = "BAR", showDispel = true, showAbsorb = true,
+    Z.SetOptions({ newsMode = "WINDOW", errorNotice = true, threatShow = "BAR", showDispel = true, showAbsorb = true,
       absorbStyle = "BAND", manaBars = "ALL", showIncoming = true })
     Z:ToggleOptions("Général et aide")
     local w = Z:OptionsWindow()
@@ -22155,9 +22256,17 @@ step("refonte des options, sous-lot 10k2b : General et aide, onglet Aide : nouve
     local news = help.figs[1].arts.nouveautes
     assert(news.title:IsShown() and news.title:GetText() == L["Nouveautés de Lyorune %s"]:format(Z.version), "fenetre des nouveautes")
     assert(help.figs[1].said == L["Après une mise à jour, la fenêtre des nouveautés s'ouvre une fois"], "legende des nouveautes")
-    Z.SetOptions({ showNews = false })
+    Z.SetOptions({ newsMode = "OFF" })
     assert(not news.title:IsShown() and news.pill:IsShown() and tonumber(news.count:GetText()) >= 1, "compteur d'or")
     assert(help.figs[1].said == L["Rien ne s'ouvre : le compteur d'or attend dans l'en-tête"], "legende sans nouveautes")
+    -- Ligne dans le chat (le départ) : la ligne de Z:NewsLine et son lien, sa légende
+    Z.SetOptions({ newsMode = "CHAT" })
+    local line = help.figs[1].arts["nouveautes-chat"]
+    assert(line and line:IsShown() and not news:IsShown(), "ligne du chat dessinee")
+    assert(line.text:GetText():find(L["Voir les nouveautés"], 1, true), "lien de la ligne du chat")
+    assert(help.figs[1].said == L["Une ligne dans le chat, et un point d'or sur le bouton de la mini-carte"], "legende de la ligne du chat")
+    assert(#help.figs == 2 and help.figs[2].x > 0, "erreur a cote de la ligne du chat")
+    Z.SetOptions({ newsMode = "WINDOW" })
     -- Erreur : le vrai message de Log.lua, ou rien ; la ligne tient à côté des nouveautés
     local say = help.figs[2].arts.erreur
     assert(say.text:GetText():find(L["Lyorune a rencontré un problème. Tapez |cff33dd88/lyorune bug|r pour le signaler."], 1, true), "message d'erreur")
@@ -22165,13 +22274,13 @@ step("refonte des options, sous-lot 10k2b : General et aide, onglet Aide : nouve
     assert(#help.figs == 2 and help.figs[2]._point and help.figs[2].x > 0, "erreur a cote des nouveautes")
     Z.SetOptions({ errorNotice = false })
     assert(say.text:GetText() == L["Aucun message : l'erreur reste dans le journal d'erreurs."] and help.figs[2].said == L["Prévenir d'une erreur : coupé"], "erreur coupee")
-    -- Les deux cases côte à côte (noms courts de la maquette), puis les boutons
+    -- Le choix des nouveautés (nom court de la maquette), la case de l'erreur dessous, puis le bouton de l'aide
     local settings, newsPart, errorPart = page.content.settings
     for _, part in ipairs(page.parts) do
-      if part.widget == settings.showNews then newsPart = part end
+      if part.widget == settings.newsMode then newsPart = part end
       if part.widget == settings.errorNotice then errorPart = part end
     end
-    assert(newsPart.y == errorPart.y and settings.showNews.label:GetText() == L["Nouveautés après une mise à jour"], "deux cases cote a cote")
+    assert(newsPart and errorPart and settings.newsMode.label:GetText() == L["Nouveautés après une mise à jour"], "choix des nouveautes")
     -- Lire une case : dix vraies cases, cinq par rangée, chacune dessinée par vos réglages
     assert(read.figs[1].said == L["vert clair au bout de la barre"] and read.figs[6].x == 0, "cinq par rangee")
     assert(read.figs[4].said == L["barre rouge en haut"] and read.figs[4].cell.threatBar:IsShown() and not read.figs[4].cell.threat:IsShown(), "menace en barre")
@@ -22193,7 +22302,8 @@ step("refonte des options, sous-lot 10k2b : General et aide, onglet Aide : nouve
     -- Commandes sur deux colonnes, les touches du jeu dessous
     local list
     for _, part in ipairs(page.parts) do if part.widget.columns then list = part.widget end end
-    assert(list and list.columns[2]:GetText():find("/lyorune repartir", 1, true) and list.columns[1]:GetText():find("/lyorune test", 1, true), "deux colonnes")
+    assert(list and list.columns[2]:GetText():find("/lyorune cadres", 1, true) and list.columns[1]:GetText():find("/lyorune test", 1, true)
+      and (list.columns[1]:GetText() .. list.columns[2]:GetText()):find("/lyorune souci", 1, true), "deux colonnes")
     assert(list.columns[2]._point[2] > 0 and list.keys._point[3] < 0, "colonnes cote a cote, touches dessous")
     w:Hide()
   end)

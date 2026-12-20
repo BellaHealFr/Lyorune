@@ -266,7 +266,7 @@ Z.defaults = {
 
 	-- Divers
 	language = "AUTO",
-	showNews = true,           -- fenêtre des nouveautés après une mise à jour
+	newsMode = "CHAT",         -- après une mise à jour : une ligne dans le chat (CHAT), la fenêtre (WINDOW) ou rien (OFF)
 	syncEnabled = true,        -- synchronisation entre joueurs (Comm.lua) : décochée, aucun message invisible ne part ni n'est lu
 	versionNotice = true,      -- prévenir si un membre du groupe a une version plus récente
 	acceptConfigs = true,      -- accepter qu'un joueur me propose sa configuration
@@ -359,11 +359,13 @@ Z.choices = {
 		{ "WINTER", "Noël", "Saison" },
 	},
 	logoAnimation = { { "AURORA", "Aurore" }, { "SEAL", "Sceau" }, { "BREATH", "Souffle" }, { "OFF", "Aucune" } },
+	newsMode = { { "CHAT", "Ligne dans le chat" }, { "WINDOW", "Fenêtre" }, { "OFF", "Rien" } },
 	language = { { "AUTO", "Automatique" }, { "frFR", "Français" }, { "enUS", "English" } },
 }
 
 -- Réglages propres à l'ordinateur ou au personnage : ni partagés, ni réinitialisés avec le reste
 Z.private = { minimapAngle = true, tutorialDone = true, wizardDone = true, language = true,
+	newsMode = true, -- comment je veux être prévenu des mises à jour : jamais pris d'une configuration partagée
 	macros = true, -- mes macros : jamais partagées, jamais effacées par la réinitialisation
 	pinned = true, -- mes joueurs épinglés : des noms, jamais partagés
 	assignGroups = true, assignPlayers = true, -- ma part de la répartition : propre à chaque raid, jamais partagée
@@ -385,7 +387,7 @@ Z.notInProfile = {
 	manaAlert = true, manaThreshold = true, manaText = true, regenAlert = true, regenThreshold = true, regenText = true,
 	resAlert = true, resText = true, alertChannel = true, soundDispel = true, soundMana = true,
 	profiles = true, activeProfile = true, autoProfile = true, autoProfiles = true, bgSizes = true, zoneProfile = true,
-	language = true, showNews = true, syncEnabled = true, versionNotice = true, acceptConfigs = true, resSync = true, showRunes = true, windowTheme = true,
+	language = true, newsMode = true, syncEnabled = true, versionNotice = true, acceptConfigs = true, resSync = true, showRunes = true, windowTheme = true,
 	reduceMotion = true, magicEffects = true, logoAnimation = true, errorNotice = true, tutorialDone = true, wizardDone = true,
 	buffPanel = true, combatKey = true, buffPlace = true, castIndicator = true, buffWatch = true, buffRenew = true, buffGroupAt = true,
 	cooldownPanel = true, cooldownShow = true, cooldownIgnored = true, groupCooldowns = true, cooldownShare = true, totemPanel = true,
@@ -715,6 +717,10 @@ local function Migrate(db)
 			profile.placement = nil
 		end
 	end
+	-- 1.73.0 : « Montrer les nouveautés » devient un choix à trois valeurs. Décoché : Rien ; coché : le nouveau
+	-- départ, une ligne dans le chat au lieu de la fenêtre (demande de l'auteur : moins envahissant)
+	if db.showNews == false and db.newsMode == nil then db.newsMode = "OFF" end
+	db.showNews = nil
 	-- 1.44.0 : plus de profil « Arène » (WoW Forever n'a pas d'arène JcJ) : ses anciennes règles s'effacent
 	if type(db.autoProfiles) == "table" then
 		for _, rules in pairs(db.autoProfiles) do
@@ -798,6 +804,39 @@ Z.englishTexts = {
 	resText = "Resurrecting {nom}.",
 }
 
+-- Où écrire à l'auteur : une seule liste, pour la fenêtre d'aide, le rapport de bug et les options. Un addon
+-- ne peut pas ouvrir de page : le joueur copie l'adresse.
+Z.links = {
+	discord = "discord.gg/uRaEPTGePu",
+	curseforge = "curseforge.com/wow/addons/lyorune-healing",
+	github = "github.com/BellaHealFr/Lyorune/issues",
+}
+
+-- Nouveautés pas encore lues : une version sortie depuis la dernière lecture de la fenêtre, sauf réglage sur Rien
+-- (point d'or du bouton de la mini-carte, Minimap.lua). Le décompte exact est dans les options (Z:NewsUnread).
+function Z:NewsPending()
+	local db = Z.db
+	return db and db.newsMode ~= "OFF" and db.newsSeen ~= nil
+		and Z.VersionNumber(db.newsSeen) < Z.VersionNumber(Z.version) or false
+end
+
+-- Après une mise à jour (réglage « Ligne dans le chat ») : une ligne, avec un lien cliquable vers les nouveautés.
+-- Lien « addon » du jeu : un clic lance seulement l'événement SetItemRef, sans infobulle (vérifié dans des addons
+-- portés sur Forever). La commande reste écrite, pour qui ne clique pas.
+local NEWS_LINK = "addon:Lyorune:news"
+function Z:NewsLine()
+	local L = Z.L
+	Z:Print(L["version %s installée."]:format(Z.version) .. " |cff71d5ff|H" .. NEWS_LINK .. "|h["
+		.. L["Voir les nouveautés"] .. "]|h|r |cff999999(/lyorune nouveautes)|r")
+end
+if EventRegistry and EventRegistry.RegisterCallback then
+	EventRegistry:RegisterCallback("SetItemRef", function(_, link)
+		-- (un lien venu d'ailleurs peut être secret en combat : jamais comparé)
+		if Z.IsSecret(link) or link ~= NEWS_LINK or not Z.header then return end
+		Z:ShowNews()
+	end, Z)
+end
+
 Z:On("ADDON_LOADED", function(name)
 	if name ~= ADDON then return end
 	LyoruneDB = LyoruneDB or {}
@@ -839,8 +878,8 @@ Z:On("PLAYER_LOGIN", function()
 		C_Timer.After(3, function()
 			if Z.db.wizardDone then Z:StartTutorial() else Z:StartWizard() end
 		end)
-	elseif Z.db.lastVersion ~= Z.version and Z.db.showNews then
-		C_Timer.After(4, function() Z:ShowNews() end)
+	elseif Z.db.lastVersion ~= Z.version and Z.db.newsMode ~= "OFF" then -- la fenêtre, ou une ligne dans le chat
+		C_Timer.After(4, function() if Z.db.newsMode == "WINDOW" then Z:ShowNews() else Z:NewsLine() end end)
 	end
 	if Z.db.newsSeen == nil then Z.db.newsSeen = Z.db.lastVersion or Z.version end -- avant la 1.47.0 : la dernière version lancée
 	Z.db.lastVersion = Z.version
@@ -945,6 +984,7 @@ function Z.Command(msg)
 	if msg == "erreurs" or msg == "erreur" or msg == "log" then return Z:ShowLog() end
 	if msg == "diag" then return Z:Diagnose() end
 	if msg == "bug" then return Z:ShowBug() end
+	if msg == "souci" or msg == "support" then return Z:ShowHelp() end -- aide et signalement (Bug.lua)
 	if msg == "position" then return Z:DiagnosePosition() end
 	if msg == "auras" then return Z.DiagnoseAuras() end
 	if msg == "soins" or msg == "heals" then return Z:DiagnoseHeals() end

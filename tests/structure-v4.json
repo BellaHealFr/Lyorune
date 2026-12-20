@@ -698,7 +698,7 @@
     "tab": "Aide",
     "master": null,
     "keys": [
-     "showNews",
+     "newsMode",
      "errorNotice"
     ]
    },
@@ -716,8 +716,7 @@
    }
   ],
   "fonctions": [
-   "Signaler un bug",
-   "Journal d'erreurs",
+   "Aide et signalement",
    "Mesurer les performances",
    "Lire une case",
    "/lyorune"

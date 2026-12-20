@@ -91,6 +91,7 @@ Easy to set up, light in combat, pleasant to look at. I made it for everyone who
 - **A healer's notebook.** Your successful heals, resurrections and buffs, per character, with a summary when leaving a dungeon. It stays on your computer.
 - **A healers' channel.** In French and in English, where healers talk about how they play and their specialisations, if you wish.
 - **Ready in a minute.** No dependency to install, a built-in tutorial from your first login, and a test mode to try everything without a group.
+- **Unobtrusive.** After an update, a single chat line with a link to what's new, never a window that forces itself on you; the "Something wrong?" button gathers the bug report, the error log and where to write.
 - **Alongside your interface.** Lyorune never touches a frame that is not its own: it works with ElvUI and Clique.
 
 ## Installation
@@ -113,6 +114,7 @@ No group at hand? Type `/lyorune test`: a fake group appears, with its wounded p
 | `/lyorune tuto` | Restart the tutorial |
 | `/lyorune lock` | Lock or unlock the frames' position |
 | `/lyorune bug` | Report a problem |
+| `/lyorune souci` | Help and reporting: bug report, error log, where to write |
 | `/lyorune news` | See what's new, with "Show me" to go to the setting |
 
 The full player guide is in [docs/GUIDE.en.md](docs/GUIDE.en.md). In game, everything is in English when your game is: options, guided tour, news and chat messages.
@@ -142,7 +144,7 @@ Turn on "Performance mode" (General and help chapter, Performance part): range i
 
 ## Something wrong? Tell me
 
-Every report makes Lyorune better for everyone. In game, type `/lyorune bug`, answer the three questions, copy the report (Ctrl+C) and paste it into the [English bug form](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug_en.yml). Issues written in English are welcome. A step by step guide is in [docs/SIGNALER_UN_BUG.md](docs/SIGNALER_UN_BUG.md#reporting-a-bug-english).
+Every report makes Lyorune better for everyone. In game, the "Something wrong?" button at the top of the options gathers the bug report, the error log and where to write (Discord, CurseForge, GitHub). Type `/lyorune bug`, answer the three questions, copy the report (Ctrl+C) and paste it into the [English bug form](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug_en.yml). Issues written in English are welcome. A step by step guide is in [docs/SIGNALER_UN_BUG.md](docs/SIGNALER_UN_BUG.md#reporting-a-bug-english).
 
 An idea, a wish? The [idea form](https://github.com/BellaHealFr/Lyorune/issues/new?template=idee_en.yml) is there for that.
 

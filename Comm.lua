@@ -555,7 +555,7 @@ local function OnVersion(version, sender)
 		newerSeen = true
 		-- Le contenu d'une version future est inconnu de ce client, et un texte libre venu d'un autre joueur ne
 		-- s'affiche jamais : l'avis donne donc la page officielle de cette version, où chaque nouveauté est décrite.
-		Z:Print((Z.L["Lyorune %s est sortie (vous avez %s). Ce qu'elle apporte : github.com/BellaHealFr/Lyorune/releases/tag/v%s (seule source officielle). Après la mise à jour, la fenêtre des nouveautés détaille chaque changement en jeu."]):format(version, Z.version, version))
+		Z:Print((Z.L["Lyorune %s est sortie (vous avez %s). Ce qu'elle apporte : github.com/BellaHealFr/Lyorune/releases/tag/v%s (seule source officielle). Après la mise à jour, les nouveautés détaillent chaque changement en jeu."]):format(version, Z.version, version))
 	end
 end
 

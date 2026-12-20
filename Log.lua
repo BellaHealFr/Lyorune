@@ -374,5 +374,5 @@ function Z:ShowLog()
 	-- Rappelée alors qu'elle est ouverte : elle relit le journal et passe devant
 	window.Fill()
 	UI.Reopen(window)
-	window:Raise()
+	Z.UI.Front(window)
 end

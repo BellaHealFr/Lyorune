@@ -3657,6 +3657,13 @@ end
 -- aucune fonction du jeu touchée. Deux fenêtres l'une sur l'autre (assistant, puis choix d'un sort) : chacune
 -- rend ce qu'elle a retiré.
 local lifted = {} -- nom retiré -> nom de la fenêtre qui l'a retiré
+-- Les fenêtres sont « d'un bloc » (UI.Window) : un clic les passe devant. Le temps qu'une fenêtre posée par-dessus
+-- est ouverte, celles qu'elle couvre ne le sont plus (un clic dans la marge de Mes macros cachait l'assistant).
+local untopped = {} -- fenêtre couverte -> nom de la fenêtre posée par-dessus
+local tops = {} -- fenêtres posées par-dessus, ouvertes, dans l'ordre d'ouverture (la dernière est le dessus)
+local function Untrack(w)
+	for i = #tops, 1, -1 do if tops[i] == w then table.remove(tops, i) end end
+end
 
 -- Niveau le plus haut d'un cadre et de tous ses enfants
 local function Highest(frame, best)
@@ -3684,6 +3691,21 @@ function UI.OnTop(w)
 	UI.Paint(w.shade, "bg", 1)
 	w:HookScript("OnShow", function()
 		UI.Lift(w)
+		Untrack(w)
+		tops[#tops + 1] = w
+		if untopped[w] then -- couverte par une autre encore ouverte : elle reprend le dessus
+			untopped[w] = nil
+			w:SetToplevel(true)
+		end
+		-- (même strate seulement : un clic ne passe une fenêtre devant qu'à l'intérieur de sa strate)
+		local strata = w:GetFrameStrata()
+		for _, other in ipairs(windows) do
+			if other ~= w and other:IsShown() and not untopped[other] and other:IsToplevel()
+				and other:GetFrameStrata() == strata then
+				other:SetToplevel(false)
+				untopped[other] = name
+			end
+		end
 		if lifted[name] then -- retirée par la fenêtre du dessous : c'est elle, maintenant, le dessus
 			lifted[name] = nil
 			tinsert(UISpecialFrames, name)
@@ -3696,14 +3718,37 @@ function UI.OnTop(w)
 			end
 		end
 	end)
+	-- Fermée alors qu'une autre la couvre encore (l'assistant fermé sous le choix d'un sort) : ce qu'elle avait
+	-- retiré passe à celle du dessus, qui le rendra à sa propre fermeture
 	w:HookScript("OnHide", function()
+		Untrack(w)
+		local liftedBy, untoppedBy = lifted[name], untopped[w]
 		for other, by in pairs(lifted) do
 			if by == name then
-				lifted[other] = nil
-				tinsert(UISpecialFrames, other)
+				if liftedBy then lifted[other] = liftedBy else
+					lifted[other] = nil
+					tinsert(UISpecialFrames, other)
+				end
+			end
+		end
+		for other, by in pairs(untopped) do
+			if by == name then
+				if untoppedBy then untopped[other] = untoppedBy else
+					untopped[other] = nil
+					other:SetToplevel(true)
+				end
 			end
 		end
 	end)
+end
+
+-- Passe une fenêtre devant les autres de sa strate, sauf les fenêtres posées par-dessus encore ouvertes (Mes
+-- macros rouverte sous l'import) : elles restent devant, dans l'ordre où elles ont été ouvertes
+function UI.Front(w)
+	w:Raise()
+	for _, top in ipairs(tops) do
+		if top ~= w then UI.Lift(top) end
+	end
 end
 
 -- Montre une fenêtre, même pendant son fondu de fermeture (qui l'aurait cachée juste après)
@@ -3754,6 +3799,7 @@ function UI.Appear(w)
 		for f in pairs(open) do f:Hide() end
 	end
 	w.outro:Stop()
+	UI.Front(w) -- ouverte : devant les autres fenêtres de sa hauteur
 	if UI.Calm() then w.calm:Play() else w.intro:Play() end
 end
 
@@ -3793,6 +3839,9 @@ function UI.Window(name, title, width, height)
 	w:SetSize(width, height)
 	w:SetPoint("CENTER")
 	w:SetFrameStrata("DIALOG")
+	-- D'un bloc : un clic la passe devant, avec tout ce qu'elle contient, et la fenêtre d'un autre addon ouverte
+	-- à la même hauteur ne se glisse plus entre son fond et son texte (UI.Appear la passe aussi devant)
+	w:SetToplevel(true)
 	w:SetClampedToScreen(true)
 	w:EnableMouse(true)
 	w:SetMovable(true)
