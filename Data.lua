@@ -13,7 +13,8 @@
 --   6. Z.uniqueBuffs.MACLASSE : ses buffs à poser sur une seule personne (le tank), s'il en a
 --   7. Z.classPower.MACLASSE : sa ressource si ce n'est pas la mana (rage, énergie...) ; une classe absente de
 --      cette table compte comme classe à mana (buffs réservés aux joueurs à mana, comme Esprit divin)
---   8. Z.defensives.MACLASSE : ses gros défensifs, montrés sur sa case à tous les soigneurs
+--   8. Z.defensives.MACLASSE : ses gros défensifs, montrés sur sa case à tous les soigneurs (onOther = true sur un
+--      sort qu'il pose sur un autre joueur : « reçu d'un autre » avec « Distinguer »)
 --   9. Z.lockouts.MACLASSE : les affaiblissements qui l'empêchent de relancer un de ses sorts, s'il en a
 --  10. Z.groupHeals.MACLASSE : ses soins sans cible (de zone, sur soi, totems), pour « Sorts et raccourcis »
 --  11. Z.cooldownSpells.MACLASSE : ses gros sorts à recharge, montrés dans « Mes recharges » même sans raccourci
@@ -23,6 +24,7 @@
 --  14. Z.hotSpells.MACLASSE : ses soins sur la durée, montrés sur la barre de vie de leur cible
 --  15. Z.otherHots : ajouter ses soins sur la durée (premier rang), pour que les autres soigneurs les voient
 --  16. Z.classSkin.MACLASSE : son thème des fenêtres de Lyorune (« Ma classe »), s'il en a un dans UI.lua
+--  17. Z.rescueSpells.MACLASSE : ses sorts d'urgence, pour « Sauvetage prêt » (le joueur choisit le sien)
 -- MACLASSE est le nom interne de la classe en majuscules (PRIEST, DRUID...), affiché par /lyorune erreurs.
 -- Toutes ces tables sont facultatives : une classe absente fonctionne quand même (cadres, clics choisis
 -- à la main dans les options, dissipation signalée par le jeu). Aucun autre fichier n'est à modifier.
@@ -244,6 +246,18 @@ Z.groupCooldowns = {
 	SHAMAN  = { 16190 },                     -- Totem de vague de mana
 }
 
+-- Sorts d'urgence (« Sauvetage prêt », Rescue.lua, 1.75.0) : leur icône paraît au centre de la case d'un joueur sous
+-- le seuil de vie basse, en combat, quand le sort ne recharge pas. Le joueur choisit le sien parmi ceux qu'il connaît
+-- (le premier de la liste au départ). Premier rang ; les autres sont suivis par le nom. Numéros vérifiés hors jeu
+-- (liste des sorts de Forever d'un addon porté) : Pénitence 402174 est le sort lancé (Z.hotSpells, plus haut).
+-- Mot de pouvoir : Bouclier n'y est pas : aucune recharge, seule Âme affaiblie l'empêche.
+Z.rescueSpells = {
+	PRIEST  = { 402004, 402174 },            -- Suppression de la douleur, Pénitence
+	DRUID   = { 17116, 18562 },              -- Rapidité de la nature, Prompte guérison
+	PALADIN = { 633, 1022, 20473 },          -- Imposition des mains, Bénédiction de protection, Choc sacré
+	SHAMAN  = { 16188, 408521 },             -- Rapidité de la nature, Remous
+}
+
 -- Emplacements de totems (« Mes totems », Totems.lua) : un nom par emplacement du jeu (GetTotemInfo 1, 2...), dans
 -- l'ordre de la rangée. Vérifié hors jeu (addon porté sur Forever) : 1 Feu, 2 Terre, 3 Eau, 4 Air.
 Z.totemSlots = {
@@ -420,7 +434,10 @@ Z.manaBlessings = { [19742] = true }
 -- le 21 novembre 2026. Un numéro dont le nom, lu dans le jeu, n'est pas celui du premier est ignoré (Z:BuildData).
 -- Absents de ce client : Esprit gardien, Écorce de fer, Instincts de survie, Bénédiction de salut. Cape d'ombre,
 -- Suppression de la douleur et Rage du chaman, notées absentes le 21 novembre, existent bien (numéros relevés le
--- 7 décembre 2026, à confirmer en jeu). RACIAL : les sorts de race, pour toutes les classes.
+-- 7 décembre 2026, à confirmer en jeu). RACIAL : les sorts de race, ITEMS : les objets, pour toutes les classes.
+-- onOther : un sort posé sur un autre joueur. Avec « Distinguer » (réglage « defStyle », 1.75.0), il paraît « reçu
+-- d'un autre », liseré or. Le jeu ne dit pas aux addons qui a lancé une aura, sauf « vous » (filtre PLAYER) : un
+-- paladin qui se pose sa propre Bénédiction de protection paraît donc « reçu d'un autre » aux autres soigneurs.
 Z.defensives = {
 	WARRIOR = {
 		{ 871, 15062, 29061, 1277424 },     -- Mur protecteur
@@ -429,16 +446,20 @@ Z.defensives = {
 	PALADIN = {
 		{ 642, 659, 1020, 13874 },          -- Bouclier divin
 		{ 498, 5573, 13007, 27778, 27779, 458312, 458371, 1213300 }, -- Protection divine
-		{ 1022, 5599, 10278, 442948 },      -- Bénédiction de protection
-		{ 6940, 20729 },                    -- Bénédiction de sacrifice
+		{ 1022, 5599, 10278, 442948, onOther = true }, -- Bénédiction de protection
+		{ 6940, 20729, onOther = true },    -- Bénédiction de sacrifice
 	},
-	PRIEST  = { { 402004, 402839 } },       -- Suppression de la douleur
+	PRIEST  = { { 402004, 402839, onOther = true } }, -- Suppression de la douleur
 	ROGUE   = { { 5277, 4086, 15087 }, { 462873 } }, -- Évasion, Cape d'ombre
 	SHAMAN  = { { 433255 } },               -- Rage du chaman
-	DRUID   = { { 22812, 20655, 428713, 1289128 } }, -- Écorce
+	-- Écorce ; Régénération frénétique (22842, nom sur Forever à confirmer en jeu)
+	DRUID   = { { 22812, 20655, 428713, 1289128 }, { 22842 } },
 	MAGE    = { { 11958, 27619 } },         -- Bloc de glace
 	HUNTER  = { { 19263 } },                -- Dissuasion
 	RACIAL  = { { 20594, 7020 } },          -- Forme de pierre (nain)
+	-- Invulnérabilité : potion d'invulnérabilité limitée, insensible aux coups physiques 6 s (3169, vu pour Classic,
+	-- nom sur Forever à confirmer en jeu)
+	ITEMS   = { { 3169 } },
 }
 Z.DEFENSIVE_COUNT = 2 -- gros défensifs montrés au plus sur une case (Barre, Bandeau)
 -- Tuile et Carré : un seul, au coin bas droit (refonte des icônes, point C), les affaiblissements gardent leur place
@@ -907,14 +928,19 @@ function Z:BuildData()
 		Z.absorbIds[id] = true
 		for rank in pairs(Z.rankIds[Z.SpellName(id) or ""] or {}) do Z.absorbIds[rank] = true end
 	end
-	-- Numéros des gros défensifs de toutes les classes, vérifiés par leur nom : Z.defensiveIds[871] = true
+	-- Numéros des gros défensifs de toutes les classes, vérifiés par leur nom : Z.defensiveIds[871] = true ; ceux posés
+	-- sur un autre joueur (onOther) aussi dans Z.defensiveOtherIds (« reçu d'un autre », réglage « defStyle »)
 	Z.defensiveIds = {}
+	Z.defensiveOtherIds = {}
 	for _, spells in pairs(Z.defensives) do
 		for _, ids in ipairs(spells) do
 			local name = Z.SpellName(ids[1])
 			if name then
 				for _, id in ipairs(ids) do
-					if Z.SpellName(id) == name then Z.defensiveIds[id] = true end
+					if Z.SpellName(id) == name then
+						Z.defensiveIds[id] = true
+						if ids.onOther then Z.defensiveOtherIds[id] = true end
+					end
 				end
 			end
 		end

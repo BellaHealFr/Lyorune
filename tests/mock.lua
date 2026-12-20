@@ -297,7 +297,10 @@ local names = { [2061] = "Soins rapides", [2060] = "Soins supérieurs", [139] = 
 	[527] = "Dissipation de la magie", [552] = "Abolir maladie", [2006] = "Résurrection", [401859] = "Prière de guérison", [6346] = "Gardien de peur", [596] = "Prière de soins",
 	[528] = "Guérison des maladies", [1243] = "Mot de pouvoir : Robustesse", [21562] = "Prière de robustesse", [2054] = "Soins", [2050] = "Soins inférieurs",
 	-- étape 23 : sort externe, Âme affaiblie, boissons (26473 a un autre nom : il doit être écarté)
-	[10060] = "Infusion de puissance", [6788] = "Âme affaiblie", [430] = "Boisson", [431] = "Boisson", [1133] = "Boisson", [26473] = "Nourriture" }
+	[10060] = "Infusion de puissance", [6788] = "Âme affaiblie", [430] = "Boisson", [431] = "Boisson", [1133] = "Boisson", [26473] = "Nourriture",
+	-- 1.75.0 : sorts d'urgence du prêtre, nommés par le jeu mais pas appris (talents) : la liste des options les montre
+	[402004] = "Suppression de la douleur", [402174] = "Pénitence" }
+local unknown = { [2050] = true, [402004] = true, [402174] = true } -- (nommés, pas appris)
 C_AddOns = { GetAddOnMetadata = function() return TOC_VERSION or "0.0.0" end }
 C_Timer = { After = function(_, f) f() end, NewTicker = function(_, f) TICK = f end }
 -- Liens « addon » du chat : un clic lance l'événement SetItemRef de EventRegistry (CLICK_LINK le simule)
@@ -311,7 +314,7 @@ C_Spell = {
 	GetSpellInfo = function(name) for id, n in pairs(names) do if n == name or id == name then return { name = n, spellID = id } end end end,
 }
 C_SpellBook = {
-	IsSpellKnown = function(id) return names[id] ~= nil and id ~= 2050 end,
+	IsSpellKnown = function(id) return names[id] ~= nil and not unknown[id] end,
 	FindSpellBookSlotForSpell = function() return nil end,
 	GetNumSpellBookSkillLines = function() return 1 end,
 	GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = 4 } end,

@@ -71,6 +71,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - Shields (as a band or after the health, with what is left to absorb if you wish, even in combat).
 - Heal absorbs.
 - Low health (the remaining health turns red, in combat; the red border stays the threat's).
+- Rescue ready: below the low health threshold, in combat, the icon of your emergency spell in the middle of the cell, only when it is ready.
 - Healthy players faded so the injured stand out.
 
 ### Mana
@@ -86,7 +87,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
   external spells such as Power Infusion and Innervate; Weakened Soul and Forbearance in grey after your heals, with
   their seconds; if you like, other healers' heals over time, with a grey border, after yours).
 - Boss private auras.
-- Players' big defensives (Shield Wall, Divine Shield, Barkskin...).
+- Players' big defensives (Shield Wall, Divine Shield, Barkskin...), and if you wish who cast them: their own in blue, received from someone else in gold, yours in green.
 - Stunned, feared or polymorphed players.
 - Resurrections and summons: in progress, received with the time left to accept, green check mark when the player
   gets back up.

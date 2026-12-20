@@ -170,7 +170,10 @@ Z.defaults = {
 	locShow = false,           -- perte de contrôle du jeu (silence, école verrouillée...) : icône et temps restant (Loss.lua, 1.72.0)
 	locHealer = false,         -- un soigneur qui perd le contrôle : liseré rouge sur sa case (Loss.lua, 1.72.0)
 	showDefensives = true,     -- gros défensifs posés par n'importe qui (Z.defensives, Data.lua) : leur icône sur la case
+	defStyle = "SAME",         -- qui l'a posé : tous en bleu, ou distingués (le sien bleu, reçu d'un autre or, le vôtre vert et plus grand, 1.75.0)
 	lowHealth = true, lowHealthAt = 25,
+	rescue = false,            -- sauvetage prêt : sous le seuil de vie basse, en combat, l'icône de mon sort d'urgence prêt (Rescue.lua, 1.75.0)
+	rescueSpell = 0,           -- mon sort d'urgence (Z.rescueSpells, Data.lua) ; 0, ou un sort d'une autre classe : le premier que je connais
 	missingBuffs = true,       -- buff de groupe manquant (hors combat)
 	uniqueLive = true,         -- mes buffs uniques (Bouclier de terre...) en temps réel sur le porteur, gris dessous (C33)
 	combatBuffs = true,        -- en combat, le jeu cache les buffs : mes buffs à reposer, d'après la mémoire, en gris (Auras.lua, Due)
@@ -326,6 +329,7 @@ Z.choices = {
 	hitFollow = { { "AUTO", "Ma cible, sinon ma focalisation" }, { "target", "Ma cible" }, { "focus", "Ma focalisation" } },
 	hitColor = { { "ORANGE", "Orange" }, { "CYAN", "Turquoise" }, { "WHITE", "Blanc" } },
 	castCCColor = { { "VIOLET", "Violet" }, { "RED", "Rouge" }, { "YELLOW", "Jaune" } },
+	defStyle = { { "SAME", "Tous pareils" }, { "SPLIT", "Distinguer" } },
 	targetSize = { { "THIN", "Fine" }, { "THICK", "Épaisse" } },
 	targetColor = { { "WHITE", "Blanc" }, { "YELLOW", "Jaune" }, { "PINK", "Rose" } },
 	focusColor = { { "WHITE", "Blanc" }, { "YELLOW", "Jaune" }, { "PINK", "Rose" } },
@@ -384,6 +388,7 @@ Z.notInProfile = {
 	clicks = true, hoverKeys = true, clicksPerSpec = true, macros = true, macroAutoTarget = true,
 	clickTrinkets = true, clickConflictAlert = true, trinketButtons = true, clickStats = true,
 	rankChoice = true, rankAdapt = true, clickVariants = true, enemyGuard = true, notebook = true, tallyExit = true,
+	rescueSpell = true, -- (un sort de ma classe, comme mes clics)
 	channelFR = true, channelEN = true, channelLocks = true,
 	extraTracked = true, ignoredNames = true, importantNames = true, shownDebuffs = true, pinned = true,
 	assignMark = true, assignGroups = true, assignPlayers = true, assignFade = true, assignAccept = true,

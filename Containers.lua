@@ -10,6 +10,8 @@
 --   bars       : les mêmes en barres fines (style « Barres »)
 --   debuffs    : affaiblissements (selon la forme aussi), celui que je peux dissiper en premier
 --   defensives : gros défensifs posés par n'importe qui (Z.defensives, Data.lua)
+--   defOther, defMine : seulement avec « Distinguer » (1.75.0) : à la même place, par-dessus, celui reçu d'un autre
+--                (liseré or) puis le vôtre (vert, un quart plus grand) ; « defensives » garde alors le sien, en bleu
 --   controls   : contrôle subi (étourdi, apeuré, métamorphosé), filtre « CROWD_CONTROL » du jeu
 --   ccDispel   : seulement avec « Contrôle à dissiper d'abord » (1.72.0) : le contrôle que je peux dissiper, à la place
 --                du précédent et un cran au-dessus, liseré de son type ; « controls » garde alors les autres
@@ -120,6 +122,7 @@ end
 function Z.DescribeAuraBoxes(b, Add)
 	local names = { "hots", "bars", "debuffs", "defensives", "controls", "drink", "slots" }
 	if b.boxes.ccDispel then table.insert(names, 6, "ccDispel") end -- (seulement avec « Contrôle à dissiper d'abord »)
+	if b.boxes.defMine then table.insert(names, 5, "defOther") table.insert(names, 6, "defMine") end -- (« Distinguer »)
 	for _, name in ipairs(names) do
 		local box = b.boxes[name]
 		local ok, text = pcall(function()
@@ -215,12 +218,14 @@ local function Wanted()
 		for id in pairs(Z.otherHotIds) do others[id] = true end
 		for name in pairs(Z.otherHotNames) do AddIds(others, name) end
 	end
-	-- Gros défensifs : montrés à part pour tout lanceur, ils quittent la rangée de mes soins (jamais deux fois)
-	local defensives = {}
+	-- Gros défensifs : montrés à part pour tout lanceur, ils quittent la rangée de mes soins (jamais deux fois) ;
+	-- ceux posés sur un autre joueur à part (« reçu d'un autre », réglage « defStyle »)
+	local defensives, defOthers = {}, {}
 	if db.showDefensives then
 		for id in pairs(Z.defensiveIds or {}) do
 			defensives[id] = true
 			hots[id] = nil
+			if Z.defensiveOtherIds and Z.defensiveOtherIds[id] then defOthers[id] = true end
 		end
 	end
 	local ignored = {}
@@ -255,7 +260,7 @@ local function Wanted()
 	-- Rangée des affaiblissements : ma liste a son propre groupe en tête, les autres groupes l'écartent (aucun doublon)
 	for id in pairs(ignored) do rowIgnored[id] = true end
 	for id in pairs(listed) do rowIgnored[id] = true end
-	return hots, corners, ignored, important, defensives, lockouts, listed, rowIgnored, uniques, others
+	return hots, corners, ignored, important, defensives, lockouts, listed, rowIgnored, uniques, others, defOthers
 end
 
 -- Passage sur toutes les cases (Z:Refresh, Z.RefreshAuraBoxes) : les numéros voulus ne dépendent pas de la case,
@@ -273,7 +278,7 @@ local function WantedOnce()
 	local current = Pass()
 	if not current then return Wanted() end
 	current.wanted = current.wanted or { Wanted() }
-	return unpack(current.wanted, 1, 10)
+	return unpack(current.wanted, 1, 11)
 end
 
 -- Un nom qui intéresse Lyorune (soins suivis, coins, listes) : son numéro vaut la peine d'être retenu
@@ -709,7 +714,7 @@ end
 -- Chaque entrée : conteneur, clé, filtre du jeu, filtres de candidats, nombre (groupes) ou place fixe.
 local function Plan(b)
 	local db = Z.db
-	local hots, corners, ignored, important, defensives, lockouts, listedIds, rowIgnored, uniques, others = WantedOnce()
+	local hots, corners, ignored, important, defensives, lockouts, listedIds, rowIgnored, uniques, others, defOthers = WantedOnce()
 	-- Ce que le jeu ne laisse régler qu'à la création d'un bouton (il le protège ensuite) : place et taille de la
 	-- grande icône, taille des coins, largeur des barres, taille et coin de départ des rangées (Z.AuraRows),
 	-- réglages des icônes, leur infobulle (Hover). Un changement reconstruit les conteneurs (en combat : à la fin du combat).
@@ -805,9 +810,23 @@ local function Plan(b)
 		end
 	end
 	-- Gros défensifs de tout lanceur, et contrôle subi : le jeu les reconnaît lui-même, même en combat
+	-- « Distinguer » (1.75.0) : un seul à la fois. Le jeu ne filtre le lanceur que pour « vous » (PLAYER) et n'a pas
+	-- de plafond commun à deux groupes d'un conteneur : trois conteneurs à la même place, par-dessus dans cet ordre,
+	-- le sien (tous, bleu), reçu d'un autre (Z.defensiveOtherIds, or), le vôtre (vert, un quart plus grand, qui
+	-- couvre les deux autres)
 	if db.showDefensives and not Empty(defensives) then
-		Group("defensives", "defensives", "HELPFUL", { includeSpellIDs = defensives }, Z.DefensiveCount(), 1,
+		local split = db.defStyle == "SPLIT"
+		plan.defSplit = split
+		Group("defensives", "defensives", "HELPFUL", { includeSpellIDs = defensives }, split and 1 or Z.DefensiveCount(), 1,
 			"LyoruneAuraIcon", "defensive")
+		if split then
+			if not Empty(defOthers) then
+				Group("defOther", "defOther", "HELPFUL", { includeSpellIDs = defOthers }, 1, 1, "LyoruneAuraIcon", "defOther",
+					rows.defensives.size)
+			end
+			Group("defMine", "defMine", "HELPFUL|PLAYER", { includeSpellIDs = defensives }, 1, 1, "LyoruneAuraIcon", "defMine",
+				Z.MyDefensiveRow(rows.defensives).size)
+		end
 	end
 	-- Contrôle à dissiper d'abord (1.72.0) : celui que je peux dissiper (filtre RAID du jeu) dans son conteneur, un
 	-- cran au-dessus, et les autres (!RAID : le contraire exact) dans celui des contrôles. Le jeu n'a pas de plafond
@@ -883,6 +902,7 @@ local function Signature(plan)
 	return table.concat(parts, "|")
 end
 
+local DEFENSIVE_EDGES = { defensive = "DEFENSIVE_EDGE", defOther = "DEFENSIVE_OTHER_EDGE", defMine = "DEFENSIVE_MINE_EDGE" }
 local function Dresser(b, entry)
 	local how = entry.dress
 	if how == "mine" then return function(button) DressIcon(button, true, entry.size) end end
@@ -893,7 +913,10 @@ local function Dresser(b, entry)
 		local badge = entry.key == "dispellable" and Z.db.dispelIcon and true or false
 		return function(button) DressIcon(button, false, entry.size, nil, false, numbers, typed, true, badge) end
 	end
-	if how == "defensive" then return function(button) DressIcon(button, false, entry.size, Z.DEFENSIVE_EDGE) end end
+	if DEFENSIVE_EDGES[how] then
+		local edge = Z[DEFENSIVE_EDGES[how]] -- (bleu, or pour reçu d'un autre, vert pour le vôtre : Auras.lua)
+		return function(button) DressIcon(button, false, entry.size, edge) end
+	end
 	if how == "control" then
 		return function(button) DressIcon(button, false, entry.size, Z.CONTROL_EDGE, false, Numbers("controls"), nil, true) end
 	end
@@ -977,6 +1000,11 @@ local function Place(b)
 	dx, dy = Z.Offset("debuffs")
 	PlaceRow(b, boxes.debuffs, rows.debuffs, dx, dy)
 	PlaceRow(b, boxes.defensives, rows.defensives, Z.Offset("defensives"))
+	local mine = boxes.defMine and Z.MyDefensiveRow(rows.defensives) -- (« Distinguer » : le vôtre, plus grand, même place)
+	if mine then
+		PlaceRow(b, boxes.defOther, rows.defensives, Z.Offset("defensives"))
+		PlaceRow(b, boxes.defMine, mine, Z.Offset("defensives"))
+	end
 	PlaceRow(b, boxes.controls, rows.controls, Z.Offset("controls"))
 	if boxes.ccDispel then PlaceRow(b, boxes.ccDispel, rows.controls, Z.Offset("controls")) end
 
@@ -997,7 +1025,8 @@ local function Place(b)
 		if Open(button) then StyleIcon(button, true, rows.hots.size) end
 	end
 	for key, row in pairs({ listedRow = rows.debuffs, dispellable = rows.debuffs, others = rows.debuffs, defensives = rows.defensives,
-		controls = rows.controls, ccDispel = rows.controls, lockouts = rows.hots, otherHots = rows.hots }) do
+		defOther = rows.defensives, defMine = mine, controls = rows.controls, ccDispel = rows.controls, lockouts = rows.hots,
+		otherHots = rows.hots }) do
 		for _, button in ipairs(b.boxButtons[key] or {}) do
 			if Open(button) then StyleIcon(button, false, key == "dispellable" and row.big or row.size, Numbers(key)) end
 		end
@@ -1017,6 +1046,8 @@ local function Visibility(b)
 	Call(b.boxes.slots, "SetShown", shown)
 	Call(b.boxes.debuffs, "SetShown", shown)
 	Call(b.boxes.defensives, "SetShown", shown)
+	Call(b.boxes.defOther, "SetShown", shown) -- (absents sans « Distinguer » : Call ne fait rien)
+	Call(b.boxes.defMine, "SetShown", shown)
 	Call(b.boxes.controls, "SetShown", shown)
 	Call(b.boxes.ccDispel, "SetShown", shown) -- (absent sans « Contrôle à dissiper d'abord » : Call ne fait rien)
 	Call(b.boxes.hots, "SetShown", shown and not bars)
@@ -1061,6 +1092,13 @@ local function Build(b, plan)
 	boxes.bars = NewBox(b, 1)
 	boxes.debuffs = NewBox(b, 1)
 	boxes.defensives = NewBox(b, 2)
+	-- « Distinguer » (1.75.0) : reçu d'un autre puis le vôtre, à la même place, par-dessus (le vôtre au-dessus des
+	-- places fixes, +3, sous les contrôles, +5) ; créés seulement si le réglage le demande
+	if plan.defSplit then
+		boxes.defOther = NewBox(b, 3)
+		boxes.defMine = NewBox(b, 4)
+		if not (boxes.defOther and boxes.defMine) then error("création refusée") end
+	end
 	-- au-dessus des autres icônes et de l'affaiblissement important (même place, point C) : un joueur qui ne peut
 	-- plus agir se voit d'abord
 	boxes.controls = NewBox(b, 5)
