@@ -32,7 +32,8 @@ local function Shared(key)
 	local default = Z.defaults[key]
 	if default == nil or type(default) == "table" or Z.private[key] then return false end
 	if key == "autoProfile" or key == "activeProfile" or key == "bgSizes" then return false end -- sans mes profils (jamais partagés), ils n'ont pas de sens
-	if key == "rescueSpell" then return false end -- (mon sort d'urgence, de ma classe : comme mes clics, jamais partagé)
+	-- (sauvetage prêt et mon sort d'urgence, de ma classe : un choix de soigneur, comme mes clics, jamais partagé)
+	if key == "rescue" or key == "rescueSpell" then return false end
 	return type(default) ~= "string" or Z.choices[key] ~= nil or key == "theme" or key == "texture"
 end
 
