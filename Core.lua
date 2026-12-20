@@ -365,6 +365,7 @@ Z.choices = {
 
 -- Réglages propres à l'ordinateur ou au personnage : ni partagés, ni réinitialisés avec le reste
 Z.private = { minimapAngle = true, tutorialDone = true, wizardDone = true, language = true,
+	newsMode = true, -- comment je veux être prévenu des mises à jour : jamais pris d'une configuration partagée
 	macros = true, -- mes macros : jamais partagées, jamais effacées par la réinitialisation
 	pinned = true, -- mes joueurs épinglés : des noms, jamais partagés
 	assignGroups = true, assignPlayers = true, -- ma part de la répartition : propre à chaque raid, jamais partagée

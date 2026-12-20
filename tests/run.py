@@ -12944,6 +12944,13 @@ step("1.73.0 : nouveautes discretes (ligne du chat, lien, point d'or), fenetres 
     local bugAll = table.concat(bugTexts, "|")
     assert(bugAll:find(Z.links.discord, 1, true) and bugAll:find(Z.links.curseforge, 1, true), "rapport sans Discord ni CurseForge")
     LyoruneBug:Hide()
+    -- « Annoncer les nouveautes » reste personnel : ni pris d'une configuration partagee, ni remis par la reinitialisation
+    Z.db.newsMode = "OFF"
+    local code = Z:Export()
+    Z.db.newsMode = "CHAT"
+    assert(Z:Import(code), "import de mon propre code refuse")
+    assert(Z.db.newsMode == "CHAT", "newsMode pris d'une configuration partagee")
+    assert(Z.private.newsMode, "newsMode pas personnel")
     for _, key in ipairs({ "version %s installée.", "Voir les nouveautés", "Point d'or : une mise à jour a des nouveautés que vous n'avez pas lues. Il s'en va quand vous les fermez.", "Un souci ?",
       "Aide et signalement", "Ligne dans le chat", "Fenêtre", "Rien",
       "Pas de compte GitHub ? Sur le Discord, ou en commentaire sur CurseForge :" }) do
