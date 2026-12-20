@@ -388,7 +388,7 @@ Z.notInProfile = {
 	clicks = true, hoverKeys = true, clicksPerSpec = true, macros = true, macroAutoTarget = true,
 	clickTrinkets = true, clickConflictAlert = true, trinketButtons = true, clickStats = true,
 	rankChoice = true, rankAdapt = true, clickVariants = true, enemyGuard = true, notebook = true, tallyExit = true,
-	rescueSpell = true, -- (un sort de ma classe, comme mes clics)
+	rescue = true, rescueSpell = true, -- (sauvetage prêt : un choix de soigneur, un sort de ma classe, comme mes clics)
 	channelFR = true, channelEN = true, channelLocks = true,
 	extraTracked = true, ignoredNames = true, importantNames = true, shownDebuffs = true, pinned = true,
 	assignMark = true, assignGroups = true, assignPlayers = true, assignFade = true, assignAccept = true,

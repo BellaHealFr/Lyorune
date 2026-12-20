@@ -25283,7 +25283,7 @@ step("1.75.0 : sauvetage pret (sort d'urgence pret sous le seuil de vie basse, e
   local L = Z.L
   local saved = { rescue = Z.db.rescue, rescueSpell = Z.db.rescueSpell, lowHealth = Z.db.lowHealth, lowHealthAt = Z.db.lowHealthAt }
   assert(Z.defaults.rescue == false and Z.defaults.rescueSpell == 0, "eteint au depart, aucun sort choisi")
-  assert(Z.notInProfile.rescueSpell, "un sort de ma classe : hors des profils")
+  assert(Z.notInProfile.rescue and Z.notInProfile.rescueSpell, "un choix de soigneur, un sort de ma classe : hors des profils")
   for _, class in ipairs({ "PRIEST", "DRUID", "PALADIN", "SHAMAN" }) do assert(#Z.rescueSpells[class] >= 2, "sorts d'urgence : " .. class) end
   local old = { name = C_Spell.GetSpellName, known = C_SpellBook.IsSpellKnown, texture = C_Spell.GetSpellTexture,
     cooldown = C_Spell.GetSpellCooldown, curve = C_CurveUtil.CreateColorCurve, class = Z.class, attack = UnitCanAttack }
