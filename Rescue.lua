@@ -6,7 +6,9 @@
 --   Rien n'est comparé : la vie est secrète en combat. L'icône prend l'opacité de la courbe de vie basse du jeu
 --   (Frames.lua, UpdateLow, comme la barre rouge) ; elle n'est montrée que si le sort ne recharge pas
 --   (Z.SpellCooling : isActive et isOnGCD, jamais secrets d'après la documentation du jeu ; secrets quand même, ou
---   fonction absente : rien de montré). La recharge globale ne compte pas.
+--   fonction absente : rien de montré). La recharge globale ne compte pas. Mais le jeu dit de ne croire isOnGCD
+--   qu'en réponse à SPELL_UPDATE_COOLDOWN (SpellSharedDocumentation.lua) : ailleurs, « en recharge » pendant la
+--   recharge globale (sort 61304) laisse la réponse d'avant ; le début d'une vraie recharge passe par l'événement.
 --   Mon sort d'urgence : celui choisi parmi les sorts de ma classe que je connais (Z.rescueSpells, Data.lua), sinon le
 --   premier. Suivi par son nom : le jeu prend le rang que je connais (le nom est un « SpellIdentifier »).
 --   Écoute de SPELL_UPDATE_COOLDOWN et SPELLS_CHANGED seulement avec le réglage. Le jeu ne prévient pas toujours à la
@@ -18,7 +20,7 @@ local _, Z = ...
 local current -- mon sort d'urgence : { id, name, icon } (Choose), nil sans réglage ou sans sort connu
 local ready = false -- prêt ? (Z.CheckRescue)
 local events
-local known = 0 -- nombre de sorts d'urgence connus (la page des options suit quand il change)
+local GCD_SPELL = 61304 -- le sort de la recharge globale (comme Cast.lua)
 
 -- Sorts d'urgence de ma classe, dans l'ordre de Z.rescueSpells : { { id, nom } } (les vignettes des options, celles
 -- des sorts inconnus pâlies) ; known : seulement ceux que je connais
@@ -35,17 +37,18 @@ end
 -- connais ; rien sans aucun
 function Z.RescueSpell()
 	local list = Z.RescueChoices(true)
+	if not list[1] then return end
 	for _, choice in ipairs(list) do
 		if choice[1] == Z.db.rescueSpell then return choice[1], choice[2] end
 	end
-	if list[1] then return list[1][1], list[1][2] end
+	return list[1][1], list[1][2]
 end
 
 local function Choose()
-	local id, name = nil, nil
-	if Z.db.rescue then id, name = Z.RescueSpell() end
-	known = #Z.RescueChoices(true)
-	current = id and { id = id, name = name, icon = Z.SpellIcon(id) } or nil
+	current = nil
+	if not Z.db.rescue then return end
+	local id, name = Z.RescueSpell()
+	if id then current = { id = id, name = name, icon = Z.SpellIcon(id) } end
 end
 
 -- Image de mon sort d'urgence (icône des cases, Auras.lua), nil sans sort
@@ -58,14 +61,21 @@ function Z.RescueReady()
 end
 
 -- Relit si mon sort est prêt. Les cases suivent quand la réponse change, ou toujours avec force (nouvelle image).
--- quiet : pas de dessin, le passage qui appelle redessine les cases lui-même.
+-- quiet : pas de dessin, le passage qui appelle redessine les cases lui-même. heard : en réponse à
+-- SPELL_UPDATE_COOLDOWN, seul moment où isOnGCD est sûr.
 -- (une réponse vide du jeu, par le nom puis par le numéro, n'est jamais « prêt » : pas de fausse promesse)
-function Z.CheckRescue(quiet, force)
+function Z.CheckRescue(quiet, force, heard)
 	local now = false
-	if current and C_Spell.GetSpellCooldown then
-		local spell = C_Spell.GetSpellCooldown(current.name) and current.name
-			or C_Spell.GetSpellCooldown(current.id) and current.id
-		now = spell and Z.SpellCooling(spell) == false or false
+	local get = C_Spell.GetSpellCooldown
+	if current and get then
+		local info = get(current.name) or get(current.id)
+		local cooling = info and Z.SpellCooling(nil, info)
+		now = cooling == false
+		if cooling and not heard then -- (recharge globale en cours : isOnGCD peut être périmé, la réponse d'avant reste)
+			local gcd = get(GCD_SPELL)
+			local busy = gcd and gcd.isActive
+			if not Z.IsSecret(busy) and busy then now = ready end
+		end
 	end
 	if now == ready and not force then return end
 	ready = now
@@ -78,18 +88,17 @@ local function Listen()
 	if not events then
 		if not wanted.SPELLS_CHANGED then return end
 		events = CreateFrame("Frame")
+		-- (sort appris, options ouvertes : la page suit par la relecture du grimoire, ReadSpells dans Core.lua)
 		events:SetScript("OnEvent", function(_, event)
 			Z:Try("sauvetage prêt", function()
 				local force = false
 				if event == "SPELLS_CHANGED" then -- sort appris, rang monté, grimoire relu : le sort et son image aussi
-					local before, count = Z.RescueTexture(), known
+					local before = Z.RescueTexture()
 					Choose()
 					Listen()
 					force = Z.RescueTexture() ~= before
-					-- sort appris, options ouvertes : la vignette s'éclaire, la note « aucun sort » s'en va
-					if known ~= count and Z.RefreshOptionPages then Z.RefreshOptionPages() end
 				end
-				Z.CheckRescue(false, force)
+				Z.CheckRescue(false, force, event == "SPELL_UPDATE_COOLDOWN")
 			end)
 		end)
 	end
@@ -104,3 +113,5 @@ function Z:RefreshRescue(quiet)
 	Listen()
 	Z.CheckRescue(quiet, not quiet)
 end
+-- Connexion (ou /reload, même en combat) : prêt sans attendre un premier Z:Refresh, comme les modules voisins
+Z:On("PLAYER_LOGIN", function() Z:Try("sauvetage prêt", Z.RefreshRescue, Z) end)

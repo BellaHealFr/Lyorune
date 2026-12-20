@@ -79,8 +79,9 @@ end
 -- État d'un sort
 ----------------------------------------------------------------------------------------------------
 -- Le sort recharge-t-il (hors recharge globale) ? true, false, ou nil si le jeu le cache
-function Z.SpellCooling(id)
-	local info = C_Spell.GetSpellCooldown and C_Spell.GetSpellCooldown(id)
+-- info : la réponse du jeu déjà lue (Rescue.lua), sinon demandée ici
+function Z.SpellCooling(id, info)
+	info = info or C_Spell.GetSpellCooldown and C_Spell.GetSpellCooldown(id)
 	if not info then return false end
 	local active, gcd = info.isActive, info.isOnGCD
 	if issecret(active) or issecret(gcd) then return nil end

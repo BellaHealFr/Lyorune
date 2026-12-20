@@ -35,6 +35,7 @@ rt.globals().ONLY_STEP = os.environ.get('LYORUNE_ETAPE') or None
 # Mise au point : LYORUNE_JUSQUA="lot 4" fait toutes les étapes jusqu'à la première dont le nom contient ce mot, puis s'arrête
 rt.globals().UNTIL_STEP = os.environ.get('LYORUNE_JUSQUA') or None
 rt.globals().ONLY_SHAPES = os.environ.get('LYORUNE_FORMES') or None # balayage : ces formes seulement
+rt.globals().ADDON_DIR = os.path.abspath(addon) # (lecture d'un fichier de l'addon par une étape)
 rt.globals().SWEEP_FILE = os.path.join(here, 'balayage.txt') # cartes du balayage des tailles (fichier local, non publié)
 rt.execute('BEFORE = {} for k in pairs(_G) do BEFORE[k] = true end')
 def lua_files(toc): # les .lua d'un .toc, avec leur dossier
@@ -4743,7 +4744,7 @@ step("refonte 1.26.0, lot 2 : fenetre a chapitres, defilement, recherche", funct
           local choices = kind == "seg" and (type(item[4]) == "table" and item[4] or Z.choices[item[2]]) -- (liste propre : Theme, Texture)
           -- (vignettes : elles passent a la ligne ; Mon sort d'urgence : la liste de la classe, vide sans sort, sa ligne se cache, item.only)
           assert(kind ~= "seg" or ((#choices >= 2 or item.only) and (item.pick or #choices <= 4)), "trop de choix cote a cote : " .. item[2])
-          for _, dep in ipairs(item.dep and (type(item.dep[1]) == "table" and item.dep or { item.dep }) or {}) do assert(Z.defaults[dep[1]] ~= nil, "reglage parent inconnu : " .. tostring(dep[1])) end
+          for _, dep in ipairs(type(item.dep) == "table" and (type(item.dep[1]) == "table" and item.dep or { item.dep }) or {}) do assert(Z.defaults[dep[1]] ~= nil, "reglage parent inconnu : " .. tostring(dep[1])) end
         end
       end
     end
@@ -25290,19 +25291,26 @@ step("1.75.0 : sauvetage pret (sort d'urgence pret sous le seuil de vie basse, e
   local names = { [402004] = "Suppression de la douleur", [402174] = "Pénitence" }
   local known = { [402004] = true }
   local cooling, secret, asked, empty = {}, false, 0, false
+  local gcd = false -- recharge globale : false, "event" (isOnGCD sur, dans SPELL_UPDATE_COOLDOWN) ou "stale" (hors evenement)
   local b
+  -- (l'ecouteur compte ses passages : une ecoute oubliee se voit meme sans sort connu)
+  local check, heard = Z.CheckRescue, 0
+  Z.CheckRescue = function(...) heard = heard + 1 return check(...) end
   local ok, err = pcall(function()
     C_Spell.GetSpellName = function(id) return names[id] or old.name(id) end
     C_SpellBook.IsSpellKnown = function(id) if names[id] then return known[id] or false end return old.known(id) end
     C_Spell.GetSpellTexture = function(id) if id == 402004 or id == "Suppression de la douleur" then return 7001 end
       if id == 402174 or id == "Pénitence" then return 7002 end return old.texture(id) end
     C_Spell.GetSpellCooldown = function(id)
+      if id == 61304 then if gcd then return { isActive = true } end return end
       if empty and (id == 402004 or id == 402174) then return nil end
       if id == "Suppression de la douleur" or id == "Pénitence" then
         asked = asked + 1
         if empty then return nil end
         if secret then return { isActive = MakeSecret(true), isOnGCD = MakeSecret(false) } end
-        return { isActive = cooling[id] or false, isOnGCD = false }
+        local onGCD = false
+        if gcd and not cooling[id] then onGCD = gcd == "event" or nil end
+        return { isActive = cooling[id] or gcd ~= false, isOnGCD = onGCD }
       end
     end
     C_CurveUtil.CreateColorCurve = function() -- (la vraie courbe de vie basse, evaluee a HEALTH_PCT)
@@ -25330,9 +25338,9 @@ step("1.75.0 : sauvetage pret (sort d'urgence pret sous le seuil de vie basse, e
 
     -- 1. Eteint : aucune ecoute, rien sur les cases
     Z.SetOptions({ rescue = false, lowHealth = true, lowHealthAt = 25 })
-    asked = 0
+    asked, heard = 0, 0
     FireEvent("SPELL_UPDATE_COOLDOWN")
-    assert(asked == 0 and not Z.RescueReady() and Z.RescueTexture() == nil, "eteint : aucune ecoute")
+    assert(asked == 0 and heard == 0 and not Z.RescueReady() and Z.RescueTexture() == nil, "eteint : aucune ecoute")
     b = CreateFrame("Button", "LyoruneHeaderUnitButton453", Z.header)
     Z.header:InitButton(b:GetName())
     b:SetAttribute("unit", "player")
@@ -25363,6 +25371,18 @@ step("1.75.0 : sauvetage pret (sort d'urgence pret sous le seuil de vie basse, e
     assert(not Z.RescueReady() and not icon:IsShown(), "recharge secrete : rien")
     secret = false FireEvent("SPELL_UPDATE_COOLDOWN")
     assert(icon:IsShown(), "de nouveau pret")
+    -- recharge globale : prete dans l'evenement ; hors de lui isOnGCD n'est pas sur, la reponse d'avant reste
+    gcd = "event" FireEvent("SPELL_UPDATE_COOLDOWN")
+    assert(Z.RescueReady() and icon:IsShown(), "recharge globale : pret")
+    gcd = "stale" b:Show() TICK()
+    assert(Z.RescueReady() and icon:IsShown(), "recharge globale hors evenement : toujours pret")
+    -- vraie recharge partie pendant la recharge globale : l'evenement la dit ; la portee ne la defait pas
+    cooling["Suppression de la douleur"] = true gcd = "event" FireEvent("SPELL_UPDATE_COOLDOWN")
+    assert(not Z.RescueReady() and not icon:IsShown(), "vraie recharge : rien")
+    gcd = "stale" TICK()
+    assert(not Z.RescueReady(), "vraie recharge, recharge globale hors evenement : toujours en recharge")
+    cooling["Suppression de la douleur"] = nil gcd = false TICK()
+    assert(Z.RescueReady() and icon:IsShown(), "recharge finie, sans recharge globale : pret")
     -- le jeu ne repond rien, ni par le nom ni par le numero : jamais « pret »
     empty = true FireEvent("SPELL_UPDATE_COOLDOWN")
     assert(not Z.RescueReady() and not icon:IsShown(), "reponse vide : pas pret")
@@ -25375,8 +25395,15 @@ step("1.75.0 : sauvetage pret (sort d'urgence pret sous le seuil de vie basse, e
     Z.cellUpdates.health(b)
     assert(icon:IsShown(), "hostilite secrete : l'icone reste")
     UnitCanAttack = old.attack
-    -- sans la barre rouge : le seuil sert quand meme
+    -- sans la barre rouge : le seuil sert quand meme ; sort en recharge, la vie n'est pas lue
     Z.SetOptions({ lowHealth = false })
+    cooling["Suppression de la douleur"] = true FireEvent("SPELL_UPDATE_COOLDOWN")
+    local readLife, oldPct = 0, UnitHealthPercent
+    UnitHealthPercent = function(...) readLife = readLife + 1 return oldPct(...) end
+    Z.cellUpdates.health(b)
+    UnitHealthPercent = oldPct
+    assert(readLife == 0 and not icon:IsShown(), "sans barre rouge, sort en recharge : vie pas lue")
+    cooling["Suppression de la douleur"] = nil FireEvent("SPELL_UPDATE_COOLDOWN")
     Z.cellUpdates.health(b)
     assert(icon:IsShown() and icon:GetAlpha() == 1 and b.low.fill:GetAlpha() == 0, "sans barre rouge : l'icone seule")
     Z.SetOptions({ lowHealth = true })
@@ -25405,14 +25432,14 @@ step("1.75.0 : sauvetage pret (sort d'urgence pret sous le seuil de vie basse, e
     known[402174] = true
     -- aucun sort connu : rien a montrer, aucune ecoute des recharges
     known[402004], known[402174] = nil, nil FireEvent("SPELLS_CHANGED")
-    asked = 0 FireEvent("SPELL_UPDATE_COOLDOWN")
-    assert(not icon:IsShown() and Z.RescueTexture() == nil and asked == 0, "sans sort connu : rien")
+    asked, heard = 0, 0 FireEvent("SPELL_UPDATE_COOLDOWN")
+    assert(not icon:IsShown() and Z.RescueTexture() == nil and asked == 0 and heard == 0, "sans sort connu : rien")
     known[402004] = true FireEvent("SPELLS_CHANGED")
     assert(icon:IsShown(), "sort appris : l'icone revient")
     Z.SetOptions({ rescue = false })
     assert(not icon:IsShown(), "eteint : l'icone part")
-    asked = 0 FireEvent("SPELL_UPDATE_COOLDOWN") FireEvent("SPELLS_CHANGED")
-    assert(asked == 0 and Z.RescueTexture() == nil and not Z.RescueReady(), "eteint apres allume : plus d'ecoute")
+    asked, heard = 0, 0 FireEvent("SPELL_UPDATE_COOLDOWN") FireEvent("SPELLS_CHANGED")
+    assert(asked == 0 and heard == 0 and Z.RescueTexture() == nil and not Z.RescueReady(), "eteint apres allume : plus d'ecoute")
 
     -- 3. Case temoin : toujours ; bande : selon la pose
     Z.SetOptions({ rescue = true, rescueSpell = 0 })
@@ -25430,7 +25457,7 @@ step("1.75.0 : sauvetage pret (sort d'urgence pret sous le seuil de vie basse, e
     local band
     for _, one in ipairs(page.bands) do if one.figs[2] and one.figs[2].said == L["En recharge : pas d'icône, pas de fausse promesse"] then band = one end end
     assert(band and band.count == 3, "trois vignettes")
-    assert(band.figs[1].said == L["Vie basse et %s prêt : l'icône paraît"]:format("Suppression de la douleur") and band.figs[3].said == L["Au-dessus du seuil : rien"], "legendes")
+    assert(band.figs[1].said == L["Vie basse et %s disponible : l'icône paraît"]:format("Suppression de la douleur") and band.figs[3].said == L["Au-dessus du seuil : rien"], "legendes")
     assert(band.figs[1].cell.rescueIcon and band.figs[1].cell.rescueIcon:IsShown(), "Kesh : l'icone")
     assert(not (band.figs[2].cell.rescueIcon and band.figs[2].cell.rescueIcon:IsShown()), "en recharge : rien")
     local picks = page.content.settings.rescueSpell
@@ -25442,17 +25469,46 @@ step("1.75.0 : sauvetage pret (sort d'urgence pret sous le seuil de vie basse, e
     assert(picks.tiles[2]:GetAlpha() == 1, "sort appris : vignette pleine")
     picks.tiles[2]:Run("OnClick", "LeftButton")
     assert(Z.db.rescueSpell == 402174 and picks.tiles[2].chosen, "choisi")
+    -- seuil de vie basse : jamais grise tant que le sauvetage s'en sert
+    Z.SetOptions({ lowHealth = false })
+    assert(not page.content.settings.lowHealthAt.part.dimmed, "seuil net : le sauvetage s'en sert")
+    Z.SetOptions({ rescue = false })
+    assert(page.content.settings.lowHealthAt.part.dimmed, "seuil grise : ni barre rouge ni sauvetage")
+    Z.SetOptions({ rescue = true, lowHealth = true })
+    -- le premier sort rechoisi : la valeur d'installation, pas un reglage change
+    picks.tiles[1]:Run("OnClick", "LeftButton")
+    assert(Z.db.rescueSpell == 0 and picks.tiles[1].chosen, "premier sort : valeur d'installation")
+    picks.tiles[2]:Run("OnClick", "LeftButton")
     Z.FlushOptionDrawings() -- (la bande se redessine a son tour)
-    assert(band.figs[1].said == L["Vie basse et %s prêt : l'icône paraît"]:format("Pénitence"), "la legende suit le sort")
+    assert(band.figs[1].said == L["Vie basse et %s disponible : l'icône paraît"]:format("Pénitence"), "la legende suit le sort")
     Z.SetOptions({ rescue = false })
     assert(band.figs[1].said == L["Vie basse seulement"], "eteint : vie basse seulement")
     w:Hide()
-    -- une classe sans sort d'urgence : la phrase, pas de choix
+    -- un sort d'urgence appris, sauvetage eteint, options ouvertes : la page suit (relecture du grimoire)
+    local pages, oldPages = 0, Z.RefreshOptionPages
+    Z.RefreshOptionPages = function(...) pages = pages + 1 return oldPages(...) end
+    known[402004], known[402174] = nil, nil FireEvent("SPELLS_CHANGED")
+    pages = 0
+    known[402004] = true FireEvent("SPELLS_CHANGED")
+    Z.RefreshOptionPages = oldPages
+    assert(pages == 1, "sort appris, sauvetage eteint : la page suit")
+    known[402174] = true
+    -- une classe sans sort d'urgence : la phrase, pas de choix, aucune icone
     Z.class = "WARRIOR"
     assert(#Z.RescueChoices() == 0 and Z.RescueSpell() == nil, "guerrier : aucun sort")
+    Z.SetOptions({ rescue = true })
+    page = w.Select("Vie et portée")
+    local note
+    for _, part in ipairs(page.parts) do if part.item and part.item[1] == "note" and part.item[2]:find("aucun sort d'urgence", 1, true) then note = part end end
+    assert(page.content.settings.rescueSpell.part.hidden and note and not note.hidden and Z.RescueTexture() == nil, "guerrier : choix cache, la phrase, aucune icone")
     Z.class = old.class
+    Z.SetOptions({ rescue = false })
+    -- connexion (ou /reload en combat) : le sauvetage se prepare seul, sans attendre un Z:Refresh
+    local source = io.open(ADDON_DIR .. "/Rescue.lua"):read("*a")
+    assert(source:find('Z:On%("PLAYER_LOGIN", function%(%) Z:Try%("sauvetage prêt", Z.RefreshRescue, Z%) end%)'), "connexion : RefreshRescue")
   end)
   Z.class = old.class
+  Z.CheckRescue = check
   C_Spell.GetSpellName, C_SpellBook.IsSpellKnown, C_Spell.GetSpellTexture = old.name, old.known, old.texture
   C_Spell.GetSpellCooldown, C_CurveUtil.CreateColorCurve, UnitCanAttack = old.cooldown, old.curve, old.attack
   HEALTH_PCT, DEAD = false, false

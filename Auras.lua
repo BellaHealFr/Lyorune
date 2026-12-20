@@ -36,13 +36,19 @@ Z.LOCKOUT_BAR = { 0.45, 0.45, 0.50 }
 
 -- Liste des auras d'un joueur pour un filtre donné (nil si le client refuse le filtre). Pendant la mise à jour
 -- d'une case (UpdateAuras), une même liste n'est lue qu'une fois : soins, défensifs, boisson, buffs manquants et
--- buffs uniques la partagent (aucune n'est modifiée par ceux qui la lisent).
-local reading, read, readCount = nil, {}, {} -- unité en cours de mise à jour, listes lues (false : refusée), tailles
+-- buffs uniques la partagent (aucune n'est modifiée par ceux qui la lisent). Rangées par taille : une lecture à 40
+-- (défensifs distingués) n'efface pas celle à 16.
+local reading, read = nil, {} -- unité en cours de mise à jour, listes lues par taille puis par filtre (false : refusée)
 local function Auras(unit, filter, count)
-	if reading == unit and readCount[filter] == count then return read[filter] or nil end
+	local size = count or 0
+	local lists = reading == unit and read[size]
+	if lists and lists[filter] ~= nil then return lists[filter] or nil end
 	local ok, list = pcall(GetUnitAuras, unit, filter, count, SORT, 1)
 	list = ok and list or nil
-	if reading == unit then read[filter], readCount[filter] = list or false, count end
+	if reading == unit then
+		if not lists then lists = {} read[size] = lists end
+		lists[filter] = list or false
+	end
 	return list
 end
 
@@ -1662,7 +1668,7 @@ local function UpdateWithBoxes(b)
 end
 
 UpdateAuras = function(b)
-	wipe(read) wipe(readCount)
+	for _, lists in pairs(read) do wipe(lists) end
 	reading = b.unit
 	if b.boxes then UpdateWithBoxes(b) else UpdateWithReading(b) end
 	reading = nil

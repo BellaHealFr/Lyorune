@@ -569,8 +569,11 @@ local function UpdateLow(b, max, known)
 	local rescue = db.rescue
 	if not rescue and b.rescueIcon then b.rescueIcon:Hide() end
 	if not (db.lowHealth or rescue) then return end
+	-- (hors combat, sort en recharge : icône cachée sans rien demander au jeu, ni la vie si la barre rouge est coupée)
+	local blocked = b.status or b.isPet or not fighting
+	local show = rescue and not blocked and Z.RescueReady()
 	local alpha = 0
-	if not (b.status or b.isPet or not fighting) then
+	if not blocked and (db.lowHealth or show) then
 		if not known then max = UnitHealthMax(b.unit) end
 		-- vie maximale lisible à 0 (joueur que le jeu ne connaît pas encore, en chargement) : jamais de rouge
 		if issecret(max) or (tonumber(max) or 0) > 0 then
@@ -579,13 +582,11 @@ local function UpdateLow(b, max, known)
 	end
 	if db.lowHealth then b.low.fill:SetAlpha(alpha) end
 	if not rescue then return end
-	-- (hors combat, sort en recharge : caché sans rien demander au jeu ; ensuite seulement, le joueur passé à l'ennemi)
-	local hide = b.status or b.isPet or not fighting or not Z.RescueReady()
-	if not hide then
-		hide = UnitCanAttack("player", b.unit)
-		if issecret(hide) then hide = false end
+	if show then -- (en dernier : le joueur passé à l'ennemi ; secret, montré)
+		local foe = UnitCanAttack("player", b.unit)
+		show = issecret(foe) or not foe
 	end
-	if hide then
+	if not show then
 		if b.rescueIcon then b.rescueIcon:Hide() end
 		return
 	end

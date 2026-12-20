@@ -915,6 +915,7 @@ local spellsQueued = false
 local shownSpec -- la spécialisation des cases à l'écran
 -- Mes buffs uniques suivis ici (JcE ou JcJ) : en Barre et en Bandeau, chacun a sa place sur la case (Themes.lua)
 local shownUniques = ""
+local shownRescue -- nombre de sorts d'urgence connus (Rescue.lua) : la page des options suit, sauvetage allumé ou non
 local function FollowedUniques()
 	local ids = {}
 	for _, check in ipairs(Z.uniqueChecks or {}) do
@@ -927,11 +928,15 @@ local function ReadSpells()
 	if Z.ReadTalents then Z.ReadTalents(true) end -- ma spécialisation d'abord : jamais un buff de l'ancienne (Roles.lua)
 	Z:BuildData()
 	local spec, uniques = Z.MySpec(), FollowedUniques()
+	local rescue = Z.RescueChoices and #Z.RescueChoices(true) or 0
 	if spec ~= shownSpec or uniques ~= shownUniques then -- « Mes buffs » dépend d'eux : repères des cases et options ouvertes suivent
 		shownSpec, shownUniques = spec, uniques
 		Z:Refresh()
 		if Z.RefreshOptionPages then Z.RefreshOptionPages() end
+	elseif shownRescue and rescue ~= shownRescue then -- un sort d'urgence appris : sa vignette s'éclaire, la note « aucun sort » s'en va
+		if Z.RefreshOptionPages then Z.RefreshOptionPages() end
 	end
+	shownRescue = rescue
 	if Z.RecheckAllBuffs then Z.RecheckAllBuffs() end -- un buff appris, ou connu après les cases (C71) : proposé aussitôt
 	Z:ApplyClicks()
 	Z:QueueNewSpells()

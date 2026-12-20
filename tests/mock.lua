@@ -65,6 +65,7 @@ function Obj:RegisterUnitEvent(e, u, ...)
 	self._eventUnits = self._eventUnits or {}
 	self._eventUnits[e] = { u, ... } -- toutes les unités demandées (le jeu en prend deux au plus)
 end
+function Obj:UnregisterEvent(e) self._events[e] = nil end
 function Obj:UnregisterAllEvents() self._events = {} end
 function Obj:CreateTexture(_, layer, _, sub) local t = new("Texture", nil, self) t._layer, t._sublevel = layer, sub return t end
 -- Trait du jeu (courbe de la mana des options, 10j2) : ses deux bouts notés

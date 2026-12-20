@@ -260,14 +260,11 @@ local function ValueText(item, value)
 		for _, choice in ipairs(item[4]) do
 			if choice[1] == value then return L[choice[2]] end
 		end
-		-- (item.first : la valeur d'installation veut dire « le premier », que first() nomme : Mon sort d'urgence)
-		if item.first and value == Z.defaults[item[2]] then
-			local first = item.first()
-			if first then return first end
-		end
-		-- (un sort d'urgence choisi sur un personnage d'une autre classe : son nom, pas son numéro)
-		if item.first and type(value) == "number" then
-			local name = Z.SpellName(value)
+		-- (item.first : la valeur d'installation veut dire « le premier », que first() nomme, ou aucun : Mon sort
+		-- d'urgence ; un sort choisi sur un personnage d'une autre classe : son nom, pas son numéro)
+		if item.first then
+			local name = value == Z.defaults[item[2]] and (item.first() or L["Aucun sort d'urgence connu"])
+				or type(value) == "number" and Z.SpellName(value)
 			if name then return name end
 		end
 	end
@@ -320,7 +317,12 @@ local function BuildItem(page, item, width, master)
 		get = item.get or get
 		if item.can then
 			local base = set
-			set = function(value) if item.can(value) then base(value) end end
+			set = function(value)
+				if not item.can(value) then return end
+				-- (le premier sort, celui montré sans choix : la valeur d'installation, jamais un réglage changé)
+				local first = item.first and select(2, item.first())
+				base(first == value and Z.defaults[item[2]] or value)
+			end
 		end
 		-- (une liste propre au réglage, comme Thème et Texture, en item[4] ; half : en demi-largeur, à côté de sa voisine)
 		widget = UI.Picks(page, shown, TranslatedChoices(type(item[4]) == "table" and item[4] or Z.choices[item[2]]), get, set,
@@ -4558,7 +4560,7 @@ ILL.Rescue = ILL.Make(function()
 	local _, spell = Z.RescueSpell()
 	local low = math.max(1, db.lowHealthAt - 4)
 	local first = not spell and L["Aucun sort d'urgence connu"]
-		or db.rescue and L["Vie basse et %s prêt : l'icône paraît"]:format(spell) or L["Vie basse seulement"]
+		or db.rescue and L["Vie basse et %s disponible : l'icône paraît"]:format(spell) or L["Vie basse seulement"]
 	return {
 		{ index = 3, go = spell and "rescueSpell" or "rescue", caption = first,
 			pose = P({ class = "DEATHKNIGHT", name = "Kesh", health = low, rescue = true, leader = false, role = false }) },
@@ -9140,7 +9142,7 @@ do
 	local function Three(a, b, c)
 		local parts = { MINI.Px(0, 72, MINI.MARK_BG) }
 		for i, rgb in ipairs({ a, b, c }) do
-			local x = ({ 10.8, 30.24, 49.68 })[i]
+			local x = 10.8 + (i - 1) * 19.44
 			parts[#parts + 1] = MINI.Px(x, 11.52, Edge(rgb))
 			parts[#parts + 1] = MINI.Px(x + 2, 7.52, ICON, MINI.H - 4, 2)
 		end
@@ -9166,13 +9168,12 @@ end, draw = function(tile, value)
 		art.spellEdge = UI.Tex(art, "OVERLAY")
 		art.spellEdge:SetPoint("CENTER")
 		art.spellEdge:SetSize(MINI.H, MINI.H)
+		art.spellEdge:SetVertexColor(Z.RESCUE_EDGE[1], Z.RESCUE_EDGE[2], Z.RESCUE_EDGE[3], 1)
 		art.spell = art:CreateTexture(nil, "OVERLAY", nil, 1)
 		art.spell:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 		art.spell:SetPoint("CENTER")
 		art.spell:SetSize(MINI.H - 2, MINI.H - 2)
 	end
-	local edge = Z.RESCUE_EDGE
-	art.spellEdge:SetVertexColor(edge[1], edge[2], edge[3], 1)
 	art.spell:SetTexture(Z.SpellIcon(value))
 end }
 MINI.DISPO.hitFollowtarget = { MINI.Px(0, 50.4, MINI.RED) }
@@ -9443,7 +9444,7 @@ local function Chapters()
 			{ "Vie basse et bonne santé", tab = "Vie basse et portée", {
 				{ "custom", ILL.Life },
 				{ "check", "lowHealth", "Barre rouge quand la vie est basse", "En combat, sous le seuil, la vie restante passe au rouge, sans clignoter. La bordure rouge reste celle de la menace : on ne les confond pas. Hors combat, rien : la vie remonte toute seule. Le jeu le calcule lui-même, et Lyorune le revoit deux fois par seconde : il ne reste jamais affiché à tort. Le mode test le montre même hors combat, pour le voir." },
-				{ "step", "lowHealthAt", "Seuil de vie basse (%)", short = "Seuil de vie basse", dep = { "lowHealth", true } },
+				{ "step", "lowHealthAt", "Seuil de vie basse (%)", short = "Seuil de vie basse", dep = function() return Z.db.lowHealth or Z.db.rescue end }, -- (la barre rouge et le sauvetage)
 				{ "check", "healthyFade", "Estomper les joueurs en bonne santé", "Au-dessus du seuil, la vie, la mana et le nom d'un joueur s'estompent : ceux qui ont besoin de soins ressortent. Ses icônes, la dissipation et la menace restent nettes. La case survolée reste nette. Le jeu le calcule lui-même : ça marche en combat.", desc = "Ceux qui ont besoin de soins ressortent." },
 				{ "step", "healthyFadeAt", "Seuil de bonne santé (%)", short = "Seuil de bonne santé", dep = { "healthyFade", true } },
 			} },
@@ -9452,7 +9453,7 @@ local function Chapters()
 				{ "custom", ILL.Rescue, dep = { "rescue", true } },
 				{ "seg", "rescueSpell", "Mon sort d'urgence", Z.RescueChoices(), "Parmi les sorts d'urgence que vous connaissez.", pick = MINI.RescuePick,
 					get = function() return (Z.RescueSpell()) end, can = Z.Knows, dep = { "rescue", true },
-					first = function() local first = Z.RescueChoices(true)[1] return first and first[2] end,
+					first = function() local first = Z.RescueChoices(true)[1] if first then return first[2], first[1] end end,
 					only = function() return Z.RescueSpell() ~= nil end },
 				{ "note", "Ce personnage ne connaît aucun sort d'urgence de la liste de Lyorune.", 18,
 					only = function() return Z.RescueSpell() == nil end },
