@@ -6,6 +6,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.72.0] - 2026-12-20
+
+### Added
+
+- Cast on me: while an enemy casts a spell on you, your cell gets the marker the game puts on its nameplates; if you like, the targeted player's name on the Target and Focus cells, a tint when the game deems the spell important, and the name of whoever interrupted your spell. Off by default. (Options › Players › Cast on me)
+- Dispellable crowd control first: a crowd control you can dispel comes before the others in the centre of the cell, its edge in the colour of its type. Off by default. (Options › Debuffs › Dispellable crowd control first)
+- Loss of control: the icon and seconds left of a player who is stunned, feared, silenced or has a spell school locked (with a padlock), even in combat; if you like, a red edge for a healer. Off by default. (Options › Debuffs › Loss of control)
+- Profile as soon as you enter an instance: in raids and battlegrounds, the profile for the size the instance expects applies right from the start, instead of changing while the group fills up. Off by default. (Options › Profiles and sharing › Profile as soon as you enter an instance)
+
+### Fixed
+
+- The drink in progress shows in front of the group leader's crown, like the low mana picture.
+- Options: the previews of my target's outline, threat and the low mana edge show a crisp, even line on every side.
+- Frame status report: each layer's opacity reads correctly.
+
 ## [1.71.1] - 2026-12-19
 
 ### Fixed
@@ -1436,6 +1451,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.72.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.71.1...v1.72.0
 [1.71.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.71.0...v1.71.1
 [1.71.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.70.1...v1.71.0
 [1.70.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.70.0...v1.70.1

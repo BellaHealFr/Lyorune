@@ -6,6 +6,21 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.72.0] - 2026-12-20
+
+### Ajouté
+
+- On incante sur moi : pendant qu'un ennemi vous incante un sort, votre case prend le repère que le jeu met sur ses barres de nom ; au choix, le nom du joueur visé sur les cases Cible et Focalisation, une teinte quand le jeu juge le sort important, et le nom de celui qui a coupé votre sort. Éteint au départ. (Options › Joueurs › On incante sur moi)
+- Contrôle à dissiper d'abord : un contrôle que vous pouvez dissiper passe devant les autres au centre de la case, liseré à la couleur de son type. Éteint au départ. (Options › Affaiblissements › Contrôle à dissiper d'abord)
+- Perte de contrôle : l'icône et les secondes restantes d'un joueur étourdi, apeuré, réduit au silence ou dont une école de sorts est verrouillée (avec un cadenas), même en combat ; au choix, un liseré rouge pour un soigneur. Éteint au départ. (Options › Affaiblissements › Perte de contrôle)
+- Profil dès l'entrée en instance : en raid et en champ de bataille, le profil de la taille prévue par l'instance s'applique dès l'entrée, au lieu de changer pendant que le groupe se remplit. Éteint au départ. (Options › Profils et partage › Profil dès l'entrée en instance)
+
+### Corrigé
+
+- La boisson en cours passe devant la couronne du chef de groupe, comme l'image de mana basse.
+- Options : les vignettes du contour de ma cible, de la menace et du liseré de mana basse montrent un trait net et égal sur chaque côté.
+- Relevé d'état des cadres : l'opacité de chaque couche se lit correctement.
+
 ## [1.71.1] - 2026-12-19
 
 ### Corrigé
@@ -1436,6 +1451,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.72.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.71.1...v1.72.0
 [1.71.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.71.0...v1.71.1
 [1.71.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.70.1...v1.71.0
 [1.70.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.70.0...v1.70.1
