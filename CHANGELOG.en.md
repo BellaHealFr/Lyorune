@@ -6,6 +6,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.75.1] - 2026-12-21
+
+### Fixed
+
+- Missing buffs and cooldowns: they always stay below your frames. Near the bottom of the screen, your frames stop high enough to leave room for them, instead of having them jump above.
+- A player who joins in the middle of a fight already has a spot: room for a full group is kept at the bottom of the screen (5 players, or 10, 20 and 40 in a raid).
+- My cooldowns move back into place right after you move the frames, even when no buff is missing.
+
 ## [1.75.0] - 2026-12-21
 
 ### Added
@@ -1480,6 +1488,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.75.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.0...v1.75.1
 [1.75.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.74.0...v1.75.0
 [1.74.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.73.0...v1.74.0
 [1.73.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.72.0...v1.73.0

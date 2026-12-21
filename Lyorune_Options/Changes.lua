@@ -8,6 +8,18 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.75.1", date = "2026-12-21",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Buffs manquants et recharges : ils restent toujours sous vos cadres. Près du bas de l'écran, vos cadres s'arrêtent assez haut pour leur laisser la place, au lieu de les voir passer au-dessus.",
+			"Un joueur qui arrive en plein combat a déjà sa place : celle d'un groupe complet est gardée en bas de l'écran (5 joueurs, ou 10, 20 et 40 en raid).",
+			"Mes recharges se replacent aussitôt après un déplacement des cadres, même quand aucun buff ne manque.",
+		},
+	},
+	{
 		version = "1.75.0", date = "2026-12-21",
 		added = {
 			"Sauvetage prêt : en combat, quand un joueur passe sous le seuil de vie basse et que votre sort d'urgence est prêt (Suppression de la douleur, Imposition des mains, Rapidité de la nature...), son icône paraît au centre de sa case. En recharge : rien, pas de fausse promesse. Éteint au départ. (Options › Vie et portée › Sauvetage prêt)",

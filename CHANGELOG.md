@@ -6,6 +6,14 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.75.1] - 2026-12-21
+
+### Corrigé
+
+- Buffs manquants et recharges : ils restent toujours sous vos cadres. Près du bas de l'écran, vos cadres s'arrêtent assez haut pour leur laisser la place, au lieu de les voir passer au-dessus.
+- Un joueur qui arrive en plein combat a déjà sa place : celle d'un groupe complet est gardée en bas de l'écran (5 joueurs, ou 10, 20 et 40 en raid).
+- Mes recharges se replacent aussitôt après un déplacement des cadres, même quand aucun buff ne manque.
+
 ## [1.75.0] - 2026-12-21
 
 ### Ajouté
@@ -1480,6 +1488,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.75.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.0...v1.75.1
 [1.75.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.74.0...v1.75.0
 [1.74.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.73.0...v1.74.0
 [1.73.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.72.0...v1.73.0
