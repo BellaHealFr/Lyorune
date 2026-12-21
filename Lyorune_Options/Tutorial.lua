@@ -227,8 +227,8 @@ local steps = {
 			.. "Bordée de gris, après les vôtres : le soin sur la durée d'un autre soigneur (à allumer, chapitre Mes soins). "
 			.. "Ces icônes sont dessinées par le jeu : elles restent visibles en plein combat.\n\n"
 			.. "|cffffd140Contour doré|r : un affaiblissement important (boss, ou votre liste, toujours en tête de la rangée). "
-			.. "Liseré |cff73ccffbleu|r : un gros défensif posé sur lui ; liseré |cffff4d33rouge|r au centre : il est étourdi, apeuré ou métamorphosé (une seule alerte au centre à la fois : le contrôle, puis l'affaiblissement important ; le marqueur de raid est dessous). "
-			.. "Au centre, une résurrection ou une invocation qu'il attend, avec le temps qu'il lui reste pour l'accepter ; une coche verte : il vient de se relever. "
+			.. "Liseré |cff73ccffbleu|r : un gros défensif posé sur lui (avec « Distinguer », chapitre Joueurs : |cffffd100or|r s'il le reçoit d'un autre, |cff40db59vert|r et plus grand si c'est le vôtre) ; liseré |cffff4d33rouge|r au centre : il est étourdi, apeuré ou métamorphosé (une seule alerte au centre à la fois : le contrôle, puis l'affaiblissement important ; le marqueur de raid est dessous). "
+			.. "Au centre, une résurrection ou une invocation qu'il attend, avec le temps qu'il lui reste pour l'accepter ; une coche verte : il vient de se relever ; avec « Sauvetage prêt » (chapitre Vie et portée), l'icône de votre sort d'urgence, bordée de |cff40db59vert|r, en combat sous le seuil de vie basse quand il est prêt. "
 			.. "Survolez une case hors combat : l'infobulle rappelle vos clics ; survolez un de ses affaiblissements, même en combat : ce qu'il fait (toutes ses icônes : chapitre Affaiblissements, qui les montre sur une case avec la liste de ce qu'elle porte, puis l'important en grand, le contrôle et les auras privées).",
 		target = Cell,
 		around = Block,

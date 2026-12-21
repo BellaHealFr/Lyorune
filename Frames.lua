@@ -538,6 +538,7 @@ local function UpdateState(b)
 		if rezzer then b.text:SetTextColor(0.45, 1, 0.55) else b.text:SetTextColor(0.95, 0.35, 0.35) end
 		b.text:SetAlpha(1)
 		b.low.fill:SetAlpha(0)
+		if b.rescueIcon then b.rescueIcon:Hide() end -- mort ou déconnecté : plus de sauvetage (UpdateLow n'est plus appelé)
 	else
 		b.text:SetTextColor(1, 1, 1)
 		local r, g, bl = ClassColor(unit, b.extra, b.isPet)
@@ -560,17 +561,38 @@ end
 local fighting = InCombatLockdown() and true or false
 -- Jamais sur un familier : sa vie basse n'aide pas le soigneur, et mort en combat (état parfois secret), il
 -- restait en rouge.
+-- Sauvetage prêt (Rescue.lua, 1.75.0) : la même opacité pour l'icône de mon sort d'urgence, montrée seulement s'il
+-- est prêt ; jamais sur un mort, un déconnecté, un familier ni un joueur passé à l'ennemi (Contrôle mental). Elle
+-- marche même sans la barre rouge (réglage « lowHealth » coupé).
 -- known : max est la vie max déjà lue par UpdateHealth ; sinon elle est lue ici
 local function UpdateLow(b, max, known)
-	if not db.lowHealth then return end
-	if b.status or b.isPet or not fighting then return b.low.fill:SetAlpha(0) end
-	if not known then max = UnitHealthMax(b.unit) end
-	-- vie maximale lisible à 0 (joueur que le jeu ne connaît pas encore, en chargement) : jamais de rouge
-	if not issecret(max) and (tonumber(max) or 0) <= 0 then
-		b.low.fill:SetAlpha(0)
-	else
-		b.low.fill:SetAlpha(UnitHealthPercent(b.unit, true, lowHealthCurve).a) -- visible sous le seuil seulement
+	local rescue = db.rescue
+	if not rescue and b.rescueIcon then b.rescueIcon:Hide() end
+	if not (db.lowHealth or rescue) then return end
+	-- (hors combat, sort en recharge : icône cachée sans rien demander au jeu, ni la vie si la barre rouge est coupée)
+	local blocked = b.status or b.isPet or not fighting
+	local show = rescue and not blocked and Z.RescueReady()
+	local alpha = 0
+	if not blocked and (db.lowHealth or show) then
+		if not known then max = UnitHealthMax(b.unit) end
+		-- vie maximale lisible à 0 (joueur que le jeu ne connaît pas encore, en chargement) : jamais de rouge
+		if issecret(max) or (tonumber(max) or 0) > 0 then
+			alpha = UnitHealthPercent(b.unit, true, lowHealthCurve).a -- visible sous le seuil seulement
+		end
 	end
+	if db.lowHealth then b.low.fill:SetAlpha(alpha) end
+	if not rescue then return end
+	if show then -- (en dernier : le joueur passé à l'ennemi ; secret, montré)
+		local foe = UnitCanAttack("player", b.unit)
+		show = issecret(foe) or not foe
+	end
+	if not show then
+		if b.rescueIcon then b.rescueIcon:Hide() end
+		return
+	end
+	local icon = Z.RescueIcon(b)
+	icon:SetAlpha(alpha)
+	icon:Show()
 end
 
 local function UpdateHealth(b)
@@ -3209,6 +3231,7 @@ function Z:Refresh()
 	if Z.RefreshAim then Z:RefreshAim(true) end
 	if Z.RefreshFlags then Z:RefreshFlags(true) end -- porteurs du drapeau (Flag.lua), dessinés par le même passage
 	if Z.RefreshTargeted then Z:RefreshTargeted() end -- sort incanté sur moi (Targeted.lua)
+	if Z.RefreshRescue then Z:RefreshRescue(true) end -- sauvetage prêt (Rescue.lua) : prêt ou non, avant le passage
 	if Z.BeginAuraPass then Z.BeginAuraPass() end -- filtres des conteneurs d'auras calculés une fois (Containers.lua)
 	local pass = {} -- rangées d'icônes des cases de joueurs : un seul calcul pour toutes (Z.PassRows)
 	for _, b in ipairs(buttons) do
@@ -3299,6 +3322,10 @@ function Z:CreateFrames()
 			if b.unit and b:IsVisible() and Z.PlayerKey(b.unit) == key then UpdateHots(b, UnitHealthMax(b.unit)) end
 		end
 	end
+	-- Sauvetage prêt (Rescue.lua) : mon sort devient prêt ou part en recharge, la vie basse de chaque case est relue
+	-- (hors combat l'icône est cachée : l'entrée en combat refait UpdateLow sur toutes les cases)
+	local redrawRescue = ForVisible(function(b) UpdateLow(b) end)
+	Z.RedrawRescue = function() if fighting then redrawRescue() end end
 	local lastFactor, lastRaid = ShrinkFactor(), Z.InRaidLayout()
 	-- Le groupe change (C17) : les cases visibles sont redessinées une fois par image ; la taille des cases (option)
 	-- n'est revue qu'une fois le groupe stable, pour ne pas tout refaire à chaque joueur qui entre.
@@ -3375,7 +3402,12 @@ function Z:CreateFrames()
 	-- changer pendant une réponse secrète)
 	local enterCombat = ForVisible(function(b) Z.QueueAuras(b) UpdateLow(b) end)
 	local leaveCombat = ForVisible(function(b) Z.QueueAuras(b) UpdateLow(b) UpdateRole(b) end)
-	Z:On("PLAYER_REGEN_DISABLED", function() fighting = true enterCombat() end)
+	Z:On("PLAYER_REGEN_DISABLED", function()
+		fighting = true
+		-- (le jeu ne prévient pas toujours de la fin d'une recharge hors combat : relue avant le premier dessin)
+		if db.rescue and Z.CheckRescue then Z:Try("sauvetage prêt", Z.CheckRescue, true) end
+		enterCombat()
+	end)
 	Z:On("PLAYER_REGEN_ENABLED", function() fighting = false leaveCombat() end)
 	-- Étiquettes : masquées pendant un combat si elles ne servaient qu'au déplacement, revenues ensuite ;
 	-- en mode « Alt, Ctrl ou Maj », elles apparaissent le temps de maintenir la touche
@@ -3545,6 +3577,8 @@ function Z:CreateFrames()
 		-- mode test ouvert : le faux groupe vit une fois par seconde (Preview.lua), rien quand il est fermé
 		if Z.previewActive and ticks % 2 == 0 then Z:Try("mode test", Z.PreviewTick) end
 		if db.perfMode and ticks % 2 == 0 then return end
+		-- sauvetage prêt : la fin d'une recharge, que le jeu ne signale pas toujours, revue avant les cases (Rescue.lua)
+		if fighting and db.rescue and Z.CheckRescue then Z:Try("sauvetage prêt", Z.CheckRescue, true) end
 		Z:Try("portée", everyCell)
 	end)
 end

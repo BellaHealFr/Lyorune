@@ -86,6 +86,14 @@ end
 local DEBUFF_TEXTURES = { "Interface\\Icons\\Spell_Shadow_CurseOfTounges", "Interface\\Icons\\Spell_Nature_Slow",
 	"Interface\\Icons\\Spell_Shadow_AbominationExplosion" }
 local DEFENSIVE_TEXTURES = { "Interface\\Icons\\Ability_Warrior_ShieldWall", "Interface\\Icons\\Spell_Holy_DivineIntervention" }
+-- « Distinguer » (1.75.0) : qui a posé le défensif. Le sien (Mur protecteur), reçu d'un autre (Bénédiction de
+-- sacrifice), le vôtre (Bénédiction de protection) : image et infobulle de chaque sorte (images vérifiées sur Forever)
+local DEF_KINDS = { "SELF", "OTHER", "MINE" }
+local DEF_SAMPLES = {
+	SELF = { "Interface\\Icons\\Ability_Warrior_ShieldWall", "Gros défensif du joueur lui-même" },
+	OTHER = { "Interface\\Icons\\Spell_Holy_SealOfSacrifice", "Gros défensif reçu d'un autre" },
+	MINE = { "Interface\\Icons\\Spell_Holy_SealOfProtection", "Votre gros défensif" },
+}
 local NONE, BLACK = {}, { 0, 0, 0 }
 local BUFF_TEXTURES = { "Interface\\Icons\\Spell_Holy_WordFortitude", "Interface\\Icons\\Spell_Holy_MagicalSentry" }
 
@@ -337,7 +345,7 @@ local function Around(s, index)
 	if s.defensive then
 		changed = Count(s, "defensive") or changed
 	elseif math.random() < (slot == 0 and 0.02 or 0.004) then
-		s.defensive, changed = math.random(8, 12), true
+		s.defensive, s.defKind, changed = math.random(8, 12), DEF_KINDS[math.random(#DEF_KINDS)], true -- (sorte : « Distinguer »)
 	end
 	-- absorption de soins (un boss) : il faut la soigner avant que la vie remonte
 	if not s.healAbsorb and math.random() < 0.004 then s.healAbsorb, changed = math.random(8, 20), true end
@@ -978,8 +986,17 @@ local function Fill(cell, index, sample, pose)
 		icon:Show()
 	end
 	if db.showDefensives and not dead and (sample or (state and state.defensive) or (not state and index % 8 == 4)) then
-		for i = 1, sample and Z.DefensiveCount() or 1 do
-			Sample(Z.DefensiveIcon(cell, i), DEFENSIVE_TEXTURES[(i - 1) % #DEFENSIVE_TEXTURES + 1], L["Gros défensif"])
+		if db.defStyle == "SPLIT" then
+			-- « Distinguer » : un seul, au liseré de qui l'a posé. La case témoin montre le vôtre, une bande sa pose
+			-- (pose.defKind), le mode test la sorte tirée au début du défensif, le faux groupe une sorte par joueur
+			local kind = (sample and "MINE") or (state and state.defKind)
+				or (not state and DEF_KINDS[math.floor(index / 8) % #DEF_KINDS + 1]) or "SELF"
+			local what = DEF_SAMPLES[kind]
+			Sample(Z.DefensiveIcon(cell, 1, kind), what[1], L[what[2]])
+		else
+			for i = 1, sample and Z.DefensiveCount() or 1 do
+				Sample(Z.DefensiveIcon(cell, i), DEFENSIVE_TEXTURES[(i - 1) % #DEFENSIVE_TEXTURES + 1], L["Gros défensif"])
+			end
 		end
 	end
 	if db.showControls and not dead and (sample or (state and state.control) or (not state and index % 11 == 3)) then
@@ -1010,6 +1027,19 @@ local function Fill(cell, index, sample, pose)
 		Freeze(pose or not state, icon.cooldown) -- (figée aussi sur une case fixe : la fin du cadran la cacherait, Z.LossIcon)
 		Z.LossLock(icon, loss.lock and true or false)
 		Z.LossEdge(cell, db.locHealer and role == "HEALER")
+	end
+	-- Sauvetage prêt (Rescue.lua, 1.75.0) : l'icône de mon sort d'urgence au centre d'un joueur sous le seuil de vie
+	-- basse (barre rouge allumée ou non), montrée ici même hors combat, s'il est prêt comme le vrai (Z.RescueReady). La
+	-- case témoin la montre toujours ; une bande, si pose.rescue (sans sort connu : rien à montrer)
+	if db.rescue and not dead and not cell.isPet and Z.RescueTexture() then
+		local shown
+		if pose then shown = pose.rescue else shown = sample or (health <= db.lowHealthAt and Z.RescueReady()) end
+		if shown then
+			local icon = Z.RescueIcon(cell)
+			Tip(icon, nil) -- (muette, comme sur une vraie case : ce n'est pas une aura)
+			icon:SetAlpha(1)
+			icon:Show()
+		end
 	end
 	-- Bande des affaiblissements importants (Options.lua, 10g2) : la grande icône (bigAura) et le contrôle subi
 	-- (controlAura), { name, texture, left, duration }, figés à leur part, aux places des vraies cases (Auras.lua) ;

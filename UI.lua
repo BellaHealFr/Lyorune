@@ -2850,7 +2850,7 @@ function UI.Picks(parent, label, choices, get, set, art, x, width)
 			if get() == choice[1] then return end
 			set(choice[1])
 			p:Update()
-			UI.Confirm(p)
+			if get() == choice[1] then UI.Confirm(p) end -- (un choix refusé, sort inconnu : ni rune ni éclat)
 		end)
 		t.value = choice[1]
 		if art and art.chips then

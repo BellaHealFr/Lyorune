@@ -260,6 +260,13 @@ local function ValueText(item, value)
 		for _, choice in ipairs(item[4]) do
 			if choice[1] == value then return L[choice[2]] end
 		end
+		-- (item.first : la valeur d'installation veut dire « le premier », que first() nomme, ou aucun : Mon sort
+		-- d'urgence ; un sort choisi sur un personnage d'une autre classe : son nom, pas son numéro)
+		if item.first then
+			local name = value == Z.defaults[item[2]] and (item.first() or L["Aucun sort d'urgence connu"])
+				or type(value) == "number" and Z.SpellName(value)
+			if name then return name end
+		end
 	end
 	return UI.Describe(item[2], value) or ""
 end
@@ -305,6 +312,18 @@ local function BuildItem(page, item, width, master)
 		UI.Style(widget, "check")
 	elseif (kind == "seg" or kind == "cycle") and item.pick then
 		local get, set = Option(item[2])
+		-- (Mon sort d'urgence : get, le sort montré, « le premier » quand rien n'est choisi ; can : un sort inconnu ne se
+		-- choisit pas)
+		get = item.get or get
+		if item.can then
+			local base = set
+			set = function(value)
+				if not item.can(value) then return end
+				-- (le premier sort, celui montré sans choix : la valeur d'installation, jamais un réglage changé)
+				local first = item.first and select(2, item.first())
+				base(first == value and Z.defaults[item[2]] or value)
+			end
+		end
 		-- (une liste propre au réglage, comme Thème et Texture, en item[4] ; half : en demi-largeur, à côté de sa voisine)
 		widget = UI.Picks(page, shown, TranslatedChoices(type(item[4]) == "table" and item[4] or Z.choices[item[2]]), get, set,
 			type(item.pick) == "table" and item.pick or nil, LINE.INDENT, item.half and LINE.HALF or width) -- (nom et vignettes alignés sur les cases)
@@ -4534,6 +4553,24 @@ ILL.Life = ILL.Make(function()
 	return figs, 10
 end, {})
 
+-- Sauvetage prêt (Rescue.lua, maquette du ciblage : addVie, 1.75.0) : Kesh sous le seuil de vie basse, l'icône de mon
+-- sort d'urgence au centre ; le même en recharge, rien ; Ishka au-dessus du seuil, rien. Leur vie suit le seuil réglé.
+ILL.Rescue = ILL.Make(function()
+	local db, P = Z.db, Z.FakePose
+	local _, spell = Z.RescueSpell()
+	local low = math.max(1, db.lowHealthAt - 4)
+	local first = not spell and L["Aucun sort d'urgence connu"]
+		or db.rescue and L["Vie basse et %s disponible : l'icône paraît"]:format(spell) or L["Vie basse seulement"]
+	return {
+		{ index = 3, go = spell and "rescueSpell" or "rescue", caption = first,
+			pose = P({ class = "DEATHKNIGHT", name = "Kesh", health = low, rescue = true, leader = false, role = false }) },
+		{ index = 3, go = "rescue", caption = L["En recharge : pas d'icône, pas de fausse promesse"],
+			pose = P({ class = "DEATHKNIGHT", name = "Kesh", health = low, rescue = false, leader = false, role = false }) },
+		{ index = 4, go = "lowHealthAt", caption = L["Au-dessus du seuil : rien"],
+			pose = P({ class = "MAGE", name = "Ishka", health = 72, leader = false, role = false }) },
+	}
+end, { "rescue", "rescueSpell", "lowHealth", "lowHealthAt" })
+
 -- Portée : à portée, hors de portée, très loin (empreintes), soin refusé hors de vue (l'œil). Sans « Empreintes »,
 -- un joueur très loin est seulement hors de portée, comme sur les cases ; sans l'icône au centre, ni l'un ni l'autre.
 ILL.Range = ILL.Make(function()
@@ -6042,6 +6079,23 @@ function ILL.TargetOffText()
 	return L["Coupé. En pâle : ce que vous verrez une fois « %s » coché."]:format(L["Ma cible sur les cases"])
 end
 ILL.TargetOff = ReadNote(ILL.TargetOffText, ILL.TARGET_OFF[1], ILL.TARGET_OFF[2])
+
+-- Qui a posé le défensif (maquette du ciblage : addJoueurs, 1.75.0). Distinguer : le sien en bleu (Torvald), reçu d'un
+-- autre en or (Ishka), le vôtre en vert et plus grand (Kesh) ; Tous pareils : le même liseré bleu
+ILL.DefStyle = ILL.Make(function()
+	local function Fig(class, name, kind, caption)
+		return { index = 3, w = 130, h = 44, go = "defStyle", caption = L[caption],
+			pose = Z.FakePose({ class = class, name = name, health = 64, defensive = true, defKind = kind, leader = false, role = false }) }
+	end
+	if Z.db.defStyle ~= "SPLIT" then
+		return { Fig("WARRIOR", "Torvald", "SELF", "Le même liseré bleu, quel que soit le lanceur") }, 14
+	end
+	return {
+		Fig("WARRIOR", "Torvald", "SELF", "Le sien : bleu"),
+		Fig("MAGE", "Ishka", "OTHER", "Reçu d'un autre : or"),
+		Fig("DEATHKNIGHT", "Kesh", "MINE", "Posé par vous : vert, plus grand, devant"),
+	}, 14 -- (écart des bandes de Joueurs à trois vignettes)
+end, { "showDefensives", "defStyle" })
 
 -- Joueur frappé par ma cible (Aim.lua, maquette secTarget) : l'ennemi suivi, le tank qu'il frappe (le viseur), l'autre
 -- tank. Barres de nom masquées : rien. Réglage coupé (décision de l'auteur, 17/12/2026, maquette) : l'effet reste montré,
@@ -9080,7 +9134,48 @@ for id, rgb in pairs(Z.AIM_COLORS) do MINI.DISPO["hitColor" .. id] = { MINI.Px(0
 for id, rgb in pairs(Z.CAST_CC_COLORS) do
 	MINI.DISPO["castCCColor" .. id] = { MINI.Px(0, 72, MINI.MARK_BG), MINI.Px(0, 72, { rgb[1], rgb[2], rgb[3], 0.45 }) }
 end
+-- Qui a posé le défensif (maquette MB["defStyle:*"]) : trois icônes au liseré de 2 pixels sur le fond sombre, toutes
+-- bleues, ou bleue, or et verte
+do
+	local ICON = { 0.541, 0.416, 0.227, 1 } -- (#8a6a3a)
+	local function Edge(rgb) return { rgb[1], rgb[2], rgb[3], 1 } end
+	local function Three(a, b, c)
+		local parts = { MINI.Px(0, 72, MINI.MARK_BG) }
+		for i, rgb in ipairs({ a, b, c }) do
+			local x = 10.8 + (i - 1) * 19.44
+			parts[#parts + 1] = MINI.Px(x, 11.52, Edge(rgb))
+			parts[#parts + 1] = MINI.Px(x + 2, 7.52, ICON, MINI.H - 4, 2)
+		end
+		return parts
+	end
+	local blue = Z.DEFENSIVE_EDGE
+	MINI.DISPO.defStyleSAME = Three(blue, blue, blue)
+	MINI.DISPO.defStyleSPLIT = Three(blue, Z.DEFENSIVE_OTHER_EDGE, Z.DEFENSIVE_MINE_EDGE)
+end
 MINI.DISPO.hitFollowAUTO = { MINI.Px(0, 25.2, MINI.RED), MINI.Px(25.2, 25.2, MINI.MAGE) }
+-- Mon sort d'urgence (maquette MB["rescueSpell:*"] : la couleur de l'icône de la case) : l'icône du sort, au centre du
+-- fond sombre, avec le liseré vert de la case ; pâlie si je ne connais pas le sort (redessinée quand le grimoire change)
+MINI.RESCUE_FILL = { MINI.Px(0, 72, MINI.MARK_BG) }
+MINI.RescuePick = { height = MINI.H, state = function()
+	local known = ""
+	for _, choice in ipairs(Z.RescueChoices(true)) do known = known .. choice[1] .. " " end
+	return known
+end, draw = function(tile, value)
+	MINI.Paint(tile, MINI.RESCUE_FILL)
+	tile:SetAlpha(Z.Knows(value) and 1 or 0.4)
+	local art = tile.art
+	if not art.spell then
+		art.spellEdge = UI.Tex(art, "OVERLAY")
+		art.spellEdge:SetPoint("CENTER")
+		art.spellEdge:SetSize(MINI.H, MINI.H)
+		art.spellEdge:SetVertexColor(Z.RESCUE_EDGE[1], Z.RESCUE_EDGE[2], Z.RESCUE_EDGE[3], 1)
+		art.spell = art:CreateTexture(nil, "OVERLAY", nil, 1)
+		art.spell:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		art.spell:SetPoint("CENTER")
+		art.spell:SetSize(MINI.H - 2, MINI.H - 2)
+	end
+	art.spell:SetTexture(Z.SpellIcon(value))
+end }
 MINI.DISPO.hitFollowtarget = { MINI.Px(0, 50.4, MINI.RED) }
 MINI.DISPO.hitFollowfocus = { MINI.Px(0, 50.4, MINI.MAGE) }
 for _, choice in ipairs(Z.choices.lowManaHealers) do
@@ -9349,9 +9444,19 @@ local function Chapters()
 			{ "Vie basse et bonne santé", tab = "Vie basse et portée", {
 				{ "custom", ILL.Life },
 				{ "check", "lowHealth", "Barre rouge quand la vie est basse", "En combat, sous le seuil, la vie restante passe au rouge, sans clignoter. La bordure rouge reste celle de la menace : on ne les confond pas. Hors combat, rien : la vie remonte toute seule. Le jeu le calcule lui-même, et Lyorune le revoit deux fois par seconde : il ne reste jamais affiché à tort. Le mode test le montre même hors combat, pour le voir." },
-				{ "step", "lowHealthAt", "Seuil de vie basse (%)", short = "Seuil de vie basse", dep = { "lowHealth", true } },
+				{ "step", "lowHealthAt", "Seuil de vie basse (%)", short = "Seuil de vie basse", dep = function() return Z.db.lowHealth or Z.db.rescue end }, -- (la barre rouge et le sauvetage)
 				{ "check", "healthyFade", "Estomper les joueurs en bonne santé", "Au-dessus du seuil, la vie, la mana et le nom d'un joueur s'estompent : ceux qui ont besoin de soins ressortent. Ses icônes, la dissipation et la menace restent nettes. La case survolée reste nette. Le jeu le calcule lui-même : ça marche en combat.", desc = "Ceux qui ont besoin de soins ressortent." },
 				{ "step", "healthyFadeAt", "Seuil de bonne santé (%)", short = "Seuil de bonne santé", dep = { "healthyFade", true } },
+			} },
+			{ "Sauvetage prêt", master = "rescue", {
+				{ "check", "rescue", "Sauvetage prêt", "En combat, quand un joueur passe sous le seuil de vie basse et que votre sort d'urgence est prêt, son icône paraît au centre de sa case. En recharge : rien.", desc = "Votre sort d'urgence prêt, au centre d'un joueur en danger." },
+				{ "custom", ILL.Rescue, dep = { "rescue", true } },
+				{ "seg", "rescueSpell", "Mon sort d'urgence", Z.RescueChoices(), "Parmi les sorts d'urgence que vous connaissez.", pick = MINI.RescuePick,
+					get = function() return (Z.RescueSpell()) end, can = Z.Knows, dep = { "rescue", true },
+					first = function() local first = Z.RescueChoices(true)[1] if first then return first[2], first[1] end end,
+					only = function() return Z.RescueSpell() ~= nil end },
+				{ "note", "Ce personnage ne connaît aucun sort d'urgence de la liste de Lyorune.", 18,
+					only = function() return Z.RescueSpell() == nil end },
 			} },
 			{ "Portée", {
 				{ "custom", ILL.Range },
@@ -9502,6 +9607,8 @@ local function Chapters()
 				{ "check", "showMarker", "Marqueur de raid", "Le marqueur de raid (crâne, étoile...) au centre de la case, sous les alertes : une alerte le cache le temps qu'elle dure." },
 				{ "check", "showLeader", "Chef de groupe et assistants", "Sa place reste gardée pour le fanion du porteur du drapeau tant que « Porteur du drapeau » est coché (chapitre Champ de bataille).", short = "Chef et assistants", desc = "Une couronne sur la case du chef, un petit drapeau sur celles des assistants en raid." },
 				{ "check", "showDefensives", "Gros défensifs des joueurs", "Mur protecteur, Bouclier divin, Bénédiction de protection, Écorce, Évasion, Bloc de glace... : posés par n'importe qui, avec un liseré bleu, même en combat. Un seul : au coin bas droit de la case en Tuile et en Carré, dans la rangée du bas avant les affaiblissements en Barre, juste avant les icônes du bout en Bandeau. Un de vos sorts de la liste quitte alors la rangée de vos soins.", desc = "Mur protecteur, Bouclier divin, Écorce... : posés par n'importe qui." },
+				{ "custom", ILL.DefStyle, dep = { "showDefensives", true } },
+				{ "seg", "defStyle", "Qui a posé le défensif", pick = MINI.DispoPick("defStyle"), nil, "Tous pareils : liseré bleu, quel que soit le lanceur. Distinguer : bleu pour celui du joueur lui-même, or pour celui reçu d'un autre, vert et un quart plus grand pour le vôtre. Un seul à la fois : le vôtre passe devant, puis celui reçu d'un autre.", dep = { "showDefensives", true } },
 			} },
 			{ "Icône au centre", master = "showCenter", {
 				{ "check", "showCenter", "Icône au centre de la case", "Réponse à l'appel, résurrection en cours, soin refusé car hors de vue, invocation, autre phase, joueur très loin. Éteinte : aucune de ces icônes (un joueur très loin reste estompé).", desc = "Appel, résurrection, hors de vue, invocation, joueur très loin." },

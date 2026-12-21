@@ -35,6 +35,7 @@ rt.globals().ONLY_STEP = os.environ.get('LYORUNE_ETAPE') or None
 # Mise au point : LYORUNE_JUSQUA="lot 4" fait toutes les étapes jusqu'à la première dont le nom contient ce mot, puis s'arrête
 rt.globals().UNTIL_STEP = os.environ.get('LYORUNE_JUSQUA') or None
 rt.globals().ONLY_SHAPES = os.environ.get('LYORUNE_FORMES') or None # balayage : ces formes seulement
+rt.globals().ADDON_DIR = os.path.abspath(addon) # (lecture d'un fichier de l'addon par une étape)
 rt.globals().SWEEP_FILE = os.path.join(here, 'balayage.txt') # cartes du balayage des tailles (fichier local, non publié)
 rt.execute('BEFORE = {} for k in pairs(_G) do BEFORE[k] = true end')
 def lua_files(toc): # les .lua d'un .toc, avec leur dossier
@@ -4741,8 +4742,9 @@ step("refonte 1.26.0, lot 2 : fenetre a chapitres, defilement, recherche", funct
           assert(Z.defaults[item[2]] ~= nil, "reglage inconnu : " .. item[2])
           inChapters[item[2]] = chapter.name
           local choices = kind == "seg" and (type(item[4]) == "table" and item[4] or Z.choices[item[2]]) -- (liste propre : Theme, Texture)
-          assert(kind ~= "seg" or (#choices >= 2 and (item.pick or #choices <= 4)), "trop de choix cote a cote : " .. item[2]) -- (vignettes : elles passent a la ligne)
-          for _, dep in ipairs(item.dep and (type(item.dep[1]) == "table" and item.dep or { item.dep }) or {}) do assert(Z.defaults[dep[1]] ~= nil, "reglage parent inconnu : " .. tostring(dep[1])) end
+          -- (vignettes : elles passent a la ligne ; Mon sort d'urgence : la liste de la classe, vide sans sort, sa ligne se cache, item.only)
+          assert(kind ~= "seg" or ((#choices >= 2 or item.only) and (item.pick or #choices <= 4)), "trop de choix cote a cote : " .. item[2])
+          for _, dep in ipairs(type(item.dep) == "table" and (type(item.dep[1]) == "table" and item.dep or { item.dep }) or {}) do assert(Z.defaults[dep[1]] ~= nil, "reglage parent inconnu : " .. tostring(dep[1])) end
         end
       end
     end
@@ -11018,7 +11020,7 @@ step("1.42.0 : mes recharges sous les cadres, trait de canalisation sur la case 
   local old = { clicks = Z.db.clicks[set], keys = Z.db.hoverKeys[set], variants = (Z.db.clickVariants or {})[set],
     panel = Z.db.cooldownPanel, show = Z.db.cooldownShow, ignored = Z.db.cooldownIgnored, mark = Z.db.channelMark,
     name = C_Spell.GetSpellName, info = C_Spell.GetSpellInfo, known = C_SpellBook.IsSpellKnown, class = Z.class,
-    block = Z.BuffBlock }
+    block = Z.BuffBlock, attack = UnitCanAttack }
   local extra = { [402261] = "Pénitence", [13908] = "Prière du désespoir", [14751] = "Focalisation intérieure" }
   local BASE = { [402261] = 12000, [401859] = 10000, [6346] = 30000, [10060] = 180000, [13908] = 600000, [17] = 4000 }
   local COOL, SECRET_CD = {}, false
@@ -11143,7 +11145,7 @@ step("1.42.0 : mes recharges sous les cadres, trait de canalisation sur la case 
   Z.db.cooldownPanel, Z.db.cooldownShow, Z.db.cooldownIgnored, Z.db.channelMark = old.panel, old.show, old.ignored, old.mark
   C_Spell.GetSpellName, C_Spell.GetSpellInfo, C_SpellBook.IsSpellKnown, Z.class, Z.BuffBlock = old.name, old.info, old.known, old.class, old.block
   C_Spell.GetSpellCooldown = nil
-  rawset(_G, "GetSpellBaseCooldown", nil) rawset(_G, "UnitChannelInfo", nil) rawset(_G, "UnitCanAttack", nil)
+  rawset(_G, "GetSpellBaseCooldown", nil) rawset(_G, "UnitChannelInfo", nil) rawset(_G, "UnitCanAttack", old.attack)
   COMBAT = false
   Z:ApplyClicks()
   Z:Refresh()
@@ -19381,7 +19383,7 @@ step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de l
       page.scroll:ScrollTo(0)
     end
   end
-  assert(parts == 68 and tabs == 29, "parties : " .. parts .. ", onglets : " .. tabs)
+  assert(parts == 69 and tabs == 29, "parties : " .. parts .. ", onglets : " .. tabs) -- (69 : Sauvetage pret, 1.75.0)
   -- Un seul en-tête visible, celui du chapitre ouvert ; il suit sa page
   w.Select("Apparence")
   local heads = 0
@@ -20884,15 +20886,15 @@ step("refonte des options, sous-lot 10c1 : bandes d'illustration de Vie et porte
   local w = Z:OptionsWindow()
   local page = w.Select("Vie et portée")
   -- Une bande par partie, en tête de sa partie, avant ses réglages
-  assert(page.bands and #page.bands == 4, "quatre bandes : " .. tostring(page.bands and #page.bands))
-  local incoming, shield, life, range = page.bands[1], page.bands[2], page.bands[3], page.bands[4]
+  assert(page.bands and #page.bands == 5, "cinq bandes : " .. tostring(page.bands and #page.bands)) -- (la 4e : Sauvetage pret, 1.75.0)
+  local incoming, shield, life, rescue, range = page.bands[1], page.bands[2], page.bands[3], page.bands[4], page.bands[5]
   for i, band in ipairs(page.bands) do
     assert(band.isBand and band.inkStop and band.part, "bande " .. i)
     assert(#band.figs >= 2 and band.figs[1]:IsShown() and band.figs[1].caption:GetText() ~= "", "figures de la bande " .. i)
     -- palette fixe : fond sombre et légendes claires, quel que soit le thème
     assert(band.bg._color[1] < 0.05 and band.figs[1].caption._color[1] > 0.6, "palette fixe de la bande " .. i)
   end
-  assert(#incoming.figs == 3 and #shield.figs == 2 and #life.figs == 5 and #range.figs == 4, "figures de la maquette")
+  assert(#incoming.figs == 3 and #shield.figs == 2 and #life.figs == 5 and #rescue.figs == 3 and #range.figs == 4, "figures de la maquette")
   -- Le réglage change, la bande suit (légende et case), sans rien redessiner d'autre
   Z.SetOptions({ incomingSplit = "MINE" })
   assert(incoming.figs[2].caption:GetText() == UI.Unbreak(L["Seulement le vôtre"]), "legende des soins en route : " .. tostring(incoming.figs[2].caption:GetText()))
@@ -21626,7 +21628,7 @@ step("refonte des options, sous-lot Verif. a : figures des bandes, reperes et ca
       assert(led == count, chapter .. " : " .. led .. " figures menent a un reglage")
       w:Hide()
     end
-    Check("Vie et portée", 3 + 2 + 5 + 4)
+    Check("Vie et portée", 3 + 2 + 5 + 3 + 4)
     Check("Sorts et raccourcis", 3 + 3)
     -- Miniature de l'Accueil : un repère fait comme sa ligne de légende, les cases mènent à la forme
     Z:ToggleOptions("Accueil")
@@ -22154,8 +22156,9 @@ step("refonte des options, sous-lot 10h2 : Joueurs, cinq bandes dessinees par le
     Z:ToggleOptions("Joueurs")
     local w = Z:OptionsWindow()
     local page = w.Select("Joueurs")
-    local role, center, threat, mana, hover = unpack(page.bands)
-    assert(role and center and threat and mana and hover, "cinq bandes")
+    -- (1.75.0 : la bande « Qui a posé le défensif » juste après celle du rôle)
+    local role, defStyle, center, threat, mana, hover = unpack(page.bands)
+    assert(role and defStyle and center and threat and mana and hover, "six bandes")
     -- Sur la case : le tank chef, marque, sous un defensif ; le DPS sans icone sauf « Icone des DPS aussi »
     Z.SetOptions({ showRole = true, showDpsRole = false, showMarker = true, showLeader = true, showDefensives = true, talentRole = true })
     local tank = role.figs[1].cell
@@ -25102,6 +25105,422 @@ step("1.72.0 : profil des l'entree (taille prevue par l'instance, seul, reponse 
   end)
   GetInstanceInfo, GetNumGroupMembers, RAID, INSTANCE = info_, count_, raid_, inside_
   INSTANCE_TYPE = "none" FireEvent("ZONE_CHANGED_NEW_AREA")
+  Z.SetOptions(saved)
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("1.75.0 : defensifs distingues (le sien, recu d'un autre, le votre ; conteneurs empiles, ancien affichage, mode test, options)", function()
+  local L = Z.L
+  local keys = { "showDefensives", "defStyle" }
+  local saved = {}
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  assert(Z.defaults.defStyle == "SAME", "tous pareils au depart")
+  local oldCreate = CreateFrame
+  local made = {}
+  local ok, err = pcall(function()
+    -- 0. Donnees : la Benediction de protection est posee sur un autre, le Bouclier divin non ; deux numeros de plus
+    Z:BuildData()
+    assert(Z.defensiveOtherIds[1022] and not Z.defensiveOtherIds[642], "repere pose sur un autre")
+    assert(Z.defensiveIds[642] and Z.defensiveIds[1022], "tous deux restent des gros defensifs")
+    local found = {}
+    for _, spells in pairs(Z.defensives) do
+      for _, ids in ipairs(spells) do for _, id in ipairs(ids) do found[id] = true end end
+    end
+    assert(found[22842] and found[3169], "Regeneration frenetique et Invulnerabilite")
+    -- place du votre : meme coin en Tuile et Carre, centre sur la meme place en Barre et Bandeau
+    local corner = Z.MyDefensiveRow({ point = "BOTTOMRIGHT", x = -1, y = 1, size = 16, dirX = -1, dirY = 1, perLine = 1, lines = 1 })
+    assert(corner.size == 20 and corner.x == -1 and corner.y == 1 and corner.width == 20 and corner.height == 20, "coin : il grandit vers l'interieur")
+    local strip = Z.MyDefensiveRow({ point = "RIGHT", x = -81, y = -13, size = 16, dirX = -1, dirY = -1, perLine = 1, lines = 1 })
+    assert(strip.size == 20 and strip.x == -79 and strip.y == -13, "bord : centre sur la meme place")
+
+    -- 1. Ancien affichage (sans conteneurs)
+    AURAS = {}
+    local b = CreateFrame("Button", "LyoruneHeaderUnitButton451", Z.header)
+    Z.header:InitButton(b:GetName())
+    made[#made + 1] = b
+    b:SetAttribute("unit", "player")
+    local shield = { name = "Bouclier divin", icon = 21, auraInstanceID = 81, spellId = 642 }
+    local bop = { name = "Bénédiction de protection", icon = 22, auraInstanceID = 82, spellId = 1022 }
+    AURAS["HELPFUL"] = { shield, bop }
+    AURAS["HELPFUL|PLAYER"] = {}
+    Z.db.showDefensives, Z.db.defStyle = true, "SAME"
+    Z:Refresh() Z.UpdateAurasNow(b)
+    local icon = b.defensives[1]
+    assert(icon and icon:IsShown() and icon.texture._tex == 21, "tous pareils : le premier")
+    local c = icon.border.color
+    assert(c[1] == Z.DEFENSIVE_EDGE[1] and c[2] == Z.DEFENSIVE_EDGE[2], "tous pareils : bleu")
+    local small = icon:GetWidth()
+    Z.db.defStyle = "SPLIT" Z.UpdateAurasNow(b)
+    c = icon.border.color
+    assert(icon:IsShown() and icon.texture._tex == 22 and c[1] == Z.DEFENSIVE_OTHER_EDGE[1] and c[2] == Z.DEFENSIVE_OTHER_EDGE[2], "recu d'un autre : or, devant le sien")
+    assert(icon:GetWidth() == small, "recu d'un autre : meme taille")
+    AURAS["HELPFUL|PLAYER"] = { shield }
+    Z.UpdateAurasNow(b)
+    c = icon.border.color
+    assert(icon.texture._tex == 21 and c[1] == Z.DEFENSIVE_MINE_EDGE[1] and c[2] == Z.DEFENSIVE_MINE_EDGE[2], "le votre : vert, devant les deux autres")
+    assert(icon:GetWidth() == math.floor(small * 1.25 + 0.5), "le votre : un quart plus grand")
+    assert(not (b.defensives[2] and b.defensives[2]:IsShown()), "un seul a la fois")
+    AURAS["HELPFUL"], AURAS["HELPFUL|PLAYER"] = { shield }, {}
+    Z.UpdateAurasNow(b)
+    assert(icon.texture._tex == 21 and icon.border.color[1] == Z.DEFENSIVE_EDGE[1] and icon:GetWidth() == small, "le sien : bleu, a sa taille")
+    -- un sort qui n'est pas un gros defensif ne compte pas, meme pose par moi
+    AURAS["HELPFUL|PLAYER"] = { { name = "Rénovation", icon = 23, auraInstanceID = 83, spellId = 139 } }
+    Z.UpdateAurasNow(b)
+    assert(icon.texture._tex == 21 and icon.border.color[1] == Z.DEFENSIVE_EDGE[1], "mon soin n'est pas un defensif")
+    Z.db.showDefensives = false Z.UpdateAurasNow(b)
+    assert(not icon:IsShown(), "defensifs coupes : rien")
+    Z.db.showDefensives = true
+    AURAS = {}
+    pcall(b.SetAttribute, b, "unit", nil)
+
+    -- 2. Conteneurs du jeu : trois a la meme place, par-dessus dans l'ordre
+    CreateFrame = function(kind, name, parent, template)
+      local f = oldCreate(kind, name, parent, template)
+      function f:SetFrameLevel(level) self.level = level end
+      function f:GetFrameLevel() return self.level or 1 end
+      if kind ~= "AuraContainer" then return f end
+      f.groups, f.slots = {}, {}
+      function f:SetPoint(point, relative, relPoint, x, y) self.point = { point, x, y } end
+      function f:AddAuraGroup(key, filter, options)
+        self.groups[key] = { filter = filter, candidates = options.candidateFilters or {}, max = options.maxFrameCount,
+          size = options.layout.elementWidth }
+        options.initializeFrame(oldCreate("Button", nil, self))
+      end
+      function f:AddAuraSlot(key, filter, options)
+        local button = oldCreate("Button", nil, self)
+        self.slots[key] = { filter = filter, button = button }
+        options.initializeFrame(button)
+        return button
+      end
+      function f:SetEnabled(on) self.enabled = on end
+      function f:SetUnit(unit) self.unit = unit end
+      function f:UpdateAllAuras() end
+      return f
+    end
+    AuraContainerSortMethod = { Default = 0 } AuraContainerSortDirection = { Normal = 0 }
+    AnchorUtil = { FlowDirection = { Right = 1, Left = 2, Up = 3, Down = 4 }, FlowLayoutAxis = { Horizontal = 1, Vertical = 2 } }
+    Enum.CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 1, Icon = 3 }
+    Z.db.defStyle = "SAME"
+    local box = CreateFrame("Button", "LyoruneHeaderUnitButton452", Z.header)
+    Z.header:InitButton(box:GetName())
+    made[#made + 1] = box
+    box:SetAttribute("unit", "player")
+    Z:Refresh()
+    assert(box.boxes and box.boxes.defensives.groups.defensives, "conteneurs")
+    assert(not box.boxes.defOther and not box.boxes.defMine, "tous pareils : pas de conteneur de plus")
+    assert(box.boxes.defensives.groups.defensives.max == Z.DefensiveCount(), "tous pareils : comme avant")
+    Z.db.defStyle = "SPLIT" Z:Refresh()
+    local own, other, mine = box.boxes.defensives, box.boxes.defOther, box.boxes.defMine
+    assert(other and mine and other.unit == "player" and mine.unit == "player" and other.enabled and mine.enabled, "distinguer : deux conteneurs de plus")
+    local gs, go, gm = own.groups.defensives, other.groups.defOther, mine.groups.defMine
+    assert(gs.filter == "HELPFUL" and gs.max == 1 and gs.candidates.includeSpellIDs[642], "le sien : tous, un seul")
+    assert(go.filter == "HELPFUL" and go.max == 1 and go.candidates.includeSpellIDs[1022] and not go.candidates.includeSpellIDs[642], "recu d'un autre : les sorts poses sur un autre")
+    assert(gm.filter == "HELPFUL|PLAYER" and gm.max == 1 and gm.candidates.includeSpellIDs[642] and gm.candidates.includeSpellIDs[1022], "le votre : filtre PLAYER, tous")
+    assert(go.size == gs.size and gm.size == math.floor(gs.size * 1.25 + 0.5), "le votre un quart plus grand")
+    assert(own:GetFrameLevel() < other:GetFrameLevel() and other:GetFrameLevel() < mine:GetFrameLevel(), "par-dessus dans l'ordre")
+    assert(mine:GetFrameLevel() < box.boxes.controls:GetFrameLevel() and mine:GetFrameLevel() < box.top:GetFrameLevel(), "sous les controles et le nom")
+    local row = Z.AuraRows().defensives
+    local spot = Z.MyDefensiveRow(row)
+    assert(other.point[1] == own.point[1] and other.point[2] == own.point[2] and other.point[3] == own.point[3], "recu d'un autre : meme place")
+    local dx, dy = Z.Offset("defensives")
+    assert(mine.point[1] == spot.point and mine.point[2] == spot.x + dx and mine.point[3] == spot.y + dy, "le votre : sa place")
+    local lines = {}
+    Z.DescribeAuraBoxes(box, function(line) lines[#lines + 1] = line end)
+    local said = table.concat(lines, "\n")
+    assert(said:find("defOther :", 1, true) and said:find("defMine :", 1, true), "releve /lyorune auras")
+    Z.db.defStyle = "SAME" Z:Refresh()
+    assert(not box.boxes.defOther and not box.boxes.defMine, "retour a tous pareils : conteneurs retires")
+    Z.db.defStyle = "SPLIT" Z.db.showDefensives = false Z:Refresh()
+    assert(not box.boxes.defMine and not box.boxes.defensives.groups.defensives, "defensifs coupes : rien")
+    Z.db.showDefensives = true
+    pcall(box.SetAttribute, box, "unit", nil)
+    CreateFrame = oldCreate
+    AuraContainerSortMethod, AuraContainerSortDirection, AnchorUtil = nil, nil, nil
+    Enum.CustomAuraButtonDispelTypeTextureStyle = nil
+    Z:Refresh()
+
+    -- 3. Case temoin : le votre ; bande : la sorte posee ; tous pareils : bleu
+    local fake = Z.FakeCell(UIParent)
+    Z.db.defStyle = "SPLIT"
+    Z.DrawFakeCell(fake, 1, true, 130, 50)
+    c = fake.defensives[1].border.color
+    assert(fake.defensives[1]:IsShown() and c[2] == Z.DEFENSIVE_MINE_EDGE[2], "case temoin : le votre en vert")
+    Z.DrawFakeCell(fake, 3, false, 130, 50, nil, Z.FakePose({ defensive = true, defKind = "OTHER" }))
+    assert(fake.defensives[1].border.color[1] == Z.DEFENSIVE_OTHER_EDGE[1] and fake.defensives[1].border.color[2] == Z.DEFENSIVE_OTHER_EDGE[2], "bande : or")
+    Z.db.defStyle = "SAME"
+    Z.DrawFakeCell(fake, 3, false, 130, 50, nil, Z.FakePose({ defensive = true, defKind = "MINE" }))
+    assert(fake.defensives[1].border.color[1] == Z.DEFENSIVE_EDGE[1], "tous pareils : bleu, meme pour le votre")
+
+    -- 4. Options : la bande et ses vignettes suivent le reglage, qui depend des gros defensifs
+    Z.SetOptions({ showDefensives = true, defStyle = "SPLIT" })
+    Z:ToggleOptions("Joueurs")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Joueurs")
+    local band = page.bands[2]
+    assert(band and band.count == 3, "trois vignettes en Distinguer")
+    assert(band.figs[1].said == L["Le sien : bleu"] and band.figs[2].said == L["Reçu d'un autre : or"]
+      and band.figs[3].said == L["Posé par vous : vert, plus grand, devant"], "legendes")
+    local third = band.figs[3].cell.defensives[1]
+    assert(third:IsShown() and third.border.color[2] == Z.DEFENSIVE_MINE_EDGE[2], "Kesh : le votre en vert")
+    assert(third:GetWidth() > band.figs[1].cell.defensives[1]:GetWidth(), "le votre plus grand")
+    Z.SetOptions({ defStyle = "SAME" })
+    assert(band.count == 1 and band.figs[1].said == L["Le même liseré bleu, quel que soit le lanceur"], "une vignette en Tous pareils")
+    local line = page.content.settings.defStyle.part.widget
+    assert(line and line.tiles and #line.tiles == 2, "deux vignettes du choix")
+    w:Hide()
+  end)
+  CreateFrame = oldCreate
+  AuraContainerSortMethod, AuraContainerSortDirection, AnchorUtil = nil, nil, nil
+  Enum.CustomAuraButtonDispelTypeTextureStyle = nil
+  for _, button in ipairs(made) do pcall(button.SetAttribute, button, "unit", nil) end
+  AURAS = {}
+  Z.SetOptions(saved)
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("1.75.0 : sauvetage pret (sort d'urgence pret sous le seuil de vie basse, en combat ; recharge, mort, ennemi ; mode test, options)", function()
+  local L = Z.L
+  local saved = { rescue = Z.db.rescue, rescueSpell = Z.db.rescueSpell, lowHealth = Z.db.lowHealth, lowHealthAt = Z.db.lowHealthAt }
+  assert(Z.defaults.rescue == false and Z.defaults.rescueSpell == 0, "eteint au depart, aucun sort choisi")
+  assert(Z.notInProfile.rescue and Z.notInProfile.rescueSpell, "un choix de soigneur, un sort de ma classe : hors des profils")
+  -- jamais partages : ni exportes, ni acceptes dans un code recu
+  Z.db.rescue, Z.db.rescueSpell = true, 402174
+  local shared = Z:Export()
+  assert(not shared:find("rescue", 1, true), "sauvetage pret : jamais exporte")
+  Z.db.rescue, Z.db.rescueSpell = false, 0
+  assert(Z:Import("Lyorune2;rescue=btrue;rescueSpell=n402174;width=n" .. Z.db.width) and Z.db.rescue == false and Z.db.rescueSpell == 0, "sauvetage pret : jamais importe")
+  for _, class in ipairs({ "PRIEST", "DRUID", "PALADIN", "SHAMAN" }) do assert(#Z.rescueSpells[class] >= 2, "sorts d'urgence : " .. class) end
+  local old = { name = C_Spell.GetSpellName, known = C_SpellBook.IsSpellKnown, texture = C_Spell.GetSpellTexture,
+    cooldown = C_Spell.GetSpellCooldown, curve = C_CurveUtil.CreateColorCurve, class = Z.class, attack = UnitCanAttack }
+  local names = { [402004] = "Suppression de la douleur", [402174] = "Pénitence" }
+  local known = { [402004] = true }
+  local cooling, secret, asked, empty = {}, false, 0, false
+  local gcd = false -- recharge globale : false, "event" (isOnGCD sur, dans SPELL_UPDATE_COOLDOWN) ou "stale" (hors evenement)
+  local b
+  -- (l'ecouteur compte ses passages : une ecoute oubliee se voit meme sans sort connu)
+  local check, heard = Z.CheckRescue, 0
+  Z.CheckRescue = function(...) heard = heard + 1 return check(...) end
+  local ok, err = pcall(function()
+    C_Spell.GetSpellName = function(id) return names[id] or old.name(id) end
+    C_SpellBook.IsSpellKnown = function(id) if names[id] then return known[id] or false end return old.known(id) end
+    C_Spell.GetSpellTexture = function(id) if id == 402004 or id == "Suppression de la douleur" then return 7001 end
+      if id == 402174 or id == "Pénitence" then return 7002 end return old.texture(id) end
+    C_Spell.GetSpellCooldown = function(id)
+      if id == 61304 then if gcd then return { isActive = true } end return end
+      if empty and (id == 402004 or id == 402174) then return nil end
+      if id == "Suppression de la douleur" or id == "Pénitence" then
+        asked = asked + 1
+        if empty then return nil end
+        if secret then return { isActive = MakeSecret(true), isOnGCD = MakeSecret(false) } end
+        local onGCD = false
+        if gcd and not cooling[id] then onGCD = gcd == "event" or nil end
+        return { isActive = cooling[id] or gcd ~= false, isOnGCD = onGCD }
+      end
+    end
+    C_CurveUtil.CreateColorCurve = function() -- (la vraie courbe de vie basse, evaluee a HEALTH_PCT)
+      local c = { points = {} }
+      function c:SetType() end
+      function c:AddPoint(x, color) self.points[#self.points + 1] = { x, color } end
+      function c:Evaluate(x)
+        local found = self.points[1][2]
+        for _, p in ipairs(self.points) do if x >= p[1] then found = p[2] end end
+        return found
+      end
+      return c
+    end
+
+    -- 0. Mon sort : la liste de ma classe ; le premier que je connais, sinon celui choisi s'il est connu
+    local all, mine = Z.RescueChoices(), Z.RescueChoices(true)
+    assert(#all == 2 and all[1][1] == 402004 and all[2][2] == "Pénitence" and #mine == 1, "liste de la classe, sorts connus")
+    Z.db.rescueSpell = 402174
+    assert(Z.RescueSpell() == 402004, "un sort inconnu ne se choisit pas : le premier connu")
+    known[402174] = true
+    local id, name = Z.RescueSpell()
+    assert(id == 402174 and name == "Pénitence", "le sort choisi, une fois connu")
+    Z.db.rescueSpell = 0
+    assert(Z.RescueSpell() == 402004, "rien de choisi : le premier")
+
+    -- 1. Eteint : aucune ecoute, rien sur les cases
+    Z.SetOptions({ rescue = false, lowHealth = true, lowHealthAt = 25 })
+    asked, heard = 0, 0
+    FireEvent("SPELL_UPDATE_COOLDOWN")
+    assert(asked == 0 and heard == 0 and not Z.RescueReady() and Z.RescueTexture() == nil, "eteint : aucune ecoute")
+    b = CreateFrame("Button", "LyoruneHeaderUnitButton453", Z.header)
+    Z.header:InitButton(b:GetName())
+    b:SetAttribute("unit", "player")
+    Z:Refresh()
+    COMBAT = true FireEvent("PLAYER_REGEN_DISABLED") RunUpdates()
+    HEALTH_PCT = 0.1 Z.cellUpdates.health(b)
+    assert(not (b.rescueIcon and b.rescueIcon:IsShown()), "eteint : pas d'icone")
+
+    -- 2. Allume : sous le seuil, en combat, sort pret : l'icone au centre, liseré vert, image du sort
+    Z.SetOptions({ rescue = true })
+    assert(Z.RescueReady() and Z.RescueTexture() == 7001, "pret")
+    Z.cellUpdates.health(b)
+    local icon = b.rescueIcon
+    assert(icon and icon:IsShown() and icon:GetAlpha() == 1 and icon.texture._tex == 7001, "vie basse et sort pret : l'icone")
+    assert(icon.border.color[2] == Z.RESCUE_EDGE[2] and icon:GetFrameLevel() == b.over:GetFrameLevel() + 6, "liseré vert, au-dessus des controles")
+    HEALTH_PCT = 0.8 Z.cellUpdates.health(b)
+    assert(icon:GetAlpha() == 0, "au-dessus du seuil : rien")
+    HEALTH_PCT = 0.1 Z.cellUpdates.health(b)
+    -- en recharge : rien ; la fin de la recharge sans evenement : le passage de la portee la revoit en combat
+    cooling["Suppression de la douleur"] = true
+    FireEvent("SPELL_UPDATE_COOLDOWN")
+    assert(not Z.RescueReady() and not icon:IsShown(), "en recharge : pas d'icone")
+    cooling["Suppression de la douleur"] = nil
+    b:Show() TICK()
+    assert(Z.RescueReady() and icon:IsShown() and icon:GetAlpha() == 1, "fin de recharge vue par le passage de la portee")
+    -- recharge secrete : rien de montre, aucune erreur
+    secret = true FireEvent("SPELL_UPDATE_COOLDOWN")
+    assert(not Z.RescueReady() and not icon:IsShown(), "recharge secrete : rien")
+    secret = false FireEvent("SPELL_UPDATE_COOLDOWN")
+    assert(icon:IsShown(), "de nouveau pret")
+    -- recharge globale : prete dans l'evenement ; hors de lui isOnGCD n'est pas sur, la reponse d'avant reste
+    gcd = "event" FireEvent("SPELL_UPDATE_COOLDOWN")
+    assert(Z.RescueReady() and icon:IsShown(), "recharge globale : pret")
+    gcd = "stale" b:Show() TICK()
+    assert(Z.RescueReady() and icon:IsShown(), "recharge globale hors evenement : toujours pret")
+    -- vraie recharge partie pendant la recharge globale : l'evenement la dit ; la portee ne la defait pas
+    cooling["Suppression de la douleur"] = true gcd = "event" FireEvent("SPELL_UPDATE_COOLDOWN")
+    assert(not Z.RescueReady() and not icon:IsShown(), "vraie recharge : rien")
+    gcd = "stale" TICK()
+    assert(not Z.RescueReady(), "vraie recharge, recharge globale hors evenement : toujours en recharge")
+    cooling["Suppression de la douleur"] = nil gcd = false TICK()
+    assert(Z.RescueReady() and icon:IsShown(), "recharge finie, sans recharge globale : pret")
+    -- le jeu ne repond rien, ni par le nom ni par le numero : jamais « pret »
+    empty = true FireEvent("SPELL_UPDATE_COOLDOWN")
+    assert(not Z.RescueReady() and not icon:IsShown(), "reponse vide : pas pret")
+    empty = false FireEvent("SPELL_UPDATE_COOLDOWN")
+    assert(icon:IsShown(), "pret apres une reponse vide")
+    -- vie et hostilite secretes (en combat) : aucune comparaison, l'icone suit la courbe
+    SECRET = true Z.cellUpdates.health(b) SECRET = false
+    assert(icon:IsShown() and icon:GetAlpha() == 1, "vie secrete : l'icone, sans erreur")
+    UnitCanAttack = function() return MakeSecret(true) end
+    Z.cellUpdates.health(b)
+    assert(icon:IsShown(), "hostilite secrete : l'icone reste")
+    UnitCanAttack = old.attack
+    -- sans la barre rouge : le seuil sert quand meme ; sort en recharge, la vie n'est pas lue
+    Z.SetOptions({ lowHealth = false })
+    cooling["Suppression de la douleur"] = true FireEvent("SPELL_UPDATE_COOLDOWN")
+    local readLife, oldPct = 0, UnitHealthPercent
+    UnitHealthPercent = function(...) readLife = readLife + 1 return oldPct(...) end
+    Z.cellUpdates.health(b)
+    UnitHealthPercent = oldPct
+    assert(readLife == 0 and not icon:IsShown(), "sans barre rouge, sort en recharge : vie pas lue")
+    cooling["Suppression de la douleur"] = nil FireEvent("SPELL_UPDATE_COOLDOWN")
+    Z.cellUpdates.health(b)
+    assert(icon:IsShown() and icon:GetAlpha() == 1 and b.low.fill:GetAlpha() == 0, "sans barre rouge : l'icone seule")
+    Z.SetOptions({ lowHealth = true })
+    -- ennemi (joueur controle) et mort : rien
+    ENEMIES.player = true Z.cellUpdates.health(b)
+    assert(not icon:IsShown(), "joueur ennemi : rien")
+    ENEMIES.player = nil
+    DEAD = true FireEvent("UNIT_HEALTH", b.unit) RunUpdates()
+    assert(not icon:IsShown(), "mort : rien")
+    DEAD = false FireEvent("UNIT_HEALTH", b.unit) RunUpdates()
+    assert(icon:IsShown(), "vivant de nouveau")
+    -- hors combat : invisible
+    COMBAT = false FireEvent("PLAYER_REGEN_ENABLED") RunUpdates()
+    assert(not icon:IsShown(), "hors combat : rien (cachee)")
+    -- recharge finie hors combat sans que le jeu previenne : relue a l'entree en combat, l'icone tout de suite
+    cooling["Suppression de la douleur"] = true FireEvent("SPELL_UPDATE_COOLDOWN")
+    cooling["Suppression de la douleur"] = nil
+    assert(not Z.RescueReady(), "en recharge hors combat")
+    COMBAT = true FireEvent("PLAYER_REGEN_DISABLED") RunUpdates()
+    assert(Z.RescueReady() and icon:IsShown() and icon:GetAlpha() == 1, "entree en combat : recharge relue")
+    -- un autre sort choisi : son image ; un sort appris plus tard (grimoire relu)
+    Z.SetOptions({ rescueSpell = 402174 })
+    assert(icon.texture._tex == 7002, "image du sort choisi")
+    known[402174] = nil FireEvent("SPELLS_CHANGED")
+    assert(icon.texture._tex == 7001, "sort oublie : le premier connu")
+    known[402174] = true
+    -- aucun sort connu : rien a montrer, aucune ecoute des recharges
+    known[402004], known[402174] = nil, nil FireEvent("SPELLS_CHANGED")
+    asked, heard = 0, 0 FireEvent("SPELL_UPDATE_COOLDOWN")
+    assert(not icon:IsShown() and Z.RescueTexture() == nil and asked == 0 and heard == 0, "sans sort connu : rien")
+    known[402004] = true FireEvent("SPELLS_CHANGED")
+    assert(icon:IsShown(), "sort appris : l'icone revient")
+    Z.SetOptions({ rescue = false })
+    assert(not icon:IsShown(), "eteint : l'icone part")
+    asked, heard = 0, 0 FireEvent("SPELL_UPDATE_COOLDOWN") FireEvent("SPELLS_CHANGED")
+    assert(asked == 0 and heard == 0 and Z.RescueTexture() == nil and not Z.RescueReady(), "eteint apres allume : plus d'ecoute")
+
+    -- 3. Case temoin : toujours ; bande : selon la pose
+    Z.SetOptions({ rescue = true, rescueSpell = 0 })
+    local fake = Z.FakeCell(UIParent)
+    Z.DrawFakeCell(fake, 1, true, 130, 50)
+    assert(fake.rescueIcon and fake.rescueIcon:IsShown() and fake.rescueIcon.texture._tex == 7001, "case temoin : l'icone")
+    Z.DrawFakeCell(fake, 3, false, 130, 50, nil, Z.FakePose({ health = 20, rescue = false }))
+    assert(not fake.rescueIcon:IsShown(), "bande : en recharge, rien")
+
+    -- 4. Options : bande de trois vignettes, choix du sort (un sort inconnu pali, impossible a choisir), sans sort : la phrase
+    known[402174] = nil FireEvent("SPELLS_CHANGED")
+    Z:ToggleOptions("Vie et portée")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Vie et portée")
+    local band
+    for _, one in ipairs(page.bands) do if one.figs[2] and one.figs[2].said == L["En recharge : pas d'icône, pas de fausse promesse"] then band = one end end
+    assert(band and band.count == 3, "trois vignettes")
+    assert(band.figs[1].said == L["Vie basse et %s disponible : l'icône paraît"]:format("Suppression de la douleur") and band.figs[3].said == L["Au-dessus du seuil : rien"], "legendes")
+    assert(band.figs[1].cell.rescueIcon and band.figs[1].cell.rescueIcon:IsShown(), "Kesh : l'icone")
+    assert(not (band.figs[2].cell.rescueIcon and band.figs[2].cell.rescueIcon:IsShown()), "en recharge : rien")
+    local picks = page.content.settings.rescueSpell
+    assert(picks and #picks.tiles == 2 and picks.tiles[1].chosen and picks.tiles[2]:GetAlpha() < 1, "deux vignettes, l'inconnue palie")
+    picks.tiles[2]:Run("OnClick", "LeftButton")
+    assert(Z.db.rescueSpell == 0 and picks.tiles[1].chosen, "un sort inconnu ne se choisit pas")
+    known[402174] = true FireEvent("SPELLS_CHANGED")
+    picks:Update()
+    assert(picks.tiles[2]:GetAlpha() == 1, "sort appris : vignette pleine")
+    picks.tiles[2]:Run("OnClick", "LeftButton")
+    assert(Z.db.rescueSpell == 402174 and picks.tiles[2].chosen, "choisi")
+    -- seuil de vie basse : jamais grise tant que le sauvetage s'en sert
+    Z.SetOptions({ lowHealth = false })
+    assert(not page.content.settings.lowHealthAt.part.dimmed, "seuil net : le sauvetage s'en sert")
+    Z.SetOptions({ rescue = false })
+    assert(page.content.settings.lowHealthAt.part.dimmed, "seuil grise : ni barre rouge ni sauvetage")
+    Z.SetOptions({ rescue = true, lowHealth = true })
+    -- le premier sort rechoisi : la valeur d'installation, pas un reglage change
+    picks.tiles[1]:Run("OnClick", "LeftButton")
+    assert(Z.db.rescueSpell == 0 and picks.tiles[1].chosen, "premier sort : valeur d'installation")
+    picks.tiles[2]:Run("OnClick", "LeftButton")
+    Z.FlushOptionDrawings() -- (la bande se redessine a son tour)
+    assert(band.figs[1].said == L["Vie basse et %s disponible : l'icône paraît"]:format("Pénitence"), "la legende suit le sort")
+    Z.SetOptions({ rescue = false })
+    assert(band.figs[1].said == L["Vie basse seulement"], "eteint : vie basse seulement")
+    w:Hide()
+    -- un sort d'urgence appris, sauvetage eteint, options ouvertes : la page suit (relecture du grimoire)
+    local pages, oldPages = 0, Z.RefreshOptionPages
+    Z.RefreshOptionPages = function(...) pages = pages + 1 return oldPages(...) end
+    known[402004], known[402174] = nil, nil FireEvent("SPELLS_CHANGED")
+    pages = 0
+    known[402004] = true FireEvent("SPELLS_CHANGED")
+    Z.RefreshOptionPages = oldPages
+    assert(pages == 1, "sort appris, sauvetage eteint : la page suit")
+    known[402174] = true
+    -- une classe sans sort d'urgence : la phrase, pas de choix, aucune icone
+    Z.class = "WARRIOR"
+    assert(#Z.RescueChoices() == 0 and Z.RescueSpell() == nil, "guerrier : aucun sort")
+    Z.SetOptions({ rescue = true })
+    page = w.Select("Vie et portée")
+    local note
+    for _, part in ipairs(page.parts) do if part.item and part.item[1] == "note" and part.item[2]:find("aucun sort d'urgence", 1, true) then note = part end end
+    assert(page.content.settings.rescueSpell.part.hidden and note and not note.hidden and Z.RescueTexture() == nil, "guerrier : choix cache, la phrase, aucune icone")
+    Z.class = old.class
+    Z.SetOptions({ rescue = false })
+    -- connexion (ou /reload en combat) : le sauvetage se prepare seul, sans attendre un Z:Refresh
+    local source = io.open(ADDON_DIR .. "/Rescue.lua"):read("*a")
+    assert(source:find('Z:On%("PLAYER_LOGIN", function%(%) Z:Try%("sauvetage prêt", Z.RefreshRescue, Z%) end%)'), "connexion : RefreshRescue")
+  end)
+  Z.class = old.class
+  Z.CheckRescue = check
+  C_Spell.GetSpellName, C_SpellBook.IsSpellKnown, C_Spell.GetSpellTexture = old.name, old.known, old.texture
+  C_Spell.GetSpellCooldown, C_CurveUtil.CreateColorCurve, UnitCanAttack = old.cooldown, old.curve, old.attack
+  HEALTH_PCT, DEAD = false, false
+  ENEMIES.player = nil
+  if b then pcall(b.SetAttribute, b, "unit", nil) end
+  COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
   Z.SetOptions(saved)
   Z:Refresh()
   assert(ok, err)

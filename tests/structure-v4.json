@@ -194,6 +194,14 @@
     ]
    },
    {
+    "title": "Sauvetage prêt",
+    "tab": null,
+    "master": "rescue",
+    "keys": [
+     "rescueSpell"
+    ]
+   },
+   {
     "title": "Portée",
     "tab": null,
     "master": null,

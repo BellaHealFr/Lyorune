@@ -72,6 +72,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Boucliers (en bande ou à la suite de la vie, avec au choix ce qui reste à absorber, même en combat).
 - Absorption de soins.
 - Vie basse (la vie restante passe au rouge, en combat ; la bordure rouge reste celle de la menace).
+- Sauvetage prêt : sous le seuil de vie basse, en combat, l'icône de votre sort d'urgence au centre de la case, seulement s'il est prêt.
 - Joueurs en bonne santé estompés pour que les blessés ressortent.
 
 ### Mana
@@ -88,7 +89,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
   de vos soins, avec leurs secondes ; au choix, les soins sur la durée des autres soigneurs, bordés de gris, après les
   vôtres).
 - Auras privées des boss.
-- Gros défensifs des joueurs (Mur protecteur, Bouclier divin, Écorce...).
+- Gros défensifs des joueurs (Mur protecteur, Bouclier divin, Écorce...), et au choix qui les a posés : le sien en bleu, reçu d'un autre en or, le vôtre en vert.
 - Joueurs étourdis, apeurés ou métamorphosés.
 - Résurrection et invocation : en cours, reçue avec le temps qu'il reste pour accepter, coche verte quand le
   joueur se relève.

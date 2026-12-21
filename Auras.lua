@@ -36,13 +36,19 @@ Z.LOCKOUT_BAR = { 0.45, 0.45, 0.50 }
 
 -- Liste des auras d'un joueur pour un filtre donné (nil si le client refuse le filtre). Pendant la mise à jour
 -- d'une case (UpdateAuras), une même liste n'est lue qu'une fois : soins, défensifs, boisson, buffs manquants et
--- buffs uniques la partagent (aucune n'est modifiée par ceux qui la lisent).
-local reading, read, readCount = nil, {}, {} -- unité en cours de mise à jour, listes lues (false : refusée), tailles
+-- buffs uniques la partagent (aucune n'est modifiée par ceux qui la lisent). Rangées par taille : une lecture à 40
+-- (défensifs distingués) n'efface pas celle à 16.
+local reading, read = nil, {} -- unité en cours de mise à jour, listes lues par taille puis par filtre (false : refusée)
 local function Auras(unit, filter, count)
-	if reading == unit and readCount[filter] == count then return read[filter] or nil end
+	local size = count or 0
+	local lists = reading == unit and read[size]
+	if lists and lists[filter] ~= nil then return lists[filter] or nil end
 	local ok, list = pcall(GetUnitAuras, unit, filter, count, SORT, 1)
 	list = ok and list or nil
-	if reading == unit then read[filter], readCount[filter] = list or false, count end
+	if reading == unit then
+		if not lists then lists = {} read[size] = lists end
+		lists[filter] = list or false
+	end
 	return list
 end
 
@@ -464,15 +470,36 @@ function Z.DarkenIcon(icon)
 	icon.texture:SetVertexColor(Z.LOCKOUT_SHADE, Z.LOCKOUT_SHADE, Z.LOCKOUT_SHADE)
 end
 
--- Liseré des gros défensifs (bleu clair) et du contrôle subi (rouge) : on les distingue des affaiblissements
+-- Liseré des gros défensifs (bleu clair) et du contrôle subi (rouge) : on les distingue des affaiblissements.
+-- « Distinguer » (réglage « defStyle », 1.75.0, maquette du ciblage) : or pour un défensif reçu d'un autre, vert pour
+-- le vôtre ; le sien garde le bleu.
 Z.DEFENSIVE_EDGE = { 0.45, 0.80, 1.00 }
+Z.DEFENSIVE_OTHER_EDGE = { 1.00, 0.82, 0.00 } -- (#ffd100)
+Z.DEFENSIVE_MINE_EDGE = { 0.25, 0.86, 0.35 } -- (#3fdc5a)
 Z.CONTROL_EDGE = { 1.00, 0.30, 0.20 }
 
-function Z.DefensiveIcon(b, index)
+-- Le gros défensif posé par vous, avec « Distinguer » : un quart plus grand (20 pixels pour 16, comme un
+-- affaiblissement à dissiper agrandi), à la place des autres et par-dessus. Accroché au même coin en Tuile et en
+-- Carré (il grandit vers le haut et la gauche, dans la case) ; centré sur la même place en Barre et en Bandeau.
+-- row : la rangée des défensifs (Z.AuraRows) ; rend une rangée d'une icône, à sa taille.
+function Z.MyDefensiveRow(row)
+	local mine = {}
+	for key, value in pairs(row) do mine[key] = value end
+	local size = math.floor(row.size * 1.25 + 0.5)
+	if row.point == "RIGHT" or row.point == "LEFT" then mine.x = row.x - row.dirX * math.floor((size - row.size) / 2) end
+	mine.size, mine.width, mine.height, mine.perLine, mine.lines = size, size, size, 1, 1
+	return mine
+end
+
+-- kind : "OTHER" (reçu d'un autre, or), "MINE" (le vôtre, vert et plus grand), sinon le liseré bleu
+local DEFENSIVE_EDGES = { OTHER = Z.DEFENSIVE_OTHER_EDGE, MINE = Z.DEFENSIVE_MINE_EDGE }
+function Z.DefensiveIcon(b, index, kind)
 	local dx, dy = Z.Offset("defensives")
 	b.defensives = b.defensives or {}
-	local icon = RowIcon(b, b.defensives, index, (b.rows or Z.AuraRows()).defensives, dx, dy)
-	icon.border:SetColor(Z.DEFENSIVE_EDGE[1], Z.DEFENSIVE_EDGE[2], Z.DEFENSIVE_EDGE[3], 1)
+	local row = (b.rows or Z.AuraRows()).defensives
+	local icon = RowIcon(b, b.defensives, index, kind == "MINE" and Z.MyDefensiveRow(row) or row, dx, dy)
+	local edge = DEFENSIVE_EDGES[kind] or Z.DEFENSIVE_EDGE
+	icon.border:SetColor(edge[1], edge[2], edge[3], 1)
 	return icon
 end
 
@@ -501,6 +528,27 @@ function Z.LossIcon(b)
 	if not cooldown.cell then -- la fin du cadran relit la case (le jeu ne prévient pas toujours) : elle se cache, ou une autre suit
 		cooldown.cell = b
 		cooldown:SetScript("OnCooldownDone", function(self) Z:Try("perte de contrôle", Z.UpdateLoss, self.cell) end)
+	end
+	return icon
+end
+
+-- Sauvetage prêt (Rescue.lua, 1.75.0) : l'icône de mon sort d'urgence, à la place et à la taille du contrôle, par-dessus
+-- les icônes du centre (+6, comme le contrôle à dissiper ; sous le nom et les textes, +7), liseré vert, sans cadran.
+-- Replacée seulement quand les rangées de la case changent (Style) : elle suit chaque changement de vie.
+Z.RESCUE_EDGE = { 0.25, 0.86, 0.35 } -- (#3fdc5a, maquette du ciblage : addVie)
+function Z.RescueIcon(b)
+	local icon, rows, texture = b.rescueIcon, b.rows, Z.RescueTexture()
+	if not icon or not rows or icon.zRows ~= rows then
+		icon = CenterIcon(b, "rescueList", "rescueIcon", 6)
+		icon.zRows = rows
+		local edge = Z.RESCUE_EDGE
+		icon.border:SetColor(edge[1], edge[2], edge[3], 1)
+		icon.cooldown:Clear()
+		icon.count:SetText("")
+	end
+	if icon.zTexture ~= texture then
+		icon.texture:SetTexture(texture)
+		icon.zTexture = texture
 	end
 	return icon
 end
@@ -717,6 +765,7 @@ function Z.HideAuras(b)
 	Z.HideBuffIcons(b)
 	if b.drinkIcon then b.drinkIcon:Hide() end
 	if b.glow then b.glow:Hide() end
+	if b.rescueIcon then b.rescueIcon:Hide() end -- (sauvetage prêt : revient au prochain changement de vie)
 	-- perte de contrôle (Loss.lua) : cachée, ou remise à sa nouvelle place sur une vraie case qui l'écoute
 	if Z.UpdateLoss then Z.UpdateLoss(b) end
 end
@@ -832,6 +881,13 @@ end
 local function IsDefensive(aura)
 	local id = aura.spellId
 	return Z.db.showDefensives and not issecret(id) and Z.defensiveIds ~= nil and Z.defensiveIds[id] == true
+end
+
+-- Le premier gros défensif d'une liste d'auras (de ceux de « only » : Z.defensiveOtherIds), ou nil
+local function FirstDefensive(list, only)
+	for _, aura in ipairs(list or {}) do
+		if IsDefensive(aura) and (not only or only[aura.spellId]) then return aura end
+	end
 end
 
 -- Un affaiblissement qui bloque un de mes sorts (Âme affaiblie) ? Montré alors au bout de mes soins
@@ -1496,11 +1552,24 @@ local function UpdateWithReading(b)
 	-- 5. Gros défensifs, posés par n'importe qui, et contrôle subi (étourdi, apeuré, métamorphosé)
 	shown = 0
 	local helpful = not enemy and db.showDefensives and next(Z.defensiveIds or {}) and Auras(unit, "HELPFUL", 40)
-	for i = 1, helpful and #helpful or 0 do
-		if shown >= Z.DefensiveCount() then break end
-		if IsDefensive(helpful[i]) then
-			shown = shown + 1
-			ShowAura(Z.DefensiveIcon(b, shown), unit, helpful[i])
+	if helpful and db.defStyle == "SPLIT" then
+		-- « Distinguer » (1.75.0) : un seul, le vôtre d'abord (filtre PLAYER du jeu), puis un reçu d'un autre, puis le sien
+		local aura, kind = FirstDefensive(Auras(unit, "HELPFUL|PLAYER", 40)), "MINE"
+		if not aura then
+			aura, kind = FirstDefensive(helpful, Z.defensiveOtherIds or {}), "OTHER"
+			if not aura then aura, kind = FirstDefensive(helpful), nil end
+		end
+		if aura then
+			shown = 1
+			ShowAura(Z.DefensiveIcon(b, 1, kind), unit, aura)
+		end
+	else
+		for i = 1, helpful and #helpful or 0 do
+			if shown >= Z.DefensiveCount() then break end
+			if IsDefensive(helpful[i]) then
+				shown = shown + 1
+				ShowAura(Z.DefensiveIcon(b, shown), unit, helpful[i])
+			end
 		end
 	end
 	for i = shown + 1, #(b.defensives or {}) do b.defensives[i]:Hide() end
@@ -1599,7 +1668,7 @@ local function UpdateWithBoxes(b)
 end
 
 UpdateAuras = function(b)
-	wipe(read) wipe(readCount)
+	for _, lists in pairs(read) do wipe(lists) end
 	reading = b.unit
 	if b.boxes then UpdateWithBoxes(b) else UpdateWithReading(b) end
 	reading = nil
