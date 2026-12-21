@@ -6,6 +6,13 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.75.0] - 2026-12-21
+
+### Ajouté
+
+- Sauvetage prêt : en combat, quand un joueur passe sous le seuil de vie basse et que votre sort d'urgence est prêt (Suppression de la douleur, Imposition des mains, Rapidité de la nature...), son icône paraît au centre de sa case. En recharge : rien, pas de fausse promesse. Éteint au départ. (Options › Vie et portée › Sauvetage prêt)
+- Qui a posé le défensif : avec « Distinguer », le gros défensif que vous avez posé paraît en vert et un quart plus grand, celui reçu d'un autre (Bénédiction de protection ou de sacrifice, Suppression de la douleur) en or, le sien en bleu. Un seul à la fois, le vôtre devant : vous ne doublez plus un défensif. Régénération frénétique et la potion d'invulnérabilité rejoignent la liste. (Options › Joueurs › Qui a posé le défensif)
+
 ## [1.74.0] - 2026-12-20
 
 ### Ajouté
@@ -1473,6 +1480,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.75.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.74.0...v1.75.0
 [1.74.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.73.0...v1.74.0
 [1.73.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.72.0...v1.73.0
 [1.72.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.71.1...v1.72.0

@@ -6,6 +6,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.75.0] - 2026-12-21
+
+### Added
+
+- Rescue ready: in combat, when a player drops below the low health threshold and your emergency spell is ready (Pain Suppression, Lay on Hands, Nature's Swiftness...), its icon appears in the middle of their cell. On cooldown: nothing, no false promise. Off by default. (Options › Health and range › Rescue ready)
+- Who cast the defensive: with "Tell apart", the big defensive you cast shows in green and a quarter larger, one received from someone else (Blessing of Protection or Sacrifice, Pain Suppression) in gold, their own in blue. Only one at a time, yours first: you no longer double up a defensive. Frenzied Regeneration and the invulnerability potion join the list. (Options › Players › Who cast the defensive)
+
 ## [1.74.0] - 2026-12-20
 
 ### Added
@@ -1473,6 +1480,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.75.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.74.0...v1.75.0
 [1.74.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.73.0...v1.74.0
 [1.73.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.72.0...v1.73.0
 [1.72.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.71.1...v1.72.0

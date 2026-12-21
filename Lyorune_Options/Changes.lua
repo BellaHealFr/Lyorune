@@ -8,6 +8,17 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.75.0", date = "2026-12-21",
+		added = {
+			"Sauvetage prêt : en combat, quand un joueur passe sous le seuil de vie basse et que votre sort d'urgence est prêt (Suppression de la douleur, Imposition des mains, Rapidité de la nature...), son icône paraît au centre de sa case. En recharge : rien, pas de fausse promesse. Éteint au départ. (Options › Vie et portée › Sauvetage prêt)",
+			"Qui a posé le défensif : avec « Distinguer », le gros défensif que vous avez posé paraît en vert et un quart plus grand, celui reçu d'un autre (Bénédiction de protection ou de sacrifice, Suppression de la douleur) en or, le sien en bleu. Un seul à la fois, le vôtre devant : vous ne doublez plus un défensif. Régénération frénétique et la potion d'invulnérabilité rejoignent la liste. (Options › Joueurs › Qui a posé le défensif)",
+		},
+		improved = {
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.74.0", date = "2026-12-20",
 		added = {
 			"Fenêtre des options à votre taille : tirez son coin bas droit pour l'agrandir ou la réduire d'un bloc, de 75 à 115 % (double-clic : taille normale). La taille est retenue pour tous vos personnages.",
