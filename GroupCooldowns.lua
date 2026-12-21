@@ -412,7 +412,9 @@ function Draw()
 	end
 	for i = used + 1, #lines do lines[i]:Hide() end
 	if used == 0 then
+		local shown = panel:IsShown()
 		panel:Hide()
+		if shown then Z.KeepOnScreen() end -- sa place est rendue (C100)
 		return
 	end
 	-- messages bloqués par le jeu : le titre le dit
@@ -424,9 +426,12 @@ function Draw()
 	title:SetTextColor(UI.accent[1], UI.accent[2], UI.accent[3], stale and 0.6 or 1)
 	width = math.max(width, math.ceil(title:GetStringWidth()))
 	Z.StackScale(panel) -- (mode vidéo : sur le monde 3D avec le faux groupe)
-	panel:SetSize(width, top + used * (size + GAP) - GAP)
+	local height = top + used * (size + GAP) - GAP
+	panel:SetSize(width, height)
+	panel:SetClampRectInsets(0, 0, 0, height) -- gardé dans l'écran à droite, jamais remonté sur les cases (C100)
 	panel:Show()
 	Z.PlaceGroupCooldowns()
+	Z.KeepOnScreen()
 end
 Z.DrawGroupCooldowns = Draw
 

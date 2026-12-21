@@ -127,6 +127,8 @@ local function Layout()
 		f:Show()
 	end
 	row:SetSize(#slots * (size + GAP) - GAP, size)
+	row:SetClampRectInsets(0, 0, 0, size) -- gardée dans l'écran à droite, jamais remontée sur les cases (C100)
+	row.room = size -- sa place reste gardée sans totem posé
 	Z.PlaceTotems()
 end
 
@@ -134,6 +136,7 @@ end
 function Z:RefreshTotems()
 	if not On() then
 		if events then events:UnregisterAllEvents() end
+		if row then row.room = 0 end
 		if row and row:IsShown() then
 			row:Hide()
 			Z.PlaceCooldowns()

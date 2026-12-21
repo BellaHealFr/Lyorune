@@ -216,6 +216,7 @@ function Z.PlaceCooldowns()
 	if row and row:IsShown() then PlaceRow() end
 	if Z.PlaceTotems then Z.PlaceTotems() end -- mes totems suivent (Totems.lua)
 	if Z.PlaceGroupCooldowns then Z.PlaceGroupCooldowns() end -- les recharges du groupe aussi (GroupCooldowns.lua)
+	Z.KeepOnScreen() -- toute la pile garde sa place en bas de l'écran (Buffs.lua, C100)
 end
 
 function PlaceRow()
@@ -225,6 +226,7 @@ end
 -- Range les icônes à montrer (toutes, ou seulement celles qui rechargent) et passe à la ligne au bord des cadres
 function Layout()
 	if not row then return end
+	Z.StackScale(row) -- (mode vidéo : sur le monde 3D avec le faux groupe) ; avant la mesure de la largeur
 	local shown = {}
 	local onlyCooling = Z.db.cooldownShow == "COOLING"
 	for i, f in ipairs(icons) do
@@ -234,14 +236,15 @@ function Layout()
 			f:Hide()
 		end
 	end
+	local size = IconSize()
+	local perRow = math.max(1, math.floor((Z.CellsWidth(row) + GAP) / (size + GAP)))
+	-- place gardée en bas de l'écran : toutes les icônes, même celles qui ne se montrent qu'en recharge (C100)
+	row.room = On() and #spells > 0 and math.ceil(#spells / perRow) * (size + GAP) - GAP or 0
 	if not On() or #shown == 0 then
 		row:Hide()
 		Z.PlaceCooldowns() -- les recharges du groupe prennent sa place
 		return
 	end
-	Z.StackScale(row) -- (mode vidéo : sur le monde 3D avec le faux groupe)
-	local size = IconSize()
-	local perRow = math.max(1, math.floor((Z.CellsWidth(row) + GAP) / (size + GAP)))
 	local theme = Z:Theme()
 	for i, f in ipairs(shown) do
 		local col, line = (i - 1) % perRow, math.floor((i - 1) / perRow)
@@ -282,7 +285,6 @@ local function Rebuild()
 	if not row then
 		row = CreateFrame("Frame", "LyoruneCooldowns", UIParent)
 		row:SetFrameStrata("MEDIUM")
-		row:SetClampedToScreen(true)
 		row:Hide()
 	end
 	-- les cadres du groupe changent de taille, apparaissent ou disparaissent : la rangée se replace, même en
@@ -314,7 +316,10 @@ local handlers = {
 function Z:RefreshCooldowns()
 	if not On() then
 		if events then events:UnregisterAllEvents() end
-		if row then row:Hide() end
+		if row then
+			row.room = 0
+			row:Hide()
+		end
 		Z.PlaceCooldowns()
 		spells = {}
 		return

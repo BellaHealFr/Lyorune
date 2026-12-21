@@ -2043,6 +2043,13 @@ step("etape 2 : cadres par groupe, etiquettes, verrou, position par personnage, 
   assert(moved == 4 and Z.anchor:GetScript("OnUpdate"), "C93 : glissement coupe par l'etiquette d'un autre groupe")
   raid1.handle:Run("OnHide") assert(moved == 5 and not Z.anchor:GetScript("OnUpdate"), "C93 : etiquette qui glisse cachee")
   IsMouseButtonDown = mouseDown
+  -- C100 : cadres deplaces sans buff manquant (bandeau cache) : le reste de la pile se replace quand meme
+  local placeCooldowns, queueBuffs, placed = Z.PlaceCooldowns, Z.QueueBuffPanel, 0
+  Z.QueueBuffPanel = function() end -- (le bandeau replace aussi la pile quand il se montre)
+  Z.PlaceCooldowns = function() placed = placed + 1 end
+  raid3.handle:Run("OnDragStart") raid3.handle:Run("OnDragStop")
+  Z.PlaceCooldowns, Z.QueueBuffPanel = placeCooldowns, queueBuffs
+  assert(placed == 1, "C100 : Mes recharges replacees " .. placed .. " fois apres un deplacement")
   -- clic droit sur l'etiquette : ouvre les options, sauf si le joueur l'a coupe (l'infobulle n'en parle alors plus)
   local toggle, opened, addLine, said = Z.ToggleOptions, 0, GameTooltip.AddLine, {}
   Z.ToggleOptions = function() opened = opened + 1 end
@@ -9466,9 +9473,67 @@ step("1.34.0 / 1.37.1 / 1.40.1 : buffs manquants colles sous les cadres, en band
     local point = block._points.TOPLEFT
     assert(block.where == "BELOW" and point and point[2] == UIParent and point[4] == left, "bloc pas sous la premiere colonne")
     assert(point[5] == low - Z.db.spacing, "bloc pas colle sous la case la plus basse : " .. tostring(point[5]))
+    -- C100 : toujours dessous, meme sans place en bas ; le jeu recoit la hauteur du groupe et de sa pile
     for b in pairs(patched) do b.GetBottom = function() return 5 end end
     Z:UpdateBuffPanel()
-    assert(block.where == "ABOVE" and block._points.BOTTOMLEFT, "pas de place en bas : au-dessus des cadres")
+    point = block._points.TOPLEFT
+    assert(block.where == "BELOW" and point and point[5] == 5 - Z.db.spacing and not block._points.BOTTOMLEFT, "C100 : bandeau pas dessous")
+    local anchor, inset, calls = Z.anchor, nil, 0
+    anchor.GetBottom = function() return 1000 end
+    anchor.SetClampRectInsets = function(_, l, r, t, b) inset, calls = b, calls + 1 assert(l == 0 and r == 0 and t == 0) end
+    UIParent.GetHeight = function() return 3000 end
+    anchor.room = nil Z.KeepOnScreen()
+    local full = inset
+    assert(full and -full >= 995 + Z.db.spacing + block:GetHeight(), "C100 : hauteur gardee " .. tostring(full))
+    Z.KeepOnScreen() assert(calls == 1, "C100 : redonnee sans changement")
+    -- bandeau vide : sa place reste gardee, le groupe ne saute pas
+    local rows = Z.BuffRows
+    Z.BuffRows = function() return {} end Z:UpdateBuffPanel() Z.KeepOnScreen()
+    assert(not block:IsShown() and calls == 1, "C100 : le groupe bouge quand un buff est pose")
+    Z.BuffRows = rows Z:UpdateBuffPanel()
+    -- en combat : rien ; a la fin : le nouveau bord
+    for b in pairs(patched) do b.GetBottom = function() return 205 end end
+    COMBAT = true Z.KeepOnScreen() assert(calls == 1, "C100 : change en combat")
+    COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
+    assert(calls == 2 and inset == full + 200, "C100 : pas repris apres le combat : " .. tostring(inset))
+    -- bandeau eteint : sa place est rendue
+    local on = Z.db.buffPanel
+    Z.db.buffPanel = false Z.KeepOnScreen() assert(inset > full + 200, "C100 : place d'un bandeau eteint")
+    Z.db.buffPanel = on
+    -- cases cachees (cadres en combat seulement) : hauteur calculee, jamais celle d'un ancien groupe ; seul sans ma case : la pile
+    for b in pairs(patched) do b.GetBottom = function() return nil end end
+    local was = { group = IsInGroup, raid = IsInRaid, count = GetNumGroupMembers, solo = Z.db.showSolo, h = Z.db.horizontal, pets = Z.db.pets, layout = Z.db.layout }
+    local function Room() anchor.room = 900 Z.KeepOnScreen() return -inset end
+    local fine, why = pcall(function()
+      Z.db.pets, Z.db.layout, Z.db.horizontal = "OFF", "GROUP", false
+      local members, raid = 5, false
+      IsInGroup, IsInRaid, GetNumGroupMembers = function() return members > 0 end, function() return raid end, function() return members end
+      local _, height = Z.CellSize()
+      local five = Room()
+      -- la place de 5 est gardee, meme seul, avec ou sans ma case : un joueur peut arriver en combat
+      members = 2 assert(Room() == five, "C100 : a deux, place d'un groupe complet")
+      members = 0 assert(Room() == five, "C100 : seul, place d'un groupe complet")
+      Z.db.showSolo = false assert(Room() == five, "C100 : seul sans ma case")
+      -- la vraie colonne plus courte que la place gardee ne la reduit pas
+      for b in pairs(patched) do b.GetBottom = function() return 990 end end
+      assert(Room() == five, "C100 : place reduite a la colonne du moment")
+      for b in pairs(patched) do b.GetBottom = function() return nil end end
+      Z.db.horizontal = true members = 5
+      local line = Room()
+      assert(math.abs(five - line - 4 * (height + Z.db.spacing)) <= 1, "C100 : ligne de 5 : " .. line .. " contre " .. five)
+      -- raid : la taille au-dessus (10, 20 ou 40)
+      local function Raid(n) members, raid = n, true local size = Z.CellSize Z.CellSize = function() return 100, 40 end
+        local room = Room() Z.CellSize = size return room end
+      assert(Raid(12) == Raid(20) and Raid(7) == Raid(10) and Raid(10) < Raid(12) and Raid(21) == Raid(40) and Raid(20) < Raid(21), "C100 : taille de raid au-dessus")
+      members, raid = 5, false
+      Z.framesHidden = true local hiddenRoom = Room() Z.framesHidden = nil
+      assert(hiddenRoom < line, "C100 : cadres masques, place gardee")
+    end)
+    IsInGroup, IsInRaid, GetNumGroupMembers = was.group, was.raid, was.count
+    Z.db.showSolo, Z.db.horizontal, Z.db.pets, Z.db.layout = was.solo, was.h, was.pets, was.layout
+    UIParent.GetHeight = nil
+    assert(fine, why)
+    anchor.GetBottom, anchor.SetClampRectInsets, anchor.room = nil, nil, nil
     -- par ses cases : accroche au point de depart des cadres, il les suit pendant un deplacement
     for b in pairs(patched) do b.GetBottom = function() return 300 end end
     Z.anchor.GetLeft, Z.anchor.GetTop = function() return 90 end, function() return 480 end
@@ -11314,6 +11379,15 @@ step("1.42.1 : recharges du groupe, partage de mes recharges, messages bloques",
     COOL[29166] = 300
     FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 29166)
     assert(#ADDON_SENT == n, "partage coupe : message parti")
+    -- C100 : le panneau disparait : sa place en bas de l'ecran est rendue, une fois
+    local keep, freed, shownPanel = Z.KeepOnScreen, 0, Z:GroupCooldownPanel()
+    Z.KeepOnScreen = function() freed = freed + 1 end
+    shownPanel:Show()
+    wipe(select(3, Z:GroupCooldownPanel()))
+    Z.DrawGroupCooldowns() local first = freed
+    Z.DrawGroupCooldowns()
+    Z.KeepOnScreen = keep
+    assert(not shownPanel:IsShown() and first == 1 and freed == 1, "C100 : place du panneau rendue " .. first .. " puis " .. freed)
   end)
   C_Spell.GetSpellName, C_SpellBook.IsSpellKnown, Z.class, C_Timer.After = old.name, old.known, old.class, old.after
   C_ChatInfo.InChatMessagingLockdown, GROUPED, RAID, NOW = old.lockdown, old.grouped, old.raid, old.now

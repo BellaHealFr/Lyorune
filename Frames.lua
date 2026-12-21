@@ -2573,6 +2573,7 @@ function Z.StopDrag(pos)
 	local point, _, _, x, y = anchor:GetPoint(1)
 	Z.char[pos] = { point, x, y }
 	if Z.QueueBuffPanel then Z:QueueBuffPanel() end -- les buffs manquants collés aux cadres suivent
+	if Z.PlaceCooldowns then Z.PlaceCooldowns() end -- le reste de la pile aussi, même sans buff manquant (C100)
 end
 
 -- le combat commence : le jeu prévient juste avant de verrouiller les cadres, le glissement s'arrête là
@@ -3256,6 +3257,7 @@ function Z:Refresh()
 	if Z.RefreshGroupCooldowns then Z:RefreshGroupCooldowns() end
 	if Z.RefreshManaEdge then Z:RefreshManaEdge() end
 	if Z.RefreshFiveSecondRule then Z:RefreshFiveSecondRule() end
+	if Z.KeepOnScreen then Z.KeepOnScreen() end -- taille du groupe et de sa pile, pour le bord de l'écran (C100)
 end
 
 function Z:CreateFrames()

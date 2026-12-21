@@ -953,8 +953,8 @@ end
 
 ----------------------------------------------------------------------------------------------------
 -- Bloc collé aux cadres (« Emplacement : avec les cadres », le départ). Sous la case la plus basse des cadres
--- du groupe, aligné sur la première colonne, à l'échelle et à l'écart des cases ; au-dessus quand la place
--- manque en bas de l'écran. Une seule case (demande de l'auteur, 22 novembre 2026) : le
+-- du groupe, aligné sur la première colonne, à l'échelle et à l'écart des cases ; jamais au-dessus
+-- (C100 : le groupe s'arrête assez haut pour lui laisser la place, Z.KeepOnScreen). Une seule case (demande de l'auteur, 22 novembre 2026) : le
 -- prochain buff, celui que lance aussi la touche « prochain buff » ; après chaque sort, la case passe au suivant.
 -- Bandeau fin (1.37.1, choix de l'auteur) : même disposition pour Barre, Tuile, Carré et Bandeau. Hauteur tirée
 -- de la taille du texte (deux lignes), largeur exacte d'une case (1.40.1, C13 : mesurée sur une vraie case, donc
@@ -1027,10 +1027,11 @@ local function CellWidth()
 end
 
 -- Taille du bandeau : deux lignes de texte et leurs marges (environ 28 à la taille 11), largeur d'une case
-local function BlockSize(theme, inset)
+local function BlockHeight(theme, inset)
 	local size = Z.db.fontSize + (theme.fontBonus or 0)
-	return CellWidth(), 2 * size + 4 + 2 * inset, size
+	return 2 * size + 4 + 2 * inset, size
 end
+local function BlockSize(theme, inset) return CellWidth(), BlockHeight(theme, inset) end
 
 -- Habille la case du bloc comme une case des cadres (thème, texture, angles), en bandeau fin : icône à gauche,
 -- trait, ligne 1 le joueur (« Vous », « Groupe 3 ») en couleur de classe, ligne 2 « +N autres » s'il en reste
@@ -1211,14 +1212,14 @@ function Z.CellsWidth(frame)
 	return (Z.CellSize())
 end
 
--- Pose « frame » sous les cadres du groupe, au-dessus si la place manque en bas de l'écran, sous leur point de
--- départ s'ils sont cachés ; frame.where : « BELOW », « ABOVE » ou « ANCHOR ». Sert au bandeau des buffs
+-- Pose « frame » sous les cadres du groupe, toujours dessous (C100 : Z.KeepOnScreen garde la place), ou sous leur
+-- point de départ s'ils sont cachés ; frame.where : « BELOW » ou « ANCHOR ». Sert au bandeau des buffs
 -- manquants et à « Mes recharges » (Cooldowns.lua). Aucun bouton du jeu n'est déplacé : marche en combat.
 -- frame.depth : distance entre le bas des cases et le haut de « frame », en pixels de l'écran (Z.PlaceInStack).
 function Z.PlaceUnderCells(frame)
 	local db = Z.db
 	local gap = db.spacing + (db.groupPanel and 2 * PANEL_OUTSET or 0) -- le bloc ne touche pas un fond de groupe
-	local left, bottom, top, scale = MainCells()
+	local left, bottom, _, scale = MainCells()
 	frame:ClearAllPoints()
 	if not left then -- aucune case visible (seul, ma case cachée) : là où les cadres commencent
 		frame:SetPoint("TOPLEFT", Z.anchor or UIParent, "BOTTOMLEFT", 0, -LABEL_GAP)
@@ -1227,22 +1228,17 @@ function Z.PlaceUnderCells(frame)
 	end
 	local eff = frame:GetEffectiveScale()
 	frame.depth = (gap + PetDrop(left, left + frame:GetWidth() * eff, bottom)) * scale
-	local below = bottom - frame.depth
-	local point, y = "TOPLEFT", below
+	local y = bottom - frame.depth
 	frame.where = "BELOW"
-	if below - frame:GetHeight() * eff < 0 then
-		point, y = "BOTTOMLEFT", top + (gap + LABEL_GAP) * scale
-		frame.where = "ABOVE"
-	end
 	-- accroché au point de départ des cadres (comme leurs groupes) : il les suit pendant qu'on les déplace.
 	-- Point de départ pas encore mesuré : posé sur l'écran, il sera replacé au prochain changement.
 	local anchor = Z.anchor
 	local ax, ay = anchor and anchor:GetLeft(), anchor and anchor:GetTop()
 	if ax and ay then
 		local aEff = anchor:GetEffectiveScale()
-		frame:SetPoint(point, anchor, "TOPLEFT", (left - ax * aEff) / eff, (y - ay * aEff) / eff)
+		frame:SetPoint("TOPLEFT", anchor, "TOPLEFT", (left - ax * aEff) / eff, (y - ay * aEff) / eff)
 	else
-		frame:SetPoint(point, UIParent, "BOTTOMLEFT", left / eff, y / eff)
+		frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left / eff, y / eff)
 	end
 end
 
@@ -1255,16 +1251,12 @@ function Z.PlaceInStack(frame, ...)
 		if above and above:IsShown() and above.where == frame.where then
 			local gap = Z.db.spacing
 			frame:ClearAllPoints()
-			if frame.where == "ABOVE" then
-				frame:SetPoint("BOTTOMLEFT", above, "TOPLEFT", 0, gap)
-			else
-				-- collé à celui du dessus, ou plus bas si un familier se tient là (C81)
-				local eff = frame:GetEffectiveScale()
-				local depth = above.depth + above:GetHeight() * above:GetEffectiveScale() + gap * eff
-				local more = math.max(0, frame.depth - depth)
-				frame.depth = depth + more
-				frame:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -gap - more / eff)
-			end
+			-- collé à celui du dessus, ou plus bas si un familier se tient là (C81)
+			local eff = frame:GetEffectiveScale()
+			local depth = above.depth + above:GetHeight() * above:GetEffectiveScale() + gap * eff
+			local more = math.max(0, frame.depth - depth)
+			frame.depth = depth + more
+			frame:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -gap - more / eff)
 			return
 		end
 	end
@@ -1288,6 +1280,94 @@ function Z.FollowCells(fn)
 	end
 	followers[#followers + 1] = fn
 end
+
+-- Hauteur gardée sous les cases pour toute la pile, écarts compris, à l'échelle des cadres. La place du bandeau et
+-- de toutes mes recharges compte même quand rien n'est montré : le groupe ne bouge pas à chaque buff perdu.
+local function StackRoom()
+	local db, rooms = Z.db, {}
+	if db.buffPanel and db.buffPlace ~= "FREE" and (#Z.buffChecks > 0 or #Z.uniqueChecks > 0) then
+		local theme = Z:Theme()
+		rooms[1] = (BlockHeight(theme, UI.Inset(theme.borderSize, db.corners == "ROUND")))
+	end
+	for _, frame in ipairs({ Z.CooldownRow and (Z:CooldownRow()) or false, Z.TotemRow and (Z:TotemRow()) or false }) do
+		if frame and (frame.room or 0) > 0 then rooms[#rooms + 1] = frame.room end
+	end
+	local panel = Z.GroupCooldownPanel and Z:GroupCooldownPanel()
+	if panel and panel:IsShown() then rooms[#rooms + 1] = panel:GetHeight() end
+	local total = 0
+	for _, height in ipairs(rooms) do total = total + height + db.spacing end
+	return #rooms > 0 and total - db.spacing or 0, #rooms > 0
+end
+
+-- Hauteur des cases d'un groupe complet, étiquettes et familiers compris, à l'échelle des cadres (C100, choix de
+-- l'auteur, 21/12/2026) : 5 joueurs, même seul, ou la taille de raid au-dessus (Z.groupSizes). Un joueur qui arrive en
+-- combat a donc déjà sa place : le jeu interdit de déplacer les cadres à ce moment-là. Sert aussi quand aucune case
+-- ne se mesure (cadres montrés en combat seulement, ma case cachée). 0 : cadres masqués par le joueur.
+local function FullRoom()
+	if Z.framesHidden then return 0 end
+	local db, raid, here = Z.db, IsInRaid(), IsInGroup() and GetNumGroupMembers() or 1
+	local count = 5
+	if raid then
+		count = math.max(here, Z.groupSizes[#Z.groupSizes])
+		for _, size in ipairs(Z.groupSizes) do
+			if size > 5 and size >= here then count = math.min(count, size) end
+		end
+	end
+	local _, height = Z.CellSize()
+	local label = (db.showGroupLabels or db.lockMode == "FREE") and LABEL_GAP or 0
+	local per = db.layout == "GRID" and db.gridSize or 5
+	if raid and db.horizontal and db.layout == "GROUP" then -- un cadre par groupe, l'un sous l'autre
+		local last = math.ceil(count / 5)
+		for i = 1, GetRaidRosterInfo and here or 0 do
+			local _, _, group = GetRaidRosterInfo(i)
+			if group and not issecret(group) then last = math.max(last, group) end
+		end
+		return last * (label + height + db.spacing + (db.groupPanel and 2 * PANEL_OUTSET or 0))
+	end
+	local lines = db.horizontal and math.ceil(count / per) or math.min(count, per)
+	local total = label + lines * (height + db.spacing) - db.spacing
+	if raid then return total end
+	if not Z.PetsBelow() then return total + select(2, Z.PetRoom()) end
+	-- familiers sous le groupe : ceux des classes à familier présentes, et un par joueur qui peut encore arriver
+	local pets = 5 - here + (PetClass("player") and 1 or 0)
+	for i = 1, here - 1 do if PetClass("party" .. i) then pets = pets + 1 end end
+	if pets <= 0 then return total end
+	local _, petHeight = Z.PetSize()
+	return total + Z.PetsBelowGap() + pets * (petHeight + db.spacing) - db.spacing
+end
+
+-- C100 (choix de l'auteur, 21/12/2026) : la pile reste toujours sous le groupe. Le jeu garde déjà le point de départ
+-- des cadres dans l'écran ; il reçoit ici la hauteur du groupe et de sa pile, et arrête le tout au bord du bas, même
+-- pendant un déplacement. La position enregistrée ne change pas. Hors combat seulement : des boutons du jeu suivent
+-- ce point.
+local roomHooked = false
+function Z.KeepOnScreen()
+	local anchor = Z.anchor
+	if not anchor or InCombatLockdown() then return end
+	if not roomHooked and Z.headers and #Z.headers > 0 then
+		roomHooked = true
+		Z.FollowCells(function() Z:Try("bord de l'écran", Z.KeepOnScreen) end)
+	end
+	local db = Z.db
+	local start, aEff = anchor:GetBottom(), anchor:GetEffectiveScale()
+	if issecret(start) or not start or aEff <= 0 then return end
+	local left, bottom, _, scale, right = MainCells()
+	local bars, some = StackRoom()
+	local gap = some and db.spacing + (db.groupPanel and 2 * PANEL_OUTSET or 0) or db.groupPanel and PANEL_OUTSET or 0
+	-- (mode test : la taille du faux groupe, qui ne change pas en combat)
+	local cells = Z.previewActive and left and 0 or FullRoom()
+	local total = (math.max(LABEL_GAP, cells > 0 and cells + gap or 0) + bars) * UIParent:GetEffectiveScale() * db.scale / 100
+	if left then
+		total = math.max(total, start * aEff - bottom + (gap + PetDrop(left, right or left, bottom) + bars) * scale)
+	end
+	-- plus haut que l'écran (grand raid en lignes) : l'étiquette du premier groupe reste visible
+	local most = UIParent:GetHeight() * UIParent:GetEffectiveScale() - 2 * LABEL_GAP * aEff
+	local room = math.max(0, math.ceil(math.min(total, most) / aEff))
+	if anchor.room and math.abs(room - anchor.room) <= 1 then return end -- (arrondis de l'écran)
+	anchor.room = room
+	anchor:SetClampRectInsets(0, 0, 0, -room) -- négatif : le bord protégé descend sous le point de départ
+end
+Z:On("PLAYER_REGEN_ENABLED", function() Z.KeepOnScreen() end) -- groupe changé pendant le combat
 
 local function PlaceBlock()
 	Z.PlaceUnderCells(block)
@@ -1337,7 +1417,6 @@ end
 local function BuildBlock()
 	block = CreateFrame("Frame", "LyoruneBuffsBlock", UIParent)
 	block:SetFrameStrata("MEDIUM")
-	block:SetClampedToScreen(true)
 	local elapsed = 0
 	block:SetScript("OnUpdate", function(_, delta) -- portée seulement, et seulement bloc visible
 		elapsed = elapsed + delta
