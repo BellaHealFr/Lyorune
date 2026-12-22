@@ -6,6 +6,12 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.75.2] - 2026-12-22
+
+### Corrigé
+
+- Prêtre et paladin : Âme affaiblie et Longanimité ne disparaissent plus sur une case trop courte (Barre et Bandeau à leur taille de départ). Leur icône grise passe à la dernière place des affaiblissements, avec ses secondes, tant qu'aucun autre affaiblissement ne prend cette place.
+
 ## [1.75.1] - 2026-12-21
 
 ### Corrigé
@@ -1488,6 +1494,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.75.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.1...v1.75.2
 [1.75.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.0...v1.75.1
 [1.75.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.74.0...v1.75.0
 [1.74.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.73.0...v1.74.0

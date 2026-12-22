@@ -8,6 +8,16 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.75.2", date = "2026-12-22",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Prêtre et paladin : Âme affaiblie et Longanimité ne disparaissent plus sur une case trop courte (Barre et Bandeau à leur taille de départ). Leur icône grise passe à la dernière place des affaiblissements, avec ses secondes, tant qu'aucun autre affaiblissement ne prend cette place.",
+		},
+	},
+	{
 		version = "1.75.1", date = "2026-12-21",
 		added = {
 		},

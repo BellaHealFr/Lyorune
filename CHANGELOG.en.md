@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.75.2] - 2026-12-22
+
+### Fixed
+
+- Priest and paladin: Weakened Soul and Forbearance no longer disappear on a cell that is too short (Bar and Strip at their starting size). Their grey icon moves to the last debuff place, with its seconds left, as long as no other debuff takes that place.
+
 ## [1.75.1] - 2026-12-21
 
 ### Fixed
@@ -1488,6 +1494,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.75.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.1...v1.75.2
 [1.75.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.0...v1.75.1
 [1.75.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.74.0...v1.75.0
 [1.74.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.73.0...v1.74.0
