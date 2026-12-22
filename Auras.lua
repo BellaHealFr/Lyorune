@@ -416,6 +416,21 @@ function Z.DebuffIcon(b, index, mine)
 	return icon
 end
 
+-- C101 : l'icône de l'affaiblissement qui bloque un de mes sorts, à la dernière place des affaiblissements quand la
+-- case est trop courte (Z.LockoutUnder) ; nil si elle a sa place au bout de mes soins, ou si « shown » affaiblissements
+-- montrés prennent déjà toute la rangée
+function Z.LockoutUnderIcon(b, shown)
+	local rows = b.rows or Z.AuraRows()
+	local under, last = Z.LockoutUnder(rows)
+	if not under or shown >= last then return nil end
+	local icon = Z.DebuffIcon(b, last)
+	local dx, dy = Z.Offset("debuffs")
+	icon:ClearAllPoints()
+	icon:SetPoint(under.point, under.relative == "HP" and b.hp or b.over, under.point, under.x + dx, under.y + dy)
+	Z.DispelBadge(icon, nil)
+	return icon
+end
+
 -- Boisson d'un soigneur : à côté de son icône de mana basse, à la même taille et avec le même décalage (éditeur
 -- de placement). Tuile, Carré (coin haut gauche) : en dessous (à droite si elle irait sur les affaiblissements) ; Barre,
 -- Bandeau : à droite, vers l'intérieur (en dessous ou au-dessus si elle irait sur les gros défensifs d'une case très
@@ -1528,6 +1543,21 @@ local function UpdateWithReading(b)
 		shown = #order
 	end
 	for i = shown + 1, #b.debuffs do b.debuffs[i]:Hide() end
+	-- case trop courte (C101) : l'Âme affaiblie à la dernière place, si elle est libre et pas déjà montrée
+	if db.showDebuffs and harmful and not lockouts and Z.LockoutUnder(b.rows) then
+		local found
+		for i = 1, #harmful do
+			if IsLockout(harmful[i]) then found = harmful[i] break end
+		end
+		for i = 1, shown do
+			if debuffOrder[i] == found then found = nil end
+		end
+		local icon = found and Z.LockoutUnderIcon(b, shown)
+		if icon then
+			ShowAura(icon, unit, found, false, db.lockoutCountdown)
+			Z.DarkenIcon(icon)
+		end
+	end
 
 	-- 4. Affaiblissement important : en grand sur la gauche, contour lumineux, son
 	local important, gameDecides, fromList

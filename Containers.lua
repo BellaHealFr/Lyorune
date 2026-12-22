@@ -13,6 +13,8 @@
 --   defOther, defMine : seulement avec « Distinguer » (1.75.0) : à la même place, par-dessus, celui reçu d'un autre
 --                (liseré or) puis le vôtre (vert, un quart plus grand) ; « defensives » garde alors le sien, en bleu
 --   controls   : contrôle subi (étourdi, apeuré, métamorphosé), filtre « CROWD_CONTROL » du jeu
+--   lockUnder  : seulement sur une case trop courte (C101) : l'affaiblissement qui bloque un de mes sorts, sous la
+--                dernière place des affaiblissements (Z.LockoutUnder, Themes.lua)
 --   ccDispel   : seulement avec « Contrôle à dissiper d'abord » (1.72.0) : le contrôle que je peux dissiper, à la place
 --                du précédent et un cran au-dessus, liseré de son type ; « controls » garde alors les autres
 --   drink      : la boisson d'un soigneur qui boit (Z.drinkSpells), à côté de sa mana basse
@@ -121,6 +123,7 @@ end
 
 function Z.DescribeAuraBoxes(b, Add)
 	local names = { "hots", "bars", "debuffs", "defensives", "controls", "drink", "slots" }
+	if b.boxes.lockUnder then table.insert(names, "lockUnder") end -- (seulement sur une case trop courte : C101)
 	if b.boxes.ccDispel then table.insert(names, 6, "ccDispel") end -- (seulement avec « Contrôle à dissiper d'abord »)
 	if b.boxes.defMine then table.insert(names, 5, "defOther") table.insert(names, 6, "defMine") end -- (« Distinguer »)
 	for _, name in ipairs(names) do
@@ -146,7 +149,7 @@ function Z.DescribeAuraBoxes(b, Add)
 	end
 	for key, list in pairs(b.boxButtons) do
 		-- « dispellable » et « others » sont dans « debuffs », « lockouts » dans « hots », « lockbars » dans « bars »
-		local box = b.boxes[key] or (key == "lockouts" and b.boxes.hots) or (key == "lockbars" and b.boxes.bars)
+		local box = b.boxes[key] or (key == "lockouts" and (b.boxes.lockUnder or b.boxes.hots)) or (key == "lockbars" and b.boxes.bars)
 			or b.boxes.debuffs
 		Add(("  groupe %s : boutons habillés %d, comptés par le jeu %s, premier %s"):format(key, #list,
 			Show(Call(box, "GetAuraGroupFrameCount", key)), Frame(Call(box, "GetAuraGroupFrame", key, 1))))
@@ -747,11 +750,17 @@ local function Plan(b)
 	-- celui-ci passe avant ma liste.
 	local lockExact, lockByLook = ComparableOnce(lockouts)
 	local lockCandidates = lockByLook and LOCKOUT_LOOK or not Empty(lockExact) and { includeSpellIDs = lockExact }
-	-- (sa place peut partir d'un Bandeau trop court : Z.LockoutCount, Themes.lua)
+	-- (case trop courte : sa place part du bout de mes soins, Z.LockoutCount, Themes.lua)
 	local lockCount = Z.LockoutCount(rows)
 	if lockCandidates and lockCount > 0 then
 		Group("hots", "lockouts", "HARMFUL", lockCandidates, lockCount, 2, "LyoruneAuraIcon", "lockout")
 		Group("bars", "lockbars", "HARMFUL", lockCandidates, lockCount, 2, "LyoruneAuraBar", "lockbar")
+	elseif lockCandidates then -- C101 : alors sous la dernière place des affaiblissements, dans un conteneur à elle
+		local under = Z.LockoutUnder(rows)
+		plan.lockUnder = under ~= nil
+		if under then
+			Group("lockUnder", "lockouts", "HARMFUL", lockCandidates, 1, 1, "LyoruneAuraIcon", "lockout", under.size)
+		end
 	end
 	-- Soins sur la durée des autres soigneurs : au bout de la rangée, après mes soins, bordure grise
 	local otherCount = Z.OtherHotCount(rows) -- (aucun sur une petite case qui les a retirés : point E)
@@ -999,6 +1008,8 @@ local function Place(b)
 
 	dx, dy = Z.Offset("debuffs")
 	PlaceRow(b, boxes.debuffs, rows.debuffs, dx, dy)
+	local under = boxes.lockUnder and Z.LockoutUnder(rows)
+	if under then PlaceRow(b, boxes.lockUnder, under, dx, dy) end
 	PlaceRow(b, boxes.defensives, rows.defensives, Z.Offset("defensives"))
 	local mine = boxes.defMine and Z.MyDefensiveRow(rows.defensives) -- (« Distinguer » : le vôtre, plus grand, même place)
 	if mine then
@@ -1025,7 +1036,7 @@ local function Place(b)
 		if Open(button) then StyleIcon(button, true, rows.hots.size) end
 	end
 	for key, row in pairs({ listedRow = rows.debuffs, dispellable = rows.debuffs, others = rows.debuffs, defensives = rows.defensives,
-		defOther = rows.defensives, defMine = mine, controls = rows.controls, ccDispel = rows.controls, lockouts = rows.hots,
+		defOther = rows.defensives, defMine = mine, controls = rows.controls, ccDispel = rows.controls, lockouts = under or rows.hots,
 		otherHots = rows.hots }) do
 		for _, button in ipairs(b.boxButtons[key] or {}) do
 			if Open(button) then StyleIcon(button, false, key == "dispellable" and row.big or row.size, Numbers(key)) end
@@ -1045,6 +1056,7 @@ local function Visibility(b)
 	local bars = Z.db.hotStyle == "BARS"
 	Call(b.boxes.slots, "SetShown", shown)
 	Call(b.boxes.debuffs, "SetShown", shown)
+	Call(b.boxes.lockUnder, "SetShown", shown) -- (absent d'une case assez longue : Call ne fait rien)
 	Call(b.boxes.defensives, "SetShown", shown)
 	Call(b.boxes.defOther, "SetShown", shown) -- (absents sans « Distinguer » : Call ne fait rien)
 	Call(b.boxes.defMine, "SetShown", shown)
@@ -1090,7 +1102,12 @@ local function Build(b, plan)
 	local boxes = b.boxes
 	boxes.hots = NewBox(b, 1)
 	boxes.bars = NewBox(b, 1)
-	boxes.debuffs = NewBox(b, 1)
+	-- C101 : un cran de plus au-dessus d'elle, ses secondes (un cran au-dessus de son icône) restent couvertes aussi
+	boxes.debuffs = NewBox(b, plan.lockUnder and 2 or 1)
+	if plan.lockUnder then
+		boxes.lockUnder = NewBox(b, 0)
+		if not boxes.lockUnder then error("création refusée") end
+	end
 	boxes.defensives = NewBox(b, 2)
 	-- « Distinguer » (1.75.0) : reçu d'un autre puis le vôtre, à la même place, par-dessus (le vôtre au-dessus des
 	-- places fixes, +3, sous les contrôles, +5) ; créés seulement si le réglage le demande

@@ -24794,6 +24794,123 @@ step("1.72.0 : sort incante sur moi (repere du jeu, nom du joueur vise, sort imp
   assert(ok, err)
 end)
 
+step("C101 : Ame affaiblie et Longanimite jamais perdues sur une case trop courte", function()
+  local keys = { "shape", "shapeSizes", "debuffMode", "showHots", "showLockouts", "showDebuffs", "hotStyle", "smallRetreat", "placement",
+    "otherHots", "cornerSpells", "extraTracked", "importantNames", "debuffCount", "dispelCount", "hotCount", "dispelBig" }
+  local saved = {}
+  for _, key in ipairs(keys) do saved[key] = Z.db[key] end
+  for _, key in ipairs(Z.shapeKeys) do saved[key] = Z.db[key] end
+  local class, oldCreate, oldName, oldUndo = Z.class, CreateFrame, C_Spell.GetSpellName, Z.shapeUndo
+  C_Spell.GetSpellName = function(id) if id == 25771 then return "Longanimité" end return oldName(id) end
+  local made = {}
+  local ok, err = xpcall(function()
+    for _, key in ipairs(keys) do
+      local v = Z.defaults[key]
+      if type(v) == "table" then v = {} end
+      if v ~= nil then Z.db[key] = v end
+    end
+    CreateFrame = function(kind, name, parent, template)
+      local f = oldCreate(kind, name, parent, template)
+      function f:SetFrameLevel(level) self.level = level end
+      function f:GetFrameLevel() return self.level or 1 end
+      if kind ~= "AuraContainer" then return f end
+      f.groups = {}
+      function f:AddAuraGroup(key, filter, options)
+        self.groups[key] = { filter = filter, max = options.maxFrameCount, size = options.layout.elementWidth }
+        options.initializeFrame(oldCreate("Button", nil, self))
+      end
+      function f:AddAuraSlot(_, _, options)
+        local button = oldCreate("Button", nil, self)
+        options.initializeFrame(button)
+        return button
+      end
+      function f:SetEnabled() end
+      function f:SetUnit() end
+      function f:UpdateAllAuras() end
+      return f
+    end
+    AuraContainerSortMethod = { Default = 0 }
+    AnchorUtil = { FlowDirection = { Right = 1, Left = 2, Up = 3, Down = 4 }, FlowLayoutAxis = { Horizontal = 1, Vertical = 2 } }
+    Enum.CustomAuraButtonDispelTypeTextureStyle = { PreserveAsset = 1, Icon = 3 }
+    local box = CreateFrame("Button", "LyoruneHeaderUnitButton443", Z.header)
+    Z.header:InitButton(box:GetName())
+    made[1] = box
+    box:SetAttribute("unit", "player")
+    local moved = 0
+    for _, who in ipairs({ "PRIEST", "PALADIN" }) do
+      Z.class = who Z:BuildData()
+      for _, shape in ipairs({ "BAR", "TILE", "SQUARE", "BANNER" }) do
+        Z.db.shapeSizes = {} Z:ApplyShape(shape)
+        for _, mode in ipairs({ "ALL", "USEFUL", "DISPEL" }) do
+          local say = who .. " " .. shape .. " " .. mode
+          Z.db.debuffMode = mode Z:Refresh()
+          local rows, boxes = box.rows, box.boxes
+          local under, last = Z.LockoutUnder(rows)
+          assert((Z.LockoutCount(rows) == 1) ~= (under ~= nil), say .. " : perdue, ou montree deux fois")
+          assert((boxes.hots.groups.lockouts ~= nil) == (under == nil), say .. " : groupe au bout des soins")
+          if under then
+            moved = moved + 1
+            local g = boxes.lockUnder.groups.lockouts
+            assert(g and g.filter == "HARMFUL" and g.max == 1 and g.size == rows.debuffs.size, say .. " : groupe sous les affaiblissements")
+            -- ses secondes (icone + 1) restent sous l'icone d'affaiblissement
+            assert(boxes.debuffs:GetFrameLevel() >= boxes.lockUnder:GetFrameLevel() + 2, say .. " : secondes par-dessus")
+            assert(boxes.debuffs:GetFrameLevel() < box.top:GetFrameLevel(), say .. " : sous le nom")
+            -- exactement a la derniere place, dans la rangee
+            assert(last == Z.DebuffSlots(rows), say .. " : derniere place")
+            assert(math.abs(under.x - rows.debuffs.x) + under.width <= rows.debuffs.width, say .. " : hors de la rangee")
+            local lines = {}
+            Z.DescribeAuraBoxes(box, function(line) lines[#lines + 1] = line end)
+            assert(table.concat(lines, "\n"):find("lockUnder :", 1, true), say .. " : releve")
+          else
+            assert(not boxes.lockUnder, say .. " : conteneur de trop")
+          end
+        end
+      end
+    end
+    assert(moved >= 12, "Barre et Bandeau : " .. moved)
+    -- reglage coupe, ou affaiblissements coupes : rien de plus
+    Z.db.showLockouts = false Z:Refresh()
+    assert(not Z.LockoutUnder(box.rows) and not box.boxes.lockUnder, "reglage coupe")
+    Z.db.showLockouts = true Z.db.showDebuffs = false Z:Refresh()
+    assert(not box.boxes.lockUnder, "affaiblissements coupes")
+    Z.db.showDebuffs = true
+    pcall(box.SetAttribute, box, "unit", nil)
+    CreateFrame = oldCreate
+    AuraContainerSortMethod, AnchorUtil, Enum.CustomAuraButtonDispelTypeTextureStyle = nil, nil, nil
+
+    -- ancien affichage, Bandeau : visible place libre, cachee par un affaiblissement a dissiper
+    Z.class = "PRIEST" Z:BuildData()
+    Z.db.shapeSizes = {} Z:ApplyShape("BANNER") Z.db.debuffMode = "ALL" Z:Refresh()
+    local b = CreateFrame("Button", "LyoruneHeaderUnitButton444", Z.header)
+    Z.header:InitButton(b:GetName())
+    made[#made + 1] = b
+    b:SetAttribute("unit", "player")
+    Z:Refresh()
+    local soul = { name = "Âme affaiblie", icon = 77, auraInstanceID = 71, spellId = 6788 }
+    local magic = { name = "Mal", icon = 78, auraInstanceID = 72, spellId = 98, dispelName = "Magic" }
+    AURAS = { HARMFUL = { soul }, ["HARMFUL|RAID"] = {} }
+    Z.UpdateAurasNow(b)
+    local icon = b.debuffs[1]
+    assert(icon and icon:IsShown() and icon.texture._tex == 77 and icon.texture._color[1] == Z.LOCKOUT_SHADE, "Bandeau : invisible")
+    AURAS = { HARMFUL = { soul, magic }, ["HARMFUL|RAID"] = { magic } }
+    Z.UpdateAurasNow(b)
+    assert(b.debuffs[1].texture._tex == 78 and b.debuffs[1].texture._color[1] == 1, "a dissiper d'abord, en couleur")
+    AURAS = {}
+    -- mode test : un joueur sur quatre, sans affaiblissement
+    local fake = Z.FakeCell(UIParent)
+    Z.DrawFakeCell(fake, 1, false, Z.db.width, Z.db.height)
+    assert(fake.debuffs[1] and fake.debuffs[1]:IsShown() and fake.debuffs[1].texture._color[1] == Z.LOCKOUT_SHADE, "mode test : invisible")
+  end, debug.traceback)
+  CreateFrame, C_Spell.GetSpellName = oldCreate, oldName
+  AuraContainerSortMethod, AnchorUtil, Enum.CustomAuraButtonDispelTypeTextureStyle = nil, nil, nil
+  for _, button in ipairs(made) do pcall(button.SetAttribute, button, "unit", nil) end
+  AURAS = {}
+  for k, v in pairs(saved) do Z.db[k] = v end
+  Z.class, Z.shapeUndo = class, oldUndo
+  Z:BuildData() Z:Refresh()
+  assert(ok, err)
+end)
+
 step("1.72.0 : controle a dissiper d'abord (conteneur a lui, ancien affichage, mode test, bande des options)", function()
   local L = Z.L
   local keys = { "ccFirst", "showControls", "showDispel", "debuffCountdown", "dispelIcon" }

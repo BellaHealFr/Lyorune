@@ -859,7 +859,19 @@ local function Fill(cell, index, sample, pose)
 	local lockout = state and state.lockout
 	if pose and pose.lockoutRest then lockout = now - (1 - pose.lockoutRest) * lasts end -- (bande : à sa part)
 	local tail = shown -- dernière place prise dans la rangée
-	if Z.LockoutCount(cell.rows) > 0 and not dead and (sample or lockout or (not state and index % 4 == 1)) then
+	local locked = not dead and (sample or lockout or (not state and index % 4 == 1))
+	local function ShowLockout(icon, id, texture)
+		Tip(icon, id, true)
+		PlainIcon(icon, texture)
+		Z.DarkenIcon(icon)
+		if lockout then -- (ses secondes : réglage « lockoutCountdown », comme sur les vraies cases, Auras.lua)
+			icon.cooldown:SetCooldown(lockout, lasts)
+			icon.cooldown:SetDrawSwipe(db.hotSwipe)
+			Z.SetCountdown(icon, db.lockoutCountdown)
+			Freeze(pose, icon.cooldown)
+		end
+	end
+	if Z.LockoutCount(cell.rows) > 0 and locked then
 		local id = next(Z.lockoutIds)
 		local texture = C_Spell.GetSpellTexture(id)
 		if db.hotStyle == "BARS" then
@@ -871,16 +883,7 @@ local function Fill(cell, index, sample, pose)
 			tail = shown + 1
 		elseif texture then
 			tail = shown + 1
-			local icon = Z.HotIcon(cell, shown + 1)
-			Tip(icon, id, true)
-			PlainIcon(icon, texture)
-			Z.DarkenIcon(icon)
-			if lockout then -- (ses secondes : réglage « lockoutCountdown », comme sur les vraies cases, Auras.lua)
-				icon.cooldown:SetCooldown(lockout, lasts)
-				icon.cooldown:SetDrawSwipe(db.hotSwipe)
-				Z.SetCountdown(icon, db.lockoutCountdown)
-				Freeze(pose, icon.cooldown)
-			end
+			ShowLockout(Z.HotIcon(cell, shown + 1), id, texture)
 		end
 	end
 	-- Soins sur la durée des autres soigneurs : au bout de la rangée, bordés de gris, sur la case témoin (toutes leurs
@@ -941,9 +944,11 @@ local function Fill(cell, index, sample, pose)
 		end
 	end
 	-- Affaiblissements : sur la case témoin, autant à dissiper que le réglage le permet (deux au plus)
+	local worn = 0 -- places prises
 	local debuffed = sample or dispel or (state and state.debuff ~= nil) or (not state and index % 7 == 5)
 	if pose and pose.debuffs then -- bande : la rangée posée, déjà triée (Z.DebuffOrder), chacune figée à sa part
 		for i, debuff in ipairs(db.showDebuffs and not dead and pose.debuffs or NONE) do
+			worn = i
 			local mine = debuff.dispelName and Z.canDispel and Z.canDispel[debuff.dispelName]
 			local icon = Z.DebuffIcon(cell, i, mine)
 			Tip(icon, debuff.name or L["Affaiblissement"], true)
@@ -962,10 +967,13 @@ local function Fill(cell, index, sample, pose)
 		-- case témoin : toute la rangée réglée, ceux à dissiper d'abord (comme la case d'exemple du placement)
 		local slots = Z.DebuffSlots(cell.rows)
 		for i = 1, sample and slots or math.min(slots, state and state.debuffs or 1) do
+			worn = i
 			local mine = toDispel and ((not sample and not state) or i <= Z.DispelCount())
 			local icon = Z.DebuffIcon(cell, i, mine)
 			Tip(icon, L["Affaiblissement"], true)
 			icon.texture:SetTexture(DEBUFF_TEXTURES[(i - 1) % #DEBUFF_TEXTURES + 1])
+			icon.texture:SetDesaturated(false) -- (la place a pu porter l'Âme affaiblie, assombrie : C101)
+			icon.texture:SetVertexColor(1, 1, 1)
 			-- liseré à la couleur du type quand ils sont à dissiper, noir sinon ; badge du type (point B)
 			local edge = (dispel and mine) and dispel or BLACK
 			icon.border:SetColor(edge[1], edge[2], edge[3], 1)
@@ -973,6 +981,16 @@ local function Fill(cell, index, sample, pose)
 			icon.cooldown:Clear()
 			icon.count:SetText("")
 			icon:Show()
+		end
+	end
+	-- case trop courte (C101) : l'Âme affaiblie à la dernière place des affaiblissements, si elle est libre
+	if locked and Z.LockoutUnder(cell.rows) then
+		local id = next(Z.lockoutIds)
+		local texture = C_Spell.GetSpellTexture(id)
+		local icon = texture and Z.LockoutUnderIcon(cell, worn)
+		if icon then
+			icon.border:SetColor(BLACK[1], BLACK[2], BLACK[3], 1)
+			ShowLockout(icon, id, texture)
 		end
 	end
 	-- Gros défensif (Mur protecteur) sur la case témoin et un joueur sur huit ; contrôle subi (métamorphose) sur

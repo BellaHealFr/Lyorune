@@ -276,6 +276,23 @@ function Z.LockoutCount(rows)
 	return (Z.ShowsLockouts() and not Retreated(rows, "lockout")) and Z.LOCKOUT_COUNT or 0
 end
 
+-- C101 : retirée du bout de mes soins, elle va sous la dernière place des affaiblissements : visible tant que cette
+-- place est libre, couverte par l'affaiblissement qui la prend. Rend sa place (une rangée d'une icône) et le numéro
+-- de la place partagée ; nil si elle est au bout de mes soins, ou sans rangée d'affaiblissements.
+function Z.LockoutUnder(rows)
+	if not (Z.ShowsLockouts() and Retreated(rows, "lockout") and Z.db.showDebuffs and rows.debuffs) then return nil end
+	local row, last = rows.debuffs, Z.DebuffSlots(rows)
+	if last < 1 then return nil end
+	local step, extra, bigs = row.size + GAP, row.extra or 0, row.bigs or 0
+	local col, line = (last - 1) % row.perLine, math.floor((last - 1) / row.perLine)
+	-- (ceux que je dissipe, plus grands, poussent les suivants de leur ligne, et la ligne d'après)
+	local x = col * step + (line == 0 and math.min(bigs, col) * extra or 0)
+	local y = line * step + (line > 0 and bigs > 0 and extra or 0)
+	return { point = row.point, relative = row.relative, flow = row.flow, dirX = row.dirX, dirY = row.dirY,
+		x = row.x + row.dirX * x, y = row.y + row.dirY * y, size = row.size, width = row.size, height = row.size,
+		perLine = 1, lines = 1 }, last
+end
+
 -- Places prises au bout de la rangée : l'affaiblissement qui bloque un de mes sorts, puis les soins des autres
 local function TailCount(rows)
 	return Z.LockoutCount(rows) + Z.OtherHotCount(rows)
