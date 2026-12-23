@@ -215,8 +215,9 @@ function GetCursorPosition() return CURSOR_X or 500, CURSOR_Y or 300 end
 function IsMouseButtonDown() return not MOUSE_RELEASED end -- MOUSE_RELEASED : bouton lâché hors du jeu
 GameTooltip = new("GameTooltip", "GameTooltip")
 function CreateFont(name) return new("Font", name) end
-function CreateFrame(kind, name, parent)
+function CreateFrame(kind, name, parent, template)
 	local o = new(kind, name, parent)
+	o._template = template -- modèles du jeu demandés (non simulés : un essai lit leur nom)
 	if parent and parent ~= UIParent then -- UIParent : trop d'enfants pour les compter, et personne ne les lit
 		parent._children = parent._children or {}
 		parent._children[#parent._children + 1] = o

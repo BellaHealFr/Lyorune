@@ -15305,6 +15305,11 @@ step("36 c, lot 9 : cible annoncee sans case (ennemi en cible) : le joueur ou mo
     assert(list and #list == 1 and list[1].duration == 15, "soin perdu quand un ennemi est en cible")
     assert(table.concat(Z.HotReport(), " | "):find("cible annoncée Gnoll enragé, retenu sur player", 1, true), "rapport du dernier soin")
     assert(table.concat(Z.HotReport(), " | "):find("écoute oui, %d+ annoncés, %d+ réussis, dernier annoncé 139 %(soin sur la durée : oui%), cible Gnoll enragé"), "rapport des sorts entendus")
+    -- mon nom pour le jeu : le nom et le royaume d'UnitFullName
+    rawset(_G, "UnitFullName", function() return "Bella", "Camelot" end)
+    local names = table.concat(Z.HotReport(), " | ")
+    rawset(_G, "UnitFullName", nil)
+    assert(names:find("UnitFullName string « Bella » / string « Camelot »", 1, true), "royaume perdu : " .. names)
     -- une aura ancienne (posée bien avant) ne prouve rien
     NOW = NOW + 20 on.player = Fresh(NOW - 5)
     Cast("e2")
@@ -24908,6 +24913,61 @@ step("C101 : Ame affaiblie et Longanimite jamais perdues sur une case trop court
   for k, v in pairs(saved) do Z.db[k] = v end
   Z.class, Z.shapeUndo = class, oldUndo
   Z:BuildData() Z:Refresh()
+  assert(ok, err)
+end)
+
+step("C102 : mode test, touches au survol posees sur les fausses cases et rendues a la fermeture", function()
+  local keys, external = Z:GetHoverKeys(), Z.db.externalClicks
+  local kept = CopyTable(keys)
+  for i = #keys, 1, -1 do keys[i] = nil end
+  keys[1] = { key = "F", spell = "Rénovation" }
+  Z.db.externalClicks = false
+  Z:ApplyClicks()
+  -- comme le jeu (RestrictedFrames.lua, SetBindingClick) : la touche clique un bouton designe par son nom, refuse sans
+  -- nom ; ClearBindings ne rend que les touches prises par ce bouton
+  local taken = {} -- [touche] = bouton qui l'a prise
+  local function Secure(b, attribute)
+    local handle = {}
+    function handle:ClearBindings()
+      for key, owner in pairs(taken) do if owner == b then taken[key] = nil end end
+    end
+    function handle:SetBindingClick(_, key, target)
+      local name = target == handle and b:GetName() or nil
+      assert(type(name) == "string" and not name:find(":", 1, true), "Invalid click target name")
+      taken[key] = b
+    end
+    assert(loadstring("local self = ... " .. b:GetAttribute(attribute)))(handle)
+  end
+  local ok, err = pcall(function()
+    Z:TogglePreview(10)
+    local cells = Z:PreviewCells(10)
+    for i = 1, 10 do
+      local b = cells[i].zClick
+      Secure(b, "_onenter")
+      assert(taken.F == b, "touche pas prise au survol de la fausse case " .. i)
+      assert(rawget(_G, b:GetName()) == b, "nom deja pris par un autre cadre : " .. b:GetName())
+      Secure(b, "_onleave")
+      assert(not taken.F, "touche gardee apres le survol")
+    end
+    -- ferme au clavier ou par un combat, souris sur une fausse case : la souris n'a pas bouge, le jeu ne lance pas
+    -- _onleave (SecureHandlerEnterLeaveTemplate), mais _onhide, sur un bouton qui a ce modele
+    local b = cells[3].zClick
+    Secure(b, "_onenter")
+    Z:TogglePreview()
+    assert(not Z.previewActive and taken.F == b, "mode test ferme, souris sur la case")
+    assert((b._template or ""):find("SecureHandlerShowHideTemplate", 1, true), "modele qui lance _onhide absent")
+    Secure(b, "_onhide")
+    assert(not taken.F, "touche gardee, mode test ferme : elle lancerait le sort en combat")
+    -- les vraies cases suivent la meme regle du nom
+    for _, real in ipairs(Z.buttons) do
+      if real:GetAttribute("_onenter") then Secure(real, "_onenter") Secure(real, "_onleave") end
+    end
+  end)
+  if Z.previewActive then Z:TogglePreview() end
+  for i = #keys, 1, -1 do keys[i] = nil end
+  for i, entry in ipairs(kept) do keys[i] = entry end
+  Z.db.externalClicks = external
+  Z:ApplyClicks()
   assert(ok, err)
 end)
 

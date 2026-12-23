@@ -321,7 +321,7 @@ Tapez `/lyorune test`, ou cliquez sur « 5 », « 10 », « 20 » ou « 40 » so
 
 **Un groupe qui vit.** Vous y êtes à la deuxième place, à votre nom, avec votre vraie mana. Vos coéquipiers portent des pseudos connus de WoW : Kungen tient le rôle de tank, et Leeroy est le mort à relever. Chaque seconde, le tank prend des coups, les autres de temps en temps, et un autre soigneur soigne le plus blessé. Des affaiblissements vont et viennent (jusqu'à trois à la fois), une métamorphose passe. Un joueur s'éloigne puis revient (hors de portée, ou très loin). La menace change, un gros défensif s'allume, une absorption de soins se pose. Un joueur est déconnecté puis revient. Les autres soigneurs dépensent leur mana, boivent, puis repartent. Une invocation arrive de temps en temps.
 
-**Vos clics lancent vos vrais sorts.** Cliquez sur une fausse case comme sur une vraie : le sort de ce clic part sur vous (votre personnage), avec son vrai rang, son vrai coût en mana et sa vraie recharge. La fausse case réagit comme une vraie case :
+**Vos clics lancent vos vrais sorts.** Cliquez sur une fausse case comme sur une vraie, ou passez la souris dessus et appuyez sur une de vos touches au survol : le sort part sur vous (votre personnage), avec son vrai rang, son vrai coût en mana et sa vraie recharge. La fausse case réagit comme une vraie case :
 - votre soin en route se remplit pendant l'incantation, puis la vie remonte avec un bref éclat, du montant de votre vrai soin ; le soin en trop se voit sur la fin de la barre (alerte de gaspillage) ;
 - vos soins sur la durée se posent à leur place, s'écoulent et se dessinent sur la barre ; vos coins prennent votre sort, avec son temps ;
 - votre bouclier se pose, puis l'Âme affaiblie au bout de vos soins ;

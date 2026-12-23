@@ -770,7 +770,8 @@ function Z.HotReport()
 	local function Shown(value) return issecret(value) and "secret" or ("%s « %s »"):format(type(value), tostring(value)) end
 	local first, second = UnitName("player")
 	local full = GetUnitName and GetUnitName("player", true)
-	local short, realm = UnitFullName and UnitFullName("player")
+	local short, realm
+	if UnitFullName then short, realm = UnitFullName("player") end -- (« and » ne garderait que le nom, sans le royaume)
 	lines[#lines + 1] = ("mon nom pour le jeu : UnitName %s / %s, GetUnitName %s, UnitFullName %s / %s")
 		:format(Shown(first), Shown(second), Shown(full), Shown(short), Shown(realm))
 	if last then

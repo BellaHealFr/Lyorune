@@ -322,7 +322,7 @@ Type `/lyorune test`, or click "5", "10", "20" or "40" under "Test mode", in the
 
 **A group that lives.** You are in second place, under your own name, with your real mana. Your teammates carry well-known WoW names: Kungen is the tank, and Leeroy is the dead player to raise. Every second the tank takes hits, the others now and then, and another healer heals the most wounded. Debuffs come and go (up to three at a time), a polymorph passes. A player wanders off and comes back (out of range, or very far). Threat changes, a big defensive lights up, a heal absorb lands. A player disconnects and comes back. The other healers spend their mana, drink, then go on. A summon arrives now and then.
 
-**Your clicks cast your real spells.** Click a fake cell like a real one: the spell of that click is cast on you (your character), with its real rank, mana cost and cooldown. The fake cell reacts like a real cell:
+**Your clicks cast your real spells.** Click a fake cell like a real one, or hover it and press one of your hover keys: the spell is cast on you (your character), with its real rank, mana cost and cooldown. The fake cell reacts like a real cell:
 - your incoming heal fills while you cast, then health goes up with a short flash, by the amount of your real heal; overhealing shows on the end of the bar (overheal warning);
 - your heals over time take their place, run down and are drawn on the bar; your corners take your spell, with its time;
 - your shield lands, then Weakened Soul at the end of your heals;

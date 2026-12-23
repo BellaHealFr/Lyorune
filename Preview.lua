@@ -1494,9 +1494,14 @@ local function OnPreClick(self)
 	clicked = index and { index = index, at = GetTime() } or nil
 end
 
-local function ClickLayer(cell)
+-- Le bouton a un nom : le jeu refuse sinon d'y poser mes touches au survol (SetBindingClick, C102). Il les rend aussi
+-- quand il se cache (_onhide) : si le mode test se ferme sous la souris immobile, le jeu ne lance pas _onleave.
+local function ClickLayer(index)
+	local cell = cells[index]
 	if cell.zClick or InCombatLockdown() then return cell.zClick end
-	local b = CreateFrame("Button", nil, cell, "SecureUnitButtonTemplate,SecureHandlerEnterLeaveTemplate")
+	local b = CreateFrame("Button", "LyorunePreviewClick" .. index, cell,
+		"SecureUnitButtonTemplate,SecureHandlerEnterLeaveTemplate,SecureHandlerShowHideTemplate")
+	b:SetAttribute("_onhide", "self:ClearBindings()")
 	b:SetAllPoints()
 	-- au-dessus de tout ce que porte la case (conteneurs d'auras du jeu compris) : c'est elle que la souris survole,
 	-- comme le bouton d'une vraie case
@@ -1843,7 +1848,7 @@ function Z:TogglePreview(wanted, clean)
 	ShowBanner(not clean)
 	if not live then kinds, afterNames = nil, nil NewLive() end -- (un changement de taille garde le faux groupe tel qu'il vit ;
 	-- mes sorts relus à chaque ouverture : nouveau rang, autre spécialisation)
-	for index = 1, size do ClickLayer(cells[index]) end
+	for index = 1, size do ClickLayer(index) end
 	WatchCasts(true)
 	Z.previewActive = true
 	container:Show()
