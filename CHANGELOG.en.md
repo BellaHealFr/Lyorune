@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.75.3] - 2026-12-23
+
+### Fixed
+
+- Test mode: your hover keys work on the fake cells, like your clicks, and no longer cause an error each time the mouse passes over. They go back to their normal role when test mode closes.
+
 ## [1.75.2] - 2026-12-22
 
 ### Fixed
@@ -1494,6 +1500,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.75.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.2...v1.75.3
 [1.75.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.1...v1.75.2
 [1.75.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.0...v1.75.1
 [1.75.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.74.0...v1.75.0

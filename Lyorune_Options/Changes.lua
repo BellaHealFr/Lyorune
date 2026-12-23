@@ -8,6 +8,16 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.75.3", date = "2026-12-23",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Mode test : vos touches au survol marchent sur les fausses cases, comme vos clics, et ne provoquent plus d'erreur à chaque passage de la souris. Elles reprennent leur rôle normal quand le mode test se ferme.",
+		},
+	},
+	{
 		version = "1.75.2", date = "2026-12-22",
 		added = {
 		},
