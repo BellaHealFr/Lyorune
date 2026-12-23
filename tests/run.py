@@ -26078,6 +26078,27 @@ print(('  OK    impact des builds (retrait, parametre, retour, valeur secrete, e
       if not impact_ko else ('  ERREUR impact des builds : ' + ', '.join(impact_ko)))
 found += impact_ko
 
+# Relevé des erreurs (outils/erreurs.py) : celles qui citent Lyorune, celles du code protégé du jeu sans nom d'addon
+# (à part : elles peuvent venir de Lyorune, C102), jamais celles d'un autre addon.
+_spec = importlib.util.spec_from_file_location('erreurs_lyorune', os.path.join(addon, 'outils', 'erreurs.py'))
+_err = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_err)
+_protege = '[Interface/AddOns/Blizzard_RestrictedAddOnEnvironment/SecureHandlers.lua]:82: in function <x>\n'
+_journal = ''.join('12/23 04:48:%02d.100  [E][Lua] Lua Error: %s\n[C]: ?\n%s\n' % (i, m, p) for i, (m, p) in enumerate([
+    ('...ace/AddOns/Lyorune/Frames.lua:1: essai', '[Interface/AddOns/Lyorune/Frames.lua]:1: in function <x>\n'),
+    ('...d_RestrictedAddOnEnvironment/RestrictedExecution.lua:428: Invalid click target name', _protege),
+    ('...d_RestrictedAddOnEnvironment/RestrictedExecution.lua:428: Invalid click target name', _protege),
+    ('...d_RestrictedAddOnEnvironment/RestrictedExecution.lua:428: autre', _protege + '[Interface/AddOns/Voisin/a.lua]:3: x\n'),
+    ('...ace/AddOns/Voisin/a.lua:9: essai', '[Interface/AddOns/Voisin/a.lua]:9: x\n')]))
+with tempfile.TemporaryDirectory() as _dos:
+    os.mkdir(os.path.join(_dos, 'Logs'))
+    with io.open(os.path.join(_dos, 'Logs', 'General.log'), 'w', encoding='utf-8') as _f:
+        _f.write(_journal)
+    _vu = {qui: sorted((m.split(': ')[-1], e['nombre']) for m, e in liste.items()) for qui, liste in _err.erreurs_du_jeu(_dos).items()}
+erreurs_ko = [] if _vu == {'lyorune': [('essai', 1)], 'protege': [('Invalid click target name', 2)]} else ['releve : %s' % _vu]
+print(('  OK    releve des erreurs (Lyorune, code protege sans nom d\'addon, autre addon ecarte)') if not erreurs_ko
+      else ('  ERREUR releve des erreurs : ' + ', '.join(erreurs_ko)))
+found += erreurs_ko
+
 # Revue du code (étape 19) : ce qu'un œil rate facilement, vérifié sur tout l'addon à chaque essai.
 #   - une fonction de Z appelée alors qu'elle n'existe nulle part (erreur au premier appel, parfois en combat)
 #   - un champ de Z lu alors que rien ne l'écrit (il vaut toujours nil : code mort ou oubli)

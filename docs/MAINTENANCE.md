@@ -32,8 +32,9 @@ Pour la personne qui corrige ou fait évoluer Lyorune. Aucune connaissance préa
    raid...), avec « auras secrètes » quand le jeu cache les auras aux addons.
    Sur son propre ordinateur, `python outils/erreurs.py` (`--pile` pour la pile complète) rassemble en une fois :
    le journal du jeu `Logs\General.log`, où le jeu écrit TOUTES les erreurs Lua même quand un autre addon a pris
-   le gestionnaire d'erreurs, et le journal de Lyorune. Lire `General.log`
-   avant de relancer le jeu : il est réécrit au lancement.
+   le gestionnaire d'erreurs, et le journal de Lyorune. Les erreurs du code protégé du jeu (clics, touches au
+   survol) ne nomment aucun addon : elles sont montrées à part, car elles peuvent venir de Lyorune. Lire
+   `General.log` avant de relancer le jeu : il est réécrit au lancement.
 3. Les entrées « Action interdite en combat » désignent un appel protégé fait pendant un combat :
    il doit passer par `Z:Safe(clé, fonction)`, qui le remet à la fin du combat.
 4. Après correction, lancer les tests (voir plus bas).
