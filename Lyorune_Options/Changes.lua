@@ -8,6 +8,20 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.77.0", date = "2026-12-24",
+		added = {
+			"Vos sorts sur un ennemi : en haut de Sorts et raccourcis, « Mes raccourcis sur : Ennemis ». Les mêmes clics et les mêmes touches lancent vos sorts offensifs sur une case qui montre un ennemi (Cible, Focalisation), même en combat.",
+			"Raccourci réservé aux ennemis : un clic ou une touche qui ne lance rien sur un allié.",
+			"Touche sans sort d'ennemi : au survol d'un ennemi, une touche qui n'a qu'un soin peut lancer ce que votre barre d'action a sur cette touche. Au départ, elle ne fait rien, comme avant.",
+		},
+		improved = {
+			"Un sort qui marche des deux côtés, comme Dissipation de la magie : Lyorune propose une fois de le poser aussi sur les ennemis, sans jamais le faire seul.",
+		},
+		fixed = {
+			"Importer des raccourcis sans touche au survol ne retire plus les variantes ni les bijoux de vos propres touches.",
+		},
+	},
+	{
 		version = "1.76.0", date = "2026-12-24",
 		added = {
 			"Allié sous Contrôle mental : sa case devient violette et rayée, avec un masque, tant qu'il vous attaque, et un message à l'écran peut dire son nom. Deux réglages éteints au départ, dans Joueurs et dans Alertes. Dites-nous comment cela se passe face à un vrai Contrôle mental !",

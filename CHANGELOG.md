@@ -6,6 +6,22 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.77.0] - 2026-12-24
+
+### Ajouté
+
+- Vos sorts sur un ennemi : en haut de Sorts et raccourcis, « Mes raccourcis sur : Ennemis ». Les mêmes clics et les mêmes touches lancent vos sorts offensifs sur une case qui montre un ennemi (Cible, Focalisation), même en combat.
+- Raccourci réservé aux ennemis : un clic ou une touche qui ne lance rien sur un allié.
+- Touche sans sort d'ennemi : au survol d'un ennemi, une touche qui n'a qu'un soin peut lancer ce que votre barre d'action a sur cette touche. Au départ, elle ne fait rien, comme avant.
+
+### Amélioré
+
+- Un sort qui marche des deux côtés, comme Dissipation de la magie : Lyorune propose une fois de le poser aussi sur les ennemis, sans jamais le faire seul.
+
+### Corrigé
+
+- Importer des raccourcis sans touche au survol ne retire plus les variantes ni les bijoux de vos propres touches.
+
 ## [1.76.0] - 2026-12-24
 
 ### Ajouté
@@ -1511,6 +1527,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.77.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.76.0...v1.77.0
 [1.76.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.3...v1.76.0
 [1.75.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.2...v1.75.3
 [1.75.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.1...v1.75.2

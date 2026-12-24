@@ -6,6 +6,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.77.0] - 2026-12-24
+
+### Added
+
+- Your spells on an enemy: at the top of Spells and bindings, "My bindings on: Enemies". The same clicks and the same keys cast your offensive spells on a cell showing an enemy (Target, Focus), even in combat.
+- Enemies-only binding: a click or a key that casts nothing on an ally.
+- Key without an enemy spell: when hovering an enemy, a key that only has a heal can cast what your action bar has on that key. At first it does nothing, as before.
+
+### Improved
+
+- A spell that works on both sides, like Dispel Magic: Lyorune suggests once to set it on enemies too, and never does it by itself.
+
+### Fixed
+
+- Importing bindings without hover keys no longer removes the variants and trinkets of your own keys.
+
 ## [1.76.0] - 2026-12-24
 
 ### Added
@@ -1511,6 +1527,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.77.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.76.0...v1.77.0
 [1.76.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.3...v1.76.0
 [1.75.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.2...v1.75.3
 [1.75.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.1...v1.75.2
