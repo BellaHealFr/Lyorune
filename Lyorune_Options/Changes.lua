@@ -8,6 +8,18 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.76.0", date = "2026-12-24",
+		added = {
+			"Allié sous Contrôle mental : sa case devient violette et rayée, avec un masque, tant qu'il vous attaque, et un message à l'écran peut dire son nom. Deux réglages éteints au départ, dans Joueurs et dans Alertes. Dites-nous comment cela se passe face à un vrai Contrôle mental !",
+			"Vos raccourcis sur un allié contrôlé : ne rien lancer, comme sur un ennemi (au départ, rien ne change), ou un sort à vous par raccourci. À choisir en haut de Sorts et raccourcis, « Mes raccourcis sur : Allié contrôlé ».",
+		},
+		improved = {
+		},
+		fixed = {
+			"Une macro renommée ou supprimée l'est aussi dans les variantes de vos raccourcis (sur un ennemi, en JcJ, sur un tank).",
+		},
+	},
+	{
 		version = "1.75.3", date = "2026-12-23",
 		added = {
 		},

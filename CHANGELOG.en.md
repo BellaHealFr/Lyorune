@@ -6,6 +6,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.76.0] - 2026-12-24
+
+### Added
+
+- Mind-controlled ally: their cell turns purple and striped, with a mask, as long as they attack you, and an on-screen message can tell you their name. Two settings, off at first, in Players and in Alerts. Tell us how it goes against a real Mind Control!
+- Your bindings on a controlled ally: cast nothing, like on an enemy (at first, nothing changes), or a spell of yours per binding. Choose it at the top of Spells and bindings, "My bindings on: Controlled ally".
+
+### Fixed
+
+- A renamed or deleted macro now follows in the variants of your bindings too (on an enemy, in PvP, on a tank).
+
 ## [1.75.3] - 2026-12-23
 
 ### Fixed
@@ -1500,6 +1511,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.76.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.3...v1.76.0
 [1.75.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.2...v1.75.3
 [1.75.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.1...v1.75.2
 [1.75.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.0...v1.75.1

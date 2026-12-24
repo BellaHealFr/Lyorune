@@ -6,6 +6,17 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.76.0] - 2026-12-24
+
+### Ajouté
+
+- Allié sous Contrôle mental : sa case devient violette et rayée, avec un masque, tant qu'il vous attaque, et un message à l'écran peut dire son nom. Deux réglages éteints au départ, dans Joueurs et dans Alertes. Dites-nous comment cela se passe face à un vrai Contrôle mental !
+- Vos raccourcis sur un allié contrôlé : ne rien lancer, comme sur un ennemi (au départ, rien ne change), ou un sort à vous par raccourci. À choisir en haut de Sorts et raccourcis, « Mes raccourcis sur : Allié contrôlé ».
+
+### Corrigé
+
+- Une macro renommée ou supprimée l'est aussi dans les variantes de vos raccourcis (sur un ennemi, en JcJ, sur un tank).
+
 ## [1.75.3] - 2026-12-23
 
 ### Corrigé
@@ -1500,6 +1511,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.76.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.3...v1.76.0
 [1.75.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.2...v1.75.3
 [1.75.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.1...v1.75.2
 [1.75.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.0...v1.75.1
