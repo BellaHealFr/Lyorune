@@ -750,9 +750,11 @@ Z.ASSIGN_DIM = ASSIGN_DIM -- le mode test estompe de la même façon
 
 -- Portée d'un familier (C26) : le jeu ne répond pas pour lui avec UnitInRange (toujours « loin »). La portée du
 -- sort de mon clic gauche d'abord, sinon celle de son maître (un familier reste près de lui). Même sort pour les
--- cases Cible et focalisation hors du groupe. Le sort est relu toutes les 5 secondes au plus (clics changés,
--- sort appris).
-local petSpell, petSpellAt = nil, -10
+-- cases Cible et focalisation hors du groupe. Le sort est relu toutes les 5 secondes au plus (sort appris)
+-- et dès que mes raccourcis changent.
+local IsEnemyCell, UpdateRange
+do -- (un bloc : Lua limite un fichier à 200 variables locales)
+local petSpell, petSpellAt, enemySpell, enemySpellAt = nil, -10, nil, -10
 local function PetSpell()
 	local now = GetTime()
 	if now - petSpellAt > 5 then
@@ -763,20 +765,42 @@ local function PetSpell()
 	end
 	return petSpell
 end
+-- Le sort qui mesure la portée d'un ennemi (Clicks.lua), relu au même rythme, seulement si une case en montre un
+local function EnemySpell()
+	local now = GetTime()
+	if now - enemySpellAt > 5 then
+		enemySpellAt = now
+		enemySpell = Z.EnemyRangeSpell and Z:EnemyRangeSpell()
+	end
+	return enemySpell
+end
+function Z.ForgetRangeSpells() petSpellAt, enemySpellAt = -10, -10 end -- mes raccourcis ont changé (Z:ApplyClicks)
+
+-- La case Cible ou Focalisation (et leurs cibles) montre-t-elle quelqu'un que je peux attaquer ?
+function IsEnemyCell(b)
+	if not b.extra or not b.unit then return false end
+	local enemy = UnitCanAttack("player", b.unit)
+	return not issecret(enemy) and enemy and true or false
+end
+
+-- La portée du sort « spell » sur ce joueur : la réponse du jeu (peut-être secrète), true ; rien s'il ne répond pas
+local function AskRange(spell, unit)
+	if not (spell and C_Spell.IsSpellInRange) then return end
+	local ok, inRange = pcall(C_Spell.IsSpellInRange, spell, unit)
+	if ok and (issecret(inRange) or inRange ~= nil) then return inRange, true end
+end
+
 -- Portée du sort de mon clic gauche ; sans réponse du jeu (sort inconnu, ennemi), rien, sauf pour un familier :
 -- celle de son maître. Sert aussi aux cases Cible et focalisation hors du groupe (UpdateRange).
 local function SpellRange(b)
-	local spell = PetSpell()
-	if spell and C_Spell.IsSpellInRange then
-		local ok, inRange = pcall(C_Spell.IsSpellInRange, spell, b.unit)
-		if ok and (issecret(inRange) or inRange ~= nil) then return inRange, true end
-	end
+	local inRange, checked = AskRange(PetSpell(), b.unit)
+	if checked then return inRange, true end
 	if not b.isPet then return end
 	if b.unit == "pet" then return true, true end -- le mien, sans réponse : près de moi
 	return UnitInRange(OwnerUnit(b.unit))
 end
 
-local function UpdateRange(b)
+function UpdateRange(b)
 	local k = b.assignDim or 1
 	if b.owner then k = k * db.frameAlpha / 100 end -- familier collé : sa propre portée, pas celle de son maître
 	if Z.IsMe(b.unit) then SetFar(b, false) return b:SetAlpha(1) end -- je suis toujours à portée de moi-même
@@ -786,10 +810,14 @@ local function UpdateRange(b)
 		return b:SetAlpha(math.max(0.1, rangeAlpha * 0.5) * k)
 	end
 	local inRange, checked
-	if not b.isPet then inRange, checked = UnitInRange(b.unit) end
+	-- un ennemi : la portée du sort que mes raccourcis lui lancent (1.78.0) ; sans sort ou sans réponse, case normale.
+	-- Jamais UnitInRange : hors du groupe, sa réponse est « non », peut-être secrète, et la case resterait estompée
+	local enemy = IsEnemyCell(b)
+	if enemy then inRange, checked = AskRange(EnemySpell(), b.unit)
+	elseif not b.isPet then inRange, checked = UnitInRange(b.unit) end
 	-- Familier, ou case Cible ou focalisation hors du groupe (PNJ d'escorte, joueur inconnu) : le jeu ne donne pas
 	-- sa portée, celle du sort de mon clic gauche la remplace (étape 44)
-	if b.isPet or (b.extra and not issecret(checked) and not checked) then
+	if b.isPet or (b.extra and not enemy and not issecret(checked) and not checked) then
 		local spellIn, spellChecked = SpellRange(b)
 		-- C61 : la portée du maître d'un familier est secrète en donjon (seconde réponse comprise) ; jamais testée
 		if issecret(spellChecked) or spellChecked then inRange, checked = spellIn, true end
@@ -801,6 +829,7 @@ local function UpdateRange(b)
 	else
 		b:SetAlpha(k)
 	end
+end
 end
 
 -- Répartition entre soigneurs (Assign.lua) : trait doré au bord gauche de mes joueurs ; les autres un peu
@@ -1407,11 +1436,12 @@ local function OnEnter(b)
 	Z.hovered = b -- /lyorune epingler : le joueur survolé
 	if not b.unit or InCombatLockdown() then return end
 	local charmed = Z.CellCharmed(b) -- allié contrôlé : ce que mes raccourcis lancent sur lui
+	local enemy = IsEnemyCell(b) -- case Cible ou Focalisation sur un ennemi : mes sorts d'ennemi seulement
 	local clicks
-	if db.clickTooltip and not (charmed and db.externalClicks) then -- (Clique ou le jeu : Lyorune ne sait pas ce qui part)
-		clicks = charmed and Z:CharmSummary() or Z:ClickSummary()
+	if db.clickTooltip and not ((charmed or enemy) and db.externalClicks) then -- (Clique ou le jeu : Lyorune ne sait pas ce qui part)
+		clicks = enemy and Z:EnemySummary() or charmed and Z:CharmSummary() or Z:ClickSummary()
 	end
-	if clicks and #clicks == 0 and not charmed then clicks = nil end
+	if clicks and #clicks == 0 and not (charmed or enemy) then clicks = nil end
 	local healers = Z.AssignHealers(b.unit) -- répartition reçue du chef : le soigneur prévu pour ce joueur
 	local match = Z.InPvPMatch() -- match JcJ : le dire, une ligne (1.44.0)
 	if not (db.showTooltip or clicks or healers or match or charmed) then return end
@@ -1430,7 +1460,7 @@ local function OnEnter(b)
 	if charmed then GameTooltip:AddLine(L["Sous Contrôle mental"], Z.CHARM_TEXT[1], Z.CHARM_TEXT[2], Z.CHARM_TEXT[3]) end
 	if clicks then
 		GameTooltip:AddLine(" ")
-		GameTooltip:AddLine(L["Mes clics"], UI.frameAccent[1], UI.frameAccent[2], UI.frameAccent[3])
+		GameTooltip:AddLine(enemy and L["Mes clics sur un ennemi"] or L["Mes clics"], UI.frameAccent[1], UI.frameAccent[2], UI.frameAccent[3])
 		if #clicks == 0 then GameTooltip:AddLine(L["Vos raccourcis ne lancent rien sur lui"], 0.75, 0.78, 0.85) end
 		local TOOLTIP_LINES = 16 -- les raccourcis ne sont pas limités, mais l'infobulle reste courte
 		for i, line in ipairs(clicks) do

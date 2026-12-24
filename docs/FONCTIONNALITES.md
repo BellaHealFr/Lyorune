@@ -38,7 +38,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
   - en champ de bataille ;
   - sur un tank (un gros rang sur lui, un rang économe ailleurs) ;
   - ou hors combat ;
-- vos sorts sur un ennemi (case Cible ou Focalisation) ont leur côté, avec des raccourcis réservés aux ennemis ; une touche sans sort d'ennemi peut revenir à votre barre d'action ;
+- vos sorts sur un ennemi (case Cible ou Focalisation) ont leur côté, avec des raccourcis réservés aux ennemis et des sorts rangés par usage (attaquer, interrompre, contrôler, retirer un buff) ; une touche sans sort d'ennemi peut revenir à votre barre d'action ;
 - et aucun soin ne part sur un ennemi par erreur.
 
 ### Petits plus
@@ -190,7 +190,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Cadre séparé pour les tanks.
 - Familiers en face de leur maître.
 - Joueurs épinglés à part.
-- Cases de la cible, de sa cible, de la focalisation et de sa cible (avec les auras du joueur, en combat aussi ; un ennemi n'en montre pas) : un personnage non joueur amical (une escorte) se soigne aussi d'un clic.
+- Cases de la cible, de sa cible, de la focalisation et de sa cible (avec les auras du joueur, en combat aussi ; un ennemi n'en montre pas) : un personnage non joueur amical (une escorte) se soigne aussi d'un clic, et la case d'un ennemi s'estompe quand il est hors de portée de votre sort.
 
 ## Mode test
 

@@ -549,16 +549,33 @@ function Z.CharmCast(value, variants, isKey)
 	if value ~= Z.ENEMY_ONLY and not Z.TakesTrinket(value) then return value end
 end
 
--- Pour l'infobulle de sa case : seulement les raccourcis qui font quelque chose
-function Z:CharmSummary()
-	local list, pvp = {}, Z.PvPKind ~= nil and Z.PvPKind() ~= nil
+-- Le lieu compte-t-il comme JcJ pour les variantes ? (champ de bataille ou arène)
+local function InPvP()
+	return Z.PvPKind ~= nil and Z.PvPKind() ~= nil
+end
+
+-- Ce que lance chaque raccourci selon « rule » (Z.EnemyCast ou Z.CharmCast), sans ceux qui ne font rien :
+-- { { raccourci, ce qu'il lance }, ... }. Même choix qu'à la pose (Z:ApplyClicks) : la variante JcJ d'abord.
+local function CastsBy(rule)
+	local list, pvp = {}, InPvP()
 	for _, binding in ipairs(Z:Bindings()) do
 		local value = pvp and binding.variants and binding.variants.pvp or binding.value
-		local cast = binding.value ~= "" and Z.CharmCast(value, binding.variants, binding.kind == "key")
-		if cast then list[#list + 1] = { Z:TriggerLabel(binding), Z:ActionText(cast), cooldown = CooldownOf(cast) } end
+		local cast = binding.value ~= "" and rule(value, binding.variants, binding.kind == "key")
+		if cast then list[#list + 1] = { binding, cast } end
 	end
 	return list
 end
+
+-- Pour l'infobulle d'une case : seulement les raccourcis qui font quelque chose sur un ennemi, ou sur un allié contrôlé
+local function SummaryBy(rule)
+	local list = CastsBy(rule)
+	for i, one in ipairs(list) do
+		list[i] = { Z:TriggerLabel(one[1]), Z:ActionText(one[2]), cooldown = CooldownOf(one[2]) }
+	end
+	return list
+end
+function Z:EnemySummary() return SummaryBy(Z.EnemyCast) end
+function Z:CharmSummary() return SummaryBy(Z.CharmCast) end
 
 -- Les macros du joueur (compte puis personnage), sans celles que Lyorune crée lui-même
 function Z:GameMacros()
@@ -769,11 +786,7 @@ local function AddEnemy(attributes, harmKey, vbutton, enemy, value, guard)
 	end
 end
 
--- Le lieu compte-t-il comme JcJ pour les variantes ? (champ de bataille ou arène)
-local appliedPvP = false
-local function InPvP()
-	return Z.PvPKind ~= nil and Z.PvPKind() ~= nil
-end
+local appliedPvP = false -- les raccourcis posés sont-ils ceux du JcJ ?
 
 -- Clique, ou le clic-soin du jeu, peuvent gérer les cases à la place de Lyorune (option)
 function Z:RegisterExternalClicks(b)
@@ -863,6 +876,7 @@ function Z:ApplyClicks()
 		return
 	end
 
+	if Z.ForgetRangeSpells then Z.ForgetRangeSpells() end -- portée des cases Cible et des familiers (Frames.lua)
 	local resPrefix = ResPrefix()
 	local trinkets, variants = Z:GetTrinkets(), Z:GetVariants()
 	-- Variantes « Sur un tank » et « Hors combat » restées sur une action sans sort (données d'avant la 1.70.0, profil
@@ -1462,7 +1476,61 @@ local function Harmful(id)
 	return ok and harmful == true
 end
 
--- side = "enemy" : les sorts pour un ennemi (variante « sur un ennemi ») : ceux que le jeu dit offensifs
+-- Sorts de ma classe utiles sur un ennemi (Z.enemySpells) : nom -> { usage, place dans cet usage }
+local function EnemyNames()
+	local names = {}
+	for use, ids in pairs(Z.enemySpells[Z.class or ""] or {}) do
+		for place, id in ipairs(ids) do
+			local name = Z.SpellName(id)
+			if name then names[name] = { use, place } end
+		end
+	end
+	return names
+end
+
+-- Le sort qui mesure la portée d'un ennemi (cases Cible et Focalisation, Frames.lua) : celui que mon clic gauche lance
+-- sur lui, sinon le premier de mes raccourcis qui lui lance un sort offensif (selon le jeu, ou selon la liste de ma classe). Ni macro, ni sort sans portée (autour de
+-- moi) : le jeu ne répondrait pas. nil : aucun, ou les clics sont confiés à un autre addon.
+function Z:EnemyRangeSpell()
+	if Z.db.externalClicks then return end
+	local names = EnemyNames()
+	for _, one in ipairs(CastsBy(Z.EnemyCast)) do -- (le clic gauche seul vient en tête de Z:Bindings)
+		local value = one[2]
+		if Z.TakesTrinket(value) and not Z.IsMacro(value) and not Z.MacroRef(value) then
+			local spell, name = Z.CastOf(value)
+			local ranged = not (spell and C_Spell.SpellHasRange) or C_Spell.SpellHasRange(spell)
+			if spell and (names[name] or Harmful(spell)) and (Z.IsSecret(ranged) or ranged ~= false) then return spell end
+		end
+	end
+end
+
+-- Les sorts d'ennemi « spells » (Z:KnownSpells("enemy")) rangés par usage : { { titre, { sort, ... } }, ... }, sans rangée
+-- vide, « Autres sorts » en dernier. nil : aucun sort connu de la liste de ma classe, donc rien à ranger.
+function Z:EnemyGroups(spells)
+	local names, byUse, others, groups = EnemyNames(), {}, {}, {}
+	for _, spell in ipairs(spells) do
+		local use = names[spell.name]
+		if use then
+			byUse[use[1]] = byUse[use[1]] or {}
+			table.insert(byUse[use[1]], spell)
+		else
+			others[#others + 1] = spell
+		end
+	end
+	if not next(byUse) then return end
+	for _, use in ipairs(Z.enemyUses) do
+		local list = byUse[use[1]]
+		if list then
+			table.sort(list, function(a, b) return names[a.name][2] < names[b.name][2] end)
+			groups[#groups + 1] = { use[2], list }
+		end
+	end
+	if #others > 0 then groups[#groups + 1] = { "Autres sorts", others } end
+	return groups
+end
+
+-- side = "enemy" : les sorts pour un ennemi (variante « sur un ennemi ») : ceux que le jeu dit offensifs, et ceux que
+-- Data.lua connaît pour ma classe
 function Z:KnownSpells(side)
 	local spells, seen = {}, {}
 	local function add(id, sub)
@@ -1480,10 +1548,10 @@ function Z:KnownSpells(side)
 		if rank.n >= (spell.top or 0) then spell.top, spell.id = rank.n, id end -- la bulle montre le rang le plus haut
 	end
 
-	local mine = Z:ClassSpellNames()
+	local mine = side == "enemy" and EnemyNames() or Z:ClassSpellNames()
+	local fits = side == "enemy" and Harmful or Helpful
 	for _, item in ipairs(Grimoire()) do
-		local wanted
-		if side == "enemy" then wanted = Harmful(item.id) else wanted = mine[item.name] or Helpful(item.id) end
+		local wanted = mine[item.name] or fits(item.id)
 		if not item.passive and not item.offSpec and wanted then add(item.id, item.sub) end
 	end
 	for _, spell in ipairs(spells) do

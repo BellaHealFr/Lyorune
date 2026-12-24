@@ -1819,7 +1819,7 @@ end
 
 -- Fenêtre de choix d'un sort : une icône par sort connu. onChoose(valeur) reçoit le choix.
 -- spellsOnly : seulement les sorts (pour l'assistant de macro), sans « Cibler », « Menu » ni macros.
--- side = "enemy" : les sorts offensifs (variante « Sur un ennemi »)
+-- side = "enemy" : les sorts offensifs (variante « Sur un ennemi »), rangés par usage si ma classe a sa liste (Z:EnemyGroups)
 local function OpenPicker(title, onChoose, spellsOnly, side)
 	if not picker then
 		picker = UI.Window("LyorunePicker", "", 372, 200)
@@ -1868,6 +1868,7 @@ local function OpenPicker(title, onChoose, spellsOnly, side)
 		picker.edit:SetPoint("BOTTOMLEFT", 14, 14)
 	end
 
+	if ranks then ranks:Hide() end -- (rangs d'un sort du choix d'avant : un clic dessus irait sur ce raccourci-ci)
 	picker.onChoose = onChoose
 	picker.title:SetText(title)
 	picker.edit:SetText("")
@@ -1876,7 +1877,9 @@ local function OpenPicker(title, onChoose, spellsOnly, side)
 	-- Les sorts connus, puis les macros de ma bibliothèque
 	local spells, macros = Z:KnownSpells(side), spellsOnly and {} or Z:GetMacros()
 	local perRow, size = 10, 32
-	local function Place(index, slot, top)
+	-- left, columns : une rangée d'usage, à droite de son titre
+	local function Place(index, slot, top, left, columns)
+		left, columns = left or 14, columns or perRow
 		local icon = picker.icons[index]
 		if not icon then
 			icon = CreateFrame("Button", nil, picker)
@@ -1917,19 +1920,46 @@ local function OpenPicker(title, onChoose, spellsOnly, side)
 			picker.icons[index] = icon
 		end
 		icon:ClearAllPoints()
-		icon:SetPoint("TOPLEFT", 14 + ((slot - 1) % perRow) * (size + 3), top - math.floor((slot - 1) / perRow) * (size + 3))
+		icon:SetPoint("TOPLEFT", left + ((slot - 1) % columns) * (size + 3), top - math.floor((slot - 1) / columns) * (size + 3))
 		icon:Show()
 		return icon
 	end
 
 	local top = spellsOnly and -74 or -100 -- 2e ligne d'actions : « Arrêter l'incantation »
-	for i, spell in ipairs(spells) do
-		local icon = Place(i, i, top)
+	local function PlaceSpell(index, slot, spell, ...)
+		local icon = Place(index, slot, top, ...)
 		icon.spell, icon.macro = spell, nil
 		icon.texture:SetTexture(spell.icon)
 		icon.rank:SetText(Z.db.rankChoice and (spell.top or 0) > 1 and spell.top or "")
 	end
-	top = top - math.ceil(#spells / perRow) * (size + 3)
+	local groups = side == "enemy" and Z:EnemyGroups(spells) or nil
+	picker.heads = picker.heads or {}
+	for i = #(groups or {}) + 1, #picker.heads do picker.heads[i]:Hide() end
+	if groups then
+		local left, columns, index = 142, 6, 0
+		for i, group in ipairs(groups) do
+			local head = picker.heads[i]
+			if not head then
+				head = UI.Text(picker, 11)
+				head:SetSize(left - 20, size)
+				head:SetJustifyH("LEFT")
+				head:SetWordWrap(false)
+				UI.Paint(head, "accent")
+				picker.heads[i] = head
+			end
+			head:SetPoint("TOPLEFT", 14, top)
+			head:SetText(L[group[1]])
+			head:Show()
+			for slot, spell in ipairs(group[2]) do
+				index = index + 1
+				PlaceSpell(index, slot, spell, left, columns)
+			end
+			top = top - math.ceil(#group[2] / columns) * (size + 3) - 3
+		end
+	else
+		for i, spell in ipairs(spells) do PlaceSpell(i, i, spell) end
+		top = top - math.ceil(#spells / perRow) * (size + 3)
+	end
 
 	if not picker.macroHead then
 		picker.macroHead = UI.Text(picker, 11)

@@ -38,7 +38,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
   - in battlegrounds;
   - on a tank (a big rank on them, a cheaper one elsewhere);
   - or out of combat;
-- your spells on an enemy (Target or Focus frame) have their own side, with enemies-only bindings; a key without an enemy spell can go back to your action bar;
+- your spells on an enemy (Target or Focus frame) have their own side, with enemies-only bindings and spells sorted by use (attack, interrupt, control, remove a buff); a key without an enemy spell can go back to your action bar;
 - and no heal goes to an enemy by mistake.
 
 ### Extras
@@ -183,7 +183,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - Separate frame for tanks.
 - Pets facing their owner.
 - Pinned players kept apart.
-- Target, target of target, focus and focus target cells (the last one with the player's auras, in combat too; an enemy shows none): a friendly non-player character (an escort) is healed with a click too.
+- Target, target of target, focus and focus target cells (the last one with the player's auras, in combat too; an enemy shows none): a friendly non-player character (an escort) is healed with a click too, and an enemy's cell fades when out of range of your spell.
 
 ## Test mode
 

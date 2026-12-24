@@ -25,6 +25,7 @@
 --  15. Z.otherHots : ajouter ses soins sur la durée (premier rang), pour que les autres soigneurs les voient
 --  16. Z.classSkin.MACLASSE : son thème des fenêtres de Lyorune (« Ma classe »), s'il en a un dans UI.lua
 --  17. Z.rescueSpells.MACLASSE : ses sorts d'urgence, pour « Sauvetage prêt » (le joueur choisit le sien)
+--  18. Z.enemySpells.MACLASSE : ses sorts utiles à un soigneur sur un ennemi, rangés par usage (« Mes raccourcis sur : Ennemis »)
 -- MACLASSE est le nom interne de la classe en majuscules (PRIEST, DRUID...), affiché par /lyorune erreurs.
 -- Toutes ces tables sont facultatives : une classe absente fonctionne quand même (cadres, clics choisis
 -- à la main dans les options, dissipation signalée par le jeu). Aucun autre fichier n'est à modifier.
@@ -256,6 +257,32 @@ Z.rescueSpells = {
 	DRUID   = { 17116, 18562 },              -- Rapidité de la nature, Prompte guérison
 	PALADIN = { 633, 1022, 20473 },          -- Imposition des mains, Bénédiction de protection, Choc sacré
 	SHAMAN  = { 16188, 408521 },             -- Rapidité de la nature, Remous
+}
+
+-- Sorts utiles à un soigneur sur un ennemi (1.78.0) : la fenêtre de choix d'un sort d'ennemi les range par usage, dans cet
+-- ordre ; seuls les sorts connus paraissent, et les autres sorts offensifs du grimoire suivent dans « Autres sorts ». Les
+-- sorts de DPS (arbres Ombre, Vindicte, Élémentaire, Équilibre) n'y sont pas. Premier rang ; les autres se retrouvent par le
+-- nom. Numéros et cibles vérifiés dans les tables du client Forever (build 71619), pas encore en jeu.
+Z.enemyUses = { { "ATTACK", "Attaquer" }, { "INTERRUPT", "Interrompre" }, { "CONTROL", "Contrôler" }, { "PURGE", "Retirer un buff" } }
+Z.enemySpells = {
+	PRIEST = {
+		ATTACK = { 402174, 585, 14914, 589 }, -- Pénitence (Discipline), Châtiment, Flammes sacrées, Mot de l'ombre : Douleur
+		CONTROL = { 9484 },                   -- Entraves des morts-vivants
+		PURGE = { 527 },                      -- Dissipation de la magie
+	},
+	DRUID = {
+		ATTACK = { 5176, 770 },               -- Colère, Lucioles
+		CONTROL = { 339, 2637, 2908 },        -- Sarments, Hibernation, Apaiser les animaux
+	},
+	PALADIN = {
+		ATTACK = { 20271, 20473 },            -- Jugement, Horion sacré
+		CONTROL = { 853, 2878 },              -- Marteau de la justice, Renvoi des morts-vivants
+	},
+	SHAMAN = {
+		INTERRUPT = { 8042 },                 -- Horion de terre
+		CONTROL = { 8056 },                   -- Horion de givre
+		PURGE = { 370 },                      -- Expiation
+	},
 }
 
 -- Emplacements de totems (« Mes totems », Totems.lua) : un nom par emplacement du jeu (GetTotemInfo 1, 2...), dans

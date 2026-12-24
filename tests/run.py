@@ -25795,6 +25795,200 @@ step("aucune variable globale imprevue", function()
   assert(#leaks == 0, "variables globales en trop : " .. table.concat(leaks, ", "))
 end)
 
+step("Case Cible sur un ennemi : portee du sort d'ennemi, infobulle (1.78.0)", function()
+  local old = { range = C_Spell.IsSpellInRange, harm = C_Spell.IsSpellHarmful, has = C_Spell.SpellHasRange, attack = UnitCanAttack,
+    outside = OUTSIDE, secret = SECRET, clicks = Z.db.clicks, variants = Z.db.clickVariants, keys = Z.db.hoverKeys,
+    guard = Z.db.enemyGuard, keyEnemy = Z.db.keyEnemy, external = Z.db.externalClicks, tip = Z.db.clickTooltip }
+  local ok, err = pcall(function()
+    local set = Z:ClickSet()
+    Z.db.clicks = { [set] = { ["1"] = "Soins", ["2"] = "@target", ["shift-1"] = "Rénovation" } }
+    Z.db.clickVariants = { [set] = { ["shift-1"] = { enemy = "Châtiment" } } }
+    Z.db.hoverKeys = { [set] = {} }
+    Z.db.enemyGuard, Z.db.keyEnemy, Z.db.externalClicks, Z.db.clickTooltip = true, "NOTHING", false, true
+    C_Spell.IsSpellHarmful = function(s) return s == "Châtiment" or s == "Nova sacrée" or s == "Mot de l'ombre : Douleur" end
+    C_Spell.SpellHasRange = function(s) return s ~= "Nova sacrée" end
+    assert(Z:EnemyRangeSpell() == "Châtiment", "premier raccourci avec un sort d'ennemi")
+    Z.db.clickVariants[set]["1"] = { enemy = "Mot de l'ombre : Douleur" }
+    assert(Z:EnemyRangeSpell() == "Mot de l'ombre : Douleur", "clic gauche d'abord")
+    Z.db.clickVariants[set]["1"].enemy = "Nova sacrée"
+    assert(Z:EnemyRangeSpell() == "Châtiment", "sort sans portee ecarte")
+    Z.db.clickVariants[set]["1"].enemy = "/cast Nova sacrée"
+    assert(Z:EnemyRangeSpell() == "Châtiment", "macro ecartee")
+    -- un sort de la liste de ma classe compte, meme si le jeu ne le dit pas offensif
+    local list = Z.enemySpells[Z.class]
+    Z.enemySpells[Z.class] = { CONTROL = { 139 } }
+    Z.db.clickVariants[set]["1"].enemy = Z.SpellName(139)
+    local listed = Z:EnemyRangeSpell()
+    Z.enemySpells[Z.class] = list
+    assert(listed == Z.SpellName(139), "sort de la liste de ma classe")
+    Z.db.clickVariants[set]["1"] = nil
+    Z.db.externalClicks = true
+    assert(Z:EnemyRangeSpell() == nil, "clics confies a un autre addon")
+    Z.db.externalClicks = false
+    -- la case
+    local foe = true
+    UnitCanAttack = function(_, unit) return unit == "target" and foe end
+    OUTSIDE = { target = true } -- hors du groupe : le jeu ne donne pas sa portee
+    local cell = CreateFrame("Button", "LyoruneHeaderUnitButton481", Z.header)
+    Z.header:InitButton(cell:GetName())
+    cell.extra = true
+    cell:SetAttribute("unit", "target") cell:Show()
+    local asked, answer, secret = nil, false, SECRET
+    C_Spell.IsSpellInRange = function(spell) asked = spell return answer end
+    Z:ApplyClicks() -- le sort retenu est oublie tout de suite
+    Z.cellUpdates.range(cell)
+    assert(asked == "Châtiment" and cell:GetAlpha() < 1, "ennemi hors de portee : case estompee")
+    answer = true Z.cellUpdates.range(cell)
+    assert(cell:GetAlpha() == 1, "ennemi a portee")
+    answer = nil Z.cellUpdates.range(cell)
+    assert(cell:GetAlpha() == 1 and asked == "Châtiment", "sans reponse : case normale, le soin n'est pas demande")
+    -- UnitInRange secret hors du groupe : jamais demande pour un ennemi (la case resterait estompee)
+    SECRET = true Z.cellUpdates.range(cell) SECRET = secret
+    assert(cell:GetAlpha() == 1, "ennemi sans reponse du sort, portee secrete : case normale")
+    foe, answer = false, false Z.cellUpdates.range(cell)
+    assert(asked == "Soins" and cell:GetAlpha() < 1, "personnage amical : le soin du clic gauche")
+    foe, asked = MakeSecret(true), nil Z.cellUpdates.range(cell)
+    assert(asked == "Soins", "reponse secrete : comme avant")
+    foe = true
+    -- l'infobulle : ce qui part sur un ennemi, rien d'autre
+    local lines = Z:EnemySummary()
+    assert(#lines == 2, "sort d'ennemi et Cibler, " .. #lines)
+    local said = {}
+    local addLine, addDouble = GameTooltip.AddLine, GameTooltip.AddDoubleLine
+    GameTooltip.AddLine = function(_, text) said[#said + 1] = text end
+    GameTooltip.AddDoubleLine = function(_, _, text) said[#said + 1] = text end
+    local fine, why = pcall(function()
+      local function Hover()
+        said = {}
+        cell:GetScript("OnEnter")(cell) cell:GetScript("OnLeave")(cell)
+        return table.concat(said, "|")
+      end
+      local text = Hover()
+      assert(text:find(Z.L["Mes clics sur un ennemi"], 1, true) and text:find("Châtiment", 1, true) and not text:find("Soins", 1, true), "infobulle d'ennemi : " .. text)
+      Z.db.clickVariants[set], Z.db.clicks[set]["2"] = {}, nil
+      assert(Hover():find(Z.L["Vos raccourcis ne lancent rien sur lui"], 1, true), "rien a lancer : dit")
+      foe = false
+      assert(Hover():find("Soins", 1, true), "personnage amical : mes soins")
+      foe, Z.db.externalClicks = true, true
+      assert(not Hover():find("Mes clics", 1, true), "clics confies a un autre addon")
+    end)
+    GameTooltip.AddLine, GameTooltip.AddDoubleLine = addLine, addDouble
+    assert(fine, why)
+    cell:Hide() cell:SetAttribute("unit", nil)
+  end)
+  C_Spell.IsSpellInRange, C_Spell.IsSpellHarmful, C_Spell.SpellHasRange, UnitCanAttack = old.range, old.harm, old.has, old.attack
+  SECRET = old.secret
+  OUTSIDE, Z.db.clicks, Z.db.clickVariants, Z.db.hoverKeys = old.outside, old.clicks, old.variants, old.keys
+  Z.db.enemyGuard, Z.db.keyEnemy, Z.db.externalClicks, Z.db.clickTooltip = old.guard, old.keyEnemy, old.external, old.tip
+  Z:ApplyClicks()
+  assert(ok, err)
+end)
+
+step("Sorts d'ennemi ranges par usage dans la fenetre de choix (1.78.0)", function()
+  local old = { name = C_Spell.GetSpellName, harm = C_Spell.IsSpellHarmful, item = C_SpellBook.GetSpellBookItemInfo,
+    line = C_SpellBook.GetSpellBookSkillLineInfo, class = Z.class }
+  local uses = {}
+  for _, use in ipairs(Z.enemyUses) do uses[use[1]] = true end
+  local count = 0
+  for class, byUse in pairs(Z.enemySpells) do
+    count = count + 1
+    assert(({ PRIEST = 1, PALADIN = 1, SHAMAN = 1, DRUID = 1 })[class], "soigneurs seulement : " .. class)
+    local seen = {}
+    for use, ids in pairs(byUse) do
+      assert(uses[use] and #ids > 0, "usage inconnu ou vide : " .. use)
+      for _, id in ipairs(ids) do assert(not seen[id], "sort deux fois : " .. id) seen[id] = true end
+    end
+  end
+  assert(count == 4, "quatre classes de soin")
+  local ok, err = pcall(function()
+    local names = { [402174] = "Pénitence", [585] = "Châtiment", [591] = "Châtiment", [14914] = "Flammes sacrées", [9484] = "Entraves des morts-vivants",
+      [527] = "Dissipation de la magie", [8092] = "Attaque mentale", [139] = "Rénovation", [370] = "Expiation" }
+    local items = { 8092, 9484, 585, 591, 527, 139, 402174 }
+    C_Spell.GetSpellName = function(id) return names[id] or old.name(id) end
+    -- le jeu ne dit pas les entraves offensives : la liste de ma classe les garde quand meme
+    C_Spell.IsSpellHarmful = function(id) return id ~= 139 and id ~= 9484 end
+    C_SpellBook.GetSpellBookSkillLineInfo = function() return { itemIndexOffset = 0, numSpellBookItems = #items } end
+    C_SpellBook.GetSpellBookItemInfo = function(slot) return { itemType = 1, spellID = items[slot] } end
+    Z.class = "PRIEST"
+    local function Told()
+      local out = {}
+      for _, group in ipairs(Z:EnemyGroups(Z:KnownSpells("enemy")) or {}) do
+        local list = {}
+        for _, spell in ipairs(group[2]) do list[#list + 1] = spell.name end
+        out[#out + 1] = group[1] .. "=" .. table.concat(list, ",")
+      end
+      return table.concat(out, ";")
+    end
+    assert(Told() == "Attaquer=Pénitence,Châtiment;Contrôler=Entraves des morts-vivants;Retirer un buff=Dissipation de la magie;Autres sorts=Attaque mentale", Told())
+    -- la fenetre : un titre par rangee, chaque icone a droite de son titre et dans la fenetre, et le choix part
+    local chosen
+    local w = Z.OpenPicker("essai", function(value) chosen = value end, false, "enemy")
+    local shown = 0
+    for _, head in ipairs(w.heads) do if head:IsShown() then shown = shown + 1 end end
+    assert(shown == 4, "quatre rangees : " .. shown)
+    local order, last = {}, 0
+    for _, icon in ipairs(w.icons) do
+      if icon:IsShown() and icon.spell then
+        local p = icon._points.TOPLEFT
+        local x, y = p[#p - 1], p[#p]
+        assert(x >= 142 and x + 32 <= 372 - 14 and -y + 32 <= w:GetHeight() - 60, "icone hors de sa place : " .. x .. " " .. y)
+        order[#order + 1] = icon.spell.name
+      end
+    end
+    assert(table.concat(order, ",") == "Pénitence,Châtiment,Entraves des morts-vivants,Dissipation de la magie,Attaque mentale", table.concat(order, ","))
+    w.icons[2]:GetScript("OnClick")(w.icons[2], "LeftButton")
+    assert(chosen == "Châtiment", "choix")
+    -- beaucoup de sorts et une macro : retour a la ligne, rien au meme endroit, titre en face de sa rangee, macro dessous
+    local many = {}
+    for i = 1, 8 do names[9000 + i], many[i] = "Autre " .. i, 9000 + i end
+    for _, id in ipairs({ 585, 402174, 9484 }) do many[#many + 1] = id end
+    local before
+    before, items = items, many
+    local macro = Z:NewMacro("Essai usage", "/cast Châtiment")
+    w = Z.OpenPicker("essai", function() end, false, "enemy")
+    local places, low, macroY = {}, 0, nil
+    for _, icon in ipairs(w.icons) do
+      if icon:IsShown() then
+        local p = icon._points.TOPLEFT
+        local x, y = p[#p - 1], p[#p]
+        assert(not places[x .. ":" .. y], "deux icones au meme endroit")
+        places[x .. ":" .. y] = true
+        if icon.spell then low = math.min(low, y) elseif icon.macro.name == macro.name then macroY = y end
+      end
+    end
+    assert(macroY and macroY <= low - 32, "macro sous les sorts")
+    for _, head in ipairs(w.heads) do
+      if head:IsShown() then assert(places["142:" .. head._points.TOPLEFT[#head._points.TOPLEFT]], "titre en face de sa rangee") end
+    end
+    assert(w.heads[3]:IsShown() and not w.heads[4]:IsShown(), "moins de rangees : titre en trop cache")
+    Z:RemoveMacro(macro)
+    items = before
+    -- liste des rangs ouverte, puis un autre raccourci : elle se ferme (un clic y poserait un soin sur l'ennemi)
+    local rankChoice = Z.db.rankChoice
+    Z.db.rankChoice = true
+    w = Z.OpenPicker("essai", function() end, false, "enemy")
+    w.icons[2].spell.top = 2
+    w.icons[2]:GetScript("OnClick")(w.icons[2], "RightButton")
+    local opened = LyoruneRanks and LyoruneRanks:IsShown()
+    Z.OpenPicker("essai", function() end, false, "enemy")
+    Z.db.rankChoice = rankChoice
+    assert(opened and not LyoruneRanks:IsShown(), "liste des rangs restee ouverte")
+    -- cote allie : la grille d'avant, sans titre
+    w = Z.OpenPicker("essai", function() end)
+    for _, head in ipairs(w.heads) do assert(not head:IsShown(), "titre reste du cote allie") end
+    assert(w.icons[1]:IsShown() and w.icons[1]._points.TOPLEFT[#w.icons[1]._points.TOPLEFT - 1] == 14, "grille au bord")
+    w:Hide()
+    -- autre classe, ou aucun sort de la liste connu : la grille d'avant
+    Z.class = "MAGE" assert(Z:EnemyGroups(Z:KnownSpells("enemy")) == nil, "autre classe")
+    Z.class, items = "PRIEST", { 8092 }
+    assert(Z:EnemyGroups(Z:KnownSpells("enemy")) == nil and #Z:KnownSpells("enemy") == 1, "rien a ranger")
+  end)
+  C_Spell.GetSpellName, C_Spell.IsSpellHarmful, C_SpellBook.GetSpellBookItemInfo = old.name, old.harm, old.item
+  C_SpellBook.GetSpellBookSkillLineInfo, Z.class = old.line, old.class
+  if LyorunePicker then LyorunePicker:Hide() end
+  assert(ok, err)
+end)
+
 step("Controle mental : case, raccourcis du groupe, message, infobulle, options, mode test", function()
   local L = Z.L
   local keys = { "charmShow", "charmMode", "charmAlert", "enemyGuard", "autoRes", "color", "showTarget" }
