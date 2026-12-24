@@ -95,6 +95,8 @@ local function Stripes(bar, sub)
 	Unsnap(tex)
 	return tex
 end
+-- Rayures sur la vie elle-même, sous tous les segments (allié sous Contrôle mental, Charm.lua)
+function Z.LifeStripes(hp) return Stripes(hp, LAYER.low) end
 -- /lyorune soins : l'état de la part perdue sur une case (affichée, visible, opacité, niveaux, tailles, valeur)
 function Z.LostReport(b)
 	local function N(v) return issecret(v) and "secret" or type(v) == "number" and ("%.1f"):format(v) or tostring(v) end
@@ -531,6 +533,8 @@ local function UpdateState(b)
 		if Z.QueueAuras then Z.QueueAuras(b) end -- relevé, reconnecté : ses buffs aussi (C67)
 	end
 
+	local charmed = Z.ReadCharm(b) -- (Charm.lua ; après b.status : jamais un mort ni un déconnecté)
+	Z.PaintCharm(b, charmed)
 	if status then
 		b.hp:SetStatusBarColor(0.25, 0.25, 0.28)
 		b.name:SetTextColor(0.65, 0.65, 0.68)
@@ -551,6 +555,7 @@ local function UpdateState(b)
 		else
 			b.name:SetTextColor(r, g, bl)
 		end
+		if charmed then b.hp:SetStatusBarColor(Z.CHARM_COLOR[1], Z.CHARM_COLOR[2], Z.CHARM_COLOR[3]) end
 	end
 end
 
@@ -570,7 +575,7 @@ local function UpdateLow(b, max, known)
 	if not rescue and b.rescueIcon then b.rescueIcon:Hide() end
 	if not (db.lowHealth or rescue) then return end
 	-- (hors combat, sort en recharge : icône cachée sans rien demander au jeu, ni la vie si la barre rouge est coupée)
-	local blocked = b.status or b.isPet or not fighting
+	local blocked = b.status or b.isPet or b.charmed or not fighting -- (allié contrôlé : sa case reste violette)
 	local show = rescue and not blocked and Z.RescueReady()
 	local alpha = 0
 	if not blocked and (db.lowHealth or show) then
@@ -609,14 +614,14 @@ local function UpdateHealth(b)
 
 	if not b.status then
 		if db.color == "HEALTH" then
-			hp:SetStatusBarColor(UnitHealthPercent(unit, true, healthCurve):GetRGB())
+			if not b.charmed then hp:SetStatusBarColor(UnitHealthPercent(unit, true, healthCurve):GetRGB()) end -- (Charm.lua)
 			if db.showIncoming then
 				b.incoming:SetStatusBarColor(UnitHealthPercent(unit, true, incomingCurve):GetRGBA())
 				if b.incomingOthers:IsShown() then b.incomingOthers:SetStatusBarColor(UnitHealthPercent(unit, true, othersCurve):GetRGBA()) end
 			end
 		end
 		UpdateLow(b, max, true)
-		local fade = db.healthyFade and not b.hovered
+		local fade = db.healthyFade and not b.hovered and not b.charmed
 		-- estompage de bonne santé : la courbe lue une fois, pour le chiffre et pour la case
 		if fade then healthy = UnitHealthPercent(unit, true, healthyCurve).a end
 		local mode = Z.TextMode(b) -- « Vie et total » sans sa place sur la case : le pourcentage (point H)
@@ -642,6 +647,18 @@ local function UpdateHealth(b)
 	if b.castWhoOn and not b.status then b.text:SetAlpha(0) end
 	Z.SetHealthyAlpha(b, healthy)
 	Predict(b, max)
+end
+
+-- La case change d'état sans changement de vie (Charm.lua) : couleurs, puis vie basse et couleur selon la vie
+function Z.RepaintState(b)
+	UpdateState(b)
+	UpdateHealth(b)
+end
+-- L'état seul ; la vie aussi si le joueur vient d'être contrôlé ou libéré (couleur selon la vie, vie basse, estompage)
+function Z.StateChanged(b)
+	local was = b.charmed
+	UpdateState(b)
+	if b.charmed ~= was then UpdateHealth(b) end
 end
 
 -- Hauteur réelle de la barre de mana : 8 pixels au moins quand le pourcentage y est écrit, pour qu'il se lise.
@@ -1312,7 +1329,8 @@ local unitEvents = {
 		UpdateName(b)
 		if Z.PaintFlagCell then Z.PaintFlagCell(b) end
 	end,
-	UNIT_FLAGS = function(b) UpdateState(b) CheckFighting(b) end,
+	UNIT_FLAGS = function(b) Z.StateChanged(b) CheckFighting(b) end,
+	UNIT_FACTION = function(b) Z.CheckCharm(b) end, -- allié contrôlé, ou libéré (Charm.lua)
 	UNIT_THREAT_SITUATION_UPDATE = UpdateThreat,
 	INCOMING_RESURRECT_CHANGED = UpdateCenter,
 	UNIT_DISPLAYPOWER = UpdateRole, -- forme du druide : énergie, rage ou mana
@@ -1337,6 +1355,7 @@ end
 -- L'en-tête sécurisé du jeu attribue un joueur à la case en changeant son attribut « unit »
 local function OnAttributeChanged(b, name, value)
 	if name ~= "unit" or b.unit == value then return end
+	Z.ForgetCharm(b) -- (Charm.lua)
 	b.unit = value
 	b.losUntil = nil -- l'œil « hors de vue » concernait le joueur d'avant : il ne suit pas la case
 	b.assign:Hide() -- le repère « pour moi » aussi (UpdateAssign repose celui du nouveau)
@@ -1387,11 +1406,15 @@ local function OnEnter(b)
 	if db.healthyFade and b.unit then UpdateHealth(b) end
 	Z.hovered = b -- /lyorune epingler : le joueur survolé
 	if not b.unit or InCombatLockdown() then return end
-	local clicks = db.clickTooltip and Z:ClickSummary()
-	if clicks and #clicks == 0 then clicks = nil end
+	local charmed = Z.CellCharmed(b) -- allié contrôlé : ce que mes raccourcis lancent sur lui
+	local clicks
+	if db.clickTooltip and not (charmed and db.externalClicks) then -- (Clique ou le jeu : Lyorune ne sait pas ce qui part)
+		clicks = charmed and Z:CharmSummary() or Z:ClickSummary()
+	end
+	if clicks and #clicks == 0 and not charmed then clicks = nil end
 	local healers = Z.AssignHealers(b.unit) -- répartition reçue du chef : le soigneur prévu pour ce joueur
 	local match = Z.InPvPMatch() -- match JcJ : le dire, une ligne (1.44.0)
-	if not (db.showTooltip or clicks or healers or match) then return end
+	if not (db.showTooltip or clicks or healers or match or charmed) then return end
 	GameTooltip_SetDefaultAnchor(GameTooltip, b)
 	if db.showTooltip then
 		GameTooltip:SetUnit(b.unit)
@@ -1404,9 +1427,11 @@ local function OnEnter(b)
 	if match then
 		GameTooltip:AddLine(L["Match JcJ : le jeu cache les buffs et bloque les messages entre addons."], 1, 0.82, 0.3, true)
 	end
+	if charmed then GameTooltip:AddLine(L["Sous Contrôle mental"], Z.CHARM_TEXT[1], Z.CHARM_TEXT[2], Z.CHARM_TEXT[3]) end
 	if clicks then
 		GameTooltip:AddLine(" ")
 		GameTooltip:AddLine(L["Mes clics"], UI.frameAccent[1], UI.frameAccent[2], UI.frameAccent[3])
+		if #clicks == 0 then GameTooltip:AddLine(L["Vos raccourcis ne lancent rien sur lui"], 0.75, 0.78, 0.85) end
 		local TOOLTIP_LINES = 16 -- les raccourcis ne sont pas limités, mais l'infobulle reste courte
 		for i, line in ipairs(clicks) do
 			if i > TOOLTIP_LINES then
@@ -3398,7 +3423,7 @@ function Z:CreateFrames()
 	Z:On("RAID_TARGET_UPDATE", ForVisible(UpdateMarker))
 	Z:On("INCOMING_SUMMON_CHANGED", ForVisible(UpdateCenter))
 	-- qui relève qui : une résurrection annoncée ou finie (Comm.lua), nom sur la case et icône au centre
-	Z.RefreshResBy = ForVisible(function(b) UpdateState(b) UpdateCenter(b) end)
+	Z.RefreshResBy = ForVisible(function(b) Z.StateChanged(b) UpdateCenter(b) end)
 	-- Entrée et sortie de combat, un seul passage sur les cases : les buffs manquants (lus hors combat seulement), le
 	-- vie basse en rouge (en combat seulement, C32) et, à la sortie, la ressource de chacun relue (une forme a pu
 	-- changer pendant une réponse secrète)
@@ -3569,6 +3594,7 @@ function Z:CreateFrames()
 	-- Mode performance : une fois par seconde seulement.
 	local everyCell = ForVisible(function(b)
 		if b.unit == "targettarget" or b.unit == "focustarget" then UpdateAll(b) else UpdateRange(b) end
+		Z.CheckCharm(b) -- (rien de demandé au jeu si les deux réglages sont coupés)
 		if b.buffFighting then CheckFighting(b) end -- (rien à demander au jeu pour les autres cases)
 		if fighting then UpdateLow(b) end -- vie basse : jamais bloquée si le jeu tarde à envoyer un changement de vie (C32)
 		if db.hotFade then Z.FadeHots(b) end

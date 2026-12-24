@@ -75,12 +75,24 @@ function Z:NewMacro(name, body)
 	return macro
 end
 
--- Chaque clic et touche de ma classe (toutes spécialisations) qui porte « value » reçoit « newValue »
+-- Chaque clic, touche et variante de ma classe (toutes spécialisations) qui porte « value » reçoit « newValue » ; nil :
+-- le clic part avec ses variantes et son bijou, une variante part seule
 local function ReplaceValue(value, newValue)
 	for _, set in ipairs(Z:ClickSets()) do
 		local clicks = Z.db.clicks[set] or {}
+		local variants = Z.db.clickVariants and Z.db.clickVariants[set] or {}
+		local trinkets = Z.db.clickTrinkets and Z.db.clickTrinkets[set] or {}
 		for key, v in pairs(clicks) do
-			if v == value then clicks[key] = newValue end
+			if v == value then
+				clicks[key] = newValue
+				if not newValue then variants[key], trinkets[key] = nil, nil end
+			end
+		end
+		for id, entry in pairs(variants) do
+			for kind, v in pairs(entry) do
+				if v == value then entry[kind] = newValue end
+			end
+			if next(entry) == nil then variants[id] = nil end
 		end
 		for _, entry in ipairs(Z.db.hoverKeys[set] or {}) do
 			if entry.spell == value then entry.spell = newValue or "" end
@@ -119,6 +131,14 @@ function Z:MacroUses(macro)
 	for _, key in ipairs(keys) do uses[#uses + 1] = Z:ClickLabel(key) end
 	for _, entry in ipairs(Z:GetHoverKeys()) do
 		if entry.spell == value and entry.key then uses[#uses + 1] = L["touche"] .. " " .. Z:KeyLabel(entry.key) end
+	end
+	for _, binding in ipairs(Z:Bindings()) do -- variantes : « Maj + Clic gauche (Sur un ennemi) »
+		for _, kind in ipairs(binding.variants and Z.variantKinds or {}) do
+			if binding.variants[kind[1]] == value then uses[#uses + 1] = Z:TriggerLabel(binding) .. " (" .. L[kind[2]] .. ")" end
+		end
+		if binding.variants and binding.variants.charm == value then
+			uses[#uses + 1] = Z:TriggerLabel(binding) .. " (" .. L["Allié contrôlé"] .. ")"
+		end
 	end
 	return uses
 end

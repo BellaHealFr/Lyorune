@@ -59,7 +59,7 @@ local ILL = {}              -- bandes d'illustration des chapitres (plus bas) ; 
 -- Lecture et écriture d'un réglage. Après chaque changement, les cadres sont rafraîchis.
 ----------------------------------------------------------------------------------------------------
 local CLICK_OPTIONS = { castOnDown = true, autoRes = true, externalClicks = true, actionBarMacros = true, clicksPerSpec = true,
-	clickConflictAlert = true, rankChoice = true, rankAdapt = true, enemyGuard = true }
+	clickConflictAlert = true, rankChoice = true, rankAdapt = true, enemyGuard = true, charmMode = true }
 
 -- Après un ou plusieurs réglages changés (keys : leurs clés) : cadres, alertes, clics, chiffres de la barre latérale
 local function Applied(keys)
@@ -70,7 +70,9 @@ local function Applied(keys)
 		clicks = clicks or CLICK_OPTIONS[key] == true
 		battle = battle or key == "bgSizes" or key == "zoneProfile"
 	end
-	if clicks then Z:ApplyClicks() elseif Z.RefreshClicks then Z.RefreshClicks() end -- liste des clics à l'écran
+	if clicks then Z:ApplyClicks() end
+	-- liste des clics à l'écran (ApplyClicks s'en charge, sauf en combat où il attend)
+	if Z.RefreshClicks and (not clicks or InCombatLockdown()) then Z.RefreshClicks() end
 	if battle then Z:CheckAutoProfile() end -- un profil par taille de champ de bataille, profil dès l'entrée : relu tout de suite
 	if AfterChange then AfterChange() end
 	if witness then witness.Spark() end -- éclat de soin sur la case témoin (effets magiques)
@@ -1583,7 +1585,7 @@ local NewRow        -- une ligne de raccourci de plus (définie plus bas)
 
 -- Bulle de la situation d'une sous-ligne de variante
 local VARIANT_TIPS = {
-	enemy = "Sur une case qui montre un ennemi (Cible, Focalisation, allié sous Contrôle mental), ce raccourci lance ceci. Le jeu choisit au moment du clic, en combat aussi.",
+	enemy = "Sur une case qui montre un ennemi (Cible, Focalisation, allié contrôlé réglé « Comme un ennemi »), ce raccourci lance ceci. Le jeu choisit au moment du clic, en combat aussi.",
 	pvp = "En champ de bataille, ce raccourci lance ceci. Posé à l'entrée du lieu, retiré à la sortie.",
 	tank = "Sur un tank, ce raccourci lance ceci (par exemple le rang le plus haut, et un rang économe sur les autres). Toujours juste dans le cadre « Tanks », même en combat ; ailleurs, posé hors combat selon le rôle de chacun et reposé à la fin du combat.",
 	ooc = "Hors combat, ce raccourci lance ce sort ; en combat, le sort de la ligne du dessus. Le jeu choisit au moment du clic.",
@@ -1601,6 +1603,7 @@ function CLICK_ROW.SpecText()
 end
 
 function RefreshClicks()
+	if CLICK_ROW.charmList and CLICK_ROW.charmList:IsVisible() then CLICK_ROW.charmList:Update() end
 	if HOME.listBinds and HOME.listBinds:IsVisible() then HOME.listBinds:Update() end
 	if clickList then
 		local C = CLICK_ROW
@@ -1720,7 +1723,10 @@ function RefreshClicks()
 		specLine.help = L[Z.db.clicksPerSpec and "Chaque spécialisation a ses raccourcis ; ils changent tout seuls avec vos talents." or "Les mêmes raccourcis pour toutes vos spécialisations."]
 		specLine.copy:SetShown(Z.db.clicksPerSpec)
 	end
-	-- les bandes plus bas sur la page montrent mes sorts : elles suivent un raccourci changé (seulement à l'écran)
+	CLICK_ROW.After()
+end
+-- Les bandes plus bas sur la page montrent mes sorts : elles suivent un raccourci changé (seulement à l'écran)
+function CLICK_ROW.After()
 	for _, band in ipairs(clickBands) do
 		if band:IsVisible() then band:Update() end
 	end
@@ -1730,6 +1736,9 @@ end
 Z.RefreshClicks = function()
 	if homeBinds and homeBinds:IsVisible() then homeBinds:Update() end -- (fermé : redessiné à l'ouverture)
 	if clickList and clickList:IsVisible() then RefreshClicks() -- « Annuler mes changements » suit aussi
+	elseif CLICK_ROW.charmList and CLICK_ROW.charmList:IsVisible() then -- (la liste cachée se refait quand elle revient)
+		CLICK_ROW.charmList:Update()
+		CLICK_ROW.After()
 	elseif UpdateFoot then UpdateFoot() end
 end
 
@@ -1942,9 +1951,11 @@ end
 Z.OpenPicker = OpenPicker
 
 -- Une case de clic accepte un sort glissé du grimoire, une macro glissée de /macro ou de ma bibliothèque
-local function Droppable(button, setValue)
+-- can (facultatif) : fausse, rien n'est pris et le sort reste sous la souris
+local function Droppable(button, setValue, can)
 	button.dropValue = setValue
 	button:SetScript("OnReceiveDrag", function()
+		if can and not can() then return end
 		local value = Z:TakeCursor()
 		if value then
 			setValue(value)
@@ -2029,7 +2040,7 @@ local function ChooseVariant(trigger, kind, value)
 	end
 	OpenPicker(Z:TriggerLabel(trigger) .. " : " .. L[kind[2]]:lower(), function(chosen)
 		if chosen == nil or Z.ValidVariant(kind[1], chosen) then Z:SetVariant(trigger, kind[1], chosen) end
-	end, kind[1] == "ooc", kind[1] == "enemy" and "enemy" or nil)
+	end, kind[1] == "ooc", (kind[1] == "enemy" or kind[1] == "charm") and "enemy" or nil)
 end
 
 -- Le « + » d'une ligne : la liste des variantes qu'elle n'a pas encore (menu du jeu ; sans lui, la première)
@@ -2198,6 +2209,147 @@ local function SpecLine(page, width)
 	specLine:SetScript("OnShow", specLine.Update)
 	Explain(specLine, L["Spécialisation"], nil) -- (son aide suit le réglage, RefreshClicks)
 	return specLine
+end
+
+-- « Mes raccourcis sur » (maquette du ciblage : secSides) : le côté que l'on règle, mes alliés (les lignes de toujours)
+-- ou un allié sous Contrôle mental. Un seul côté à l'écran ; le jeu, lui, choisit au clic.
+CLICK_ROW.side = "ALLY"
+CLICK_ROW.SIDES = { { "ALLY", "Alliés", { 0.247, 0.725, 0.314 } }, { "CHARM", "Allié contrôlé", { 0.545, 0.247, 0.839 } } }
+CLICK_ROW.SIDES_HELP = "Les mêmes clics et les mêmes touches, deux côtés à régler : vos soins sur les alliés, et ce que vous lancez sur un allié qui vous attaque sous Contrôle mental."
+CLICK_ROW.CHARM_KIND = { "charm", "Allié contrôlé" }
+function CLICK_ROW.OnAlly() return CLICK_ROW.side == "ALLY" end
+function CLICK_ROW.OnCharm() return CLICK_ROW.side == "CHARM" end
+function CLICK_ROW.SetSide(side)
+	if CLICK_ROW.side == side then return end
+	CLICK_ROW.side = side
+	local bar = CLICK_ROW.sides
+	if not bar then return end
+	bar:Update()
+	if bar.Relayout then bar.Relayout() end -- (les lignes de l'autre côté se cachent)
+	if not bar:IsVisible() then RefreshClicks() end -- (à l'écran, la liste s'est refaite en paraissant)
+end
+function CLICK_ROW.ShowAlly() CLICK_ROW.SetSide("ALLY") end
+function CLICK_ROW.ShowCharm() CLICK_ROW.SetSide("CHARM") end
+function CLICK_ROW.Sides(page, width)
+	local list = {}
+	for i, side in ipairs(CLICK_ROW.SIDES) do list[i] = { side[1], L[side[2]] } end
+	local bar = UI.Segmented(page, L["Mes raccourcis sur"], list, function() return CLICK_ROW.side end, CLICK_ROW.SetSide)
+	bar:SetWidth(width)
+	-- une pastille de couleur devant chaque nom
+	local x = 2
+	for i, b in ipairs(bar.segments) do
+		local rgb = CLICK_ROW.SIDES[i][3]
+		b.dot = UI.Tex(b, "OVERLAY", rgb[1], rgb[2], rgb[3], 1)
+		b.dot:SetSize(8, 8)
+		b.dot:SetPoint("LEFT", 8, 0)
+		b:SetWidth(b:GetWidth() + 14)
+		b.label:ClearAllPoints()
+		b.label:SetPoint("LEFT", 20, 0)
+		b.label:SetPoint("RIGHT", -6, 0)
+		b:ClearAllPoints()
+		b:SetPoint("LEFT", bar.strip, "LEFT", x, 0)
+		x = x + b:GetWidth() + 2
+	end
+	bar.strip:SetWidth(x)
+	CLICK_ROW.sides = bar
+	Register(page, L["Mes raccourcis sur"], bar, L[CLICK_ROW.SIDES_HELP])
+	Explain(bar, L["Mes raccourcis sur"], CLICK_ROW.SIDES_HELP)
+	return bar
+end
+
+-- Côté « Allié contrôlé » : une ligne par raccourci, ce qu'il lance sur lui, ce qu'il lance sur un allié (en pâle), et
+-- « × ». On ne choisit un sort qu'avec « Mes sorts choisis » ; sinon les lignes, pâles, disent seulement ce qui part.
+CLICK_ROW.CHARM_HELP = "Ce que ce raccourci lance sur la case du groupe d'un allié sous Contrôle mental. Pour le changer, choisissez « Mes sorts choisis » au-dessus : un clic sur le sort le change, « × » le retire, et sans sort rien ne part."
+function CLICK_ROW.CharmList(page, width)
+	local C, ALLY_W = CLICK_ROW, 170
+	local box = CreateFrame("Frame", nil, page)
+	box:SetSize(width, C.H)
+	box.charmRows = {}
+	-- Clique ou le jeu gère les clics : la même phrase qu'au-dessus de la liste des alliés
+	box.ext = UI.Label(box, 11, nil, "dim")
+	box.ext:SetPoint("TOPLEFT", 0, -2)
+	box.ext:SetWidth(width)
+	box.ext:SetJustifyH("LEFT")
+	box.ext:SetWordWrap(false)
+	box.ext:SetText(L["Coupés : Clique ou le jeu gère les clics (« Lancement du sort », plus bas)."])
+	local function Free() return Z.db.charmMode == "OWN" end
+	local function Row(i)
+		local row = CreateFrame("Frame", nil, box)
+		row:SetSize(width, C.H)
+		row.trigger = UI.Label(row, 12)
+		row.trigger:SetPoint("LEFT", C.SIGN_W + C.GAP, 0)
+		row.trigger:SetWidth(C.KEY_W)
+		row.trigger:SetJustifyH("LEFT")
+		row.trigger:SetWordWrap(false)
+		row.clear = UI.Flat(row, C.X_W, C.H, function()
+			if row.binding and Free() then Z:SetVariant(Trigger(row), "charm", nil) RefreshClicks() end
+		end)
+		row.clear.label:SetJustifyH("CENTER")
+		row.clear.label:SetText("×")
+		UI.Paint(row.clear.label, "dim", 0.8)
+		row.clear:SetPoint("RIGHT")
+		row.clear.tip = L["Retirer cette variante"]
+		row.ally = UI.Label(row, 11, nil, "dim")
+		row.ally:SetPoint("RIGHT", row.clear, "LEFT", -C.GAP, 0)
+		row.ally:SetWidth(ALLY_W)
+		row.ally:SetJustifyH("LEFT")
+		row.ally:SetWordWrap(false)
+		row.spell = UI.Flat(row, 100, C.H, function()
+			if row.binding and Free() then ChooseVariant(Trigger(row), C.CHARM_KIND, Z:TakeCursor()) end
+		end)
+		row.spell:SetPoint("LEFT", row.trigger, "RIGHT", C.GAP, 0)
+		row.spell:SetPoint("RIGHT", row.ally, "LEFT", -C.GAP, 0)
+		row.spell.icon = row.spell:CreateTexture(nil, "ARTWORK")
+		row.spell.icon:SetSize(12, 12)
+		row.spell.icon:SetPoint("LEFT", 1, 0)
+		row.spell.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+		row.spell.label:ClearAllPoints()
+		row.spell.label:SetPoint("RIGHT")
+		row.spell.label:SetJustifyH("LEFT")
+		row.spell.label:SetWordWrap(false)
+		Droppable(row.spell, function(value)
+			if row.binding and Free() then Z:SetVariant(Trigger(row), "charm", value) end
+		end, function() return row.binding ~= nil and Free() end)
+		Explain(row, L["Allié contrôlé"], C.CHARM_HELP)
+		return row
+	end
+	box.Update = function(self)
+		local bindings, free = {}, Free()
+		local external = Z.db.externalClicks
+		local top, alpha = external and 20 or 0, (free and not external) and 1 or DIMMED
+		self.ext:SetShown(external)
+		for _, binding in ipairs(Z:Bindings()) do
+			if binding.value ~= "" then bindings[#bindings + 1] = binding end
+		end
+		for i = 1, math.max(#bindings, #self.charmRows) do
+			local row, binding = self.charmRows[i], bindings[i]
+			if not row then
+				row = Row(i)
+				self.charmRows[i] = row
+			end
+			row.binding = binding
+			row:SetShown(binding ~= nil)
+			row:SetPoint("TOPLEFT", 0, -top - (i - 1) * C.H)
+			row:SetAlpha(alpha)
+			if binding then
+				local cast = Z.CharmCast(binding.value, binding.variants)
+				row.trigger:SetText(Z:TriggerLabel(binding))
+				row.ally:SetText(L["allié : %s"]:format(Z:ActionText(binding.value)))
+				row.spell.label:SetText(cast and SpellText(cast) or "|cff" .. UI.Hex("dim", row.spell.label) .. L["Ne lance rien"] .. "|r")
+				row.spell.icon:SetShown(cast ~= nil)
+				if cast then HOME.SetBindIcon(row.spell.icon, cast) end
+				row.spell.label:SetPoint("LEFT", cast and 19 or 0, 0)
+				row.spell.spellID = cast and HOME.SpellID(cast) or nil
+				row.spell.tip = free and L["Changer le sort de ce raccourci ; un sort glissé du grimoire sur la ligne est posé."] or nil
+				row.clear:SetShown(free and binding.variants ~= nil and binding.variants.charm ~= nil)
+			end
+		end
+		Fit(self, top + math.max(1, #bindings) * C.H)
+	end
+	box:SetScript("OnShow", box.Update)
+	C.charmList = box
+	box:Update()
+	return box
 end
 
 -- Mes raccourcis : « Ajouter », le nouveau sort sans raccourci, puis une ligne par raccourci
@@ -4123,7 +4275,10 @@ function HOME.Binds(page, width, list)
 	box.note:SetJustifyH("CENTER")
 	box.note:SetSpacing(2)
 	if not list then
-		box.change = UI.Link(box, L["Changer mes raccourcis"] .. " ›", "accent", function() Z:ToggleOptions("Sorts et raccourcis") end, 11)
+		box.change = UI.Link(box, L["Changer mes raccourcis"] .. " ›", "accent", function()
+			CLICK_ROW.ShowAlly()
+			Z:ToggleOptions("Sorts et raccourcis")
+		end, 11)
 		box.change.tip = L["Changer vos clics et vos touches, dans Sorts et raccourcis."]
 	end
 
@@ -6154,6 +6309,52 @@ ILL.CastOnMe = ILL.Make(function()
 			castOnMe = (db.castOnMe or cc) and true or nil, castCC = cc }), caption = mine },
 	}, 14 -- (écart du chapitre Joueurs dans la maquette)
 end, { "castOnMe", "castTarget", "castCC", "castCCColor" })
+-- Allié sous Contrôle mental (Charm.lua, maquette secCharm) : sa case, et l'infobulle qui dit ce qui partira sur lui
+function ILL.Charmed(go, caption, shown)
+	return { index = 3, w = 130, h = 44, go = go, caption = L[caption],
+		pose = ILL.BarePose({ class = "DEATHKNIGHT", name = shown and "" or "Kesh", health = 78, text = "", charmed = shown }) }
+end
+function ILL.CharmTip(f)
+	local tip = CreateFrame("Frame", nil, f)
+	tip:SetSize(210, 58)
+	UI.Tex(tip, "BACKGROUND", 0.039, 0.043, 0.051, 0.95):SetAllPoints()
+	UI.Border(tip, 1):SetColor(0.35, 0.35, 0.4, 1)
+	tip.lines = {}
+	for i = 1, 3 do
+		local line = UI.Text(tip, i == 1 and 12 or 11)
+		line:SetPoint("TOPLEFT", 8, i == 1 and -6 or i == 2 and -22 or -40)
+		line:SetPoint("RIGHT", -8, 0)
+		line:SetJustifyH("LEFT")
+		line:SetWordWrap(false)
+		tip.lines[i] = line
+	end
+	return tip
+end
+function ILL.PaintCharmTip(tip)
+	local rgb, first = Z.CHARM_TEXT, Z:CharmSummary()[1]
+	tip.lines[1]:SetText("Kesh")
+	tip.lines[2]:SetText(L["Sous Contrôle mental"])
+	tip.lines[2]:SetTextColor(rgb[1], rgb[2], rgb[3])
+	tip.lines[3]:SetText(first and first[1] .. "  " .. first[2] or L["Vos raccourcis ne lancent rien sur lui"])
+end
+ILL.Charm = ILL.FollowClicks(ILL.Make(function()
+	local on = Z.db.charmShow
+	return {
+		ILL.Charmed("charmShow", on and "Kesh vous attaque : case violette, rayée, avec un masque" or "Rien ne change sur sa case", on),
+		{ kind = "charmTip", captionW = 220, go = "charmMode", build = ILL.CharmTip, paint = ILL.PaintCharmTip,
+			caption = L["L'infobulle dit ce qui partira (hors combat)"] },
+	}, 14
+end, { "charmShow", "charmMode", "enemyGuard" }))
+ILL.CHARM_MODE = { NONE = "Kesh est contrôlé : aucun sort ne part", ENEMY = "Vos sorts d'ennemi partent aussi sur Kesh",
+	OWN = "Seuls les sorts choisis ici partent sur Kesh" }
+ILL.CharmMode = ILL.Make(function()
+	return { ILL.Charmed("charmMode", ILL.CHARM_MODE[Z.db.charmMode] or ILL.CHARM_MODE.ENEMY, true) }
+end, { "charmMode" })
+ILL.CharmAlert = ILL.Make(function()
+	return { { kind = "interrupt", captionW = 340, go = "charmAlert", caption = L["Un instant au-dessus de vos cases, pour vous seul, une fois par contrôle"],
+		build = function(f) return Z.InterruptNote(f) end, paint = function(note) Z.CharmText(note, "Kesh") end } }
+end, { "charmAlert" }, nil, true)
+
 -- Qui a coupé mon sort : le message, avec le nom, puis sans (le jeu ne le connaît pas)
 ILL.INTERRUPT_BY = "Wdasjg Bearmantle"
 function ILL.InterruptFig(name, caption, br)
@@ -9152,6 +9353,13 @@ do
 	MINI.DISPO.defStyleSAME = Three(blue, blue, blue)
 	MINI.DISPO.defStyleSPLIT = Three(blue, Z.DEFENSIVE_OTHER_EDGE, Z.DEFENSIVE_MINE_EDGE)
 end
+-- Allié sous Contrôle mental (maquette MB["charmMode:*"]) : le violet, puis rien, le rouge d'un ennemi, ou mon sort
+do
+	local violet = { Z.CHARM_COLOR[1], Z.CHARM_COLOR[2], Z.CHARM_COLOR[3], 1 }
+	MINI.DISPO.charmModeNONE = { MINI.Px(0, 36, violet), MINI.Px(36, 36, MINI.PANEL) }
+	MINI.DISPO.charmModeENEMY = { MINI.Px(0, 36, violet), MINI.Px(36, 36, MINI.RED) }
+	MINI.DISPO.charmModeOWN = { MINI.Px(0, 36, violet), MINI.Px(36, 36, MINI.HEAL) }
+end
 MINI.DISPO.hitFollowAUTO = { MINI.Px(0, 25.2, MINI.RED), MINI.Px(25.2, 25.2, MINI.MAGE) }
 -- Mon sort d'urgence (maquette MB["rescueSpell:*"] : la couleur de l'icône de la case) : l'icône du sort, au centre du
 -- fond sombre, avec le liseré vert de la case ; pâlie si je ne connais pas le sort (redessinée quand le grimoire change)
@@ -9267,6 +9475,7 @@ do
 		[HOME.ListBinds] = One("Mes raccourcis", HOME.BINDS_HELP),
 		[ChangedList] = { { "Vos réglages changés", HOME.CHANGED_HELP, Hidden = function() return not HOME.AnyChanged() end } },
 		[HOME.LatestVersion] = One("Dernière version", Help("LATEST")),
+		[CLICK_ROW.Sides] = One("Mes raccourcis sur", CLICK_ROW.SIDES_HELP),
 		[ClickList] = { { "Ajouter un clic ou une touche", CLICK_ROW.HELP }, { "Touches au survol" } },
 		[ILL.Corners] = corners,
 		[ShapePicker] = { { "Forme des cases", key = "shape" } },
@@ -9342,16 +9551,22 @@ local function Chapters()
 			{ "Mes raccourcis", tab = "Mes raccourcis", {
 				-- (maquette : la spécialisation, le dessin, « Ajouter », le bandeau du nouveau sort, les lignes ; les deux
 				-- notes d'avant passent dans « À quoi ça sert » de la liste, CLICK_HELP)
-				{ "custom", SpecLine },
-				{ "custom", HOME.ListBinds },
-				{ "custom", ClickList },
-				{ "button", "Mes macros...", function() Z:OpenMacros() end, "Votre bibliothèque de macros : écrire, vérifier, importer de /macro, puis glisser sur un clic ou dans une barre de sorts." },
+				-- « Mes raccourcis sur » choisit le côté montré (only) ; show : le remet à l'écran quand on y est mené
+				{ "custom", CLICK_ROW.Sides },
+				{ "custom", SpecLine, only = CLICK_ROW.OnAlly, show = CLICK_ROW.ShowAlly },
+				{ "custom", HOME.ListBinds, only = CLICK_ROW.OnAlly, show = CLICK_ROW.ShowAlly },
+				{ "custom", ClickList, only = CLICK_ROW.OnAlly, show = CLICK_ROW.ShowAlly },
+				{ "button", "Mes macros...", function() Z:OpenMacros() end, "Votre bibliothèque de macros : écrire, vérifier, importer de /macro, puis glisser sur un clic ou dans une barre de sorts.", only = CLICK_ROW.OnAlly, show = CLICK_ROW.ShowAlly },
+				{ "seg", "charmMode", "Sur un allié sous Contrôle mental", pick = MINI.DispoPick("charmMode"), nil, "Ce que font vos raccourcis sur sa case du groupe. Ne rien lancer : aucun sort ne part. Comme un ennemi : vos variantes « Sur un ennemi » ; sans variante, « Aucun soin sur un ennemi » décide. Mes sorts choisis : un sort à vous par raccourci, juste en dessous. Cibler, Menu du joueur, Assister et Arrêter l'incantation marchent toujours. Le jeu choisit au moment du clic, en combat aussi. Un membre du groupe en duel avec vous suit le même choix.", only = CLICK_ROW.OnCharm, show = CLICK_ROW.ShowCharm },
+				{ "custom", ILL.CharmMode, only = CLICK_ROW.OnCharm, show = CLICK_ROW.ShowCharm },
+				{ "custom", CLICK_ROW.CharmList, only = CLICK_ROW.OnCharm, show = CLICK_ROW.ShowCharm },
+				{ "note", "Sur sa case du groupe. Si vous le prenez pour cible, la case Cible le traite comme un ennemi.", 18, only = CLICK_ROW.OnCharm, show = CLICK_ROW.ShowCharm },
 			} },
 			{ "Lancement du sort", tab = "Lancement et rangs", {
 				{ "custom", ILL.Behave },
 				{ "check", "castOnDown", "Lancer le sort dès l'appui (plus rapide)", short = "Lancer dès l'appui" },
 				{ "check", "autoRes", "Le même clic relève un joueur mort", short = "Le même raccourci relève un mort", "Si la cible est morte, votre sort de soin est remplacé par votre résurrection." },
-				{ "check", "enemyGuard", "Aucun soin sur un ennemi", "Sur une case qui montre un ennemi (Cible, Focalisation, allié sous Contrôle mental), un raccourci sans variante « Sur un ennemi » ne fait rien : votre soin ne part jamais vers lui. Cibler, Menu du joueur, Assister et Arrêter l'incantation marchent partout.", desc = "Un raccourci sans variante ennemie n'y fait rien." },
+				{ "check", "enemyGuard", "Aucun soin sur un ennemi", "Sur une case qui montre un ennemi (Cible, Focalisation, allié contrôlé réglé « Comme un ennemi »), un raccourci sans variante « Sur un ennemi » ne fait rien : votre soin ne part jamais vers lui. Cibler, Menu du joueur, Assister et Arrêter l'incantation marchent partout.", desc = "Un raccourci sans variante ennemie n'y fait rien." },
 				{ "check", "clicksPerSpec", "Clics propres à chaque spécialisation", short = "Raccourcis par spécialisation", "Chaque groupe de talents a ses clics et ses touches ; ils changent tout seuls avec vos talents. Décoché : les mêmes partout.", fine = true },
 				{ "check", "externalClicks", "Laisser Clique ou le jeu gérer les clics", "À cocher seulement si vous préférez Clique ou le clic-soin du jeu : les clics de Lyorune sont alors coupés.", fine = true, full = true },
 			} },
@@ -9662,6 +9877,11 @@ local function Chapters()
 				{ "custom", ILL.Interrupt, only = { "interruptMe", true } },
 				{ "note", "Le jeu ne dit pas à l'addon si le sort vous vise ni s'il est important : il le montre lui-même sur la case. Pour cela, pas de son possible.", 18 },
 			} },
+			{ "Allié sous Contrôle mental", master = "charmShow", {
+				{ "check", "charmShow", "Allié sous Contrôle mental", "Sa case devient violette et rayée, avec un masque : il vous attaque. Elle reprend sa couleur dès qu'il est libéré.", desc = "Une case violette, rayée, avec un masque." },
+				{ "custom", ILL.Charm },
+				{ "note", "Ce que font vos raccourcis sur lui se choisit dans « Sorts et raccourcis », « Mes raccourcis sur : Allié contrôlé ».", 18 },
+			} },
 		} },
 		{ name = "Buffs et répartition", family = "Groupe", rune = 8, intro = "Vos buffs sur les joueurs, et qui soigne ou buffe qui dans le groupe.", sections = {
 			{ "Mes buffs sur les cases", tab = "Mes buffs", master = "missingBuffs", {
@@ -9721,6 +9941,10 @@ local function Chapters()
 			{ "Résurrection", master = "resAlert", {
 				{ "check", "resAlert", "Annoncer quand je ressuscite un joueur", "En groupe, une annonce avec le nom du joueur quand vous lancez une résurrection sur lui." },
 				AlertText("resText", function() Z:Announce(Z:ResText(ILL.Raised()), true) end, { "resAlert", true }, "res", "Texte de résurrection"),
+			} },
+			{ "Allié sous Contrôle mental", master = "charmAlert", {
+				{ "check", "charmAlert", "Signaler un allié sous Contrôle mental", short = "Signaler un allié contrôlé", "Un message à l'écran, pour vous seul, une fois par contrôle : le nom du joueur, un instant au-dessus de vos cases." },
+				{ "custom", ILL.CharmAlert },
 			} },
 			{ "Signaux de ma mana", {
 				{ "custom", ILL.Signals },
@@ -9894,7 +10118,10 @@ local SECTION_GAP = 14 -- au-dessus du titre d'une partie, sauf la première
 local BOTTOM_MARGIN = 24 -- sous le dernier réglage d'un chapitre, dans chaque thème (maquette, s30)
 -- Deux cases simples qui se suivent dans une partie partagent une ligne (part.half) : la première à gauche, la
 -- seconde dans la colonne de droite.
+-- Une ligne qui paraît peut changer de hauteur et rappeler Layout (Fit) : ce rangement-là a tout posé, celui-ci s'arrête.
 local function Layout(page)
+	local pass = (page.pass or 0) + 1
+	page.pass = pass
 	local y, left = page.top, nil -- left : case simple posée seule à gauche, qui attend sa voisine
 	local aside -- dessin posé à droite des lignes de sa partie (item.aside : la mini-carte), qui descend à côté d'elles
 	local gone = {} -- parties cachées par leur « hide » (lu une fois par partie ; gardé pour RefreshPage)
@@ -9914,6 +10141,7 @@ local function Layout(page)
 				aside = nil
 			end
 			part.widget:Show()
+			if page.pass ~= pass then return end
 			part.widget:ClearAllPoints()
 			if part.item and part.item.aside then
 				part.widget:SetPoint("TOPRIGHT", page.content, "TOPLEFT", ROW, y)
@@ -9973,7 +10201,8 @@ local function ApplyDeps(page)
 		if only and (not DepOk(only) or nil) ~= part.hidden then relayout = true end
 		-- phrase calculée (« Taille des cases ») déjà à l'écran : son texte suit le réglage (OnShow ne repart pas ;
 		-- cachée, OnShow la refera)
-		if type(only) == "function" and not part.hidden and part.widget.Update and part.widget:IsVisible() then part.widget:Update() end
+		-- (show : un côté de « Mes raccourcis sur », RefreshClicks et RefreshPage s'en chargent déjà)
+		if type(only) == "function" and not part.item.show and not part.hidden and part.widget.Update and part.widget:IsVisible() then part.widget:Update() end
 	end
 	if relayout and page.Relayout then page.Relayout() end -- un réglage propre à un choix paraît ou disparaît
 end
@@ -10434,6 +10663,11 @@ local function BuildSearch()
 		entry = real
 		-- réglage propre à un autre choix, caché (Ordre des rôles hors « Par rôle ») : on mène au réglage du choix
 		local own = entry.widget.part
+		-- ligne d'un côté caché de « Mes raccourcis sur » (ou élément posé dedans) : on passe à ce côté
+		local above = entry.widget
+		while above and not above.part do above = above:GetParent() end
+		local item = above and above.part.item
+		if item and item.show then item.show() end
 		if own and own.hidden and type(own.item.only) == "table" then
 			for _, other in ipairs(searchIndex) do
 				if other.key == own.item.only[1] then return Go(other) end
@@ -10962,6 +11196,7 @@ local function BuildFoot()
 		window.saveBox:Hide()
 		if not (UI.Away() or Z.TutorialRunning and Z:TutorialRunning() or Z.WizardRunning and Z:WizardRunning()) then
 			opened = nil
+			CLICK_ROW.ShowAlly() -- rouverte plus tard : la liste des raccourcis, avec « Ajouter »
 		end
 	end)
 end
@@ -11295,6 +11530,7 @@ function Z:GoToBinding(binding)
 	local index = ChapterIndex("Sorts et raccourcis")
 	if not index then return false end
 	BuildChapter(index)
+	CLICK_ROW.SetSide("ALLY")
 	if not clickList then return false end -- (construction de la page en échec, notée par Z:Try)
 	if not clickList:IsVisible() then RefreshClicks() end -- (page cachée : les lignes suivent les raccourcis du moment)
 	local _, row = Z:ClickCell(binding.key, binding.kind)

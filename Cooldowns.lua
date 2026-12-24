@@ -63,12 +63,19 @@ function Z.CooldownList()
 		end
 		if key then entry.keys[#entry.keys + 1] = key end
 	end
-	for _, binding in ipairs(Z:Bindings()) do
+	local bindings = Z:Bindings()
+	for _, binding in ipairs(bindings) do
 		local label = Z:TriggerLabel(binding)
 		Add(SpellOfValue(binding.value), label)
 		for _, kind in ipairs(Z.variantKinds) do
 			local value = binding.variants and binding.variants[kind[1]]
 			if value then Add(SpellOfValue(value), label .. " (" .. Z.L[kind[2]] .. ")") end
+		end
+	end
+	if Z.db.charmMode == "OWN" then -- mes sorts choisis sur un allié contrôlé
+		for _, binding in ipairs(bindings) do
+			local value = binding.variants and binding.variants.charm
+			if value then Add(SpellOfValue(value), Z:TriggerLabel(binding) .. " (" .. Z.L["Allié contrôlé"] .. ")") end
 		end
 	end
 	for _, id in ipairs(Z.cooldownSpells[Z.class] or {}) do Add(id, nil, true) end

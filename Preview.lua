@@ -529,6 +529,11 @@ local function Fill(cell, index, sample, pose)
 
 	cell.hp:SetMinMaxValues(0, 100)
 	Put(cell.hp, health)
+	-- allié sous Contrôle mental (Charm.lua). Bande : pose.charmed. Mode test : la 5e case (petit faux groupe : jamais)
+	local charmed
+	if pose then charmed = pose.charmed else charmed = db.charmShow and index == 5 and not sample and not cell.isPet and not cell.noAim end
+	charmed = charmed and not dead or false
+	Z.PaintCharm(cell, charmed)
 	cell.name:SetText(sample and UnitName("player") or (pose and pose.name) or NameOf(index)) -- (pose.name : un vrai nom lisible, Accueil)
 	if dead then
 		cell.hp:SetStatusBarColor(0.25, 0.25, 0.28)
@@ -548,6 +553,7 @@ local function Fill(cell, index, sample, pose)
 			br, bg, bb = 1 - health / 100, health / 100 * 0.8, 0.2
 			cell.name:SetTextColor(r, g, b)
 		end
+		if charmed then br, bg, bb = Z.CHARM_COLOR[1], Z.CHARM_COLOR[2], Z.CHARM_COLOR[3] end
 		cell.hp:SetStatusBarColor(br, bg, bb)
 		if db.showIncoming then -- teinte de contraste sur une barre verte ; ceux des autres plus pâles
 			Z.SetIncomingColor(cell, Z.IncomingColor(br, bg, bb))
@@ -566,7 +572,7 @@ local function Fill(cell, index, sample, pose)
 		if pose and pose.text then cell.text:SetText(pose.text) end -- texte posé : « Cible », « niveau 44 »
 	end
 	-- Joueur en bonne santé estompé (réglage healthyFade), comme sur les vraies cases
-	local faded = db.healthyFade and not dead and health >= db.healthyFadeAt
+	local faded = db.healthyFade and not dead and not charmed and health >= db.healthyFadeAt
 	local alpha = faded and Z.HEALTHY_ALPHA or 1
 	Z.SetHealthyAlpha(cell, alpha)
 	cell.text:SetAlpha(alpha)
@@ -764,7 +770,7 @@ local function Fill(cell, index, sample, pose)
 		if pose and pose.caster then Z.PaintCaster(cell, true, pose.castCC, pose.castWho, pose.castWhoClass)
 		elseif cell.ccTint or cell.castWhoOn then Z.PaintCaster(cell, false) end
 	end
-	local low = db.lowHealth and not dead and not cell.isPet and health <= db.lowHealthAt
+	local low = db.lowHealth and not dead and not charmed and not cell.isPet and health <= db.lowHealthAt
 	cell.low.fill:SetAlpha(low and 1 or 0) -- vie restante en rouge ; montrée ici même hors combat, pour la voir (C32)
 	-- Contour de ma cible et de ma focalisation, chacun s'il est coché : la deuxième et la quatrième case du faux
 	-- groupe (maquette secMine : Ishka et Liss). Bande : pose.target, pose.focus ; pose.mark : montré même coupé (la
@@ -1049,7 +1055,7 @@ local function Fill(cell, index, sample, pose)
 	-- Sauvetage prêt (Rescue.lua, 1.75.0) : l'icône de mon sort d'urgence au centre d'un joueur sous le seuil de vie
 	-- basse (barre rouge allumée ou non), montrée ici même hors combat, s'il est prêt comme le vrai (Z.RescueReady). La
 	-- case témoin la montre toujours ; une bande, si pose.rescue (sans sort connu : rien à montrer)
-	if db.rescue and not dead and not cell.isPet and Z.RescueTexture() then
+	if db.rescue and not dead and not charmed and not cell.isPet and Z.RescueTexture() then
 		local shown
 		if pose then shown = pose.rescue else shown = sample or (health <= db.lowHealthAt and Z.RescueReady()) end
 		if shown then

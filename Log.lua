@@ -43,6 +43,7 @@ Z.optionalAPI = {
 	"UnitNameFromGUID", -- qui a coupé mon sort (Targeted.lua : NameOf)
 	"C_LossOfControl.GetActiveLossOfControlDataByUnit", "C_LossOfControl.GetActiveLossOfControlDataCountByUnit",
 	"C_LossOfControl.GetActiveLossOfControlDuration", -- perte de contrôle sur la case (Loss.lua : Z.HasLoss, Z.UpdateLoss)
+	"UnitIsCharmed", "HasFullControl", -- allié sous Contrôle mental (Charm.lua : Z.IsCharmed)
 	"C_Spell.GetSpellCooldown", -- sauvetage prêt (Rescue.lua : Z.CheckRescue) et Mes recharges (Cooldowns.lua : Z.SpellCooling)
 }
 

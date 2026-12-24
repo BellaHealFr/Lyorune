@@ -104,7 +104,7 @@ Z.TRINKET_SLOTS = { 13, 14 } -- bijou 1 (masque 1) et bijou 2 (masque 2)
 
 ----------------------------------------------------------------------------------------------------
 -- VARIANTES D'UN RACCOURCI (1.39.0). Un raccourci peut lancer autre chose selon la situation, sur la même ligne :
---   enemy : sur un ennemi (case Cible, Focalisation, allié sous Contrôle mental). Le bouton sécurisé du jeu passe
+--   enemy : sur un ennemi (case Cible, Focalisation, allié contrôlé si charmMode vaut ENEMY). Le bouton sécurisé du jeu passe
 --           tout seul sur son « bouton ennemi » (harmbutton) quand l'unité peut être attaquée, au moment du clic,
 --           en combat aussi ;
 --   pvp   : en champ de bataille et en arène. Lyorune pose ce sort à l'entrée du lieu (hors combat : on y entre
@@ -116,6 +116,11 @@ Z.TRINKET_SLOTS = { 13, 14 } -- bijou 1 (masque 1) et bijou 2 (masque 2)
 --           changement (rôle, groupe, joueur de la case) et à la fin du combat. Rôle inconnu ou secret : la base ;
 --   ooc   : hors combat, un sort seulement. Le jeu choisit au clic : macro « /cast [nocombat] A; B ».
 -- Ordre : ennemi, puis JcJ, puis tank, puis hors combat (sur un tank, la variante tank part aussi hors combat).
+--   charm : sur la case d'un joueur du groupe sous Contrôle mental, seulement avec « Mes sorts choisis » (charmMode).
+--           Le jeu passe sur le même « bouton ennemi » que pour un vrai ennemi (SecureTemplates.lua) : les cases du
+--           groupe, où un joueur attaquable est contrôlé (ou en duel avec moi), reçoivent ce sort ou rien, et les
+--           cases Cible et Focalisation gardent la variante « enemy ». Hors de Z.variantKinds : elle a son propre côté
+--           dans les options (« Mes raccourcis sur : Allié contrôlé »).
 -- Rangement, par jeu de clics comme les bijoux : clickVariants.PRIEST["shift-1"] = { enemy = "...", pvp = "...",
 -- tank = "...", ooc = "..." } (identifiant Z.TriggerId : « key:F » pour une touche). Rien de propre à une classe.
 -- GARDE « AUCUN SOIN SUR UN ENNEMI » (réglage enemyGuard, allumé au départ) : un raccourci sans variante ennemie
@@ -145,7 +150,7 @@ end
 function Z.ValidVariant(kind, value)
 	if type(value) ~= "string" or value == "" then return false end
 	if kind == "ooc" then return Z.TakesTrinket(value) and not Z.IsMacro(value) and not Z.MacroRef(value) end
-	return kind == "enemy" or kind == "pvp" or kind == "tank"
+	return kind == "enemy" or kind == "pvp" or kind == "tank" or kind == "charm"
 end
 
 -- Pose (ou retire, value nil) la variante « kind » d'un raccourci
@@ -485,6 +490,29 @@ function Z:ClickSummary()
 	return list
 end
 
+-- Ce qu'un raccourci lance sur un allié sous Contrôle mental, ou nil (rien) : les mêmes règles qu'AddEnemy. value : le
+-- sort de la ligne, ou sa variante JcJ (la variante tank, qui dépend de la case, n'est pas dite)
+function Z.CharmCast(value, variants)
+	local mode = Z.db.charmMode
+	local own
+	if variants then
+		if mode == "OWN" then own = variants.charm elseif mode == "ENEMY" then own = variants.enemy end
+	end
+	if own and own ~= "" then return own end
+	if not Z.TakesTrinket(value) or (mode == "ENEMY" and not Z.db.enemyGuard) then return value end
+end
+
+-- Pour l'infobulle de sa case : seulement les raccourcis qui font quelque chose
+function Z:CharmSummary()
+	local list, pvp = {}, Z.PvPKind ~= nil and Z.PvPKind() ~= nil
+	for _, binding in ipairs(Z:Bindings()) do
+		local value = pvp and binding.variants and binding.variants.pvp or binding.value
+		local cast = binding.value ~= "" and Z.CharmCast(value, binding.variants)
+		if cast then list[#list + 1] = { Z:TriggerLabel(binding), Z:ActionText(cast), cooldown = CooldownOf(cast) } end
+	end
+	return list
+end
+
 -- Les macros du joueur (compte puis personnage), sans celles que Lyorune crée lui-même
 function Z:GameMacros()
 	local list = {}
@@ -683,12 +711,13 @@ local function AddAction(attributes, prefix, suffix, value, options)
 end
 
 -- Sur un ennemi : le bouton du jeu passe sur « vbutton » (attribut « harmKey »), qui lance la variante ennemie ;
--- sans elle, la garde le fait passer sur un bouton sans action (rien ne part). « value » : ce que lance le raccourci.
-local function AddEnemy(attributes, harmKey, vbutton, enemy, value)
+-- sans elle, la garde le fait passer sur un bouton sans action (rien ne part). « value » : ce que lance le raccourci ;
+-- « guard » : la garde vaut-elle ici ?
+local function AddEnemy(attributes, harmKey, vbutton, enemy, value, guard)
 	if enemy and enemy ~= "" then
 		attributes[harmKey] = vbutton
 		AddAction(attributes, "*", "-" .. vbutton, enemy, { enemy = true })
-	elseif Z.db.enemyGuard and Z.TakesTrinket(value) then
+	elseif guard and Z.TakesTrinket(value) then
 		attributes[harmKey] = "zxnone"
 	end
 end
@@ -706,11 +735,14 @@ function Z:RegisterExternalClicks(b)
 end
 
 local applied = {} -- noms des attributs posés la dernière fois (des deux versions), à effacer avant d'en poser d'autres
-local sets = {}    -- versions des raccourcis : sets.base, et sets.tank si un raccourci a une variante « Sur un tank »
+-- Versions des raccourcis : sets.base, et sets.tank si un raccourci a une variante « Sur un tank ». Quand un allié
+-- contrôlé n'est pas traité comme un ennemi (charmMode), sets.xbase et sets.xtank : les mêmes pour les cases Cible et
+-- Focalisation, qui gardent mes sorts d'ennemi.
+local sets = {}
 
 -- La version qu'il faut à une case : « tank » dans un cadre que le jeu trie sur le rôle « TANK » (juste en combat
 -- aussi), « base » dans le cadre d'un autre rôle ; ailleurs, selon le rôle de son joueur (lu hors combat seulement).
-local function SetOf(b)
+local function RoleSet(b)
 	if not sets.tank then return "base" end
 	local header = b:GetParent()
 	local filter = header and header.GetAttribute and header:GetAttribute("roleFilter")
@@ -718,6 +750,10 @@ local function SetOf(b)
 	local role = b.unit and UnitGroupRolesAssigned(b.unit)
 	if role == nil or Z.IsSecret(role) then return "base" end -- rôle secret (match JcJ) : la base
 	return (role == "TANK" or (role == "NONE" and Z.IsMainTank(b.unit))) and "tank" or "base" -- (tank principal du raid : Assign.lua)
+end
+local function SetOf(b)
+	local name = RoleSet(b)
+	return b.extra and sets.xbase and "x" .. name or name
 end
 Z.ClickSetOf = SetOf -- pour les tests
 
@@ -793,8 +829,9 @@ function Z:ApplyClicks()
 		for _, entry in pairs(variants) do anyTank = anyTank or entry.tank ~= nil end
 	end
 
-	-- Une version des raccourcis ; « tank » prend la variante « Sur un tank » de chaque raccourci qui en a une
-	local function MakeSet(set)
+	-- Une version des raccourcis ; « tank » prend la variante « Sur un tank » de chaque raccourci qui en a une ;
+	-- charm : pour les cases du groupe, où l'on attaque un allié contrôlé (NONE ou OWN), nil comme sur un ennemi
+	local function MakeSet(set, charm)
 		local attributes = {}
 		fixedRanks = {}
 		rankLists[set] = fixedRanks
@@ -804,9 +841,10 @@ function Z:ApplyClicks()
 			local v = variants[id] or {}
 			local wanted, ooc = value, v.ooc
 			if appliedPvP and v.pvp then wanted = v.pvp
-			elseif set == "tank" and v.tank and Z.TakesTrinket(value) then wanted, ooc = v.tank, nil end
+			elseif (set == "tank" or set == "xtank") and v.tank and Z.TakesTrinket(value) then wanted, ooc = v.tank, nil end
 			AddAction(attributes, prefix, suffix, wanted, { res = resPrefix, trinkets = trinkets[id], ooc = ooc })
-			AddEnemy(attributes, harmKey, vbutton, v.enemy, wanted)
+			if charm then AddEnemy(attributes, harmKey, vbutton, charm == "OWN" and v.charm, wanted, true)
+			else AddEnemy(attributes, harmKey, vbutton, v.enemy, wanted, Z.db.enemyGuard) end
 		end
 		if not Z.db.externalClicks then
 			-- Clics de souris ; sur un ennemi, « shift-harmbutton1 » passe Maj + Clic gauche sur le bouton « zxshift1 »
@@ -827,8 +865,13 @@ function Z:ApplyClicks()
 		end
 		return attributes
 	end
-	sets = { base = MakeSet("base") }
-	if anyTank then sets.tank = MakeSet("tank") else rankLists.tank = {} end
+	local charm = Z.db.charmMode ~= "ENEMY" and Z.db.charmMode or nil
+	rankLists = {}
+	sets = { base = MakeSet("base", charm), tank = anyTank and MakeSet("tank", charm) or nil }
+	if charm then
+		sets.xbase = MakeSet("xbase")
+		if anyTank then sets.xtank = MakeSet("xtank") end
+	end
 	for _, attributes in pairs(sets) do
 		attributes["_onenter"] = onEnter
 		attributes["_onleave"] = "self:ClearBindings()"

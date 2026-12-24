@@ -19462,7 +19462,7 @@ step("refonte des options, lot 1 : parties en onglets, en-tete fixe, plaque de l
       page.scroll:ScrollTo(0)
     end
   end
-  assert(parts == 69 and tabs == 29, "parties : " .. parts .. ", onglets : " .. tabs) -- (69 : Sauvetage pret, 1.75.0)
+  assert(parts == 71 and tabs == 29, "parties : " .. parts .. ", onglets : " .. tabs) -- (71 : allie sous Controle mental, Joueurs et Alertes)
   -- Un seul en-tête visible, celui du chapitre ouvert ; il suit sa page
   w.Select("Apparence")
   local heads = 0
@@ -21512,8 +21512,8 @@ step("refonte des options, sous-lot 10e2a : bandes du lancement et des rangs (so
     Z:ToggleOptions("Sorts et raccourcis")
     local w = Z:OptionsWindow()
     local page = w.Select("Sorts et raccourcis")
-    assert(page.bands and #page.bands == 3, "trois bandes : " .. tostring(page.bands and #page.bands))
-    local behave, rank = page.bands[1], page.bands[2]
+    assert(page.bands and #page.bands == 4, "quatre bandes : " .. tostring(page.bands and #page.bands))
+    local behave, rank = page.bands[2], page.bands[3] -- (bands[1] : allie sous Controle mental)
     behave:Update() rank:Update()
     -- Lancement : la frise (un dessin, pas une case), un mort, un ennemi
     assert(#behave.figs == 3 and behave.figs[1].arts.frise and not (behave.figs[1].cell and behave.figs[1].cell:IsShown()), "frise dessinee")
@@ -21590,7 +21590,7 @@ step("refonte des options, sous-lot 10e2b : bande des macros (vraies icones Lyo:
     local w = Z:OptionsWindow()
     local page = w.Select("Sorts et raccourcis")
     -- Macros pour les barres : une bande, ses vraies icônes, la flèche, la barre de six cases
-    local band = page.bands[3]
+    local band = page.bands[4]
     band:Update()
     local fig = band.figs[1]
     local art = fig.arts.macros
@@ -21708,7 +21708,7 @@ step("refonte des options, sous-lot Verif. a : figures des bandes, reperes et ca
       w:Hide()
     end
     Check("Vie et portée", 3 + 2 + 5 + 3 + 4)
-    Check("Sorts et raccourcis", 3 + 3)
+    Check("Sorts et raccourcis", 1 + 3 + 3) -- (1 : allie sous Controle mental)
     -- Miniature de l'Accueil : un repère fait comme sa ligne de légende, les cases mènent à la forme
     Z:ToggleOptions("Accueil")
     local w = Z:OptionsWindow()
@@ -22844,8 +22844,8 @@ step("refonte des options, sous-lot 10j2 : Alertes, ecran et discussion (Tester 
     Z:ToggleOptions("Alertes")
     local w = Z:OptionsWindow()
     local page = w.Select("Alertes")
-    local screen, curve, signals = unpack(page.bands)
-    assert(screen and curve and signals and #page.bands == 3, "trois bandes")
+    local screen, curve, charm, signals = unpack(page.bands)
+    assert(screen and curve and charm and signals and #page.bands == 4, "quatre bandes")
     -- Ecran : rien de coche, puis la mana faible en /dire, en haut en bleu et dans la discussion
     Z.SetOptions({ manaAlert = false, regenAlert = false, resAlert = false, alertChannel = "SAY", manaThreshold = 20, regenThreshold = 90 })
     local art = screen.figs[1].arts.ecran
@@ -24322,7 +24322,8 @@ step("1.70.0, troisieme relecture : viseur, raccourcis echanges, cible de ma foc
     Z:RefreshAim()
     assert(Z.AimState() == "party2", "cible amicale : ma focalisation")
     local faction
-    for _, f in ipairs(MOCK_FRAMES) do if f._eventUnits and f._eventUnits.UNIT_FACTION then faction = f._eventUnits.UNIT_FACTION end end
+    -- (les cases l'ecoutent aussi pour leur joueur, Charm.lua : on cherche le cadre du viseur, qui n'a pas d'unite a lui)
+    for _, f in ipairs(MOCK_FRAMES) do if f._eventUnits and f._eventUnits.UNIT_FACTION and not f.hp then faction = f._eventUnits.UNIT_FACTION end end
     assert(faction and #faction == 1 and faction[1] == "target", "UNIT_FACTION ecoute pour ma cible")
     canTarget = true
     FireEvent("UNIT_FACTION", "target")
@@ -25790,6 +25791,260 @@ step("aucune variable globale imprevue", function()
   end
   table.sort(leaks)
   assert(#leaks == 0, "variables globales en trop : " .. table.concat(leaks, ", "))
+end)
+
+step("Controle mental : case, raccourcis du groupe, message, infobulle, options, mode test", function()
+  local L = Z.L
+  local keys = { "charmShow", "charmMode", "charmAlert", "enemyGuard", "autoRes", "color", "showTarget" }
+  local saved = {}
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  local old = { attack = UnitCanAttack, charmed = rawget(_G, "UnitIsCharmed"), control = rawget(_G, "HasFullControl"),
+    class = Z.class, after = C_Timer.After, note = Z.ShowNote, guid = UnitGUID, extra = Z.extraButtons }
+  assert(Z.defaults.charmShow == false and Z.defaults.charmAlert == false and Z.defaults.charmMode == "ENEMY", "depart : rien ne change")
+  assert(Z.notInProfile.charmMode and Z.notInProfile.charmAlert and not Z.notInProfile.charmShow, "profils")
+  local hostile, charmed, control = {}, {}, true
+  local ok, err = pcall(function()
+    rawset(_G, "UnitCanAttack", function(_, unit) return hostile[unit] or false end)
+    rawset(_G, "UnitIsCharmed", function(unit) return charmed[unit] end)
+    rawset(_G, "HasFullControl", function() return control end)
+    -- 1. controle ou duel ; reponse secrete ; moi-meme controle
+    charmed.party1 = false
+    assert(not Z.IsCharmed("party1"), "allie ordinaire")
+    hostile.party1 = true
+    assert(not Z.IsCharmed("party1"), "duel : pas controle")
+    charmed.party1 = true
+    assert(Z.IsCharmed("party1"), "controle")
+    charmed.party1 = MakeSecret(true)
+    assert(Z.IsCharmed("party1"), "secret mais attaquable : controle")
+    control = false
+    assert(Z.IsCharmed("party1") == nil, "je n'ai pas la main : rien d'affirme")
+    control = true
+    hostile.party1 = false
+    assert(not Z.IsCharmed("party1"), "secret et pas attaquable")
+    -- 2. la case
+    local b = CreateFrame("Button", "LyoruneHeaderUnitButton471", Z.header)
+    Z.header:InitButton(b:GetName())
+    b:SetAttribute("unit", "party1") b:Show()
+    hostile.party1, charmed.party1 = true, true
+    Z.db.charmShow = false Z.RepaintState(b)
+    assert(not b.charmMask, "coupe : rien de cree")
+    local shown = {}
+    Z.ShowNote = function(write, name) shown[#shown + 1] = name end
+    C_Timer.After = function(_, fn) fn() end
+    for _, color in ipairs({ "CLASS", "HEALTH" }) do
+      Z.db.color, Z.db.charmShow = color, true
+      Z:Refresh() Z.RepaintState(b)
+      local r, g, bl = unpack(b.hp._barColor)
+      assert(r == Z.CHARM_COLOR[1] and g == Z.CHARM_COLOR[2] and bl == Z.CHARM_COLOR[3], "case violette : " .. color)
+      FireEvent("UNIT_HEALTH", "party1")
+      r = b.hp._barColor[1]
+      assert(r == Z.CHARM_COLOR[1], "violette apres un changement de vie : " .. color)
+    end
+    assert(b.charmMask:IsShown() and b.charmStripes:IsShown(), "masque et rayures")
+    assert(#shown == 0, "message coupe")
+    -- libere : tout revient, meme sans UNIT_FLAGS
+    hostile.party1, charmed.party1 = false, false
+    FireEvent("UNIT_FACTION", "party1")
+    assert(not b.charmMask:IsShown() and not b.charmStripes:IsShown() and b.hp._barColor[1] ~= Z.CHARM_COLOR[1], "libere")
+    -- libere par UNIT_FLAGS seul, couleur selon la vie : la barre ne reste pas violette
+    hostile.party1, charmed.party1 = true, true FireEvent("UNIT_FLAGS", "party1")
+    assert(b.hp._barColor[1] == Z.CHARM_COLOR[1], "controle vu par UNIT_FLAGS")
+    -- infobulle : dite, et sans Clique la liste de ce qui part
+    local lines, add, double = {}, GameTooltip.AddLine, GameTooltip.AddDoubleLine
+    local tip, external = Z.db.clickTooltip, Z.db.externalClicks
+    GameTooltip.AddLine = function(_, text) lines[#lines + 1] = tostring(text) end
+    GameTooltip.AddDoubleLine = function(_, left, right) lines[#lines + 1] = left .. right end
+    local function Tooltip() lines = {} b:Run("OnEnter") b:Run("OnLeave") return table.concat(lines, "|") end
+    Z.db.clickTooltip, Z.db.externalClicks = true, false
+    local said = Tooltip()
+    Z.db.externalClicks = true
+    local outside = Tooltip()
+    GameTooltip.AddLine, GameTooltip.AddDoubleLine = add, double
+    Z.db.clickTooltip, Z.db.externalClicks = tip, external
+    assert(said:find(L["Sous Contrôle mental"], 1, true) and said:find(L["Mes clics"], 1, true), "infobulle : " .. said)
+    assert(outside:find(L["Sous Contrôle mental"], 1, true) and not outside:find(L["Mes clics"], 1, true), "infobulle avec Clique : " .. outside)
+    -- je perds la main, reponse secrete : l'etat connu reste
+    charmed.party1, control = MakeSecret(true), false
+    FireEvent("PLAYER_CONTROL_LOST") assert(b.charmMask:IsShown(), "sans la main : toujours violette")
+    control = true FireEvent("PLAYER_CONTROL_GAINED") assert(b.charmMask:IsShown(), "main reprise")
+    hostile.party1, charmed.party1 = false, false FireEvent("UNIT_FLAGS", "party1")
+    assert(not b.charmMask:IsShown() and b.hp._barColor[1] ~= Z.CHARM_COLOR[1], "libere par UNIT_FLAGS")
+    -- la case change de joueur : rien ne suit
+    hostile.party1, charmed.party1 = true, true FireEvent("UNIT_FACTION", "party1")
+    b:SetAttribute("unit", nil) assert(not b.charmed and not b.charmSeen and not b.charmMask:IsShown(), "case videe")
+    b:SetAttribute("unit", "party1") b:Show() hostile.party1, charmed.party1 = false, false Z.RepaintState(b)
+    -- jamais une case Cible ni un familier
+    hostile.party1, charmed.party1 = true, true
+    b.extra = true Z.RepaintState(b)
+    assert(not b.charmMask:IsShown(), "case Cible : un ennemi")
+    b.extra = nil b.isPet = true Z.RepaintState(b)
+    assert(not b.charmMask:IsShown(), "familier")
+    b.isPet = nil
+    -- 3. message : une fois par controle, meme sans la couleur
+    local clock = GetTime()
+    local oldTime = GetTime
+    GetTime = function() return clock end
+    local okNote, errNote = pcall(function()
+      hostile.party1, charmed.party1 = false, false Z.RepaintState(b)
+      clock = clock + 10
+      Z.db.charmShow, Z.db.charmAlert = false, true
+      hostile.party1, charmed.party1 = true, true
+      FireEvent("UNIT_FACTION", "party1") FireEvent("UNIT_FLAGS", "party1") FireEvent("UNIT_FACTION", "party1")
+      assert(#shown == 1, "un message par controle : " .. #shown)
+      assert(not b.charmMask:IsShown(), "message seul : pas de couleur")
+      hostile.party1 = false FireEvent("UNIT_FACTION", "party1")
+      clock = clock + 1 hostile.party1 = true FireEvent("UNIT_FACTION", "party1")
+      assert(#shown == 1, "case changee aussitot : pas deux fois")
+      hostile.party1 = false FireEvent("UNIT_FACTION", "party1")
+      clock = clock + 10 hostile.party1 = true FireEvent("UNIT_FACTION", "party1")
+      assert(#shown == 2, "nouveau controle : nouveau message")
+    end)
+    GetTime = oldTime
+    assert(okNote, errNote)
+    Z.ShowNote = old.note
+    Z.ShowNote(Z.CharmText, MakeSecret("Kesh")) -- nom secret : ecrit sans erreur
+    Z.ShowNote(Z.CharmText, MakeSecret("Kesh"), "Liss")
+    -- deux joueurs controles ensemble : un seul message, les deux noms
+    do
+      local second = CreateFrame("Button", "LyoruneHeaderUnitButton473", Z.header)
+      Z.header:InitButton(second:GetName())
+      second:SetAttribute("unit", "party2") second:Show()
+      hostile.party1, hostile.party2, charmed.party1, charmed.party2 = false, false, false, false
+      Z.RepaintState(b) Z.RepaintState(second)
+      local queue, told, now = {}, {}, GetTime() + 100
+      local time = GetTime
+      GetTime = function() return now end
+      C_Timer.After = function(_, fn) queue[#queue + 1] = fn end
+      Z.ShowNote = function(_, ...) told[#told + 1] = select("#", ...) end
+      hostile.party1, hostile.party2, charmed.party1, charmed.party2 = true, true, true, true
+      FireEvent("UNIT_FACTION", "party1") FireEvent("UNIT_FACTION", "party2")
+      local queued = #queue
+      for _, fn in ipairs(queue) do fn() end
+      GetTime, Z.ShowNote, C_Timer.After = time, old.note, function(_, fn) fn() end
+      hostile.party2, charmed.party2 = false, false Z.RepaintState(second) second:Hide()
+      assert(queued == 1 and #told == 1 and told[1] == 2, "un message, deux noms : " .. queued .. ", " .. tostring(told[1]))
+    end
+    -- 4. raccourcis : cases du groupe et cases Cible
+    Z.class, Z.db.autoRes, Z.db.enemyGuard = "PRIEST", false, true
+    local set = Z:ClickSet()
+    local clicks, variants, hovers = Z.db.clicks[set], Z.db.clickVariants[set], Z.db.hoverKeys[set]
+    local okClicks, errClicks = pcall(function()
+      Z.db.clicks[set] = { ["1"] = "Soins rapides", ["2"] = "Rénovation", ["alt-1"] = "@target" }
+      Z.db.clickVariants[set] = { ["1"] = { enemy = "Châtiment", charm = "Dissipation de la magie", tank = "Soins" }, ["2"] = { enemy = "Châtiment" } }
+      Z.db.hoverKeys[set] = { { key = "F", spell = "Rénovation" } }
+      local target = CreateFrame("Button", "LyoruneHeaderUnitButton472", Z.header)
+      Z.header:InitButton(target:GetName())
+      target.extra = true
+      target:SetAttribute("unit", "target")
+      local function Harm(cell, key)
+        local virtual = cell:GetAttribute(key)
+        return virtual and (cell:GetAttribute("*spell-" .. virtual) or virtual)
+      end
+      Z.db.charmMode = "ENEMY" Z:ApplyClicks()
+      assert(Harm(b, "harmbutton1") == "Châtiment" and Harm(target, "harmbutton1") == "Châtiment", "comme un ennemi : rien ne change")
+      assert(b.zClickSet == "base" and target.zClickSet == "base", "aucune version de plus")
+      Z.db.charmMode = "NONE" Z:ApplyClicks()
+      assert(Harm(b, "harmbutton1") == "zxnone" and Harm(b, "harmbutton2") == "zxnone", "ne rien lancer")
+      assert(b:GetAttribute("*harmbutton-zh1") == "zxnone", "touche au survol : rien")
+      assert(b:GetAttribute("alt-harmbutton1") == nil, "Cibler marche toujours")
+      assert(b:GetAttribute("spell1") == "Soins rapides" or b:GetAttribute("type1") == "macro", "soin sur un allie : intact")
+      assert(Harm(target, "harmbutton1") == "Châtiment" and Harm(target, "harmbutton2") == "Châtiment", "case Cible : mes sorts d'ennemi")
+      -- la garde coupee ne laisse pas partir un soin
+      Z.db.enemyGuard = false Z:ApplyClicks()
+      assert(Harm(b, "harmbutton2") == "zxnone", "ne rien lancer, garde coupee")
+      Z.db.enemyGuard = true
+      Z.db.charmMode = "OWN" Z:ApplyClicks()
+      assert(Harm(b, "harmbutton1") == "Dissipation de la magie", "mon sort choisi")
+      assert(Harm(b, "harmbutton2") == "zxnone", "sans sort choisi : rien")
+      assert(Harm(target, "harmbutton1") == "Châtiment", "case Cible : sort d'ennemi")
+      assert(target.zClickSet:sub(1, 1) == "x" and b.zClickSet:sub(1, 1) ~= "x", "versions")
+      -- une macro renommee ou supprimee : ses variantes suivent
+      do
+        local macro = Z:NewMacro("Essai charme", "/cast Soins")
+        Z.db.clickVariants[set]["2"].charm = "@macro:" .. macro.name
+        assert(#Z:MacroUses(macro) == 1, "macro posee en variante : comptee")
+        Z:RenameMacro(macro, "Essai deux")
+        assert(Z.db.clickVariants[set]["2"].charm == "@macro:Essai deux", "variante renommee")
+        Z:RemoveMacro(macro)
+        assert(Z.db.clickVariants[set]["2"].charm == nil and Z.db.clickVariants[set]["2"].enemy == "Châtiment", "variante retiree seule")
+      end
+      -- les cases a venir recoivent la version du groupe
+      local copied
+      for i = 1, Z.header:GetAttribute("z-count") or 0 do
+        if Z.header:GetAttribute("z-key" .. i) == "harmbutton2" then copied = Z.header:GetAttribute("z-value" .. i) end
+      end
+      assert(copied == "zxnone", "case creee en combat : la version du groupe")
+      -- infobulle : seulement ce qui part
+      local lines = Z:CharmSummary()
+      assert(#lines == 2, "infobulle : le sort choisi et Cibler, " .. #lines)
+      Z.db.charmMode = "NONE" assert(#Z:CharmSummary() == 1, "infobulle : Cibler seul")
+      -- partage : la variante part et revient, le mode est verifie
+      Z.db.charmMode = "OWN"
+      local code = Z:Export()
+      assert(code:find(".charm=s", 1, true) and code:find("charmMode=sOWN", 1, true), "partage")
+      assert(Z.ValidVariant("charm", "Dissipation de la magie"), "variante acceptee")
+      Z.db.charmMode = "ENEMY" Z:ApplyClicks()
+      assert(target.zClickSet:sub(1, 1) ~= "x" and Harm(b, "harmbutton2") == "Châtiment", "retour comme un ennemi")
+      -- 5. options : un cote a la fois, les lignes ecrivent la variante
+      Z:GoToOption("charmMode")
+      local w = Z:OptionsWindow()
+      local list
+      local page = w.Select("Sorts et raccourcis")
+      local seg = page.content.settings.charmMode
+      assert(seg:IsShown() and not seg.part.hidden, "cote Allie controle montre")
+      for _, part in ipairs(page.parts) do if part.widget.charmRows and part.item and part.item.show and not part.hidden then list = part.widget end end
+      assert(list and list:IsShown(), "lignes du cote controle")
+      Z.SetOptions({ charmMode = "OWN" })
+      local row
+      for _, r in ipairs(list.charmRows) do if r.binding and r.binding.key == "2" then row = r end end
+      assert(row and row.spell.label:GetText():find(L["Ne lance rien"], 1, true) and not row.clear:IsShown(), "sans sort")
+      row.spell.dropValue("Châtiment") Z.RefreshClicks()
+      assert(Z.db.clickVariants[set]["2"].charm == "Châtiment" and Z.db.clickVariants[set]["2"].enemy == "Châtiment", "sort pose, l'ennemi garde le sien")
+      assert(row.clear:IsShown(), "retirable")
+      Z.SetOptions({ charmMode = "NONE" })
+      row.spell.dropValue("Soins")
+      assert(Z.db.clickVariants[set]["2"].charm == "Châtiment", "sans « Mes sorts choisis » : rien ne se pose")
+      -- hors de « Mes sorts choisis », un sort glisse reste sous la souris
+      local take, taken = Z.TakeCursor, false
+      Z.TakeCursor = function() taken = true end
+      row.spell:Run("OnReceiveDrag") Z.TakeCursor = take
+      assert(not taken, "sort glisse garde")
+      -- le nombre de touches change du cote controle : au retour, la liste commence sous le dessin
+      Z.db.hoverKeys[set] = { { key = "F", spell = "Rénovation" }, { key = "G", spell = "Soins" }, { key = "H", spell = "Soins" } }
+      Z:ApplyClicks()
+      Z:GoToBinding({ kind = "click", key = "1" })
+      local above
+      for _, part in ipairs(page.parts) do
+        if not part.hidden and part.y and above and above.section == part.section and not part.half and not above.half then
+          assert(part.y >= above.y + above.widget:GetHeight(), "lignes qui se couvrent au retour")
+        end
+        if not part.hidden and part.y then above = part end
+      end
+      assert(seg.part.hidden and Z:ClickCell("1"), "retour au cote Allies")
+      -- la variante n'a pas de sous-ligne du cote Allies
+      assert(not Z:ClickCell("1", "click", "charm") and Z:ClickCell("1", "click", "enemy"), "un seul endroit")
+      w:Hide()
+    end)
+    Z.db.clicks[set], Z.db.clickVariants[set], Z.db.hoverKeys[set] = clicks, variants, hovers
+    assert(okClicks, errClicks)
+    -- 6. fausse case : bande et mode test
+    local fake = assert(Z.FakeCell(UIParent), "fausse case")
+    do
+      Z.db.charmShow = true
+      Z.DrawFakeCell(fake, 5, false, 130, 44) assert(fake.charmMask and fake.charmMask:IsShown(), "mode test : 5e case")
+      Z.DrawFakeCell(fake, 4, false, 130, 44) assert(not fake.charmMask:IsShown(), "mode test : les autres, jamais")
+      Z.DrawFakeCell(fake, 3, false, 130, 44, nil, Z.FakePose({ health = 78, charmed = true }))
+      assert(fake.charmMask:IsShown() and fake.charmMask:GetHeight() == 22 and fake.charmMask:GetWidth() == 33, "masque de la maquette")
+      Z.DrawFakeCell(fake, 3, false, 130, 44, nil, Z.FakePose({ health = 0, charmed = true }))
+      assert(not fake.charmMask:IsShown(), "mort : pas de masque")
+    end
+    b:Hide()
+  end)
+  rawset(_G, "UnitCanAttack", old.attack) rawset(_G, "UnitIsCharmed", old.charmed) rawset(_G, "HasFullControl", old.control)
+  Z.class, C_Timer.After, Z.ShowNote = old.class, old.after, old.note
+  for _, k in ipairs(keys) do Z.db[k] = saved[k] end
+  Z:Refresh() Z:ApplyClicks()
+  assert(ok, err)
 end)
 
 local miss = {}

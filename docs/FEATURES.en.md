@@ -95,6 +95,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - My target on the cells: an outline around my target's cell (and my focus's if I want), thin or thick, white,
   yellow or pink.
 - In battlegrounds, flag carrier: a pennant in place of the crown.
+- Mind-controlled ally (optional): purple striped cell with a mask, on-screen message, and what your bindings cast on them (nothing, like an enemy, your chosen spells).
 - In dungeons and raids, player hit by my target (a crosshair on the four corners, following my target or my focus), through
   the threat of enemy nameplates.
 - Spell cast on me (optional): the game's outline on my cell while an enemy casts a spell on me, the name of the targeted player on

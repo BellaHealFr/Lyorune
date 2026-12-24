@@ -97,6 +97,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Ma cible sur les cases : un contour autour de la case de ma cible (et de ma focalisation si je veux), fin ou épais,
   blanc, jaune ou rose.
 - En champ de bataille, porteur du drapeau : un fanion à la place de la couronne.
+- Allié sous Contrôle mental (au choix) : case violette et rayée avec un masque, message à l'écran, et ce que vos raccourcis lancent sur lui (rien, comme un ennemi, vos sorts choisis).
 - En donjon et en raid, joueur frappé par ma cible (viseur aux quatre angles, qui suit ma cible ou ma focalisation), par la
   menace des barres de nom ennemies.
 - Sort incanté sur moi (au choix) : le contour du jeu sur ma case pendant qu'un ennemi m'incante un sort, le nom du joueur visé

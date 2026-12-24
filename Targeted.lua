@@ -302,14 +302,18 @@ function Z.InterruptNote(parent)
 	return f
 end
 
--- Le texte du message : sort coupé, et celui qui l'a coupé s'il est connu (secret ou non ; nil : sans nom)
-function Z.InterruptText(f, spell, name)
-	if issecret(name) or name ~= nil then f.text:SetFormattedText(L["Votre %s a été coupé par %s"], spell, name)
-	else f.text:SetFormattedText(L["Votre %s a été coupé"], spell) end
-	-- largeur de son texte, au moins 300 (maquette) ; un nom secret ne se mesure pas : place large
+-- Écrit le message, à la largeur de son texte, au moins 300 (maquette) ; un nom secret ne se mesure pas : place large
+function Z.NoteText(f, format, ...)
+	f.text:SetFormattedText(format, ...)
 	local ok, width = pcall(f.text.GetUnboundedStringWidth, f.text)
 	if not ok or issecret(width) or type(width) ~= "number" then width = 360 end
 	f:SetWidth(math.max(300, math.ceil(width) + 24))
+end
+
+-- Le texte du message : sort coupé, et celui qui l'a coupé s'il est connu (secret ou non ; nil : sans nom)
+function Z.InterruptText(f, spell, name)
+	if issecret(name) or name ~= nil then Z.NoteText(f, L["Votre %s a été coupé par %s"], spell, name)
+	else Z.NoteText(f, L["Votre %s a été coupé"], spell) end
 end
 
 local note, noteSerial = nil, 0
@@ -331,19 +335,10 @@ local function NameOf(guid)
 	if type(name) == "string" and name ~= "" then return name end
 end
 
--- by : identifiant de celui qui a coupé (vide ou absent : sort arrêté sans lui, rien à dire)
-function Z.ShowInterrupt(spellID, by)
-	if not issecret(by) and (by == nil or by == "") then return end
-	local spell
-	if not issecret(spellID) and spellID and C_Spell and C_Spell.GetSpellName then
-		local ok, value = pcall(C_Spell.GetSpellName, spellID)
-		if ok and not issecret(value) then spell = value end
-	end
-	spell = spell or L["sort"]
-	local name
-	if not issecret(by) then name = NameOf(by) end
+-- Montre le message un instant ; write(f, ...) écrit son texte. Le dernier remplace celui d'avant.
+function Z.ShowNote(write, ...)
 	local f = Note()
-	Z.InterruptText(f, spell, name)
+	write(f, ...)
 	-- au-dessus de mes cases (le premier cadre montré : « Groupe », sinon le premier groupe du raid), sinon en haut de l'écran
 	f:ClearAllPoints()
 	local header
@@ -356,6 +351,20 @@ function Z.ShowInterrupt(spellID, by)
 	noteSerial = noteSerial + 1
 	local serial = noteSerial
 	C_Timer.After(NOTE_TIME, function() if serial == noteSerial then f:Hide() end end)
+end
+
+-- by : identifiant de celui qui a coupé (vide ou absent : sort arrêté sans lui, rien à dire)
+function Z.ShowInterrupt(spellID, by)
+	if not issecret(by) and (by == nil or by == "") then return end
+	local spell
+	if not issecret(spellID) and spellID and C_Spell and C_Spell.GetSpellName then
+		local ok, value = pcall(C_Spell.GetSpellName, spellID)
+		if ok and not issecret(value) then spell = value end
+	end
+	spell = spell or L["sort"]
+	local name
+	if not issecret(by) then name = NameOf(by) end
+	Z.ShowNote(Z.InterruptText, spell, name)
 end
 
 -- (sort renforcé : le 4e argument dit s'il est allé au bout, celui qui l'a coupé vient en 5e ; documentation de l'API)

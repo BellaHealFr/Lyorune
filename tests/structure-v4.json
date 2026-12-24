@@ -48,7 +48,9 @@
     "title": "Mes raccourcis",
     "tab": "Mes raccourcis",
     "master": null,
-    "keys": []
+    "keys": [
+     "charmMode"
+    ]
    },
    {
     "title": "Lancement du sort",
@@ -482,6 +484,12 @@
      "interruptMe",
      "castCCColor"
     ]
+   },
+   {
+    "title": "Allié sous Contrôle mental",
+    "tab": null,
+    "master": "charmShow",
+    "keys": []
    }
   ],
   "fonctions": [
@@ -568,6 +576,12 @@
     "title": "Résurrection",
     "tab": null,
     "master": "resAlert",
+    "keys": []
+   },
+   {
+    "title": "Allié sous Contrôle mental",
+    "tab": null,
+    "master": "charmAlert",
     "keys": []
    },
    {

@@ -169,6 +169,8 @@ Z.defaults = {
 	ccFirst = false,           -- contrôle que je peux dissiper (filtre RAID du jeu) : devant les autres, liseré de son type (1.72.0)
 	locShow = false,           -- perte de contrôle du jeu (silence, école verrouillée...) : icône et temps restant (Loss.lua, 1.72.0)
 	locHealer = false,         -- un soigneur qui perd le contrôle : liseré rouge sur sa case (Loss.lua, 1.72.0)
+	charmShow = false,         -- allié sous Contrôle mental : case violette, rayée, avec un masque (Charm.lua)
+	charmAlert = false,        -- le dire au-dessus de mes cases, pour moi seul, une fois par contrôle (Charm.lua)
 	showDefensives = true,     -- gros défensifs posés par n'importe qui (Z.defensives, Data.lua) : leur icône sur la case
 	defStyle = "SAME",         -- qui l'a posé : tous en bleu, ou distingués (le sien bleu, reçu d'un autre or, le vôtre vert et plus grand, 1.75.0)
 	lowHealth = true, lowHealthAt = 25,
@@ -230,6 +232,7 @@ Z.defaults = {
 	clickTrinkets = {},        -- bijoux utilisés avant le sort : clickTrinkets.PRIEST["shift-1"] = 1, 2 ou 3 (voir Clicks.lua)
 	clickVariants = {},        -- variantes d'un raccourci : clickVariants.PRIEST["shift-1"] = { enemy = ..., pvp = ..., ooc = ... } (Clicks.lua)
 	enemyGuard = true,         -- aucun soin sur un ennemi : un raccourci sans variante « sur un ennemi » n'y fait rien
+	charmMode = "ENEMY",       -- mes raccourcis sur la case d'un allié sous Contrôle mental : rien, comme un ennemi, mes sorts choisis (Clicks.lua)
 	trinketButtons = false,    -- montrer les boutons « bijou avec le sort » sur chaque ligne de clic
 	clickConflictAlert = true, -- signaler un clic que le « clic pour lancer » du jeu prend aussi
 	clicksPerSpec = true,      -- des clics et des touches propres à chaque spécialisation (groupe de talents)
@@ -328,6 +331,7 @@ Z.choices = {
 	manaEdge = { { 0, "Non" }, { 10, "Sous 10 %" }, { 20, "Sous 20 %" }, { 30, "Sous 30 %" }, { 40, "Sous 40 %" } },
 	hitFollow = { { "AUTO", "Ma cible, sinon ma focalisation" }, { "target", "Ma cible" }, { "focus", "Ma focalisation" } },
 	hitColor = { { "ORANGE", "Orange" }, { "CYAN", "Turquoise" }, { "WHITE", "Blanc" } },
+	charmMode = { { "NONE", "Ne rien lancer" }, { "ENEMY", "Comme un ennemi" }, { "OWN", "Mes sorts choisis" } },
 	castCCColor = { { "VIOLET", "Violet" }, { "RED", "Rouge" }, { "YELLOW", "Jaune" } },
 	defStyle = { { "SAME", "Tous pareils" }, { "SPLIT", "Distinguer" } },
 	targetSize = { { "THIN", "Fine" }, { "THICK", "Épaisse" } },
@@ -387,7 +391,7 @@ Z.notInProfile = {
 	castOnDown = true, newSpellAlert = true, actionBarMacros = true, autoRes = true, externalClicks = true,
 	clicks = true, hoverKeys = true, clicksPerSpec = true, macros = true, macroAutoTarget = true,
 	clickTrinkets = true, clickConflictAlert = true, trinketButtons = true, clickStats = true,
-	rankChoice = true, rankAdapt = true, clickVariants = true, enemyGuard = true, notebook = true, tallyExit = true,
+	rankChoice = true, rankAdapt = true, clickVariants = true, enemyGuard = true, charmMode = true, charmAlert = true, notebook = true, tallyExit = true,
 	rescue = true, rescueSpell = true, -- (sauvetage prêt : un choix de soigneur, un sort de ma classe, comme mes clics)
 	channelFR = true, channelEN = true, channelLocks = true,
 	extraTracked = true, ignoredNames = true, importantNames = true, shownDebuffs = true, pinned = true,
