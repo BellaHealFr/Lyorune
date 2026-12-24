@@ -34,9 +34,11 @@ rt.execute('SHORT_NAMES = ' + _lit(json.loads(read(os.path.join(here, 'noms-cour
 rt.globals().ONLY_STEP = os.environ.get('LYORUNE_ETAPE') or None
 # Mise au point : LYORUNE_JUSQUA="lot 4" fait toutes les étapes jusqu'à la première dont le nom contient ce mot, puis s'arrête
 rt.globals().UNTIL_STEP = os.environ.get('LYORUNE_JUSQUA') or None
+# LYORUNE_SANS="balayage" saute les étapes dont le nom commence par ce mot (outils/tests_paralleles.py les fait à côté)
+rt.globals().SKIP_STEP = os.environ.get('LYORUNE_SANS') or None
 rt.globals().ONLY_SHAPES = os.environ.get('LYORUNE_FORMES') or None # balayage : ces formes seulement
 rt.globals().ADDON_DIR = os.path.abspath(addon) # (lecture d'un fichier de l'addon par une étape)
-rt.globals().SWEEP_FILE = os.path.join(here, 'balayage.txt') # cartes du balayage des tailles (fichier local, non publié)
+rt.globals().SWEEP_FILE = os.environ.get('LYORUNE_CARTES') or os.path.join(here, 'balayage.txt') # cartes du balayage des tailles (fichier local, non publié)
 rt.execute('BEFORE = {} for k in pairs(_G) do BEFORE[k] = true end')
 def lua_files(toc): # les .lua d'un .toc, avec leur dossier
     return [toc[:toc.rfind('/') + 1] + l.strip().replace('\\', '/') for l in read(os.path.join(addon, toc)).splitlines() if l.strip().endswith('.lua')]
@@ -52,7 +54,7 @@ rt.execute('NS.testFree, NS.FreeTranslations = NS.FreeTranslations, function() e
 
 scenario = r'''
 local Z = NS
-local step = function(label, fn) if ONLY_STEP and label ~= "demarrage" and not label:find(ONLY_STEP, 1, true) then return end if UNTIL_DONE then return end if UNTIL_STEP and label:find(UNTIL_STEP, 1, true) then UNTIL_DONE = true end local ok, err = pcall(fn) print((ok and "OK    " or "ERREUR ") .. label .. (ok and "" or (" : " .. tostring(err)))) if not ok then FAILED = true end end
+local step = function(label, fn) if SKIP_STEP and label:sub(1, #SKIP_STEP) == SKIP_STEP then return end if ONLY_STEP and label ~= "demarrage" and not label:find(ONLY_STEP, 1, true) then return end if UNTIL_DONE then return end if UNTIL_STEP and label:find(UNTIL_STEP, 1, true) then UNTIL_DONE = true end local clock = os.clock() local ok, err = pcall(fn) clock = os.clock() - clock print((ok and "OK    " or "ERREUR ") .. label .. (clock >= 10 and (" [duree %d s]"):format(clock) or "") .. (ok and "" or (" : " .. tostring(err)))) if not ok then FAILED = true end end
 -- Fenêtre d'options : la ligne dessinée à part qui porte ce champ (tableau des profils...), tous les chapitres construits
 local function OptionPart(field)
   Z:OptionLabels()
@@ -2799,7 +2801,7 @@ step("etape 7 : clics et touches sur un seul ecran, nouveau sort sans clic", fun
   -- partage : combinaisons et touches au-dela de 9 passent
   local code = Z:Export()
   Z.db.clicks.PRIEST = {} Z.db.hoverKeys.PRIEST = {}
-  assert(Z:Import(code))
+  assert(Z:Import(code), "import")
   assert(Z.db.clicks.PRIEST["ctrl-shift-3"] == "Soins" and #Z.db.hoverKeys.PRIEST >= 20, "partage des raccourcis")
   assert(not Z:Import("Lyorune2;h.PRIEST.1=sF%22%20x|Soins") and not Z:Import("Lyorune2;c.PRIEST.shift-ctrl-1=sSoins"), "raccourci invalide importe")
   -- #22 nouveau sort sans clic : rien au premier passage, puis un message et une ligne en haut de l'onglet
@@ -3771,7 +3773,7 @@ step("etape 15 : bijoux, arreter l'incantation, clic pour lancer du jeu", functi
   assert(code:find("t%." .. Z:ClickSet() .. "%.shift%%2D1=n1"), "bijou absent du code")
   assert(not code:find("alt%%2D1=n"), "bijou d'une macro partage")
   Z.db.clickTrinkets = {}
-  assert(Z:Import(code))
+  assert(Z:Import(code), "import")
   assert(Z:GetTrinkets()["shift-1"] == 1, "bijou non importe")
   Z:UndoImport()
   assert(Z:GetTrinkets()["shift-1"] == nil, "annuler l'import garde le bijou")
@@ -10682,12 +10684,12 @@ step("1.39.0 : variantes d'un raccourci (sur un ennemi, en JcJ, hors combat) et 
     assert(row and row.add:IsShown(), "bouton +")
     row.add:Run("OnClick", "LeftButton")
     assert(LyorunePicker:IsShown(), "choix de la variante")
-    LyorunePicker.Choose("Châtiment")
-    assert(Z:VariantsOf(one).enemy == "Châtiment", "variante choisie a l'ecran")
-    local _, sub = Z:ClickCell("1", "click", "enemy")
+    LyorunePicker.Choose("Châtiment") -- (la premiere variante libre : En JcJ ; « Sur un ennemi » a son cote)
+    assert(Z:VariantsOf(one).pvp == "Châtiment" and not Z:VariantsOf(one).enemy, "variante choisie a l'ecran")
+    local _, sub = Z:ClickCell("1", "click", "pvp")
     assert(sub and sub:IsShown() and not sub.add:IsShown() and sub.spell.label:GetText() == "Châtiment", "sous-ligne")
     sub.clear:Run("OnClick", "LeftButton")
-    assert(not Z:VariantsOf(one).enemy and Z:GetClicks()["1"] == "Soins", "retrait de la variante seule")
+    assert(not Z:VariantsOf(one).pvp and Z:GetClicks()["1"] == "Soins", "retrait de la variante seule")
     Z:ToggleOptions()
     local labels = table.concat(Z:OptionLabels(), "|")
     assert(labels:find("Aucun soin sur un ennemi", 1, true), "interrupteur absent")
@@ -21417,7 +21419,7 @@ step("refonte des options, sous-lot 10e1 : Mes raccourcis (dessin, lignes de la 
   Z.ClickCount = function(_, binding) return binding.key == "1" and 412 or 0 end
   Z.db.externalClicks, Z.db.clicksPerSpec, Z.db.clickStats, Z.db.trinketButtons, Z.db.clickConflictAlert = false, true, true, true, true
   local ok, err = pcall(function()
-    list = { C("1", "Récupération", { variants = { enemy = "Colère" } }), C("2", "Rétablissement"), C("shift-1", "Toucher guérisseur"),
+    list = { C("1", "Récupération", { variants = { enemy = "Colère", pvp = "Rétablissement" } }), C("2", "Rétablissement"), C("shift-1", "Toucher guérisseur"),
       C("alt-1", "@target"), C("alt-2", "@menu"), K("F", "Croissance sauvage") }
     Z:ToggleOptions("Sorts et raccourcis")
     local w = Z:OptionsWindow()
@@ -21440,11 +21442,11 @@ step("refonte des options, sous-lot 10e1 : Mes raccourcis (dessin, lignes de la 
       local _, row = Z:ClickCell(key, nil, variant)
       return row
     end
-    local left, enemy, shift, target = Row("1"), Row("1", "enemy"), Row("shift-1"), Row("alt-1")
+    local left, variant, shift, target = Row("1"), Row("1", "pvp"), Row("shift-1"), Row("alt-1")
     local _, rowF = Z:ClickCell("F", "key")
     -- petite souris ou petit clavier devant chaque ligne, rien devant une variante
     assert(left.sign:IsShown() and left.sign._tex:find("SignSouris") and rowF.sign._tex:find("SignClavier"), "signe souris ou clavier")
-    assert(not enemy.sign:IsShown() and enemy.key.label:GetText():find(L["Sur un ennemi"], 1, true) and not enemy.add:IsShown(), "variante : en retrait, sans +")
+    assert(not Row("1", "enemy") and not variant.sign:IsShown() and variant.key.label:GetText():find(L["En JcJ"], 1, true) and not variant.add:IsShown(), "variante : en retrait, sans +")
     -- suivi : « 412 fois », ligne jamais utilisée pâle, clic pris par le jeu en orange
     assert(left.count:IsShown() and left.count.label:GetText() == L["%d fois"]:format(412) and left:GetAlpha() == 1, "compte")
     assert(math.abs(shift:GetAlpha() - 0.45) < 1e-6, "ligne jamais utilisee pale")
@@ -25992,11 +25994,11 @@ step("Controle mental : case, raccourcis du groupe, message, infobulle, options,
       local page = w.Select("Sorts et raccourcis")
       local seg = page.content.settings.charmMode
       assert(seg:IsShown() and not seg.part.hidden, "cote Allie controle montre")
-      for _, part in ipairs(page.parts) do if part.widget.charmRows and part.item and part.item.show and not part.hidden then list = part.widget end end
+      for _, part in ipairs(page.parts) do if part.widget.sideRows and part.item and part.item.show and not part.hidden then list = part.widget end end
       assert(list and list:IsShown(), "lignes du cote controle")
       Z.SetOptions({ charmMode = "OWN" })
       local row
-      for _, r in ipairs(list.charmRows) do if r.binding and r.binding.key == "2" then row = r end end
+      for _, r in ipairs(list.sideRows) do if r.binding and r.binding.key == "2" then row = r end end
       assert(row and row.spell.label:GetText():find(L["Ne lance rien"], 1, true) and not row.clear:IsShown(), "sans sort")
       row.spell.dropValue("Châtiment") Z.RefreshClicks()
       assert(Z.db.clickVariants[set]["2"].charm == "Châtiment" and Z.db.clickVariants[set]["2"].enemy == "Châtiment", "sort pose, l'ennemi garde le sien")
@@ -26022,7 +26024,7 @@ step("Controle mental : case, raccourcis du groupe, message, infobulle, options,
       end
       assert(seg.part.hidden and Z:ClickCell("1"), "retour au cote Allies")
       -- la variante n'a pas de sous-ligne du cote Allies
-      assert(not Z:ClickCell("1", "click", "charm") and Z:ClickCell("1", "click", "enemy"), "un seul endroit")
+      assert(not Z:ClickCell("1", "click", "charm") and not Z:ClickCell("1", "click", "enemy"), "un seul endroit")
       w:Hide()
     end)
     Z.db.clicks[set], Z.db.clickVariants[set], Z.db.hoverKeys[set] = clicks, variants, hovers
@@ -26042,6 +26044,188 @@ step("Controle mental : case, raccourcis du groupe, message, infobulle, options,
   end)
   rawset(_G, "UnitCanAttack", old.attack) rawset(_G, "UnitIsCharmed", old.charmed) rawset(_G, "HasFullControl", old.control)
   Z.class, C_Timer.After, Z.ShowNote = old.class, old.after, old.note
+  for _, k in ipairs(keys) do Z.db[k] = saved[k] end
+  Z:Refresh() Z:ApplyClicks()
+  assert(ok, err)
+end)
+
+step("Soigner et attaquer : cote Ennemis, raccourci reserve, aussi sur un ennemi, touche rendue a la barre", function()
+  local L = Z.L
+  local keys = { "keyEnemy", "enemyGuard", "charmMode", "autoRes", "externalClicks", "showTarget" }
+  local saved = {}
+  for _, k in ipairs(keys) do saved[k] = Z.db[k] end
+  local class, harmful, helpful, asked, cursor = Z.class, C_Spell.IsSpellHarmful, C_Spell.IsSpellHelpful, Z.char.enemyAsked, Z.TakeCursor
+  assert(Z.defaults.keyEnemy == "NOTHING" and Z.notInProfile.keyEnemy, "depart : rien ne change, hors des profils")
+  Z.class, Z.db.autoRes, Z.db.enemyGuard, Z.db.charmMode, Z.db.externalClicks, Z.db.keyEnemy = "PRIEST", false, true, "ENEMY", false, "NOTHING"
+  Z.char.enemyAsked = nil
+  local set = Z:ClickSet()
+  local clicks, variants, hovers = Z.db.clicks[set], Z.db.clickVariants[set], Z.db.hoverKeys[set]
+  local ok, err = pcall(function()
+    Z.db.clicks[set] = { ["1"] = "Soins rapides", ["2"] = "Dissipation de la magie", ["alt-1"] = "@target" }
+    Z.db.clickVariants[set] = {}
+    Z.db.hoverKeys[set] = { { key = "F", spell = "Rénovation" }, { key = "G", spell = "Soins" }, { key = "H", spell = "@target" } }
+    C_Spell.IsSpellHarmful = function(id) return id == "Dissipation de la magie" or id == "Châtiment" end
+    C_Spell.IsSpellHelpful = function(id) return id ~= "Châtiment" end
+    local b = CreateFrame("Button", "LyoruneHeaderUnitButton476", Z.header)
+    Z.header:InitButton(b:GetName())
+    b:SetAttribute("unit", "party1")
+    local key, only = { kind = "key", key = "G" }, { kind = "click", key = "shift-1" }
+    -- 1. raccourci reserve : rien sur un allie (une macro vide, jamais le « Cibler » d'une case neuve), son sort sur un ennemi
+    Z:SetBinding(only, Z.ENEMY_ONLY, true)
+    Z:SetVariant(only, "enemy", "Châtiment")
+    assert(b:GetAttribute("shift-type1") == "macro" and b:GetAttribute("shift-macrotext1") == nil and b:GetAttribute("shift-spell1") == nil, "rien sur un allie")
+    assert(b:GetAttribute("shift-harmbutton1") == "zxshift1" and b:GetAttribute("*spell-zxshift1") == "Châtiment", "son sort sur un ennemi")
+    assert(not Z.TakesTrinket(Z.ENEMY_ONLY) and not Z.ValidVariant("enemy", Z.ENEMY_ONLY), "ni bijou, ni sort d'un raccourci")
+    local line
+    for _, l in ipairs(Z:ClickSummary()) do
+      assert(not l[2]:find("Réservé", 1, true), "infobulle : le sort, pas l'etiquette")
+      if l[2] == "Châtiment" then line = l[1] end
+    end
+    assert(line and line:find(L["Sur un ennemi"], 1, true), "infobulle du raccourci reserve")
+    assert(Z.EnemyCast(Z.ENEMY_ONLY, nil) == nil and Z.EnemyCast("Soins", nil) == nil and Z.EnemyCast("@target", nil) == "@target", "ce qui part")
+    Z.db.enemyGuard = false
+    assert(Z.EnemyCast("Soins", nil) == "Soins" and Z.EnemyCast(Z.ENEMY_ONLY, nil) == nil, "garde coupee")
+    Z.db.enemyGuard = true
+    for _, mode in ipairs({ "NONE", "OWN" }) do Z.db.charmMode = mode assert(Z.CharmCast(Z.ENEMY_ONLY, { enemy = "Châtiment" }) == nil, "allie controle : " .. mode) end
+    Z.db.charmMode = "ENEMY"
+    -- partage : aller et retour
+    local code = Z:Export()
+    assert(Z:Import(code), "import")
+    assert(Z:GetClicks()["shift-1"] == Z.ENEMY_ONLY and Z:VariantsOf(only).enemy == "Châtiment", "partage")
+    -- sans plus de sort d'ennemi, il s'en va, clic comme touche
+    Z:SetVariant(only, "enemy", nil)
+    assert(Z:GetClicks()["shift-1"] == nil and b:GetAttribute("shift-type1") == nil, "raccourci reserve vide : retire")
+    local onlyKey = { kind = "key", key = "J" }
+    Z:SetBinding(onlyKey, Z.ENEMY_ONLY, true) Z:SetVariant(onlyKey, "enemy", "Châtiment")
+    assert(#Z:GetHoverKeys() == 4, "touche reservee")
+    Z:SetVariant(onlyKey, "enemy", nil)
+    assert(#Z:GetHoverKeys() == 3 and Z:GetBinding(key) == "Soins", "touche reservee retiree seule")
+    -- son sort d'allie controle le garde ; retire en combat, il part tout de suite
+    Z:SetBinding(onlyKey, Z.ENEMY_ONLY, true) Z:SetVariant(onlyKey, "charm", "Soins", true) Z:SetVariant(onlyKey, "enemy", "Châtiment")
+    Z:SetVariant(onlyKey, "enemy", nil)
+    assert(Z:GetBinding(onlyKey) == Z.ENEMY_ONLY and Z:VariantsOf(onlyKey).charm == "Soins", "le sort d'allie controle reste")
+    Z:SetVariant(onlyKey, "charm", nil, true)
+    assert(Z:GetBinding(onlyKey) == nil, "retire sans attendre la fin du combat")
+    -- jamais de sort JcJ sur un allie, deplacement
+    Z:SetBinding(only, "Soins", true) Z:SetVariant(only, "pvp", "Rénovation", true)
+    Z:SetBinding(only, Z.ENEMY_ONLY, true) Z:SetVariant(only, "enemy", "Châtiment")
+    assert(Z:VariantsOf(only).pvp == nil, "ancien sort JcJ retire")
+    Z:MoveBinding(only, onlyKey)
+    assert(Z:GetBinding(only) == nil and Z:GetBinding(onlyKey) == Z.ENEMY_ONLY and Z:VariantsOf(onlyKey).enemy == "Châtiment", "deplace")
+    -- code d'un autre joueur sans aucune touche : les miennes gardent leurs sorts
+    local mine = CopyTable(Z.db.hoverKeys[set])
+    Z.db.hoverKeys[set] = {}
+    local other = Z:Export()
+    Z.db.hoverKeys[set] = mine
+    assert(Z:Import(other) and Z:GetBinding(onlyKey) == Z.ENEMY_ONLY and Z:VariantsOf(onlyKey).enemy == "Châtiment", "import sans touche")
+    -- code recu sans sort d'ennemi : la touche s'en va
+    Z.db.clickVariants[set]["key:J"] = nil
+    assert(Z:Import(Z:Export()) and Z:GetBinding(onlyKey) == nil, "code recu sans sort d'ennemi")
+    -- macros supprimees : celle de l'ennemi retire le raccourci, celle de l'allie le reserve aux ennemis
+    local macro = Z:NewMacro("Essai reserve", "/cast Châtiment")
+    local ref = "@macro:" .. macro.name
+    Z:SetBinding(onlyKey, Z.ENEMY_ONLY, true) Z:SetVariant(onlyKey, "enemy", ref)
+    Z:RemoveMacro(macro)
+    assert(Z:GetBinding(onlyKey) == nil, "macro d'ennemi supprimee")
+    macro = Z:NewMacro("Essai reserve", "/cast Soins")
+    Z:SetBinding(onlyKey, ref, true) Z:SetVariant(onlyKey, "enemy", "Châtiment")
+    Z:RemoveMacro(macro)
+    assert(Z:GetBinding(onlyKey) == Z.ENEMY_ONLY and Z:VariantsOf(onlyKey).enemy == "Châtiment", "macro d'allie supprimee")
+    Z:SetBinding(onlyKey, nil)
+    assert(#Z:GetHoverKeys() == 3, "retour a trois touches")
+    -- 2. touche sans sort d'ennemi : executee comme le code securise du jeu
+    Z:SetVariant(key, "enemy", "Châtiment")
+    local function Taken(cell, hostile)
+      local bound = {}
+      local fake = { GetAttribute = function(_, k) return cell:GetAttribute(k) end, ClearBindings = function() bound = {} end,
+        SetBindingClick = function(_, _, k) bound[k] = true end }
+      local run = assert(loadstring("local self = ... " .. cell:GetAttribute("_onenter")))
+      setfenv(run, { PlayerCanAttack = function() return hostile end })
+      run(fake)
+      return bound
+    end
+    local enemy = Taken(b, true)
+    assert(enemy.F and enemy.G and enemy.H, "depart : toutes les touches prises")
+    Z.db.keyEnemy = "BAR" Z:ApplyClicks()
+    b:SetAttribute("unit", b:GetAttribute("unit") or "party1")
+    enemy = Taken(b, true)
+    assert(not enemy.F and enemy.G and enemy.H, "barre d'action : seule la touche sans sort d'ennemi est rendue")
+    local ally = Taken(b, false)
+    assert(ally.F and ally.G and ally.H, "sur un allie : tout reste a Lyorune")
+    assert(b:GetAttribute("*harmbutton-zh1") == "zxnone", "la garde veille toujours")
+    for _, guard in ipairs({ false, true }) do
+      Z.db.enemyGuard = guard Z:ApplyClicks()
+      local cast, bar = Z.EnemyCast("Rénovation", nil, true)
+      assert(not Taken(b, true).F and cast == nil and bar, "options et code securise d'accord")
+      assert(Z.EnemyCast("Rénovation", nil) == (not guard and "Rénovation" or nil), "les clics ne changent pas")
+    end
+    assert(Z.header:GetAttribute("_initialAttribute-_onenter") == b:GetAttribute("_onenter"), "cases a venir")
+    -- allie controle avec ses propres regles : la touche reste prise sur sa case, rendue sur la case Cible
+    Z.db.charmMode = "NONE" Z:ApplyClicks()
+    assert(Taken(b, true).F, "allie controle : ne rien lancer")
+    Z.db.charmMode, Z.db.keyEnemy = "ENEMY", "NOTHING"
+    Z:SetVariant(key, "enemy", nil)
+    -- 3. aussi sur un ennemi : propose une fois par sort
+    local both, name = Z:BothSidesSpell()
+    assert(both and both.key == "2" and name == "Dissipation de la magie", "propose")
+    -- 4. options
+    Z:GoToOption("keyEnemy")
+    local w = Z:OptionsWindow()
+    local page = w.Select("Sorts et raccourcis")
+    local seg, list = page.content.settings.keyEnemy, nil
+    assert(seg:IsShown() and not seg.part.hidden, "cote Ennemis montre")
+    for _, part in ipairs(page.parts) do if part.widget.only and part.widget.sideRows then list = part.widget end end
+    assert(list and list:IsShown() and list.both:IsShown(), "liste et bandeau")
+    assert(list.both.text:GetText():find("Dissipation de la magie", 1, true), "texte du bandeau")
+    list.both.accept:Run("OnClick", "LeftButton")
+    assert(Z:VariantsOf({ kind = "click", key = "2" }).enemy == "Dissipation de la magie" and not list.both:IsShown(), "pose d'un clic")
+    local function Row(k) for _, r in ipairs(list.sideRows) do if r.binding and r.binding.key == k then return r end end end
+    assert(Row("2").clear:IsShown() and not Row("1").clear:IsShown() and Row("1").spell.label:GetText():find(L["Ne lance rien"], 1, true), "lignes")
+    Row("2").clear:Run("OnClick", "LeftButton")
+    assert(not Z:VariantsOf({ kind = "click", key = "2" }).enemy and not Z:BothSidesSpell() and not list.both:IsShown(), "retire : plus jamais propose")
+    Z.char.enemyAsked = nil Z.RefreshClicks()
+    assert(list.both:IsShown(), "bandeau revenu") list.both.dismiss:Run("OnClick", "LeftButton")
+    assert(not list.both:IsShown() and not Z:VariantsOf({ kind = "click", key = "2" }).enemy, "ecarte")
+    Z.TakeCursor = function() return "Châtiment" end
+    Row("1").spell:Run("OnClick", "LeftButton") Z.TakeCursor = cursor
+    assert(Z:VariantsOf({ kind = "click", key = "1" }).enemy == "Châtiment", "sort pose sur la ligne")
+    Z.char.enemyAsked = nil
+    Z:SetVariant({ kind = "click", key = "2" }, "enemy", "Dissipation de la magie") Z:SetVariant({ kind = "click", key = "2" }, "enemy", nil)
+    assert(not Z:BothSidesSpell(), "pose a la main puis retire : plus propose")
+    Z.db.keyEnemy = "BAR" Z:ApplyClicks()
+    assert(Row("H").spell.label:GetText() and Row("F").spell.label:GetText():find(L["Ma barre d'action"], 1, true), "la ligne dit la barre")
+    Z.db.keyEnemy = "NOTHING" Z:ApplyClicks()
+    -- « + Raccourci reserve » : la combinaison, puis le sort
+    local function Capture(k)
+      list.only.ignoreUntil = nil
+      list.only:Run("OnClick", "LeftButton")
+      assert(list.only.capturing, "attend la combinaison")
+      list.only:Run("OnKeyDown", k)
+      LyorunePicker.Choose("Châtiment")
+    end
+    Capture("K")
+    assert(Z:GetBinding({ kind = "key", key = "K" }) == Z.ENEMY_ONLY, "raccourci reserve cree")
+    Capture("F")
+    assert(Z:GetBinding({ kind = "key", key = "F" }) == "Rénovation" and Z:VariantsOf({ kind = "key", key = "F" }).enemy == "Châtiment", "combinaison prise : le soin reste")
+    -- cote Allies : la ligne reservee, sans « + » ; la retirer retire tout
+    Z:GoToBinding({ kind = "key", key = "K" })
+    local _, row = Z:ClickCell("K", "key")
+    assert(row and not row.add:IsShown() and row.spell.label:GetText():find(L["Réservé aux ennemis"], 1, true), "ligne reservee cote Allies")
+    row.clear:Run("OnClick", "LeftButton")
+    assert(Z:GetBinding({ kind = "key", key = "K" }) == nil and not next(Z:VariantsOf({ kind = "key", key = "K" })), "retiree")
+    -- clics proposes : un clic retire part avec son sort d'ennemi, les touches gardent le leur
+    local far = { kind = "click", key = "alt-ctrl-shift-5" }
+    Z:SetBinding(far, Z.ENEMY_ONLY, true) Z:SetVariant(far, "enemy", "Châtiment")
+    local build = Z.BuildData
+    Z.BuildData = function() Z.db.clicks[Z.class] = { ["1"] = "Soins" } end
+    local fine, why = pcall(Z.ResetClassClicks, Z)
+    Z.BuildData = build
+    assert(fine, why)
+    assert(not next(Z:VariantsOf(far)) and Z:VariantsOf({ kind = "key", key = "F" }).enemy == "Châtiment", "clics proposes")
+    w:Hide()
+  end)
+  Z.db.clicks[set], Z.db.clickVariants[set], Z.db.hoverKeys[set] = clicks, variants, hovers
+  Z.class, C_Spell.IsSpellHarmful, C_Spell.IsSpellHelpful, Z.char.enemyAsked, Z.TakeCursor = class, harmful, helpful, asked, cursor
   for _, k in ipairs(keys) do Z.db[k] = saved[k] end
   Z:Refresh() Z:ApplyClicks()
   assert(ok, err)

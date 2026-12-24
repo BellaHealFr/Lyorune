@@ -268,14 +268,29 @@ function Z:Import(code)
 	for key, value in pairs(settings) do Z.db[key] = value end
 	for class, binds in pairs(clicks) do Z.db.clicks[class] = binds end
 	for class, list in pairs(hovers) do Z.db.hoverKeys[class] = list end
-	-- les bijoux suivent les clics reçus : une classe dont les clics changent prend aussi ses bijoux
-	Z.db.clickTrinkets = Z.db.clickTrinkets or {}
-	for class in pairs(clicks) do Z.db.clickTrinkets[class] = trinkets[class] or {} end
-	for class in pairs(hovers) do Z.db.clickTrinkets[class] = trinkets[class] or {} end
-	-- et leurs variantes
-	Z.db.clickVariants = Z.db.clickVariants or {}
-	for class in pairs(clicks) do Z.db.clickVariants[class] = variants[class] or {} end
-	for class in pairs(hovers) do Z.db.clickVariants[class] = variants[class] or {} end
+	-- les bijoux et les variantes suivent les raccourcis reçus ; un code sans touche (ou sans clic) laisse les miennes
+	-- avec les leurs
+	local function Follow(name, received)
+		local all = Z.db[name] or {}
+		Z.db[name] = all
+		local function Merge(class)
+			local merged = {}
+			local function Take(list, wanted)
+				for id, value in pairs(list or {}) do
+					if ((id:sub(1, 4) == "key:" and hovers or clicks)[class] ~= nil) == wanted then merged[id] = value end
+				end
+			end
+			Take(all[class], false)
+			Take(received[class], true)
+			return merged
+		end
+		for class in pairs(clicks) do all[class] = Merge(class) end
+		for class in pairs(hovers) do
+			if not clicks[class] then all[class] = Merge(class) end
+		end
+	end
+	Follow("clickTrinkets", trinkets)
+	Follow("clickVariants", variants)
 	for list, names in pairs(lists) do Z.db[list] = names end
 	-- un code d'aujourd'hui dit tous les placements : un élément laissé à sa place d'origine chez l'autre y revient
 	-- aussi ici (C75 ; avant, mes propres déplacements restaient mêlés aux siens)

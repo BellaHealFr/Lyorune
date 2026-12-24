@@ -232,6 +232,7 @@ Z.defaults = {
 	clickTrinkets = {},        -- bijoux utilisés avant le sort : clickTrinkets.PRIEST["shift-1"] = 1, 2 ou 3 (voir Clicks.lua)
 	clickVariants = {},        -- variantes d'un raccourci : clickVariants.PRIEST["shift-1"] = { enemy = ..., pvp = ..., ooc = ... } (Clicks.lua)
 	enemyGuard = true,         -- aucun soin sur un ennemi : un raccourci sans variante « sur un ennemi » n'y fait rien
+	keyEnemy = "NOTHING",      -- touche au survol sans sort d'ennemi, sur un ennemi : rien, ou ma barre d'action (Clicks.lua)
 	charmMode = "ENEMY",       -- mes raccourcis sur la case d'un allié sous Contrôle mental : rien, comme un ennemi, mes sorts choisis (Clicks.lua)
 	trinketButtons = false,    -- montrer les boutons « bijou avec le sort » sur chaque ligne de clic
 	clickConflictAlert = true, -- signaler un clic que le « clic pour lancer » du jeu prend aussi
@@ -331,6 +332,7 @@ Z.choices = {
 	manaEdge = { { 0, "Non" }, { 10, "Sous 10 %" }, { 20, "Sous 20 %" }, { 30, "Sous 30 %" }, { 40, "Sous 40 %" } },
 	hitFollow = { { "AUTO", "Ma cible, sinon ma focalisation" }, { "target", "Ma cible" }, { "focus", "Ma focalisation" } },
 	hitColor = { { "ORANGE", "Orange" }, { "CYAN", "Turquoise" }, { "WHITE", "Blanc" } },
+	keyEnemy = { { "NOTHING", "Ne rien faire" }, { "BAR", "Ma barre d'action" } },
 	charmMode = { { "NONE", "Ne rien lancer" }, { "ENEMY", "Comme un ennemi" }, { "OWN", "Mes sorts choisis" } },
 	castCCColor = { { "VIOLET", "Violet" }, { "RED", "Rouge" }, { "YELLOW", "Jaune" } },
 	defStyle = { { "SAME", "Tous pareils" }, { "SPLIT", "Distinguer" } },
@@ -391,7 +393,7 @@ Z.notInProfile = {
 	castOnDown = true, newSpellAlert = true, actionBarMacros = true, autoRes = true, externalClicks = true,
 	clicks = true, hoverKeys = true, clicksPerSpec = true, macros = true, macroAutoTarget = true,
 	clickTrinkets = true, clickConflictAlert = true, trinketButtons = true, clickStats = true,
-	rankChoice = true, rankAdapt = true, clickVariants = true, enemyGuard = true, charmMode = true, charmAlert = true, notebook = true, tallyExit = true,
+	rankChoice = true, rankAdapt = true, clickVariants = true, enemyGuard = true, keyEnemy = true, charmMode = true, charmAlert = true, notebook = true, tallyExit = true,
 	rescue = true, rescueSpell = true, -- (sauvetage prêt : un choix de soigneur, un sort de ma classe, comme mes clics)
 	channelFR = true, channelEN = true, channelLocks = true,
 	extraTracked = true, ignoredNames = true, importantNames = true, shownDebuffs = true, pinned = true,

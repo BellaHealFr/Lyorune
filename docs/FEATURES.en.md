@@ -35,10 +35,10 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 ### Variants
 
 - A line's "+" gives it variants:
-  - another spell on an enemy (Target or Focus frame);
   - in battlegrounds;
   - on a tank (a big rank on them, a cheaper one elsewhere);
   - or out of combat;
+- your spells on an enemy (Target or Focus frame) have their own side, with enemies-only bindings; a key without an enemy spell can go back to your action bar;
 - and no heal goes to an enemy by mistake.
 
 ### Extras

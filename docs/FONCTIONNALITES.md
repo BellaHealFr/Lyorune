@@ -35,10 +35,10 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 ### Variantes
 
 - Le « + » d'une ligne lui donne des variantes :
-  - un autre sort sur un ennemi (case Cible ou Focalisation) ;
   - en champ de bataille ;
   - sur un tank (un gros rang sur lui, un rang économe ailleurs) ;
   - ou hors combat ;
+- vos sorts sur un ennemi (case Cible ou Focalisation) ont leur côté, avec des raccourcis réservés aux ennemis ; une touche sans sort d'ennemi peut revenir à votre barre d'action ;
 - et aucun soin ne part sur un ennemi par erreur.
 
 ### Petits plus

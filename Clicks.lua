@@ -126,6 +126,11 @@ Z.TRINKET_SLOTS = { 13, 14 } -- bijou 1 (masque 1) et bijou 2 (masque 2)
 -- GARDE « AUCUN SOIN SUR UN ENNEMI » (réglage enemyGuard, allumé au départ) : un raccourci sans variante ennemie
 -- ne fait rien sur un ennemi (le jeu peut sinon renvoyer le soin sur vous) ; Cibler, Menu, Assister et Arrêter
 -- l'incantation marchent partout.
+-- RACCOURCI RÉSERVÉ AUX ENNEMIS : sa valeur côté allié est Z.ENEMY_ONLY, une action qui ne fait rien ; il disparaît
+-- quand il n'a plus ni sort d'ennemi ni sort d'allié contrôlé (Orphan).
+-- TOUCHE SANS SORT D'ENNEMI (réglage keyEnemy) : « BAR » la laisse à la barre d'action quand la souris entre sur un
+-- ennemi. Le code sécurisé le demande au jeu à cet instant (PlayerCanAttack, permis en combat :
+-- RestrictedEnvironment.lua du jeu) : une cible changée sous une souris immobile garde le choix d'avant, et la garde veille.
 ----------------------------------------------------------------------------------------------------
 Z.variantKinds = {
 	{ "enemy", "Sur un ennemi" },
@@ -148,9 +153,21 @@ end
 -- Une valeur acceptée pour cette sorte de variante : « hors combat » ne prend qu'un sort (une macro ne peut pas en
 -- lancer une autre)
 function Z.ValidVariant(kind, value)
-	if type(value) ~= "string" or value == "" then return false end
+	if type(value) ~= "string" or value == "" or value == Z.ENEMY_ONLY then return false end
 	if kind == "ooc" then return Z.TakesTrinket(value) and not Z.IsMacro(value) and not Z.MacroRef(value) end
 	return kind == "enemy" or kind == "pvp" or kind == "tank" or kind == "charm"
+end
+
+-- Raccourci réservé aux ennemis qui n'a plus rien à lancer
+local function Orphan(value, entry)
+	return value == Z.ENEMY_ONLY and not (entry and (entry.enemy or entry.charm))
+end
+
+-- « Aussi sur un ennemi » (Z:BothSidesSpell) : ce sort a eu sa réponse, il n'est plus proposé
+local function NoteAsked(name)
+	if not (Z.char and name) then return end
+	Z.char.enemyAsked = Z.char.enemyAsked or {}
+	Z.char.enemyAsked[name] = true
 end
 
 -- Pose (ou retire, value nil) la variante « kind » d'un raccourci
@@ -160,6 +177,9 @@ function Z:SetVariant(trigger, kind, value, noApply)
 	local entry = list[id] or {}
 	entry[kind] = value
 	list[id] = next(entry) and entry or nil
+	local own = Z:GetBinding(trigger)
+	if kind == "enemy" and value and value == own then NoteAsked(select(2, Z.CastOf(value))) end
+	if not value and Orphan(own, list[id]) then Z:SetBinding(trigger, nil, true) end -- tout de suite, même en combat
 	if not noApply then Z:ApplyClicks() end
 end
 
@@ -170,7 +190,11 @@ end
 
 -- Actions sans sort, à un seul endroit : type du bouton sécurisé du jeu, nom affiché, et texte de macro s'il en faut.
 -- Rien ne s'y joint (ni bijou, ni rang, ni variante hors combat) et la garde « aucun soin sur un ennemi » les laisse passer.
+-- Raccourci réservé aux ennemis : rien sur un allié. Une « macro » sans texte : le jeu ne lance rien (SecureTemplates.lua,
+-- SECURE_ACTIONS.macro) ; sans type du tout, le clic prendrait celui de toute case neuve, Cibler ou Menu (Frames.lua).
+Z.ENEMY_ONLY = "@enemy"
 local SPECIAL = {
+	[Z.ENEMY_ONLY] = { type = "macro", name = "Réservé aux ennemis" },
 	["@target"] = { type = "target", name = "Cibler" },
 	["@menu"] = { type = "togglemenu", name = "Menu du joueur" },
 	["@assist"] = { type = "assist", name = "Assister" }, -- prend la cible de l'unité de la case
@@ -219,8 +243,15 @@ function Z:ResetClassClicks()
 	local first = set ~= Z.class and Z.db.clicks[Z.class]
 	Z.db.clicks[Z.class] = nil
 	Z:BuildData() -- recrée les clics proposés dans Z.db.clicks[Z.class]
+	local proposed = Z.db.clicks[Z.class]
+	if proposed then -- les clics retirés partent avec leurs variantes et leurs bijoux ; les touches gardent les leurs
+		for _, list in ipairs({ Z:GetVariants(), Z:GetTrinkets() }) do
+			for id in pairs(list) do
+				if id:sub(1, 4) ~= "key:" and not proposed[id] then list[id] = nil end
+			end
+		end
+	end
 	if set ~= Z.class then
-		local proposed = Z.db.clicks[Z.class]
 		if proposed then Z.db.clicks[set] = CopyTable(proposed) end -- grimoire pas encore chargé : rien ne change
 		Z.db.clicks[Z.class] = first or nil
 	end
@@ -303,12 +334,15 @@ function Z:GetBinding(trigger)
 end
 
 -- Action sans sort (Assister, Cibler...) : ni « Sur un tank » ni « Hors combat », sinon le tank recevrait l'ancien
--- sort. Sur une copie : MoveBinding garde la table d'origine pour la rendre au sort échangé.
+-- sort ; un raccourci réservé aux ennemis n'a pas non plus de « En JcJ ». Sur une copie : MoveBinding garde la table d'origine pour la rendre au sort échangé.
 function Z.StripSpellVariants(variants, id, value)
 	local entry = variants[id]
-	if not value or Z.TakesTrinket(value) or not entry or (entry.tank == nil and entry.ooc == nil) then return end
+	if not value or Z.TakesTrinket(value) or not entry then return end
+	local noPvP = value == Z.ENEMY_ONLY and entry.pvp ~= nil
+	if entry.tank == nil and entry.ooc == nil and not noPvP then return end
 	local copy = CopyTable(entry)
 	copy.tank, copy.ooc = nil, nil
+	if noPvP then copy.pvp = nil end
 	variants[id] = next(copy) ~= nil and copy or nil
 end
 
@@ -477,7 +511,12 @@ end
 function Z:ClickSummary()
 	local list = {}
 	for _, binding in ipairs(Z:Bindings()) do
-		if binding.value ~= "" then
+		if binding.value == Z.ENEMY_ONLY then -- une seule ligne : son sort d'ennemi
+			local value = binding.variants and binding.variants.enemy
+			if value then
+				list[#list + 1] = { Z:TriggerLabel(binding) .. " (" .. Z.L["Sur un ennemi"] .. ")", Z:ActionText(value), cooldown = CooldownOf(value) }
+			end
+		elseif binding.value ~= "" then
 			local text = Z:ActionText(binding.value)
 			if binding.trinkets and Z.TakesTrinket(binding.value) then text = text .. " + " .. Z.L["bijou"] end
 			list[#list + 1] = { Z:TriggerLabel(binding), text, cooldown = CooldownOf(binding.value) }
@@ -490,16 +529,24 @@ function Z:ClickSummary()
 	return list
 end
 
+-- Ce qu'un raccourci lance sur un ennemi, ou nil (rien) : les mêmes règles qu'AddEnemy. isKey : une touche ; sans sort
+-- d'ennemi, elle peut revenir à la barre d'action (nil, true : réglage keyEnemy)
+function Z.EnemyCast(value, variants, isKey)
+	local own = variants and variants.enemy
+	if own and own ~= "" then return own end
+	local spell = value == Z.ENEMY_ONLY or Z.TakesTrinket(value)
+	if isKey and spell and Z.db.keyEnemy == "BAR" then return nil, true end
+	if not spell or (value ~= Z.ENEMY_ONLY and not Z.db.enemyGuard) then return value end
+end
+
 -- Ce qu'un raccourci lance sur un allié sous Contrôle mental, ou nil (rien) : les mêmes règles qu'AddEnemy. value : le
 -- sort de la ligne, ou sa variante JcJ (la variante tank, qui dépend de la case, n'est pas dite)
-function Z.CharmCast(value, variants)
+function Z.CharmCast(value, variants, isKey)
 	local mode = Z.db.charmMode
-	local own
-	if variants then
-		if mode == "OWN" then own = variants.charm elseif mode == "ENEMY" then own = variants.enemy end
-	end
+	if mode == "ENEMY" then return Z.EnemyCast(value, variants, isKey) end
+	local own = mode == "OWN" and variants and variants.charm
 	if own and own ~= "" then return own end
-	if not Z.TakesTrinket(value) or (mode == "ENEMY" and not Z.db.enemyGuard) then return value end
+	if value ~= Z.ENEMY_ONLY and not Z.TakesTrinket(value) then return value end
 end
 
 -- Pour l'infobulle de sa case : seulement les raccourcis qui font quelque chose
@@ -507,7 +554,7 @@ function Z:CharmSummary()
 	local list, pvp = {}, Z.PvPKind ~= nil and Z.PvPKind() ~= nil
 	for _, binding in ipairs(Z:Bindings()) do
 		local value = pvp and binding.variants and binding.variants.pvp or binding.value
-		local cast = binding.value ~= "" and Z.CharmCast(value, binding.variants)
+		local cast = binding.value ~= "" and Z.CharmCast(value, binding.variants, binding.kind == "key")
 		if cast then list[#list + 1] = { Z:TriggerLabel(binding), Z:ActionText(cast), cooldown = CooldownOf(cast) } end
 	end
 	return list
@@ -820,9 +867,23 @@ function Z:ApplyClicks()
 	local trinkets, variants = Z:GetTrinkets(), Z:GetVariants()
 	-- Variantes « Sur un tank » et « Hors combat » restées sur une action sans sort (données d'avant la 1.70.0, profil
 	-- importé) : retirées ici, là où tous les raccourcis passent ; l'infobulle et les options ne les montrent plus
-	for key, value in pairs(Z:GetClicks()) do Z.StripSpellVariants(variants, key, value) end
-	for _, entry in ipairs(Z:GetHoverKeys()) do Z.StripSpellVariants(variants, "key:" .. entry.key, entry.spell) end
-	local onEnter = "self:ClearBindings()"
+	-- Raccourci réservé aux ennemis qui n'a plus rien à lancer (macro supprimée, code reçu) : il s'en va
+	local clicks, keys = Z:GetClicks(), Z:GetHoverKeys()
+	for key, value in pairs(clicks) do
+		Z.StripSpellVariants(variants, key, value)
+		if Orphan(value, variants[key]) then clicks[key], variants[key] = nil, nil end
+	end
+	for index = #keys, 1, -1 do
+		local entry = keys[index]
+		local id = "key:" .. entry.key
+		-- sa macro d'allié a été supprimée, son sort d'ennemi reste : la touche devient réservée aux ennemis
+		if entry.spell == "" and variants[id] and variants[id].enemy then entry.spell = Z.ENEMY_ONLY end
+		Z.StripSpellVariants(variants, id, entry.spell)
+		if Orphan(entry.spell, variants[id]) then
+			table.remove(keys, index)
+			variants[id] = nil
+		end
+	end
 	appliedPvP = InPvP()
 	local anyTank = false
 	if not Z.db.externalClicks then
@@ -835,6 +896,11 @@ function Z:ApplyClicks()
 		local attributes = {}
 		fixedRanks = {}
 		rankLists[set] = fixedRanks
+		-- Touches prises à l'entrée de la souris. « free » : une touche sans sort d'ennemi reste à la barre d'action sur un
+		-- ennemi (jamais sur un allié contrôlé qui a ses propres règles, charm)
+		local free = Z.db.keyEnemy == "BAR" and not charm
+		local onEnter = "self:ClearBindings()"
+		if free then onEnter = onEnter .. ' local unit = self:GetAttribute("unit") local harm = unit and PlayerCanAttack(unit)' end
 		-- Ce que lance un raccourci ici : sa variante JcJ en champ de bataille ou en arène, puis sa variante tank
 		-- (le sort hors combat ne compte plus), sinon lui-même avec son sort hors combat
 		local function Add(prefix, suffix, value, id, harmKey, vbutton)
@@ -845,6 +911,7 @@ function Z:ApplyClicks()
 			AddAction(attributes, prefix, suffix, wanted, { res = resPrefix, trinkets = trinkets[id], ooc = ooc })
 			if charm then AddEnemy(attributes, harmKey, vbutton, charm == "OWN" and v.charm, wanted, true)
 			else AddEnemy(attributes, harmKey, vbutton, v.enemy, wanted, Z.db.enemyGuard) end
+			return free and select(2, Z.EnemyCast(wanted, v, true)) -- rendue à la barre d'action sur un ennemi ?
 		end
 		if not Z.db.externalClicks then
 			-- Clics de souris ; sur un ennemi, « shift-harmbutton1 » passe Maj + Clic gauche sur le bouton « zxshift1 »
@@ -858,11 +925,14 @@ function Z:ApplyClicks()
 			for i, entry in ipairs(Z:GetHoverKeys()) do
 				local key = Z.ValidKey(entry.key) and entry.key -- jamais de guillemet ni d'antislash dans le code sécurisé
 				if key and entry.spell and entry.spell ~= "" then
-					Add("*", "-zh" .. i, entry.spell, "key:" .. key, "*harmbutton-zh" .. i, "zxh" .. i)
-					if set == "base" then onEnter = onEnter .. (' self:SetBindingClick(true, "%s", self, "zh%d")'):format(key, i) end
+					local toBar = Add("*", "-zh" .. i, entry.spell, "key:" .. key, "*harmbutton-zh" .. i, "zxh" .. i)
+					local take = (' self:SetBindingClick(true, "%s", self, "zh%d")'):format(key, i)
+					onEnter = onEnter .. (toBar and " if not harm then" .. take .. " end" or take)
 				end
 			end
 		end
+		attributes["_onenter"] = onEnter
+		attributes["_onleave"] = "self:ClearBindings()"
 		return attributes
 	end
 	local charm = Z.db.charmMode ~= "ENEMY" and Z.db.charmMode or nil
@@ -871,10 +941,6 @@ function Z:ApplyClicks()
 	if charm then
 		sets.xbase = MakeSet("xbase")
 		if anyTank then sets.xtank = MakeSet("xtank") end
-	end
-	for _, attributes in pairs(sets) do
-		attributes["_onenter"] = onEnter
-		attributes["_onleave"] = "self:ClearBindings()"
 	end
 
 	-- Cases existantes : tout est effacé, puis chacune reçoit sa version (Z:FitAllRanks, plus bas)
@@ -1618,6 +1684,25 @@ function Z:SpellIsBound(name)
 		end
 	end
 	return false
+end
+
+-- « Aussi sur un ennemi » : le premier de mes raccourcis dont le sort aide un allié et agit aussi sur un ennemi, selon
+-- le jeu, sans sort d'ennemi à lui : raccourci, nom du sort (nil sinon). Chaque sort n'est proposé qu'une fois : posé
+-- ou écarté, son nom est retenu (LyoruneCharDB.enemyAsked).
+function Z:BothSidesSpell()
+	local asked = Z.char and Z.char.enemyAsked or {}
+	for _, binding in ipairs(Z:Bindings()) do
+		local value = binding.value
+		if Z.TakesTrinket(value) and not Z.IsMacro(value) and not Z.MacroRef(value) and not (binding.variants and binding.variants.enemy) then
+			local cast, name = Z.CastOf(value)
+			name = name or cast
+			if cast and not asked[name] and Harmful(cast) and Helpful(cast) then return binding, name end
+		end
+	end
+end
+function Z:AnswerBothSides(binding, name, accept)
+	NoteAsked(name)
+	if accept then Z:SetVariant(binding, "enemy", binding.value) elseif Z.RefreshClicks then Z.RefreshClicks() end
 end
 
 -- Sorts que l'alerte ne propose jamais : la résurrection (déjà sur le clic de soin) et les buffs de groupe
