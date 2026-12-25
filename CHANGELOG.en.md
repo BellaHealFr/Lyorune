@@ -6,6 +6,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.82.0] - 2026-12-25
+
+### Added
+
+- "Divine Spirit for everyone" (Buffs and assignments, My buffs): for priests, Divine Spirit and Prayer of Spirit are also offered for warriors, rogues and hunters. Off at first.
+
+### Fixed
+
+- Home: the raid frame miniature follows at once a setting restored by its gold rune.
+
 ## [1.81.0] - 2026-12-25
 
 ### Added
@@ -1572,6 +1582,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.82.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.81.0...v1.82.0
 [1.81.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.80.0...v1.81.0
 [1.80.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.79.0...v1.80.0
 [1.79.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.78.0...v1.79.0

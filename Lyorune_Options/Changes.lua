@@ -8,6 +8,17 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.82.0", date = "2026-12-25",
+		added = {
+			"« Esprit divin pour tout le monde » (Buffs et répartition, Mes buffs) : pour les prêtres, Esprit divin et Prière d'Esprit sont proposés aussi pour les guerriers, les voleurs et les chasseurs. Éteint au départ.",
+		},
+		improved = {
+		},
+		fixed = {
+			"Accueil : la miniature du cadre de raid suit tout de suite un réglage rétabli par sa rune d'or.",
+		},
+	},
+	{
 		version = "1.81.0", date = "2026-12-25",
 		added = {
 			"« En raid seulement » (Disposition, Cadres affichés) : le cadre du groupe et ses familiers sont cachés quand vous êtes seul ou en groupe de cinq, et reviennent tout seuls en raid, même en combat. Tanks, Cible et Épinglés gardent leur interrupteur. Éteint au départ.",
