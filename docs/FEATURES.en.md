@@ -215,6 +215,8 @@ everything up step by step, see the [player guide](GUIDE.en.md).
   size (10, 15, 40).
 - Profile as soon as you enter an instance (optional): in raids and battlegrounds, the profile for the size the instance
   expects, right from the start, instead of changing while the group fills up; in a raid group only.
+- Large raids on several rows: 2 to 5 groups per row, the next ones wrap (optional).
+- Group frame in raid only: hidden solo and in a five-player group, back on its own in a raid (optional).
 - One profile per group size prepared in one click, from my current settings, replacing nothing.
 - Preview of the profile planned for 5, 10, 20 or 40 players on the Home page miniature, without loading it (optional).
 - Copy just one part of a profile to another.

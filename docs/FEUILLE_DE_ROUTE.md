@@ -1450,8 +1450,10 @@ signalement d'un joueur.
 ### Étape 42 : disposition par taille de groupe (en grande partie faite)
 - [x] Déjà fait : un profil par taille de groupe, champ de bataille et spécialisation, appliqué tout seul ; groupes
   en colonnes ou en lignes (`horizontal`) ; cadre à part pour les tanks.
-- [ ] À vérifier : option « en raid seulement » (cadres cachés en solo et en groupe) ; retour à la ligne des grands
-  raids au-delà d'un nombre de groupes choisi.
+- [x] « En raid seulement » (`raidOnly`) : cadre « Groupe » et ses familiers cachés seul et en groupe ; tanks, cible et
+  épinglés gardent leur interrupteur (décision de l'auteur, 25 décembre 2026).
+- [x] Retour à la ligne des grands raids (`groupWrap`, 2 à 5 groupes par rangée), en rangement par groupe : vrais
+  cadres, mode test et miniature de l'Accueil. Reste : essai en jeu.
 
 ### Étape 43 : thème « Forever »
 - [ ] Sixième thème fait avec les textures du jeu, assorti aux nouveaux cadres de Forever (éléments natifs).

@@ -52,10 +52,12 @@ Z.defaults = {
 	layout = "GROUP",          -- rangement : par groupe de raid, par rôle, ou en une seule grille
 	sortOrder = "INDEX",       -- ordre dans chaque bloc : celui du groupe, par nom, ou par classe puis nom
 	keepGroupPlace = false,    -- en raid, chaque groupe garde sa place, même vide (rangement par groupe)
+	groupWrap = 0,             -- en raid par groupe : nombre de groupes par rangée (0 : tous à la suite)
 	gridSize = 5,              -- en grille : nombre de cases par colonne (ou par ligne)
 	roleOrder = "TANK,HEALER,DAMAGER", -- ordre des rôles quand le rangement est « par rôle »
 	horizontal = false,        -- false : groupes en colonnes, true : en lignes
 	showSolo = true,           -- afficher mon cadre quand je suis seul
+	raidOnly = false,          -- cadre « Groupe » et ses familiers cachés hors raid (tanks, cible et épinglés restent)
 	visibility = "ALWAYS",     -- afficher les cadres : en permanence, ou seulement en combat
 	showTanks = false,         -- cadre séparé pour les tanks
 	pets = "PARTY",            -- familiers (C26) : non, en groupe (colonne à part, en face de leur maître), ou aussi en raid
@@ -329,6 +331,7 @@ Z.choices = {
 		{ "HEALER,TANK,DAMAGER", "Soin, tank, dégâts" }, { "HEALER,DAMAGER,TANK", "Soin, dégâts, tank" },
 		{ "DAMAGER,TANK,HEALER", "Dégâts, tank, soin" }, { "DAMAGER,HEALER,TANK", "Dégâts, soin, tank" },
 	},
+	groupWrap = { { 0, "Tous à la suite" }, { 2, "2" }, { 3, "3" }, { 4, "4" }, { 5, "5" } },
 	horizontal = { { false, "En colonnes" }, { true, "En lignes" } },
 	manaEdge = { { 0, "Non" }, { 10, "Sous 10 %" }, { 20, "Sous 20 %" }, { 30, "Sous 30 %" }, { 40, "Sous 40 %" } },
 	hitFollow = { { "AUTO", "Ma cible, sinon ma focalisation" }, { "target", "Ma cible" }, { "focus", "Ma focalisation" } },

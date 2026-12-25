@@ -21,9 +21,9 @@ Z.wizardRoles = {
 	DAMAGER = { debuffMode = "DISPEL", manaBars = "HEALERS" }, -- seulement ce que je peux dissiper
 }
 Z.wizardSizes = {
-	SMALL  = { autoShrink = false, showSolo = true, layout = "GROUP", shape = "TILE" },
-	MEDIUM = { autoShrink = false, showSolo = true, layout = "GROUP", shape = "TILE" },
-	LARGE  = { autoShrink = true, showSolo = true, layout = "GROUP", shape = "SQUARE" }, -- 40 joueurs : cases plus petites
+	SMALL  = { raidOnly = false, autoShrink = false, showSolo = true, layout = "GROUP", shape = "TILE" },
+	MEDIUM = { raidOnly = false, autoShrink = false, showSolo = true, layout = "GROUP", shape = "TILE" },
+	LARGE  = { raidOnly = false, autoShrink = true, showSolo = true, layout = "GROUP", shape = "SQUARE" }, -- 40 joueurs : cases plus petites
 }
 
 -- Rôle proposé d'emblée : celui de mes talents (Roles.lua) ; arbre sans rôle fixe (Combat farouche) : celui du groupe,

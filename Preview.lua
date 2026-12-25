@@ -1297,6 +1297,7 @@ local function Layout()
 	local width, height = Z.CellSize()
 	local grid = db.layout == "GRID"
 	local perColumn = grid and db.gridSize or 5
+	local wrap = size > 5 and Z.GroupWrap() or nil -- groupes par rangée
 	local apart = (db.groupPanel and not grid) and 6 or 0 -- même écart que les vrais cadres entre deux fonds de groupe
 	local order = Order()
 	-- Familiers (C26), comme les vrais : en groupe, chacun en face de son maître (une colonne de place gardée) ; en
@@ -1319,7 +1320,11 @@ local function Layout()
 		if shown then
 			local group, slot = math.floor((place - 1) / perColumn), (place - 1) % perColumn
 			local x, y
-			if db.horizontal then
+			if wrap then
+				x, y = Z.GroupSpot(group, width, height, Z.LabelSpace()) -- (étiquettes des vrais cadres)
+				if db.horizontal then x = x + slot * (width + db.spacing + side) else y = y + slot * (height + db.spacing) end
+				y = -y
+			elseif db.horizontal then
 				x, y = slot * (width + db.spacing + petRoom), -group * (height + db.spacing + apart + petDrop)
 			else
 				x, y = group * (width + db.spacing + apart + petRoom), -slot * (height + db.spacing)
@@ -1336,7 +1341,7 @@ local function Layout()
 		end
 	end
 	for _, pet in pairs(petCells) do pet:Hide() end
-	local groups = math.ceil(size / perColumn)
+	local groups = math.min(math.ceil(size / perColumn), wrap or 40)
 	for k, owner in ipairs(owners) do
 		local cell, index = owner[1], owner[2]
 		local pet = petCells[index]
@@ -1364,7 +1369,8 @@ local function Layout()
 			local column, line = math.floor((k - 1) / perColumn), (k - 1) % perColumn -- comme le vrai cadre
 			local x, y
 			if db.horizontal then
-				x = perColumn * (width + db.spacing + side) - db.spacing + gapToPets + line * (petWidth + db.spacing + petSide)
+				x = (wrap and Z.GroupSpot(Z.LastWrap(math.ceil(size / 5)), width, height, Z.LabelSpace()) or 0)
+					+ perColumn * (width + db.spacing + side) - db.spacing + gapToPets + line * (petWidth + db.spacing + petSide)
 				y = -column * (height + db.spacing) - math.floor((height - petHeight) / 2)
 			else
 				x = groups * (width + db.spacing + apart + side) - db.spacing - apart + gapToPets + column * (petWidth + db.spacing + petSide)

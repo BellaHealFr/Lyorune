@@ -2005,10 +2005,10 @@ end
 local hiddenSelf = { unit = "player", hiddenSelf = true }
 Z.hiddenSelf = hiddenSelf
 
--- Seul, sans ma case ? En groupe, ma case est toujours là (le jeu la montre dans le groupe et le raid) ; seul,
--- elle porte l'unité « player ». Aucune valeur secrète lue.
+-- Seul, sans ma case ? En groupe, ma case est toujours là (le jeu la montre dans le groupe et le raid), sauf hors raid
+-- avec « En raid seulement ». Seul ou à cinq, elle porte l'unité « player ». Aucune valeur secrète lue.
 function Z.SelfHidden()
-	if IsInGroup() then return false end
+	if IsInGroup() and (IsInRaid() or not Z.db.raidOnly) then return false end
 	for _, b in ipairs(Z.buttons or {}) do
 		if b.unit == "player" and not b.extra and b:IsVisible() then return false end
 	end

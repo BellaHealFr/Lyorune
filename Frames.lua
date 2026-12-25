@@ -289,7 +289,9 @@ function Z.PetGap() return db.spacing + 8 end
 -- Familiers sous le groupe (C84, décision de l'auteur, 14/12/2026) : en groupe de cinq, en colonnes, avec les icônes
 -- hors de la case, ils ne sont plus collés à droite de leur maître (derrière ses icônes, loin des cases) mais rangés
 -- dans le cadre « Familiers », sous la colonne du groupe. En raid, les icônes restent dans la case (Z.IconsOutside).
+-- « En raid seulement » : pas de groupe de cinq à l'écran, ce cadre garde ses réglages de raid (prêt même en combat).
 function Z.PetsBelow()
+	if db.raidOnly and not Z.previewActive then return false end
 	return db.pets ~= "OFF" and not db.horizontal and Z.IconsOutside()
 end
 -- Écart entre un joueur et son familier collé à sa droite : après les icônes hors de la case du joueur (Z.SideRoom)
@@ -2492,10 +2494,61 @@ end
 ----------------------------------------------------------------------------------------------------
 local RAID_GROUPS = 8
 local LABEL_SPACE = 14 -- place gardée au-dessus des cases pour les étiquettes
+-- Place de l'étiquette, si elle est montrée (réglage, ou déplacement libre)
+function Z.LabelSpace() return (db.showGroupLabels or db.lockMode == "FREE") and LABEL_SPACE or 0 end
 -- Écart entre le bas du groupe et les familiers posés dessous (Z.PetsBelow, C84) : un fond de groupe ne touche pas
 -- l'autre, l'étiquette « Familiers » a sa place. Lu aussi par le mode test et la pile sous les cases (Buffs.lua).
 function Z.PetsBelowGap()
-	return db.spacing + (db.groupPanel and 2 * PANEL_OUTSET or 0) + ((db.showGroupLabels or db.lockMode == "FREE") and LABEL_SPACE or 0)
+	return db.spacing + (db.groupPanel and 2 * PANEL_OUTSET or 0) + Z.LabelSpace()
+end
+
+-- Retour à la ligne des grands raids (rangement par groupe) : nombre de groupes par rangée, nil si tous se suivent
+function Z.GroupWrap()
+	return db.layout == "GROUP" and db.groupWrap > 0 and db.groupWrap or nil
+end
+
+-- Place d'un groupe de raid qui a son rang (rank : 0 pour le premier), depuis le coin du premier : à droite, puis vers
+-- le bas. Chaque rangée garde la place de groupes complets : un joueur qui arrive en combat ne couvre donc personne.
+-- « label » : hauteur gardée au-dessus de chaque groupe. Lu aussi par le mode test et la miniature de l'Accueil.
+function Z.GroupSpot(rank, width, height, label)
+	local wrap = Z.GroupWrap() or RAID_GROUPS
+	local line, place = math.floor(rank / wrap), rank % wrap
+	local panel = db.groupPanel and 2 * PANEL_OUTSET or 0
+	local stepX, stepY = width + db.spacing + Z.SideRoom(width, height), height + db.spacing
+	if db.horizontal then return line * (5 * stepX + panel), place * (stepY + panel + label) end
+	return place * (stepX + panel), line * (5 * stepY + panel + label)
+end
+
+-- Plus haut groupe de raid occupé, au moins « last »
+function Z.HighestGroup(last)
+	for i = 1, GetRaidRosterInfo and IsInRaid() and GetNumGroupMembers() or 0 do
+		local _, _, group = GetRaidRosterInfo(i)
+		if group and not Z.IsSecret(group) then last = math.max(last, group) end
+	end
+	return last
+end
+
+-- Groupes en lignes : rang du premier groupe de la dernière rangée utile (les familiers du raid passent après elle).
+-- last : nombre de groupes (mode test, miniature) ; sinon ceux de mon raid : la taille au-dessus de l'effectif ou de
+-- celle prévue par l'instance (un joueur qui arrive en combat a sa place), ou le plus haut groupe occupé.
+function Z.LastWrap(last)
+	local wrap = Z.GroupWrap()
+	if not wrap then return 0 end
+	if not last then
+		local count = math.max(IsInRaid() and GetNumGroupMembers() or 0, Z.InstanceSize() or 0)
+		last = RAID_GROUPS
+		for _, size in ipairs(Z.groupSizes) do
+			if size > 5 and size >= count then last = math.min(last, math.ceil(size / 5)) end
+		end
+		last = Z.HighestGroup(last)
+	end
+	return math.floor((last - 1) / wrap) * wrap
+end
+
+-- Familiers du raid en lignes : la dernière rangée utile a changé depuis la dernière disposition
+local petsWrap = 0
+local function WrapMoved()
+	return db.horizontal and db.pets == "RAID" and IsInRaid() and Z.LastWrap() ~= petsWrap
 end
 
 local frameDefs = {
@@ -2734,6 +2787,7 @@ end
 -- En mode test, les vrais cadres reviennent d'eux-mêmes si un combat commence.
 local function VisibilityRule(def)
 	if Z.framesHidden then return "hide" end -- masqués par le joueur (raccourci ou /lyorune cadres), même en combat
+	if db.raidOnly and def.key == "main" then return "hide" end -- « En raid seulement »
 	local combat = Z.previewActive or db.visibility == "COMBAT"
 	if def.key == "pets" and Z.PetsBelow() then -- (sous le groupe de cinq, C84 : comme le cadre « Groupe »)
 		return combat and "[group:raid] hide; [combat] show; hide" or "[group:raid] hide; show"
@@ -2960,7 +3014,7 @@ function Z.ReadyCells()
 		for _, h in ipairs(Z.headers) do
 			local key = h.def.key
 			local count = math.min(h.cellsAhead or 0, members)
-			if key == "main" and raid or (h.def.raid or key == "pets" and not Z.PetsBelow()) and not raid then count = 0 end
+			if key == "main" and (raid or db.raidOnly) or (h.def.raid or key == "pets" and not Z.PetsBelow()) and not raid then count = 0 end
 			if key == "tanks" then count = math.min(count, 5) end
 			for i = 1, count do
 				local b = h:GetAttribute("child" .. i)
@@ -3001,10 +3055,12 @@ local function ApplyLayout()
 			WatchPet(b)
 		end
 	end
-	local gap = (db.showGroupLabels or db.lockMode == "FREE") and LABEL_SPACE or 0
+	local gap = Z.LabelSpace()
 	local side = Z.SideRoom() -- icônes hors de la case, à droite de chaque case
 	local grid = db.layout == "GRID"
 	local perColumn = grid and db.gridSize or 5
+	local wrap = Z.GroupWrap()
+	petsWrap = Z.LastWrap()
 	local roles
 	if db.layout == "ROLE" then
 		roles = {}
@@ -3044,18 +3100,19 @@ local function ApplyLayout()
 		local previous = def.raid and raidHeaders[def.raid - 1]
 		local apart = db.spacing + (db.groupPanel and 2 * PANEL_OUTSET or 0) -- deux fonds de groupe ne se touchent pas
 		if not db.horizontal then apart = apart + side end -- (en colonnes : après les icônes hors de la case)
-		local fixed = def.raid and db.keepGroupPlace and db.layout == "GROUP"
+		-- (avec un retour à la ligne, le premier groupe de chaque rangée a toujours son rang)
+		local fixed = def.raid and db.layout == "GROUP" and (db.keepGroupPlace or wrap and (def.raid - 1) % wrap == 0)
 		if def.key == "pets" and Z.PetsBelow() and mainHeader then -- sous la colonne du groupe de cinq (C84)
 			h:SetPoint("TOPLEFT", mainHeader, "BOTTOMLEFT", 0, -Z.PetsBelowGap())
 		elseif def.key == "pets" and db.horizontal then -- à droite de la première ligne de groupes
-			h:SetPoint("TOPLEFT", anchors[def.pos], "BOTTOMLEFT", perColumn * (width + db.spacing + side) - db.spacing + Z.PetGap(),
+			h:SetPoint("TOPLEFT", anchors[def.pos], "BOTTOMLEFT",
+				(Z.GroupSpot(petsWrap, width, height, gap)) + perColumn * (width + db.spacing + side) - db.spacing + Z.PetGap(),
 				-gap - math.floor((height - petHeight) / 2))
 		elseif def.key == "pets" and lastRaid then -- au milieu de la première ligne de joueurs
 			h:SetPoint("TOPLEFT", lastRaid, "TOPRIGHT", Z.PetGap() + side, -math.floor((height - petHeight) / 2))
-		elseif fixed and db.horizontal then
-			h:SetPoint("TOPLEFT", anchors[def.pos], "BOTTOMLEFT", 0, -gap - (def.raid - 1) * (height + apart + gap))
 		elseif fixed then
-			h:SetPoint("TOPLEFT", anchors[def.pos], "BOTTOMLEFT", (def.raid - 1) * (width + apart), -gap)
+			local x, y = Z.GroupSpot(def.raid - 1, width, height, gap)
+			h:SetPoint("TOPLEFT", anchors[def.pos], "BOTTOMLEFT", x, -gap - y)
 		elseif previous and db.horizontal then
 			h:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -(apart + gap))
 		elseif previous then
@@ -3068,7 +3125,7 @@ local function ApplyLayout()
 		Z.StylePanel(h.panel, h)
 		h.handle:SetPoint("BOTTOMLEFT", h, "TOPLEFT", 0, db.groupPanel and PANEL_OUTSET + 2 or 2)
 
-		if enabled and def.raid then lastRaid = h end
+		if enabled and def.raid and def.raid <= (wrap or RAID_GROUPS) then lastRaid = h end -- (la première rangée)
 		if def.key == "main" then mainHeader = h end
 		local replaced = false
 		h.cellsAhead = enabled and not def.extra and CellsNeeded(def, grid, roles) or nil
@@ -3238,8 +3295,9 @@ function Z:FrameState()
 		("%s, Lyorune %s, combat=%s, groupe=%s, raid=%s, membres=%s, joueur existe=%s, cases habillees=%d"):format(
 			date("%Y-%m-%d %H:%M:%S"), Z.version, tostring(InCombatLockdown()), tostring(IsInGroup()), tostring(IsInRaid()),
 			tostring(GetNumGroupMembers()), tostring(UnitExists("player")), #buttons),
-		("reglages : visibility=%s showSolo=%s lockMode=%s frameAlpha=%s test=%s"):format(tostring(db.visibility),
-			tostring(db.showSolo), tostring(db.lockMode), tostring(db.frameAlpha), tostring(Z.previewActive)),
+		("reglages : visibility=%s showSolo=%s lockMode=%s frameAlpha=%s test=%s raidOnly=%s groupWrap=%s"):format(tostring(db.visibility),
+			tostring(db.showSolo), tostring(db.lockMode), tostring(db.frameAlpha), tostring(Z.previewActive),
+			tostring(db.raidOnly), tostring(db.groupWrap)),
 	}
 	for _, h in ipairs(Z.headers) do
 		lines[#lines + 1] = ("cadre %s : %s | showSolo=%s showPlayer=%s showParty=%s showRaid=%s groupBy=%s visibilite=%s"):format(
@@ -3416,7 +3474,7 @@ function Z:CreateFrames()
 		local rules = Z:Shape().auras -- (Tuile et Carré : le réglage reste sans effet, rien à refaire)
 		local outside = raid ~= lastRaid and db.iconsOutside and rules and rules.inline
 		lastRaid = raid
-		if factor ~= lastFactor or outside then
+		if factor ~= lastFactor or outside or WrapMoved() then
 			lastFactor = factor
 			Z:Refresh()
 		end
@@ -3425,6 +3483,7 @@ function Z:CreateFrames()
 	-- état des joueurs) et rien ne le dit toujours ensuite : tout est relu deux fois, puis plus rien (C71).
 	local function ReadAgain()
 		updateAll()
+		if WrapMoved() then Z:Refresh() end -- (la taille de l'instance n'est pas toujours connue à l'entrée)
 		if Z.QueueBuffPanel then Z:QueueBuffPanel() end
 	end
 	Z:On("PLAYER_ENTERING_WORLD", function()

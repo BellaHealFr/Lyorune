@@ -3608,10 +3608,10 @@ function HOME.RaidBlocks(count, grouped)
 		return a.name < b.name
 	end
 	local blocks = {}
-	local function Add(label, list)
+	local function Add(label, list, group)
 		if #list == 0 then return end
 		table.sort(list, before)
-		blocks[#blocks + 1] = { label = label, list = list }
+		blocks[#blocks + 1] = { label = label, list = list, group = group }
 	end
 	if db.layout == "GRID" then
 		Add(L["Raid"], member)
@@ -3623,7 +3623,7 @@ function HOME.RaidBlocks(count, grouped)
 		for g = 1, 8 do
 			local list = {}
 			for _, m in ipairs(member) do if m.group == g then list[#list + 1] = m end end
-			Add(L["Groupe %d"]:format(g), list)
+			Add(L["Groupe %d"]:format(g), list, g)
 		end
 	end
 	return blocks
@@ -3824,8 +3824,14 @@ function HOME.RaidFrame(page, width)
 		end
 		local marks = {}
 		local first, firstLabel, manaCell, buffCell, firstLabelX
+		local wrap, line = Z.GroupWrap(), 0 -- groupes par rangée (rangement par groupe, en raid)
 		for b, block in ipairs(blocks) do
 			local n = #block.list
+			local on = wrap and block.group and math.floor((block.group - 1) / wrap) or 0
+			if on ~= line then
+				line = on
+				x0, y0 = Z.GroupSpot(on * wrap, w, h, labelH)
+			end
 			-- place d'un familier en face de son maître : seulement dans un bloc où quelqu'un en a un (retour en jeu,
 			-- 07/12 : réservée partout, elle écartait les blocs et réduisait la miniature jusqu'à la rendre illisible)
 			local petRoom, petDrop = 0, 0
@@ -3887,6 +3893,9 @@ function HOME.RaidFrame(page, width)
 		end
 		for b = #blocks + 1, #self.panels do if self.panels[b] then self.panels[b]:Hide() end end
 		local belowTop = fullH + Z.PetsBelowGap() -- (familiers sous le groupe, Z.PetsBelow)
+		if rows and wrap and raidPets and #owners > 0 then -- familiers après la dernière rangée utile (Frames.lua)
+			fullW = math.max(fullW, (Z.GroupSpot(Z.LastWrap(not grouped and math.ceil(count / 5) or nil), w, h, labelH)) + perColumn * (w + sp + side) - sp)
+		end
 		-- familiers : la case pâle de la couleur de son maître, sans chiffre de vie
 		for k, owner in ipairs(owners) do
 			local cell, m = owner[1], owner[2]
@@ -3954,7 +3963,7 @@ function HOME.RaidFrame(page, width)
 		-- échelle, et légende à côté ou dessous
 		local big = count > 10 or rows
 		local room = big and width - 2 * HOME.RAID.PAD or width - 2 * HOME.RAID.PAD - HOME.RAID.LEGEND_W - HOME.RAID.GAP
-		local k = math.max(HOME.RAID.MIN_SCALE, math.min(1, room / fullW))
+		local k = math.max(rows and wrap and 0.1 or HOME.RAID.MIN_SCALE, math.min(1, room / fullW)) -- (plusieurs rangées de lignes : très large)
 		self.holder:SetScale(k)
 		-- repère 2 devant l'étiquette du premier bloc ; trop près du bord de la case (miniature très réduite), il
 		-- passerait sur le repère 1 : il se met alors après l'étiquette ; sans étiquette, sur la première case
@@ -6248,6 +6257,10 @@ function ILL.PaintScreen(a)
 		blocks.target:SetPoint("TOPLEFT", 300, -16)
 		ILL.Leads(blocks.target, blocks.target.band, go)
 	end
+	-- « En raid seulement » : en groupe, son cadre et ses familiers sont cachés (dessinés pâles, ils mènent au réglage)
+	local shade = db.raidOnly and 0.25 or 1
+	blocks.group:SetAlpha(shade)
+	for i = 1, n do a.pets[i]:SetAlpha(shade) end
 	a.combat:SetShown(db.visibility == "COMBAT")
 	a:SetSize(S.W, S.H)
 end
@@ -6255,11 +6268,12 @@ ILL.Screen = ILL.Make(function()
 	local db = Z.db
 	local caption = L["Votre écran en groupe"]
 	if db.visibility == "COMBAT" then caption = caption .. L[", pendant un combat (hors combat : rien)"] end
-	if db.showSolo then caption = caption .. L[" ; seul, votre case reste affichée"] end
+	if db.raidOnly then caption = caption .. L[" ; le cadre du groupe attend un raid"]
+	elseif db.showSolo then caption = caption .. L[" ; seul, votre case reste affichée"] end
 	if db.showPinned and #Z:PinnedList() == 0 then caption = caption .. L[" ; aucun joueur épinglé"] end
 	return { { kind = "ecran", go = "visibility", caption = caption, captionW = 250,
 		build = ILL.BuildScreen, paint = ILL.PaintScreen } }
-end, { "visibility", "showSolo", "showTanks", "showTarget", "showTargetTarget", "showFocus", "showFocusTarget", "showPinned", "pets",
+end, { "visibility", "raidOnly", "showSolo", "showTanks", "showTarget", "showTargetTarget", "showFocus", "showFocusTarget", "showPinned", "pets",
 	"petSize", "showGroupLabels", "lockMode", "groupPanel", "classIntensity",
 	function() return table.concat(Z:PinnedList(), ",") end })
 
@@ -6319,20 +6333,27 @@ function ILL.PaintLayout(a)
 	local label = ILL.LabelsShown()
 	local x, y, w, h = 0, 0, 0, 0
 	local list = ILL.LayoutBlocks()
+	local wrap, line, fullW, fullH = Z.GroupWrap(), 0, 0, 0
 	for i, data in ipairs(list) do
 		local b = a.blocks[i] or ILL.Block(a)
 		a.blocks[i] = b
 		local text = label and (data.group and L["Groupe %d"]:format(data.group) or L[data.label]) or nil
 		local bw, bh = ILL.FillBlock(b, text, ILL.LAYOUT.GOLD, data.list, data.per or 5, across, db.groupPanel)
 		b:SetAlpha(data.gap and 0 or 1)
+		if i == 1 then fullW, fullH = bw, bh end -- (le groupe 1, complet)
+		local on = wrap and math.floor((data.group - 1) / wrap) or 0
+		if on ~= line then -- retour à la ligne
+			line = on
+			if across then x, y = on * (fullW + gap), 0 else x, y = 0, on * (fullH + gap) end
+		end
 		b:ClearAllPoints()
 		b:SetPoint("TOPLEFT", x, -y)
 		if across and not grid then -- en lignes : les blocs l'un sous l'autre
 			y = y + bh + gap
-			w, h = math.max(w, bw), y - gap
+			w, h = math.max(w, x + bw), math.max(h, y - gap)
 		else
 			x = x + bw + gap
-			w, h = x - gap, math.max(h, bh)
+			w, h = math.max(w, x - gap), math.max(h, y + bh)
 		end
 	end
 	for i = #list + 1, #a.blocks do a.blocks[i]:Hide() end
@@ -6344,6 +6365,7 @@ ILL.Layout = ILL.Make(function()
 		or L[db.layout == "ROLE" and "Tout le raid en colonnes de 5, rôle par rôle" or "Un bloc par groupe"]
 	if db.layout == "GROUP" then
 		caption = caption .. L[db.keepGroupPlace and ", le groupe 2 vide garde sa place" or ", le groupe 2 vide est resserré"]
+		if db.groupWrap > 0 then caption = caption .. L[", %d groupes par rangée"]:format(db.groupWrap) end
 	end
 	caption = caption .. L[" ; déplacer : "] .. L[ILL.LOCK_WORDS[db.lockMode] or ILL.LOCK_WORDS.FREE]
 	if not db.showGroupLabels and db.lockMode ~= "LOCKED" then
@@ -6351,7 +6373,7 @@ ILL.Layout = ILL.Make(function()
 	end
 	return { { kind = "rangement", go = "layout", caption = caption, captionW = 250,
 		build = ILL.BuildLayout, paint = ILL.PaintLayout } }
-end, { "layout", "keepGroupPlace", "roleOrder", "gridSize", "sortOrder", "horizontal", "groupPanel", "showGroupLabels",
+end, { "layout", "keepGroupPlace", "groupWrap", "roleOrder", "gridSize", "sortOrder", "horizontal", "groupPanel", "showGroupLabels",
 	"lockMode", "classIntensity" })
 
 -- Joueurs (10h2, maquette : illOnCell, illCenter, illThreat, illMana, illHover) : de fausses cases dessinées par les
@@ -10030,7 +10052,8 @@ local function Chapters()
 			{ "Cadres affichés", tab = "Cadres affichés", {
 				{ "custom", ILL.Screen },
 				{ "seg", "visibility", "Afficher les cadres", pick = MINI.DispoPick("visibility"), nil, "En permanence (pratique pour se soigner en quête, en combat comme hors combat), ou seulement pendant les combats : les cadres apparaissent alors tout seuls au début du combat." },
-				{ "check", "showSolo", "Mon cadre quand je suis seul" },
+				{ "check", "raidOnly", "En raid seulement", "Seul et en groupe de cinq, le cadre du groupe et ses familiers sont cachés ; ils reviennent tout seuls en raid, même en combat. Les cadres Tanks, Cible et Épinglés gardent leur propre interrupteur. Se combine avec « En combat seulement ».", desc = "Cache le cadre du groupe hors raid." },
+				{ "check", "showSolo", "Mon cadre quand je suis seul", dep = { "raidOnly", false } },
 				{ "check", "showTanks", "Cadre séparé pour les tanks", short = "Cadre des tanks", desc = "Un second cadre, déplaçable, qui ne montre que les tanks." },
 				{ "check", "showTarget", "Case de ma cible", "Dans un petit cadre « Cible », déplaçable : mêmes raccourcis et même apparence que les autres cases. Un ennemi est en rouge, sans icônes." },
 				{ "check", "showTargetTarget", "Case de la cible de ma cible", "Par exemple le joueur que le boss frappe. Dans le cadre « Cible », sous votre cible. Revue deux fois par seconde : le jeu ne prévient pas quand elle change." },
@@ -10045,7 +10068,8 @@ local function Chapters()
 			{ "Rangement", tab = "Rangement et position", {
 				{ "custom", ILL.Layout },
 				{ "seg", "layout", "Rangement des joueurs", pick = MINI.DispoPick("layout"), nil, "Par groupe : un bloc par groupe de raid. Par rôle : tout le raid en colonnes de 5, rôle par rôle dans l'ordre choisi. Grille : tout le raid d'un seul tenant, sans trou entre les groupes." },
-				{ "check", "keepGroupPlace", "Chaque groupe garde sa place", "Rangement par groupe : le groupe 3 reste en 3e colonne même si le groupe 2 est vide. Décoché, les groupes se resserrent.", full = true, only = { "layout", "GROUP" } },
+				{ "check", "keepGroupPlace", "Chaque groupe garde sa place", "Rangement par groupe : le groupe 3 reste en 3e colonne même si le groupe 2 est vide (avec « Groupes par rangée », à son rang). Décoché, les groupes se resserrent.", full = true, only = { "layout", "GROUP" } },
+				{ "cycle", "groupWrap", "Groupes par rangée", desc = "En raid : 4 donne deux rangées de 4 groupes à 40 joueurs.", nil, "Rangement par groupe, en raid : après ce nombre de groupes, les suivants passent à la ligne. Avec 4, les groupes 5 à 8 se placent sous les groupes 1 à 4 (à leur droite quand les groupes sont en lignes). « Tous à la suite » : une seule rangée.", only = { "layout", "GROUP" } },
 				{ "cycle", "roleOrder", "Ordre des rôles", desc = "Utilisé quand le rangement est « Par rôle ».", only = { "layout", "ROLE" } },
 				{ "step", "gridSize", "Cases par colonne en grille", short = "Cases par colonne", desc = "En grille : la hauteur du bloc (par ligne quand les groupes sont en lignes).", only = { "layout", "GRID" } },
 				{ "cycle", "sortOrder", "Ordre dans chaque bloc", nil, "Le jeu tient l'ordre à jour tout seul, même en combat. En rangement par rôle, « par classe » range par nom." },

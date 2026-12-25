@@ -222,6 +222,8 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
   de champ de bataille (10, 15, 40).
 - Profil dès l'entrée en instance (au choix) : en raid et en champ de bataille, le profil de la taille prévue par
   l'instance dès l'entrée, au lieu de changer pendant que le groupe se remplit ; en groupe de raid seulement.
+- Grands raids sur plusieurs rangées : 2 à 5 groupes par rangée, les suivants à la ligne (au choix).
+- Cadre du groupe en raid seulement : caché seul et en groupe de cinq, de retour tout seul en raid (au choix).
 - Un profil par taille de groupe préparé en un clic, à partir de mes réglages du moment, sans rien remplacer.
 - Aperçu du profil prévu pour 5, 10, 20 ou 40 joueurs sur la miniature de l'Accueil, sans le charger (au choix).
 - Copie d'une seule partie d'un profil à un autre.

@@ -510,7 +510,9 @@ function Z.UniqueBearer(check)
 		end
 	end
 	local picked = Z.PickBearer(mode, chosen, bearerMembers, count)
-	local unit = picked and picked.unit or (Z.SelfHidden() and "player") or nil
+	-- (en groupe, ma case cachée par « En raid seulement » : le tank n'est pas lu, je ne le remplace pas)
+	local unit = picked and picked.unit
+		or (Z.SelfHidden() and (not IsInGroup() or mode == "ME" or mode == "NAME" and chosen == Z.UnitPinName("player")) and "player") or nil
 	if unit then return unit, Z.UnitPinName(unit) end
 end
 
@@ -544,12 +546,13 @@ local function UniqueRows(result)
 	end
 	-- moi, case cachée (seul) : ma fiche (Auras.lua, Z.hiddenSelf)
 	tank = sure or tank -- (même ordre que Z.PickBearer)
-	local hidden = Z.hiddenSelf
+	local hidden, alone = Z.hiddenSelf, true
 	if hidden and (hidden.missingKey or hidden.myUniques or hidden.status == nil) and Z.SelfHidden() then
 		for name in (hidden.myUniques or ""):gmatch("[^,]+") do placed[name] = true end
 		local name = Z.UnitPinName("player")
 		if name and not hidden.status and not me then
 			me = { unit = "player", name = name }
+			alone = not IsInGroup() -- (à cinq, « En raid seulement » : le tank n'est pas lu, je ne le remplace pas)
 			members[name] = members[name] or me
 			for spell in (hidden.renewUniques or ""):gmatch("[^,]+") do renewOn[spell] = renewOn[spell] or me end
 			if hidden.otherUniques then others[name] = hidden.otherUniques end
@@ -563,7 +566,7 @@ local function UniqueRows(result)
 		elseif mode == "NAME" and members[name] then target, why = members[name], Z.L["choisi"]
 		elseif mode == "ME" and me then target, why = me, Z.L["vous"] end
 		if not target and tank then target, why = tank, Z.L["tank"] end
-		if not target and me then target, why = me, Z.L["vous"] end
+		if not target and me and alone then target, why = me, Z.L["vous"] end
 		-- le même buff posé par un autre joueur sur lui : le mien ne ferait que le remplacer
 		if target and HasName(others[target.name], check.name) then target = nil end
 		if target then UniqueRow(result, check, placed, target, why) end
@@ -1316,13 +1319,19 @@ local function FullRoom()
 	local _, height = Z.CellSize()
 	local label = (db.showGroupLabels or db.lockMode == "FREE") and LABEL_GAP or 0
 	local per = db.layout == "GRID" and db.gridSize or 5
-	if raid and db.horizontal and db.layout == "GROUP" then -- un cadre par groupe, l'un sous l'autre
-		local last = math.ceil(count / 5)
-		for i = 1, GetRaidRosterInfo and here or 0 do
-			local _, _, group = GetRaidRosterInfo(i)
-			if group and not issecret(group) then last = math.max(last, group) end
+	local wrap = Z.GroupWrap()
+	if raid and db.layout == "GROUP" and (db.horizontal or wrap) then -- un cadre par groupe, l'un sous l'autre
+		local last = Z.HighestGroup(math.ceil(count / 5))
+		local panel = db.groupPanel and 2 * PANEL_OUTSET or 0
+		-- en colonnes, avec un retour à la ligne : une rangée de groupes complets sous l'autre
+		if not db.horizontal then return math.ceil(last / wrap) * (label + 5 * (height + db.spacing) + panel) - db.spacing - panel end
+		local room = math.min(last, wrap or last) * (label + height + db.spacing + panel)
+		if wrap and db.pets == "RAID" then -- moins de lignes de groupes que de lignes de familiers, à leur droite
+			local pets = 0
+			for i = 1, here do if PetClass("raid" .. i) then pets = pets + 1 end end
+			room = math.max(room, label + math.ceil(pets / 5) * (height + db.spacing))
 		end
-		return last * (label + height + db.spacing + (db.groupPanel and 2 * PANEL_OUTSET or 0))
+		return room
 	end
 	local lines = db.horizontal and math.ceil(count / per) or math.min(count, per)
 	local total = label + lines * (height + db.spacing) - db.spacing

@@ -3182,6 +3182,133 @@ step("etape 8 : profils automatiques, cible et focalisation", function()
   assert(not focus:IsShown() and not tot:IsShown() and STATE_DRIVERS[LyoruneExtra] == nil, "tout coupe")
 end)
 
+step("etape 42 : en raid seulement, et retour a la ligne des grands raids", function()
+  local db, was = Z.db, {}
+  for _, k in ipairs({ "raidOnly", "groupWrap", "visibility", "layout", "horizontal", "keepGroupPlace", "groupPanel", "showGroupLabels", "lockMode", "pets", "showTanks" }) do was[k] = db[k] end
+  local ok, err = pcall(function()
+    db.layout, db.horizontal, db.keepGroupPlace, db.pets, db.groupPanel, db.visibility = "GROUP", false, false, "RAID", true, "ALWAYS"
+    db.showGroupLabels, db.showTanks = true, true
+    -- en raid seulement : la regle du cadre du groupe, sans toucher aux autres
+    RAID = false db.raidOnly = true Z:Refresh()
+    assert(STATE_DRIVERS[LyoruneHeader] == "hide" and not LyoruneHeader:IsShown(), "groupe cache hors raid")
+    assert(STATE_DRIVERS[LyoruneRaid1] == "[group:raid] show; hide" and STATE_DRIVERS[LyoruneTanks] == "show", "raid et tanks inchanges")
+    local group = IsInGroup
+    IsInGroup = function() return true end
+    local shown = {} -- (le faux client laisse visibles les cases d'un cadre cache)
+    for _, b in ipairs(Z.buttons) do if b._shown then shown[#shown + 1] = b b._shown = false end end
+    local hidden = Z.SelfHidden()
+    for _, b in ipairs(shown) do b._shown = true end
+    RAID = true
+    local inRaid = Z.SelfHidden()
+    RAID = false db.raidOnly = false
+    local party = Z.SelfHidden()
+    IsInGroup = group
+    IsInGroup = function() return true end
+    -- buff unique : a cinq sans case lue, jamais moi a la place du tank, sauf si c'est mon choix
+    local bearer, buttons, solo = Z.BuffBearer, Z.buttons, Z.SelfHidden
+    local mode = "TANK"
+    Z.BuffBearer = function() return mode end
+    Z.buttons, Z.SelfHidden = {}, function() return true end
+    local tank = Z.UniqueBearer({ id = "essai" })
+    mode = "ME" local mine = Z.UniqueBearer({ id = "essai" })
+    mode = "TANK" IsInGroup = function() return false end
+    local alone = Z.UniqueBearer({ id = "essai" })
+    Z.BuffBearer, Z.buttons, Z.SelfHidden, IsInGroup = bearer, buttons, solo, group
+    assert(tank == nil and mine == "player" and alone == "player", "porteur d'un buff unique : " .. tostring(tank))
+    assert(hidden and not inRaid and not party, "ma fiche de buffs, seulement quand ma case est cachee")
+    Z:Refresh()
+    assert(STATE_DRIVERS[LyoruneHeader] == "[group:raid] hide; show", "le cadre du groupe revient")
+    -- retour a la ligne : le groupe 5 sous le groupe 1, la suite collee ; familiers apres la premiere rangee
+    RAID = true db.groupWrap = 4 Z:Refresh()
+    local w, h = Z.CellSize()
+    local five, six = LyoruneRaid5._point, LyoruneRaid6._point
+    assert(five[4] == 0 and five[5] == -14 - (5 * (h + db.spacing) + 6 + 14), "groupe 5 sur la 2e rangee : " .. tostring(five[5]))
+    assert(six[2] == LyoruneRaid5 and LyoruneRaid4._point[2] == LyoruneRaid3 and LyorunePets._point[2] == LyoruneRaid4, "la suite")
+    db.keepGroupPlace = true Z:Refresh()
+    six = LyoruneRaid6._point
+    assert(six[4] == w + db.spacing + Z.SideRoom() + 6 and six[5] == LyoruneRaid5._point[5], "chaque groupe a son rang")
+    -- en lignes : le groupe 5 a droite du groupe 1, les familiers apres la derniere rangee utile au raid
+    local count, instance = GetNumGroupMembers, Z.InstanceSize
+    local members, planned = 30, nil
+    GetNumGroupMembers = function() return members end
+    Z.InstanceSize = function() return planned end
+    db.keepGroupPlace, db.horizontal = false, true Z:Refresh()
+    five = LyoruneRaid5._point
+    local block = 5 * (w + db.spacing + Z.SideRoom()) + 6
+    assert(five[4] == block and five[5] == -14, "en lignes, groupe 5 a droite")
+    assert(LyorunePets._point[4] == 2 * block - 6 - db.spacing + Z.PetGap(), "familiers a droite de tout")
+    local rows = { Z.LastWrap(2), Z.LastWrap(8) }
+    members = 8 Z:Refresh()
+    local near = LyorunePets._point[4]
+    planned = 40 Z:Refresh()
+    local far = LyorunePets._point[4]
+    -- 40 joueurs, 2 groupes par rangee : quatre rangees
+    planned, members = nil, 40
+    db.groupWrap = 2 Z:Refresh()
+    local two = LyorunePets._point[4]
+    GetNumGroupMembers, Z.InstanceSize = count, instance
+    assert(rows[1] == 0 and rows[2] == 4 and near == block - 6 - db.spacing + Z.PetGap(), "raid de 10 : familiers juste apres la premiere rangee : " .. tostring(near))
+    assert(far == near + block, "instance de 40 : deux rangees gardees")
+    assert(two == near + 3 * block, "2 par rangee a 40 : quatre rangees")
+    db.groupWrap = 4
+    -- par role ou en grille : sans effet
+    db.layout, db.horizontal = "GRID", false
+    assert(Z.GroupWrap() == nil, "grille : sans retour a la ligne")
+    -- mode test : memes places que les vrais cadres (etiquettes comprises)
+    RAID = false db.layout = "GROUP" Z:Refresh()
+    Z:TogglePreview(40)
+    local pw, ph = Z.CellSize(40)
+    local seen = {}
+    for _, cell in ipairs({ LyorunePreview:GetChildren() }) do
+      local p = cell._point
+      if p and cell:IsShown() then seen[p[4] .. ":" .. p[5]] = true end
+    end
+    Z:TogglePreview()
+    assert(seen["0:" .. -(5 * (ph + db.spacing) + 6 + 14)], "mode test : le groupe 5 commence la 2e rangee")
+    -- un profil enregistre avant ces reglages ne garde pas ceux du profil quitte ; l'assistant remontre le groupe
+    local profiles, active, sized, role = db.profiles, db.activeProfile, Z.wizardSizes.SMALL, Z.wizardRoles.HEALER
+    db.profiles, db.activeProfile, db.raidOnly = { Vieux = { spacing = db.spacing } }, "", true
+    Z:LoadProfile("Vieux")
+    local late, rowsLeft = db.raidOnly, db.groupWrap
+    db.profiles, db.activeProfile = profiles, active
+    assert(late == false and rowsLeft == 0 and sized.raidOnly == false, "ancien profil : valeurs de depart")
+    -- options : le dessin de l'ecran palit le groupe, celui du rangement passe a la ligne, la miniature aussi
+    db.showGroupLabels, db.lockMode, db.groupPanel = true, "FREE", false
+    Z:ToggleOptions("Disposition")
+    local window = Z:OptionsWindow()
+    local page = window.Select("Disposition")
+    Z.SetOptions({ raidOnly = true, layout = "GROUP", groupWrap = 2, horizontal = false, keepGroupPlace = false })
+    page.bands[1]:Update() page.bands[2]:Update()
+    local screen, plan = page.bands[1].figs[1].arts.ecran, page.bands[2].figs[1].arts.rangement
+    local pale, second = screen.blocks.group:GetAlpha(), plan.blocks[2]._point
+    Z.SetOptions({ raidOnly = false, groupWrap = 0 })
+    assert(pale == 0.25 and screen.blocks.group:GetAlpha() == 1, "dessin de l'ecran : groupe pale, puis plein")
+    assert(second[2] == 0 and second[3] < 0 and plan.blocks[2]._point[2] > 0 and plan.blocks[2]._point[3] == 0, "dessin du rangement")
+    Z.SetOptions({ groupWrap = 4, pets = "OFF" })
+    window.Select("Accueil")
+    local mini
+    for _, part in ipairs(window.Select("Accueil").parts) do if part.widget.holder and part.widget.marks then mini = part.widget end end
+    local size, grouped = Z:PreviewSize(), GROUPED
+    GROUPED = false
+    mini.seg.segments[4]:Run("OnClick", "LeftButton")
+    local mw, mh = Z.CellSize(40)
+    local p = mini.boxes[5]._point
+    local downX, downY = p[4], p[5]
+    Z.SetOptions({ horizontal = true }) mini:Update()
+    local sideX, sideY = mini.boxes[5]._point[4], mini.boxes[5]._point[5]
+    local fits = mini.holder:GetWidth() * mini.holder:GetScale() <= mini:GetWidth()
+    for i, n in ipairs(Z.groupSizes) do if n == size then mini.seg.segments[i]:Run("OnClick", "LeftButton") end end
+    GROUPED = grouped window:Hide()
+    assert(downX == 0 and downY == -(5 * (mh + db.spacing) + 14 + 14), "miniature en colonnes : " .. tostring(downY))
+    assert(sideX == 5 * (mw + db.spacing) and sideY == -14 and fits, "miniature en lignes : " .. tostring(sideX))
+  end)
+  if Z.previewActive then Z:TogglePreview() end
+  RAID = false
+  for k, v in pairs(was) do db[k] = v end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("etape 9 : mode panneau, mode grille, tri", function()
   local raid1, raid2, raid3 = LyoruneRaid1, LyoruneRaid2, LyoruneRaid3
   RAID = true Z:Refresh()

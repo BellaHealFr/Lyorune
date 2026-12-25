@@ -662,6 +662,10 @@ local function ApplyProfile(db, profile)
 	end
 	-- C90 : un profil d'avant la 1.70.0 n'a pas de tailles gardées par forme ; celles du profil quitté ne le suivent pas
 	if type(profile.shapeSizes) ~= "table" then db.shapeSizes = {} end
+	-- (de même, un profil d'avant l'étape 42 ne garde pas le groupe caché ni les rangées du profil quitté)
+	for _, key in ipairs({ "raidOnly", "groupWrap" }) do
+		if profile[key] == nil then db[key] = Z.defaults[key] end
+	end
 end
 
 -- Charge un profil. Le profil en cours garde d'abord ce qui a été réglé pendant qu'il était actif.
