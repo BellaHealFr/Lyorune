@@ -1505,9 +1505,12 @@ Point fait le 1er décembre 2026 sur ce que Lyorune fait déjà :
   mode test et les dessins des options. Branche `esprit-divin`. L'Esprit rend
   de la vie aux classes sans mana : déduit (formules de Classic, sites de joueurs), repris par un autre addon. Essayé en jeu
   par l'auteur (25 décembre 2026).
-- [ ] Bénédictions supérieures lancées par le buff rapide et le bloc des buffs : une par classe, pour les groupes où
-  toute une classe reçoit la même bénédiction ; case à cocher sous les bénédictions, éteinte au départ ; entente
-  entre paladins respectée (une classe = un paladin).
+- [x] Bénédictions supérieures (réglage `greaterBlessings`, éteint au départ) : une ligne par classe dans le bloc des buffs, lancée
+  aussi par le buff rapide, quand toute la classe attend la même bénédiction de moi (`Z.GreaterPlan`, BuffAssign.lua). Classe
+  mélangée : les simples (décision de l'auteur, 25 décembre 2026). Entente entre paladins : une classe ET une bénédiction = un
+  paladin (deux paladins bénissent la même classe avec deux bénédictions) ; les annonces existantes suffisent, aucun message
+  nouveau. Vérifié dans les données du jeu (build 71619) : toute la classe du raid, 1 heure comme la simple, 1 Symbole des rois ;
+  Sanctuaire absent du jeu. Branche `benedictions-superieures`. À essayer en jeu.
 
 ## Étapes 47 et 48 : thèmes des fenêtres
 

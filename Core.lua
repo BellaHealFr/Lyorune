@@ -284,6 +284,7 @@ Z.defaults = {
 	resSync = true,            -- qui relève qui : le nom du soigneur qui relève s'affiche sur la case du mort
 	assignAccept = true,       -- appliquer la répartition envoyée par le chef ou un assistant (Assign.lua, BuffAssign.lua)
 	cooldownShare = false,     -- partager mes recharges : mes gros sorts annoncés au groupe (éteint : au joueur de choisir)
+	greaterBlessings = false,  -- Bénédictions supérieures : une par classe, quand toute la classe reçoit la même de moi (Z.GreaterPlan)
 	blessingSync = true,       -- entente entre paladins : chacun annonce ses bénédictions, aucun ne pose celle d'un autre
 	showRunes = true,          -- inscription runique animée au bas de la fenêtre d'options
 	windowTheme = "MODERN",    -- thème des fenêtres de Lyorune (pas des cases) : Moderne, Classique, MMORPG, classes, Noël
@@ -410,7 +411,7 @@ Z.notInProfile = {
 	reduceMotion = true, magicEffects = true, logoAnimation = true, errorNotice = true, tutorialDone = true, wizardDone = true,
 	buffPanel = true, combatKey = true, buffPlace = true, castIndicator = true, buffWatch = true, buffRenew = true, buffGroupAt = true, spiritAll = true,
 	cooldownPanel = true, cooldownShow = true, cooldownIgnored = true, groupCooldowns = true, cooldownShare = true, totemPanel = true,
-	buffGroups = true, blessingPick = true, blessingSync = true,
+	buffGroups = true, blessingPick = true, blessingSync = true, greaterBlessings = true,
 	tankBuffs = true, tankBuffWarn = true, reagentWarn = true, reagentLow = true, auraOther = true, buffHideTaxi = true,
 	placement = true, -- propre à chaque personnage (1.49.0) ; un profil en garde une copie à part (places, Share.lua)
 }

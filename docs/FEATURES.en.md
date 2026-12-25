@@ -133,6 +133,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - Your buff groups in a raid.
 - The blessing for each kind of player.
 - And paladins never cast another paladin's blessing again (agreement between those who have Lyorune).
+- Paladin: one Greater Blessing for a whole class that expects the same one (optional); mixed class, single blessings.
 - Another paladin's greater blessing is recognized: the single one is not offered on top of it.
 - The leader can also assign buffs.
 

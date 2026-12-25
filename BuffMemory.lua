@@ -187,11 +187,11 @@ end
 ----------------------------------------------------------------------------------------------------
 
 -- Nom de buff de ma liste lancé : la ligne qui le suit, et s'il s'agit de la version de groupe ou d'un buff à moi
--- seul (bénédiction, aura, buff unique)
+-- seul (bénédiction, aura, buff unique) ; puis s'il touche toute la classe de la cible (bénédiction supérieure)
 local function Watched(name)
 	for _, check in ipairs(Z.buffChecks or {}) do
 		if check.groupSpell == name then return check, true end
-		if check.names[name] then return check, false, check.blessing or check.aura end
+		if check.names[name] then return check, false, check.blessing or check.aura, check.covers ~= nil and check.covers[name] ~= nil end
 	end
 	for _, check in ipairs(Z.uniqueChecks or {}) do
 		if check.name == name then return check, false, true end
@@ -199,14 +199,21 @@ local function Watched(name)
 end
 
 -- Cases des joueurs à qui le buff revient : la cible, ou pour la version de groupe tout son groupe, ou tout le raid
--- quand elle touche le raid (raid = true, C58), vivants et à portée (familiers à part)
-local function Receivers(target, spell, group, raid)
-	if not group then return { target, [target] = true } end
+-- quand elle touche le raid (raid = true, C58), ou toute sa classe (whole), vivants et à portée (familiers à part)
+local function Receivers(target, spell, group, raid, whole)
+	if not (group or whole) then return { target, [target] = true } end
 	local units, sub = {}, Z.BuffSubGroup(target)
+	local class = whole and select(2, UnitClass(target))
+	if whole and (not class or issecret(class)) then return { target, [target] = true } end
+	local function SameClass(unit)
+		local other = select(2, UnitClass(unit))
+		return not issecret(other) and other == class
+	end
 	for _, b in ipairs(Z.buttons or {}) do
 		local unit = b.unit
 		local g = unit and Z.BuffSubGroup(unit)
-		local inGroup = g and (raid and sub > 0 and g > 0 or g == sub)
+		local inGroup
+		if whole then inGroup = g and g > 0 and SameClass(unit) else inGroup = g and (raid and sub > 0 and g > 0 or g == sub) end
 		if inGroup and not b.extra and not b.dead and not units[unit] then
 			if unit == target or not Z.BuffAway(unit, spell) then
 				units[unit] = true
@@ -219,9 +226,9 @@ local function Receivers(target, spell, group, raid)
 end
 
 local function Remember(target, name)
-	local check, group, own = Watched(name)
+	local check, group, own, whole = Watched(name)
 	local ends = GetTime() + Duration(name, check)
-	local units = Receivers(target, name, group, check and check.raid)
+	local units = Receivers(target, name, group, check and check.raid, whole)
 	for _, unit in ipairs(units) do
 		local key = Key(unit)
 		seen[key] = seen[key] or {}
@@ -313,18 +320,22 @@ castFrame:SetScript("OnEvent", function(_, event, ...)
 		if event == "UNIT_SPELLCAST_SENT" then
 			local _, target, guid, id = ...
 			local name = SpellName(id)
-			local check = name and Watched(name)
+			local check, _, _, whole
+			if name then check, _, _, whole = Watched(name) end
 			if not check then sent = nil return end
 			-- sans nom de cible lisible : le dernier clic sur ce buff, sinon moi (sort sur soi, version de groupe)
-			local unit = Z.CastReceiver(target, name) or "player"
-			sent = { name = name, unit = unit, guid = guid, at = GetTime() }
+			-- (bénédiction supérieure : jamais moi au hasard, toute ma classe serait crue bénie ; la case cliquée le
+			-- dira à la réussite du sort, sinon rien n'est retenu)
+			local unit = Z.CastReceiver(target, name) or (not whole and "player" or nil)
+			sent = { name = name, unit = unit, target = target, guid = guid, at = GetTime() }
 		else
 			local _, guid, id = ...
 			local s = sent
 			if not s or GetTime() - s.at > SENT_WINDOW or SpellName(id) ~= s.name then return end
 			if guid and s.guid and not issecret(guid) and not issecret(s.guid) and guid ~= s.guid then return end
 			sent = nil
-			Remember(s.unit, s.name)
+			local unit = s.unit or Z.CastReceiver(s.target, s.name, s.at)
+			if unit then Remember(unit, s.name) end
 		end
 	end, ...)
 end)

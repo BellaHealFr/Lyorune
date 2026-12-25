@@ -1308,6 +1308,14 @@ local function FindMissingBuffs(b, unit)
 					-- une version supérieure compte pour la simple (check.covers, Data.lua)
 					choice = Z.BlessingFor(check, unit, PosedByOthers(check, present, mine))
 					if not choice then left = math.huge end -- aucune choisie, ou toutes déjà posées par d'autres
+					-- pour la version supérieure (Z.GreaterPlan) : celle qu'il attend de moi, celle de moi qu'il porte encore
+					if check.greater and Z.db.greaterBlessings and not b.extra then
+						local held
+						for name in pairs(check.names) do
+							if (mine[name] or 0) > 0 then held = check.covers and check.covers[name] or name end
+						end
+						watch.blessing = { unit = unit, guid = guid, choice = choice and choice.id, held = held, unread = hidden or nil }
+					end
 				elseif check.oneEach and Z.db.auraOther then
 					-- auras qu'un autre paladin fait déjà porter (le jeu n'en garde qu'une de chaque sorte) : une autre
 					-- des miennes est proposée ; toutes prises, ou rien à proposer, aucune (Z.AuraFor, Data.lua)
@@ -1830,7 +1838,8 @@ local function MarkEnter(icon)
 	local info = C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(icon.buffSpell)
 	local id = info and info.spellID
 	if id and not issecret(id) then frame:SetSpellByID(id) else frame:SetText(icon.buffSpell, 1, 1, 1) end
-	frame:AddLine(icon.buffGroup and L["Buff à reposer : la version de groupe suffit pour tous."] or L["Buff à reposer sur ce joueur."],
+	frame:AddLine(icon.buffClass and L["Buff à reposer : la version supérieure suffit pour toute sa classe."]
+		or icon.buffGroup and L["Buff à reposer : la version de groupe suffit pour tous."] or L["Buff à reposer sur ce joueur."],
 		1, 0.4, 0.35, true)
 	frame:Show()
 end
@@ -1859,8 +1868,8 @@ local function MarkMouse(icon)
 end
 
 -- Repère gris à bord rouge : un buff à reposer (spell : son nom ; group : posé par la version de groupe)
-local function GrayMark(icon, texture, spell, group)
-	icon.buffSpell, icon.buffGroup = spell, group
+local function GrayMark(icon, texture, spell, group, class)
+	icon.buffSpell, icon.buffGroup, icon.buffClass = spell, group, class -- (class : une bénédiction supérieure)
 	MarkMouse(icon)
 	icon.texture:SetTexture(texture)
 	icon.texture:SetDesaturated(true)
@@ -1868,6 +1877,21 @@ local function GrayMark(icon, texture, spell, group)
 	icon.cooldown:Clear()
 	icon.count:SetText("")
 	icon:Show()
+end
+
+-- Garde ce que la lecture dit de ma bénédiction sur ce joueur (b.blessing, pour Z.GreaterPlan) ; vrai si cela change :
+-- la ligne de toute sa classe peut changer. Ses buffs sont cachés pendant qu'il combat : le même joueur garde sa
+-- dernière lecture, un autre (raid réorganisé, nouveau venu) n'en a pas de sûre, et sa classe garde les simples.
+local function StoreBlessing(b, unit, watch)
+	local old, new = b.blessing, watch and watch.blessing
+	if InCombatLockdown() or not old and not new then return false end
+	if Z.BuffFighting and Z.BuffFighting(unit) then
+		local ok, guid = pcall(UnitGUID, unit)
+		if old and old.unit == unit and old.guid and ok and not issecret(guid) and guid == old.guid then return false end
+		new = { unit = unit, unread = true }
+	end
+	b.blessing = new
+	return not old or not new or old.unit ~= new.unit or old.choice ~= new.choice or old.held ~= new.held or old.unread ~= new.unread
 end
 
 -- Le panneau des buffs manquants (Buffs.lua) lit b.missingBuffs (toutes les absences, hors combat) ; b.missingBuff
@@ -1883,6 +1907,7 @@ UpdateBuffs = function(b, unit, enemy)
 		uniques, renew, others = FindMyUniques(b, unit)
 	end
 	local changed = StoreBuffs(b, list, key, uniques, renew, others)
+	changed = StoreBlessing(b, unit, watch) or changed
 	if Z.BuffArrived then Z.BuffArrived(b, watch) end
 	if changed then Z:QueueBuffPanel() end
 	-- gardé tel quel en combat. Gardé aussi pour un joueur déjà en combat (rien ne se lit sur lui : Z.BuffFighting) ou
@@ -1923,8 +1948,9 @@ UpdateBuffs = function(b, unit, enemy)
 			if shown >= fit then break end
 			shown = shown + 1
 			-- un seul sort de groupe le posera (bandeau, ligne « Groupe N ») : son icône, pour le voir sur la case
-			local cover = Z.GroupCover and Z.GroupCover(unit, entry.check)
-			GrayMark(Z.BuffIcon(b, shown), cover or entry.icon, cover and entry.check.groupSpell or entry.spell, cover ~= nil)
+			local cover, coverSpell, coverClass
+			if Z.GroupCover then cover, coverSpell, coverClass = Z.GroupCover(unit, entry.check) end
+			GrayMark(Z.BuffIcon(b, shown), cover or entry.icon, cover and coverSpell or entry.spell, cover ~= nil, coverClass)
 		end
 	end
 	Z.HideBuffIcons(b, shown + 1)
@@ -2029,6 +2055,7 @@ function Z.UpdateHiddenSelf()
 		uniques, renew, others = FindMyUniques(b, "player")
 	end
 	local changed = StoreBuffs(b, list, key, uniques, renew, others)
+	changed = StoreBlessing(b, "player", watch) or changed
 	if Z.BuffArrived then Z.BuffArrived(b, watch) end
 	if changed then Z:QueueBuffPanel() end
 end

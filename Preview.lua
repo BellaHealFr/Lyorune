@@ -1472,10 +1472,11 @@ function Z.PreviewBuffed(entry, spell)
 	local group = not entry.players and entry.fake and spell and spell == check.groupSpell
 		and math.floor((entry.fake - 1) / 5)
 	local whole = check.raid and spell and spell == check.groupSpell -- tout le raid, ceux qu'un réglage cache aussi
+	local class = check.covers and spell and check.covers[spell] and (entry.class or entry.fake and ClassOf(entry.fake)) -- bénédiction supérieure : toute la classe
 	local hit = {}
 	for _, one in ipairs(entry.players or { entry }) do if one.fake then hit[one.fake] = true end end
 	for index = 1, size do
-		local touched = whole or hit[index] or (group and math.floor((index - 1) / 5) == group)
+		local touched = whole or hit[index] or (class and ClassOf(index) == class) or (group and math.floor((index - 1) / 5) == group)
 		if touched and live[index].buffs[check] then
 			live[index].buffs[check] = nil
 			Redraw(index)

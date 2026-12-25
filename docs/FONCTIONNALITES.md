@@ -136,6 +136,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Vos groupes à buffer en raid.
 - La bénédiction de chaque type de joueur.
 - Et les paladins ne reprennent jamais la bénédiction d'un autre (entente entre ceux qui ont Lyorune).
+- Paladin : une Bénédiction supérieure pour toute une classe qui attend la même (au choix) ; classe mélangée, les simples.
 - La bénédiction supérieure d'un autre paladin est reconnue : la simple n'est pas proposée par-dessus.
 - Le chef peut aussi répartir les buffs.
 

@@ -84,7 +84,7 @@ Easy to set up, light in combat, pleasant to look at. I made it for everyone who
 
 ## What makes Lyorune special
 
-- **Paladins who get along.** Paladins who have Lyorune never cast another paladin's blessing again: each one casts their own, no discussion needed.
+- **Paladins who get along.** Paladins who have Lyorune never cast another paladin's blessing again: each one casts their own, no discussion needed. In a raid, one Greater Blessing serves a whole class that expects the same one with a single click (optional).
 - **Druids in their true role.** A Restoration druid stays a healer and a Balance druid stays DPS, even in cat or bear form: Lyorune reads the role from the talents and shares it with other players who use Lyorune.
 - **Buffs that follow your talents.** Lyorune reads your specialization and offers the buffs that serve it: Water Shield in Restoration, Righteous Fury for a tank (or solo, or always if you wish), with a warning if it stays on you in a group while you are not the tank. Without the reagent for the group version, it says so in orange and offers the single version; an aura another paladin already gives you makes it offer another of yours; Divine Spirit goes to players who use mana, or to everyone if you wish; in flight, the buffs to cast hide. Change specialization and everything changes with you, without /reload.
 - **Your mana announcements, even when mana is hidden.** On WoW Forever, mana is hidden from addons; Lyorune still announces your low mana and your mana restored.

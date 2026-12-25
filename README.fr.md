@@ -77,7 +77,7 @@ Simple à régler, léger en combat, agréable à regarder. Je l'ai fait pour to
 
 ## Ce qui rend Lyorune particulier
 
-- **Des paladins qui s'entendent.** Les paladins qui ont Lyorune ne reprennent jamais la bénédiction d'un autre : chacun pose la sienne, sans en discuter.
+- **Des paladins qui s'entendent.** Les paladins qui ont Lyorune ne reprennent jamais la bénédiction d'un autre : chacun pose la sienne, sans en discuter. En raid, une Bénédiction supérieure sert d'un clic toute une classe qui attend la même (au choix).
 - **Des druides à leur vrai rôle.** Un druide Restauration reste soigneur et un druide Équilibre reste DPS, même en forme de félin ou d'ours : Lyorune lit le rôle dans les talents et le partage avec les autres joueurs qui ont Lyorune.
 - **Des buffs qui suivent vos talents.** Lyorune lit votre spécialisation et propose les buffs qui lui servent : Bouclier d'eau en Restauration, Fureur vertueuse pour un tank (ou seul, ou toujours si vous le voulez), avec un avertissement si elle reste sur vous en groupe sans être le tank. Sans composant pour la version de groupe, il le dit en orange et propose la version simple ; une aura déjà portée grâce à un autre paladin lui fait proposer une autre des vôtres ; Esprit divin va aux joueurs à mana, ou à tout le monde si vous le voulez ; en vol, les buffs à poser se cachent. Vous changez de spécialisation, tout change avec vous, sans /reload.
 - **Vos annonces de mana, même quand la mana est cachée.** Sur WoW Forever, la mana est cachée aux addons ; Lyorune annonce quand même votre mana faible et votre mana remontée.

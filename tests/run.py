@@ -18229,6 +18229,216 @@ step("C58 : mes groupes a buffer ne limitent pas un buff qui touche tout le raid
   assert(ok, err)
 end)
 
+step("etape 46 : benedictions superieures, une par classe (classe melangee, autre benediction de moi, groupes, composant, champ de bataille, memoire, mode test)", function()
+  local saved = {} for k, v in pairs(Z.db) do saved[k] = type(v) == "table" and CopyTable(v) or v end
+  local old = { name = C_Spell.GetSpellName, known = C_SpellBook.IsSpellKnown, isUnit = UnitIsUnit, class = UnitClass, usable = C_Spell.IsSpellUsable,
+    role = UnitGroupRolesAssigned, zclass = Z.class, auras = AURAS, raid = RAID, grouped = GROUPED, exists = UnitExists, item = C_Item,
+    groupOK = Z.BuffGroupOK, dead = DEAD, connected = UnitIsConnected, context = Z.BuffContext }
+  local ok, err = pcall(function()
+    local names = { [19740] = "Bénédiction de puissance", [19742] = "Bénédiction de sagesse", [20217] = "Bénédiction des rois",
+      [25782] = "Bénédiction de puissance supérieure", [25894] = "Bénédiction de sagesse supérieure", [25898] = "Bénédiction des rois supérieure" }
+    C_Spell.GetSpellName = function(id) return names[id] or old.name(id) end
+    C_SpellBook.IsSpellKnown = function(id) return names[id] ~= nil end
+    -- moi et deux guerriers a l'ecran (le faux client a au moins trois cases)
+    local me, party = nil, {}
+    for _, b in ipairs(Z.buttons) do
+      if b.unit and not b.extra and b:IsVisible() and not b.unit:find("pet") then
+        if b.unit == "player" then me = me or b elseif #party < 2 then party[#party + 1] = b end
+      end
+    end
+    assert(me and #party == 2, "faux groupe : " .. tostring(me and me.unit) .. " " .. #party)
+    local here = { player = true, [party[1].unit] = true, [party[2].unit] = true }
+    UnitExists = function(u) return here[u] or false end
+    UnitIsUnit = function(a, b) return a == b end
+    local classes, roles, own, theirs = { player = "PALADIN" }, {}, {}, {}
+    for _, b in ipairs(party) do classes[b.unit] = "WARRIOR" end
+    UnitClass = function(u) local c = classes[u] if c then return c, c end return old.class(u) end
+    UnitGroupRolesAssigned = function(u) return roles[u] or "DAMAGER" end
+    -- (Auras.lua garde la fonction du faux client des le chargement : l'unite se lit chez elle, son premier parametre)
+    AURAS = setmetatable({}, { __index = function(_, filter)
+      local list, _, u = {}, debug.getlocal(2, 1)
+      if type(u) ~= "string" then return nil end
+      if own[u] then list[1] = { name = names[own[u]], icon = 1, auraInstanceID = 51, spellId = own[u], sourceUnit = "player" } end
+      if theirs[u] and filter == "HELPFUL" then
+        list[#list + 1] = { name = names[theirs[u]], icon = 1, auraInstanceID = 52, spellId = theirs[u], sourceUnit = "party1" }
+      end
+      return list
+    end })
+    local bag = 9
+    C_Item = { GetItemCount = function(id) return id == 21177 and bag or 0 end, GetItemNameByID = function() return "Symbole des rois" end }
+    GROUPED, RAID, DEAD = true, false, false
+    Z.db.buffWatch, Z.db.buffRenew, Z.db.buffGroupAt, Z.db.missingBuffs, Z.db.buffPanel = {}, 0, 2, true, true
+    Z.db.blessingPick, Z.db.buffGroups, Z.db.reagentWarn, Z.db.reagentLow = {}, {}, true, 5
+    Z.class = "PALADIN" Z:BuildData()
+    local function Rows() -- la ligne de la classe, et le nombre de simples pour les guerriers
+      Z:Refresh() RunUpdates()
+      local class, simple = nil, 0
+      for _, r in ipairs(Z.BuffRows()) do
+        if r.check.blessing then
+          if r.count and r.class == "WARRIOR" then class = r elseif r.class == "WARRIOR" then simple = simple + 1 end
+        end
+      end
+      return class, simple
+    end
+    -- les simples pour les guerriers ; plan : ce que dit Z.GreaterPlan pour eux (melangee au depart, nil : pas de plan)
+    local function Plan() local plan = Z.GreaterPlan(Z.buffChecks[1]) return plan and plan.WARRIOR end
+    local function Simple(why) local g, n = Rows() assert(not g and n >= 1, why .. " : " .. tostring(g and g.spell) .. " " .. n) return n end
+    local function Mixed(why) local n = Simple(why) assert(Plan() == false, why .. " : plan " .. tostring(Plan())) return n end
+
+    -- eteint au depart : les simples ; allume : une seule ligne pour la classe
+    assert(Z.defaults.greaterBlessings == false and Z.notInProfile.greaterBlessings, "depart")
+    assert(Simple("eteint") == 2, "une simple par guerrier")
+    Z.db.greaterBlessings = true
+    assert(Z.translations.enUS["Buff à reposer : la version supérieure suffit pour toute sa classe."], "infobulle sans traduction")
+    local g, n = Rows()
+    assert(g and g.spell == names[25782] and g.count == 2 and n == 0, "ligne de classe : " .. tostring(g and g.spell) .. " " .. n)
+    assert(Z.BuffGroupLabel(g) == "Guerriers" and classes[g.unit] == "WARRIOR", "nom de la ligne")
+    local _, spell, whole = Z.GroupCover(party[1].unit, g.check)
+    assert(whole, "infobulle : toute sa classe")
+    assert(spell == names[25782] and Z.GroupCover("player", g.check) == nil, "icone sur les cases de la classe seulement")
+    Z.db.buffGroupAt = 5
+    assert(Simple("sous le seuil") == 2 and Plan().id == 19740, "seuil")
+    for _, r in ipairs(Z.BuffRows()) do -- la superieure au clic droit
+      if r.class == "WARRIOR" then assert(r.spell == names[19740] and r.spell2 == names[25782] and r.greater, "clic droit : " .. tostring(r.spell2)) end
+    end
+    Z.db.buffGroupAt = 2
+
+    -- classe melangee : un tank aux Rois ; role cache ; un choix « aucune » pour les tanks
+    roles[party[1].unit] = "TANK" Mixed("tank parmi les guerriers")
+    Z.db.blessingPick.TANK = 19740 assert(Rows(), "tank a la meme benediction : une seule ligne")
+    Z.db.blessingPick.TANK = 0 Mixed("tank sans benediction") Z.db.blessingPick = {}
+    roles[party[1].unit] = MakeSecret("TANK") Mixed("role cache")
+    roles = {}
+    -- melangee meme si le tank a deja la sienne ; deconnecte, il ne compte plus ; mort, il compte
+    roles[party[1].unit], own[party[1].unit] = "TANK", 20217 Mixed("tank deja beni")
+    UnitIsConnected = function(u) return u ~= party[1].unit end
+    assert(Z.GreaterPlan(Z.buffChecks[1]).WARRIOR.id == 19740, "deconnecte : ne compte pas") UnitIsConnected = old.connected
+    DEAD = { [party[1].unit] = true } Mixed("tank mort")
+    roles, own = {}, {} Rows()
+    assert(Plan() and Plan().id == 19740, "guerrier mort : il attend la meme") DEAD = false
+    roles, own = {}, {}
+    -- autre benediction de moi deja posee sur l'un d'eux : gardee ; la meme : rien n'empeche
+    own[party[1].unit] = 19742 Mixed("autre benediction de moi")
+    own[party[1].unit] = 25782 Z.db.buffGroupAt = 1 g = Rows() assert(g and g.count == 1, "la meme deja posee") own, Z.db.buffGroupAt = {}, 2
+    -- un autre paladin a mis Puissance a l'un d'eux : il attend Rois ; a tous : Rois superieure pour tous
+    theirs[party[1].unit] = 19740 Mixed("Puissance d'un autre paladin sur un seul")
+    for _, b in ipairs(party) do theirs[b.unit] = 25782 end
+    g = Rows() assert(g and g.spell == names[25898], "seconde benediction pour toute la classe : " .. tostring(g and g.spell)) theirs = {}
+    -- classe illisible : aucune superieure ; pas dans mes groupes ; champ de bataille
+    classes[party[2].unit] = MakeSecret("MAGE") g = Rows() assert(not g and Z.GreaterPlan(Z.buffChecks[1]) == nil, "classe illisible") classes[party[2].unit] = "WARRIOR"
+    Z.BuffGroupOK = function(u) return u ~= party[1].unit end Mixed("hors de mes groupes") Z.BuffGroupOK = old.groupOK
+    Z.BuffContext = function() return "pvp" end Simple("champ de bataille") assert(Plan() == nil, "champ de bataille : plan") Z.BuffContext = old.context
+    -- un guerrier sans case lue : les simples
+    party[1].blessing = nil
+    local plan = Z.GreaterPlan(Z.buffChecks[1]) assert(plan and plan.WARRIOR == false, "joueur sans lecture") Rows()
+    -- moi : toujours dans mes groupes a buffer
+    Rows()
+    Z.BuffGroupOK = function(u) return u ~= "player" end
+    assert(Z.GreaterPlan(Z.buffChecks[1]).PALADIN, "moi hors de mes groupes : ma classe melangee") Z.BuffGroupOK = old.groupOK
+    -- un guerrier encore en combat : le meme joueur garde sa lecture ; un autre a sa place n'en a pas de sure
+    do
+      local fight, guidOf, fighting = Z.BuffFighting, UnitGUID, true
+      local guids = {}
+      UnitGUID = function(u) return guids[u] or "id-" .. u end
+      Rows()
+      Z.BuffFighting = function(u) return fighting and u == party[1].unit end
+      Rows() local same = Plan()
+      guids[party[1].unit] = "id-autre" Rows() local another = Plan()
+      fighting = false Rows() local out = Plan()
+      Z.BuffFighting, UnitGUID = fight, guidOf
+      assert(same and same.id == 19740, "en combat, meme joueur : lecture perdue")
+      assert(another == false, "en combat, autre joueur : lecture de l'ancien gardee")
+      assert(out and out.id == 19740, "sorti de combat : relu")
+      -- mes sorts relus : les lectures gardees restent bonnes
+      Z:BuildData() assert(Plan() and Plan().id == 19740, "sorts relus : classe melangee")
+    end
+    -- une case cachee du meme joueur, avec une vieille lecture : ignoree
+    do
+      Rows()
+      local ghost = { unit = party[1].unit, blessing = { unit = party[1].unit, choice = 20217 }, IsVisible = function() return false end }
+      Z.buttons[#Z.buttons + 1] = ghost
+      local plan = Plan()
+      Z.buttons[#Z.buttons] = nil
+      assert(plan and plan.id == 19740, "case cachee prise pour la bonne")
+    end
+    -- en raid : tous les groupes sont lus ; un guerrier du groupe 8 sans case suffit a tout arreter
+    do
+      local first, second = party[1].unit, party[2].unit
+      UnitExists = function(u) return u == "raid1" or u == "raid2" or u == "raid40" end
+      UnitIsUnit = function(a, b) return a == b or a == "raid1" and b == "player" or a == "player" and b == "raid1" end
+      classes.raid1, classes.raid2, classes.raid40 = "PALADIN", "WARRIOR", "WARRIOR"
+      party[1].unit, party[2].unit, party[1].blessing.unit, party[2].blessing.unit = "raid2", "raid40", "raid2", "raid40"
+      RAID = true
+      local full = Z.GreaterPlan(Z.buffChecks[1])
+      party[2].blessing.unit = "raid9" -- la lecture d'un autre joueur ne compte jamais
+      local stale = Z.GreaterPlan(Z.buffChecks[1])
+      party[1].unit, party[2].unit, party[1].blessing, party[2].blessing, RAID = first, second, nil, nil, false
+      UnitExists, UnitIsUnit = function(u) return here[u] or false end, function(a, b) return a == b end
+      assert(full and full.WARRIOR and full.WARRIOR.id == 19740 and full.PALADIN, "raid : " .. tostring(full and full.WARRIOR))
+      assert(stale and stale.WARRIOR == false, "raid : lecture d'un autre joueur gardee")
+    end
+
+    -- composant : bas, le nombre ; absent, la simple et le mot en orange
+    bag = 2 g = Rows() assert(g and g.reagent == 2 and g.reagentItem == 21177, "stock bas")
+    bag = 0 C_Spell.IsSpellUsable = function(s) return not (type(s) == "string" and s:find("supérieure")), false end
+    Simple("sans Symbole des rois")
+    for _, r in ipairs(Z.BuffRows()) do if r.class == "WARRIOR" and not r.count then assert(r.reagent == 0 and not r.spell2, "composant manquant") end end
+    C_Spell.IsSpellUsable, bag = old.usable, 9
+
+    -- memoire : la superieure lancee compte pour toute la classe, pas pour moi
+    g = Rows()
+    assert(g, "ligne avant le sort")
+    TICK() RunUpdates()
+    -- cible illisible : rien de retenu, surtout pas pour ma propre classe
+    do
+      local clicked = Z.ClickedUnit
+      Z.ClickedUnit = function() return nil end
+      FireEvent("UNIT_SPELLCAST_SENT", "player", MakeSecret("x"), "c0", 25782)
+      FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "c0", 25782)
+      Z.ClickedUnit = clicked
+      assert(not Z.BuffMemoryLeft("player", names[25782], true, GetTime(), 0), "cible illisible : ma classe crue benie")
+    end
+    -- la touche du prochain buff lance la premiere ligne ; le sort parti, la classe n'est plus proposee en attendant l'aura
+    local first = Z.BuffRows()[1]
+    local key = _G.LyoruneNextBuff
+    assert(key.entry and key.entry.spell == first.spell and key:GetAttribute("unit") == first.unit, "touche : " .. tostring(key.entry and key.entry.spell))
+    key:SetAttribute("unit", g.unit) key:SetAttribute("spell", g.spell) key.entry = g
+    key:Run("PreClick", "LeftButton")
+    FireEvent("UNIT_SPELLCAST_SENT", "player", UnitName(g.unit), "c1", 25782)
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "c1", 25782)
+    local now = GetTime()
+    for _, b in ipairs(party) do assert((Z.BuffMemoryLeft(b.unit, names[25782], true, now, 0) or 0) > 0, "memoire de la classe : " .. b.unit) end
+    assert(not Z.BuffMemoryLeft("player", names[25782], true, now, 0), "memoire : une autre classe")
+
+    local after, left = Rows()
+    assert(not after and left == 0, "classe encore proposee juste apres le sort : " .. left)
+
+    -- mode test : une ligne par classe, un clic sert toute la classe
+    Z:TogglePreview(40)
+    local fake
+    for _, b in ipairs(Z:PreviewLive()) do for _, check in ipairs(Z.buffChecks) do if check.blessing then b.buffs[check] = true end end end
+    for _, r in ipairs(Z.BuffRows()) do if r.greater and r.count then fake = fake or r end end
+    assert(fake and fake.count >= 3, "mode test : pas de ligne de classe")
+    Z.PreviewBuffed(fake, fake.spell)
+    for _, r in ipairs(Z.BuffRows()) do assert(not (r.greater and r.count and r.class == fake.class), "mode test : classe encore proposee") end
+    -- clic droit sur la ligne d'un joueur, ou raccourci sur une fausse case : toute sa classe aussi
+    local live, check = Z:PreviewLive(), fake.check
+    for _, b in ipairs(live) do b.buffs[check] = true end
+    Z.PreviewBuffed({ fake = fake.players[1].fake, check = check }, fake.spell)
+    for _, one in ipairs(fake.players) do assert(not live[one.fake].buffs[check], "mode test : fausse case, classe oubliee") end
+    Z:TogglePreview()
+  end)
+  if Z.previewActive then Z:TogglePreview() end
+  C_Spell.GetSpellName, C_SpellBook.IsSpellKnown, UnitIsUnit, UnitClass, C_Spell.IsSpellUsable = old.name, old.known, old.isUnit, old.class, old.usable
+  UnitGroupRolesAssigned, Z.class, AURAS, RAID, GROUPED, UnitExists, C_Item = old.role, old.zclass, old.auras, old.raid, old.grouped, old.exists, old.item
+  Z.BuffGroupOK, DEAD, UnitIsConnected, Z.BuffContext = old.groupOK, old.dead, old.connected, old.context
+  for k in pairs(Z.db) do if saved[k] == nil then Z.db[k] = nil end end
+  for k, v in pairs(saved) do Z.db[k] = v end
+  for _, b in ipairs(Z.buttons) do if b.unit then Z.ForgetBuffs(b.unit) end end
+  Z:BuildData() Z:Refresh() RunUpdates()
+  assert(ok, err)
+end)
+
 step("C59 : mode test et cases intacts quand la largeur du texte de vie est secrete", function()
   -- En jeu, la largeur d'un texte secret (vie d'un vrai joueur, écrite par le jeu) est secrète : la comparer
   -- arrêtait Z:Refresh, le mode test ne s'affichait plus (1.63.0)
@@ -23260,6 +23470,7 @@ step("refonte des options, sous-lot 10j1 : Buffs et repartition, porteur du buff
     local group, sync = page.content.settings.buffGroupAt.part, page.content.settings.blessingSync.part
     assert(not group.dimmed and sync.dimmed, "druide : sort de groupe actif, entente grisee")
     assert(page.content.settings.spiritAll.part.dimmed, "druide : Esprit divin pour tout le monde grise")
+    assert(page.content.settings.greaterBlessings.part.dimmed, "druide : Benedictions superieures grisees")
     -- Repartition : rien de choisi, puis mon groupe 1 au trait d'or, les autres estompes, ma case nette
     Z.db.assignGroups = {}
     Z.SetOptions({ assignMark = true, assignFade = true, assignAccept = true, syncEnabled = true })

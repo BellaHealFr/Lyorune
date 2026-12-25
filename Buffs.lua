@@ -8,6 +8,8 @@
 -- ligne lance la version de groupe : moins de clics, moins de mana. Sur Forever, elle touche tout le raid
 -- (raid = true, Data.lua) : une ligne « Tout le raid » (« Tout le groupe » en groupe de 5) pour tous (C58) ; un
 -- sort de groupe qui ne toucherait que le groupe de 5 de sa cible aurait une ligne « Groupe N » par sous-groupe.
+-- Bénédictions supérieures du paladin (réglage « greaterBlessings ») : une ligne par classe, « Guerriers (4) », quand
+-- toute la classe attend la même bénédiction de moi (Z.GreaterPlan, BuffAssign.lua) ; mêmes seuil et composant.
 -- Le panneau se cache à l'entrée en combat (avant que le jeu ne verrouille ses boutons) et revient après.
 -- Un joueur hors de portée passe en fin de liste. Il lit ce que les cases ont déjà trouvé (b.missingBuff, Auras.lua) : aucune lecture d'aura en plus.
 
@@ -400,7 +402,8 @@ local function StillMissing(b, spell, read)
 	end
 	if not read then return true end
 	for _, missing in ipairs(b.missingBuffs or {}) do
-		if missing.spell == spell or missing.check.groupSpell == spell then return true end
+		local covers = missing.check.covers
+		if missing.spell == spell or missing.check.groupSpell == spell or covers and covers[spell] then return true end
 	end
 	for _, check in ipairs(read.waiting and Z.buffChecks or {}) do
 		if read.waiting[check.id] and check.spell == spell then return true end
@@ -605,14 +608,14 @@ function Z.UniqueDiagnostic()
 end
 
 -- Lignes du panneau : un buff après l'autre (ordre de Data.lua), un joueur ou un groupe entier par ligne
--- Joueurs couverts par une ligne « Groupe N » : { [unité] = { [check] = true } }, relu par les cases (Auras.lua,
--- Containers.lua) pour montrer l'icône de la version de groupe. Une case dont la couverture change est relue.
+-- Joueurs couverts par une ligne « Groupe N » : { [unité] = { [check] = true } } (ou la bénédiction supérieure de leur
+-- classe, à la place de true), relu par les cases (Auras.lua) pour montrer l'icône de la version de groupe. Une case dont la couverture change est relue.
 local coveredNow = {}
 local watched = {} -- { unit, spell, away } des joueurs triés par la portée : un changement relit le panneau
 
 local function SameCover(a, b)
-	for check in pairs(a or {}) do if not (b and b[check]) then return false end end
-	for check in pairs(b or {}) do if not (a and a[check]) then return false end end
+	for check, by in pairs(a or {}) do if not (b and b[check] == by) then return false end end
+	for check, by in pairs(b or {}) do if not (a and a[check] == by) then return false end end
 	return true
 end
 
@@ -627,10 +630,14 @@ local function KeepCover(covered)
 	end
 end
 
--- Ce buff manque à ce joueur, et la version de groupe le lui posera : l'icône à montrer sur sa case, sinon nil
+-- Ce buff manque à ce joueur, et la version de groupe le lui posera : l'icône à montrer sur sa case, son sort,
+-- et vrai pour une bénédiction supérieure (toute sa classe) ; sinon nil
 function Z.GroupCover(unit, check)
 	local mine = unit and coveredNow[unit]
-	return mine and mine[check] and check.groupIcon or nil
+	local by = mine and mine[check]
+	if not by then return nil end
+	if by == true then return check.groupIcon, check.groupSpell end
+	return by.icon, by.name, true
 end
 
 -- Composants comptés à la dernière lecture : { [objet] = nombre }. Un nombre qui change (achat, sort lancé) relit
@@ -639,10 +646,10 @@ local reagentSeen = {}
 
 -- Composant de la version de groupe voulue : compté même sans le réglage « reagentWarn » (un achat la rend lançable,
 -- le panneau se relit). Avec le réglage : 0 quand il manque et que la version simple est proposée à sa place, le
--- nombre quand il passe sous le seuil « reagentLow », sinon nil ; puis l'objet.
-local function ReagentState(check, groupSpell)
-	if not Z.GroupWanted(check) then return end
-	local item = Z.ReagentItem(check)
+-- nombre quand il passe sous le seuil « reagentLow », sinon nil ; puis l'objet. greater : bénédiction supérieure.
+local function ReagentState(check, groupSpell, greater)
+	if not greater and not Z.GroupWanted(check) then return end
+	local item = Z.ReagentItem(check, greater and greater.id)
 	local count = item and Z.ReagentCount(item)
 	if not count then return end
 	reagentSeen[item] = count
@@ -655,15 +662,21 @@ local function ReagentState(check, groupSpell)
 end
 
 function Z.BuffRows()
-	local result, covered, byCheck = {}, {}, {}
+	local result, covered, byCheck, plans = {}, {}, {}, {}
 	wipe(watched)
 	wipe(reagentSeen)
 	-- les entrées de chaque buff, par groupe, dans l'ordre de la liste (groupe puis nom), en une seule passe. Buff
-	-- dont la version de groupe touche tout le raid : tous les joueurs ensemble (groupe 1), familiers à part (0)
+	-- dont la version de groupe touche tout le raid : tous les joueurs ensemble (groupe 1), familiers à part (0). Bénédictions : une classe qui
+	-- attend la même de moi a sa clé (« WARRIOR »), les autres joueurs restent rangés par groupe.
 	for _, entry in ipairs(Missing()) do
 		local sorted = byCheck[entry.check]
 		if not sorted then sorted = { byGroup = {}, order = {} } byCheck[entry.check] = sorted end
 		local key = entry.check.raid and entry.group > 0 and 1 or entry.group
+		if entry.check.greater then
+			if plans[entry.check] == nil then plans[entry.check] = Z.GreaterPlan(entry.check) or false end
+			local choice = plans[entry.check] and entry.class and plans[entry.check][entry.class]
+			if choice and choice.name == entry.spell then key = entry.class end
+		end
 		local players = sorted.byGroup[key]
 		if not players then
 			players = {}
@@ -681,29 +694,36 @@ function Z.BuffRows()
 		local groupSpell = Z.GroupSpell(check)
 		local simple = Z.BuffWatched(check) or not groupSpell
 		local groupAt = simple and Z.db.buffGroupAt or 1
-		local reagent, reagentItem = ReagentState(check, groupSpell)
+		local groupReagent, groupItem = ReagentState(check, groupSpell)
 		-- composant manquant : dit seulement là où la version de groupe serait partie (assez de joueurs sans le buff)
 		local wantAt = Z.BuffWatched(check) and Z.db.buffGroupAt or 1
 		for _, group in ipairs(order) do
 			local players = byGroup[group]
+			local greater = type(group) == "string" and plans[check][group].greater or nil -- (toute une classe)
+			local cast, reagent, reagentItem = groupSpell, groupReagent, groupItem
+			if greater then
+				cast = Z.GreaterSpell(plans[check][group])
+				reagent, reagentItem = ReagentState(check, cast, greater)
+			end
+			local several = greater or group > 0 -- (0 : un familier, toujours seul)
 			-- seuls comptent les joueurs que le sort de groupe toucherait : à sa portée (un joueur loin garde sa
 			-- ligne à lui, en fin de liste). La ligne de groupe vise le premier que le jeu n'a pas refusé (C30).
 			-- Version de groupe seule cochée : personne n'a de ligne à lui, tous restent dans la ligne de groupe.
 			local reached, rest, aim = players, players, nil
-			if groupSpell and group > 0 then
+			if cast and several and #players >= groupAt then -- (en dessous : aucune ligne de groupe possible)
 				local near
 				if simple then reached, rest = {}, {} end
 				for _, entry in ipairs(players) do
-					local away = Away(entry.unit, groupSpell)
+					local away = Away(entry.unit, cast)
 					-- (faux joueur du mode test : rien à surveiller, il est « moi »)
-					if not entry.fake then watched[#watched + 1] = { entry.unit, groupSpell, away and true or false } end
+					if not entry.fake then watched[#watched + 1] = { entry.unit, cast, away and true or false } end
 					entry.away = away or nil
 					if simple then
 						if away then rest[#rest + 1] = entry else reached[#reached + 1] = entry end
 					end
 				end
 				for _, entry in ipairs(reached) do
-					if entry.fake or not Aside(entry.unit, groupSpell) then -- (faux joueur : ma mise de côté ne compte pas)
+					if entry.fake or not Aside(entry.unit, cast) then -- (faux joueur : ma mise de côté ne compte pas)
 						if not entry.away then near = near or entry end
 						aim = aim or entry
 					end
@@ -712,20 +732,20 @@ function Z.BuffRows()
 			end
 			local grouped = aim and #reached >= groupAt
 			if grouped then
-				result[#result + 1] = { check = check, spell = groupSpell, icon = check.groupIcon or check.icon, unit = aim.unit,
-					group = group, count = #reached, players = reached, whole = check.raid,
+				result[#result + 1] = { check = check, spell = cast, icon = greater and greater.icon or check.groupIcon or check.icon,
+					unit = aim.unit, class = greater and group or nil, greater = greater, group = group, count = #reached, players = reached, whole = check.raid,
 					reagent = reagent, reagentItem = reagentItem }
 				for _, entry in ipairs(reached) do
 					if not entry.fake then -- (le faux groupe ne couvre jamais ma vraie case)
 						covered[entry.unit] = covered[entry.unit] or {}
-						covered[entry.unit][check] = true
+						covered[entry.unit][check] = greater or true
 					end
 				end
 			end
 			if simple then
-				local short = reagent == 0 and group > 0 and #players >= wantAt and 0 or nil
+				local short = reagent == 0 and several and #players >= wantAt and 0 or nil
 				for _, entry in ipairs(grouped and rest or players) do
-					result[#result + 1] = { check = check, spell = entry.spell, spell2 = groupSpell, icon = entry.icon,
+					result[#result + 1] = { check = check, spell = entry.spell, spell2 = cast, icon = entry.icon, greater = greater,
 						unit = entry.unit, name = entry.name, class = entry.class, away = grouped and entry.away, fake = entry.fake,
 						reagent = short, reagentItem = short and reagentItem }
 				end
@@ -787,7 +807,8 @@ local function RowEnter(self)
 		GameTooltip:AddLine(Z.L["Un autre joueur : /lyorune porteur en survolant sa case."], 0.8, 0.8, 0.8, true)
 	end
 	if self.spell2Name then
-		local key = self.spell2Raid and "Clic droit : %s (tout le raid)" or "Clic droit : %s (tout son groupe)"
+		local key = self.spell2Class and "Clic droit : %s (toute sa classe)"
+			or self.spell2Raid and "Clic droit : %s (tout le raid)" or "Clic droit : %s (tout son groupe)"
 		GameTooltip:AddLine(L[key]:format(self.spell2Name), 0.8, 0.8, 0.8)
 	end
 	if self.reagent then
@@ -897,9 +918,11 @@ local function Build()
 end
 
 -- Qui reçoit la version de groupe d'une ligne : « Tout le raid » (faux raid du mode test compris), « Tout le
--- groupe » en groupe de 5, ou « Groupe N » pour un sort qui ne touche que le groupe de sa cible
+-- groupe » en groupe de 5, « Guerriers » pour une bénédiction supérieure, ou « Groupe N » pour un sort qui ne touche
+-- que le groupe de sa cible
 local function GroupLabel(entry)
 	local L = Z.L
+	if entry.greater then return L[Z.blessingClassNames[entry.class] or entry.class] end
 	if not entry.whole then return L["Groupe %d"]:format(entry.group) end
 	local raid
 	if Z.previewActive then raid = Z:PreviewSize() > 5 else raid = IsInRaid() end
@@ -915,13 +938,19 @@ local function ReagentNote(entry)
 	return Z.L["composants : %d"]:format(count)
 end
 
+-- Couleur d'une ligne de groupe : celle de la classe pour une bénédiction supérieure, sinon l'or
+local function Color(entry)
+	if entry.greater then return Z.ClassColor(entry.class) end
+	return unpack(UI.accent)
+end
+
 -- Texte d'une entrée : « Tout le raid (nombre) », « Nom (tank) » ou le nom, suivi du composant en orange s'il y a
 -- lieu ; et sa couleur
 local function EntryText(entry)
 	local note = ReagentNote(entry)
 	note = note and "  |cffff9933" .. note .. "|r" or ""
 	if entry.count then
-		return GroupLabel(entry) .. "  |cffb3b3b3(" .. entry.count .. ")|r" .. note, unpack(UI.accent)
+		return GroupLabel(entry) .. "  |cffb3b3b3(" .. entry.count .. ")|r" .. note, Color(entry)
 	elseif entry.why then
 		return entry.name .. "  |cffb3b3b3(" .. entry.why .. ")|r" .. note, Z.ClassColor(entry.class)
 	end
@@ -939,8 +968,8 @@ local function Arm(button, entry)
 	button.sample = entry.sample
 	button.zFake = FakeOf(entry) and entry or nil -- (mode test)
 	button.unitToken, button.spellName, button.spell2Name, button.why = entry.unit, entry.spell, entry.spell2, entry.why
-	button.spell2Raid = entry.spell2 and entry.check.raid
-	button.reagent, button.reagentItem, button.groupName = entry.reagent, entry.reagentItem, entry.check.groupSpell
+	button.spell2Raid, button.spell2Class = entry.spell2 and entry.check.raid, entry.spell2 and entry.greater ~= nil
+	button.reagent, button.reagentItem, button.groupName = entry.reagent, entry.reagentItem, entry.greater and entry.greater.name or entry.check.groupSpell
 	-- attributs du jeu posés seulement s'ils changent (la même ligne revient à chaque relecture du panneau)
 	if button.armed and button.armUnit == unit and button.armSpell1 == spell1 and button.armSpell2 == spell2
 		and button.armDown == down then return end

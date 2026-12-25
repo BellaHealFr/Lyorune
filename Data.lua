@@ -389,7 +389,8 @@ Z.raidBuffs = {
 	},
 	PALADIN = {
 		{ blessing = { 19740, 19742, 20217, 20911 }, -- Bénédictions de puissance, de sagesse, des rois, du sanctuaire
-		  greater = { 25782, 25894, 25898, 25899 } }, -- leurs versions supérieures, dans le même ordre : celle d'un autre
+		  greater = { 25782, 25894, 25898, 25899 } }, -- leurs versions supérieures (toute une classe du raid, 1 heure comme la
+		                                -- simple ; réglage « greaterBlessings »), dans le même ordre : celle d'un autre
 		                                -- paladin vaut la simple (jamais proposée par-dessus) ; une absente du jeu est ignorée
 		{ 25780, self = true, tank = true }, -- Fureur vertueuse (menace : un soigneur ou un DPS n'en veut pas)
 		{ aura = { 465, 19746, 7294, 20218, 19876, 19888, 19891 }, self = true, oneEach = true, -- Auras : dévotion, concentration,
@@ -452,6 +453,9 @@ Z.blessingForTree = {
 Z.blessingSlots = { "TANK", "HEALER", "WARRIOR", "ROGUE", "HUNTER", "PALADIN", "SHAMAN", "DRUID", "PRIEST", "MAGE", "WARLOCK" }
 Z.blessingSlotNames = { TANK = "Tanks", HEALER = "Soigneurs", WARRIOR = "Guerrier", ROGUE = "Voleur", HUNTER = "Chasseur",
 	PALADIN = "Paladin", SHAMAN = "Chaman", DRUID = "Druide", PRIEST = "Prêtre", MAGE = "Mage", WARLOCK = "Démoniste" }
+-- Une ligne de bénédiction supérieure : toute une classe (« Guerriers (4) »)
+Z.blessingClassNames = { WARRIOR = "Guerriers", ROGUE = "Voleurs", HUNTER = "Chasseurs", PALADIN = "Paladins", SHAMAN = "Chamans",
+	DRUID = "Druides", PRIEST = "Prêtres", MAGE = "Mages", WARLOCK = "Démonistes" }
 -- Bénédictions utiles seulement aux joueurs à mana (Sagesse) : jamais proposées à un guerrier ou un voleur, même
 -- quand un autre paladin a déjà posé toutes les autres
 Z.manaBlessings = { [19742] = true }
@@ -600,12 +604,19 @@ function Z.BuffCheck(entry)
 			if spellName then Z.choiceNames[spellName] = { line = check.id, id = id } end
 		end
 		if #check.choices == 0 then return end
-		-- version supérieure posée : elle compte pour la simple (Auras.lua, bénédictions d'un autre paladin)
+		-- version supérieure posée : elle compte pour la simple (Auras.lua, bénédictions d'un autre paladin). Apprise,
+		-- elle peut être lancée à sa place (choice.greater, Z.GreaterPlan)
 		for i, id in ipairs(entry.greater or {}) do
 			local greater, simple = Z.SpellName(id), choices[i] and Z.SpellName(choices[i])
 			if greater and simple then
 				check.covers = check.covers or {}
 				check.covers[greater] = simple
+				for _, choice in ipairs(Z.Knows(id) and check.choices or {}) do
+					if choice.id == choices[i] then
+						choice.greater = { id = id, name = greater, icon = Z.SpellIcon(id) }
+						check.greater = true
+					end
+				end
 			end
 		end
 		check.blessing, check.weapon, check.aura = entry.blessing ~= nil, entry.weapon ~= nil, entry.aura ~= nil
@@ -646,6 +657,19 @@ function Z.GroupSpell(check)
 	return check.groupSpell
 end
 
+-- Bénédictions supérieures voulues ici : réglage allumé, une au moins apprise, bénédictions suivies. Jamais là où le
+-- jeu cache les buffs (champ de bataille, arène) : rien ne dit alors ce que porte le reste de la classe.
+function Z.GreaterWanted(check)
+	return check.greater and Z.db.greaterBlessings and Z.BuffContext() ~= "pvp" and not Z.AurasHidden() and Z.BuffWatched(check) or false
+end
+
+-- La version supérieure de cette bénédiction, si elle peut partir maintenant (composant, mana ; comme Z.GroupSpell)
+function Z.GreaterSpell(choice)
+	local usable = C_Spell.IsSpellUsable and C_Spell.IsSpellUsable(choice.greater.name)
+	if not Z.IsSecret(usable) and usable == false then return end
+	return choice.greater.name
+end
+
 -- Composant de la version de groupe (objet de marchand), par rang : { sort du rang, objet }, le plus haut rang
 -- d'abord. Seul compte l'objet du plus haut rang que je connais : c'est lui que le jeu lance. Numéros vérifiés
 -- hors jeu (addon porté sur Forever, sa liste des composants). Une version de groupe ajoutée : sa ligne ici.
@@ -655,12 +679,17 @@ Z.reagents = {
 	[27683] = { { 27683, 17029 } },                    -- Prière de protection contre l'Ombre : Chandelle sacrée
 	[21849] = { { 21850, 17026 }, { 21849, 17021 } }, -- Don du fauve : Racine-épine sauvage, Baies sauvages
 	[23028] = { { 23028, 17020 } },                    -- Illumination des arcanes : Poudre des arcanes
+	[25782] = { { 25916, 21177 }, { 25782, 21177 } }, -- Bénédictions supérieures : Symbole des rois (données du jeu, build 71619)
+	[25894] = { { 25918, 21177 }, { 25894, 21177 } },
+	[25898] = { { 25898, 21177 } },
 }
 Z.reagentFree = 1225503 -- talent qui retire le coût en composants de tous les sorts (même source)
 
--- L'objet que demande la version de groupe de ce buff, sinon nil (aucun composant, ou talent qui les retire)
-function Z.ReagentItem(check)
-	local ranks = check.groupId and Z.reagents[check.groupId]
+-- L'objet que demande la version de groupe de ce buff, sinon nil (aucun composant, ou talent qui les retire).
+-- greaterId : celui de cette bénédiction supérieure
+function Z.ReagentItem(check, greaterId)
+	local id = greaterId or check.groupId
+	local ranks = id and Z.reagents[id]
 	-- (Z.KnowsRank, Clicks.lua : le jeu ne répond oui que pour le plus haut rang appris)
 	if not ranks or Z.KnowsRank(Z.reagentFree) then return end
 	for _, rank in ipairs(ranks) do

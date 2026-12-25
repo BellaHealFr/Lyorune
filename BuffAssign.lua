@@ -237,6 +237,63 @@ function Z.BlessingFor(check, unit, taken)
 end
 
 ----------------------------------------------------------------------------------------------------
+-- Bénédictions supérieures (réglage greaterBlessings) : une par classe
+----------------------------------------------------------------------------------------------------
+-- Le sort touche tous les joueurs de la classe de sa cible, dans tout le raid. Il n'est proposé que si chacun d'eux
+-- doit recevoir la même bénédiction de moi (demande de l'auteur, 25 décembre 2026 : classe mélangée, un tank aux Rois
+-- parmi des guerriers à la Puissance, les simples restent). Aucun message en plus : l'entente donne déjà à chaque
+-- paladin sa bénédiction pour chaque ligne, deux paladins bénissent donc la même classe sans se gêner.
+local function True(value) return not issecret(value) and value and true or false end
+
+-- Numéro de la bénédiction que ce joueur doit porter de moi, d'après la dernière lecture de sa case (b.blessing, Auras.lua) ;
+-- false : aucune, inconnue, ou une autre de moi déjà posée sur lui (gardée)
+local function WantedOn(check, unit, state)
+	if issecret(UnitGroupRolesAssigned(unit)) then return false end -- un tank caché ressemble à n'importe quel guerrier
+	if not Z.BuffGroupOK(unit) and not Z.IsMe(unit) then return false end -- pas un de mes groupes à buffer (moi : toujours)
+	if True(UnitIsDeadOrGhost(unit)) then -- mort : plus aucun buff
+		local choice = Z.BlessingFor(check, unit)
+		return choice and choice.id or false
+	end
+	if not state or state.unread or not state.choice then return false end
+	if state.held and state.held ~= Z.SpellName(state.choice) then return false end
+	return state.choice
+end
+
+-- { [classe] = la bénédiction (check.choices) que toute la classe attend de moi, false si elle est mélangée }, ou nil :
+-- pas de version supérieure ici. Un joueur déconnecté ne compte pas ; une classe illisible : les simples partout.
+function Z.GreaterPlan(check)
+	if not check.blessing or not Z.GreaterWanted(check) then return nil end
+	local plan = {}
+	local known = {} -- (par numéro : les tables de check.choices sont refaites quand mes sorts changent)
+	for _, choice in ipairs(check.choices) do if choice.greater then known[choice.id] = choice end end
+	local function Add(class, id)
+		local choice = id and known[id] or false
+		if plan[class] == nil then plan[class] = choice elseif plan[class] ~= choice then plan[class] = false end
+	end
+	if Z.previewActive then -- mode test : chaque faux joueur attend la première (Z.PreviewMissing)
+		for class in pairs(Z.blessingClassNames) do Add(class, check.choices[1].id) end
+		return plan
+	end
+	local states = {}
+	for _, b in ipairs(Z.buttons or {}) do -- (cases visibles : une case cachée garde une vieille lecture)
+		if b.unit and not b.extra and b:IsVisible() and b.blessing and b.blessing.unit == b.unit then states[b.unit] = b.blessing end
+	end
+	local raid = IsInRaid()
+	for i = raid and 1 or 0, raid and 40 or 4 do
+		local unit = raid and "raid" .. i or i == 0 and "player" or "party" .. i
+		local exists, online = UnitExists(unit), UnitIsConnected(unit)
+		if (issecret(exists) or exists) and (issecret(online) or online ~= false) then
+			local class = select(2, UnitClass(unit))
+			if not class or issecret(class) then return nil end
+			local state = states[unit]
+			if not state and Z.IsMe(unit) then state = states.player or Z.hiddenSelf and Z.hiddenSelf.blessing end
+			Add(class, WantedOn(check, unit, state))
+		end
+	end
+	return plan
+end
+
+----------------------------------------------------------------------------------------------------
 -- 4. Entente entre paladins : annonces
 ----------------------------------------------------------------------------------------------------
 local function BlessingCheck()
