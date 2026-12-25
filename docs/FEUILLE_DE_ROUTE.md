@@ -1453,7 +1453,7 @@ signalement d'un joueur.
 - [x] « En raid seulement » (`raidOnly`) : cadre « Groupe » et ses familiers cachés seul et en groupe ; tanks, cible et
   épinglés gardent leur interrupteur (décision de l'auteur, 25 décembre 2026).
 - [x] Retour à la ligne des grands raids (`groupWrap`, 2 à 5 groupes par rangée), en rangement par groupe : vrais
-  cadres, mode test et miniature de l'Accueil. Reste : essai en jeu.
+  cadres, mode test et miniature de l'Accueil. Essayé en jeu par l'auteur le 25 décembre 2026.
 
 ### Étape 43 : thème « Forever »
 - [ ] Sixième thème fait avec les textures du jeu, assorti aux nouveaux cadres de Forever (éléments natifs).
