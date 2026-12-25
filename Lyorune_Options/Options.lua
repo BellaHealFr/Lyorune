@@ -3785,7 +3785,7 @@ function HOME.RaidFrame(page, width)
 	function box:Update()
 		local name = HOME.SizeProfile()
 		self.profile = name
-		local function Draw() Z.WithRaidLayout((HOME.RaidCount()) > 5, function() self:Paint() end) end
+		local function Draw() Z.WithMembers((HOME.RaidCount()), function() self:Paint() end) end
 		if name then Z.WithProfile(name, Draw) else Draw() end
 		-- (hauteur posée réglages rendus : la page qui se range relit vos vrais réglages)
 		Fit(self, self.tall)
@@ -6893,7 +6893,7 @@ end
 
 -- Fausses cases côte à côte dans un dessin (figure de bande, vignette), centrées en hauteur : specs = { { class,
 -- health, w, h (taille à l'écran), k (réduction : la case est dessinée à w / k et réduite, textes compris), with
--- (réglages du choix montré), pose (l'état entier de la case, à la place de class, health, range, role et mana), index (le faux joueur : 1, le chef), alpha (opacité en plus de la sienne), range (1 : hors de portée), role, mana }, ... }.
+-- (réglages du choix montré), members (dessinée comme dans un groupe de tant de joueurs : Z.WithMembers), pose (l'état entier de la case, à la place de class, health, range, role et mana), index (le faux joueur : 1, le chef), alpha (opacité en plus de la sienne), range (1 : hors de portée), role, mana }, ... }.
 -- Renvoie la largeur et la hauteur prises, marges comprises.
 function ILL.PaintCells(art, specs, gap, pad)
 	art.cells = art.cells or {}
@@ -6903,11 +6903,12 @@ function ILL.PaintCells(art, specs, gap, pad)
 		art.cells[i] = cell
 		local k, who = s.k or 1, ILL.APP.PLAYERS[s.class] or { 3, 100 }
 		local side = 0 -- icônes hors de la case (Z.SideRoom) : la case suivante s'écarte d'autant
-		ILL.With(s.with, function()
+		local function Draw()
 			Z.DrawFakeCell(cell, s.index or who[1], false, s.w / k, s.h / k, nil, Z.FakePose(s.pose or { class = s.class, health = s.health or who[2],
 				range = s.range, role = s.role, mana = s.mana }))
 			side = Z.SideRoom(s.w / k, s.h / k) * k
-		end)
+		end
+		ILL.With(s.with, function() if s.members then Z.WithMembers(s.members, Draw) else Draw() end end)
 		cell:SetScale(k)
 		if s.alpha then cell:SetAlpha(cell:GetAlpha() * s.alpha) end
 		cell:ClearAllPoints()
@@ -6952,7 +6953,7 @@ ILL.Size = ILL.Make(function()
 	local k = db.scale / 100
 	local function Group(w, h)
 		local specs = {}
-		for i, class in ipairs({ "WARRIOR", "DRUID", "MAGE" }) do specs[i] = { class = class, w = w * k, h = h * k, k = k } end -- (k : textes compris, comme l'échelle des vrais cadres)
+		for i, class in ipairs({ "WARRIOR", "DRUID", "MAGE" }) do specs[i] = { class = class, w = w * k, h = h * k, k = k, members = 5 } end -- (k : textes compris, comme l'échelle des vrais cadres)
 		return specs
 	end
 	local function Px(v) return math.floor(v * k + 0.5) end -- (légendes : la taille à l'écran, échelle comprise)
@@ -6967,7 +6968,7 @@ ILL.Size = ILL.Make(function()
 		if Z:Shape().shrink then -- (Z.CellSize : les mêmes seuils que les vraies cases, 11 à 20 puis 21 à 40 joueurs)
 			for _, raid in ipairs({ { 20, "11 à 20 joueurs : %d × %d" }, { 40, "21 à 40 joueurs : %d × %d" } }) do
 				local w, h = Z.CellSize(raid[1])
-				local fig = ILL.CellsFig("raid" .. raid[1], { { class = "MAGE", w = w * k, h = h * k, k = k } }, "autoShrink",
+				local fig = ILL.CellsFig("raid" .. raid[1], { { class = "MAGE", w = w * k, h = h * k, k = k, members = raid[1] } }, "autoShrink",
 					L[raid[2]]:format(Px(w), Px(h)))
 				fig.br = raid[1] == 20 -- (une seconde rangée : la première garde sa taille réelle, sans réduction)
 				figs[#figs + 1] = fig

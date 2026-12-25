@@ -26166,6 +26166,66 @@ step("Profils par taille : apercu sans charger, preparation en un clic", functio
   assert(ok, err)
 end)
 
+step("Miniature et taille des cases : nom et icones places pour la case reduite d'un grand raid", function()
+  local db = Z.db
+  local saved = {}
+  for _, key in ipairs({ "shape", "width", "height", "fontSize", "powerHeight", "autoShrink", "pets", "layout", "sizePreview", "scale", "showName" }) do saved[key] = db[key] end
+  local grouped_ = IsInGroup
+  IsInGroup = function() return false end
+  local ok, err = pcall(function()
+    for _, id in ipairs({ "TILE", "BAR", "BANNER" }) do
+      local shape = Z.shapes[id]
+      db.shape = id
+      for _, key in ipairs(Z.shapeKeys) do db[key] = shape[key] end
+      db.width = math.min(Z.limits.width[2], shape.width + 40)
+      db.height = math.min(Z.limits.height[2], shape.height + 10)
+      db.autoShrink, db.pets, db.layout, db.sizePreview, db.scale, db.showName = true, "RAID", "GROUP", false, 100, true
+      Z:Refresh()
+      local fullW = Z.CellSize()
+      assert((Z.CellSize(40)) < fullW, id .. " : la case doit retrecir")
+      -- la reference : le mode test a 40, qui compte ses joueurs
+      Z:TogglePreview(40)
+      local ref = Z:PreviewCells(40)[1]
+      local want = { ref:GetWidth(), ref.nameW, ref.textW, ref.iconSize, ref.rows.hots.size, ref.rows.debuffs.size }
+      local petW, petH = Z.PetSize()
+      Z:TogglePreview()
+      Z:ToggleOptions("Accueil")
+      local page = Z:OptionsWindow().Select("Accueil")
+      local raid
+      for _, part in ipairs(page.parts) do if part.widget.seg and part.widget.cells then raid = part.widget end end
+      local first = 1
+      for i, b in ipairs(raid.seg.segments) do if b.selected then first = i end end
+      raid.seg.segments[first == 4 and 1 or 4]:Click()
+      raid.seg.segments[4]:Click()
+      raid:Update()
+      local cell = raid.cells[1]
+      local got = { cell:GetWidth(), cell.nameW, cell.textW, cell.iconSize, cell.rows.hots.size, cell.rows.debuffs.size }
+      for i in ipairs(want) do assert(got[i] == want[i], id .. ", miniature a 40, mesure " .. i .. " : " .. tostring(got[i]) .. " au lieu de " .. tostring(want[i])) end
+      local pet = raid.pets[1]
+      assert(pet and pet:IsShown() and pet:GetWidth() == petW and pet:GetHeight() == petH, id .. " : familier de la case reduite")
+      assert((Z.CellSize()) == fullW, id .. " : taille des vraies cases rendue")
+      raid.seg.segments[first]:Click()
+      -- la bande « Taille des cases » : meme case reduite
+      page = Z:OptionsWindow().Select("Apparence")
+      local art
+      for _, band in ipairs(page.bands or {}) do
+        for _, fig in ipairs(band.figs or {}) do if fig.arts and fig.arts.raid40 then art = fig.arts.raid40 end end
+      end
+      if not art then page = Z:OptionsWindow().Select("Disposition") for _, band in ipairs(page.bands or {}) do for _, fig in ipairs(band.figs or {}) do if fig.arts and fig.arts.raid40 then art = fig.arts.raid40 end end end end
+      assert(art and art.cells, "vignette de 21 a 40 joueurs")
+      for _, band in ipairs(page.bands) do band:Update() end
+      assert(art.cells[1].nameW == want[2] and art.cells[1].iconSize == want[4], id .. ", vignette 21 a 40 : nom " .. tostring(art.cells[1].nameW) .. " au lieu de " .. want[2])
+      Z:OptionsWindow():Hide()
+    end
+    assert(not pcall(Z.WithMembers, 40, function() error("casse") end) and (Z.CellSize()) == db.width, "rendu apres une erreur")
+  end)
+  IsInGroup = grouped_
+  if Z.previewActive then Z:TogglePreview() end
+  for key, value in pairs(saved) do db[key] = value end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("Prereglages Sobre, Standard, Complet (1.79.0)", function()
   local L, db = Z.L, Z.db
   local saved = {}

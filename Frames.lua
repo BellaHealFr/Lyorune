@@ -230,10 +230,23 @@ end
 -- Taille d'une case, réduite en grand raid si l'option est cochée (C62 : moins fort qu'avant, 0,7 effaçait les
 -- icônes et le nom). En mode test, on compte les faux joueurs : l'aperçu à 40 montre la vraie taille d'un raid de 40.
 -- members : un nombre de joueurs donné (cadre de raid en miniature de l'Accueil des options).
+local drawnMembers -- joueurs d'un dessin des options (Z.WithMembers) ; nil : la situation du moment
 local function ShrinkFactor(members)
 	if not db.autoShrink then return 1 end
-	members = members or (Z.previewActive and Z:PreviewSize() or GetNumGroupMembers())
+	members = members or drawnMembers or (Z.previewActive and Z:PreviewSize() or GetNumGroupMembers())
 	return members > 20 and 0.85 or members > 10 and 0.92 or 1
+end
+
+-- Fait fn() comme dans un groupe de count joueurs (dessins des options) : taille des cases et des familiers, place du
+-- nom et des icônes, disposition de raid au-delà de 5 (Z.WithRaidLayout). La situation d'avant est rendue ensuite,
+-- même si fn échoue.
+function Z.WithMembers(count, fn)
+	local kept, ranges = drawnMembers, Z.SwapPlacementRanges(nil)
+	drawnMembers = count
+	local ok, err = pcall(Z.WithRaidLayout, count > 5, fn)
+	drawnMembers = kept
+	Z.SwapPlacementRanges(ranges)
+	if not ok then error(err, 0) end
 end
 
 -- La réduction suit la forme (Z.shapes, Themes.lua, « shrink ») : "WIDTH" (Barre, Bandeau) seulement en largeur,
