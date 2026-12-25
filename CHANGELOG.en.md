@@ -6,6 +6,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.80.0] - 2026-12-25
+
+### Added
+
+- Prepare one profile per size: a button in Profiles and sharing creates a profile for each group size that has none (5, 10, 20, 40 players), with your current settings, and links it to its size. No profile is replaced.
+- Preview of the planned profile, on the Home page: the miniature of your raid frame takes the look of the profile planned for 5, 10, 20 or 40 players, without loading it. Off by default, works with automatic profiles.
+
+### Improved
+
+- Checking "Switch profile automatically" applies the profile of the current size right away, without waiting for the group to change.
+
+### Fixed
+
+- Options: with 20 or 40 players, the Home page miniature and the cell size previews place the name and icons like your real shrunk cells.
+
 ## [1.79.0] - 2026-12-25
 
 ### Added
@@ -1550,6 +1565,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.80.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.79.0...v1.80.0
 [1.79.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.78.0...v1.79.0
 [1.78.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.77.0...v1.78.0
 [1.77.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.76.0...v1.77.0

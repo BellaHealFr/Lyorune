@@ -6,6 +6,21 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.80.0] - 2026-12-25
+
+### Ajouté
+
+- Préparer un profil par taille : un bouton, dans Profils et partage, crée un profil pour chaque taille de groupe qui n'en a pas (5, 10, 20, 40 joueurs), avec vos réglages du moment, et le relie à sa taille. Aucun profil n'est remplacé.
+- Aperçu du profil prévu, sur l'Accueil : la miniature de votre cadre de raid prend l'apparence du profil prévu pour 5, 10, 20 ou 40 joueurs, sans le charger. Éteint au départ, avec les profils automatiques.
+
+### Amélioré
+
+- Cocher « Changer de profil tout seul » applique tout de suite le profil de la taille du moment, sans attendre que le groupe change.
+
+### Corrigé
+
+- Options : à 20 ou 40 joueurs, la miniature de l'Accueil et les vignettes de « Taille des cases » placent le nom et les icônes comme vos vraies cases réduites.
+
 ## [1.79.0] - 2026-12-25
 
 ### Ajouté
@@ -1550,6 +1565,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.80.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.79.0...v1.80.0
 [1.79.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.78.0...v1.79.0
 [1.78.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.77.0...v1.78.0
 [1.77.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.76.0...v1.77.0

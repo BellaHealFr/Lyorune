@@ -8,6 +8,19 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.80.0", date = "2026-12-25",
+		added = {
+			"Préparer un profil par taille : un bouton, dans Profils et partage, crée un profil pour chaque taille de groupe qui n'en a pas (5, 10, 20, 40 joueurs), avec vos réglages du moment, et le relie à sa taille. Aucun profil n'est remplacé.",
+			"Aperçu du profil prévu, sur l'Accueil : la miniature de votre cadre de raid prend l'apparence du profil prévu pour 5, 10, 20 ou 40 joueurs, sans le charger. Éteint au départ, avec les profils automatiques.",
+		},
+		improved = {
+			"Cocher « Changer de profil tout seul » applique tout de suite le profil de la taille du moment, sans attendre que le groupe change.",
+		},
+		fixed = {
+			"Options : à 20 ou 40 joueurs, la miniature de l'Accueil et les vignettes de « Taille des cases » placent le nom et les icônes comme vos vraies cases réduites.",
+		},
+	},
+	{
 		version = "1.79.0", date = "2026-12-25",
 		added = {
 			"Trois préréglages en haut de l'Accueil : Sobre (l'essentiel pour soigner), Standard (comme à l'installation) et Complet (cible, sorts incantés sur vous, pertes de contrôle...). Un clic choisit ce qui s'affiche sur vos cases, pour le profil en cours seulement.",
