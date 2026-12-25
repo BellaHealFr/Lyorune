@@ -209,6 +209,8 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 
 <img src="images/runes/p.png" alt="" width="40">
 
+- Three one-click presets at the top of the Home page: Simple (the essentials), Standard (as installed), Full (target,
+  spells cast on me, loss of control...). "Undo" brings my settings back.
 - One profile per group size, battleground and specialization, applied automatically; if I want, one per battleground
   size (10, 15, 40).
 - Profile as soon as you enter an instance (optional): in raids and battlegrounds, the profile for the size the instance

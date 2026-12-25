@@ -216,6 +216,8 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 
 <img src="images/runes/p.png" alt="" width="40">
 
+- Trois préréglages en un clic, en haut de l'Accueil : Sobre (l'essentiel), Standard (le départ), Complet (cible,
+  sorts incantés sur moi, pertes de contrôle...). « Revenir » rend mes réglages.
 - Un profil par taille de groupe, champ de bataille et spécialisation, appliqué tout seul ; si je veux, un par taille
   de champ de bataille (10, 15, 40).
 - Profil dès l'entrée en instance (au choix) : en raid et en champ de bataille, le profil de la taille prévue par

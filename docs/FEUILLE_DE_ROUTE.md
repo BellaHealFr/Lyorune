@@ -1442,7 +1442,7 @@ signalement d'un joueur.
   encadre, icônes comprises (une phrase, pas de carte en plus).
 
 ### Étape 41 : trois préréglages
-- [ ] Sobre, Standard, Complet en haut des options : de simples jeux de valeurs appliqués sur `Z.defaults`, aucun
+- [x] Sobre, Standard, Complet en haut de l'Accueil (1.79.0) : de simples jeux de valeurs appliqués sur `Z.defaults`, aucun
   réglage en double ; le joueur règle ensuite chaque détail comme avant.
 
 ### Étape 42 : disposition par taille de groupe (en grande partie faite)

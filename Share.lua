@@ -300,6 +300,7 @@ function Z:Import(code)
 	Z.RaiseCell() -- la taille reçue convient peut-être à une autre forme (les décalages se calculent dessus)
 	-- code d'avant la 1.49.0 : ses décalages partent des anciennes places d'origine
 	if next(places) and (placesVersion or 1) < 2 then Z.MigratePlacement(nil, places) end
+	Z.displayUndo = nil
 	Z:Refresh()
 	Z:ApplyClicks()
 	Z:RefreshAlerts()
@@ -323,6 +324,7 @@ function Z:UndoImport()
 		if type(copy[key]) == "table" and (key ~= "placement" or mine) then Z.db[key] = copy[key] end
 	end
 	Z.db.importBackup = nil
+	Z.displayUndo = nil
 	Z:Refresh()
 	Z:ApplyClicks()
 	Z:RefreshAlerts()
@@ -488,6 +490,77 @@ function Z:UndoPreset()
 end
 
 ----------------------------------------------------------------------------------------------------
+-- Préréglages Sobre, Standard, Complet (1.79.0, haut de l'Accueil) : un clic choisit ce qui s'affiche sur les cases,
+-- jamais leur forme, taille, placement ou couleurs, ni les clics, listes, annonces et sons. Une seule table : ce qui
+-- s'écarte de l'installation. Un réglage absent d'une colonne y garde sa valeur d'installation (Z.defaults) ;
+-- Standard n'en écarte aucun. Seulement des réglages qui suivent le profil (jamais Z.notInProfile) : un clic ne
+-- change que le profil en cours. Le préréglage en cours n'est pas enregistré : il se lit dans les réglages.
+----------------------------------------------------------------------------------------------------
+Z.displays = {
+	{ "SOBER", "Sobre", { overhealWarn = false, healLanding = false, hotPrediction = false, hotPending = false,
+		channelMark = false, fiveSecondRule = false, manaEdge = 0, threatGlow = 0, showLeader = false } },
+	{ "STANDARD", "Standard", {} },
+	{ "FULL", "Complet", { absorbText = true, otherHots = true, showTarget = true, hitMark = true, castOnMe = true,
+		castTarget = true, castCC = true, ccFirst = true, locShow = true, locHealer = true, charmShow = true,
+		defStyle = "SPLIT" } },
+}
+
+-- Les valeurs d'un préréglage : tous les réglages de la table, ceux d'un autre préréglage compris
+function Z.DisplayValues(id)
+	local own
+	for _, display in ipairs(Z.displays) do
+		if display[1] == id then own = display[3] end
+	end
+	if not own then return end
+	local values = {}
+	for _, display in ipairs(Z.displays) do
+		for key in pairs(display[3]) do values[key] = Z.defaults[key] end
+	end
+	for key, value in pairs(own) do values[key] = value end
+	return values
+end
+
+local function Holds(values)
+	for key, value in pairs(values) do
+		if Z.db[key] ~= value then return false end
+	end
+	return true
+end
+
+-- Le préréglage en cours, ou nil : les réglages du joueur ne sont aucun des trois
+function Z.DisplayNow()
+	for _, display in ipairs(Z.displays) do
+		if Holds(Z.DisplayValues(display[1])) then return display[1] end
+	end
+end
+
+-- « Revenir » rend les réglages d'avant : essayer les trois à la suite garde ceux du départ. Oublié quand un profil,
+-- un import ou une remise à zéro change les réglages (Z.displayUndo = nil).
+function Z:ApplyDisplay(id)
+	local values = Z.DisplayValues(id)
+	if not values then return end
+	if not (Z.displayUndo and Z.DisplayNow()) then
+		local undo = {}
+		for key in pairs(values) do undo[key] = Z.db[key] end
+		Z.displayUndo = undo
+	end
+	for key, value in pairs(values) do Z.db[key] = value end
+	Z:Refresh()
+	return true
+end
+
+function Z.CanUndoDisplay()
+	return Z.displayUndo ~= nil and not Holds(Z.displayUndo)
+end
+
+function Z:UndoDisplay()
+	if not Z.CanUndoDisplay() then return end
+	for key, value in pairs(Z.displayUndo) do Z.db[key] = value end
+	Z.displayUndo = nil
+	Z:Refresh()
+end
+
+----------------------------------------------------------------------------------------------------
 -- Mes profils (#24) : mes réglages d'apparence enregistrés sous un nom. Les clics, les macros, les listes et les
 -- annonces n'en font pas partie (Z.notInProfile, Core.lua) : ils restent les mêmes quel que soit le profil.
 -- Le profil en cours est enregistré tout seul avant d'en changer et à la déconnexion : ce que l'on règle pendant
@@ -601,6 +674,7 @@ function Z:LoadProfile(name, auto)
 	if active ~= name and Z.db.profiles[active] then Z.db.profiles[active] = Snapshot() end
 	local places = not auto and ProfilePlaces(name)
 	ApplyProfile(Z.db, profile)
+	Z.displayUndo = nil
 	if places then Z.TakePlacements(places) end
 	Z.db.activeProfile = name
 	Z:Refresh()
@@ -699,7 +773,10 @@ function Z:CopyProfileParts(from, to, parts)
 	if places then
 		if to == active then Z.TakePlacements(places) else profiles[to].places = CopyTable(places) end
 	end
-	if to == active then Z:Refresh() end
+	if to == active then
+		Z.displayUndo = nil
+		Z:Refresh()
+	end
 	return true, (L["%d réglages copiés de « %s » vers « %s »."]):format(count, from, to)
 end
 

@@ -26008,6 +26008,123 @@ step("Sorts d'ennemi ranges par usage dans la fenetre de choix (1.78.0)", functi
   assert(ok, err)
 end)
 
+step("Prereglages Sobre, Standard, Complet (1.79.0)", function()
+  local L, db = Z.L, Z.db
+  local saved = {}
+  for key in pairs(Z.DisplayValues("STANDARD")) do saved[key] = db[key] end
+  local forbidden = { shape = 1, width = 1, height = 1, theme = 1, color = 1, clicks = 1, hoverKeys = 1, placement = 1,
+    debuffMode = 1, manaBars = 1, rescue = 1, groupCooldowns = 1, totemPanel = 1, cooldownPanel = 1, missingBuffs = 1 }
+  local count = 0
+  for key in pairs(saved) do
+    count = count + 1
+    assert(Z.defaults[key] ~= nil and not Z.notInProfile[key] and not forbidden[key], "reglage interdit : " .. key)
+  end
+  assert(count == 21, "nombre de reglages : " .. count)
+  for _, display in ipairs(Z.displays) do
+    for key, value in pairs(display[3]) do
+      assert(type(value) == type(Z.defaults[key]) and value ~= Z.defaults[key], display[1] .. " : ecart inutile : " .. key)
+      if Z.choices[key] then
+        local known
+        for _, choice in ipairs(Z.choices[key]) do known = known or choice[1] == value end
+        assert(known, display[1] .. " : choix inconnu : " .. key)
+      elseif Z.limits[key] then assert(value >= Z.limits[key][1] and value <= Z.limits[key][2], key .. " hors limites") end
+    end
+  end
+  local function Others() -- tous les autres reglages simples
+    local list = {}
+    for key in pairs(Z.defaults) do
+      if saved[key] == nil and type(db[key]) ~= "table" then list[#list + 1] = key .. "=" .. tostring(db[key]) end
+    end
+    table.sort(list)
+    return table.concat(list, "|")
+  end
+  Z.displayUndo = nil
+  for key, value in pairs(Z.DisplayValues("STANDARD")) do db[key] = value end
+  assert(Z.DisplayNow() == "STANDARD" and not Z.CanUndoDisplay(), "installation : Standard")
+  -- mes reglages a moi, puis les trois a la suite : Revenir rend les miens
+  db.threatGlow, db.absorbText = 30, true
+  assert(Z.DisplayNow() == nil, "un detail change : aucun des trois")
+  local before = Others()
+  for _, id in ipairs({ "SOBER", "FULL", "STANDARD", "SOBER" }) do
+    assert(Z:ApplyDisplay(id) and Z.DisplayNow() == id, "applique : " .. id)
+    assert(Others() == before, "un autre reglage a change : " .. id)
+  end
+  assert(db.manaEdge == 0 and db.showLeader == false and db.showTarget == false, "sobre")
+  Z:UndoDisplay()
+  assert(db.threatGlow == 30 and db.absorbText == true and db.showLeader == true and not Z.CanUndoDisplay(), "revenir")
+  assert(not Z:ApplyDisplay("INCONNU"))
+  -- un detail change apres un clic : le clic suivant garde ce detail
+  Z:ApplyDisplay("SOBER") db.showLeader = true Z:ApplyDisplay("FULL") Z:UndoDisplay()
+  assert(db.showLeader == true and db.manaEdge == 0, "revenir apres un detail")
+  -- un profil charge : plus rien a rendre
+  local profiles, active = db.profiles, db.activeProfile
+  db.profiles, db.activeProfile = {}, ""
+  Z:SaveProfile("Essai A") Z:ApplyDisplay("FULL") Z:SaveProfile("Essai B")
+  Z:LoadProfile("Essai A")
+  assert(Z.displayUndo == nil and Z.DisplayNow() ~= "FULL", "profil charge")
+  Z:LoadProfile("Essai B")
+  assert(Z.DisplayNow() == "FULL", "le prereglage suit le profil")
+  -- tous les autres chemins qui changent les reglages d'un coup l'oublient aussi
+  local whole = {}
+  for key, value in pairs(db) do whole[key] = type(value) == "table" and CopyTable(value) or value end
+  local function Forgets(name, fn)
+    Z.displayUndo = { manaEdge = 40 }
+    fn()
+    assert(Z.displayUndo == nil, "Revenir garde l'ancien etat apres : " .. name)
+  end
+  Forgets("copie d'un profil", function() assert(Z:CopyProfileParts("Essai A", "Essai B", { Apparence = true })) end)
+  Forgets("import", function() assert(Z:Import(Z:Export())) end)
+  Forgets("import annule", function() assert(Z:UndoImport()) end)
+  Forgets("remise a zero", function() Z:ResetAll() end)
+  for key in pairs(db) do if whole[key] == nil then db[key] = nil end end
+  for key, value in pairs(whole) do db[key] = value end
+  Z:BuildData() Z:Refresh() Z:ApplyClicks()
+  db.profiles, db.activeProfile = profiles, active
+  for key, value in pairs(Z.DisplayValues("FULL")) do db[key] = value end
+  -- les vignettes de l'Accueil, sous le profil
+  Z:ToggleOptions("Accueil")
+  local page = Z:OptionsWindow().Select("Accueil")
+  local box = page.parts[2].widget
+  assert(box.picks and #box.picks.tiles == 3, "vignettes sous le profil")
+  box:Update()
+  assert(box.picks.tiles[3].chosen and box.said:GetText():find(L["Complet"], 1, true), "Complet en cours")
+  local plates = Z.EnemyPlatesShown
+  Z.EnemyPlatesShown = function() return false end
+  box:Update() assert(box.said:GetText():find("V", 1, true), "barres de nom masquees : le dire")
+  Z.EnemyPlatesShown = plates
+  box.picks.tiles[1]:Click()
+  assert(Z.DisplayNow() == "SOBER" and box.picks.tiles[1].chosen and box.undo:GetAlpha() == 1, "clic sur Sobre")
+  box.undo:Click()
+  assert(Z.DisplayNow() == "FULL" and box.undo:GetAlpha() < 1, "Revenir")
+  -- une rune d'or de « Vos reglages changes » : la ligne suit toute seule
+  local rune
+  for _, part in ipairs(page.parts) do
+    for _, row in ipairs(part.widget.rows or {}) do if row.key == "absorbText" and row:IsShown() then rune = row.rune end end
+  end
+  assert(rune, "chiffre du bouclier absent des reglages changes")
+  rune:Click()
+  assert(db.absorbText == false and box.said:GetText() == L["En cours : vos réglages."], "rune d'or : la ligne ne suit pas")
+  -- vignettes : la couronne du chef sauf en Sobre, le soin d'un autre soigneur en Complet, rien hors de la case
+  local shape, outside = db.shape, db.iconsOutside
+  db.shape, db.iconsOutside = "BAR", true
+  Z.SetOptions({ threatGlow = 40 }) Z.FlushOptionDrawings()
+  for i, tile in ipairs(box.picks.tiles) do
+    local cell = tile.art.cells[1]
+    assert((cell.leader:IsShown() and true or false) == (i > 1), "couronne, vignette " .. i)
+    assert(tile.art:GetWidth() <= tile:GetWidth() - 16, "la case deborde de la vignette " .. i)
+  end
+  db.shape, db.iconsOutside = shape, outside
+  -- « Annuler mes changements » oublie aussi l'ancien etat
+  local undo = Z:OptionsWindow().undo
+  Z.displayUndo = { manaEdge = 40 }
+  assert(undo:IsShown(), "Annuler cache") undo.armed = true undo:Run("OnClick", "LeftButton")
+  assert(Z.displayUndo == nil, "Annuler mes changements garde l'ancien etat")
+  Z:ToggleOptions()
+  for key, value in pairs(saved) do db[key] = value end
+  Z.displayUndo = nil
+  Z:Refresh()
+end)
+
 step("Controle mental : case, raccourcis du groupe, message, infobulle, options, mode test", function()
   local L = Z.L
   local keys = { "charmShow", "charmMode", "charmAlert", "enemyGuard", "autoRes", "color", "showTarget" }

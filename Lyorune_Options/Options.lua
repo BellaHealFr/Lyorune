@@ -6788,7 +6788,7 @@ end
 
 -- Fausses cases côte à côte dans un dessin (figure de bande, vignette), centrées en hauteur : specs = { { class,
 -- health, w, h (taille à l'écran), k (réduction : la case est dessinée à w / k et réduite, textes compris), with
--- (réglages du choix montré), alpha (opacité en plus de la sienne), range (1 : hors de portée), role, mana }, ... }.
+-- (réglages du choix montré), pose (l'état entier de la case, à la place de class, health, range, role et mana), index (le faux joueur : 1, le chef), alpha (opacité en plus de la sienne), range (1 : hors de portée), role, mana }, ... }.
 -- Renvoie la largeur et la hauteur prises, marges comprises.
 function ILL.PaintCells(art, specs, gap, pad)
 	art.cells = art.cells or {}
@@ -6799,7 +6799,7 @@ function ILL.PaintCells(art, specs, gap, pad)
 		local k, who = s.k or 1, ILL.APP.PLAYERS[s.class] or { 3, 100 }
 		local side = 0 -- icônes hors de la case (Z.SideRoom) : la case suivante s'écarte d'autant
 		ILL.With(s.with, function()
-			Z.DrawFakeCell(cell, who[1], false, s.w / k, s.h / k, nil, Z.FakePose({ class = s.class, health = s.health or who[2],
+			Z.DrawFakeCell(cell, s.index or who[1], false, s.w / k, s.h / k, nil, Z.FakePose(s.pose or { class = s.class, health = s.health or who[2],
 				range = s.range, role = s.role, mana = s.mana }))
 			side = Z.SideRoom(s.w / k, s.h / k) * k
 		end)
@@ -6945,15 +6945,16 @@ end, ILL.LookKeys(), true)
 -- specsOf(valeur) renvoie les cases ; world : sur le paysage.
 -- Le dessin d'une vignette attend son tour (ILL.Later), et que sa ligne soit à l'écran : la cinquantaine de cases des
 -- vignettes d'Apparence, créées d'un coup, figeait le jeu ; celles qu'on ne regarde pas ne sont jamais créées.
-function ILL.QueueTile(tile, paint)
+function ILL.QueueTile(tile, paint, weight)
 	if tile.queued then return end
 	tile.queued = true
-	ILL.Later(1, function()
+	ILL.Later(weight or 1, function()
 		tile.queued = nil
 		paint(tile, tile.value)
 	end, function() return ILL.IsAway(tile:GetParent()) end)
 end
-function ILL.CellPick(specsOf, height, world)
+-- weight : 3 pour une case chargée (icônes, viseur, menace) : une seule vignette par image, comme une bande
+function ILL.CellPick(specsOf, height, world, weight)
 	height = height or ILL.APP.PICK_H
 	local function Paint(tile, value)
 		local art, A = tile.art, ILL.APP
@@ -6968,7 +6969,7 @@ function ILL.CellPick(specsOf, height, world)
 	-- Redessin aussi à son tour (un réglage changé redessinait les 70 vignettes dans la même image : le clic figeait
 	-- le jeu, retour de l'auteur, 11/12/2026) ; une vignette déjà dans la file n'y entre pas deux fois
 	return { height = height, look = true, state = ILL.DbState, draw = function(tile)
-		ILL.QueueTile(tile, Paint)
+		ILL.QueueTile(tile, Paint, weight)
 	end }
 end
 -- Les vignettes d'Apparence suivent l'allure des cases : look = true, redessinées à chaque réglage changé, page à
@@ -7018,6 +7019,65 @@ ILL.PICK_MANA_COLOR = { height = 14, draw = function(tile, value)
 	local c = Z.manaColors[value] or Z.manaColors.BLUE
 	art.swatch:SetColorTexture(c[1], c[2], c[3], 1)
 end }
+
+-- Préréglages Sobre, Standard, Complet (Z.displays, Share.lua), sous le profil actif de l'Accueil : une vignette par
+-- préréglage, la même case dessinée avec ses réglages ; dessous, celui en cours et « Revenir »
+HOME.DISPLAY_HELP = "Un clic choisit ce que montrent vos cases, pour le profil en cours. La forme, la taille, les couleurs, les raccourcis et les sons ne changent pas. Ce que vous avez coupé ailleurs reste coupé. Chaque détail se règle ensuite dans les chapitres."
+HOME.DISPLAY_TIPS = {
+	SOBER = "L'essentiel pour soigner. Sans alerte de gaspillage, éclat du soin, soins sur la durée sur la barre, trait de canalisation, règle des 5 secondes, halo de menace, liseré de mana ni couronne.",
+	STANDARD = "Comme à l'installation, pour tout ce que Sobre et Complet changent.",
+	FULL = "Standard, avec la case de votre cible, le joueur qu'elle frappe, les sorts incantés sur vous, les pertes de contrôle, les soins des autres soigneurs, le chiffre des boucliers et qui a posé chaque défensif.",
+}
+HOME.DISPLAY_ART = ILL.CellPick(function(id)
+	local values = Z.DisplayValues(id)
+	-- (la place du dessin : icônes dans la case, un seul soin à moi, pour que celui d'un autre soigneur garde la sienne)
+	values.iconsOutside, values.hotCount = false, 1
+	return { { index = 1, w = 130, h = 44, with = values, pose = Z.FakePose({ class = "WARRIOR", name = "Torvald", health = 55, mine = 12,
+		hotLeft = Z.hotSpells[Z.class] and 14 or 0, shield = 20, threat = 3, hots = (Z.PoseHots(1, { 0.7 })), otherRest = 0.5, aim = values.hitMark, target = false,
+		focus = false }) } }
+end, 56, nil, 3)
+function HOME.Display(page, width)
+	local box = CreateFrame("Frame", nil, page)
+	local choices, names = {}, {}
+	for i, display in ipairs(Z.displays) do
+		names[display[1]] = L[display[2]]
+		choices[i] = { display[1], L[display[2]] }
+	end
+	local picks = UI.Picks(box, L["Ce qui s'affiche"], choices, Z.DisplayNow, function(id)
+		Z:ApplyDisplay(id)
+		RefreshShownPages()
+	end, HOME.DISPLAY_ART, LINE.INDENT, width)
+	picks:SetPoint("TOPLEFT")
+	picks:SetScript("OnShow", nil) -- (box.Update s'en charge)
+	box.picks = picks
+	box.said = Note(box, "", LINE.INDENT, -picks:GetHeight() - 4, width - LINE.INDENT - 130)
+	box.undo = UI.Button(box, L["Revenir"], 110, 24, function()
+		Z:UndoDisplay()
+		RefreshShownPages()
+	end)
+	box.undo:SetPoint("TOPRIGHT", 0, -picks:GetHeight())
+	box.undo.label:SetJustifyH("CENTER")
+	box:SetSize(width, picks:GetHeight() + 32)
+	box.Update = function()
+		picks:Update()
+		local now, plates = Z.DisplayNow(), Z.db.hitMark and ILL.PlatesText()
+		local said = now and L["En cours : %s."]:format(names[now]) or L["En cours : vos réglages."]
+		box.said:SetText(plates and now == "FULL" and said .. " " .. plates or said)
+		local can = Z.CanUndoDisplay()
+		box.undo:SetAlpha(can and 1 or 0.45)
+		box.undo:EnableMouse(can)
+	end
+	box:SetScript("OnShow", box.Update)
+	box:Update()
+	Explain(box, L["Ce qui s'affiche"], HOME.DISPLAY_HELP)
+	Explain(box.undo, L["Revenir"], "Vos réglages d'avant les préréglages, ou d'avant le dernier si vous avez changé un détail entre deux.")
+	Register(page, L["Ce qui s'affiche"], box, L[HOME.DISPLAY_HELP])
+	for _, tile in ipairs(picks.tiles) do
+		tile.tip = L[HOME.DISPLAY_TIPS[tile.value]]
+		Register(page, names[tile.value], tile, tile.tip)
+	end
+	return box
+end
 
 -- Rendu en un clic : opacité des cadres et opacité hors de portée d'un coup ; la vignette dont les deux valeurs sont
 -- celles des réglages est allumée. Pas un réglage : les deux curseurs le sont.
@@ -9597,8 +9657,11 @@ do
 	local corners, presets = {}, { { "Rendu en un clic", Help("PRESETS") } }
 	for i, point in ipairs(Z.CORNERS) do corners[i] = { ILL.CORNER_NAMES[point], LINE.CornerHelp } end
 	for _, p in ipairs(ILL.PRESETS) do presets[#presets + 1] = { p[2] } end
+	local displays = One("Ce qui s'affiche", HOME.DISPLAY_HELP)
+	for _, display in ipairs(Z.displays) do displays[#displays + 1] = { display[2], HOME.DISPLAY_TIPS[display[1]] } end
 	LINE.FIND = {
 		[ActiveProfile] = One("Profil actif", HOME.PROFILE_HELP),
+		[HOME.Display] = displays,
 		[HOME.RaidFrame] = One("Taille du groupe montré", HOME.SIZE_HELP),
 		[HOME.Binds] = One("Vos raccourcis", HOME.BINDS_HELP),
 		[HOME.ListBinds] = One("Mes raccourcis", HOME.BINDS_HELP),
@@ -9656,6 +9719,7 @@ local function Chapters()
 			-- (seulement s'il y en a), la dernière version, Découvrir
 			{ "Profil actif", bare = true, {
 				{ "custom", ActiveProfile },
+				{ "custom", HOME.Display, only = function() return true end }, -- (relue à chaque réglage changé, touche V comprise)
 			} },
 			{ "Votre cadre de raid", {
 				{ "custom", HOME.RaidFrame },
@@ -11232,6 +11296,7 @@ end
 local function UndoChanges()
 	if not opened then return end
 	for key, value in pairs(opened) do Z.db[key] = Copy(value) end
+	Z.displayUndo = nil -- (préréglages, Share.lua)
 	if Z.MacrosUndone then Z.MacrosUndone() end -- Mes macros, si elle est ouverte, reprend sa macro
 	Z:Refresh()
 	Z:RefreshAlerts()

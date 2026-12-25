@@ -977,6 +977,7 @@ function Z:ResetAll()
 			Z.db[key] = type(value) == "table" and CopyTable(value) or value
 		end
 	end
+	Z.displayUndo = nil -- (préréglages, Share.lua)
 	Z:BuildData() -- repropose les clics de la classe
 	Z:Refresh()
 	Z:ApplyClicks()
