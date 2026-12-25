@@ -1213,7 +1213,7 @@ local function Concerns(check, unit, me)
 	if unit:find("pet", 1, true) then return false end
 	if check.self and not me then return false end
 	if not me and not check.raid and not Z.BuffGroupOK(unit) then return false end
-	if check.mana and not Z.UsesMana(unit) then return false end
+	if Z.BuffNeedsMana(check) and not Z.UsesMana(unit) then return false end
 	return Z.BuffFollowed(check) -- version simple ou version de groupe cochée
 end
 Z.BuffConcerns = Concerns -- aussi pour les repères des buffs dessinés par le jeu (Containers.lua)
@@ -1330,7 +1330,9 @@ local function FindMissingBuffs(b, unit)
 				end
 			end
 			if choice or not check.blessing then -- (aucune bénédiction à poser : rien à reposer non plus)
+				-- (noMana : Esprit divin sur un joueur sans mana, retenu pour suivre le réglage même en combat, Due)
 				watch[#watch + 1] = { check = check, names = check.names, own = own, at = now + left,
+					noMana = check.everyone and not Z.UsesMana(unit) or nil,
 					spell = choice and choice.name or check.spell, icon = choice and choice.icon or check.icon }
 			end
 			if left <= 0 and not Z.BuffCastable(check) then
@@ -1774,7 +1776,8 @@ local function Due(b, unit, enemy)
 			end
 		end
 		if left <= 0 then
-			if Z.BuffCastable(entry.check) then due[#due + 1] = entry end
+			local wanted = not (entry.noMana and Z.BuffNeedsMana(entry.check))
+			if wanted and Z.BuffCastable(entry.check) then due[#due + 1] = entry end
 		else
 			soonest = math.min(soonest, left)
 		end

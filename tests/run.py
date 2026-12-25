@@ -779,6 +779,53 @@ step("mode test vivant : buffs manquants du faux groupe poses d'un clic", functi
   assert(group2 and group2.whole and group2.count == without and group2.spell == robust.groupSpell,
     "C58 : ligne Tout le raid : " .. tostring(group2 and group2.count) .. " sur " .. without)
   assert(Z.BuffGroupLabel(group2) == Z.L["Tout le raid"], "C58 : libelle " .. Z.BuffGroupLabel(group2))
+  -- « Esprit divin pour tout le monde » : les faux joueurs sans mana suivent tout de suite, dans les deux sens
+  -- (faux groupe rouvert avec Esprit divin seul : le faux client ne connait pas toujours ce sort)
+  do
+    local checks = Z.buffChecks
+    local spirit = { id = 14752, ids = { 14752 }, names = {}, spell = "Esprit divin", icon = 1, groupSpell = "Priere d'Esprit",
+      groupId = 27681, groupIcon = 2, mana = true, everyone = true, raid = true }
+    Z:TogglePreview()
+    Z.buffChecks = { spirit }
+    local ok, err = pcall(function()
+      Z:TogglePreview(5)
+      local fake = Z:PreviewLive()
+      local index
+      for i = 1, 5 do if i ~= 2 and Z.classPower[(Z.PreviewMember(i))] then index = index or i end end
+      assert(index and fake[index].buffs[spirit], "a l'ouverture : Esprit divin retenu pour un faux joueur sans mana")
+      local function State(on)
+        Z.db.spiritAll = on Z:RefreshPreview()
+        local listed, shown = false, 0
+        for _, e in ipairs(Z.PreviewMissing()) do if e.fake == index then listed = true end end
+        for _, c in ipairs(Z:PreviewCells(5)) do
+          if c:IsShown() and c.zIndex == index then
+            for _, icon in ipairs(c.buffList or {}) do if icon:IsShown() then shown = shown + 1 end end
+          end
+        end
+        return listed, shown
+      end
+      local listedOff, off = State(false)
+      local listedOn, on = State(true)
+      assert(not listedOff and listedOn and on == off + 1, "mode test : " .. tostring(listedOff) .. " " .. tostring(listedOn) .. " " .. off .. " " .. on)
+      listedOff = State(false)
+      assert(not listedOff, "Esprit divin eteint, encore propose")
+      -- la priere touche tout le raid, meme ceux que le reglage cache
+      Z.PreviewBuffed({ check = spirit, players = { { fake = 3 } } }, spirit.groupSpell)
+      for i = 1, 5 do assert(not fake[i].buffs[spirit], "priere : " .. i) end
+      -- releve : sans ses buffs, celui que le reglage cache compris
+      local s = fake[index]
+      s.health, s.offer, s.acceptIn = 0, GetTime() - 10, 3
+      Z.PreviewTick()
+      assert(s.health > 0 and s.buffs[spirit], "releve : Esprit divin non retenu")
+    end)
+    if Z.previewActive then Z:TogglePreview() end
+    Z.db.spiritAll, Z.buffChecks = false, checks
+    assert(ok, err)
+    Z:TogglePreview(10)
+    live, cells = Z:PreviewLive(), Z:PreviewCells(10)
+    rows, group2 = Z.BuffRows(), nil
+    for _, row in ipairs(rows) do if row.count and row.check == robust then group2 = row end end
+  end
   -- un clic sur le bandeau : le vrai buff part sur moi, le faux joueur ne le manque plus
   Z:UpdateBuffPanel()
   local tile = LyoruneBuffsTile1
@@ -8949,8 +8996,58 @@ step("etape 26 a : buffs complets (quatre classes, JcE et JcJ, toutes les absenc
     assert(me.missingBuff == me.missingBuffs[1] and me.buffIcon:IsShown(), "icone de la case : le premier")
     classes[other.unit] = "WARRIOR" Update()
     assert(Ids(other) == "1243,976", "Esprit divin propose a un guerrier : " .. Ids(other))
+    -- « Esprit divin pour tout le monde » (eteint au depart) : guerrier, voleur, chasseur ; jamais un familier ; le
+    -- buff de mana du mage ne change pas
+    assert(Z.defaults.spiritAll == false and Z.notInProfile.spiritAll, "spiritAll : depart")
+    for _, class in ipairs({ "WARRIOR", "ROGUE", "HUNTER" }) do
+      classes[other.unit] = class
+      Z.SetOptions({ spiritAll = true }) RunUpdates()
+      assert(Ids(other) == "1243,14752,976", "Esprit divin pour tout le monde, " .. class .. " : " .. Ids(other))
+      Z.SetOptions({ spiritAll = false }) RunUpdates()
+      assert(Ids(other) == "1243,976", "Esprit divin eteint, " .. class .. " : " .. Ids(other))
+    end
+    Z.db.spiritAll = true
+    for _, check in ipairs(Z.buffChecks) do
+      if check.id == 14752 then
+        assert(Z.BuffConcerns(check, other.unit, false) and not Z.BuffConcerns(check, "partypet1", false), "familier : jamais")
+      end
+    end
+    assert(Z.BuffNeedsMana(Z.raidBuffs.MAGE[1]), "Intelligence des arcanes : toujours la mana")
+    Z.db.spiritAll = false
     classes[other.unit] = nil
     -- toutes les absences d'un joueur : une ligne chacune dans le panneau
+    -- decoche en plein combat : le repere gris part tout de suite, sans attendre la fin du combat
+    do
+      local off = { pve = false, pvp = false }
+      Z.db.buffWatch = { [1243] = off, [21562] = off, [976] = off, [27683] = off }
+      classes[other.unit] = "WARRIOR" Z.db.spiritAll = true Update()
+      local function Shown()
+        local count = 0
+        for _, icon in ipairs(other.buffList or {}) do if icon:IsShown() then count = count + 1 end end
+        return count
+      end
+      assert(Ids(other) == "14752" and Shown() == 1, "guerrier, hors combat : " .. Ids(other) .. " " .. Shown())
+      COMBAT = true Update()
+      assert(Shown() == 1, "guerrier, en combat : " .. Shown())
+      Z.SetOptions({ spiritAll = false }) Update()
+      local after = Shown()
+      Z.SetOptions({ spiritAll = true }) Update()
+      local again = Shown()
+      COMBAT = false Z.db.spiritAll = false Z.db.buffWatch = {} classes[other.unit] = nil Update()
+      assert(after == 0 and again == 1, "reglage change en combat : " .. after .. " " .. again)
+    end
+    -- (« Esprit divin pour tout le monde » : un guerrier compte pour la version de groupe)
+    classes[other.unit] = "WARRIOR" Z.db.buffGroupAt = 2
+    local function SpiritCount()
+      Update()
+      for _, row in ipairs(Z.BuffRows()) do if row.count and row.check.id == 14752 then return row.count end end
+      return 0
+    end
+    local manaOnly = SpiritCount()
+    Z.db.spiritAll = true
+    local everyone = SpiritCount()
+    assert(everyone >= 2 and everyone > manaOnly, "guerrier hors de la version de groupe : " .. manaOnly .. " " .. everyone)
+    Z.db.spiritAll = false classes[other.unit] = nil
     Z.db.buffGroupAt = 5 Update()
     local mine = 0
     for _, row in ipairs(Z.BuffRows()) do if row.unit == me.unit and not row.count then mine = mine + 1 end end
@@ -21469,6 +21566,20 @@ step("refonte des options, sous-lot 10d1 : Accueil (profil sur une ligne, cadre 
   Z.db.width = Z.defaults.width + 2
   Z.RefreshOptionPages()
   assert(page.titles[4]:IsShown(), "un reglage change : la partie revient")
+  -- la rune d'or retablit le reglage : la miniature, sur la meme page, est redessinee
+  do
+    local drawn, update, row = 0, raid.Update, nil
+    for _, part in ipairs(page.parts) do
+      for _, one in ipairs(type(part.widget.rows) == "table" and part.widget.rows or {}) do
+        if type(one) == "table" and one.key == "width" and one.rune then row = one end
+      end
+    end
+    assert(row, "ligne du reglage change")
+    raid.Update = function(self, ...) drawn = drawn + 1 return update(self, ...) end
+    row.rune:Run("OnClick")
+    raid.Update = update
+    assert(Z.db.width == Z.defaults.width and drawn >= 1, "reglage retabli, miniature pas redessinee : " .. Z.db.width .. " " .. drawn)
+  end
   for key, value in pairs(before) do Z.db[key] = value end
   Z.buffChecks = oldChecks
   Z:SetPreviewSize(oldSize)
@@ -23148,6 +23259,7 @@ step("refonte des options, sous-lot 10j1 : Buffs et repartition, porteur du buff
     -- Grise selon la classe : Sort de groupe des sans version de groupe ; Entente entre paladins sans benediction
     local group, sync = page.content.settings.buffGroupAt.part, page.content.settings.blessingSync.part
     assert(not group.dimmed and sync.dimmed, "druide : sort de groupe actif, entente grisee")
+    assert(page.content.settings.spiritAll.part.dimmed, "druide : Esprit divin pour tout le monde grise")
     -- Repartition : rien de choisi, puis mon groupe 1 au trait d'or, les autres estompes, ma case nette
     Z.db.assignGroups = {}
     Z.SetOptions({ assignMark = true, assignFade = true, assignAccept = true, syncEnabled = true })

@@ -125,6 +125,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
   before it ends by default).
 - Out of combat, the next one shows under your frames in a thin strip, and one click casts it.
 - Separate switches for combat and for battlegrounds.
+- Priest: Divine Spirit for players who use mana, or for everyone (optional).
 - In combat, a key recasts your single-target buff on its holder.
 
 ### Who buffs whom

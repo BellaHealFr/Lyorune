@@ -193,6 +193,7 @@ Z.defaults = {
 	buffPlace = "FRAMES",      -- où : collé sous les cadres, à la forme des cases (départ), ou fenêtre posée où l'on veut
 	buffWatch = {},            -- « Mes buffs » : buffWatch[numéro du buff] = { pve = bool, pvp = bool, [arbre de talents] = { pve, pvp } } ; absent : le départ de Data.lua
 	buffRenew = 75,            -- proposer à nouveau un buff qui finit dans moins de N secondes (0 : seulement s'il manque)
+	spiritAll = false,         -- Esprit divin pour tout le monde, pas seulement les joueurs à mana (Data.lua, Z.BuffNeedsMana)
 	buffGroupAt = 3,           -- joueurs sans le buff à partir desquels la version de groupe (tout le raid) est proposée
 	buffGroups = {},           -- groupes de raid que je buffe : buffGroups[3] = false écarte le groupe 3 ; vide : tous (BuffAssign.lua)
 	blessingPick = {},         -- bénédiction par type de joueur : blessingPick.TANK = numéro du sort, 0 = aucune ; absent : le départ
@@ -407,7 +408,7 @@ Z.notInProfile = {
 	profiles = true, activeProfile = true, autoProfile = true, autoProfiles = true, bgSizes = true, zoneProfile = true, sizePreview = true,
 	language = true, newsMode = true, syncEnabled = true, versionNotice = true, acceptConfigs = true, resSync = true, showRunes = true, windowTheme = true, optionsScale = true,
 	reduceMotion = true, magicEffects = true, logoAnimation = true, errorNotice = true, tutorialDone = true, wizardDone = true,
-	buffPanel = true, combatKey = true, buffPlace = true, castIndicator = true, buffWatch = true, buffRenew = true, buffGroupAt = true,
+	buffPanel = true, combatKey = true, buffPlace = true, castIndicator = true, buffWatch = true, buffRenew = true, buffGroupAt = true, spiritAll = true,
 	cooldownPanel = true, cooldownShow = true, cooldownIgnored = true, groupCooldowns = true, cooldownShare = true, totemPanel = true,
 	buffGroups = true, blessingPick = true, blessingSync = true,
 	tankBuffs = true, tankBuffWarn = true, reagentWarn = true, reagentLow = true, auraOther = true, buffHideTaxi = true,

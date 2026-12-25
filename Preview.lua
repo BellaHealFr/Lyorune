@@ -185,13 +185,14 @@ end
 -- Buffs manquants du faux groupe (lot 2b) : mes buffs suivis (Z.buffChecks, « Mes buffs ») que tel faux joueur n'a
 -- pas. Ma case (place 2) : mes buffs sur moi seulement (Feu intérieur...), lus sur moi (lisibles hors combat) ; les
 -- autres : les buffs de groupe, selon leur classe (mana). L'enchantement de mon arme (chaman) : sur ma case
--- seulement, lu sur ma vraie arme (C65).
-local function Concerns(check, index)
+-- seulement, lu sur ma vraie arme (C65). anyone : sans regarder la mana. Un faux joueur retient ainsi ce qui lui
+-- manque ; la mana se regarde au dessin, et « Esprit divin pour tout le monde » se voit tout de suite en mode test.
+local function Concerns(check, index, anyone)
 	if not Z.BuffFollowed(check) then return false end
 	if index == 2 then return check.self and Z.BuffCastable(check) or false end
 	if check.weapon then return false end
 	if check.self then return false end
-	return not check.mana or not CLASS_POWER[ClassOf(index)]
+	return anyone or not Z.BuffNeedsMana(check) or not CLASS_POWER[ClassOf(index)]
 end
 
 local function OnMe(check)
@@ -204,16 +205,18 @@ local function OnMe(check)
 end
 
 -- Les buffs qui manquent au faux joueur index à l'ouverture : quelques-uns ici et là, et tout le groupe 2 sans le
--- premier (la version de groupe a de quoi servir)
+-- premier (la version de groupe a de quoi servir). Esprit divin : à tous ceux sans mana, personne ne le leur a posé ;
+-- « Esprit divin pour tout le monde » se voit alors dès le clic, même à 5.
 local function MissingAtStart(index)
 	local missing = {}
 	for k, check in ipairs(Z.buffChecks or NONE) do
-		if Concerns(check, index) then
+		if Concerns(check, index, true) then
 			if index == 2 then
 				if check.weapon then
 					if Z.WeaponLeft and Z.WeaponLeft() <= 0 then missing[check] = true end
 				elseif not OnMe(check) then missing[check] = true end
-			elseif (index * 7 + k * 3) % 4 == 0 or (k == 1 and index >= 6 and index <= 10) then
+			elseif (index * 7 + k * 3) % 4 == 0 or (k == 1 and index >= 6 and index <= 10)
+				or (check.everyone and CLASS_POWER[ClassOf(index)]) then
 				missing[check] = true
 			end
 		end
@@ -375,7 +378,7 @@ local function Center(s, index, now)
 		s.health, s.offer, s.arrived, changed, revived = 30, nil, now, true, true
 		s.buffs = {}
 		for _, check in ipairs(Z.buffChecks or NONE) do
-			if Concerns(check, index) and not check.weapon then s.buffs[check] = true end -- (l'arme reste enchantée)
+			if Concerns(check, index, true) and not check.weapon then s.buffs[check] = true end -- (l'arme reste enchantée)
 		end
 		Z:QueueBuffPanel()
 	end
@@ -1164,7 +1167,7 @@ local function Fill(cell, index, sample, pose)
 	if state and db.missingBuffs and not dead then -- mes buffs à reposer sur ce faux joueur, comme en vrai
 		local n, most = uniques, math.min(3, Z.BuffRoom(cell, uniques)) -- la place de leur zone (points E et F)
 		for _, check in ipairs(Z.buffChecks or NONE) do
-			if state.buffs[check] and n < uniques + most then
+			if state.buffs[check] and n < uniques + most and (pose or Concerns(check, index)) then -- (bande : déjà choisi)
 				n = n + 1
 				local icon = Z.BuffIcon(cell, n)
 				Sample(icon, check.icon)
@@ -1450,7 +1453,7 @@ function Z.PreviewMissing()
 		local s = live[index]
 		if s.health > 0 and not s.offline then
 			for _, check in ipairs(Z.buffChecks or NONE) do
-				if s.buffs[check] then
+				if s.buffs[check] and Concerns(check, index) then
 					list[#list + 1] = { unit = "player", fake = index, check = check, spell = check.spell,
 						icon = check.icon, name = NameOf(index), group = math.floor((index - 1) / 5) + 1, class = ClassOf(index) }
 				end
@@ -1468,10 +1471,11 @@ function Z.PreviewBuffed(entry, spell)
 	local check = entry.check
 	local group = not entry.players and entry.fake and spell and spell == check.groupSpell
 		and math.floor((entry.fake - 1) / 5)
+	local whole = check.raid and spell and spell == check.groupSpell -- tout le raid, ceux qu'un réglage cache aussi
 	local hit = {}
 	for _, one in ipairs(entry.players or { entry }) do if one.fake then hit[one.fake] = true end end
 	for index = 1, size do
-		local touched = hit[index] or (group and (check.raid or math.floor((index - 1) / 5) == group))
+		local touched = whole or hit[index] or (group and math.floor((index - 1) / 5) == group)
 		if touched and live[index].buffs[check] then
 			live[index].buffs[check] = nil
 			Redraw(index)

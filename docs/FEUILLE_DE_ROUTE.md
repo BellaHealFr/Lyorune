@@ -1500,7 +1500,10 @@ Point fait le 1er décembre 2026 sur ce que Lyorune fait déjà :
   l'auteur, 2 décembre 2026, branche `soins-des-autres`) : en Barre et Bandeau, sur deux lignes, le nom en haut
   jusqu'à mes soins (Barre 23 → 58 pixels, Bandeau 32 → 96), la vie en bas jusqu'aux affaiblissements, gros
   défensifs juste avant les rangées ; en Carré, « 2635/3875 » sans espaces pour tenir dans la case.
-- [ ] Esprit divin : choix « joueurs à mana » (comme aujourd'hui, `mana = true`, Data.lua) ou « tout le monde ».
+- [x] Esprit divin : « Esprit divin pour tout le monde » (`spiritAll`, éteint au départ, décision de l'auteur, 25 décembre
+  2026) ; sinon les joueurs à mana, comme avant. Une seule règle, `Z.BuffNeedsMana` (Data.lua), pour les vraies cases, le
+  mode test et les dessins des options. Branche `esprit-divin`. L'Esprit rend
+  de la vie aux classes sans mana : déduit (formules de Classic, sites de joueurs), à tester en jeu. Reste : essai en jeu.
 - [ ] Bénédictions supérieures lancées par le buff rapide et le bloc des buffs : une par classe, pour les groupes où
   toute une classe reçoit la même bénédiction ; case à cocher sous les bénédictions, éteinte au départ ; entente
   entre paladins respectée (une classe = un paladin).

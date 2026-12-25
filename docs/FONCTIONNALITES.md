@@ -128,6 +128,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
   sa fin au départ).
 - Hors combat, le prochain s'affiche sous vos cadres dans un bandeau fin, et un clic le pose.
 - En combat et en champ de bataille, deux interrupteurs à part.
+- Prêtre : Esprit divin pour les joueurs à mana, ou pour tout le monde (au choix).
 - En combat, une touche relance votre buff unique sur son porteur.
 
 ### Qui buffe qui

@@ -347,6 +347,7 @@ Z.classSkin = { DRUID = "DRUID", PRIEST = "PRIEST", PALADIN = "PALADIN", SHAMAN 
 --                        (le premier sort connu de la ligne est lancé)
 --   self = true          sur moi seulement (Feu intérieur, boucliers du chaman)
 --   mana = true          seulement les joueurs à mana : les classes absentes de Z.classPower
+--   everyone = true      avec mana : tout le monde si le joueur le choisit (réglage « spiritAll » : l'Esprit rend aussi de la vie)
 --   blessing = { id }    bénédictions : chaque joueur en veut une de moi ; laquelle : grille « Bénédiction par
 --                        joueur » (Z.blessingSlots), sans reprendre celle qu'un autre paladin a posée ou annoncée
 --                        (Z.BlessingFor, BuffAssign.lua)
@@ -380,7 +381,7 @@ Z.classSkin = { DRUID = "DRUID", PRIEST = "PRIEST", PALADIN = "PALADIN", SHAMAN 
 Z.raidBuffs = {
 	PRIEST = {
 		{ 1243, 21562, raid = true },   -- Mot de pouvoir : Robustesse, Prière de robustesse
-		{ 14752, 27681, mana = true, raid = true }, -- Esprit divin, Prière d'Esprit
+		{ 14752, 27681, mana = true, everyone = true, raid = true }, -- Esprit divin, Prière d'Esprit
 		{ 976, 27683, raid = true },    -- Protection contre l'Ombre, Prière de protection contre l'Ombre
 		{ 588, self = true },           -- Feu intérieur
 		{ 2652, self = true, racial = true },  -- Toucher de faiblesse (sort de race)
@@ -579,7 +580,7 @@ end
 -- spell : le sort lancé ; groupSpell : sa version de groupe ; choices : les bénédictions, armes, auras... connues.
 function Z.BuffCheck(entry)
 	local ids = Z.BuffIds(entry)
-	local check = { id = ids[1], ids = ids, names = {}, self = entry.self, mana = entry.mana, pve = entry.pve,
+	local check = { id = ids[1], ids = ids, names = {}, self = entry.self, mana = entry.mana, everyone = entry.everyone, pve = entry.pve,
 		pvp = entry.pvp, raid = entry.raid, start = entry.start, tank = entry.tank, usable = entry.usable,
 		duration = entry.duration, oneEach = entry.oneEach }
 	for _, id in ipairs(ids) do
@@ -792,6 +793,12 @@ function Z.BuffCastable(check)
 	if not check.usable then return true end
 	local usable = C_Spell.IsSpellUsable and C_Spell.IsSpellUsable(check.spell)
 	return not Z.IsSecret(usable) and usable == true
+end
+
+-- Ce buff est-il réservé aux joueurs à mana ? Esprit divin : non avec « Esprit divin pour tout le monde ». Une seule
+-- règle pour les vraies cases, le mode test et les dessins des options.
+function Z.BuffNeedsMana(check)
+	return check.mana and not (check.everyone and Z.db.spiritAll) or false
 end
 
 -- Joueur à mana : sa classe n'est pas dans Z.classPower, ou le jeu dit qu'il a de la mana (C30 : le chasseur en a

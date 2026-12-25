@@ -3861,7 +3861,7 @@ function HOME.RaidFrame(page, width)
 				local health = HOME.RAID_HEALTH[(m.index - 1) % #HOME.RAID_HEALTH + 1]
 				-- buff de groupe manquant sur un joueur de dégâts blessé, s'il le concerne (buff de mana : classe à mana)
 				local missing = buff and not m.me and m.role == "DAMAGER" and health < 90
-					and (not buff.mana or not Z.classPower[m.class])
+					and (not Z.BuffNeedsMana(buff) or not Z.classPower[m.class])
 				Z.DrawFakeCell(cell, m.index, false, w, h, nil, Z.FakePose({ health = health, class = m.class,
 					name = m.name, role = m.role, buffs = missing and { [buff] = true } or {} }))
 				cell:ClearAllPoints()
@@ -4710,7 +4710,10 @@ local function ChangedRow(box, width)
 	row.where:SetWordWrap(false)
 	row.tip = L["Aller au réglage"]
 	local function Get() return Z.db[row.key] end
-	local function Set(value) select(2, Option(row.key))(value) end
+	local function Set(value)
+		select(2, Option(row.key))(value)
+		if HOME.raidBox and HOME.raidBox:IsVisible() then HOME.raidBox:Update() end -- la miniature, sur la même page, suit
+	end
 	row.rune = UI.ChangedRune(row, row.key, Get, Set, nil, function(value) return ValueText(row.item, value) end)
 	row.Update = function() box:Update() end -- rétabli : la liste se range de nouveau
 	Explain(row, L["Vos réglages changés"], HOME.CHANGED_HELP)
@@ -7633,13 +7636,14 @@ end, { "buffPanel", "buffPlace", "buffGroupAt", "buffRenew", "combatKey", "missi
 function ILL.NoUnique()
 	return #(Z.uniqueChecks or {}) == 0
 end
--- Aucun de mes buffs n'a ce champ (groupSpell, tank, oneEach, blessing)
+-- Aucun de mes buffs n'a ce champ (groupSpell, tank, everyone, oneEach, blessing)
 local function NoCheck(field)
 	for _, check in ipairs(Z.buffChecks or {}) do if check[field] then return false end end
 	return true
 end
 function ILL.NoGroupBuff() return NoCheck("groupSpell") end
 function ILL.NoTankBuff() return NoCheck("tank") end -- (Fureur vertueuse)
+function ILL.NoSpirit() return NoCheck("everyone") end -- (Esprit divin du prêtre)
 function ILL.NoOneEach() return NoCheck("oneEach") end -- (auras du paladin)
 function ILL.NoBlessing() return NoCheck("blessing") end
 
@@ -10227,6 +10231,7 @@ local function Chapters()
 				{ "seg", "buffPlace", "Emplacement des buffs manquants", pick = MINI.DispoPick("buffPlace"), nil, "Avec les cadres : un bandeau fin sous le dernier groupe (le joueur, puis « +N autres » ou le sort), qui passe au buff suivant après chaque sort. Où vous voulez : une petite fenêtre à déplacer." },
 				{ "step", "buffGroupAt", "Sort de groupe dès (joueurs sans le buff)", "Nombre de joueurs sans le buff, à portée du sort, à partir duquel une seule ligne « Tout le raid » lance la version de groupe (Prière de robustesse, Don du fauve...), qui touche tout le raid. Leurs cases montrent alors l'icône de cette version. Un joueur trop loin ne compte pas : il garde sa propre ligne.", idle = ILL.NoGroupBuff, desc = "Ex. : à 3, trois joueurs sans Marque du fauve donnent une seule ligne qui lance Don du fauve." },
 				{ "step", "buffRenew", "Proposer à nouveau sous (secondes)", "Un buff qui finit dans moins de secondes que ce nombre est proposé comme s'il manquait, en gris sur la case : pratique avant un boss. Jamais avant le dernier quart d'un buff court. 0 : seulement quand il manque.", desc = "Au départ : 75 secondes avant la fin. 0 : seulement quand le buff manque." },
+				{ "check", "spiritAll", "Esprit divin pour tout le monde", "Prêtre : Esprit divin et Prière d'Esprit sont proposés aussi pour les guerriers, les voleurs et les chasseurs, sur leurs cases comme dans les buffs à poser. L'Esprit leur rend de la vie plus vite, surtout hors combat. Éteint : seulement pour les joueurs à mana.", desc = "Aussi pour les guerriers, voleurs et chasseurs : l'Esprit leur rend de la vie plus vite.", idle = ILL.NoSpirit },
 				{ "check", "combatKey", "En combat, la touche relance mon buff unique", short = "Touche de combat : mon buff unique", "En combat, la touche du prochain buff manquant relance votre buff unique (Bouclier de terre, Gardien de peur...) sur son porteur, choisi dans Mes buffs. Préparée juste avant le combat, par le nom du joueur : elle ne part jamais sur quelqu'un d'autre.", full = true, dep = { "buffPanel", true }, idle = ILL.NoUnique },
 				{ "seg", "tankBuffs", "Buffs de tank (Fureur vertueuse)", nil, "Quand je tanke : proposés si votre spécialisation est celle d'un tank, si le groupe vous donne ce rôle, et aussi seul, ou en groupe sans rôle ni point de talent dépensé. Toujours : proposés dans toutes les spécialisations, même en groupe.", idle = ILL.NoTankBuff },
 				{ "check", "tankBuffWarn", "Avertir si mon buff de tank reste posé", short = "Avertir : buff de tank sans être tank", "En groupe, hors combat, quand vous n'êtes pas le tank : un message à l'écran si votre buff de tank (Fureur vertueuse) est encore sur vous. Il attire les monstres sur vous. Sans effet avec « Toujours » : vous l'avez voulue partout.", desc = "Un message à l'écran, en groupe.", dep = { "tankBuffs", "TANK" }, idle = ILL.NoTankBuff },
