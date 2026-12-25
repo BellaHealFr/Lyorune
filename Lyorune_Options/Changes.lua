@@ -8,6 +8,17 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.81.0", date = "2026-12-25",
+		added = {
+			"« En raid seulement » (Disposition, Cadres affichés) : le cadre du groupe et ses familiers sont cachés quand vous êtes seul ou en groupe de cinq, et reviennent tout seuls en raid, même en combat. Tanks, Cible et Épinglés gardent leur interrupteur. Éteint au départ.",
+			"« Groupes par rangée » (Disposition, Rangement) : les groupes d'un grand raid passent à la ligne après 2 à 5 groupes. Avec 4, un raid de 40 tient en deux rangées de 4 groupes. « Tous à la suite » au départ.",
+		},
+		improved = {
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.80.0", date = "2026-12-25",
 		added = {
 			"Préparer un profil par taille : un bouton, dans Profils et partage, crée un profil pour chaque taille de groupe qui n'en a pas (5, 10, 20, 40 joueurs), avec vos réglages du moment, et le relie à sa taille. Aucun profil n'est remplacé.",

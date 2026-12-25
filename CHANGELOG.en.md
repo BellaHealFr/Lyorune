@@ -6,6 +6,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.81.0] - 2026-12-25
+
+### Added
+
+- "In raid only" (Layout, Shown frames): the group frame and its pets are hidden when you are solo or in a five-player group, and come back on their own in a raid, even in combat. Tanks, Target and Pinned keep their own switch. Off at first.
+- "Groups per row" (Layout, Sorting): the groups of a large raid wrap after 2 to 5 groups. With 4, a 40-player raid fits in two rows of 4 groups. "All in one row" at first.
+
 ## [1.80.0] - 2026-12-25
 
 ### Added
@@ -1565,6 +1572,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.81.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.80.0...v1.81.0
 [1.80.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.79.0...v1.80.0
 [1.79.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.78.0...v1.79.0
 [1.78.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.77.0...v1.78.0

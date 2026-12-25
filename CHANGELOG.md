@@ -6,6 +6,13 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.81.0] - 2026-12-25
+
+### Ajouté
+
+- « En raid seulement » (Disposition, Cadres affichés) : le cadre du groupe et ses familiers sont cachés quand vous êtes seul ou en groupe de cinq, et reviennent tout seuls en raid, même en combat. Tanks, Cible et Épinglés gardent leur interrupteur. Éteint au départ.
+- « Groupes par rangée » (Disposition, Rangement) : les groupes d'un grand raid passent à la ligne après 2 à 5 groupes. Avec 4, un raid de 40 tient en deux rangées de 4 groupes. « Tous à la suite » au départ.
+
 ## [1.80.0] - 2026-12-25
 
 ### Ajouté
@@ -1565,6 +1572,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.81.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.80.0...v1.81.0
 [1.80.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.79.0...v1.80.0
 [1.79.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.78.0...v1.79.0
 [1.78.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.77.0...v1.78.0
