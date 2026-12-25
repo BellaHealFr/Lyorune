@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.83.0] - 2026-12-25
+
+### Added
+
+- "Greater Blessings" (Buffs and assignments): for paladins, a single line per class when all its players expect the same blessing from you, with the Symbol of Kings counted. Mixed class: single blessings are still offered. Off at first.
+
 ## [1.82.0] - 2026-12-25
 
 ### Added
@@ -1582,6 +1588,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.83.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.82.0...v1.83.0
 [1.82.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.81.0...v1.82.0
 [1.81.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.80.0...v1.81.0
 [1.80.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.79.0...v1.80.0

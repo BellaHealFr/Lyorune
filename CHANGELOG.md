@@ -6,6 +6,12 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.83.0] - 2026-12-25
+
+### Ajouté
+
+- « Bénédictions supérieures » (Buffs et répartition) : pour les paladins, une seule ligne par classe quand tous ses joueurs attendent la même bénédiction de vous, avec le Symbole des rois compté. Classe mélangée : les simples restent proposées. Éteint au départ.
+
 ## [1.82.0] - 2026-12-25
 
 ### Ajouté
@@ -1582,6 +1588,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.83.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.82.0...v1.83.0
 [1.82.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.81.0...v1.82.0
 [1.81.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.80.0...v1.81.0
 [1.80.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.79.0...v1.80.0

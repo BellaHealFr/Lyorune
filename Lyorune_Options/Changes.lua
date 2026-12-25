@@ -8,6 +8,16 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.83.0", date = "2026-12-25",
+		added = {
+			"« Bénédictions supérieures » (Buffs et répartition) : pour les paladins, une seule ligne par classe quand tous ses joueurs attendent la même bénédiction de vous, avec le Symbole des rois compté. Classe mélangée : les simples restent proposées. Éteint au départ.",
+		},
+		improved = {
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.82.0", date = "2026-12-25",
 		added = {
 			"« Esprit divin pour tout le monde » (Buffs et répartition, Mes buffs) : pour les prêtres, Esprit divin et Prière d'Esprit sont proposés aussi pour les guerriers, les voleurs et les chasseurs. Éteint au départ.",
