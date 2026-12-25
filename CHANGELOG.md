@@ -6,6 +6,13 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.79.0] - 2026-12-25
+
+### Ajouté
+
+- Trois préréglages en haut de l'Accueil : Sobre (l'essentiel pour soigner), Standard (comme à l'installation) et Complet (cible, sorts incantés sur vous, pertes de contrôle...). Un clic choisit ce qui s'affiche sur vos cases, pour le profil en cours seulement.
+- « Revenir », sous les préréglages, rend ce que montraient vos cases avant de les essayer. Forme, taille, couleurs, raccourcis et sons ne changent jamais.
+
 ## [1.78.0] - 2026-12-25
 
 ### Ajouté
@@ -1543,6 +1550,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.79.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.78.0...v1.79.0
 [1.78.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.77.0...v1.78.0
 [1.77.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.76.0...v1.77.0
 [1.76.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.3...v1.76.0

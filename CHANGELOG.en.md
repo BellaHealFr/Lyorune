@@ -6,6 +6,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.79.0] - 2026-12-25
+
+### Added
+
+- Three presets at the top of the Home page: Simple (the essentials for healing), Standard (as installed) and Full (target, spells cast on you, loss of control...). One click chooses what your cells show, for the current profile only.
+- Undo, below the presets, brings back what your cells showed before you tried them. Shape, size, colours, bindings and sounds never change.
+
 ## [1.78.0] - 2026-12-25
 
 ### Added
@@ -1543,6 +1550,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.79.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.78.0...v1.79.0
 [1.78.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.77.0...v1.78.0
 [1.77.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.76.0...v1.77.0
 [1.76.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.3...v1.76.0

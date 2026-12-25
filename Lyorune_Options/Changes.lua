@@ -8,6 +8,17 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.79.0", date = "2026-12-25",
+		added = {
+			"Trois préréglages en haut de l'Accueil : Sobre (l'essentiel pour soigner), Standard (comme à l'installation) et Complet (cible, sorts incantés sur vous, pertes de contrôle...). Un clic choisit ce qui s'affiche sur vos cases, pour le profil en cours seulement.",
+			"« Revenir », sous les préréglages, rend ce que montraient vos cases avant de les essayer. Forme, taille, couleurs, raccourcis et sons ne changent jamais.",
+		},
+		improved = {
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.78.0", date = "2026-12-25",
 		added = {
 			"Case de votre cible : elle s'estompe quand l'ennemi est hors de portée de votre sort sur lui (celui du clic gauche, sinon le premier de vos raccourcis qui en a un).",
