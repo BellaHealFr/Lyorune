@@ -1510,7 +1510,8 @@ Point fait le 1er décembre 2026 sur ce que Lyorune fait déjà :
   mélangée : les simples (décision de l'auteur, 25 décembre 2026). Entente entre paladins : une classe ET une bénédiction = un
   paladin (deux paladins bénissent la même classe avec deux bénédictions) ; les annonces existantes suffisent, aucun message
   nouveau. Vérifié dans les données du jeu (build 71619) : toute la classe du raid, 1 heure comme la simple, 1 Symbole des rois ;
-  Sanctuaire absent du jeu. Branche `benedictions-superieures`. À essayer en jeu.
+  Sanctuaire absent du jeu. Branche `benedictions-superieures`. Essayé en jeu par
+  l'auteur (25 décembre 2026).
 
 ## Étapes 47 et 48 : thèmes des fenêtres
 
