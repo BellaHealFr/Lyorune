@@ -6,6 +6,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.78.0] - 2026-12-25
+
+### Added
+
+- Your target's cell: it fades when the enemy is out of range of your spell on them (the left click's, otherwise the first of your bindings that has one).
+
+### Improved
+
+- Choosing a spell on an enemy: for priests, paladins, shamans and druids, the spells useful to a healer are sorted by use (Attack, Interrupt, Control, Remove a buff). The rest is under 'Other spells'.
+- Tooltip when hovering an enemy: it only shows what your bindings cast on them.
+
+### Fixed
+
+- A friendly character outside your group (an escort, for example) is no longer faded when right next to you.
+- Choosing a spell: the rank list closes when you move to another binding.
+
 ## [1.77.0] - 2026-12-24
 
 ### Added
@@ -1527,6 +1543,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.78.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.77.0...v1.78.0
 [1.77.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.76.0...v1.77.0
 [1.76.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.3...v1.76.0
 [1.75.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.2...v1.75.3

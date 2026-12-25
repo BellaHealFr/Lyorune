@@ -6,6 +6,22 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.78.0] - 2026-12-25
+
+### Ajouté
+
+- Case de votre cible : elle s'estompe quand l'ennemi est hors de portée de votre sort sur lui (celui du clic gauche, sinon le premier de vos raccourcis qui en a un).
+
+### Amélioré
+
+- Choix d'un sort sur un ennemi : pour les prêtres, paladins, chamans et druides, les sorts utiles à un soigneur sont rangés par usage (Attaquer, Interrompre, Contrôler, Retirer un buff). Le reste est dans « Autres sorts ».
+- Infobulle au survol d'un ennemi : elle ne montre que ce que vos raccourcis lancent sur lui.
+
+### Corrigé
+
+- Un personnage amical hors du groupe (une escorte, par exemple) n'est plus estompé alors qu'il est tout près.
+- Choix d'un sort : la liste des rangs se ferme quand vous passez à un autre raccourci.
+
 ## [1.77.0] - 2026-12-24
 
 ### Ajouté
@@ -1527,6 +1543,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.78.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.77.0...v1.78.0
 [1.77.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.76.0...v1.77.0
 [1.76.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.3...v1.76.0
 [1.75.3]: https://github.com/BellaHealFr/Lyorune/compare/v1.75.2...v1.75.3

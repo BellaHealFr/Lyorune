@@ -8,6 +8,20 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.78.0", date = "2026-12-25",
+		added = {
+			"Case de votre cible : elle s'estompe quand l'ennemi est hors de portée de votre sort sur lui (celui du clic gauche, sinon le premier de vos raccourcis qui en a un).",
+		},
+		improved = {
+			"Choix d'un sort sur un ennemi : pour les prêtres, paladins, chamans et druides, les sorts utiles à un soigneur sont rangés par usage (Attaquer, Interrompre, Contrôler, Retirer un buff). Le reste est dans « Autres sorts ».",
+			"Infobulle au survol d'un ennemi : elle ne montre que ce que vos raccourcis lancent sur lui.",
+		},
+		fixed = {
+			"Un personnage amical hors du groupe (une escorte, par exemple) n'est plus estompé alors qu'il est tout près.",
+			"Choix d'un sort : la liste des rangs se ferme quand vous passez à un autre raccourci.",
+		},
+	},
+	{
 		version = "1.77.0", date = "2026-12-24",
 		added = {
 			"Vos sorts sur un ennemi : en haut de Sorts et raccourcis, « Mes raccourcis sur : Ennemis ». Les mêmes clics et les mêmes touches lancent vos sorts offensifs sur une case qui montre un ennemi (Cible, Focalisation), même en combat.",
