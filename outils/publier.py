@@ -59,12 +59,14 @@ def current_version():
 
 
 def run_tests():
+    # Toutes les étapes de tests/run.py, en plusieurs morceaux à la fois (outils/tests_paralleles.py)
     env = dict(os.environ, PYTHONIOENCODING='utf-8')
-    result = subprocess.run([sys.executable, os.path.join(ROOT, 'tests', 'run.py'), ROOT], env=env, capture_output=True, text=True, encoding='utf-8')
-    echecs = [line for line in result.stdout.splitlines() if 'ERREUR' in line]
+    result = subprocess.run([sys.executable, os.path.join(ROOT, 'outils', 'tests_paralleles.py')], env=env, capture_output=True, text=True, encoding='utf-8')
+    lignes = result.stdout.splitlines()
     if result.returncode != 0:
+        echecs = [line for line in lignes if 'ERREUR' in line or 'ECHEC' in line]
         sys.exit('Publication annulée : des tests échouent.\n' + '\n'.join(echecs or [result.stdout[-2000:], result.stderr[-2000:]]))
-    print('Tests : %d étapes OK' % sum(1 for line in result.stdout.splitlines() if line.strip().startswith('OK')))
+    print('Tests : ' + lignes[-1])
 
 
 def lua_string(text):
