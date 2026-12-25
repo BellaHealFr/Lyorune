@@ -3122,6 +3122,25 @@ step("etape 8 : profils automatiques, cible et focalisation", function()
   C_Spell.IsSpellInRange = function() return nil end
   Z.cellUpdates.range(target)
   assert(target:GetAlpha() == 1, "sans reponse du sort : case normale, comme avant")
+  -- hors du groupe, le jeu cache la portee ET portee verifiee (releve en jeu, 25/12) : le sort est demande quand meme
+  local range = Z.cellUpdates.range
+  SECRET = true range(target)
+  assert(target:GetAlpha() == 1, "PNJ amical, portee secrete, sans reponse du sort : case normale")
+  C_Spell.IsSpellInRange = function() return false end
+  range(target)
+  assert(target:GetAlpha() < 1, "PNJ amical, portee secrete, sort hors de portee : case estompee")
+  C_Spell.IsSpellInRange = function() return true end
+  range(target)
+  assert(target:GetAlpha() == 1, "PNJ amical, portee secrete, sort a portee : case normale")
+  -- un joueur de mon groupe en cible : la reponse du jeu, jamais le sort
+  local asked, isPlayer = false, UnitIsPlayer
+  UnitIsPlayer = function() return true end
+  OUTSIDE = false C_Spell.IsSpellInRange = function() asked = true return false end
+  range(target)
+  UnitIsPlayer = isPlayer
+  assert(not asked, "joueur du groupe en cible : le sort ne remplace pas la portee du jeu")
+  SECRET = false
+  C_Spell.IsSpellInRange = function() return nil end
   -- C61 : familier d'un autre joueur sans reponse du sort, portee de son maitre secrete (donjon)
   -- (limite du faux client : « if valeur then » sur un secret ne se detecte pas ; on passe au moins par ce chemin)
   OUTSIDE = false target.isPet = true SECRET = true

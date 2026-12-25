@@ -800,6 +800,16 @@ local function SpellRange(b)
 	return UnitInRange(OwnerUnit(b.unit))
 end
 
+-- Case Cible ou Focalisation (et leurs cibles) : un personnage que UnitInRange ne sait pas mesurer (hors de mon groupe, ou
+-- familier). Pour lui, le jeu garde secrètes la portée et « portée vérifiée » : la seconde ne peut pas servir de test.
+-- Groupe secret : traité comme un joueur du groupe.
+local function IsOutsider(b)
+	if not (b.extra and UnitPlayerOrPetInParty and UnitPlayerOrPetInRaid) then return false end
+	local party, raid, player = UnitPlayerOrPetInParty(b.unit), UnitPlayerOrPetInRaid(b.unit), UnitIsPlayer(b.unit)
+	if issecret(party) or issecret(raid) or issecret(player) then return false end
+	return not ((party or raid) and player)
+end
+
 function UpdateRange(b)
 	local k = b.assignDim or 1
 	if b.owner then k = k * db.frameAlpha / 100 end -- familier collé : sa propre portée, pas celle de son maître
@@ -814,9 +824,9 @@ function UpdateRange(b)
 	-- Jamais UnitInRange : hors du groupe, sa réponse est « non », peut-être secrète, et la case resterait estompée
 	local enemy = IsEnemyCell(b)
 	if enemy then inRange, checked = AskRange(EnemySpell(), b.unit)
-	elseif not b.isPet then inRange, checked = UnitInRange(b.unit) end
+	elseif not b.isPet and not IsOutsider(b) then inRange, checked = UnitInRange(b.unit) end
 	-- Familier, ou case Cible ou focalisation hors du groupe (PNJ d'escorte, joueur inconnu) : le jeu ne donne pas
-	-- sa portée, celle du sort de mon clic gauche la remplace (étape 44)
+	-- sa portée, celle du sort de mon clic gauche la remplace (étape 44) ; sans réponse, case normale
 	if b.isPet or (b.extra and not enemy and not issecret(checked) and not checked) then
 		local spellIn, spellChecked = SpellRange(b)
 		-- C61 : la portée du maître d'un familier est secrète en donjon (seconde réponse comprise) ; jamais testée

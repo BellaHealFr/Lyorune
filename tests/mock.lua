@@ -505,7 +505,9 @@ function AbbreviateNumbers(n) return issecretvalue(n) and n or tostring(n) end
 function UnitIsDeadOrGhost(u) if type(DEAD) == "table" then return S(DEAD[u] or false) end return S(DEAD or false) end
 rawset(_G, "OUTSIDE", false)
 -- OUTSIDE : { [unité] = true } hors du groupe, portée inconnue du jeu (PNJ amical en cible)
-function UnitInRange(u) if OUTSIDE and OUTSIDE[u] then return false, false end return S(true), S(true) end
+function UnitInRange(u) if OUTSIDE and OUTSIDE[u] then return S(false), S(false) end return S(true), S(true) end
+function UnitPlayerOrPetInParty(u) return not (OUTSIDE and OUTSIDE[u]) end
+function UnitPlayerOrPetInRaid() return false end
 function UnitThreatSituation() return S(3) end
 function UnitGroupRolesAssigned() return S("HEALER") end
 function GetRaidTargetIndex() return S(4) end
