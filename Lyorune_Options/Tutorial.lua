@@ -303,7 +303,7 @@ local steps = {
 	},
 	{
 		title = "Recherche et Accueil",
-		text = "Un réglage introuvable ? Tapez un mot dans la |cff33dd88recherche|r (|cff33dd88Ctrl F|r) : un réglage, avec sa valeur, ou un chapitre ; un clic vous y mène. Votre |cff33dd88profil|r, en haut à droite, mène à Profils et partage : une vignette par profil, avec la forme et la taille de ses cases, et en raid le bon profil dès l'entrée si vous le voulez.\n\n"
+		text = "Un réglage introuvable ? Tapez un mot dans la |cff33dd88recherche|r (|cff33dd88Ctrl F|r) : un réglage, avec sa valeur, ou un chapitre ; un clic vous y mène. Votre |cff33dd88profil|r, en haut à droite, mène à Profils et partage : une vignette par profil, avec la forme et la taille de ses cases, et un bouton qui en prépare un par taille de groupe ; en raid, le bon profil dès l'entrée si vous le voulez.\n\n"
 			.. "L'|cff33dd88Accueil|r, en haut de la barre, choisit en un clic ce qui s'affiche (|cff33dd88Sobre|r, |cff33dd88Standard|r ou |cff33dd88Complet|r), montre votre |cff33dd88cadre de raid|r en miniature (un clic sur sa légende, un repère ou une case mène au réglage), vos |cff33dd88raccourcis|r dessinés (un clic sur l'un mène à sa ligne), vos réglages changés et la dernière version, et relance ce tutoriel. "
 			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : |cff33dd88Me montrer dans|r mène au chapitre de chacune ; après une mise à jour, une ligne dans la discussion vous les propose. "
 			.. "Un souci ? Le bouton |cff33dd88Un souci ?|r, juste à côté : signaler un bug, le journal d'erreurs, et où écrire à l'auteur. "

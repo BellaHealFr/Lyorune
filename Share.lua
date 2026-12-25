@@ -31,7 +31,7 @@ end
 local function Shared(key)
 	local default = Z.defaults[key]
 	if default == nil or type(default) == "table" or Z.private[key] then return false end
-	if key == "autoProfile" or key == "activeProfile" or key == "bgSizes" then return false end -- sans mes profils (jamais partagés), ils n'ont pas de sens
+	if key == "autoProfile" or key == "activeProfile" or key == "bgSizes" or key == "sizePreview" then return false end -- sans mes profils (jamais partagés), ils n'ont pas de sens
 	-- (sauvetage prêt et mon sort d'urgence, de ma classe : un choix de soigneur, comme mes clics, jamais partagé)
 	if key == "rescue" or key == "rescueSpell" then return false end
 	return type(default) ~= "string" or Z.choices[key] ~= nil or key == "theme" or key == "texture"
@@ -901,6 +901,76 @@ function Z:WantedProfile(size, pvp, battle)
 			end
 		end
 	end
+end
+
+-- Fait fn() comme si le profil name était en cours, changé tout seul (les placements du personnage ne bougent pas),
+-- sans le charger : aperçu d'un profil par taille dans les options. Les réglages et les calculs gardés des vraies
+-- cases sont rendus aussitôt, même si fn échoue (comme Z.WithShape, Themes.lua). fn ne fait que dessiner.
+function Z.WithProfile(name, fn)
+	local profile, db = Z.db.profiles[name], Z.db
+	if not profile then return fn() end
+	local saved = {}
+	for key in pairs(Z.defaults) do
+		if InProfile(key) then saved[key] = db[key] end
+	end
+	local kept, keptShrink = Z.SwapPlacementRanges(nil), Z.SwapShrink(nil)
+	-- (sorts de la rangée et affaiblissements toujours montrés : comptés selon des réglages du profil)
+	local count, shown, off = Z.rowCountCache, Z.shownCache, Z.shownOffCache
+	Z.rowCountCache, Z.shownCache, Z.shownOffCache = nil, nil, nil
+	local ok, err = pcall(function()
+		ApplyProfile(db, profile)
+		Z.RaiseCell() -- (comme Z:Refresh après un vrai chargement)
+		fn()
+	end)
+	for key, value in pairs(saved) do db[key] = value end
+	Z.rowCountCache, Z.shownCache, Z.shownOffCache = count, shown, off
+	Z.SwapPlacementRanges(kept)
+	Z.SwapShrink(keptShrink)
+	if not ok then error(err, 0) end
+end
+
+-- Un profil par taille en un clic : ce qui serait fait, { taille, nom, relié } pour chaque taille de groupe sans profil
+-- (pour ma spécialisation), et combien de places manquent (0 : tout tient). Le nom dit ma classe, car les règles sont
+-- par classe et la liste des profils commune au compte. Un profil de ce nom qui ne sert à aucune taille (préparé, puis
+-- « Annuler mes changements ») est relié tel quel (3e valeur) ; s'il sert ailleurs, un numéro : jamais remplacé.
+function Z:SizeProfilePlan()
+	local L, plan, new, used = Z.L, {}, 0, {}
+	for _, set in ipairs({ Z.class, Z.class .. 2 }) do
+		for _, name in pairs(Z.db.autoProfiles[set] or {}) do used[name] = true end
+	end
+	local class = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[Z.class] or UnitClass("player")
+	for _, size in ipairs(Z.groupSizes) do
+		if not Z:WantedProfile(tostring(size)) then
+			local short = L["%d joueurs"]:format(size)
+			local base = class .. " " .. short
+			if not Z.ProfileName(base .. " 20") then base = short end -- (nom de classe trop long)
+			local name, n = base, 1
+			while Z.db.profiles[name] and used[name] do n = n + 1 name = base .. " " .. n end
+			local linked = Z.db.profiles[name] ~= nil
+			if not linked then new = new + 1 end
+			plan[#plan + 1] = { size, name, linked }
+		end
+	end
+	return plan, new > 0 and math.max(0, #Z:ProfileNames() + new - MAX_PROFILES) or 0
+end
+
+-- Crée ces profils avec mes réglages du moment et les relie à leur taille : tous ou aucun. Reliés à la première
+-- spécialisation, que la seconde reprend. Sans placements : charger l'un d'eux à la main garde ceux du personnage.
+-- Renvoie le nombre de tailles servies, ou nil si rien n'est fait.
+function Z:MakeSizeProfiles()
+	local plan, short = Z:SizeProfilePlan()
+	if #plan == 0 or short > 0 then return nil end
+	local rules = Z:ProfileRules(1)
+	for _, entry in ipairs(plan) do
+		if not entry[3] then
+			local copy = Snapshot()
+			copy.places = nil
+			Z.db.profiles[entry[2]] = copy
+		end
+		rules[tostring(entry[1])] = entry[2]
+	end
+	Z:CheckAutoProfile()
+	return #plan
 end
 
 -- Appelé quand le groupe change de taille, à la connexion et au changement de spécialisation

@@ -215,6 +215,8 @@ everything up step by step, see the [player guide](GUIDE.en.md).
   size (10, 15, 40).
 - Profile as soon as you enter an instance (optional): in raids and battlegrounds, the profile for the size the instance
   expects, right from the start, instead of changing while the group fills up; in a raid group only.
+- One profile per group size prepared in one click, from my current settings, replacing nothing.
+- Preview of the profile planned for 5, 10, 20 or 40 players on the Home page miniature, without loading it (optional).
 - Copy just one part of a profile to another.
 - Send your configuration to a friend, with a code or directly in game.
 

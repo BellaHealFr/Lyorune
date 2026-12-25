@@ -26008,6 +26008,164 @@ step("Sorts d'ennemi ranges par usage dans la fenetre de choix (1.78.0)", functi
   assert(ok, err)
 end)
 
+step("Profils par taille : apercu sans charger, preparation en un clic", function()
+  local L, db = Z.L, Z.db
+  assert(Z.defaults.sizePreview == false and Z.notInProfile.sizePreview, "eteint au depart, hors des profils")
+  local saved = {}
+  for key, value in pairs(db) do saved[key] = type(value) == "table" and CopyTable(value) or value end
+  local profiles, rules, active = db.profiles, db.autoProfiles, db.activeProfile
+  local raid_, inside_, grouped_ = RAID, INSTANCE, IsInGroup
+  RAID, INSTANCE = false, false
+  IsInGroup = function() return false end
+  local ok, err = pcall(function()
+    db.profiles, db.autoProfiles, db.activeProfile, db.autoProfile, db.sizePreview = {}, {}, "", false, false
+    -- 1. Preparation : quatre noms annonces, rien de cree avant le clic
+    local plan, short = Z:SizeProfilePlan()
+    assert(#plan == 4 and short == 0 and #Z:ProfileNames() == 0, "quatre tailles a preparer")
+    for i, size in ipairs(Z.groupSizes) do
+      assert(plan[i][1] == size and Z.ProfileName(plan[i][2]) == plan[i][2], "nom valable : " .. plan[i][2])
+    end
+    -- un nom deja pris n'est jamais remplace ; une taille deja choisie est laissee
+    db.profiles[plan[2][2]] = { width = 77 }
+    db.profiles.Choisi = {}
+    Z:ProfileRules(1)["20"] = "Choisi"
+    plan = Z:SizeProfilePlan()
+    assert(#plan == 3 and plan[2][3] == true, "un profil de ce nom, sans taille : relie tel quel")
+    Z:ProfileRules(2)["20"] = db.profiles[plan[2][2]] and plan[2][2]
+    local taken = plan[2][2]
+    plan = Z:SizeProfilePlan()
+    assert(#plan == 3 and plan[2][1] == 10 and plan[2][2] ~= taken, "nom pris et qui sert : un numero")
+    -- plus assez de places : rien du tout
+    for i = 1, 17 do db.profiles["Plein " .. i] = {} end
+    plan, short = Z:SizeProfilePlan()
+    assert(#plan == 3 and short == 2 and Z:MakeSizeProfiles() == nil and #Z:ProfileNames() == 19, "20 profils au plus")
+    assert(Z:ProfileRules(1)["5"] == nil, "tous ou aucun")
+    for i = 1, 17 do db.profiles["Plein " .. i] = nil end
+    db.width = 111
+    db.placement.essai = { 1, 2 }
+    assert(Z:MakeSizeProfiles() == 3 and db.profiles[taken].width == 77, "profil existant intact")
+    assert(Z:ProfileRules(1)["20"] == "Choisi" and Z:WantedProfile("40") and db.profiles[Z:WantedProfile("40")].width == 111, "relies, reglages du moment")
+    assert(db.activeProfile == "" and db.profiles[Z:WantedProfile("40")].places == nil, "coupe : aucun profil charge ; sans placements")
+    db.placement.essai = nil
+    -- annuler rend les regles, pas les profils : un second clic les relie, sans en creer d'autres
+    local names, kept = #Z:ProfileNames(), Z:ProfileRules(1)["40"]
+    Z:ProfileRules(1)["40"] = nil db.profiles[kept].width = 99
+    assert(Z:MakeSizeProfiles() == 1 and Z:WantedProfile("40") == kept and #Z:ProfileNames() == names and db.profiles[kept].width == 99, "relie sans etre reecrit")
+    db.profiles[kept].width = 111
+    assert(Z:MakeSizeProfiles() == nil and #Z:SizeProfilePlan() == 0, "deja fait")
+    -- profils automatiques allumes : la taille du moment prend le sien, meme apparence
+    Z:ProfileRules(1)["5"] = nil
+    assert(Z:MakeSizeProfiles() == 1 and db.activeProfile == "")
+    Z.SetOptions({ autoProfile = true })
+    assert(db.activeProfile == Z:WantedProfile("5") and db.width == 111, "taille du moment")
+
+    -- 2. Emprunt d'un profil : lu dans fn, rendu ensuite, meme en cas d'erreur ; placements et autres reglages intacts
+    db.profiles.Quarante = { shape = "BAR", width = 88, height = 30, layout = "GRID", spacing = 7 }
+    Z:ProfileRules(1)["40"] = "Quarante"
+    local function State()
+      local parts = {}
+      local function Add(prefix, t) for k, v in pairs(t) do if k == "errors" and prefix == "" then -- (le journal compte aussi les erreurs voulues d'autres etapes)
+        elseif type(v) == "table" then Add(prefix .. tostring(k) .. ".", v) else parts[#parts + 1] = prefix .. tostring(k) .. "=" .. tostring(v) end end end
+      Add("", db) table.sort(parts) return table.concat(parts, "|")
+    end
+    local before, placement = State(), db.placement
+    local w40, h40 = Z.CellSize(40)
+    Z.WithProfile("Quarante", function() assert(db.layout == "GRID" and db.spacing == 7 and db.shape == "BAR" and db.placement == placement, "emprunte") end)
+    assert(State() == before, "rendu")
+    assert(not pcall(Z.WithProfile, "Quarante", function() error("casse") end) and State() == before, "rendu apres une erreur")
+    local w, h = Z.CellSize(40)
+    assert(w == w40 and h == h40, "calculs des vraies cases rendus")
+
+    local logged = #(db.errors or {})
+    -- les comptes gardes (sorts de la rangee, toujours montres) : refaits pour le profil, rendus ensuite
+    Z.rowCountCache, Z.shownCache = 42, { essai = true }
+    local cache = Z.shownCache
+    Z.WithProfile("Quarante", function() assert(Z.rowCountCache == nil and Z.shownCache == nil) Z.RowSpellCount() Z.ShownIds() end)
+    assert(Z.rowCountCache == 42 and Z.shownCache == cache, "comptes rendus")
+    Z.rowCountCache, Z.shownCache = nil, nil
+    Z.WithProfile("Quarante", function() Z.RowSpellCount() Z.ShownIds() end)
+    assert(Z.rowCountCache == nil and Z.shownCache == nil, "vides avant, vides apres")
+
+    -- 3. Miniature de l'Accueil
+    Z:ToggleOptions("Accueil")
+    local page = Z:OptionsWindow().Select("Accueil")
+    local raid, note
+    for _, part in ipairs(page.parts) do
+      if part.widget.seg and part.widget.cells then raid = part.widget note = page.parts[_ + 2].widget end
+    end
+    assert(raid and note and note.text, "miniature et sa phrase")
+    local first = 1
+    for i, b in ipairs(raid.seg.segments) do if b.selected then first = i end end
+    local function Choose(i) raid.seg.segments[i]:Run("OnClick", "LeftButton") end
+    before = State()
+    Choose(4)
+    assert(raid.profile == nil and note.text:GetText() == L["La taille du groupe montré garde l'apparence de votre profil en cours."], "coupe : comme avant")
+    local plain = raid.lines[1].value:GetText()
+    Z.SetOptions({ sizePreview = true })
+    assert(raid.profile == "Quarante" and raid.lines[1].value:GetText() ~= plain, "l'interrupteur redessine la miniature")
+    assert(note.text:GetText():find("Quarante", 1, true), "le nom du profil est dit")
+    Choose(1)
+    assert(raid.profile == nil and note.text:GetText():find(db.activeProfile, 1, true), "deja en cours")
+    Choose(3)
+    assert(raid.profile == "Choisi")
+    Z.SetOptions({ autoProfile = false })
+    assert(raid.profile == nil and note.text:GetText():find("ffb347", 1, true), "profils automatiques coupes : dit en orange")
+    Z.SetOptions({ autoProfile = true, sizePreview = false })
+    local after = State()
+    if after ~= before then
+      local was, diff = {}, {}
+      for part in before:gmatch("[^|]+") do was[part] = true end
+      for part in after:gmatch("[^|]+") do if not was[part] then diff[#diff + 1] = part end end
+      error("reglage change par l'apercu : " .. table.concat(diff, " | "):sub(1, 600))
+    end
+    -- la vraie case, puis la rune d'or de « Vos reglages changes » : chacune fait suivre l'autre
+    local widget = page.content.settings.sizePreview
+    local function Rune() for _, part in ipairs(page.parts) do for _, row in ipairs(part.widget.rows or {}) do if row.key == "sizePreview" and row:IsShown() and part.widget:IsShown() then return row.rune end end end end
+    assert(widget and not Rune(), "case absente, ou deja dans les reglages changes")
+    widget:Click()
+    assert(db.sizePreview == true and Rune(), "case cochee : ligne des reglages changes")
+    Rune():Click()
+    assert(db.sizePreview == false and not widget.changed:IsShown() and not Rune(), "rune d'or : la case suit")
+    -- en groupe : jamais emprunte
+    Z.db.sizePreview = true
+    IsInGroup = function() return true end
+    raid:Update()
+    assert(raid.profile == nil and note.text:GetText() == L["En groupe : votre vrai groupe, avec vos réglages du moment."], "en groupe")
+    IsInGroup = function() return false end
+    Choose(first)
+    assert(not Z:Export():find("sizePreview", 1, true), "jamais partage")
+
+    assert(#(db.errors or {}) == logged, "nouvelle erreur au journal : " .. tostring((db.errors or {})[1] and db.errors[1].message))
+    -- 4. Bouton de Profils et partage
+    page = Z:OptionsWindow().Select("Profils et partage")
+    local box
+    for _, part in ipairs(page.parts) do if part.widget.button and part.widget.text and part.widget.button.label:GetText() == L["Préparer un profil par taille"] then box = part.widget end end
+    assert(box and box.button:GetAlpha() < 1 and box.text:GetText() == L["Chaque taille a déjà son profil : rien à préparer."], "rien a preparer")
+    Z:ProfileRules(1)["10"] = nil
+    box:Update()
+    assert(box.button:GetAlpha() == 1 and box.text:GetText():find("10", 1, true), "annonce avant le clic")
+    box.button:Click()
+    assert(Z:WantedProfile("10") and box.text:GetText():find(L["Tailles qui ont maintenant leur profil : %d."]:format(1), 1, true) and box.button:GetAlpha() < 1, "relie et dit")
+    -- la phrase suit la case du titre, et s'efface des qu'une taille n'a plus de profil
+    local hint = L["Cochez « Changer de profil tout seul » pour qu'ils servent."]
+    Z.SetOptions({ autoProfile = false }) assert(box.text:GetText():find(hint, 1, true), "coupes : le dire")
+    Z.SetOptions({ autoProfile = true }) assert(not box.text:GetText():find(hint, 1, true), "coches : ne plus le demander")
+    local ten = Z:WantedProfile("10")
+    Z:ProfileRules(1)["10"] = nil db.profiles[ten] = nil
+    for i = 1, 20 - #Z:ProfileNames() do db.profiles["Plein " .. i] = {} end
+    box:Update()
+    assert(box.button:GetAlpha() < 1 and box.text:GetText():find("20", 1, true) and not box.text:GetText():find("33dd88", 1, true), "plein : la raison, pas le succes")
+    Z:OptionsWindow():Hide()
+  end)
+  RAID, INSTANCE, IsInGroup = raid_, inside_, grouped_
+  for key in pairs(db) do if saved[key] == nil then db[key] = nil end end
+  for key, value in pairs(saved) do db[key] = value end
+  db.profiles, db.autoProfiles, db.activeProfile = profiles, rules, active
+  if db.placements then db.placements[Z.CharKey()] = db.placement end
+  Z:Refresh()
+  assert(ok, err)
+end)
+
 step("Prereglages Sobre, Standard, Complet (1.79.0)", function()
   local L, db = Z.L, Z.db
   local saved = {}

@@ -1444,6 +1444,8 @@ signalement d'un joueur.
 ### Étape 41 : trois préréglages
 - [x] Sobre, Standard, Complet en haut de l'Accueil (1.79.0) : de simples jeux de valeurs appliqués sur `Z.defaults`, aucun
   réglage en double ; le joueur règle ensuite chaque détail comme avant.
+- [x] Aperçu du profil prévu pour une taille sur la miniature de l'Accueil, sans le charger ; un profil par taille
+  préparé en un clic.
 
 ### Étape 42 : disposition par taille de groupe (en grande partie faite)
 - [x] Déjà fait : un profil par taille de groupe, champ de bataille et spécialisation, appliqué tout seul ; groupes

@@ -65,16 +65,18 @@ local CLICK_OPTIONS = { castOnDown = true, autoRes = true, externalClicks = true
 local function Applied(keys)
 	Z:Refresh()
 	Z:RefreshAlerts()
-	local clicks, battle = false, false
+	local clicks, battle, home = false, false, false
 	for _, key in ipairs(keys) do
 		clicks = clicks or CLICK_OPTIONS[key] == true
-		battle = battle or key == "bgSizes" or key == "zoneProfile"
+		battle = battle or key == "bgSizes" or key == "zoneProfile" or key == "autoProfile"
+		home = home or key == "sizePreview"
 	end
 	if clicks then Z:ApplyClicks() end
 	-- liste des clics à l'écran (ApplyClicks s'en charge, sauf en combat où il attend)
 	if Z.RefreshClicks and (not clicks or InCombatLockdown()) then Z.RefreshClicks() end
-	if battle then Z:CheckAutoProfile() end -- un profil par taille de champ de bataille, profil dès l'entrée : relu tout de suite
-	if AfterChange then AfterChange() end
+	if battle then Z:CheckAutoProfile() end -- profils automatiques, un profil par taille de champ de bataille, profil dès l'entrée : relu tout de suite
+	-- (réglage posé sur l'Accueil : « Vos réglages changés », sur la même page, le suit ; RefreshOptionPages finit par AfterChange)
+	if home then Z.RefreshOptionPages() elseif AfterChange then AfterChange() end
 	if witness then witness.Spark() end -- éclat de soin sur la case témoin (effets magiques)
 end
 
@@ -3035,6 +3037,7 @@ local function RuleGrid(page, width, sizes, hidden, name, help)
 				self:Update()
 				UI.Confirm(self)
 				Z:CheckAutoProfile()
+				if ILL.sizeBox and ILL.sizeBox:IsVisible() then ILL.sizeBox:Update() end -- (une taille de plus ou de moins à préparer)
 				UpdateFoot() -- « Annuler mes changements » paraît, même si aucun profil ne change tout de suite
 			end)
 			cell:RegisterForClicks("LeftButtonUp", "RightButtonUp")
@@ -3092,6 +3095,60 @@ end
 
 local function ProfileGrid(page, width)
 	return RuleGrid(page, width, Z.profileSizes, function(size) return size == "BG" and Z.db.bgSizes end, "Profils automatiques")
+end
+
+-- Un profil par taille en un clic : ce qui sera créé est écrit sous le bouton avant le clic (Z:SizeProfilePlan)
+ILL.SIZES = { "Préparer un profil par taille", "Crée un profil pour chaque taille de groupe qui n'en a pas (5, 10, 20 et 40 joueurs), avec vos réglages d'apparence du moment, et le relie à sa taille. Un profil déjà préparé qui ne sert plus à aucune taille est relié tel quel. Vos profils et vos choix du tableau ne sont jamais remplacés." }
+-- La phrase, si le bouton peut servir, et le nombre de tailles sans profil
+function ILL.SizesText()
+	local plan, short = Z:SizeProfilePlan()
+	if #plan == 0 then return L["Chaque taille a déjà son profil : rien à préparer."], false, 0 end
+	local new, old = {}, {}
+	for _, entry in ipairs(plan) do
+		local list = entry[3] and old or new
+		list[#list + 1] = L["« %s »"]:format(entry[2])
+	end
+	if short > 0 then return L["%d profils à créer, mais 20 au plus : supprimez-en %d d'abord."]:format(#new, short), false, #plan end
+	local parts = {}
+	if #new > 0 then parts[1] = L["Sera créé avec vos réglages du moment : %s."]:format(table.concat(new, ", ")) end
+	if #old > 0 then parts[#parts + 1] = L["Déjà enregistré, sera relié à sa taille sans changement : %s."]:format(table.concat(old, ", ")) end
+	return table.concat(parts, " "), true, #plan
+end
+function ILL.SizeProfiles(page, width)
+	local box = CreateFrame("Frame", nil, page)
+	box:SetSize(width, 50)
+	local made -- tailles servies par le dernier clic : le résultat reste écrit jusqu'à ce que la page se rouvre ou qu'une taille soit sans profil
+	box.button = UI.FitButton(UI.Button(box, L[ILL.SIZES[1]], 200, 24, function()
+		local active = Z.db.activeProfile
+		made = Z:MakeSizeProfiles()
+		-- (profil de la taille du moment déjà chargé : la page vient d'être refaite)
+		if not made or active ~= Z.db.activeProfile then return box:Update() end
+		RefreshShownPages()
+	end))
+	box.button:SetPoint("TOPLEFT")
+	box.button.label:SetJustifyH("CENTER")
+	box.text = UI.Label(box, 11, nil, "dim")
+	box.text:SetPoint("TOPLEFT", 0, -30)
+	box.text:SetWidth(width)
+	box.text:SetJustifyH("LEFT")
+	function box:Update()
+		local text, can, left = ILL.SizesText()
+		if left > 0 then made = nil end
+		if made then
+			text = GOOD .. L["Tailles qui ont maintenant leur profil : %d."]:format(made) .. "|r"
+			if not Z.db.autoProfile then text = text .. " " .. L["Cochez « Changer de profil tout seul » pour qu'ils servent."] end
+		end
+		self.text:SetText(text)
+		self.button:SetAlpha(can and 1 or 0.45)
+		self.button:EnableMouse(can)
+		Fit(self, 32 + math.ceil(self.text:GetStringHeight()))
+	end
+	box:SetScript("OnShow", function() made = nil box:Update() end)
+	box:Update()
+	Explain(box.button, L[ILL.SIZES[1]], ILL.SIZES[2])
+	Register(page, L[ILL.SIZES[1]], box, L[ILL.SIZES[2]])
+	ILL.sizeBox = box
+	return box
 end
 
 -- Champ de bataille : une ligne par taille, 10, 15 et 40 joueurs par camp (maquette htmlBG, .ag6)
@@ -3460,6 +3517,32 @@ function HOME.RaidCount()
 	return HOME.size or Z:PreviewSize(), false
 end
 
+-- Aperçu du profil prévu (réglage sizePreview) : le profil que la miniature emprunte pour la taille montrée, ou nil (les
+-- réglages du moment). En groupe, jamais : elle montre le vrai groupe tel qu'il est. 2e réponse : le profil prévu,
+-- même s'il est déjà en cours ; 3e : la taille.
+function HOME.SizeProfile()
+	local count, grouped = HOME.RaidCount()
+	if grouped or not (Z.db.sizePreview and Z.db.autoProfile) then return nil end
+	local size = Z.groupSizes[#Z.groupSizes]
+	for _, step in ipairs(Z.groupSizes) do if count <= step then size = step break end end
+	local wanted = Z:WantedProfile(tostring(size))
+	return wanted ~= Z.db.activeProfile and wanted or nil, wanted, size
+end
+HOME.SIZE_NOTE = { "Profil montré par la miniature", "Ce que montre le cadre de raid de l'Accueil : vos réglages du moment, ou le profil prévu pour la taille choisie. Rien n'est chargé." }
+function HOME.SizeText()
+	if not Z.db.sizePreview then return L["La taille du groupe montré garde l'apparence de votre profil en cours."] end
+	if not Z.db.autoProfile then
+		return "|cffffb347" .. L["Les profils automatiques sont coupés : aucun profil n'est prévu. Allumez-les dans Profils et partage."] .. "|r"
+	end
+	if select(2, HOME.RaidCount()) then return L["En groupe : votre vrai groupe, avec vos réglages du moment."] end
+	local shown, wanted, size = HOME.SizeProfile()
+	if shown then
+		return L["Aperçu du profil « %s », prévu pour %d joueurs. Il n'est pas chargé : un clic sur la légende mène aux réglages de votre profil en cours."]:format(shown, size)
+	end
+	if wanted then return L["« %s », prévu pour %d joueurs, est déjà votre profil en cours."]:format(wanted, size) end
+	return L["Aucun profil prévu pour %d joueurs : vos réglages du moment."]:format(size)
+end
+
 -- Une valeur lisible (jamais secrète), sinon nil : rien n'est comparé sur une valeur secrète
 function HOME.Readable(value)
 	if value == nil or Z.IsSecret(value) then return nil end
@@ -3700,7 +3783,13 @@ function HOME.RaidFrame(page, width)
 
 	-- (C84 : dessiné comme en raid au-delà de 5 joueurs : les icônes hors de la case y restent dans la case)
 	function box:Update()
-		Z.WithRaidLayout((HOME.RaidCount()) > 5, function() self:Paint() end)
+		local name = HOME.SizeProfile()
+		self.profile = name
+		local function Draw() Z.WithRaidLayout((HOME.RaidCount()) > 5, function() self:Paint() end) end
+		if name then Z.WithProfile(name, Draw) else Draw() end
+		-- (hauteur posée réglages rendus : la page qui se range relit vos vrais réglages)
+		Fit(self, self.tall)
+		if HOME.sizeNote and HOME.sizeNote:IsVisible() then HOME.sizeNote:Write() end
 	end
 	function box:Paint()
 		local db = Z.db
@@ -3922,7 +4011,7 @@ function HOME.RaidFrame(page, width)
 		end
 		self.frame:SetHeight(math.floor(frameH + 0.5))
 		self.scale = k
-		Fit(self, top + self.frame:GetHeight() + (inside and 0 or 8 + self.legend:GetHeight()))
+		self.tall = top + self.frame:GetHeight() + (inside and 0 or 8 + self.legend:GetHeight())
 	end
 	box:Update()
 	-- Le groupe change pendant que l'Accueil est ouvert : la miniature suit, une fois le groupe stable (Core.lua) ;
@@ -3931,7 +4020,23 @@ function HOME.RaidFrame(page, width)
 		if box:IsVisible() then box:Update() end
 	end
 	Z:OnRosterSettled(box.OnRoster)
+	HOME.raidBox = box
 	return box
+end
+-- La phrase sous l'interrupteur, relue à chaque réglage changé ; la miniature ne se redessine que si le profil montré change
+do
+	local Note = ReadNote(HOME.SizeText, HOME.SIZE_NOTE[1], HOME.SIZE_NOTE[2])
+	function HOME.SizeNote(page, width)
+		local note = Note(page, width)
+		note.Write = note.Update
+		function note:Update()
+			self:Write()
+			local raid = HOME.raidBox
+			if raid and raid:IsVisible() and raid.profile ~= (HOME.SizeProfile()) then raid:Update() end
+		end
+		HOME.sizeNote = note
+		return note
+	end
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -9663,6 +9768,8 @@ do
 		[ActiveProfile] = One("Profil actif", HOME.PROFILE_HELP),
 		[HOME.Display] = displays,
 		[HOME.RaidFrame] = One("Taille du groupe montré", HOME.SIZE_HELP),
+		[HOME.SizeNote] = One(HOME.SIZE_NOTE[1], HOME.SIZE_NOTE[2]),
+		[ILL.SizeProfiles] = One(ILL.SIZES[1], ILL.SIZES[2]),
 		[HOME.Binds] = One("Vos raccourcis", HOME.BINDS_HELP),
 		[HOME.ListBinds] = One("Mes raccourcis", HOME.BINDS_HELP),
 		[ChangedList] = { { "Vos réglages changés", HOME.CHANGED_HELP, Hidden = function() return not HOME.AnyChanged() end } },
@@ -9723,6 +9830,8 @@ local function Chapters()
 			} },
 			{ "Votre cadre de raid", {
 				{ "custom", HOME.RaidFrame },
+				{ "check", "sizePreview", "Aperçu du profil prévu", "Quand vous changez la taille du groupe montré, les cases prennent l'apparence du profil prévu pour cette taille, sans le charger. Décoché : elles gardent votre profil en cours.", dep = { "autoProfile", true } },
+				{ "custom", HOME.SizeNote, only = function() return true end },
 			} },
 			{ "Vos raccourcis", more = HOME.BindsTitle, {
 				{ "custom", HOME.Binds },
@@ -10176,6 +10285,7 @@ local function Chapters()
 				{ "check", "autoProfile", "Changer de profil tout seul", "Selon la taille du groupe, le champ de bataille et votre spécialisation, sans /reload. En combat, le changement attend la fin du combat." },
 				{ "custom", ILL.Auto }, -- (maquette : la soirée, puis le tableau des règles)
 				{ "custom", ProfileGrid },
+				{ "custom", ILL.SizeProfiles, only = function() return true end }, -- (relue à chaque réglage changé)
 				{ "custom", ILL.ZoneTitle },
 				{ "custom", ILL.ZoneBand },
 				{ "custom", ILL.ZoneNote, only = function() return true end }, -- (« only » en fonction : relue à chaque réglage changé)
@@ -10615,7 +10725,8 @@ local function BuildChapter(index)
 			end)
 		end
 	end
-	if content.settings then ResetLine(chapter, page) end -- chapitre qui porte des réglages
+	-- chapitre qui porte des réglages (pas l'Accueil : un seul, sa rune d'or suffit)
+	if content.settings and chapter.name ~= "Accueil" then ResetLine(chapter, page) end
 	chapter.changes = ChapterChanges(chapter)
 	Layout(page) -- (avant ApplyDeps : les lignes propres à un choix sont déjà rangées, la page ne l'est qu'une fois)
 	ApplyDeps(page)
