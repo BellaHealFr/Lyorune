@@ -4951,21 +4951,31 @@ ILL.Life = ILL.Make(function()
 end, {})
 
 -- Sauvetage prêt (Rescue.lua, maquette du ciblage : addVie, 1.75.0) : Kesh sous le seuil de vie basse, l'icône de mon
--- sort d'urgence au centre ; le même en recharge, rien ; Ishka au-dessus du seuil, rien. Leur vie suit le seuil réglé.
+-- sort d'urgence au centre ; bloqué (Âme affaiblie, Longanimité), l'icône grise ; le même en recharge, rien ; Ishka au-dessus du seuil, rien. Leur vie suit le seuil réglé.
 ILL.Rescue = ILL.Make(function()
 	local db, P = Z.db, Z.FakePose
-	local _, spell = Z.RescueSpell()
+	local id, spell = Z.RescueSpell()
+	local blocker = id and Z.rescueBlockers[id] and Z.SpellName(Z.rescueBlockers[id]) -- (seulement pour un sort qui peut l'être)
 	local low = math.max(1, db.lowHealthAt - 4)
 	local first = not spell and L["Aucun sort d'urgence connu"]
 		or db.rescue and L["Vie basse et %s disponible : l'icône paraît"]:format(spell) or L["Vie basse seulement"]
-	return {
+	local function Kesh(rescue, blocked)
+		return P({ class = "DEATHKNIGHT", name = "Kesh", health = low, rescue = rescue, rescueBlocked = blocked,
+			lockoutRest = blocked and 0.6 or nil, leader = false, role = false })
+	end
+	local figs = {
 		{ index = 3, go = spell and "rescueSpell" or "rescue", caption = first,
-			pose = P({ class = "DEATHKNIGHT", name = "Kesh", health = low, rescue = true, leader = false, role = false }) },
+			pose = Kesh(true) },
 		{ index = 3, go = "rescue", caption = L["En recharge : pas d'icône, pas de fausse promesse"],
-			pose = P({ class = "DEATHKNIGHT", name = "Kesh", health = low, rescue = false, leader = false, role = false }) },
+			pose = Kesh(false) },
 		{ index = 4, go = "lowHealthAt", caption = L["Au-dessus du seuil : rien"],
 			pose = P({ class = "MAGE", name = "Ishka", health = 72, leader = false, role = false }) },
 	}
+	if db.rescue and blocker then
+		table.insert(figs, 2, { index = 3, go = "rescueSpell", caption = L["%s : sort bloqué, icône grise"]:format(blocker),
+			pose = Kesh(true, true) })
+	end
+	return figs
 end, { "rescue", "rescueSpell", "lowHealth", "lowHealthAt" })
 
 -- Portée : à portée, hors de portée, très loin (empreintes), soin refusé hors de vue (l'œil). Sans « Empreintes »,
@@ -9997,7 +10007,7 @@ local function Chapters()
 				{ "step", "healthyFadeAt", "Seuil de bonne santé (%)", short = "Seuil de bonne santé", dep = { "healthyFade", true } },
 			} },
 			{ "Sauvetage prêt", master = "rescue", {
-				{ "check", "rescue", "Sauvetage prêt", "En combat, quand un joueur passe sous le seuil de vie basse et que votre sort d'urgence est prêt, son icône paraît au centre de sa case. En recharge : rien.", desc = "Votre sort d'urgence prêt, au centre d'un joueur en danger." },
+				{ "check", "rescue", "Sauvetage prêt", "En combat, quand un joueur passe sous le seuil de vie basse et que votre sort d'urgence est prêt, son icône paraît au centre de sa case. En recharge : rien. Joueur bloqué par Âme affaiblie (Mot de pouvoir : Bouclier) ou Longanimité (Bénédiction de protection) : leur icône grise la couvre.", desc = "Votre sort d'urgence prêt, au centre d'un joueur en danger." },
 				{ "custom", ILL.Rescue, dep = { "rescue", true } },
 				{ "seg", "rescueSpell", "Mon sort d'urgence", Z.RescueChoices(), "Parmi les sorts d'urgence que vous connaissez.", pick = MINI.RescuePick,
 					get = function() return (Z.RescueSpell()) end, can = Z.Knows, dep = { "rescue", true },

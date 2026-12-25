@@ -71,7 +71,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - Shields (as a band or after the health, with what is left to absorb if you wish, even in combat).
 - Heal absorbs.
 - Low health (the remaining health turns red, in combat; the red border stays the threat's).
-- Rescue ready: below the low health threshold, in combat, the icon of your emergency spell in the middle of the cell, only when it is ready.
+- Rescue ready: below the low health threshold, in combat, the icon of your emergency spell in the middle of the cell, only when it is ready; covered by a grey icon if Weakened Soul or Forbearance blocks it.
 - Healthy players faded so the injured stand out.
 
 ### Mana

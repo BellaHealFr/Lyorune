@@ -557,7 +557,7 @@ local function UpdateState(b)
 		if rezzer then b.text:SetTextColor(0.45, 1, 0.55) else b.text:SetTextColor(0.95, 0.35, 0.35) end
 		b.text:SetAlpha(1)
 		b.low.fill:SetAlpha(0)
-		if b.rescueIcon then b.rescueIcon:Hide() end -- mort ou déconnecté : plus de sauvetage (UpdateLow n'est plus appelé)
+		Z.HideRescue(b) -- mort ou déconnecté : plus de sauvetage (UpdateLow n'est plus appelé)
 	else
 		b.text:SetTextColor(1, 1, 1)
 		local r, g, bl = ClassColor(unit, b.extra, b.isPet)
@@ -587,7 +587,7 @@ local fighting = InCombatLockdown() and true or false
 -- known : max est la vie max déjà lue par UpdateHealth ; sinon elle est lue ici
 local function UpdateLow(b, max, known)
 	local rescue = db.rescue
-	if not rescue and b.rescueIcon then b.rescueIcon:Hide() end
+	if not rescue and b.rescueIcon then Z.HideRescue(b) end
 	if not (db.lowHealth or rescue) then return end
 	-- (hors combat, sort en recharge : icône cachée sans rien demander au jeu, ni la vie si la barre rouge est coupée)
 	local blocked = b.status or b.isPet or b.charmed or not fighting -- (allié contrôlé : sa case reste violette)
@@ -607,12 +607,19 @@ local function UpdateLow(b, max, known)
 		show = issecret(foe) or not foe
 	end
 	if not show then
-		if b.rescueIcon then b.rescueIcon:Hide() end
+		Z.HideRescue(b)
 		return
 	end
 	local icon = Z.RescueIcon(b)
 	icon:SetAlpha(alpha)
 	icon:Show()
+	if b.rescueVeil then -- joueur bloqué : l'icône grise du jeu, par-dessus (Containers.lua) ; alpha peut être secret
+		local fits, others = Z.RescueLockFits(b)
+		if fits then b.rescueVeil:SetAlpha(alpha) else b.rescueVeil:SetAlpha(0) end
+		if b.rescueVeilOther then
+			if others then b.rescueVeilOther:SetAlpha(alpha) else b.rescueVeilOther:SetAlpha(0) end
+		end
+	end
 end
 
 local function UpdateHealth(b)
@@ -1948,11 +1955,11 @@ function Z.BuildVisuals(b, light)
 	b.low = low
 
 	-- Premier plan : nom, vie et signes restent lisibles au-dessus des icônes d'auras
-	-- (conteneurs du jeu jusqu'au niveau +6, contrôle à dissiper compris, auras privées des boss au niveau +8). Point G :
+	-- (conteneurs du jeu jusqu'au niveau +8, contrôle à dissiper compris, auras privées des boss au niveau +10). Point G :
 	-- le nom n'est jamais couvert, même par une alerte du centre.
 	local top = CreateFrame("Frame", nil, over)
 	top:SetAllPoints()
-	top:SetFrameLevel(over:GetFrameLevel() + 7)
+	top:SetFrameLevel(over:GetFrameLevel() + 9)
 	b.top = top
 
 	b.name = UI.Text(top, 11)

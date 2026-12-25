@@ -1269,7 +1269,7 @@ local function BuildWindow()
 	cell = CreateFrame("Frame", nil, stage) -- posée par FitCell
 	Z.BuildVisuals(cell)
 	highlight = CreateFrame("Frame", nil, cell)
-	highlight:SetFrameLevel(cell.over:GetFrameLevel() + 10)
+	highlight:SetFrameLevel(cell.over:GetFrameLevel() + 12)
 	highlight.border = UI.Border(highlight, 1)
 	highlight:Hide()
 	win.cell, win.stage, win.highlight = cell, stage, highlight

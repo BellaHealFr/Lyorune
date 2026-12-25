@@ -1513,6 +1513,18 @@ Point fait le 1er décembre 2026 sur ce que Lyorune fait déjà :
   Sanctuaire absent du jeu. Branche `benedictions-superieures`. Essayé en jeu par
   l'auteur (25 décembre 2026).
 
+### Sauvetage, suite (accord de l'auteur, 25 décembre 2026)
+- [x] Mot de pouvoir : Bouclier parmi les sorts d'urgence du prêtre, en dernier (`Z.rescueSpells`).
+- [x] Joueur bloqué : l'icône grise d'Âme affaiblie (Bouclier) ou de Longanimité (Bénédiction de protection) couvre celle du
+  sauvetage (`Z.rescueBlockers`, conteneur `rescueLock`). Le jeu la dessine, son numéro étant caché ; un voile lui donne
+  l'opacité de la vie basse. Vérifié (tables du client, build 71619) : ni l'Imposition des mains ni le Choc sacré ne sont
+  bloqués ; Âme affaiblie 15 s, Longanimité 60 s. Pour un paladin, le jeu reconnaît Longanimité à son
+  numéro (`isPriorityAura`, code officiel 71619) : ni bandage, ni Déflagration des arcanes. Aussi au bout de mes soins.
+  Branche `sauvetage-suite`.
+- [x] Relecture par 3 agents (25 décembre 2026). En champ de bataille, le prêtre la voit pour ses propres boucliers seulement (coups ennemis). Contrôle
+  à dissiper toujours devant l'icône grise (niveaux de la case décalés de 2 : contrôle +8, textes +9, boisson et auras privées +10).
+- [ ] À essayer en jeu : le voile suit la vie basse en combat, et l'icône grise couvre bien l'autre.
+
 ## Étapes 47 et 48 : thèmes des fenêtres
 
 Demande de l'auteur (2 décembre 2026) : de nouveaux habillages pour la fenêtre d'options et les petites fenêtres,

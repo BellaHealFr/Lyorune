@@ -14096,7 +14096,7 @@ step("1.51.0 : affaiblissements Toujours montres (Ame affaiblie et Longanimite p
     local function look(entry)
       local c = entry and entry.candidates
       return c and c.includeSpellIDs == nil and c.isFromPlayerOrPlayerPet == true and c.isBossOrRoleAura == false
-        and c.excludeDispelTypes.Magic and c.maxDuration >= 30 or false
+        and c.excludeDispelTypes.Magic and c.maxDuration >= 15 or false
     end
     local ok6, err6 = pcall(function()
       for _, mode in ipairs({ "USEFUL", "DISPEL" }) do
@@ -26027,7 +26027,7 @@ step("1.75.0 : sauvetage pret (sort d'urgence pret sous le seuil de vie basse, e
   Z.CheckRescue = function(...) heard = heard + 1 return check(...) end
   local ok, err = pcall(function()
     C_Spell.GetSpellName = function(id) return names[id] or old.name(id) end
-    C_SpellBook.IsSpellKnown = function(id) if names[id] then return known[id] or false end return old.known(id) end
+    C_SpellBook.IsSpellKnown = function(id) if names[id] or id == 17 then return known[id] or false end return old.known(id) end
     C_Spell.GetSpellTexture = function(id) if id == 402004 or id == "Suppression de la douleur" then return 7001 end
       if id == 402174 or id == "Pénitence" then return 7002 end return old.texture(id) end
     C_Spell.GetSpellCooldown = function(id)
@@ -26056,7 +26056,7 @@ step("1.75.0 : sauvetage pret (sort d'urgence pret sous le seuil de vie basse, e
 
     -- 0. Mon sort : la liste de ma classe ; le premier que je connais, sinon celui choisi s'il est connu
     local all, mine = Z.RescueChoices(), Z.RescueChoices(true)
-    assert(#all == 2 and all[1][1] == 402004 and all[2][2] == "Pénitence" and #mine == 1, "liste de la classe, sorts connus")
+    assert(#all == 3 and all[1][1] == 402004 and all[2][2] == "Pénitence" and #mine == 1, "liste de la classe, sorts connus")
     Z.db.rescueSpell = 402174
     assert(Z.RescueSpell() == 402004, "un sort inconnu ne se choisit pas : le premier connu")
     known[402174] = true
@@ -26190,7 +26190,7 @@ step("1.75.0 : sauvetage pret (sort d'urgence pret sous le seuil de vie basse, e
     assert(band.figs[1].cell.rescueIcon and band.figs[1].cell.rescueIcon:IsShown(), "Kesh : l'icone")
     assert(not (band.figs[2].cell.rescueIcon and band.figs[2].cell.rescueIcon:IsShown()), "en recharge : rien")
     local picks = page.content.settings.rescueSpell
-    assert(picks and #picks.tiles == 2 and picks.tiles[1].chosen and picks.tiles[2]:GetAlpha() < 1, "deux vignettes, l'inconnue palie")
+    assert(picks and #picks.tiles == 3 and picks.tiles[1].chosen and picks.tiles[2]:GetAlpha() < 1, "trois vignettes, l'inconnue palie")
     picks.tiles[2]:Run("OnClick", "LeftButton")
     assert(Z.db.rescueSpell == 0 and picks.tiles[1].chosen, "un sort inconnu ne se choisit pas")
     known[402174] = true FireEvent("SPELLS_CHANGED")
@@ -26244,6 +26244,176 @@ step("1.75.0 : sauvetage pret (sort d'urgence pret sous le seuil de vie basse, e
   ENEMIES.player = nil
   if b then pcall(b.SetAttribute, b, "unit", nil) end
   COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
+  Z.SetOptions(saved)
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("sauvetage, suite : joueur bloque (Ame affaiblie, Longanimite) : conteneur gris sur l'icone, voile a la vie basse, mode test, options", function()
+  local L = Z.L
+  local saved = { rescue = Z.db.rescue, rescueSpell = Z.db.rescueSpell, lowHealth = Z.db.lowHealth, lowHealthAt = Z.db.lowHealthAt,
+    showControls = Z.db.showControls, ccFirst = Z.db.ccFirst }
+  assert(Z.rescueBlockers[17] == 6788 and Z.rescueBlockers[1022] == 25771 and not Z.rescueBlockers[633] and not Z.rescueBlockers[20473], "sorts bloques")
+  assert(Z.rescueSpells.PRIEST[#Z.rescueSpells.PRIEST] == 17, "le Bouclier en dernier")
+  local old = { create = CreateFrame, name = C_Spell.GetSpellName, known = C_SpellBook.IsSpellKnown, texture = C_Spell.GetSpellTexture,
+    cooldown = C_Spell.GetSpellCooldown, sort = AuraContainerSortMethod, anchor = AnchorUtil, enum = Enum.CustomAuraButtonDispelTypeTextureStyle,
+    secrets = C_Secrets, levels = Enum.SecrecyLevel, never = Z.neverSecret, wrap = Z.boxWrap, curve = C_CurveUtil.CreateColorCurve, class = Z.class, util = AuraUtil }
+  local known = { [633] = true, [1022] = true, [402004] = true, [17] = true }
+  local names = { [402004] = "Suppression de la douleur", [402174] = "Pénitence", [17] = "Mot de pouvoir : Bouclier", [6788] = "Âme affaiblie", [25771] = "Longanimité",
+    [633] = "Imposition des mains", [1022] = "Bénédiction de protection" }
+  local b
+  local ok, err = pcall(function()
+    C_Spell.GetSpellName = function(id) return names[id] or old.name(id) end
+    C_SpellBook.IsSpellKnown = function(id) if id == 402004 or id == 402174 or id == 17 or id == 633 or id == 1022 then return known[id] or false end return old.known(id) end
+    C_Spell.GetSpellTexture = function(id) if id == 6788 then return 7788 end if id == 17 or id == names[17] then return 7017 end return old.texture(id) end
+    C_Spell.GetSpellCooldown = function(id) if id == 61304 then return end return { isActive = false, isOnGCD = false } end
+    -- le jeu cache le numero des deux affaiblissements (C50)
+    Enum.SecrecyLevel = { NeverSecret = 0, AlwaysSecret = 1, ContextuallySecret = 2 }
+    C_Secrets = setmetatable({ GetSpellAuraSecrecy = function() return 2 end }, { __index = old.secrets or {} })
+    Z.neverSecret = {}
+    AuraContainerSortMethod = AuraContainerSortMethod or { Default = 0 }
+    AnchorUtil = AnchorUtil or { FlowDirection = { Left = 1, Right = 2, Up = 3, Down = 4 }, FlowLayoutAxis = { Horizontal = 1, Vertical = 2 } }
+    Enum.CustomAuraButtonDispelTypeTextureStyle = Enum.CustomAuraButtonDispelTypeTextureStyle or { Icon = 1, PreserveAsset = 2 }
+    CreateFrame = function(kind, name, parent, template)
+      local f = old.create(kind == "AuraContainer" and "Frame" or kind, name, parent, template)
+      if kind == "AuraContainer" then
+        f.groups, f.parentFrame = {}, parent
+        for _, m in ipairs({ "SetUnit", "SetEnabled", "UpdateAllAuras", "SetFlowLayoutAnchorPoint", "SetFlowLayoutAxis", "SetFlowLayoutGrowthDirection",
+          "SetFlowLayoutMaximumLineSize", "SetAuraProcessingPolicy" }) do f[m] = function() end end
+        function f:AddAuraGroup(key, filter, options) self.groups[key] = { filter = filter, options = options } end
+        function f:AddAuraSlot() return old.create("Button", nil, self) end
+      end
+      return f
+    end
+    C_CurveUtil.CreateColorCurve = function() -- (la vraie courbe de vie basse, evaluee a HEALTH_PCT)
+      local c = { points = {} }
+      function c:SetType() end
+      function c:AddPoint(x, color) self.points[#self.points + 1] = { x, color } end
+      function c:Evaluate(x)
+        local found = self.points[1][2]
+        for _, p in ipairs(self.points) do if x >= p[1] then found = p[2] end end
+        return found
+      end
+      return c
+    end
+    Z:BuildData()
+
+    -- 1. le Bouclier n'est pas choisi d'office ; un sort jamais bloque n'a pas de conteneur
+    Z.SetOptions({ rescue = true, rescueSpell = 0, lowHealth = true, lowHealthAt = 25 })
+    assert(Z.RescueSpell() == 402004 and Z.RescueBlocker() == nil, "premier sort : jamais bloque")
+    b = CreateFrame("Button", "LyoruneHeaderUnitButton454", Z.header)
+    Z.header:InitButton(b:GetName())
+    b:SetAttribute("unit", "player")
+    Z:Refresh()
+    assert(b.boxes and not b.boxes.rescueLock and not b.rescueVeil, "Suppression de la douleur : pas de conteneur")
+
+    -- 2. Bouclier choisi : conteneur dans le voile, au-dessus de l'icone, reconnu a son allure et court
+    Z.SetOptions({ rescueSpell = 17 })
+    local box = b.boxes.rescueLock
+    assert(box and box.parentFrame == b.rescueVeil and box:GetFrameLevel() == b.over:GetFrameLevel() + 6, "conteneur dans le voile")
+    local look = box.groups.rescueLock.options.candidateFilters
+    assert(box.groups.rescueLock.filter == "HARMFUL|PLAYER" and b.boxes.rescueOther.groups.rescueOther.filter == "HARMFUL|!CROWD_CONTROL|!PLAYER"
+      and b.boxes.rescueOther.parentFrame == b.rescueVeilOther and look.maxDuration == 15 and look.isFromPlayerOrPlayerPet and look.excludeDispelTypes.Magic, "allure d'Ame affaiblie")
+    assert(b.rescueVeil:GetAlpha() == 0, "hors combat : invisible")
+    Z.SetOptions({ showControls = true, ccFirst = true })
+    assert(b.boxes.ccDispel:GetFrameLevel() >= b.boxes.rescueLock:GetFrameLevel() + 2 and b.boxes.ccDispel:GetFrameLevel() < b.top:GetFrameLevel()
+      and b.boxes.drink:GetFrameLevel() > b.top:GetFrameLevel(), "controle a dissiper devant le gris et ses secondes, sous le nom")
+    box = b.boxes.rescueLock
+
+    -- 3. le voile suit l'icone : vie basse en combat seulement
+    COMBAT = true FireEvent("PLAYER_REGEN_DISABLED") RunUpdates()
+    HEALTH_PCT = 0.1
+    local fine, why = pcall(function()
+      Z.cellUpdates.health(b)
+      assert(b.rescueIcon:IsShown() and b.rescueVeil:GetAlpha() == 1, "vie basse : voile visible")
+      HEALTH_PCT = 0.8 Z.cellUpdates.health(b)
+      assert(b.rescueVeil:GetAlpha() == 0, "vie haute : voile invisible")
+      HEALTH_PCT = 0.1 Z.cellUpdates.health(b)
+      ENEMIES.player = true Z.cellUpdates.health(b)
+      assert(b.rescueVeil:GetAlpha() == 0, "ennemi : rien")
+      ENEMIES.player = nil Z.cellUpdates.health(b)
+      assert(b.rescueVeil:GetAlpha() == 1, "allie de nouveau")
+      DEAD = true FireEvent("UNIT_HEALTH", b.unit) RunUpdates()
+      assert(b.rescueVeil:GetAlpha() == 0 and b.rescueVeilOther:GetAlpha() == 0, "mort : rien")
+      DEAD = false FireEvent("UNIT_HEALTH", b.unit) RunUpdates()
+    end)
+    HEALTH_PCT = false
+    assert(fine, why)
+    COMBAT = false FireEvent("PLAYER_REGEN_ENABLED") RunUpdates()
+    assert(b.rescueVeil:GetAlpha() == 0, "fin du combat : rien")
+
+    -- 3 bis. champ de bataille : jamais de gris ; sort change en combat : l'ancien conteneur attend, invisible
+    local inside = IsInInstance
+    local good, reason = pcall(function()
+      HEALTH_PCT = 0.1
+      COMBAT = true FireEvent("PLAYER_REGEN_DISABLED") RunUpdates()
+      IsInInstance = function() return true, "pvp" end
+      FireEvent("PLAYER_ENTERING_WORLD") Z.cellUpdates.health(b)
+      assert(b.rescueIcon:IsShown() and b.rescueVeil:GetAlpha() == 1 and b.rescueVeilOther:GetAlpha() == 0, "champ de bataille : mon Ame affaiblie seulement")
+      IsInInstance = inside
+      FireEvent("PLAYER_ENTERING_WORLD") Z.cellUpdates.health(b)
+      assert(b.rescueVeil:GetAlpha() == 1 and b.rescueVeilOther:GetAlpha() == 1, "hors du champ de bataille : les deux")
+      Z.SetOptions({ rescueSpell = 402004 }) Z.cellUpdates.health(b)
+      assert(b.boxes.rescueLock and b.rescueIcon:IsShown() and b.rescueVeil:GetAlpha() == 0 and b.rescueVeilOther:GetAlpha() == 0, "autre sort en combat : ancien gris invisible")
+      COMBAT = false FireEvent("PLAYER_REGEN_ENABLED") RunUpdates()
+      assert(not b.boxes.rescueLock and b.rescueLockFor == nil, "fin du combat : conteneur retire")
+    end)
+    IsInInstance = inside HEALTH_PCT = false COMBAT = false
+    assert(good, reason)
+
+    -- 3 ter. sort change pendant que la case n'a pas de joueur : conteneurs refaits a son retour
+    b:SetAttribute("unit", nil)
+    Z.SetOptions({ rescueSpell = 17 })
+    b:SetAttribute("unit", "player")
+    assert(b.boxes and b.boxes.rescueLock and b.rescueLockFor == 6788, "joueur revenu : conteneurs a jour")
+
+    -- 4. sort oublie (grimoire relu) : conteneur retire ; appris : il revient
+    known[17] = nil FireEvent("SPELLS_CHANGED") RunUpdates()
+    assert(Z.RescueBlocker() == nil and not b.boxes.rescueLock, "sort oublie : plus de conteneur")
+    known[17] = true FireEvent("SPELLS_CHANGED") RunUpdates()
+    assert(Z.RescueBlocker() == 6788 and b.boxes.rescueLock, "sort appris : le conteneur revient")
+
+    -- 5. mode test et bande des options : l'icone grise, puis celle du sort sans trace de gris
+    local fake = Z.FakeCell(UIParent)
+    Z.DrawFakeCell(fake, 3, false, 130, 50, nil, Z.FakePose({ health = 20, rescue = true, rescueBlocked = true }))
+    assert(fake.rescueIcon.texture._tex == 7788 and fake.rescueIcon.border.color[2] == 0 and fake.rescueIcon.texture._color[1] == Z.LOCKOUT_SHADE, "bloque : icone grise")
+    Z.DrawFakeCell(fake, 3, false, 130, 50, nil, Z.FakePose({ health = 20, rescue = true }))
+    assert(fake.rescueIcon.texture._tex == 7017 and fake.rescueIcon.border.color[2] == Z.RESCUE_EDGE[2] and fake.rescueIcon.texture._color[1] == 1, "libre : icone du sort, plus de gris")
+    Z:ToggleOptions("Vie et portée")
+    local w = Z:OptionsWindow()
+    local page, band = w.Select("Vie et portée"), nil
+    for _, one in ipairs(page.bands) do if one.figs[2] and one.figs[2].said == L["%s : sort bloqué, icône grise"]:format("Âme affaiblie") then band = one end end
+    assert(band and band.count == 4, "quatre vignettes avec le Bouclier")
+    assert(band.figs[2].cell.rescueIcon and band.figs[2].cell.rescueIcon.texture._tex == 7788, "vignette : icone grise")
+    Z.SetOptions({ rescue = false }) Z.FlushOptionDrawings()
+    assert(band.count == 3, "eteint : trois vignettes")
+    Z.SetOptions({ rescue = true }) Z.FlushOptionDrawings()
+    assert(band.count == 4, "rallume : quatre")
+    w:Hide()
+
+    -- 5 bis. paladin : la Benediction de protection seule peut etre bloquee
+    AuraUtil = setmetatable({ IsPriorityDebuff = function(id) return id == 25771 end }, { __index = old.util or {} })
+    Z.class = "PALADIN" Z:BuildData()
+    Z.SetOptions({ rescueSpell = 1022 })
+    local forbearance = b.boxes.rescueLock.groups.rescueLock.options.candidateFilters
+    assert(Z.RescueBlocker() == 25771 and forbearance.maxDuration == 60 and forbearance.isPriorityAura and not b.boxes.rescueOther and Z.SureLockout(25771), "Longanimite, reconnue par le jeu")
+    assert(not look.isPriorityAura and not Z.SureLockout(6788), "Ame affaiblie : a son allure")
+    Z.SetOptions({ rescueSpell = 633 })
+    assert(Z.RescueSpell() == 633 and Z.RescueBlocker() == nil and not b.boxes.rescueLock, "Imposition des mains : jamais bloquee")
+    Z.class = old.class Z:BuildData()
+    Z.SetOptions({ rescueSpell = 17 })
+
+    -- 6. eteint : plus de conteneur
+    Z.SetOptions({ rescue = false })
+    assert(not b.boxes.rescueLock and b.rescueVeil:GetAlpha() == 0, "eteint : rien")
+  end)
+  CreateFrame, C_Spell.GetSpellName, C_SpellBook.IsSpellKnown, C_Spell.GetSpellTexture = old.create, old.name, old.known, old.texture
+  C_Spell.GetSpellCooldown, AuraContainerSortMethod, AnchorUtil = old.cooldown, old.sort, old.anchor
+  Enum.CustomAuraButtonDispelTypeTextureStyle, C_Secrets, Enum.SecrecyLevel, Z.neverSecret, Z.boxWrap = old.enum, old.secrets, old.levels, old.never, old.wrap
+  C_CurveUtil.CreateColorCurve, HEALTH_PCT, Z.class, AuraUtil = old.curve, false, old.class, old.util
+  DEAD = false ENEMIES.player = nil COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
+  if b then b.boxes = nil pcall(b.SetAttribute, b, "unit", nil) end
+  Z:BuildData()
   Z.SetOptions(saved)
   Z:Refresh()
   assert(ok, err)

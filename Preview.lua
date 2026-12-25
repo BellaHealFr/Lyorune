@@ -1033,6 +1033,7 @@ local function Fill(cell, index, sample, pose)
 			Sample(icon, "Interface\\Icons\\Spell_Nature_Sleep", L["Contrôle à dissiper"], true)
 			TypedControl(icon, posedKind and Z.DISPEL_RGB[posedKind] or DISPEL_COLORS[kind],
 				db.dispelIcon and (posedKind or DISPEL_KINDS[kind]) or nil)
+			icon:SetFrameLevel(cell.over:GetFrameLevel() + 8) -- (devant le sauvetage, comme Containers.lua)
 		else
 			Sample(icon, "Interface\\Icons\\Spell_Nature_Polymorph", L["Joueur sous contrôle"], true)
 			Z.DispelBadge(icon, nil)
@@ -1062,8 +1063,19 @@ local function Fill(cell, index, sample, pose)
 		local shown
 		if pose then shown = pose.rescue else shown = sample or (health <= db.lowHealthAt and Z.RescueReady()) end
 		if shown then
-			local icon = Z.RescueIcon(cell)
+			-- joueur bloqué (Âme affaiblie, Longanimité) : l'icône grise de l'affaiblissement la couvre (pose.rescueBlocked)
+			local blocker = Z.RescueBlocker()
+			local blocked = blocker and not sample and (pose and pose.rescueBlocked or not pose and locked)
+			local icon = Z.RescueIcon(cell, blocked and C_Spell.GetSpellTexture(blocker) or nil)
 			Tip(icon, nil) -- (muette, comme sur une vraie case : ce n'est pas une aura)
+			Thaw(icon.cooldown)
+			icon.cooldown:Clear()
+			if blocked and lockout then -- (son temps restant, comme sur une vraie case)
+				icon.cooldown:SetCooldown(lockout, lasts)
+				icon.cooldown:SetDrawSwipe(true)
+				Z.SetCountdown(icon, db.lockoutCountdown)
+				Freeze(pose, icon.cooldown)
+			end
 			icon:SetAlpha(1)
 			icon:Show()
 		end

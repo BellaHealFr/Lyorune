@@ -24,7 +24,8 @@
 --  14. Z.hotSpells.MACLASSE : ses soins sur la durée, montrés sur la barre de vie de leur cible
 --  15. Z.otherHots : ajouter ses soins sur la durée (premier rang), pour que les autres soigneurs les voient
 --  16. Z.classSkin.MACLASSE : son thème des fenêtres de Lyorune (« Ma classe »), s'il en a un dans UI.lua
---  17. Z.rescueSpells.MACLASSE : ses sorts d'urgence, pour « Sauvetage prêt » (le joueur choisit le sien)
+--  17. Z.rescueSpells.MACLASSE : ses sorts d'urgence, pour « Sauvetage prêt » (le joueur choisit le sien) ;
+--      Z.rescueBlockers[sort] = l'affaiblissement qui l'empêche, s'il y en a un (à mettre aussi dans Z.lockouts, point 9)
 --  18. Z.enemySpells.MACLASSE : ses sorts utiles à un soigneur sur un ennemi, rangés par usage (« Mes raccourcis sur : Ennemis »)
 -- MACLASSE est le nom interne de la classe en majuscules (PRIEST, DRUID...), affiché par /lyorune erreurs.
 -- Toutes ces tables sont facultatives : une classe absente fonctionne quand même (cadres, clics choisis
@@ -251,13 +252,17 @@ Z.groupCooldowns = {
 -- le seuil de vie basse, en combat, quand le sort ne recharge pas. Le joueur choisit le sien parmi ceux qu'il connaît
 -- (le premier de la liste au départ). Premier rang ; les autres sont suivis par le nom. Numéros vérifiés hors jeu
 -- (liste des sorts de Forever d'un addon porté) : Pénitence 402174 est le sort lancé (Z.hotSpells, plus haut).
--- Mot de pouvoir : Bouclier n'y est pas : aucune recharge, seule Âme affaiblie l'empêche.
+-- Mot de pouvoir : Bouclier en dernier : pris d'office seulement par un prêtre qui ne connaît aucun des deux autres.
 Z.rescueSpells = {
-	PRIEST  = { 402004, 402174 },            -- Suppression de la douleur, Pénitence
+	PRIEST  = { 402004, 402174, 17 },        -- Suppression de la douleur, Pénitence, Mot de pouvoir : Bouclier
 	DRUID   = { 17116, 18562 },              -- Rapidité de la nature, Prompte guérison
 	PALADIN = { 633, 1022, 20473 },          -- Imposition des mains, Bénédiction de protection, Choc sacré
 	SHAMAN  = { 16188, 408521 },             -- Rapidité de la nature, Remous
 }
+-- Ceux qu'un affaiblissement du joueur soigné empêche (un de Z.lockouts) : son icône grise couvre alors celle du
+-- sauvetage (Containers.lua). Vérifié dans les tables du client (build 71619) : Longanimité (60 s) bloque la Bénédiction
+-- de protection, mais ni l'Imposition des mains ni le Choc sacré ; Âme affaiblie (15 s), le Bouclier.
+Z.rescueBlockers = { [17] = 6788, [1022] = 25771 }
 
 -- Sorts utiles à un soigneur sur un ennemi (1.78.0) : la fenêtre de choix d'un sort d'ennemi les range par usage, dans cet
 -- ordre ; seuls les sorts connus paraissent, et les autres sorts offensifs du grimoire suivent dans « Autres sorts ». Les
@@ -1041,6 +1046,7 @@ function Z:BuildData()
 		end
 	end
 	-- Les conteneurs d'auras du jeu filtrent par numéro de sort : ils suivent les sorts de la classe
+	if Z.ChooseRescue then Z.ChooseRescue() end -- (mon sort d'urgence d'abord : un conteneur dépend de lui, Rescue.lua)
 	if Z.RefreshAuraBoxes then Z.RefreshAuraBoxes() end
 
 	-- Premier lancement avec cette classe : on propose des clics

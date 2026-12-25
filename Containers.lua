@@ -13,6 +13,9 @@
 --   defOther, defMine : seulement avec « Distinguer » (1.75.0) : à la même place, par-dessus, celui reçu d'un autre
 --                (liseré or) puis le vôtre (vert, un quart plus grand) ; « defensives » garde alors le sien, en bleu
 --   controls   : contrôle subi (étourdi, apeuré, métamorphosé), filtre « CROWD_CONTROL » du jeu
+--   rescueLock : seulement si mon sort d'urgence peut être bloqué (Z.RescueBlocker) : l'affaiblissement qui l'empêche, gris,
+--                par-dessus l'icône du sauvetage, dans un voile à l'opacité de cette icône (b.rescueVeil, Frames.lua) ;
+--                rescueOther : le même posé par un autre, quand le jeu ne le reconnaît pas à son numéro (b.rescueVeilOther)
 --   lockUnder  : seulement sur une case trop courte (C101) : l'affaiblissement qui bloque un de mes sorts, sous la
 --                dernière place des affaiblissements (Z.LockoutUnder, Themes.lua)
 --   ccDispel   : seulement avec « Contrôle à dissiper d'abord » (1.72.0) : le contrôle que je peux dissiper, à la place
@@ -124,15 +127,16 @@ end
 function Z.DescribeAuraBoxes(b, Add)
 	local names = { "hots", "bars", "debuffs", "defensives", "controls", "drink", "slots" }
 	if b.boxes.lockUnder then table.insert(names, "lockUnder") end -- (seulement sur une case trop courte : C101)
+	if b.boxes.rescueLock then table.insert(names, "rescueLock") if b.boxes.rescueOther then table.insert(names, "rescueOther") end end -- (seulement avec un sort d'urgence qui peut être bloqué)
 	if b.boxes.ccDispel then table.insert(names, 6, "ccDispel") end -- (seulement avec « Contrôle à dissiper d'abord »)
 	if b.boxes.defMine then table.insert(names, 5, "defOther") table.insert(names, 6, "defMine") end -- (« Distinguer »)
 	for _, name in ipairs(names) do
 		local box = b.boxes[name]
 		local ok, text = pcall(function()
 			local point, relative, _, x, y = box:GetPoint()
-			return ("%s : montré %s, visible %s, actif %s, joueur %s, taille %dx%d, échelle %.2f, opacité %.2f, ancre %s %s %d %d"):format(
+			return ("%s : montré %s, visible %s, actif %s, joueur %s, taille %dx%d, échelle %.2f, opacité %s, ancre %s %s %d %d"):format(
 				name, Show(box:IsShown()), Show(box:IsVisible()), Show(Call(box, "IsEnabled")), Show(Call(box, "GetUnit")),
-				box:GetWidth(), box:GetHeight(), box:GetScale(), box:GetEffectiveAlpha(), tostring(point),
+				box:GetWidth(), box:GetHeight(), box:GetScale(), Show(box:GetEffectiveAlpha()), tostring(point),
 				tostring(relative and relative.GetName and relative:GetName() or relative), x or 0, y or 0)
 		end)
 		Add(ok and text or (name .. " : " .. tostring(text)))
@@ -422,7 +426,7 @@ end)
 -- subi (« debuffCountdown »), sort que je ne peux pas relancer (« lockoutCountdown ») ; jamais les gros défensifs
 local function Numbers(key)
 	local db = Z.db
-	if key == "lockouts" then return db.lockoutCountdown and true or false end
+	if key == "lockouts" or key == "rescueLock" or key == "rescueOther" then return db.lockoutCountdown and true or false end
 	if key == "listedRow" or key == "dispellable" or key == "others" or key == "controls" or key == "ccDispel" then return db.debuffCountdown and true or false end
 	return false
 end
@@ -704,6 +708,44 @@ local LOCKOUT_LOOK = {
 	maxDuration = 120, isBossOrRoleAura = false, isFromPlayerOrPlayerPet = true,
 }
 
+-- Les mêmes, reconnues une par une (le bout de mes soins, l'icône grise du sauvetage) : la durée exacte de chacune
+-- (tables du client, limite comprise : Blizzard_CustomAuraContainer.lua). Âme affaiblie, 15 s : ni « Récemment bandé »
+-- (60 s), ni l'effet de la Déflagration des arcanes sur le mage (18 s) n'y passent. Longanimité, 60 s : pour un paladin,
+-- le jeu la classe « prioritaire » d'après son vrai numéro (Blizzard_FrameXMLUtil, AuraUtil.IsPriorityDebuff), ce
+-- que ne sont ni l'un ni l'autre ; un filtre ouvert aux addons (isPriorityAura).
+local LOCKOUT_SECONDS = { [6788] = 15, [25771] = 60 }
+local FORBEARANCE = 25771
+local looks = {}
+-- Vrai si le jeu reconnaît cet affaiblissement à son numéro : un coup d'un joueur ennemi ne peut pas passer pour lui
+function Z.SureLockout(id)
+	if id ~= FORBEARANCE or Z.class ~= "PALADIN" or not (AuraUtil and AuraUtil.IsPriorityDebuff) then return false end
+	local ok, priority = pcall(AuraUtil.IsPriorityDebuff, id)
+	return ok and not issecret(priority) and priority == true
+end
+local function LockoutLook(id)
+	local sure = Z.SureLockout(id)
+	local key = tostring(id) .. tostring(sure)
+	if not looks[key] then
+		local look = {}
+		for field, value in pairs(LOCKOUT_LOOK) do look[field] = value end
+		look.maxDuration = LOCKOUT_SECONDS[id] or look.maxDuration
+		if sure then look.isPriorityAura = true end
+		looks[key] = look
+	end
+	return looks[key]
+end
+-- Plusieurs d'un coup (« Toujours montrés », une seule façon de choisir par groupe) : l'allure de la plus longue
+local function LongestLook(set)
+	local best, most
+	for id in pairs(set) do
+		local seconds = LOCKOUT_SECONDS[id]
+		if seconds and seconds > (most or 0) then best, most = id, seconds end
+	end
+	return best and LockoutLook(best) or LOCKOUT_LOOK
+end
+-- Jamais un contrôle (étourdissement, peur) pris pour l'un d'eux
+local LOCKOUT_FILTER = "HARMFUL|!CROWD_CONTROL"
+
 -- « Utiles » : le jeu trie comme pour ses cadres de raid si ce client sait le faire (politique de traitement des
 -- auras) ; sinon seule la durée trie
 local USEFUL_SECONDS = 300
@@ -749,17 +791,17 @@ local function Plan(b)
 	-- les autres affaiblissements peuvent la montrer aussi, le jeu n'écartant pas son numéro). Un seul groupe ainsi :
 	-- celui-ci passe avant ma liste.
 	local lockExact, lockByLook = ComparableOnce(lockouts)
-	local lockCandidates = lockByLook and LOCKOUT_LOOK or not Empty(lockExact) and { includeSpellIDs = lockExact }
+	local lockCandidates = lockByLook and LockoutLook(next(lockouts)) or not Empty(lockExact) and { includeSpellIDs = lockExact }
 	-- (case trop courte : sa place part du bout de mes soins, Z.LockoutCount, Themes.lua)
 	local lockCount = Z.LockoutCount(rows)
 	if lockCandidates and lockCount > 0 then
-		Group("hots", "lockouts", "HARMFUL", lockCandidates, lockCount, 2, "LyoruneAuraIcon", "lockout")
-		Group("bars", "lockbars", "HARMFUL", lockCandidates, lockCount, 2, "LyoruneAuraBar", "lockbar")
+		Group("hots", "lockouts", lockByLook and LOCKOUT_FILTER or "HARMFUL", lockCandidates, lockCount, 2, "LyoruneAuraIcon", "lockout")
+		Group("bars", "lockbars", lockByLook and LOCKOUT_FILTER or "HARMFUL", lockCandidates, lockCount, 2, "LyoruneAuraBar", "lockbar")
 	elseif lockCandidates then -- C101 : alors sous la dernière place des affaiblissements, dans un conteneur à elle
 		local under = Z.LockoutUnder(rows)
 		plan.lockUnder = under ~= nil
 		if under then
-			Group("lockUnder", "lockouts", "HARMFUL", lockCandidates, 1, 1, "LyoruneAuraIcon", "lockout", under.size)
+			Group("lockUnder", "lockouts", lockByLook and LOCKOUT_FILTER or "HARMFUL", lockCandidates, 1, 1, "LyoruneAuraIcon", "lockout", under.size)
 		end
 	end
 	-- Soins sur la durée des autres soigneurs : au bout de la rangée, après mes soins, bordure grise
@@ -796,10 +838,11 @@ local function Plan(b)
 		local made = false
 		if listed > 0 and not Empty(listedIds) then
 			local exact, like = ComparableOnce(listedIds)
-			local candidates = like and not othersAll and not lockByLook and LOCKOUT_LOOK
+			local byLook = like and not othersAll and not lockByLook
+			local candidates = byLook and LongestLook(listedIds)
 				or not Empty(exact) and { includeSpellIDs = exact }
 			if candidates then
-				Group("debuffs", "listedRow", "HARMFUL", candidates, listed, 1, "LyoruneAuraIcon", "debuff")
+				Group("debuffs", "listedRow", byLook and LOCKOUT_FILTER or "HARMFUL", candidates, listed, 1, "LyoruneAuraIcon", "debuff")
 				made = true
 			end
 		end
@@ -849,6 +892,27 @@ local function Plan(b)
 		end
 		Group("controls", "controls", (first and Z.DISPEL_OTHERS or "HARMFUL") .. "|CROWD_CONTROL",
 			{ excludeSpellIDs = excluded }, 1, 1, "LyoruneAuraIcon", "control")
+	end
+	-- Joueur bloqué pour mon sort d'urgence : l'affaiblissement qui l'empêche, par-dessus l'icône du sauvetage. Numéro
+	-- caché (C50) : reconnu à ce qu'il est (LockoutLook), jamais un contrôle (étourdissement, peur).
+	local blocker, blockerSet = nil, nil
+	if not b.isPet and Z.RescueBlocker then blocker, blockerSet = Z.RescueBlocker() end
+	if blocker then
+		local exact, like = ComparableOnce(blockerSet)
+		local candidates = like and LockoutLook(blocker)
+			or not Empty(exact) and { includeSpellIDs = exact }
+		if candidates then
+			plan.rescueLock = blocker
+			-- à son allure seulement (Âme affaiblie) : la mienne, sûre (filtre PLAYER du jeu), et celle d'un autre prêtre dans
+			-- un second conteneur, caché en champ de bataille où un coup ennemi lui ressemblerait (Frames.lua, UpdateLow)
+			plan.rescueSplit = like and not Z.SureLockout(blocker)
+			Group("rescueLock", "rescueLock", plan.rescueSplit and "HARMFUL|PLAYER" or LOCKOUT_FILTER, candidates, 1, 1,
+				"LyoruneAuraIcon", "rescueLock", rows.controls.size)
+			if plan.rescueSplit then
+				Group("rescueOther", "rescueOther", LOCKOUT_FILTER .. "|!PLAYER", candidates, 1, 1, "LyoruneAuraIcon", "rescueLock",
+					rows.controls.size)
+			end
+		end
 	end
 	-- Mes buffs uniques (C33) : une place fixe chacun, à l'endroit de son repère gris (Auras.lua, UpdateBuffs)
 	for index, set in ipairs(uniques) do
@@ -937,6 +1001,13 @@ local function Dresser(b, entry)
 	if how == "lockout" then
 		return function(button) DressIcon(button, false, entry.size, nil, true, Numbers("lockouts"), nil, true) end
 	end
+	if how == "rescueLock" then -- (muette, comme l'icône du sauvetage : invisible, elle prendrait encore la souris)
+		return function(button)
+			DressIcon(button, false, entry.size, nil, true, Numbers("rescueLock"), nil, true)
+			Silent(button)
+			mute[button] = nil -- (jamais reprise à la fin du combat)
+		end
+	end
 	if how == "bar" then return function(button, index) DressBar(button, index, nil, entry) end end
 	if how == "lockbar" then return function(button, index) DressBar(button, index, Z.LOCKOUT_BAR, entry) end end
 	if how == "otherHot" then return function(button) DressIcon(button, false, entry.size, Z.OTHER_HOT_EDGE) end end
@@ -953,8 +1024,8 @@ local function Dresser(b, entry)
 	return DressBig(b)
 end
 
-local function NewBox(b, level)
-	local ok, box = pcall(CreateFrame, "AuraContainer", nil, b.over, "LyoruneAuraBox")
+local function NewBox(b, level, parent)
+	local ok, box = pcall(CreateFrame, "AuraContainer", nil, parent or b.over, "LyoruneAuraBox")
 	if not ok or not box then return end
 	Call(box, "SetMouseClickEnabled", false)
 	Call(box, "SetMouseMotionEnabled", false)
@@ -1017,6 +1088,9 @@ local function Place(b)
 		PlaceRow(b, boxes.defMine, mine, Z.Offset("defensives"))
 	end
 	PlaceRow(b, boxes.controls, rows.controls, Z.Offset("controls"))
+	for _, key in ipairs({ "rescueLock", "rescueOther" }) do
+		if boxes[key] then PlaceRow(b, boxes[key], rows.controls, Z.Offset("controls")) end
+	end
 	if boxes.ccDispel then PlaceRow(b, boxes.ccDispel, rows.controls, Z.Offset("controls")) end
 
 	Call(boxes.slots, "SetAllPoints", b.over)
@@ -1036,7 +1110,7 @@ local function Place(b)
 		if Open(button) then StyleIcon(button, true, rows.hots.size) end
 	end
 	for key, row in pairs({ listedRow = rows.debuffs, dispellable = rows.debuffs, others = rows.debuffs, defensives = rows.defensives,
-		defOther = rows.defensives, defMine = mine, controls = rows.controls, ccDispel = rows.controls, lockouts = under or rows.hots,
+		defOther = rows.defensives, defMine = mine, controls = rows.controls, ccDispel = rows.controls, rescueLock = rows.controls, rescueOther = rows.controls, lockouts = under or rows.hots,
 		otherHots = rows.hots }) do
 		for _, button in ipairs(b.boxButtons[key] or {}) do
 			if Open(button) then StyleIcon(button, false, key == "dispellable" and row.big or row.size, Numbers(key)) end
@@ -1062,6 +1136,8 @@ local function Visibility(b)
 	Call(b.boxes.defMine, "SetShown", shown)
 	Call(b.boxes.controls, "SetShown", shown)
 	Call(b.boxes.ccDispel, "SetShown", shown) -- (absent sans « Contrôle à dissiper d'abord » : Call ne fait rien)
+	Call(b.boxes.rescueOther, "SetShown", shown)
+	Call(b.boxes.rescueLock, "SetShown", shown) -- (absent sans sort d'urgence qui peut être bloqué)
 	Call(b.boxes.hots, "SetShown", shown and not bars)
 	Call(b.boxes.bars, "SetShown", shown and bars)
 	Call(b.boxes.drink, "SetShown", shown and b.drinkShown == true)
@@ -1094,6 +1170,7 @@ local function Drop(b)
 	if not b.boxes then return end
 	for _, box in pairs(b.boxes) do HideOld(box) end
 	b.boxes, b.boxButtons, b.slots, b.boxesSig, b.boxesRefused = nil, nil, nil, nil, nil
+	b.rescueLockFor = nil
 	b.uniqueSpots = nil -- (places des boutons partis)
 end
 
@@ -1119,15 +1196,29 @@ local function Build(b, plan)
 	-- au-dessus des autres icônes et de l'affaiblissement important (même place, point C) : un joueur qui ne peut
 	-- plus agir se voit d'abord
 	boxes.controls = NewBox(b, 5)
-	-- contrôle que je peux dissiper (1.72.0) : à la même place, par-dessus (toujours sous le nom et les textes, +7,
+	-- contrôle que je peux dissiper (1.72.0) : à la même place, par-dessus, et devant l'icône grise du sauvetage (+6), ses secondes comprises (toujours sous le nom et les textes, +9,
 	-- Frames.lua) ; créé seulement si le réglage le demande
 	if plan.ccFirst then
-		boxes.ccDispel = NewBox(b, 6)
+		boxes.ccDispel = NewBox(b, 8)
 		if not boxes.ccDispel then error("création refusée") end
 	end
-	-- boisson d'un soigneur, avec son temps restant : au-dessus de la couronne du chef et des textes (+7, Frames.lua),
+	-- joueur bloqué pour mon sort d'urgence : par-dessus l'icône du sauvetage (+6, Auras.lua). Le voile porte l'opacité
+	-- de la vie basse (Frames.lua, UpdateLow) : le conteneur lui-même n'est jamais touché en combat.
+	if plan.rescueLock then
+		for veil, key in pairs({ rescueVeil = "rescueLock", rescueVeilOther = plan.rescueSplit and "rescueOther" or nil }) do
+			if not b[veil] then
+				b[veil] = CreateFrame("Frame", nil, b.over)
+				b[veil]:SetAllPoints(b.over)
+				b[veil]:SetAlpha(0)
+			end
+			boxes[key] = NewBox(b, 6, b[veil])
+			if not boxes[key] then error("création refusée") end
+		end
+		b.rescueLockFor = plan.rescueLock -- (l'affaiblissement qu'il montre : Z.RescueLockFits)
+	end
+	-- boisson d'un soigneur, avec son temps restant : au-dessus de la couronne du chef et des textes (+9, Frames.lua),
 	-- comme l'image de mana basse posée à la même place (C88, C99)
-	boxes.drink = NewBox(b, 8)
+	boxes.drink = NewBox(b, 10)
 	boxes.slots = NewBox(b, 3) -- au-dessus des icônes, sous la perte de contrôle (+4, Loss.lua) et les auras privées
 	if plan.useful then -- « Utiles » : le jeu marque chaque aura comme pour ses cadres de raid
 		Call(boxes.debuffs, "SetAuraProcessingPolicy", CustomAuraContainerAuraProcessingPolicy.ProcessAura,
@@ -1216,7 +1307,11 @@ end
 -- Construit ou reconstruit les conteneurs si le plan a changé ; en combat, attend la fin du combat.
 -- Rend vrai si les conteneurs viennent d'être faits (Build les a déjà placés et montrés)
 local function Rebuild(b)
-	if b.boxesFailed or not Z.HasAuraBoxes() or not b.unit or not b.over then return end
+	if b.boxesFailed or not Z.HasAuraBoxes() or not b.over then return end
+	if not b.unit then -- case sans joueur : ses conteneurs sont revus quand un joueur y revient (BindAuraBoxes)
+		if b.boxes then waiting[b] = true end
+		return
+	end
 	Probe(b)
 	local plan = Plan(b)
 	local signature = Signature(plan)

@@ -474,7 +474,7 @@ function Z.DrinkIcon(b)
 	icon:SetSize(size, size)
 	icon:ClearAllPoints()
 	icon:SetPoint(point, relative == "HP" and b.hp or b.over, relPoint, x, y)
-	icon:SetFrameLevel(b.over:GetFrameLevel() + 8) -- devant la couronne du chef (+7, Frames.lua : C99)
+	icon:SetFrameLevel(b.over:GetFrameLevel() + 10) -- devant la couronne du chef (+9, Frames.lua : C99)
 	b.drinkIcon = icon
 	return icon
 end
@@ -548,16 +548,18 @@ function Z.LossIcon(b)
 end
 
 -- Sauvetage prêt (Rescue.lua, 1.75.0) : l'icône de mon sort d'urgence, à la place et à la taille du contrôle, par-dessus
--- les icônes du centre (+6, comme le contrôle à dissiper ; sous le nom et les textes, +7), liseré vert, sans cadran.
+-- les icônes du centre (+6 ; sous le contrôle à dissiper, +8, le nom et les textes, +9), liseré vert, sans cadran.
 -- Replacée seulement quand les rangées de la case changent (Style) : elle suit chaque changement de vie.
 Z.RESCUE_EDGE = { 0.25, 0.86, 0.35 } -- (#3fdc5a, maquette du ciblage : addVie)
-function Z.RescueIcon(b)
-	local icon, rows, texture = b.rescueIcon, b.rows, Z.RescueTexture()
+Z.RESCUE_BLOCKED_EDGE = { 0, 0, 0 }
+-- blocked (mode test et bandes des options) : l'image de l'affaiblissement qui bloque mon sort, grise, comme le jeu la
+-- dessine par-dessus sur une vraie case (Containers.lua, « rescueLock »)
+function Z.RescueIcon(b, blocked)
+	local icon, rows, texture = b.rescueIcon, b.rows, blocked or Z.RescueTexture()
 	if not icon or not rows or icon.zRows ~= rows then
 		icon = CenterIcon(b, "rescueList", "rescueIcon", 6)
-		icon.zRows = rows
-		local edge = Z.RESCUE_EDGE
-		icon.border:SetColor(edge[1], edge[2], edge[3], 1)
+		icon.border:SetFrameLevel(icon:GetFrameLevel()) -- (sous l'icône grise du jeu, +7 : son liseré vert ne dépasse pas)
+		icon.zRows, icon.zBlocked = rows, nil -- (nil : liseré et couleurs reposés plus bas)
 		icon.cooldown:Clear()
 		icon.count:SetText("")
 	end
@@ -565,7 +567,23 @@ function Z.RescueIcon(b)
 		icon.texture:SetTexture(texture)
 		icon.zTexture = texture
 	end
+	blocked = blocked and true or false
+	if icon.zBlocked ~= blocked then
+		icon.zBlocked = blocked
+		local edge = blocked and Z.RESCUE_BLOCKED_EDGE or Z.RESCUE_EDGE
+		icon.border:SetColor(edge[1], edge[2], edge[3], 1)
+		icon.texture:SetDesaturated(false)
+		icon.texture:SetVertexColor(1, 1, 1)
+		if blocked then Z.DarkenIcon(icon) end
+	end
 	return icon
+end
+
+-- Cache l'icône du sauvetage et son voile (l'affaiblissement qui bloque mon sort, dessiné par le jeu)
+function Z.HideRescue(b)
+	if b.rescueIcon then b.rescueIcon:Hide() end
+	if b.rescueVeil then b.rescueVeil:SetAlpha(0) end
+	if b.rescueVeilOther then b.rescueVeilOther:SetAlpha(0) end
 end
 
 function Z.BigIcon(b)
@@ -780,7 +798,7 @@ function Z.HideAuras(b)
 	Z.HideBuffIcons(b)
 	if b.drinkIcon then b.drinkIcon:Hide() end
 	if b.glow then b.glow:Hide() end
-	if b.rescueIcon then b.rescueIcon:Hide() end -- (sauvetage prêt : revient au prochain changement de vie)
+	Z.HideRescue(b) -- (sauvetage prêt : revient au prochain changement de vie)
 	-- perte de contrôle (Loss.lua) : cachée, ou remise à sa nouvelle place sur une vraie case qui l'écoute
 	if Z.UpdateLoss then Z.UpdateLoss(b) end
 end
@@ -831,7 +849,7 @@ function Z.PrivateHolder(b)
 	local holder = b.privateHolder
 	if not holder then
 		holder = CreateFrame("Frame", nil, b.over)
-		holder:SetFrameLevel(b.over:GetFrameLevel() + 8) -- au-dessus des icônes et des textes de la case (+7, Frames.lua)
+		holder:SetFrameLevel(b.over:GetFrameLevel() + 10) -- au-dessus des icônes et des textes de la case (+9, Frames.lua)
 		b.privateHolder = holder
 	end
 	holder:SetSize(PRIVATE_SLOTS * (size + 2) - 2, size)
