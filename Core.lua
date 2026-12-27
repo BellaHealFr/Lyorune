@@ -500,6 +500,12 @@ function Z.FontFor(file, names)
 	return ownFont or not (names and gameLetters) and file or STANDARD_TEXT_FONT
 end
 
+-- Police du nom d'un joueur sur sa case : jamais celle de Lyorune, qui n'a pas toutes les lettres des noms du jeu (en
+-- chinois, ni « ç » ni « ñ »)
+function Z.NameFont(file)
+	return not gameLetters and file or STANDARD_TEXT_FONT
+end
+
 -- Langue de Lyorune d'après ces réglages : le choix du joueur, sinon celle du jeu
 local function ChosenLanguage(db)
 	local wanted = db.language
@@ -510,8 +516,9 @@ end
 function Z:SetLanguage()
 	local language = ChosenLanguage(Z.db)
 	Z.speaks = language.code -- la langue affichée
-	activeTranslation = Z.translations[language.code] or NONE
-	spareTranslation = activeTranslation ~= NONE and language.code ~= "enUS" and Z.translations.enUS or NONE
+	local english = language.code ~= "frFR" and Z.translations.enUS or NONE
+	activeTranslation = Z.translations[language.code] or english -- (fichier absent ou abîmé : l'anglais)
+	spareTranslation = activeTranslation ~= english and english or NONE
 	Z.decimalPoint = not language.comma -- 0.25 en anglais, en coréen et en chinois, 0,25 ailleurs
 	Z.keepCapitals = language.capitals
 	gameLetters = OTHER_LETTERS[GetLocale()]
@@ -588,7 +595,7 @@ end
 -- Les accents d'abord : selon la langue du système, lower() peut changer les octets d'une lettre accentuée
 function Z.SearchText(text)
 	local plain = (text or ""):gsub("[\192-\255][\128-\191]*", PLAIN)
-	return plain:lower()
+	return Z.Lower(plain)
 end
 
 function Z:Print(msg)
@@ -958,14 +965,11 @@ local function OtherLanguage(key, text)
 	return false
 end
 
--- Les annonces jamais réécrites suivent la langue de Lyorune, dans les réglages comme dans chaque profil enregistré
+-- Les annonces jamais réécrites suivent la langue de Lyorune (elles ne sont dans aucun profil : Z.notInProfile)
 local function TranslateAnnounces(db)
-	for key in pairs(Z.announceTexts.frFR) do
-		Z.defaults[key] = Z.announceTexts[ChosenLanguage(db).code][key]
-		if OtherLanguage(key, db[key]) then db[key] = Z.defaults[key] end
-		for _, profile in pairs(type(db.profiles) == "table" and db.profiles or NONE) do
-			if type(profile) == "table" and OtherLanguage(key, profile[key]) then profile[key] = Z.defaults[key] end
-		end
+	for key, text in pairs(Z.announceTexts[ChosenLanguage(db).code]) do
+		Z.defaults[key] = text
+		if OtherLanguage(key, db[key]) then db[key] = text end
 	end
 end
 
@@ -1025,6 +1029,7 @@ end)
 
 Z:On("PLAYER_LOGIN", function()
 	if not Z:CheckGame() then return end -- journal d'erreurs + contrôle de compatibilité (Log.lua)
+	Z.TranslateSpellNames() -- jeu passé dans une autre langue : mes raccourcis suivent (SpellNames.lua)
 	Z:BuildData()
 	Z:CreateFrames()
 	if Z.placementPending then -- 1.49.0 : les éléments déplacés restent à leur place (il faut la taille des cases)

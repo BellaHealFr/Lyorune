@@ -336,7 +336,7 @@ local function BuildItem(page, item, width, master)
 	elseif kind == "step" then
 		local limit = Z.limits[item[2]]
 		-- L'unité s'écrit dans le champ de la valeur : le nom la perd (« Seuil de vie basse (%) »), pas la recherche
-		if limit.unit then shown = shown:gsub("%s*%b()$", "") end
+		if limit.unit then shown = shown:gsub("%s*%b()$", ""):gsub("（.-）$", "") end -- (parenthèses larges du chinois comprises)
 		local get, set = Option(item[2])
 		-- (largeur et hauteur : le minimum suit la forme des cases)
 		local key = item[2]

@@ -28,6 +28,7 @@ local PREFIX = "Lyorune"
 local SPEC_PREFIX = "LibSpec" -- spécialisations annoncées par d'autres addons : lues, rien n'est envoyé
 local GROUP_CHANNELS = { PARTY = true, RAID = true, INSTANCE_CHAT = true }
 local CHUNK = 200             -- taille d'un morceau de configuration (un message d'addon est limité à 255 caractères)
+local MAX_CHUNKS = 40         -- morceaux d'une configuration, au plus : au-delà, le destinataire ne prend rien
 local TIMEOUT = 60            -- un envoi incomplet est oublié au bout de 60 secondes (40 morceaux au rythme du jeu : 30 s)
 local CONFIG_LIFE = 55        -- un envoi de configuration pas fini 55 secondes après son premier morceau est abandonné
 local PARTS_LIFE = 25         -- même chose pour une répartition (le destinataire attend 30 secondes)
@@ -461,7 +462,9 @@ function Z:SendConfig(target)
 	target = Z.Trim(target or "")
 	if target == "" then return false, L["Indiquez le nom du joueur."] end
 	local code = Z:Export()
+	if #code > MAX_CHUNKS * CHUNK then code = Z:Export(true) end -- sans les numéros des sorts, il passe peut-être
 	local total = math.ceil(#code / CHUNK)
+	if total > MAX_CHUNKS then return false, L["Configuration trop longue pour l'envoi direct : donnez plutôt le code à copier."] end
 	local id = math.random(1000, 9999)
 	local texts = {}
 	for i = 1, total do
@@ -570,7 +573,7 @@ end
 
 local function OnConfig(id, index, total, chunk, sender, now)
 	index, total = tonumber(index), tonumber(total)
-	if total < 1 or total > 40 or index < 1 or index > total or #chunk > CHUNK then return end
+	if total < 1 or total > MAX_CHUNKS or index < 1 or index > total or #chunk > CHUNK then return end
 	for name, old in pairs(incoming) do -- envois restés incomplets : oubliés
 		if now - old.started > TIMEOUT then incoming[name] = nil end
 	end

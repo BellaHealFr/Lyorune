@@ -152,6 +152,28 @@ local AIMED = { cast = true, use = true, castsequence = true, castrandom = true,
 	cibler = true, focaliser = true, assister = true }
 local UNIT_COMMANDS = { target = true, tar = true, focus = true, assist = true, cibler = true, focaliser = true, assister = true }
 
+local CASTS = { cast = true, lancer = true, castsequence = true, castrandom = true }
+local USES = { use = true, utiliser = true }
+
+-- Les mêmes commandes dans la langue du jeu (« /wirken », « /lanzar », « /시전 »), données par le jeu lui-même
+-- (SLASH_CAST1, SLASH_CAST2...). Le français est écrit au-dessus.
+function Z.LearnCommands()
+	if GetLocale() == "frFR" then return end
+	local function Learn(kind, ...)
+		local i = 1
+		local word = _G["SLASH_" .. kind .. i]
+		while type(word) == "string" do
+			for _, list in ipairs({ ... }) do list[Z.Lower(word:sub(2))] = true end
+			i = i + 1
+			word = _G["SLASH_" .. kind .. i]
+		end
+	end
+	for _, kind in ipairs({ "CAST", "CASTSEQUENCE", "CASTRANDOM" }) do Learn(kind, AIMED, CASTS) end
+	for _, kind in ipairs({ "USE", "USERANDOM" }) do Learn(kind, AIMED, USES) end
+	for _, kind in ipairs({ "TARGET", "FOCUS", "ASSIST" }) do Learn(kind, AIMED, UNIT_COMMANDS) end
+end
+Z.LearnCommands()
+
 -- « [help] Soins » -> « [help,@mouseover] Soins » ; « Soins » -> « [@mouseover] Soins »
 local function AimClause(clause, unitCommand, first)
 	local lead, rest = clause:match("^(%s*)(.*)$")
@@ -188,9 +210,10 @@ function Z:ResolveMacro(body)
 	if not Z.db.macroAutoTarget then return text end
 	local lines = {}
 	for line in (text .. "\n"):gmatch("([^\n]*)\n") do
-		local slash, command, rest = line:match("^(%s*/)(%S+)(.*)$")
-		if command and AIMED[command:lower()] then
-			local clauses, unitCommand = {}, UNIT_COMMANDS[command:lower()]
+		local slash, command, rest = line:match("^(%s*/)([^ \t\r]+)(.*)$")
+		local lower = command and Z.Lower(command)
+		if lower and AIMED[lower] then
+			local clauses, unitCommand = {}, UNIT_COMMANDS[lower]
 			for clause in (rest .. ";"):gmatch("([^;]*);") do
 				clauses[#clauses + 1] = AimClause(clause, unitCommand, #clauses == 0)
 			end
@@ -211,7 +234,6 @@ for word in ([[help harm exists dead combat mod modifier button btn channeling e
 	known resting cursor pvptalent]]):gmatch("%S+") do CONDITIONS[word] = true end
 local MODIFIERS = { shift = true, ctrl = true, alt = true, lshift = true, rshift = true, lctrl = true, rctrl = true, lalt = true, ralt = true }
 local CODE = { run = true, script = true, console = true }
-local CASTS = { cast = true, lancer = true, castsequence = true, castrandom = true }
 
 -- Le personnage connaît-il ce sort, dans sa spécialisation active ? (sans réponse du jeu : on ne signale rien)
 local function KnowsName(name)
@@ -275,10 +297,10 @@ function Z:CheckMacro(body, resolved)
 		if select(2, line:gsub("%[", "")) ~= select(2, line:gsub("%]", "")) then
 			add("err", "Ligne %d : un crochet [ ] n'est pas fermé.", n)
 		end
-		local command, rest = line:match("^%s*/(%S+)%s*(.*)$")
+		local command, rest = line:match("^%s*/([^ \t\r]+)%s*(.*)$")
 		if command then
 			commands = commands + 1
-			command = command:lower()
+			command = Z.Lower(command)
 			if CODE[command] then
 				add("warn", "Ligne %d : /%s exécute du code. Gardez-la seulement si vous savez d'où elle vient.", n, command)
 			end
@@ -339,9 +361,9 @@ end
 -- Icône : celle du premier sort ou objet de la macro
 function Z:MacroIcon(body)
 	for line in ((body or "") .. "\n"):gmatch("([^\n]*)\n") do
-		local command, rest = line:match("^%s*/(%S+)%s*(.*)$")
-		command = command and command:lower()
-		if command and (CASTS[command] or command == "use" or command == "utiliser") then
+		local command, rest = line:match("^%s*/([^ \t\r]+)%s*(.*)$")
+		command = command and Z.Lower(command)
+		if command and (CASTS[command] or USES[command]) then
 			local first = rest:gsub("%b[]", ""):gsub("reset=%S+", ""):match("^%s*!?([^;,]+)")
 			first = first and Z.Trim(first)
 			if first and first ~= "" then
@@ -420,8 +442,8 @@ end
 function Z:BarText(body, resolved)
 	local lines = {}
 	for line in ((resolved or Z:ResolveMacro(body)) .. "\n"):gmatch("([^\n]*)\n") do
-		local slash, command, rest = line:match("^(%s*/)(%S+)(.*)$")
-		local lower = command and command:lower()
+		local slash, command, rest = line:match("^(%s*/)([^ \t\r]+)(.*)$")
+		local lower = command and Z.Lower(command)
 		if lower and AIMED[lower] and not UNIT_COMMANDS[lower] then
 			local clauses = {}
 			for clause in (rest .. ";"):gmatch("([^;]*);") do clauses[#clauses + 1] = BarClause(clause, CASTS[lower]) end

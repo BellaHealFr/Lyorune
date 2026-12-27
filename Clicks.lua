@@ -656,7 +656,8 @@ function Z.RankLabel(value)
 	if type(cast) ~= "number" and not unknown then return name end -- choix du rang éteint : le plus haut
 	if unknown then return "|cffff9933" .. name .. ", " .. L["rang inconnu de ce personnage"] .. "|r" end
 	local rank = Z.RankText(cast)
-	return rank ~= "" and ("%s, %s"):format(name, Z.Lower(rank)) or name
+	if GetLocale() ~= "deDE" then rank = Z.Lower(rank) end -- (« Rang » garde sa majuscule en allemand)
+	return rank ~= "" and ("%s, %s"):format(name, rank) or name
 end
 
 -- Début de macro qui relève un joueur mort avec le même clic (option « résurrection automatique »)
@@ -876,6 +877,7 @@ function Z:ApplyClicks()
 		return
 	end
 
+	Z.NoteSpellNames() -- (leurs numéros, pour un jeu dans une autre langue, SpellNames.lua)
 	if Z.ForgetRangeSpells then Z.ForgetRangeSpells() end -- portée des cases Cible et des familiers (Frames.lua)
 	local resPrefix = ResPrefix()
 	local trinkets, variants = Z:GetTrinkets(), Z:GetVariants()

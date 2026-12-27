@@ -1777,7 +1777,7 @@ local function Style(b, rows, partsOnly)
 
 	local size = db.fontSize + (theme.fontBonus or 0)
 	if b.isPet and db.petSize < 100 then size = math.max(8, size - 2) end -- case plus petite : texte un peu plus petit
-	b.name:SetFont(Z.FontFor(theme.font, true), size, theme.flags)
+	b.name:SetFont(b.realName and Z.NameFont(theme.font) or Z.FontFor(theme.font, true), size, theme.flags)
 	b.name:SetShown(db.showName) -- réglage « Nom du joueur » (vraies cases, mode test, case témoin)
 	b.text:SetFont(Z.FontFor(theme.font, true), size - 1, theme.flags)
 	-- Petits chiffres : couleur du bouclier ou des soins en route du thème, éclaircie pour rester lisible sur la vie
@@ -2476,6 +2476,7 @@ local function InitButton(h, name)
 	b:HookScript("OnLeave", OnLeave)
 	b:HookScript("OnClick", NoteClick) -- après le clic, sans toucher au sort lancé
 
+	b.realName = true -- (le nom vient du jeu, jamais d'une traduction : police de Z.NameFont)
 	Style(b)
 	ClickModeFor(b)
 	Z:RegisterExternalClicks(b)

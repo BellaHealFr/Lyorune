@@ -31,6 +31,8 @@ function Z:ManaText(percent) return Fill(Z.db.manaText, "{mana}", percent) end
 function Z:RegenText(percent) return Fill(Z.db.regenText, "{mana}", percent) end
 function Z:ResText(name) return Fill(Z.db.resText, "{nom}", name) end
 
+local CHAT_BYTES = 255 -- le plus long message de discussion : 85 lettres coréennes ou chinoises seulement
+
 -- Envoie une annonce. « byHand » : déclenchée par un clic du joueur (boutons Tester), donc /dire autorisé partout.
 function Z:Announce(text, byHand)
 	local channel = "SAY"
@@ -42,7 +44,7 @@ function Z:Announce(text, byHand)
 		return -- le jeu interdit les messages d'addon pendant ce combat : seul l'avertissement à l'écran reste
 	end
 	local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
-	pcall(send, text, channel)
+	pcall(send, Z.CutText(text, CHAT_BYTES), channel)
 end
 
 ----------------------------------------------------------------------------------------------------

@@ -16,6 +16,7 @@ Pour la personne qui corrige ou fait évoluer Lyorune. Aucune connaissance préa
 | `Hots.lua` | Mémoire de mes soins sur la durée lancés (cible, montant appris par rang, durée), pour la barre de vie |
 | `Clicks.lua` | Clic-soin : traduction des clics en attributs de bouton sécurisé |
 | `Alerts.lua` | Annonces : mana faible, mana remontée, résurrection |
+| `SpellNames.lua` | Sorts des raccourcis retenus par leur numéro : jeu passé dans une autre langue, code reçu d'une autre langue |
 | `Share.lua` | Export et import de la configuration (code texte) |
 | `Loader.lua` | Charge `Lyorune_Options` au premier besoin (options, nouveautés, assistant, visite), à la fin du combat si besoin |
 | `Lyorune_Options/` | Second addon, chargé à la demande : `Options.lua` (fenêtre `/lyorune`), `Changes.lua` (nouveautés), `Wizard.lua` (assistant), `Tutorial.lua` (visite guidée) et `Runes.lua`. Il travaille sur la table globale `Lyorune` ; l'addon ne l'appelle que par une porte de `Loader.lua` ou après avoir vérifié que la fonction existe (contrôlé par les tests) |

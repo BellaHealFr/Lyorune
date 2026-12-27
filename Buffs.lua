@@ -1098,8 +1098,8 @@ local function StyleTile(tile, entry, others)
 	tile.icon:SetTexture(entry.icon or entry.check.icon)
 	tile.icon:ClearAllPoints()
 	tile.icon:SetSize(icon, icon)
-	tile.label:SetFont(Z.FontFor(theme.font, true), size, theme.flags)
-	tile.sub:SetFont(Z.FontFor(theme.font, true), size - 1, theme.flags)
+	local ours, theirs = Z.FontFor(theme.font, true), Z.NameFont(theme.font) -- un texte de Lyorune, un nom venu du jeu
+	tile.sub:SetFont(ours, size - 1, theme.flags)
 	tile.label:ClearAllPoints()
 	tile.sub:ClearAllPoints()
 	if narrow then -- icône seule, centrée ; « +N » dans son coin s'il reste d'autres buffs
@@ -1126,12 +1126,13 @@ local function StyleTile(tile, entry, others)
 	tile.label:SetPoint("RIGHT", -inset - 3, 0)
 	tile.sub:SetPoint("TOPLEFT", tile.line, "RIGHT", 5, -1)
 	tile.sub:SetPoint("RIGHT", -inset - 3, 0)
-	local who = entry.name
+	local who, font = entry.name, ours
 	if entry.count then
 		who = GroupLabel(entry)
 	elseif entry.unit and not entry.sample and not entry.fake then
-		if Z.IsMe(entry.unit) then who = L["Vous"] end
+		if Z.IsMe(entry.unit) then who = L["Vous"] else font = theirs end
 	end
+	tile.label:SetFont(font, size, theme.flags)
 	tile.label:SetText(who or "")
 	tile.label:SetTextColor(r, g, b)
 	tile.label:Show()
@@ -1143,6 +1144,7 @@ local function StyleTile(tile, entry, others)
 		tile.sub:SetText(others == 1 and L["+1 autre"] or L["+%d autres"]:format(others))
 		tile.sub:SetTextColor(0.85, 0.85, 0.85)
 	else
+		tile.sub:SetFont(theirs, size - 1, theme.flags)
 		tile.sub:SetText(ShortSpell(entry.spell))
 		tile.sub:SetTextColor(0.6, 0.6, 0.6)
 	end

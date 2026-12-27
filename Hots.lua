@@ -165,7 +165,8 @@ end
 -- vie » (la moyenne), « Rend 450 points de vie », « Absorbe 300 points de dégâts », « Heals for 1053 to 1206 ».
 -- Rend le montant, ou nil. Une fourchette (« 400 bis 600 », « 400 a 600 », « 400~600 », « 400到600 ») passe d'abord.
 local SPREADS = { "([0-9]+)%s*à%s*([0-9]+)%s*points de vie", "([0-9]+)%s+to%s+([0-9]+)", "([0-9]+) bis ([0-9]+)", "([0-9]+) a ([0-9]+)", "([0-9]+) ?~ ?([0-9]+)", "([0-9]+) ?到 ?([0-9]+)", "([0-9]+) ?至 ?([0-9]+)" }
-local AMOUNTS = { "([0-9]+)%s*points de vie", "[Aa]bsorb%a*%s+([0-9]+)", "[Aa]bsorbiert dabei ([0-9]+)", " um ([0-9]+)", " en ([0-9]+) p%.", "([0-9]+) pontos de vida",
+local AMOUNTS = { "([0-9]+)%s*points de vie", "[Aa]bsorb%a*%s+([0-9]+)", "[Aa]bsorbiert dabei ([0-9]+)", " um ([0-9]+)", " en ([0-9]+) p%.", "[Ss]ana ([0-9]+) p%.", "amistoso ([0-9]+) p%.", "[Rr]establece ([0-9]+) p%.", "curando ([0-9]+) p%.",
+	"heilt ([0-9]+) bei", "([0-9]+) pontos de vida", "([0-9]+) de cura",
 	"[Aa]bsorv%a* ([0-9]+)", "([0-9]+)만큼", "([0-9]+)의 피해를 흡수", "([0-9]+)의 생명력",
 	"吸收 ?([0-9]+)点", "([0-9]+)点生命值", "治疗 ?([0-9]+)点伤害",
 	"吸收 ?([0-9]+)點", "([0-9]+)點生命力", "治療 ?([0-9]+)點傷害" }

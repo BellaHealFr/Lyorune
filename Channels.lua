@@ -98,10 +98,18 @@ local function Leave(name)
 	pcall(LeaveChannelByName, name)
 end
 
+-- Un canal impossible à rejoindre est redemandé à chaque réglage changé, mais le joueur n'est prévenu qu'une fois
+local warned = {}
+local function Warn(lang, text)
+	if warned[lang] then return end
+	warned[lang] = true
+	Z:Print(text:format(L[LABEL[lang]]))
+end
+
 local function Join(lang)
 	local name = Free(lang)
 	if not name then
-		Z:Print(L["%s : les trois noms du canal sont verrouillés par d'autres joueurs. Lyorune réessaiera demain."]:format(L[LABEL[lang]]))
+		Warn(lang, L["%s : les trois noms du canal sont verrouillés par d'autres joueurs. Lyorune réessaiera demain."])
 		return
 	end
 	if knocking[name] then return end
@@ -113,7 +121,7 @@ local function Join(lang)
 		if not knocking[name] then return end
 		knocking[name] = nil
 		if Z.db[KEYS[lang]] and not Number(name) then
-			Z:Print(L["%s : le jeu n'a pas ouvert le canal. Vous avez peut-être déjà dix canaux : quittez-en un, puis recochez la case."]:format(L[LABEL[lang]]))
+			Warn(lang, L["%s : le jeu n'a pas ouvert le canal. Vous avez peut-être déjà dix canaux : quittez-en un, puis recochez la case."])
 		end
 	end)
 end
@@ -122,8 +130,10 @@ end
 function Z:RefreshChannels()
 	if not (ready and GetChannelName and JoinPermanentChannel) then return end
 	local mine = Z.char.channels
-	for lang, key in pairs(KEYS) do
-		local current = Current(lang)
+	for _, language in ipairs(Z.languages) do -- (toujours dans le même ordre : mêmes numéros d'un personnage à l'autre)
+		local lang = language.channel
+		local key, current = KEYS[lang], Current(lang)
+		if current or not Z.db[key] then warned[lang] = nil end
 		if Z.db[key] then
 			if current then mine[lang] = current else Join(lang) end
 		elseif mine[lang] then

@@ -379,7 +379,7 @@ function Draw()
 				local ready = left <= 0
 				anyReady = anyReady or ready
 				e.who, e.spellName, e.ends = item.player.name, name, item.state.ends
-				e.text:SetFont(UI.Font(), font, "")
+				e.text:SetFont(STANDARD_TEXT_FONT, font, "") -- (un nom de joueur : la police du jeu, voir Z.NameFont)
 				e.text:SetText(item.player.name)
 				local r, g, b = Z.ClassColor(item.player.class)
 				e.text:SetTextColor(r, g, b, ready and 1 or 0.55)
