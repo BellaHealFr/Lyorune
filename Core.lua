@@ -253,6 +253,7 @@ Z.defaults = {
 	channelEN = false,         -- (éteint au départ) rejoindre le canal des soigneurs en anglais, « LyoruneEN »
 	channelDE = false,         -- (éteint au départ) rejoindre le canal des soigneurs en allemand, « LyoruneDE »
 	channelES = false,         -- (éteint au départ) rejoindre le canal des soigneurs en espagnol, « LyoruneES »
+	channelPT = false,         -- (éteint au départ) rejoindre le canal des soigneurs en portugais, « LyorunePT »
 	channelLocks = {},         -- par faction et royaume (« Alliance-Royaume »), noms de canal refusés à l'entrée -> heure, passés un jour
 
 	-- Listes personnelles (noms de sorts)
@@ -391,6 +392,7 @@ Z.languages = {
 	{ code = "enUS", name = "English", channel = "EN", label = "Canal en anglais" },
 	{ code = "deDE", name = "Deutsch", channel = "DE", label = "Canal en allemand", comma = true, capitals = true },
 	{ code = "esES", name = "Español", channel = "ES", label = "Canal en espagnol", comma = true, also = "esMX" },
+	{ code = "ptBR", name = "Português", channel = "PT", label = "Canal en portugais", comma = true },
 }
 local languageOf = {}
 for i, language in ipairs(Z.languages) do
@@ -419,7 +421,7 @@ Z.notInProfile = {
 	clickTrinkets = true, clickConflictAlert = true, trinketButtons = true, clickStats = true,
 	rankChoice = true, rankAdapt = true, clickVariants = true, enemyGuard = true, keyEnemy = true, charmMode = true, charmAlert = true, notebook = true, tallyExit = true,
 	rescue = true, rescueSpell = true, -- (sauvetage prêt : un choix de soigneur, un sort de ma classe, comme mes clics)
-	channelFR = true, channelEN = true, channelDE = true, channelES = true, channelLocks = true,
+	channelFR = true, channelEN = true, channelDE = true, channelES = true, channelPT = true, channelLocks = true,
 	extraTracked = true, ignoredNames = true, importantNames = true, shownDebuffs = true, pinned = true,
 	assignMark = true, assignGroups = true, assignPlayers = true, assignFade = true, assignAccept = true,
 	manaAlert = true, manaThreshold = true, manaText = true, regenAlert = true, regenThreshold = true, regenText = true,
@@ -468,7 +470,7 @@ function Z:SetLanguage()
 	local language = languageOf[wanted] or languageOf.enUS
 	activeTranslation = Z.translations[language.code] or NONE
 	spareTranslation = activeTranslation ~= NONE and language.code ~= "enUS" and Z.translations.enUS or NONE
-	Z.decimalPoint = not language.comma -- en anglais : 0.25 ; en français, en allemand et en espagnol : 0,25
+	Z.decimalPoint = not language.comma -- en anglais : 0.25 ; dans les autres langues : 0,25
 	Z.keepCapitals = language.capitals
 	Z.NameBindings()
 end
@@ -672,7 +674,7 @@ local function Migrate(db)
 		if db.locked == true and db.lockMode == nil then db.lockMode = "LOCKED" end
 		db.locked = nil
 	end
-	-- Avant la version en plusieurs langues, un jeu en allemand ou en espagnol recevait les annonces en anglais : traduites une seule
+	-- Avant la version en plusieurs langues, un jeu dans une autre langue que le français recevait les annonces en anglais : traduites une seule
 	-- fois, si le joueur ne les a pas réécrites
 	if last and last <= 18400 then
 		for key, text in pairs(Z.announceTexts[Z.GameLanguage()] or NONE) do
@@ -878,6 +880,11 @@ Z.announceTexts = {
 		manaText = "Poco maná: {mana}%. ¡Tengo que beber!",
 		regenText = "Maná recuperado ({mana}%), ¡sigamos!",
 		resText = "Resucitando a {nom}.",
+	},
+	ptBR = {
+		manaText = "Pouco mana: {mana}%! Preciso beber.",
+		regenText = "Mana recuperado ({mana}%), vamos!",
+		resText = "Ressuscitando {nom}.",
 	},
 }
 

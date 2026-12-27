@@ -13730,7 +13730,7 @@ end)
 
 step("1.50.0 : canal des soigneurs (eteint au depart, rejoint, nom de secours, quitte, /leave)", function()
   local db, char = Z.db, Z.char
-  assert(db.channelFR == false and db.channelEN == false and db.channelDE == false and db.channelES == false, "canaux eteints au depart")
+  assert(db.channelFR == false and db.channelEN == false and db.channelDE == false and db.channelES == false and db.channelPT == false, "canaux eteints au depart")
   FireEvent("PLAYER_ENTERING_WORLD") -- le premier regard attend que le jeu ait remis ses canaux
   assert(#CHANNEL_CALLS == 0, "canal rejoint sans action du joueur")
   assert(Z.notInProfile.channelFR and Z.notInProfile.channelEN and Z.notInProfile.channelDE and Z.notInProfile.channelLocks, "canal dans les profils")
@@ -21355,6 +21355,18 @@ step("refonte des options, sous-lot 10b2b : vignettes de choix, onglets de la ma
   -- Rangées : 3 vignettes de 138 (nom de 120 dans le faux client) ne tiennent pas sur 340 : la 3e passe dessous
   assert(picks.tiles[3]._point[2] == 38 and picks.tiles[2]._point[3] == picks.tiles[1]._point[3] and picks.tiles[3]._point[3] < picks.tiles[1]._point[3], "vignette a la ligne")
   assert(picks:GetHeight() > 2 * picks.tiles[1]:GetHeight(), "hauteur des vignettes")
+  -- Langue de Lyorune, avec des noms de 60 pixels comme en jeu : trois vignettes par rangée, sans dépasser
+  local proto = getmetatable(holder) -- (les méthodes du faux client)
+  local width = proto.GetStringWidth
+  proto.GetStringWidth = function() return 60 end
+  local langs = UI.Picks(holder, "Langue", Z.choices.language, function() return "AUTO" end, function() end, { height = 14 }, 14, 332)
+  proto.GetStringWidth = width
+  for i, t in ipairs(langs.tiles) do
+    local row = langs.tiles[i - (i - 1) % 3] -- la première de sa rangée
+    assert(t._point[3] == row._point[3], "trois langues par rangee : " .. i)
+    assert(i == 1 or t ~= row or t._point[3] < langs.tiles[i - 1]._point[3], "rangee de langues dessous : " .. i)
+    assert(t._point[2] + t:GetWidth() <= 332, "vignette de langue dans la page : " .. i)
+  end
   -- Survol : trait plus clair ; clic : le choix change, la rune d'or suit, le dessin est refait
   picks.tiles[1]:Run("OnEnter")
   assert(Same(picks.tiles[1].border[1]._color, "edge") and Same(picks.tiles[1].label._color, "text"), "survol")
@@ -23173,12 +23185,12 @@ step("refonte des options, sous-lot 10k2a : General et aide, onglet Reglages : l
     local w = Z:OptionsWindow()
     local page = w.Select("Général et aide")
     local settings = page.content.settings
-    -- Langue : cinq vignettes, chacune écrit « Soins en route » dans sa langue ; la mini-carte à droite
+    -- Langue : six vignettes, chacune écrit « Soins en route » dans sa langue ; la mini-carte à droite
     local lang = settings.language
-    assert(lang.tiles and #lang.tiles == 5 and lang.label:GetText() == L["Langue de Lyorune (après /reload)"], "langue en vignettes")
+    assert(lang.tiles and #lang.tiles == 6 and lang.label:GetText() == L["Langue de Lyorune (après /reload)"], "langue en vignettes")
     local samples = {}
     for _, t in ipairs(lang.tiles) do samples[t.value] = t.art.text:GetText() end
-    assert(samples.AUTO == L["Langue du jeu"] and samples.frFR == "Soins en route" and samples.enUS == "Incoming heals" and samples.deDE == "Heilung naht" and samples.esES == "Curas en ruta", "exemple de chaque langue")
+    assert(samples.AUTO == L["Langue du jeu"] and samples.frFR == "Soins en route" and samples.enUS == "Incoming heals" and samples.deDE == "Heilung naht" and samples.esES == "Curas en ruta" and samples.ptBR == "Curas por vir", "exemple de chaque langue")
     local map, windows, perf = unpack(page.bands)
     local mapPart, langPart, checkPart
     for _, part in ipairs(page.parts) do
@@ -24519,7 +24531,7 @@ step("langues : langue du jeu suivie, tous les textes traduits, formats gardes, 
   local ok, err = pcall(function()
     -- « Automatique » : la langue du jeu, l'anglais pour toute langue que Lyorune ne parle pas
     Z.db.language = "AUTO"
-    for game, dead in pairs({ frFR = "Mort", deDE = "Tot", enUS = "Dead", enGB = "Dead", esES = "Muerto", esMX = "Muerto", ruRU = "Dead" }) do
+    for game, dead in pairs({ frFR = "Mort", deDE = "Tot", enUS = "Dead", enGB = "Dead", esES = "Muerto", esMX = "Muerto", ptBR = "Morto", ruRU = "Dead" }) do
       GetLocale = function() return game end
       Z:SetLanguage()
       assert(Z.L["Mort"] == dead, game .. " : " .. Z.L["Mort"])
@@ -24575,12 +24587,12 @@ step("langues : langue du jeu suivie, tous les textes traduits, formats gardes, 
   assert(ok, err)
 end)
 
-step("langues : annonces des jeux allemand et espagnol (premier lancement, ancienne sauvegarde, reinitialisation), canaux hors du partage", function()
+step("langues : annonces des jeux allemand, espagnol et portugais (premier lancement, ancienne sauvegarde, reinitialisation), canaux hors du partage", function()
   local savedDB, savedChar, locale, french = LyoruneDB, LyoruneCharDB, GetLocale, {}
   for key in pairs(Z.announceTexts.deDE) do french[key] = Z.defaults[key] end
   local en = Z.announceTexts.enUS
   local ok, err = pcall(function()
-    for game, code in pairs({ deDE = "deDE", esES = "esES", esMX = "esES" }) do
+    for game, code in pairs({ deDE = "deDE", esES = "esES", esMX = "esES", ptBR = "ptBR" }) do
     local own = Z.announceTexts[code]
     GetLocale = function() return game end
     LyoruneDB = {} FireEvent("ADDON_LOADED", "Lyorune")

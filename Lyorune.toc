@@ -5,6 +5,7 @@
 ## Notes-deDE: Einfache, schnelle und elegante Heilrahmen für WoW Forever: Klickzauber für alle Eure Heilzauber und Buffs im Rang Eurer Wahl, mit Varianten auf Gegner, im PvP, auf Tanks und außerhalb des Kampfes
 ## Notes-esES: Marcos de sanación simples, rápidos y elegantes para WoW Forever: lanzamiento con clic de todas tus curas y buffs en el rango que elijas, con variantes en un enemigo, en JcJ, en un tanque y fuera de combate
 ## Notes-esMX: Marcos de sanación simples, rápidos y elegantes para WoW Forever: lanzamiento con clic de todas tus curas y buffs en el rango que elijas, con variantes en un enemigo, en JcJ, en un tanque y fuera de combate
+## Notes-ptBR: Quadros de cura simples, rápidos e elegantes para WoW Forever: lançar com clique todas as suas curas e buffs no posto que você escolher, com variantes num inimigo, em JxJ, num tanque e fora de combate
 ## Author: BellaDroode
 ## X-License: Tous droits réservés (voir LICENSE)
 ## X-Website: https://github.com/BellaHealFr/Lyorune
@@ -18,6 +19,7 @@
 ## Category-deDE: Einheitenfenster
 ## Category-esES: Marcos de unidades
 ## Category-esMX: Marcos de unidades
+## Category-ptBR: Quadros de unidade
 ## SavedVariables: LyoruneDB
 ## SavedVariablesPerCharacter: LyoruneCharDB
 ## OptionalDeps: LibStub, LibSharedMedia-3.0, SharedMedia, ElvUI_Libraries
@@ -27,6 +29,7 @@ Core.lua
 Locales\enUS.lua
 Locales\deDE.lua
 Locales\esES.lua
+Locales\ptBR.lua
 Log.lua
 About.lua
 Data.lua

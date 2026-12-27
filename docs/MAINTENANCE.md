@@ -126,7 +126,7 @@ Les cases s'inscrivent dans `ClickCastFrames` (Clique) et les textures de LibSha
 
 | Fichier | Rôle |
 |---|---|
-| `Locales/enUS.lua`, `Locales/deDE.lua`, `Locales/esES.lua` | Une traduction par langue (clé = texte français du code) ; un texte absent d'une autre langue que l'anglais s'écrit en anglais |
+| `Locales/enUS.lua`, `Locales/deDE.lua`, `Locales/esES.lua`, `Locales/ptBR.lua` | Une traduction par langue (clé = texte français du code) ; un texte absent d'une autre langue que l'anglais s'écrit en anglais |
 | `Changes.lua` | Nouveautés par version, affichées en jeu ; source de `CHANGELOG.md` |
 | `Comm.lua` | Messages entre joueurs : version, envoi de configuration |
 | `Preview.lua` | Mode test (faux groupe) |

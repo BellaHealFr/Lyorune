@@ -8499,7 +8499,7 @@ ILL.GENERAL = {
 }
 
 -- Langue (maquette langPick) : chaque vignette écrit « Soins en route » dans sa langue ; Automatique, la langue du jeu
-ILL.LANG_SAMPLE = { frFR = "Soins en route", enUS = "Incoming heals", deDE = "Heilung naht", esES = "Curas en ruta" } -- (jamais traduits : l'exemple de chaque langue)
+ILL.LANG_SAMPLE = { frFR = "Soins en route", enUS = "Incoming heals", deDE = "Heilung naht", esES = "Curas en ruta", ptBR = "Curas por vir" } -- (jamais traduits : l'exemple de chaque langue)
 ILL.PICK_LANG = { height = 14, state = function() return 1 end, draw = function(tile, value) -- (dessinée une fois)
 	local art = tile.art
 	if not art.text then
@@ -9044,8 +9044,9 @@ ILL.CHANNEL = { MUTED_W = 250, COLOR = { 1, 0.753, 0.753 }, -- (couleur des cana
 	SAID = { FR = { { "Elwen", "Bonsoir ! Une astuce pour tenir la mana en raid de 20 ?" }, { "Bella", "Boire entre deux packs, et la règle des 5 secondes !" } },
 		EN = { { "Holyfox", "Any tips for a new Restoration druid?" } },
 		DE = { { "Lichtwin", "Habt Ihr Tipps für einen neuen Heiligpaladin?" } },
-		ES = { { "Lunaria", "¿Algún consejo para una sacerdotisa que empieza?" } } }, -- (ce qu'on lit dans le canal, dans sa langue)
-	HELLO = { FR = "Bonjour", EN = "Hello", DE = "Hallo", ES = "Hola" } }
+		ES = { { "Lunaria", "¿Algún consejo para una sacerdotisa que empieza?" } },
+		PT = { { "Auroraluz", "Alguma dica para um xamã Restauração iniciante?" } } }, -- (ce qu'on lit dans le canal, dans sa langue)
+	HELLO = { FR = "Bonjour", EN = "Hello", DE = "Hallo", ES = "Hola", PT = "Olá" } }
 -- Les canaux rejoints, dans l'ordre de Z.languages : { lang, number, name }
 function ILL.Joined()
 	local numbers, list = Z.ChannelNumbers(), {}
@@ -10402,6 +10403,7 @@ local function Chapters()
 				{ "check", "channelEN", "Canal en anglais", "Rejoint le canal du jeu « LyoruneEN », pour échanger entre soigneurs en anglais : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/6 Hello). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneEN », pour parler soins et Lyorune en anglais." },
 				{ "check", "channelDE", "Canal en allemand", "Rejoint le canal du jeu « LyoruneDE », pour échanger entre soigneurs en allemand : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/7 Hallo). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneDE », pour parler soins et Lyorune en allemand." },
 				{ "check", "channelES", "Canal en espagnol", "Rejoint le canal du jeu « LyoruneES », pour échanger entre soigneurs en espagnol : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/8 Hola). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneES », pour parler soins et Lyorune en espagnol." },
+				{ "check", "channelPT", "Canal en portugais", "Rejoint le canal du jeu « LyorunePT », pour échanger entre soigneurs en portugais : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/9 Olá). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyorunePT », pour parler soins et Lyorune en portugais." },
 				{ "custom", ILL.ChannelRules },
 			} },
 			{ "Votre carnet", tab = "Carnet et merci", master = "notebook", {

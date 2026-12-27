@@ -262,7 +262,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 Un chapitre à part :
 
 - Lyorune en chiffres (mises à jour, téléchargements, Discord).
-- Le canal des soigneurs en français, en anglais, en allemand et en espagnol, pour échanger entre soigneurs sur vos façons de jouer et vos
+- Le canal des soigneurs en français, en anglais, en allemand, en espagnol et en portugais, pour échanger entre soigneurs sur vos façons de jouer et vos
   spécialisations (à rejoindre si vous le voulez).
 - Votre carnet de soigneur (soins, résurrections et buffs réussis, par personnage, en tout et aujourd'hui, avec un
   bilan en sortant d'un donjon, gardé sur votre ordinateur).

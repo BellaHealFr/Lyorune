@@ -5,6 +5,7 @@
 ## Notes-deDE: Das Optionsfenster von Lyorune, seine Neuigkeiten, sein Assistent und sein Rundgang. Lädt von selbst beim ersten Öffnen: Lasst diesen Ordner neben »Lyorune«.
 ## Notes-esES: La ventana de opciones de Lyorune, sus novedades, su asistente y su visita guiada. Se carga sola la primera vez que la abres: deja esta carpeta junto a «Lyorune».
 ## Notes-esMX: La ventana de opciones de Lyorune, sus novedades, su asistente y su visita guiada. Se carga sola la primera vez que la abres: deja esta carpeta junto a «Lyorune».
+## Notes-ptBR: A janela de opções do Lyorune, suas novidades, seu assistente e sua visita guiada. Carrega sozinha na primeira vez que você a abre: deixe esta pasta ao lado de “Lyorune”.
 ## Author: BellaDroode
 ## X-License: Tous droits réservés (voir LICENSE)
 ## X-Website: https://github.com/BellaHealFr/Lyorune
@@ -15,6 +16,7 @@
 ## Category-deDE: Einheitenfenster
 ## Category-esES: Marcos de unidades
 ## Category-esMX: Marcos de unidades
+## Category-ptBR: Quadros de unidade
 ## Group: Lyorune
 ## Dependencies: Lyorune
 ## LoadOnDemand: 1

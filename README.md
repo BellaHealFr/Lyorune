@@ -89,7 +89,7 @@ Easy to set up, light in combat, pleasant to look at. I made it for everyone who
 - **Buffs that follow your talents.** Lyorune reads your specialization and offers the buffs that serve it: Water Shield in Restoration, Righteous Fury for a tank (or solo, or always if you wish), with a warning if it stays on you in a group while you are not the tank. Without the reagent for the group version, it says so in orange and offers the single version; an aura another paladin already gives you makes it offer another of yours; Divine Spirit goes to players who use mana, or to everyone if you wish; in flight, the buffs to cast hide. Change specialization and everything changes with you, without /reload.
 - **Your mana announcements, even when mana is hidden.** On WoW Forever, mana is hidden from addons; Lyorune still announces your low mana and your mana restored.
 - **A healer's notebook.** Your successful heals, resurrections and buffs, per character, with a summary when leaving a dungeon. It stays on your computer.
-- **A healers' channel.** In French, English, German and Spanish, where healers talk about how they play and their specialisations, if you wish.
+- **A healers' channel.** In French, English, German, Spanish and Portuguese, where healers talk about how they play and their specialisations, if you wish.
 - **Ready in a minute.** No dependency to install, a built-in tutorial from your first login, and a test mode to try everything without a group.
 - **Unobtrusive.** After an update, a single chat line with a link to what's new, never a window that forces itself on you; the "Something wrong?" button gathers the bug report, the error log and where to write.
 - **Alongside your interface.** Lyorune never touches a frame that is not its own: it works with ElvUI and Clique.
@@ -117,7 +117,7 @@ No group at hand? Type `/lyorune test`: a fake group appears, with its wounded p
 | `/lyorune souci` | Help and reporting: bug report, error log, where to write |
 | `/lyorune news` | See what's new, with "Show me" to go to the setting |
 
-The full player guide is in [docs/GUIDE.en.md](docs/GUIDE.en.md). In game, Lyorune follows the language of your game (English, French, German or Spanish; English for the others): options, guided tour and chat messages.
+The full player guide is in [docs/GUIDE.en.md](docs/GUIDE.en.md). In game, Lyorune follows the language of your game (English, French, German, Spanish or Portuguese; English for the others): options, guided tour and chat messages.
 
 ## Frequently asked questions
 
@@ -162,7 +162,7 @@ They come from the game's rules, which hide some information from addons in comb
 | | |
 |---|---|
 | Game | World of Warcraft: Forever, interface 16001 |
-| Languages | English, French, German, Spanish |
+| Languages | English, French, German, Spanish, Portuguese |
 | Dependencies | None. LibSharedMedia is used if present, to offer your textures. |
 | Other addons | Works with ElvUI, Clique and other group frames: Lyorune never touches a frame that is not its own. |
 
