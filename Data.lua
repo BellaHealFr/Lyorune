@@ -166,6 +166,14 @@ Z.spellRanks = {
 	[25894] = { 25918 },                                                       -- Bénédiction de sagesse supérieure
 }
 
+-- Le même sort sous un autre nom dans certaines langues (l'Intelligence des arcanes change de nom après le rang 1 en
+-- portugais) : ces numéros passent sans le contrôle du nom. Noms des neuf langues comparés, build 71619 (wago.tools, SpellName).
+Z.sameSpell = {
+	[1460] = true, [1461] = true, [10156] = true, [10157] = true,          -- Intelligence des arcanes, rangs 2 à 5
+	[456195] = true, [22419] = true, [459699] = true, [407627] = true,     -- Innervation, Remous, Gardien de peur, Fureur vertueuse
+	[24355] = true, [29007] = true, [446714] = true, [468767] = true, [1330734] = true, -- Boisson
+}
+
 -- Actions proposées à toutes les classes, en plus des sorts (C18) : les clics de départ prennent le clic gauche et
 -- le clic droit : Cibler et Menu du joueur ont donc leur ligne, sur Alt (pris par aucun clic de départ). Posées
 -- seulement sur une combinaison libre (Z.AddClickActions, Clicks.lua), au premier lancement et à la mise à jour.
@@ -547,6 +555,12 @@ function Z.SpellName(id)
 	return C_Spell.GetSpellName(id)
 end
 
+-- Ce numéro est-il un rang, ou un autre numéro, du sort qui porte ce nom ?
+function Z.IsRankOf(id, name)
+	local own = Z.SpellName(id)
+	return own ~= nil and (own == name or Z.sameSpell[id] == true)
+end
+
 function Z.Knows(id)
 	if C_SpellBook and C_SpellBook.IsSpellKnown and C_SpellBook.IsSpellKnown(id) then return true end
 	if IsPlayerSpell and IsPlayerSpell(id) then return true end
@@ -585,6 +599,16 @@ local function ShowChoice(check)
 	check.spell, check.icon = choice.name, choice.icon
 end
 
+-- Le numéro à lancer pour ce sort : lui-même, ou mon rang le plus haut quand il porte un autre nom ; nil si inconnu
+local function CastId(id)
+	local ranks, name = Z.spellRanks[id] or {}, Z.SpellName(id)
+	for i = #ranks, 1, -1 do
+		local rank = ranks[i]
+		if Z.sameSpell[rank] and Z.SpellName(rank) ~= name and Z.Knows(rank) then return rank end
+	end
+	return Z.Knows(id) and id or nil
+end
+
 -- Une ligne de Z.raidBuffs lue dans le grimoire : nil si je ne connais aucun sort à lancer.
 -- spell : le sort lancé ; groupSpell : sa version de groupe ; choices : les bénédictions, armes, auras... connues.
 function Z.BuffCheck(entry)
@@ -595,6 +619,10 @@ function Z.BuffCheck(entry)
 	for _, id in ipairs(ids) do
 		local name = Z.SpellName(id)
 		if name then check.names[name] = true end
+		for _, rank in ipairs(Z.spellRanks[id] or {}) do -- (rangs qui portent un autre nom)
+			local other = Z.sameSpell[rank] and Z.SpellName(rank)
+			if other then check.names[other] = true end
+		end
 	end
 	local choices = entry.blessing or entry.weapon or entry.aura or entry.last
 	if choices then
@@ -632,8 +660,9 @@ function Z.BuffCheck(entry)
 	local castable = { entry[1] }
 	for _, id in ipairs(entry.any or {}) do castable[#castable + 1] = id end
 	for _, id in ipairs(castable) do
-		if Z.Knows(id) and not Z.IsPassive(id) then
-			check.spell, check.icon = Z.SpellName(id), Z.SpellIcon(id)
+		local cast = CastId(id)
+		if cast and not Z.IsPassive(cast) then
+			check.spell, check.icon = Z.SpellName(cast), Z.SpellIcon(cast)
 			break
 		end
 	end
@@ -986,7 +1015,7 @@ function Z:BuildData()
 			local set = Z.rankIds[name] or {}
 			set[base] = true
 			for _, id in ipairs(ranks) do
-				if Z.SpellName(id) == name then set[id] = true end
+				if Z.IsRankOf(id, name) then set[id] = true end
 			end
 			Z.rankIds[name] = set
 		end
@@ -1042,7 +1071,7 @@ function Z:BuildData()
 	local drink = Z.SpellName(Z.drinkSpells[1])
 	if drink then
 		for _, id in ipairs(Z.drinkSpells) do
-			if Z.SpellName(id) == drink then Z.drinkIds[id] = true end
+			if Z.IsRankOf(id, drink) then Z.drinkIds[id] = true end
 		end
 	end
 	-- Les conteneurs d'auras du jeu filtrent par numéro de sort : ils suivent les sorts de la classe

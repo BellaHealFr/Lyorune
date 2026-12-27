@@ -23,8 +23,9 @@ local LISTS = { extraTracked = true, ignoredNames = true, importantNames = true 
 local PLACES_VERSION = 3 -- 2 : places d'origine de la 1.49.0 (C34) ; 3 : marqueur de raid au centre
 local MAX_KEYS = 100 -- touches au survol reçues par spécialisation : sans limite dans les options, bornées à l'import
 
+-- (jamais %w : selon la langue du système, il laisse passer un octet d'une lettre accentuée, coréenne ou chinoise)
 local function Encode(text)
-	return (tostring(text):gsub("[^%w]", function(c) return ("%%%02X"):format(c:byte()) end))
+	return (tostring(text):gsub("[^A-Za-z0-9]", function(c) return ("%%%02X"):format(c:byte()) end))
 end
 
 -- Un réglage partagé : ni propre à ce personnage (Z.private), ni un texte libre
@@ -34,6 +35,7 @@ local function Shared(key)
 	if key == "autoProfile" or key == "activeProfile" or key == "bgSizes" or key == "sizePreview" then return false end -- sans mes profils (jamais partagés), ils n'ont pas de sens
 	-- (sauvetage prêt et mon sort d'urgence, de ma classe : un choix de soigneur, comme mes clics, jamais partagé)
 	if key == "rescue" or key == "rescueSpell" then return false end
+	if key:find("^channel%u%u$") then return false end -- (channelFR... : chacun choisit ses canaux ; channelMark, lui, se partage)
 	return type(default) ~= "string" or Z.choices[key] ~= nil or key == "theme" or key == "texture"
 end
 
@@ -55,7 +57,8 @@ local function Decode(text)
 	return (text:gsub("%%(%x%x)", function(hex) return string.char(tonumber(hex, 16)) end))
 end
 
-function Z:Export()
+-- short : sans les numéros des sorts (ils servent à un joueur dont le jeu est dans une autre langue)
+function Z:Export(short)
 	local parts = { PREFIX }
 	local keys = {}
 	for key, value in pairs(Z.defaults) do
@@ -119,6 +122,20 @@ function Z:Export()
 			parts[#parts + 1] = "p." .. shape .. "." .. key .. "=s" .. Encode(at[1] .. "," .. at[2] .. size)
 		end
 	end
+	if not short then -- « n.2061=sSoins%20rapides » : le numéro de chaque sort nommé plus haut (SpellNames.lua)
+		local listed, names = {}, {}
+		Z.EachSpellName({ clicks = Z.db.clicks, hoverKeys = Z.db.hoverKeys, clickVariants = Z.db.clickVariants, extraTracked = Z.db.extraTracked,
+			ignoredNames = Z.db.ignoredNames, importantNames = Z.db.importantNames }, function(value)
+			local id = type(value) == "string" and not listed[value] and Z.SpellIdOf(value)
+			if id then
+				listed[value] = true
+				names[#names + 1] = "n." .. id .. "=s" .. Encode(value)
+			end
+			return value
+		end)
+		table.sort(names)
+		for _, name in ipairs(names) do parts[#parts + 1] = name end
+	end
 	return table.concat(parts, ";")
 end
 
@@ -164,19 +181,36 @@ end
 
 -- Un nom de sort reçu d'un autre joueur : jamais une macro, jamais de saut de ligne (il finirait dans une commande)
 local function SafeSpell(raw)
-	return #raw > 0 and #raw <= 80 and not Z.IsMacro(raw) and not Z.MacroRef(raw) and not raw:find("%c")
+	return #raw > 0 and #raw <= 80 and not Z.IsMacro(raw) and not Z.MacroRef(raw) and not raw:find("[%z\1-\31\127]")
+end
+
+-- Ce raccourci reçu lance-t-il un sort que mon jeu sait nommer ? Un des sorts proposés pour sa classe compte même s'il
+-- n'est pas encore appris (mine : ceux de ma classe). nil : pas un nom de sort (rang fixe, action), ou une classe dont
+-- Lyorune ne connaît pas les sorts : impossible de dire « autre langue » plutôt que « pas encore appris ».
+local function Readable(value, set, mine)
+	local class = set:match("^%u+")
+	if type(value) ~= "string" or not value:find("^[^@#]") or not Z.clickDefaults[class] then return nil end
+	if class == Z.class and mine[value] then return true end
+	for _, ids in pairs(Z.clickDefaults[class]) do
+		for _, id in ipairs(ids) do
+			if Z.SpellNameOf(id) == value then return true end
+		end
+	end
+	if not C_Spell.GetSpellInfo then return true end
+	local ok, info = pcall(C_Spell.GetSpellInfo, value)
+	return not ok or info ~= nil
 end
 
 -- Renvoie true et un résumé, ou false et la raison du refus
 function Z:Import(code)
 	local L = Z.L
-	code = (code or ""):gsub("%s+", "")
+	code = (code or ""):gsub("[ \t\r\n]+", "")
 	if not code:match("^Lyorune%d;") then
 		return false, L["Ce texte n'est pas un code Lyorune."]
 	end
 
 	local settings, clicks, hovers, lists, places, count = {}, {}, {}, {}, {}, 0
-	local trinkets, variants = {}, {}
+	local trinkets, variants, numbers = {}, {}, {}
 	local placesVersion
 	for entry in code:gmatch("[^;]+") do
 		local key, kind, raw = entry:match("^([%w%.%%]+)=(%a)(.*)$")
@@ -188,7 +222,10 @@ function Z:Import(code)
 			local variantClass, variantId, variantKind = key:match("^v%.(%u+%d?)%.([%w%%]+)%.(%a+)$")
 			local list = key:match("^l%.(%a+)$")
 			local shape, element = key:match("^p%.(%u+)%.(%a+)$")
-			if key == "pv" then
+			local number = key:match("^n%.(%d+)$")
+			if number then
+				if kind == "s" and #number <= 8 and SafeSpell(raw) then numbers[raw] = tonumber(number) end
+			elseif key == "pv" then
 				placesVersion = tonumber(raw)
 			elseif class then
 				click = Decode(click)
@@ -260,8 +297,47 @@ function Z:Import(code)
 			end
 		end
 	end
-	if count == 0 then
-		return false, L["Ce code ne contient aucun réglage valide."]
+
+	-- Sorts reçus par leur numéro : le nom de mon jeu remplace celui de l'expéditeur. Un code sans numéros (Lyorune plus
+	-- ancien) dont la plupart des sorts me sont inconnus vient d'un jeu dans une autre langue : mes raccourcis restent.
+	local received = { clicks = clicks, hoverKeys = hovers, clickVariants = variants, extraTracked = lists.extraTracked,
+		ignoredNames = lists.ignoredNames, importantNames = lists.importantNames }
+	local score, mine = {}, Z:ClassSpellNames() -- par jeu de clics : sorts connus moins sorts inconnus
+	local fromId = {}
+	Z.EachSpellName(received, function(value, set)
+		local name = Z.SpellNameOf(numbers[value])
+		if name and not SafeSpell(name) then name = nil end
+		if name then fromId[name] = true end
+		if set then
+			local readable = name ~= nil or Readable(value, set, mine)
+			if readable ~= nil then score[set] = (score[set] or 0) + (readable and 1 or -1) end
+		end
+		return name or value
+	end)
+	local foreign = false
+	for set, points in pairs(score) do foreign = foreign or points < 0 and set:match("^%u+") == Z.class end
+	if foreign then
+		for list, names in pairs(lists) do -- mes listes aussi, si aucun de leurs noms n'a de numéro
+			local size, numbered = 0, false
+			for name in pairs(names) do size, numbered = size + 1, numbered or fromId[name] end
+			if not numbered then lists[list], count = nil, count - size end
+		end
+		for set, points in pairs(score) do
+			if points < 0 then
+				for _, entry in pairs(variants[set] or {}) do
+					for _ in pairs(entry) do count = count - 1 end
+				end
+				for _, all in ipairs({ clicks, hovers, trinkets }) do
+					for _ in pairs(all[set] or {}) do count = count - 1 end
+					all[set] = nil
+				end
+				variants[set] = nil
+			end
+		end
+	end
+	local kept = L["Vos raccourcis sont gardés : ceux de ce code viennent d'un jeu dans une autre langue."]
+	if count <= 0 then
+		return false, foreign and kept or L["Ce code ne contient aucun réglage valide."]
 	end
 
 	Z.db.importBackup = Backup() -- la configuration d'avant, pour /lyorune annuler
@@ -304,7 +380,7 @@ function Z:Import(code)
 	Z:Refresh()
 	Z:ApplyClicks()
 	Z:RefreshAlerts()
-	return true, (L["%d réglages importés. Pour revenir en arrière : /lyorune annuler."]):format(count)
+	return true, (L["%d réglages importés. Pour revenir en arrière : /lyorune annuler."]):format(count) .. (foreign and " " .. kept or "")
 end
 
 -- Retour à la configuration d'avant le dernier import. La copie vient de mes propres réglages enregistrés :
@@ -628,8 +704,9 @@ end
 
 -- Un nom de profil : 1 à 24 caractères, sans caractère de contrôle. Renvoie le nom nettoyé, ou nil.
 function Z.ProfileName(text)
-	text = tostring(text or ""):match("^%s*(.-)%s*$")
-	if #text == 0 or #text > MAX_NAME or text:find("%c") then return nil end
+	text = Z.Trim(tostring(text or ""))
+	local letters = #text:gsub("[\128-\191]", "") -- (une lettre accentuée, coréenne ou chinoise : plusieurs octets, comptée une fois)
+	if letters == 0 or letters > MAX_NAME or text:find("[%z\1-\31\127]") then return nil end
 	return text
 end
 

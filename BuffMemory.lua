@@ -251,7 +251,7 @@ end
 -- royaume), parfois joints par un tiret, et l'annonce dit « Prénom Nom » ; ailleurs, l'annonce peut porter le
 -- royaume (« Nom-Royaume »). Comparés sans espaces ni tirets. Rend 2 : nom complet identique ; 1 : le jeu ne rend
 -- que le prénom et l'annonce commence par lui (à garder seulement s'il est seul) ; 0 : non.
-local function Compact(text) return (text:gsub("[%-%s]+", "")) end
+local function Compact(text) return (text:gsub("[%- \t\r\n]+", "")) end
 local function NameMatch(target, unit)
 	if issecret(target) or type(target) ~= "string" or target == "" then return 0 end
 	local first, second = UnitName(unit)
@@ -259,7 +259,7 @@ local function NameMatch(target, unit)
 	if type(second) ~= "string" then second = "" end
 	if Compact(target) == Compact(first .. second) then return 2 end
 	-- un seul des deux noms connu : l'annonce plus longue que le prénom rendu, ou l'annonce au prénom seul
-	if second == "" and target:match("^([^%-%s]+)[%-%s]") == first then return 1 end
+	if second == "" and target:match("^([^%- \t\r\n]+)[%- \t\r\n]") == first then return 1 end
 	if target == first then return 1 end
 	return 0
 end

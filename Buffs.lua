@@ -1000,10 +1000,12 @@ local PANEL_OUTSET = 3 -- débord du fond de groupe autour des cases (Frames.lua
 local TEXT_MIN_W = 40 -- place du texte en dessous de laquelle le bandeau montre l'icône seule et « +N »
 local block
 
--- Nom court d'un sort : « Mot de pouvoir : Robustesse » devient « Robustesse »
+-- Nom court d'un sort : « Mot de pouvoir : Robustesse » devient « Robustesse », « 신의 권능: 인내 » devient « 인내 »,
+-- « 真言术：韧 » (deux-points large du chinois) devient « 韧 »
 local function ShortSpell(name)
-	return name and (name:match(".* : (.+)$") or name) or ""
+	return name and (name:match(".*: (.+)$") or name:match(".*：(.+)$") or name) or ""
 end
+Z.ShortSpell = ShortSpell
 
 local function Tile(index)
 	if tiles[index] then return tiles[index] end
@@ -1096,8 +1098,8 @@ local function StyleTile(tile, entry, others)
 	tile.icon:SetTexture(entry.icon or entry.check.icon)
 	tile.icon:ClearAllPoints()
 	tile.icon:SetSize(icon, icon)
-	tile.label:SetFont(theme.font, size, theme.flags)
-	tile.sub:SetFont(theme.font, size - 1, theme.flags)
+	local ours, theirs = Z.FontFor(theme.font, true), Z.NameFont(theme.font) -- un texte de Lyorune, un nom venu du jeu
+	tile.sub:SetFont(ours, size - 1, theme.flags)
 	tile.label:ClearAllPoints()
 	tile.sub:ClearAllPoints()
 	if narrow then -- icône seule, centrée ; « +N » dans son coin s'il reste d'autres buffs
@@ -1124,12 +1126,13 @@ local function StyleTile(tile, entry, others)
 	tile.label:SetPoint("RIGHT", -inset - 3, 0)
 	tile.sub:SetPoint("TOPLEFT", tile.line, "RIGHT", 5, -1)
 	tile.sub:SetPoint("RIGHT", -inset - 3, 0)
-	local who = entry.name
+	local who, font = entry.name, ours
 	if entry.count then
 		who = GroupLabel(entry)
 	elseif entry.unit and not entry.sample and not entry.fake then
-		if Z.IsMe(entry.unit) then who = L["Vous"] end
+		if Z.IsMe(entry.unit) then who = L["Vous"] else font = theirs end
 	end
+	tile.label:SetFont(font, size, theme.flags)
 	tile.label:SetText(who or "")
 	tile.label:SetTextColor(r, g, b)
 	tile.label:Show()
@@ -1141,6 +1144,7 @@ local function StyleTile(tile, entry, others)
 		tile.sub:SetText(others == 1 and L["+1 autre"] or L["+%d autres"]:format(others))
 		tile.sub:SetTextColor(0.85, 0.85, 0.85)
 	else
+		tile.sub:SetFont(theirs, size - 1, theme.flags)
 		tile.sub:SetText(ShortSpell(entry.spell))
 		tile.sub:SetTextColor(0.6, 0.6, 0.6)
 	end

@@ -10,8 +10,8 @@ Une phrase courte (GitHub accepte 350 caractères, mais les aperçus coupent bie
 
 | Langue | Texte | Longueur |
 |---|---|---|
-| Anglais (en ligne depuis le 25 décembre 2026, 1.83.0) | Healing frames for WoW Forever that stay readable at any size: click-casting at the rank you choose, a crosshair on the player your target hits, mind-controlled allies in purple, missing buffs for your spec, Greater Blessings per class, dispels, your emergency spell ready on a player in danger, healer mana. All optional, in English and French. | 345 |
-| Français | Cadres de soin pour WoW Forever, lisibles à toutes les tailles : clic-soin au rang choisi, viseur sur le joueur que frappe votre cible, alliés contrôlés en violet, buffs manquants selon votre spécialisation, Bénédictions supérieures par classe, dissipation, sort de sauvetage prêt sur un joueur en danger, mana des soigneurs. Tout se coche, en français et en anglais. | 367 |
+| Anglais (à mettre en ligne avec la 1.85.0) | Healing frames for WoW Forever that stay readable at any size: click-casting at the rank you choose, a crosshair on the player your target hits, mind-controlled allies in purple, missing buffs for your spec, Greater Blessings per class, dispels, your emergency spell ready on a player in danger, healer mana. In 8 languages. | 324 |
+| Français | Cadres de soin pour WoW Forever, lisibles à toutes les tailles : clic-soin au rang choisi, viseur sur le joueur que frappe votre cible, alliés contrôlés en violet, buffs manquants selon votre spécialisation, Bénédictions supérieures par classe, dissipation, sort de sauvetage prêt sur un joueur en danger, mana des soigneurs. Tout se coche, en huit langues. | 357 |
 
 Le détail des fonctions, dont les nouveautés de chaque version (en 1.51.0 : affaiblissements « Toujours montrés »,
 Âme affaiblie et Longanimité, et leur liste à cocher ; en 1.51.1 : rôle du druide d'après ses talents), va dans le README et dans

@@ -82,7 +82,7 @@ Simple à régler, léger en combat, agréable à regarder. Je l'ai fait pour to
 - **Des buffs qui suivent vos talents.** Lyorune lit votre spécialisation et propose les buffs qui lui servent : Bouclier d'eau en Restauration, Fureur vertueuse pour un tank (ou seul, ou toujours si vous le voulez), avec un avertissement si elle reste sur vous en groupe sans être le tank. Sans composant pour la version de groupe, il le dit en orange et propose la version simple ; une aura déjà portée grâce à un autre paladin lui fait proposer une autre des vôtres ; Esprit divin va aux joueurs à mana, ou à tout le monde si vous le voulez ; en vol, les buffs à poser se cachent. Vous changez de spécialisation, tout change avec vous, sans /reload.
 - **Vos annonces de mana, même quand la mana est cachée.** Sur WoW Forever, la mana est cachée aux addons ; Lyorune annonce quand même votre mana faible et votre mana remontée.
 - **Un carnet de soigneur.** Vos soins, résurrections et buffs réussis, par personnage, avec un bilan en sortant d'un donjon. Il reste sur votre ordinateur.
-- **Un canal des soigneurs.** En français et en anglais, pour échanger entre soigneurs sur vos façons de jouer et vos spécialisations, si vous le voulez.
+- **Un canal des soigneurs.** En français, en anglais, en allemand, en espagnol, en portugais, en coréen et en chinois (simplifié et traditionnel), pour échanger entre soigneurs sur vos façons de jouer et vos spécialisations, si vous le voulez.
 - **Prêt en une minute.** Aucune dépendance à installer, un tutoriel intégré dès la première connexion, et un mode test pour tout essayer sans groupe.
 - **Discret.** Après une mise à jour, une seule ligne dans le chat avec un lien vers les nouveautés, jamais une fenêtre qui s'impose ; le bouton « Un souci ? » réunit le rapport de bug, le journal d'erreurs et les adresses où écrire.
 - **À côté de votre interface.** Lyorune ne touche à aucun cadre qui n'est pas le sien : il fonctionne avec ElvUI et Clique.
@@ -110,7 +110,7 @@ Pas de groupe sous la main ? Tapez `/lyorune test` : un faux groupe apparaît, a
 | `/lyorune souci` | Aide et signalement : rapport de bug, journal d'erreurs, où écrire |
 | `/lyorune nouveautes` | Voir les nouveautés, avec « Me montrer » pour aller au réglage |
 
-Le guide complet pour les joueurs est dans [docs/TUTORIEL.md](docs/TUTORIEL.md).
+Le guide complet pour les joueurs est dans [docs/TUTORIEL.md](docs/TUTORIEL.md). En jeu, Lyorune suit la langue de votre jeu (français, anglais, allemand, espagnol, portugais, coréen, chinois simplifié ou traditionnel ; l'anglais pour les autres) : options, visite guidée et messages dans la discussion. Les six nouvelles traductions restent à relire par des joueurs : un mot sonne faux ? [Dites-le-moi ici](https://github.com/BellaHealFr/Lyorune/issues/new?template=traduction.yml).
 
 ## Questions fréquentes
 
@@ -157,7 +157,7 @@ Elles viennent des règles du jeu, qui cachent certaines informations aux addons
 | | |
 |---|---|
 | Jeu | World of Warcraft: Forever, interface 16001 |
-| Langues | Français, anglais |
+| Langues | Français, anglais, allemand, espagnol, portugais, coréen, chinois simplifié et traditionnel |
 | Dépendances | Aucune. LibSharedMedia est utilisé s'il est présent, pour proposer vos textures. |
 | Autres addons | Compatible avec ElvUI, Clique et les autres cadres de groupe : Lyorune ne touche à aucun cadre qui n'est pas le sien. |
 
@@ -208,7 +208,7 @@ Au bas de la fenêtre d'options, une ligne de runes dorées s'illumine de temps 
 
 **Ce qu'elles disent :**
 
-> *« Quiconque s'emparera de cette lame détiendra un pouvoir éternel. »*
+> *« Quiconque prend cette épée s'empare d'un pouvoir éternel. »*
 >
 > En version originale : *"Whomsoever takes up this blade shall wield power eternal."*
 

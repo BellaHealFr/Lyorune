@@ -336,7 +336,7 @@ local function BuildItem(page, item, width, master)
 	elseif kind == "step" then
 		local limit = Z.limits[item[2]]
 		-- L'unité s'écrit dans le champ de la valeur : le nom la perd (« Seuil de vie basse (%) »), pas la recherche
-		if limit.unit then shown = shown:gsub("%s*%b()$", "") end
+		if limit.unit then shown = shown:gsub("%s*%b()$", ""):gsub("（.-）$", "") end -- (parenthèses larges du chinois comprises)
 		local get, set = Option(item[2])
 		-- (largeur et hauteur : le minimum suit la forme des cases)
 		local key = item[2]
@@ -550,7 +550,7 @@ end
 function LINE.LayoutText()
 	local now, height, next = Z.LayoutSteps()
 	local text = L["Disposition : %s."]:format(L[now])
-	if height then text = text .. " " .. L["Dès %d px de haut : %s."]:format(height, L[next]:lower()) end
+	if height then text = text .. " " .. L["Dès %d px de haut : %s."]:format(height, Z.MidSentence(L[next])) end
 	return text
 end
 -- Ligne de phrase de « Taille des cases » : text() la rend, ou nil (la ligne disparaît, item.only)
@@ -2082,7 +2082,7 @@ local function ChooseVariant(trigger, kind, value)
 		Z:SetVariant(trigger, kind[1], value)
 		return RefreshClicks()
 	end
-	OpenPicker(Z:TriggerLabel(trigger) .. " : " .. L[kind[2]]:lower(), function(chosen)
+	OpenPicker(Z:TriggerLabel(trigger) .. " : " .. Z.MidSentence(L[kind[2]]), function(chosen)
 		if chosen == nil or Z.ValidVariant(kind[1], chosen) then Z:SetVariant(trigger, kind[1], chosen) end
 	end, kind[1] == "ooc", (kind[1] == "enemy" or kind[1] == "charm") and "enemy" or nil)
 end
@@ -2353,7 +2353,7 @@ function CLICK_ROW.OnlyButton(page, box, width, kind)
 	local only = UI.Button(box, "", width, C.ADD_H, function(self)
 		if self.capturing or GetTime() < (self.ignoreUntil or 0) then return end
 		CaptureTrigger(self, function(trigger)
-			OpenPicker(Z:TriggerLabel(trigger) .. " : " .. L[kind[2]]:lower(), function(value)
+			OpenPicker(Z:TriggerLabel(trigger) .. " : " .. Z.MidSentence(L[kind[2]]), function(value)
 				if not Z.ValidVariant(kind[1], value) then return end
 				if (Z:GetBinding(trigger) or "") == "" then Z:SetBinding(trigger, Z.ENEMY_ONLY, true) end
 				Z:SetVariant(trigger, kind[1], value)
@@ -2595,7 +2595,7 @@ local function AlertText(textKey, test, dep, flash, name, idle)
 		edit:SetMaxLetters(120)
 		edit:HookScript("OnTextChanged", function(self, byUser)
 			if byUser and self:GetText():match("%S") then
-				Z.db[textKey] = self:GetText()
+				Z.db[textKey] = Z.TypedAnnounce(textKey, self:GetText())
 				UpdateFoot() -- « Annuler mes changements » paraît (texte à part, hors de Option)
 				ILL.RedrawAlerts()
 			end
@@ -3633,7 +3633,7 @@ end
 function HOME.RaidLegend(width, height, marks)
 	local db = Z.db
 	local function YesNo(v) return L[v and "Oui" or "Non"] end
-	local layout = UI.Describe("layout", db.layout) .. ", " .. (UI.Describe("horizontal", db.horizontal) or ""):gsub("^%u", string.lower)
+	local layout = UI.Describe("layout", db.layout) .. ", " .. (UI.Describe("horizontal", db.horizontal) or ""):gsub("^[A-Z]", string.lower)
 	return {
 		-- (la forme se choisit sur ses vignettes, hors de la liste des chapitres : son chapitre est donné ici)
 		{ marks[1] and 1, "Forme des cases", "shape", (UI.Describe("shape", db.shape) or "") .. ", " .. width .. " × " .. height, "Apparence" },
@@ -5484,7 +5484,7 @@ ILL.Behave = ILL.FollowClicks(ILL.Make(function()
 			end },
 		{ index = 6, w = 110, h = 38, pose = P({ class = "PALADIN", health = 0, name = "Kesh" }), go = "autoRes", caption = dead,
 			spell = db.autoRes and raise and res[1] or nil },
-		{ index = 7, w = 110, h = 38, pose = P({ health = 76, enemy = true, name = L["Brute du Fléau"], text = L["Cible"] }), go = "enemyGuard",
+		{ index = 7, w = 110, h = 38, pose = P({ health = 76, enemy = true, name = L["Squelette"], text = L["Cible"] }), go = "enemyGuard",
 			caption = L[db.enemyGuard and "Ennemi : un raccourci sans sort du côté « Ennemis » ne lance rien" or "Ennemi : votre soin part quand même"] },
 	}
 end, { "castOnDown", "autoRes", "enemyGuard" }))
@@ -5768,9 +5768,9 @@ ILL.ICONS = "Interface\\Icons\\"
 ILL.WORN = {
 	{ name = "Malédiction de faiblesse", dispelName = "Curse", texture = "Spell_Shadow_CurseOfTounges", left = 12, duration = 120 },
 	{ name = "Mot de l'ombre : Douleur", dispelName = "Magic", texture = "Spell_Shadow_ShadowWordPain", left = 10, duration = 18 },
-	{ name = "Venin de mantide", dispelName = "Poison", texture = "Ability_Poisons", left = 6, duration = 12 },
-	{ name = "Fièvre putride", dispelName = "Disease", texture = "Spell_Shadow_CreepingPlague", left = 15, duration = 30 },
-	{ name = "Coupure profonde", texture = "Ability_Gouge", left = 9, duration = 12 },
+	{ name = "Poison mortel", dispelName = "Poison", texture = "Ability_Rogue_DualWeild", left = 6, duration = 12 },
+	{ name = "Peste progressive", dispelName = "Disease", texture = "Spell_Nature_BloodLust", left = 15, duration = 30 },
+	{ name = "Blessures profondes", texture = "Ability_BackStab", left = 9, duration = 12 },
 	{ shown = true, left = 14, duration = 15 },
 	{ name = "Épuisement", texture = "Spell_Nature_Sleep", left = 580, duration = 600 },
 	{ name = "Hémorragie", texture = "Ability_Rogue_Rupture", left = 4, duration = 15 },
@@ -6054,7 +6054,7 @@ ILL.PRIVATE = { ILL.ICONS .. "Spell_Shadow_AbominationExplosion", ILL.ICONS .. "
 ILL.Private = ILL.Make(function()
 	local db, place = Z.db, ""
 	for _, choice in ipairs(Z.choices.privateAuraPoint) do
-		if choice[1] == db.privateAuraPoint then place = L[choice[2]]:gsub("^À", "à"):gsub("^%u", string.lower) end
+		if choice[1] == db.privateAuraPoint then place = L[choice[2]]:gsub("^À", "à"):gsub("^[A-Z]", string.lower) end
 	end
 	return {
 		{ index = ILL.PLACES[3], w = 150, h = 54, go = "privateAuraPoint",
@@ -6259,8 +6259,8 @@ function ILL.PaintScreen(a)
 	end
 	if db.showTargetTarget then target[#target + 1] = group[1]; go = go or "showTargetTarget" end
 	if db.showFocus then target[#target + 1] = group[3]; go = go or "showFocus" end
-	if db.showFocusTarget then -- (maquette : « Brute » ; un ennemi n'a pas d'auras sur sa case, Auras.lua)
-		target[#target + 1] = { L["Brute"], enemy[1], enemy[2], enemy[3] }
+	if db.showFocusTarget then -- (maquette : un ennemi ; un ennemi n'a pas d'auras sur sa case, Auras.lua)
+		target[#target + 1] = { L["Squelette"], enemy[1], enemy[2], enemy[3] }
 		go = go or "showFocusTarget"
 	end
 	blocks.target:SetShown(#target > 0)
@@ -7488,7 +7488,7 @@ function ILL.PaintStrip(s, row, others)
 		s.sub:SetText(others == 1 and L["+1 autre"] or L["+%d autres"]:format(others))
 		s.sub:SetTextColor(0.85, 0.85, 0.85)
 	else
-		s.sub:SetText(row.spell and (row.spell:match(".* : (.+)$") or row.spell) or "")
+		s.sub:SetText(Z.ShortSpell(row.spell))
 		s.sub:SetTextColor(0.6, 0.6, 0.6)
 	end
 	s:Show()
@@ -8095,17 +8095,36 @@ function ILL.BuildSay(f)
 	c.text:SetJustifyH("LEFT")
 	c.text:SetSpacing(2)
 	c.text:SetWidth(ILL.SAY.W - 16)
+	c.rows = { c.text }
 	return c
 end
 -- (width : une ligne plus étroite, à côté d'un autre dessin, sans passer à la ligne de la bande)
+-- (text : un texte, ou une liste de lignes { texte, police }, chacune dans la police de sa langue)
 function ILL.SayFig(kind, go, text, muted, width)
 	local w = width or ILL.SAY.W
 	return { kind = kind, go = go, br = not width, build = ILL.BuildSay, captionW = w, paint = function(c)
-		c.text:SetWidth(w - 16)
-		c.text:SetText(text)
-		if muted then c.text:SetTextColor(ILL.SAY.NONE[1], ILL.SAY.NONE[2], ILL.SAY.NONE[3])
-		else c.text:SetTextColor(1, 1, 1) end
-		c:SetSize(w, math.ceil(c.text:GetStringHeight()) + 12)
+		local rows, y = type(text) == "table" and text or { { text } }, 6
+		for i = 1, math.max(#rows, #c.rows) do
+			local row, line = rows[i], c.rows[i]
+			if row then
+				if not line then
+					line = UI.Text(c, ILL.SAY.TEXT)
+					line:SetPoint("TOPLEFT", 8, -y)
+					line:SetJustifyH("LEFT")
+					line:SetSpacing(2)
+					c.rows[i] = line
+				end
+				line:SetWidth(w - 16)
+				line:SetFont(row[2] or UI.Font(), ILL.SAY.TEXT, "")
+				line:SetText(row[1])
+				if muted then line:SetTextColor(ILL.SAY.NONE[1], ILL.SAY.NONE[2], ILL.SAY.NONE[3])
+				else line:SetTextColor(1, 1, 1) end
+				line:SetPoint("TOPLEFT", 8, -y) -- (même ancre : le jeu la déplace)
+				y = y + math.ceil(line:GetStringHeight()) + 2
+			end
+			line:SetShown(row ~= nil)
+		end
+		c:SetSize(w, y + 4)
 	end }
 end
 ILL.LYO = "|cff33dd88Lyorune|r : " -- (comme Z:Print)
@@ -8499,12 +8518,17 @@ ILL.GENERAL = {
 }
 
 -- Langue (maquette langPick) : chaque vignette écrit « Soins en route » dans sa langue ; Automatique, la langue du jeu
-ILL.LANG_SAMPLE = { frFR = "Soins en route", enUS = "Incoming heals" } -- (jamais traduits : l'exemple de chaque langue)
+ILL.LANG_SAMPLE = { frFR = "Soins en route", enUS = "Incoming heals", deDE = "Heilung naht", esES = "Curas en ruta", ptBR = "Curas por vir", koKR = "들어오는 치유", zhCN = "预计治疗", zhTW = "預計治療" } -- (jamais traduits : l'exemple de chaque langue)
 ILL.PICK_LANG = { height = 14, state = function() return 1 end, draw = function(tile, value) -- (dessinée une fois)
 	local art = tile.art
 	if not art.text then
 		art.text = UI.Paint(UI.Text(art, 11.5), "text") -- (à l'encre sur une page de parchemin, comme le nom)
 		art.text:SetPoint("CENTER")
+	end
+	local font = Z.SampleFont(value) -- (chaque langue avec une police qui a ses lettres)
+	if font then
+		art.text:SetFont(font, 11.5, "")
+		tile.label:SetFont(font, 11, "")
 	end
 	art.text:SetText(ILL.LANG_SAMPLE[value] or L["Langue du jeu"])
 end }
@@ -8741,7 +8765,7 @@ ILL.Windows = ILL.Make(function()
 	end
 	if db.showRunes then parts[#parts + 1] = L["inscription runique en bas"] end
 	local window = #parts > 0 and table.concat(parts, ", ") or L["ni lumière ni runes"]
-	window = window:sub(1, 1):upper() .. window:sub(2) -- (première lettre : jamais accentuée dans ces phrases)
+	window = Z.UpperFirst(window) -- (première lettre : jamais accentuée dans ces phrases)
 	return {
 		{ kind = "logo", go = "logoAnimation", build = ILL.BuildLogo, paint = ILL.PaintLogo, captionW = 160, caption = L[logo] },
 		{ kind = "fenetre", go = "windowTheme", build = ILL.BuildWindow, paint = ILL.PaintWindow, captionW = 240, caption = window },
@@ -9039,25 +9063,39 @@ function ILL.FriendsNumbers(page, width)
 end
 
 -- Canal des soigneurs (maquette illChannel) : la discussion telle qu'elle paraît dans chaque canal rejoint (vrai
--- numéro et vrai nom, couleur des canaux du jeu), deux exemples par canal ; rien de rejoint : la ligne en gris
+-- numéro et vrai nom, couleur des canaux du jeu), un ou deux exemples par canal ; rien de rejoint : la ligne en gris
 ILL.CHANNEL = { MUTED_W = 250, COLOR = { 1, 0.753, 0.753 }, -- (couleur des canaux du jeu si ChatTypeInfo ne la donne pas)
 	SAID = { FR = { { "Elwen", "Bonsoir ! Une astuce pour tenir la mana en raid de 20 ?" }, { "Bella", "Boire entre deux packs, et la règle des 5 secondes !" } },
-		EN = { { "Holyfox", "Any tips for a new Restoration druid?" } } }, -- (ce qu'on lit dans le canal, dans sa langue)
-	HELLO = { FR = "Bonjour", EN = "Hello" } }
--- Les canaux rejoints, français puis anglais : { lang, number, name }
+		EN = { { "Holyfox", "Any tips for a new Restoration druid?" } },
+		DE = { { "Lichtwin", "Habt Ihr Tipps für einen neuen Heiligpaladin?" } },
+		ES = { { "Lunaria", "¿Algún consejo para una sacerdotisa que empieza?" } },
+		PT = { { "Auroraluz", "Alguma dica para um xamã Restauração iniciante?" } },
+		KO = { { "달빛사제", "초보 신성 사제인데 마나 관리 팁 좀 있을까요?" } },
+		ZH = { { "月光祭司", "新手神圣牧师，有什么节省法力值的技巧吗？" } },
+		TW = { { "月影祭司", "新手神聖牧師，有什麼節省法力的技巧嗎？" } } }, -- (ce qu'on lit dans le canal, dans sa langue)
+	HELLO = { FR = "Bonjour", EN = "Hello", DE = "Hallo", ES = "Hola", PT = "Olá", KO = "안녕하세요", ZH = "你好", TW = "你好" } }
+-- Les canaux rejoints, celui de la langue de Lyorune d'abord, puis dans l'ordre de Z.languages : { lang, number, name,
+-- font (la police de ses phrases), letters (vrai : lettres coréennes ou chinoises) }
 function ILL.Joined()
 	local numbers, list = Z.ChannelNumbers(), {}
-	for _, lang in ipairs({ "FR", "EN" }) do
+	for _, language in ipairs(Z.languages) do
+		local lang = language.channel
 		local here = numbers[lang]
-		if here and here.number then list[#list + 1] = { lang = lang, number = here.number, name = here.name } end
+		if here and here.number then
+			table.insert(list, language.code == Z.speaks and 1 or #list + 1,
+				{ lang = lang, number = here.number, name = here.name, font = Z.SampleFont(language.code), letters = language.font ~= nil })
+		end
 	end
 	return list
 end
+ILL.CHANNEL_KEYS = {} -- ce qui redessine la bande : la case de chaque langue, puis les canaux rejoints
+for i, language in ipairs(Z.languages) do ILL.CHANNEL_KEYS[i] = "channel" .. language.channel end
 function ILL.JoinedKey()
 	local parts = {}
 	for _, ch in ipairs(ILL.Joined()) do parts[#parts + 1] = ch.number .. ch.name end
 	return table.concat(parts, ",")
 end
+table.insert(ILL.CHANNEL_KEYS, ILL.JoinedKey)
 ILL.Channel = ILL.Make(function()
 	local C, joined, lines = ILL.CHANNEL, ILL.Joined(), {}
 	for _, ch in ipairs(joined) do
@@ -9067,16 +9105,18 @@ ILL.Channel = ILL.Make(function()
 		if info and info.r then r, g, b = info.r, info.g, info.b end
 		local hex = ("%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
 		for _, said in ipairs(C.SAID[ch.lang]) do
-			lines[#lines + 1] = "|cff" .. hex .. L["[%d. %s] [%s] : %s"]:format(ch.number, ch.name, said[1], said[2]) .. "|r"
+			lines[#lines + 1] = { "|cff" .. hex .. L["[%d. %s] [%s] : %s"]:format(ch.number, ch.name, said[1], said[2]) .. "|r", ch.font }
 		end
 	end
 	local first = joined[1]
-	local say = ILL.SayFig("canal", first and "channel" .. first.lang or "channelFR", first and table.concat(lines, "\n") or L["Aucun canal rejoint pour l'instant."],
+	local say = ILL.SayFig("canal", first and "channel" .. first.lang or "channelFR", first and lines or L["Aucun canal rejoint pour l'instant."],
 		not first, not first and C.MUTED_W or nil)
-	say.caption = first and L["Vous y écrivez avec son numéro : /%d %s"]:format(first.number, C.HELLO[first.lang])
+	-- (la légende est dans la police de Lyorune : « Hello » si elle n'a pas les lettres de ce canal)
+	local hello = first and C.HELLO[first.letters and first.font ~= UI.Font() and "EN" or first.lang]
+	say.caption = first and L["Vous y écrivez avec son numéro : /%d %s"]:format(first.number, hello)
 		or L["Cochez une langue : Lyorune rejoint le canal du jeu, comme /join"]
 	return { say }
-end, { "channelFR", "channelEN", ILL.JoinedKey })
+end, ILL.CHANNEL_KEYS)
 -- (Channels.lua la redessine quand un canal est rejoint, quitté ou renuméroté : Z.ChannelsChanged)
 ILL.CHANNEL_HELP = "Un lieu pour que les soigneurs échangent entre eux : vos façons de jouer, vos spécialisations et vos talents, vos astuces de placement ou de mana, vos difficultés comme vos réussites. Débutant ou vétéran, chacun y apprend des autres."
 function ILL.ChannelBand(page, width)
@@ -9094,7 +9134,7 @@ ILL.CHANNEL_RULES = {
 	"Lyorune n'y écrit jamais à votre place. Un gêneur ? Clic droit sur son nom : Ignorer ou Signaler.",
 }
 ILL.CHANNEL_RULES_LONG = {
-	"Ouverts à tous, quelle que soit la langue de votre jeu : le français, l'anglais ou les deux, à votre choix. Le jeu sépare l'Alliance et la Horde : chaque faction a son canal.",
+	"Ouverts à tous, quelle que soit la langue de votre jeu : un seul canal ou plusieurs, à votre choix. Le jeu sépare l'Alliance et la Horde : chaque faction a son canal.",
 	"Entraide et bienveillance entre soigneurs de tous niveaux, et Lyorune bien sûr. Ni publicité, ni vente, ni insulte.",
 	"Lyorune n'y écrit jamais à votre place. Un gêneur ? Clic droit sur son nom : Ignorer ou Signaler, comme partout dans le jeu.",
 }
@@ -9298,7 +9338,7 @@ function ILL.FriendLine(friend)
 	local about = {}
 	if Z.blessingSlotNames[friend.class or ""] then about[1] = L[Z.blessingSlotNames[friend.class]] end
 	for word in tostring(friend.mode or ""):gmatch("[^,]+") do
-		word = word:match("^%s*(.-)%s*$")
+		word = Z.Trim(word)
 		if word ~= "" then about[#about + 1] = L[word] end
 	end
 	return friend.name or "", r, g, b, table.concat(about, ", ")
@@ -9451,14 +9491,15 @@ function ILL.ThanksNote(page, width)
 end
 
 -- Commandes (maquette .cm6) : sur deux colonnes, la commande à l'accent de la fenêtre ; dessous, où poser les touches
+-- (troisième valeur : le mot anglais, montré dans toutes les autres langues ; Lyorune comprend toujours les deux)
 local COMMANDS = {
 	{ "", "ouvrir cette fenêtre" }, { " test", "mode test (faux groupe)" }, { " tuto", "relancer le tutoriel" },
-	{ " assistant", "assistant de départ" }, { " verrou", "verrouiller ou libérer la position" },
-	{ " epingler", "épingler ou retirer le joueur survolé" }, { " porteur", "le joueur survolé reçoit mes buffs uniques" },
-	{ " pourmoi", "ajouter ou retirer le joueur survolé de mes joueurs" }, { " repartir", "répartir les soigneurs" },
-	{ " cadres", "afficher ou masquer les cadres" }, { " sorts", "quels sorts Lyorune propose" }, { " buffs", "buffs lisibles ici, ou cachés par le jeu" },
-	{ " groupe", "qui a Lyorune dans le groupe" }, { " annuler", "annuler le dernier import" },
-	{ " mesure", "mesurer les performances" }, { " bug", "signaler un bug" }, { " souci", "aide et signalement" },
+	{ " assistant", "assistant de départ", " wizard" }, { " verrou", "verrouiller ou libérer la position", " lock" },
+	{ " epingler", "épingler ou retirer le joueur survolé", " pin" }, { " porteur", "le joueur survolé reçoit mes buffs uniques", " bearer" },
+	{ " pourmoi", "ajouter ou retirer le joueur survolé de mes joueurs", " mine" }, { " repartir", "répartir les soigneurs", " assign" },
+	{ " cadres", "afficher ou masquer les cadres", " frames" }, { " sorts", "quels sorts Lyorune propose", " spells" }, { " buffs", "buffs lisibles ici, ou cachés par le jeu" },
+	{ " groupe", "qui a Lyorune dans le groupe", " group" }, { " annuler", "annuler le dernier import", " undo" },
+	{ " mesure", "mesurer les performances", " measure" }, { " bug", "signaler un bug" }, { " souci", "aide et signalement", " support" },
 	{ " diag", "compatibilité avec le jeu" },
 }
 -- (ce que la liste courte de la maquette ne dit plus passe dans l'aide, rien ne se perd)
@@ -9487,7 +9528,7 @@ local function CommandList(page, width)
 		local lines = { {}, {} }
 		for i, command in ipairs(COMMANDS) do
 			local col = lines[i <= first and 1 or 2]
-			col[#col + 1] = c .. "/lyorune" .. command[1] .. "|r " .. L[command[2]]
+			col[#col + 1] = c .. "/lyorune" .. (Z.speaks ~= "frFR" and command[3] or command[1]) .. "|r " .. L[command[2]]
 		end
 		local tall = 0
 		for i, list in ipairs(box.columns) do
@@ -10391,9 +10432,15 @@ local function Chapters()
 				{ "custom", ILL.FriendsNumbers },
 			} },
 			{ "Canal des soigneurs", {
-				{ "custom", ILL.ChannelBand }, -- (maquette : la discussion, puis les deux cases et les règles)
+				{ "custom", ILL.ChannelBand }, -- (maquette : la discussion, puis une case par langue et les règles)
 				{ "check", "channelFR", "Canal en français", "Rejoint le canal du jeu « LyoruneFR », pour échanger entre soigneurs en français : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/5 Bonjour). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneFR », pour parler soins et Lyorune." },
 				{ "check", "channelEN", "Canal en anglais", "Rejoint le canal du jeu « LyoruneEN », pour échanger entre soigneurs en anglais : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/6 Hello). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneEN », pour parler soins et Lyorune en anglais." },
+				{ "check", "channelDE", "Canal en allemand", "Rejoint le canal du jeu « LyoruneDE », pour échanger entre soigneurs en allemand : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/7 Hallo). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneDE », pour parler soins et Lyorune en allemand." },
+				{ "check", "channelES", "Canal en espagnol", "Rejoint le canal du jeu « LyoruneES », pour échanger entre soigneurs en espagnol : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/8 Hola). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneES », pour parler soins et Lyorune en espagnol." },
+				{ "check", "channelPT", "Canal en portugais", "Rejoint le canal du jeu « LyorunePT », pour échanger entre soigneurs en portugais : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/9 Olá). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyorunePT », pour parler soins et Lyorune en portugais." },
+				{ "check", "channelKO", "Canal en coréen", "Rejoint le canal du jeu « LyoruneKO », pour échanger entre soigneurs en coréen : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/10 Hello). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneKO », pour parler soins et Lyorune en coréen." },
+				{ "check", "channelZH", "Canal en chinois simplifié", "Rejoint le canal du jeu « LyoruneZH », pour échanger entre soigneurs en chinois simplifié : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/10 Hello). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneZH », pour parler soins et Lyorune en chinois simplifié." },
+				{ "check", "channelTW", "Canal en chinois traditionnel", "Rejoint le canal du jeu « LyoruneTW », pour échanger entre soigneurs en chinois traditionnel : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/10 Hello). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneTW », pour parler soins et Lyorune en chinois traditionnel." },
 				{ "custom", ILL.ChannelRules },
 			} },
 			{ "Votre carnet", tab = "Carnet et merci", master = "notebook", {
@@ -11046,7 +11093,7 @@ local function BuildSearch()
 	end
 
 	edit:HookScript("OnTextChanged", function(self)
-		local text = Plain(self:GetText()):match("^%s*(.-)%s*$")
+		local text = Z.Trim(Plain(self:GetText()))
 		if #text < 2 then return results:Hide() end
 		local entries = LINE.Entries() -- la recherche couvre tous les chapitres, sans construire leur page
 		local count, dim = 0, UI.Hex("dim")
@@ -11113,7 +11160,7 @@ local function WitnessLegend(hots)
 	if hots > 1 then bits[#bits + 1] = L["%d soins sur la durée"]:format(hots) end
 	if #bits == 0 then return L["Case nue : tous les indicateurs sont coupés."] end
 	local text = table.concat(bits, ", ") -- chaque morceau commence par une lettre sans accent
-	return UI.Unbreak(text:sub(1, 1):upper() .. text:sub(2) .. ".") -- jamais un nombre ou un mot court seul à la ligne
+	return UI.Unbreak(Z.UpperFirst(text) .. ".") -- jamais un nombre ou un mot court seul à la ligne
 end
 
 local function BuildWitness()

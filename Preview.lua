@@ -1831,7 +1831,7 @@ local function EnsureCells(count)
 		container.label:SetTextColor(UI.frameAccent[1], UI.frameAccent[2], UI.frameAccent[3])
 		Z.MakeDragHandle(container.banner, "pos", function() return Z.L["Mode test : faux groupe."] end)
 		-- Bouton pour quitter le mode test à la souris, au bout du bandeau
-		container.close = UI.Button(container, Z.L["Fermer"], 60, 18, Stop)
+		container.close = UI.FitButton(UI.Button(container, Z.L["Fermer"], 60, 18, Stop))
 		container.close:SetPoint("LEFT", container.label, "RIGHT", 8, 0)
 		container.close.label:SetJustifyH("CENTER")
 		container.close.tip = Z.L["Quitte le mode test et réaffiche vos vrais cadres. Clic droit sur le bouton de la mini-carte ou /lyorune test font de même."]

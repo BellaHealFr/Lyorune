@@ -16,6 +16,7 @@ Pour la personne qui corrige ou fait évoluer Lyorune. Aucune connaissance préa
 | `Hots.lua` | Mémoire de mes soins sur la durée lancés (cible, montant appris par rang, durée), pour la barre de vie |
 | `Clicks.lua` | Clic-soin : traduction des clics en attributs de bouton sécurisé |
 | `Alerts.lua` | Annonces : mana faible, mana remontée, résurrection |
+| `SpellNames.lua` | Sorts des raccourcis retenus par leur numéro : jeu passé dans une autre langue, code reçu d'une autre langue |
 | `Share.lua` | Export et import de la configuration (code texte) |
 | `Loader.lua` | Charge `Lyorune_Options` au premier besoin (options, nouveautés, assistant, visite), à la fin du combat si besoin |
 | `Lyorune_Options/` | Second addon, chargé à la demande : `Options.lua` (fenêtre `/lyorune`), `Changes.lua` (nouveautés), `Wizard.lua` (assistant), `Tutorial.lua` (visite guidée) et `Runes.lua`. Il travaille sur la table globale `Lyorune` ; l'addon ne l'appelle que par une porte de `Loader.lua` ou après avoir vérifié que la fonction existe (contrôlé par les tests) |
@@ -112,11 +113,21 @@ Lyorune ne modifie, ne masque et ne déplace aucun cadre du jeu ou d'un autre ad
 cadres nommés `Lyorune...` et trois variables globales : `Lyorune`, `LyoruneDB`, `Lyorune_OnAddonCompartmentClick`.
 Les cases s'inscrivent dans `ClickCastFrames` (Clique) et les textures de LibSharedMedia sont proposées si présentes.
 
+## Ajouter une langue
+
+1. `Core.lua` : une ligne dans `Z.languages` (code du jeu, nom, fin du nom du canal, libellé de sa case, virgule décimale), le réglage `channelXX` dans `Z.defaults` et `Z.notInProfile`, les annonces dans `Z.announceTexts`. La détection de la langue du jeu, le choix dans les options et le canal suivent cette liste.
+2. `Locales/<code>.lua` : tous les textes de l'interface, avec les mots du client du jeu dans cette langue ; les nouveautés des versions peuvent manquer (elles s'écrivent en anglais). Ajoutez le fichier au `.toc`, avec `Notes-<code>` et `Category-<code>` dans les deux `.toc`.
+3. Le canal : sa case, son exemple et son bonjour dans `Options.lua` (`channelXX`, `ILL.CHANNEL`), et l'exemple de la vignette de langue (`ILL.LANG_SAMPLE`).
+4. `python outils/longueurs.py <code> --police friz.ttf` (`--police-langue` : une autre police pour la traduction, si `friz.ttf` n'a pas ses lettres) : les textes qui sortent de leur place. Raccourcissez la traduction, ou élargissez l'élément s'il suit son texte.
+5. Les tests suivent `Z.languages` : clés, formats (`%s`, `%d`), couleurs, mots entre accolades, réglage, case et exemple du canal. Ajoutez le mot « Mort » de la langue à l'étape « langues ».
+6. À prévoir selon la langue : un second code du jeu (champ `also` de `Z.languages`, comme esMX pour l'espagnol), les lettres accentuées de la recherche (`PLAIN` dans `Core.lua`), la police du jeu qui a ses lettres (champ `font` de `Z.languages`, comme `2002.TTF` pour le coréen et `ARKai_T.ttf` pour les deux chinois : `Z.FontFor` la met alors partout, titres et cases compris).
+7. Les guides, les deux README, `docs/plateformes`, le site et la description du dépôt.
+
 ## Ajouts de la version 1.2
 
 | Fichier | Rôle |
 |---|---|
-| `Locales/enUS.lua` | Traduction anglaise (clé = texte français du code) |
+| `Locales/enUS.lua`, `Locales/deDE.lua`, `Locales/esES.lua`, `Locales/ptBR.lua`, `Locales/koKR.lua`, `Locales/zhCN.lua`, `Locales/zhTW.lua` | Une traduction par langue (clé = texte français du code) ; un texte absent d'une autre langue que l'anglais s'écrit en anglais |
 | `Changes.lua` | Nouveautés par version, affichées en jeu ; source de `CHANGELOG.md` |
 | `Comm.lua` | Messages entre joueurs : version, envoi de configuration |
 | `Preview.lua` | Mode test (faux groupe) |
@@ -130,6 +141,7 @@ Outils :
 |---|---|
 | `python outils/publier.py 1.4.0 --nouveau "..." --ameliore "..." --corrige "..."` | Tests, numéro de version, `Changes.lua`, `CHANGELOG.md`, archive dans `dist/` (détails dans `docs/PUBLICATION.md`) |
 | `python outils/etiquettes.py` | Crée sur GitHub les étiquettes de `.github/labels.yml` |
+| `python outils/longueurs.py deDE --police friz.ttf` | Textes d'une langue trop longs pour leur place, dans toutes les fenêtres de Lyorune |
 | `python outils/telechargements.py` | Téléchargements par version sur GitHub |
 | `python outils/interface.py --essai` | Numéro d'interface de WoW Forever d'après Blizzard et WoWInterface, comparé à `Lyorune.toc` |
 | `python outils/impact_api.py` (`--depuis 71037`, `--tout`) | Ce que chaque build de WoW Forever change dans l'API du jeu et qui touche Lyorune, avec le fichier et la ligne |

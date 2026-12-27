@@ -100,6 +100,7 @@ function Obj:GetWidth() return self._w end
 function Obj:GetHeight() return self._h end
 function Obj:GetStringHeight() return 60 end
 function Obj:GetStringWidth() return 120 end
+function Obj:GetUnboundedStringWidth() return self:GetStringWidth() end -- le texte entier, même coupé à l'écran
 function Obj:SetMultiLine(on) self._multi = on end
 function Obj:IsMultiLine() return self._multi or false end
 function Obj:SetClipsChildren(on) self._clips = on end

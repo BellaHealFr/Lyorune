@@ -656,7 +656,8 @@ function Z.RankLabel(value)
 	if type(cast) ~= "number" and not unknown then return name end -- choix du rang éteint : le plus haut
 	if unknown then return "|cffff9933" .. name .. ", " .. L["rang inconnu de ce personnage"] .. "|r" end
 	local rank = Z.RankText(cast)
-	return rank ~= "" and ("%s, %s"):format(name, rank:lower()) or name
+	if GetLocale() ~= "deDE" then rank = Z.Lower(rank) end -- (« Rang » garde sa majuscule en allemand)
+	return rank ~= "" and ("%s, %s"):format(name, rank) or name
 end
 
 -- Début de macro qui relève un joueur mort avec le même clic (option « résurrection automatique »)
@@ -876,6 +877,7 @@ function Z:ApplyClicks()
 		return
 	end
 
+	Z.NoteSpellNames() -- (leurs numéros, pour un jeu dans une autre langue, SpellNames.lua)
 	if Z.ForgetRangeSpells then Z.ForgetRangeSpells() end -- portée des cases Cible et des familiers (Frames.lua)
 	local resPrefix = ResPrefix()
 	local trinkets, variants = Z:GetTrinkets(), Z:GetVariants()
@@ -1162,7 +1164,7 @@ function Z:BarMacros()
 		local ref = Z.MacroRef(value)
 		if type(value) ~= "string" or value == "" or (value:sub(1, 1) == "@" and not ref) then return end
 		local macro = Z.IsMacro(value)
-		local rank = Z.db.rankChoice and Z.RankId(value) and Z.RankText(Z.RankId(value)):match("%d+")
+		local rank = Z.db.rankChoice and Z.RankId(value) and Z.RankText(Z.RankId(value)):match("[0-9]+")
 		local shown = rank and ("%s %s"):format(rank, select(2, Z.CastOf(value)) or value) or value -- « 2 Soins » : jamais le nom du rang le plus haut
 		local name = ref and Copies()[ref] or MacroName(ref or (macro and label) or shown) -- copie déjà glissée : la même
 		local body = BarBody(value)
@@ -1170,6 +1172,7 @@ function Z:BarMacros()
 		seen[name] = true
 		local plain = not (macro or ref)
 		list[#list + 1] = { name = name, body = body, spell = plain and value or nil, ref = ref,
+			key = plain and (Z.RankId(value) and value or Z.SpellIdOf(value)) or nil,
 			icon = plain and C_Spell.GetSpellTexture(Z.SpellOf(value)) or Z:MacroIcon(body) }
 	end
 	local clicks, keys = Z:GetClicks(), {}
@@ -1180,7 +1183,8 @@ function Z:BarMacros()
 	return list
 end
 
--- Les macros créées par Lyorune pour ce personnage : nom -> true
+-- Les macros créées par Lyorune pour ce personnage : nom -> true, ou ce qu'elle lance sans dépendre de la langue du jeu
+-- (numéro du sort, « #2054 » pour un rang fixe)
 local function Owned()
 	local char = Z.char or {}
 	char.barMacros = char.barMacros or {}
@@ -1243,6 +1247,22 @@ local function AddCopies(wanted, names)
 	end
 end
 
+-- Jeu passé dans une autre langue : la macro du même sort est renommée. Supprimée puis recréée, elle viderait son
+-- emplacement dans les barres du joueur.
+local function RenameMacros(wanted, names)
+	local owned, old = Owned(), {}
+	for name, key in pairs(owned) do
+		if key ~= true and not names[name] then old[key] = name end
+	end
+	for _, macro in ipairs(wanted) do
+		local name = macro.key and old[macro.key]
+		if name and GetMacroIndexByName(macro.name) == 0 then
+			EditMacro(GetMacroIndexByName(name), macro.name, nil, macro.body)
+			owned[name], owned[macro.name], old[macro.key] = nil, macro.key, nil
+		end
+	end
+end
+
 -- Nom libre pour une nouvelle copie : « Lyo:Nom », sinon « Lyo:No 2 », « Lyo:No 3 »...
 local function FreeCopyName(lib)
 	local taken = {}
@@ -1273,6 +1293,7 @@ function Z:SyncBarMacros()
 	end
 	for _, macro in ipairs(wanted) do names[macro.name] = true end
 	AddCopies(wanted, names)
+	RenameMacros(wanted, names)
 	EachOwnMacro(function(index, name)
 		if not names[name] then -- sort retiré de mes clics, macro supprimée de Mes macros
 			DeleteMacro(index)
@@ -1284,10 +1305,11 @@ function Z:SyncBarMacros()
 		if index and index > 0 then
 			-- une macro du joueur porte déjà ce nom : on la laisse telle quelle
 			if macro.body and owned[macro.name] and GetMacroBody(index) ~= macro.body then EditMacro(index, macro.name, nil, macro.body) end
+			if owned[macro.name] and macro.key then owned[macro.name] = macro.key end
 		elseif not macro.copy then -- une copie n'est créée qu'au glisser (Z:PickupGameCopy)
 			local _, used = GetNumMacros()
 			if used < (MAX_CHARACTER_MACROS or 30) and pcall(CreateMacro, macro.name, MACRO_ICON, macro.body, true) then
-				owned[macro.name] = true
+				owned[macro.name] = macro.key or true
 				created = created + 1
 			elseif not warnedFull then
 				warnedFull = true
@@ -1466,7 +1488,7 @@ end
 -- (n : le chiffre du texte « Rang 2 »), et top : le numéro de son rang le plus haut, même si le grimoire ne
 -- montre pas les autres (option du jeu « Tous les rangs » décochée).
 local function RankNumber(sub, fallback)
-	return tonumber(type(sub) == "string" and sub:match("%d+") or nil) or fallback
+	return tonumber(type(sub) == "string" and sub:match("[0-9]+") or nil) or fallback
 end
 
 -- Le jeu dit-il ce sort offensif ? (variante « sur un ennemi » ; sans réponse du jeu : non)
@@ -1556,7 +1578,7 @@ function Z:KnownSpells(side)
 	end
 	for _, spell in ipairs(spells) do
 		table.sort(spell.ranks, function(a, b) return a.n < b.n end)
-		if #spell.ranks == 1 and not (spell.ranks[1].sub or ""):find("%d") then spell.top = nil end -- sort sans rang
+		if #spell.ranks == 1 and not (spell.ranks[1].sub or ""):find("[0-9]") then spell.top = nil end -- sort sans rang
 	end
 
 	-- Grimoire illisible : on propose au moins les sorts connus de la classe
@@ -1817,8 +1839,9 @@ function Z:CheckNewSpells()
 	if not char or not Z.clickDefaults[Z.class] then return end
 	local spells = Z:KnownSpells()
 	if #spells == 0 then return end -- grimoire pas encore chargé
-	local first = char.knownSpells == nil
 	char.knownSpells = char.knownSpells or {}
+	local first = true -- premier passage, ou jeu passé dans une autre langue : aucun de ces noms n'est connu, on les retient en silence
+	for _, spell in ipairs(spells) do first = first and not char.knownSpells[spell.name] end
 	char.newSpells = char.newSpells or {}
 	local skip, found = Excluded(), {}
 	for _, spell in ipairs(spells) do

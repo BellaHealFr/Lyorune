@@ -251,6 +251,12 @@ Z.defaults = {
 	tallyExit = true,          -- bilan du jour dans la discussion en sortant d'un donjon ou d'un raid (Tally.lua)
 	channelFR = false,         -- (éteint au départ) rejoindre le canal des soigneurs en français, « LyoruneFR » (Channels.lua)
 	channelEN = false,         -- (éteint au départ) rejoindre le canal des soigneurs en anglais, « LyoruneEN »
+	channelDE = false,         -- (éteint au départ) rejoindre le canal des soigneurs en allemand, « LyoruneDE »
+	channelES = false,         -- (éteint au départ) rejoindre le canal des soigneurs en espagnol, « LyoruneES »
+	channelPT = false,         -- (éteint au départ) rejoindre le canal des soigneurs en portugais, « LyorunePT »
+	channelKO = false,         -- (éteint au départ) rejoindre le canal des soigneurs en coréen, « LyoruneKO »
+	channelZH = false,         -- (éteint au départ) rejoindre le canal des soigneurs en chinois simplifié, « LyoruneZH »
+	channelTW = false,         -- (éteint au départ) rejoindre le canal des soigneurs en chinois traditionnel, « LyoruneTW »
 	channelLocks = {},         -- par faction et royaume (« Alliance-Royaume »), noms de canal refusés à l'entrée -> heure, passés un jour
 
 	-- Listes personnelles (noms de sorts)
@@ -378,8 +384,29 @@ Z.choices = {
 	},
 	logoAnimation = { { "AURORA", "Aurore" }, { "SEAL", "Sceau" }, { "BREATH", "Souffle" }, { "OFF", "Aucune" } },
 	newsMode = { { "CHAT", "Ligne dans le chat" }, { "WINDOW", "Fenêtre" }, { "OFF", "Rien" } },
-	language = { { "AUTO", "Automatique" }, { "frFR", "Français" }, { "enUS", "English" } },
+	language = { { "AUTO", "Automatique" } }, -- (complétée par Z.languages, juste dessous)
 }
+
+-- Langues de Lyorune, une ligne chacune, dans l'ordre des options : code du jeu, nom écrit dans sa langue, fin du
+-- nom de son canal (« LyoruneDE », réglage channelDE), libellé de sa case dans les options, virgule décimale, noms communs à majuscule,
+-- second code du jeu lu par la même traduction (l'espagnol d'Amérique), police du jeu qui a ses lettres (présente dans tous les clients). Une langue traduite ailleurs que dans le code a son fichier Locales\<code>.lua ; un texte qui y manque s'écrit en anglais.
+Z.languages = {
+	{ code = "frFR", name = "Français", channel = "FR", label = "Canal en français", comma = true },
+	{ code = "enUS", name = "English", channel = "EN", label = "Canal en anglais" },
+	{ code = "deDE", name = "Deutsch", channel = "DE", label = "Canal en allemand", comma = true, capitals = true },
+	{ code = "esES", name = "Español", channel = "ES", label = "Canal en espagnol", comma = true, also = "esMX" },
+	{ code = "ptBR", name = "Português", channel = "PT", label = "Canal en portugais", comma = true },
+	{ code = "koKR", name = "한국어", channel = "KO", label = "Canal en coréen", font = "Fonts\\2002.TTF" },
+	{ code = "zhCN", name = "简体中文", channel = "ZH", label = "Canal en chinois simplifié", font = "Fonts\\ARKai_T.ttf" },
+	-- (même police que le simplifié : blei00d.TTF, celle du client de Taïwan, n'a pas les lettres accentuées)
+	{ code = "zhTW", name = "繁體中文", channel = "TW", label = "Canal en chinois traditionnel", font = "Fonts\\ARKai_T.ttf" },
+}
+local languageOf = {}
+for i, language in ipairs(Z.languages) do
+	languageOf[language.code] = language
+	if language.also then languageOf[language.also] = language end
+	Z.choices.language[i + 1] = { language.code, language.name }
+end
 
 -- Réglages propres à l'ordinateur ou au personnage : ni partagés, ni réinitialisés avec le reste
 Z.private = { minimapAngle = true, tutorialDone = true, wizardDone = true, language = true,
@@ -401,7 +428,7 @@ Z.notInProfile = {
 	clickTrinkets = true, clickConflictAlert = true, trinketButtons = true, clickStats = true,
 	rankChoice = true, rankAdapt = true, clickVariants = true, enemyGuard = true, keyEnemy = true, charmMode = true, charmAlert = true, notebook = true, tallyExit = true,
 	rescue = true, rescueSpell = true, -- (sauvetage prêt : un choix de soigneur, un sort de ma classe, comme mes clics)
-	channelFR = true, channelEN = true, channelLocks = true,
+	channelFR = true, channelEN = true, channelDE = true, channelES = true, channelPT = true, channelKO = true, channelZH = true, channelTW = true, channelLocks = true,
 	extraTracked = true, ignoredNames = true, importantNames = true, shownDebuffs = true, pinned = true,
 	assignMark = true, assignGroups = true, assignPlayers = true, assignFade = true, assignAccept = true,
 	manaAlert = true, manaThreshold = true, manaText = true, regenAlert = true, regenThreshold = true, regenText = true,
@@ -431,25 +458,97 @@ Z.charDefaults = {
 }
 
 ----------------------------------------------------------------------------------------------------
--- Traduction : Z.L["texte français"] renvoie la traduction si elle existe, sinon le texte lui-même
+-- Traduction : Z.L["texte français"] renvoie la traduction si elle existe, sinon le texte lui-même. Un texte
+-- absent d'une autre langue que l'anglais (les nouveautés) s'écrit en anglais.
 ----------------------------------------------------------------------------------------------------
 Z.translations = {}
-local activeTranslation = {}
-Z.L = setmetatable({}, { __index = function(_, key) return activeTranslation[key] or key end })
+local NONE = {}
+local activeTranslation, spareTranslation = NONE, NONE
+Z.L = setmetatable({}, { __index = function(_, key) return activeTranslation[key] or spareTranslation[key] or key end })
+
+-- Langue du jeu si Lyorune la parle, sinon l'anglais
+function Z.GameLanguage()
+	return (languageOf[GetLocale()] or languageOf.enUS).code
+end
+
+-- Polices. Un client coréen, chinois ou russe donne à STANDARD_TEXT_FONT une police qui a ses lettres (interface du
+-- jeu : Blizzard_Fonts_Shared/Shared/GameFonts.xml) ; Friz Quadrata et les polices des titres ne les ont pas toutes.
+local OTHER_LETTERS = { koKR = true, zhCN = true, zhTW = true, ruRU = true }
+local ownFont -- police de la langue de Lyorune, si elle n'a pas l'alphabet latin
+local gameLetters -- vrai : un client coréen, chinois ou russe, où les noms des joueurs demandent la police du jeu
+
+-- Police à prendre pour écrire dans cette langue, nil si celle du jeu convient
+function Z.LanguageFont(code)
+	local language, game = languageOf[code], GetLocale()
+	if not language or language == languageOf[game] then return nil end
+	-- (la police du client de Taïwan n'a pas les lettres accentuées : celle du chinois traditionnel les a)
+	return language.font or game == "zhTW" and code ~= "enUS" and languageOf.zhTW.font or nil
+end
+
+-- Police d'un texte écrit tout entier dans cette langue, quelle que soit celle de Lyorune (nom et exemple des vignettes,
+-- phrases des canaux). La police chinoise n'a ni « ç » ni « ñ » (vu en jeu) : une langue à lettres latines prend celle
+-- du jeu, ou Friz Quadrata, présente dans tous les clients, quand le jeu est lui-même en coréen ou en chinois.
+function Z.SampleFont(code)
+	local language, game = languageOf[code], languageOf[GetLocale()]
+	if not language then return nil end
+	if language.font then return language == game and STANDARD_TEXT_FONT or language.font end
+	return game and game.font and "Fonts\\FRIZQT__.TTF" or STANDARD_TEXT_FONT
+end
+
+-- file : la police voulue par un thème (rien : celle du jeu) ; names : le texte peut être le nom d'un joueur
+function Z.FontFor(file, names)
+	return ownFont or not (names and gameLetters) and file or STANDARD_TEXT_FONT
+end
+
+-- Police du nom d'un joueur sur sa case : jamais celle de Lyorune, qui n'a pas toutes les lettres des noms du jeu (en
+-- chinois, ni « ç » ni « ñ »)
+function Z.NameFont(file)
+	return not gameLetters and file or STANDARD_TEXT_FONT
+end
+
+-- Langue de Lyorune d'après ces réglages : le choix du joueur, sinon celle du jeu
+local function ChosenLanguage(db)
+	local wanted = db.language
+	if wanted == nil or wanted == "AUTO" then wanted = Z.GameLanguage() end
+	return languageOf[wanted] or languageOf.enUS
+end
 
 function Z:SetLanguage()
-	local wanted = Z.db.language
-	if wanted == "AUTO" then wanted = (GetLocale() == "frFR") and "frFR" or "enUS" end
-	activeTranslation = Z.translations[wanted] or {}
-	Z.decimalPoint = Z.translations[wanted] ~= nil -- textes traduits (anglais) : 0.25 ; en français : 0,25
+	local language = ChosenLanguage(Z.db)
+	Z.speaks = language.code -- la langue affichée
+	local english = language.code ~= "frFR" and Z.translations.enUS or NONE
+	activeTranslation = Z.translations[language.code] or english -- (fichier absent ou abîmé : l'anglais)
+	spareTranslation = activeTranslation ~= english and english or NONE
+	Z.decimalPoint = not language.comma -- 0.25 en anglais, en coréen et en chinois, 0,25 ailleurs
+	Z.keepCapitals = language.capitals
+	gameLetters = OTHER_LETTERS[GetLocale()]
+	ownFont = Z.LanguageFont(language.code) or language.font and STANDARD_TEXT_FONT or nil
+	Z.UI.PlainSpaces(ownFont or gameLetters) -- (la police chinoise montre un carré pour l'espace insécable)
 	Z.NameBindings()
 end
+
+-- Un nom au milieu d'une phrase : en minuscules, sauf dans une langue qui garde les majuscules de ses noms (allemand)
+function Z.MidSentence(text) return Z.keepCapitals and text or Z.Lower(text) end
+
+-- Majuscules et minuscules des lettres sans accent seulement : selon la langue du système, lower et upper changent
+-- aussi un octet pris au milieu d'une lettre coréenne ou chinoise, qui devient illisible.
+function Z.Lower(text) return (text:gsub("[A-Z]+", string.lower)) end
+function Z.UpperFirst(text) return (text:gsub("^[a-z]", string.upper)) end
+-- Sans espaces au début ni à la fin (même raison : jamais %s ni %c sur un nom ou un texte du joueur)
+function Z.Trim(text) return (text:match("^[ \t\r\n]*(.-)[ \t\r\n]*$")) end
 
 -- Les textes des autres langues quittent la mémoire (la traduction anglaise compte plusieurs milliers de textes) :
 -- la langue choisie dans les options s'applique au prochain /reload, qui recharge tout.
 function Z.FreeTranslations()
+	if spareTranslation ~= NONE then -- de l'anglais, seulement ce qui manque à la langue choisie
+		local rest = {}
+		for key, text in pairs(spareTranslation) do
+			if activeTranslation[key] == nil then rest[key] = text end
+		end
+		spareTranslation, Z.translations.enUS = rest, rest
+	end
 	for name, texts in pairs(Z.translations) do
-		if texts ~= activeTranslation then Z.translations[name] = nil end
+		if texts ~= activeTranslation and texts ~= spareTranslation then Z.translations[name] = nil end
 	end
 end
 
@@ -489,14 +588,14 @@ end
 -- Le texte tapé et l'index passent tous deux par ici (options, orthographe d'un sort du grimoire).
 local PLAIN = {}
 for to, from in pairs({ a = "àâäáãÀÂÄÁÃ", e = "éèêëÉÈÊË", i = "îïíìÎÏÍÌ", o = "ôöóòõÔÖÓÒÕ", u = "ùûüúÙÛÜÚ",
-	c = "çÇ", n = "ñÑ", y = "ÿŸ", oe = "œŒ", ae = "æÆ" }) do
+	c = "çÇ", n = "ñÑ", y = "ÿŸ", oe = "œŒ", ae = "æÆ", ss = "ß" }) do
 	for letter in from:gmatch("[\192-\255][\128-\191]*") do PLAIN[letter] = to end
 end
 
 -- Les accents d'abord : selon la langue du système, lower() peut changer les octets d'une lettre accentuée
 function Z.SearchText(text)
 	local plain = (text or ""):gsub("[\192-\255][\128-\191]*", PLAIN)
-	return plain:lower()
+	return Z.Lower(plain)
 end
 
 function Z:Print(msg)
@@ -817,12 +916,68 @@ Z:On("PLAYER_LOGOUT", function()
 	if Z.db and type(Z.db.placements) == "table" then Z.db.placements[Z.CharKey()] = Z.db.placement end
 end)
 
--- Textes des annonces proposés à un joueur dont le jeu n'est pas en français (il peut les réécrire)
-Z.englishTexts = {
-	manaText = "Low mana: {mana}%! Let me drink.",
-	regenText = "Mana is back ({mana}%), ready to go!",
-	resText = "Resurrecting {nom}.",
+-- Textes des annonces proposés au joueur, dans la langue de Lyorune (il peut les réécrire)
+Z.announceTexts = {
+	enUS = {
+		manaText = "Low mana: {mana}%! Let me drink.",
+		regenText = "Mana is back ({mana}%), ready to go!",
+		resText = "Resurrecting {nom}.",
+	},
+	deDE = {
+		manaText = "Wenig Mana: {mana}%! Ich muss trinken.",
+		regenText = "Mana ist zurück ({mana}%), weiter geht's!",
+		resText = "Ich belebe {nom} wieder.",
+	},
+	esES = {
+		manaText = "Poco maná: {mana}%. ¡Tengo que beber!",
+		regenText = "Maná recuperado ({mana}%), ¡sigamos!",
+		resText = "Resucitando a {nom}.",
+	},
+	ptBR = {
+		manaText = "Pouco mana: {mana}%! Preciso beber.",
+		regenText = "Mana recuperado ({mana}%), vamos!",
+		resText = "Ressuscitando {nom}.",
+	},
+	koKR = {
+		manaText = "마나 부족: {mana}%! 마나 좀 채울게요.",
+		regenText = "마나 회복 완료 ({mana}%), 출발하죠!",
+		resText = "부활 시전 중: {nom}",
+	},
+	zhCN = {
+		manaText = "法力值不足：{mana}%！我需要喝水。",
+		regenText = "法力值已恢复（{mana}%），出发！",
+		resText = "正在复活：{nom}",
+	},
+	zhTW = {
+		manaText = "法力不足：{mana}%！我需要喝水。",
+		regenText = "法力已恢復（{mana}%），出發！",
+		resText = "正在復活：{nom}",
+	},
 }
+
+Z.announceTexts.frFR = { manaText = Z.defaults.manaText, regenText = Z.defaults.regenText, resText = Z.defaults.resText }
+
+-- Un texte proposé par Lyorune dans une autre langue que la sienne
+local function OtherLanguage(key, text)
+	for code, texts in pairs(Z.announceTexts) do
+		if texts[key] == text and Z.defaults[key] ~= text then return true end
+	end
+	return false
+end
+
+-- Les annonces jamais réécrites suivent la langue de Lyorune (elles ne sont dans aucun profil : Z.notInProfile)
+local function TranslateAnnounces(db)
+	for key, text in pairs(Z.announceTexts[ChosenLanguage(db).code]) do
+		Z.defaults[key] = text
+		if OtherLanguage(key, db[key]) then db[key] = text end
+	end
+end
+
+-- Texte tapé par le joueur : s'il reprend mot pour mot celui d'une autre langue, une espace à la fin le marque comme
+-- sien, et il n'est plus traduit
+function Z.TypedAnnounce(key, text)
+	return OtherLanguage(key, text) and text .. " " or text
+end
 
 -- Où écrire à l'auteur : une seule liste, pour la fenêtre d'aide, le rapport de bug et les options. Un addon
 -- ne peut pas ouvrir de page : le joueur copie l'adresse.
@@ -847,7 +1002,7 @@ local NEWS_LINK = "addon:Lyorune:news"
 function Z:NewsLine()
 	local L = Z.L
 	Z:Print(L["version %s installée."]:format(Z.version) .. " |cff71d5ff|H" .. NEWS_LINK .. "|h["
-		.. L["Voir les nouveautés"] .. "]|h|r |cff999999(/lyorune nouveautes)|r")
+		.. L["Voir les nouveautés"] .. "]|h|r |cff999999(/lyorune " .. (Z.speaks == "frFR" and "nouveautes" or "news") .. ")|r")
 end
 if EventRegistry and EventRegistry.RegisterCallback then
 	EventRegistry:RegisterCallback("SetItemRef", function(_, link)
@@ -860,11 +1015,7 @@ end
 Z:On("ADDON_LOADED", function(name)
 	if name ~= ADDON then return end
 	LyoruneDB = LyoruneDB or {}
-	if GetLocale() ~= "frFR" then
-		for key, text in pairs(Z.englishTexts) do
-			if LyoruneDB[key] == nil then LyoruneDB[key] = text end
-		end
-	end
+	TranslateAnnounces(LyoruneDB) -- (textes d'origine compris : nouveau joueur, « Tout réinitialiser »)
 	Migrate(LyoruneDB)
 	FillDefaults(LyoruneDB)
 	LoadCharacter(LyoruneDB)
@@ -878,6 +1029,7 @@ end)
 
 Z:On("PLAYER_LOGIN", function()
 	if not Z:CheckGame() then return end -- journal d'erreurs + contrôle de compatibilité (Log.lua)
+	Z.TranslateSpellNames() -- jeu passé dans une autre langue : mes raccourcis suivent (SpellNames.lua)
 	Z:BuildData()
 	Z:CreateFrames()
 	if Z.placementPending then -- 1.49.0 : les éléments déplacés restent à leur place (il faut la taille des cases)
@@ -1001,9 +1153,9 @@ SlashCmdList.LYORUNE = function(msg)
 end
 
 function Z.Command(msg)
-	msg = (msg or ""):match("^%s*(.-)%s*$")
+	msg = Z.Trim(msg or "")
 	-- « épingler » est comparé tel quel : lower() ne sait pas mettre en minuscules une lettre accentuée
-	local pinWord, pinName = msg:match("^(%S+)%s*(.-)$")
+	local pinWord, pinName = msg:match("^([^ \t\r\n]+)[ \t\r\n]*(.-)$")
 	local pin = pinWord == "épingler" or pinWord == "Épingler" or pinWord and (pinWord:lower() == "epingler" or pinWord:lower() == "pin")
 	local raw = msg -- (texte tapé, avant lower(), pour les mots accentués)
 	msg = msg:lower()

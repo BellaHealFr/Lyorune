@@ -381,7 +381,7 @@ end
 ----------------------------------------------------------------------------------------------------
 -- 5. Répartition des buffs (chef ou assistant)
 ----------------------------------------------------------------------------------------------------
-local NAME = "^[^%s:,/=%-]+%-[^%s:,/=%-]*$" -- « Nom-Royaume », sans espace ni séparateur (royaume vide sur WoW Forever)
+local NAME = "^[^ \t\r\n:,/=%-]+%-[^ \t\r\n:,/=%-]*$" -- « Nom-Royaume », sans espace ni séparateur (royaume vide sur WoW Forever)
 
 local function Encode(prefix, buffer)
 	local numbers = {}

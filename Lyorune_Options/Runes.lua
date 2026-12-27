@@ -127,7 +127,7 @@ local function Tooltip(self)
 	local L = Z.L
 	GameTooltip:SetOwner(self, "ANCHOR_TOP")
 	GameTooltip:AddLine(L["Inscription runique"], UI.gold[1], UI.gold[2], UI.gold[3])
-	GameTooltip:AddLine(L["« Quiconque s'emparera de cette lame détiendra un pouvoir éternel. »"], 1, 1, 1, true)
+	GameTooltip:AddLine(L["« Quiconque prend cette épée s'empare d'un pouvoir éternel. »"], 1, 1, 1, true)
 	GameTooltip:AddLine(L["Runes du socle de Deuillegivre, déchiffrées par Muradin (Warcraft III)."], 0.6, 0.64, 0.7, true)
 	GameTooltip:Show()
 end

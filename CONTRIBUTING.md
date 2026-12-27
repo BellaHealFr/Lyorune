@@ -48,6 +48,6 @@ Les demandes sont classées par étiquettes et rattachées à un jalon, la versi
 ### Avant d'envoyer
 
 - Ajoutez une étape de test dans `tests/run.py` pour ce que vous changez.
-- Ajoutez les traductions dans `Locales/enUS.lua` (un test les réclame).
+- Ajoutez les traductions dans chaque fichier de `Locales` (un test les réclame ; seules les nouveautés peuvent rester en anglais hors de `enUS.lua`).
 - Mettez à jour `docs/TUTORIEL.md` si le joueur voit une différence.
 - Un message de commit court, en français, qui dit ce qui change pour le joueur, et cite la demande concernée (`Corrige #12`).

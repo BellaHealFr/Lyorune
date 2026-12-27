@@ -1,8 +1,8 @@
 -- Lyorune (c) 2026 BellaDroode. Tous droits réservés, voir LICENSE.
--- Lyorune - Channels.lua : le canal des soigneurs, en français et en anglais (page « Les amis de Lyorune »).
+-- Lyorune - Channels.lua : le canal des soigneurs, un par langue de Lyorune (page « Les amis de Lyorune »).
 -- Un lieu pour que les soigneurs échangent entre eux : façons de jouer, spécialisations, astuces, difficultés.
--- Deux cases indépendantes, éteintes au départ (channelFR, channelEN), ouvertes à tous quelle que soit la langue
--- du jeu. Cochée : Lyorune rejoint le canal du jeu « LyoruneFR » ou « LyoruneEN », comme la commande /join, sur la
+-- Des cases indépendantes, éteintes au départ (channelFR, channelEN...), ouvertes à tous quelle que soit la langue
+-- du jeu. Cochée : Lyorune rejoint le canal du jeu « LyoruneFR », « LyoruneEN »..., comme la commande /join, sur la
 -- fenêtre principale de discussion. Le joueur y écrit avec son numéro (/5 Bonjour), comme dans tout canal.
 -- Lyorune n'y envoie jamais rien : l'affichage, /ignore et le signalement restent ceux du jeu.
 --   * Lyorune ne quitte que le canal qu'il a rejoint lui-même sur ce personnage (Z.char.channels) : un canal
@@ -21,8 +21,8 @@ local _, Z = ...
 local L = Z.L
 local issecret = Z.IsSecret
 
-local KEYS = { FR = "channelFR", EN = "channelEN" }
-local LABEL = { FR = "Canal en français", EN = "Canal en anglais" }
+local KEYS = {} -- { FR = "channelFR", EN = "channelEN"... }, d'après Z.languages
+local LABEL = {} -- { FR = "Canal en français"... }, de même
 local NAMES = 3          -- LyoruneFR, LyoruneFR2, LyoruneFR3
 local LOCK_FOR = 86400   -- un nom refusé est passé un jour
 local SETTLE = 5         -- secondes laissées au jeu pour remettre ses canaux après l'entrée dans le monde
@@ -32,7 +32,11 @@ local RENUMBER = 3       -- d'autres addons renumérotent les canaux juste aprè
 
 -- Noms de chaque langue, dans l'ordre, et la recherche inverse : « lyoruneen2 » -> { "EN", "LyoruneEN2" }
 local NAMES_OF, BY_LOWER = {}, {}
-for lang, base in pairs({ FR = "LyoruneFR", EN = "LyoruneEN" }) do
+for _, language in ipairs(Z.languages) do
+	local lang = language.channel
+	local base = "Lyorune" .. lang
+	KEYS[lang] = "channel" .. lang
+	LABEL[lang] = language.label
 	NAMES_OF[lang] = {}
 	for i = 1, NAMES do
 		local name = base .. (i > 1 and i or "")
@@ -94,10 +98,18 @@ local function Leave(name)
 	pcall(LeaveChannelByName, name)
 end
 
+-- Un canal impossible à rejoindre est redemandé à chaque réglage changé, mais le joueur n'est prévenu qu'une fois
+local warned = {}
+local function Warn(lang, text)
+	if warned[lang] then return end
+	warned[lang] = true
+	Z:Print(text:format(L[LABEL[lang]]))
+end
+
 local function Join(lang)
 	local name = Free(lang)
 	if not name then
-		Z:Print(L["%s : les trois noms du canal sont verrouillés par d'autres joueurs. Lyorune réessaiera demain."]:format(L[LABEL[lang]]))
+		Warn(lang, L["%s : les trois noms du canal sont verrouillés par d'autres joueurs. Lyorune réessaiera demain."])
 		return
 	end
 	if knocking[name] then return end
@@ -109,7 +121,7 @@ local function Join(lang)
 		if not knocking[name] then return end
 		knocking[name] = nil
 		if Z.db[KEYS[lang]] and not Number(name) then
-			Z:Print(L["%s : le jeu n'a pas ouvert le canal. Vous avez peut-être déjà dix canaux : quittez-en un, puis recochez la case."]:format(L[LABEL[lang]]))
+			Warn(lang, L["%s : le jeu n'a pas ouvert le canal. Vous avez peut-être déjà dix canaux : quittez-en un, puis recochez la case."])
 		end
 	end)
 end
@@ -118,8 +130,10 @@ end
 function Z:RefreshChannels()
 	if not (ready and GetChannelName and JoinPermanentChannel) then return end
 	local mine = Z.char.channels
-	for lang, key in pairs(KEYS) do
-		local current = Current(lang)
+	for _, language in ipairs(Z.languages) do -- (toujours dans le même ordre : mêmes numéros d'un personnage à l'autre)
+		local lang = language.channel
+		local key, current = KEYS[lang], Current(lang)
+		if current or not Z.db[key] then warned[lang] = nil end
 		if Z.db[key] then
 			if current then mine[lang] = current else Join(lang) end
 		elseif mine[lang] then

@@ -65,7 +65,7 @@ function UI.BarTexture()
 end
 
 function UI.Font()
-	return STANDARD_TEXT_FONT
+	return Z.FontFor()
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -503,8 +503,8 @@ end
 -- size : une autre taille que celle du thème (la lettre de l'auteur, page des amis)
 local function HeadFont(fs, size)
 	local skin = UI.skin
-	local file = (skin.headFont == "STANDARD" or UI.Kit() == "FLAT") and STANDARD_TEXT_FONT or skin.headFont
-	if fs:SetFont(file, size or skin.headSize, "") == false then fs:SetFont(STANDARD_TEXT_FONT, size or 13, "") end
+	local file = Z.FontFor(skin.headFont ~= "STANDARD" and UI.Kit() ~= "FLAT" and skin.headFont)
+	if fs:SetFont(file, size or skin.headSize, "") == false then fs:SetFont(UI.Font(), size or 13, "") end
 end
 UI.HeadFont = HeadFont
 
@@ -1999,8 +1999,8 @@ function UI.styles.side(b, kit)
 	-- Une seule taille dans tous les thèmes (demande de l'auteur, 11/12 : noms des chapitres uniformes), seule la
 	-- police change
 	local mmo = kit == "MMO" and UI.skin.sideFont ~= "STANDARD"
-	if b.label:SetFont(mmo and UI.skin.headFont or STANDARD_TEXT_FONT, 13, "") == false then
-		b.label:SetFont(STANDARD_TEXT_FONT, 13, "")
+	if b.label:SetFont(Z.FontFor(mmo and UI.skin.headFont), 13, "") == false then
+		b.label:SetFont(UI.Font(), 13, "")
 	end
 	if b.Light then b:Light() end
 end
@@ -2085,7 +2085,7 @@ end
 
 -- Un bouton tient son nom sur une ligne sans le couper (maquette des options) : élargi au besoin, jamais rétréci
 function UI.FitButton(b)
-	local need = math.ceil(b.label:GetStringWidth()) + 16
+	local need = math.ceil(b.label:GetUnboundedStringWidth()) + 16 -- (GetStringWidth : la largeur déjà coupée par le bouton)
 	if b:GetWidth() < need then b:SetWidth(need) end
 	return b
 end
@@ -2214,6 +2214,10 @@ end
 local RAIL_W, RAIL_H, BAR_H, ARROW_W, VALUE_W = 128, 16, 3, 16, 40
 local NBSP = "\194\160"
 UI.NBSP = NBSP
+function UI.PlainSpaces(plain) -- vrai : une espace ordinaire à la place (coréen, chinois)
+	NBSP = plain and " " or "\194\160"
+	UI.NBSP = NBSP
+end
 
 -- Légende (maquette, s30) : un nombre ou un mot court n'est jamais seul au bout ou au début d'une ligne. Deviennent
 -- insécables : l'espace autour d'un nombre (« espacement 4 », « 3 joueurs »), après un mot d'une ou deux lettres
@@ -2225,7 +2229,7 @@ function UI.Unbreak(text)
 	text = " " .. text -- tête : un mot court en début de légende se lie aussi ; dernier mot : son point ne compte pas
 	text = text:gsub("%f[^ ]([^ ][^ ]?) ", "%1" .. NBSP) -- « à », « en » (en octets : « à » en compte deux)
 	text = text:gsub("([^ ]) ([^ ][^ ]?[^ ]?[%.,;!?]?)$", "%1" .. NBSP .. "%2"):gsub("([^ ]) :", "%1" .. NBSP .. ":")
-	return (text:sub(2):gsub("(%d) ", "%1" .. NBSP):gsub(" (%d)", NBSP .. "%1"))
+	return (text:sub(2):gsub("([0-9]) ", "%1" .. NBSP):gsub(" ([0-9])", NBSP .. "%1"))
 end
 
 ----------------------------------------------------------------------------------------------------
@@ -3181,7 +3185,7 @@ function UI.Edit(parent, width, onEnter)
 	end)
 	e:SetScript("OnEnterPressed", function(self)
 		self:ClearFocus()
-		if onEnter then onEnter((self:GetText():match("^%s*(.-)%s*$"))) end
+		if onEnter then onEnter(Z.Trim(self:GetText())) end
 	end)
 	return UI.Style(e, "field")
 end

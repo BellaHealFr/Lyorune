@@ -1639,7 +1639,7 @@ local function PlaceTexts(b)
 end
 
 local function StyleSmallText(text, theme, c)
-	text:SetFont(theme.font, (select(2, SmallTextSize())) - 4, theme.flags)
+	text:SetFont(Z.FontFor(theme.font, true), (select(2, SmallTextSize())) - 4, theme.flags)
 	text:SetTextColor(c[1] + (1 - c[1]) * 0.4, c[2] + (1 - c[2]) * 0.4, c[3] + (1 - c[3]) * 0.4)
 end
 
@@ -1749,7 +1749,7 @@ local function Style(b, rows, partsOnly)
 	-- Couleur posée après la texture : le jeu remet en blanc toute nouvelle texture de barre
 	b.power:SetStatusBarColor(Z.PowerColor(b.powerType or MANA, b.powerToken))
 	b.power:SetHeight(Z.PowerHeight())
-	b.powerText:SetFont(theme.font, PERCENT_HEIGHT, "OUTLINE")
+	b.powerText:SetFont(Z.FontFor(theme.font, true), PERCENT_HEIGHT, "OUTLINE")
 	local threatHeight = math.max(2, math.floor(height / 18))
 	b.threatBar:SetHeight(threatHeight)
 	b.threatGlowDown:SetHeight(threatHeight * 3)
@@ -1777,9 +1777,9 @@ local function Style(b, rows, partsOnly)
 
 	local size = db.fontSize + (theme.fontBonus or 0)
 	if b.isPet and db.petSize < 100 then size = math.max(8, size - 2) end -- case plus petite : texte un peu plus petit
-	b.name:SetFont(theme.font, size, theme.flags)
+	b.name:SetFont(b.realName and Z.NameFont(theme.font) or Z.FontFor(theme.font, true), size, theme.flags)
 	b.name:SetShown(db.showName) -- réglage « Nom du joueur » (vraies cases, mode test, case témoin)
-	b.text:SetFont(theme.font, size - 1, theme.flags)
+	b.text:SetFont(Z.FontFor(theme.font, true), size - 1, theme.flags)
 	-- Petits chiffres : couleur du bouclier ou des soins en route du thème, éclaircie pour rester lisible sur la vie
 	if db.showAbsorb and db.absorbText then StyleSmallText(b.absorbText, theme, theme.absorb) end
 	if db.showIncoming and db.incomingText then StyleSmallText(b.incomingText, theme, theme.incoming) end
@@ -2476,6 +2476,7 @@ local function InitButton(h, name)
 	b:HookScript("OnLeave", OnLeave)
 	b:HookScript("OnClick", NoteClick) -- après le clic, sans toucher au sort lancé
 
+	b.realName = true -- (le nom vient du jeu, jamais d'une traduction : police de Z.NameFont)
 	Style(b)
 	ClickModeFor(b)
 	Z:RegisterExternalClicks(b)
@@ -3762,13 +3763,13 @@ end
 -- porte ce nom, quelle que soit la casse, Lyorune prend son nom exact. Sinon, la première lettre en majuscule.
 function Z.CleanPinName(text)
 	if type(text) ~= "string" or issecret(text) then return nil end
-	text = text:gsub("[,%s%c]", "")
+	text = text:gsub("[, \t\r\n]", "") -- (ni %s ni %c : selon le système, ils prennent un octet d'une lettre coréenne ou chinoise)
 	if text == "" or #text > 60 then return nil end
 	local wanted = text:lower()
 	for _, name in ipairs(MemberNames()) do
 		if name:lower() == wanted or name:match("^[^-]+"):lower() == wanted then return name end
 	end
-	return text:sub(1, 1):upper() .. text:sub(2)
+	return Z.UpperFirst(text)
 end
 
 -- Le nom à épingler pour une unité (« target », « raid7 »...), ou nil si ce n'est pas un joueur
