@@ -2085,7 +2085,7 @@ end
 
 -- Un bouton tient son nom sur une ligne sans le couper (maquette des options) : élargi au besoin, jamais rétréci
 function UI.FitButton(b)
-	local need = math.ceil(b.label:GetStringWidth()) + 16
+	local need = math.ceil(b.label:GetUnboundedStringWidth()) + 16 -- (GetStringWidth : la largeur déjà coupée par le bouton)
 	if b:GetWidth() < need then b:SetWidth(need) end
 	return b
 end

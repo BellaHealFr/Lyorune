@@ -112,11 +112,21 @@ Lyorune ne modifie, ne masque et ne déplace aucun cadre du jeu ou d'un autre ad
 cadres nommés `Lyorune...` et trois variables globales : `Lyorune`, `LyoruneDB`, `Lyorune_OnAddonCompartmentClick`.
 Les cases s'inscrivent dans `ClickCastFrames` (Clique) et les textures de LibSharedMedia sont proposées si présentes.
 
+## Ajouter une langue
+
+1. `Core.lua` : une ligne dans `Z.languages` (code du jeu, nom, fin du nom du canal, virgule décimale), le réglage `channelXX` dans `Z.defaults` et `Z.notInProfile`, les annonces dans `Z.announceTexts`. La détection de la langue du jeu, le choix dans les options et le canal suivent cette liste.
+2. `Locales/<code>.lua` : tous les textes de l'interface, avec les mots du client du jeu dans cette langue ; les nouveautés des versions peuvent manquer (elles s'écrivent en anglais). Ajoutez le fichier au `.toc`, avec `Notes-<code>` et `Category-<code>` dans les deux `.toc`.
+3. Le canal : son nom dans `Channels.lua` (`LABEL`), sa case, son exemple et son bonjour dans `Options.lua` (`channelXX`, `ILL.CHANNEL`), l'exemple de la vignette de langue (`ILL.LANG_SAMPLE`) et la liste des réglages qui redessinent la page (`ILL.Channel`).
+4. `python outils/longueurs.py <code> --police friz.ttf` : les textes qui sortent de leur place. Raccourcissez la traduction, ou élargissez l'élément s'il suit son texte.
+5. Les tests suivent `Z.languages` : clés, formats (`%s`, `%d`), couleurs, mots entre accolades, réglage, case et exemple du canal. Ajoutez le mot « Mort » de la langue à l'étape « langues ».
+6. À prévoir selon la langue : un second code du jeu (esES et esMX) dans `Z.GameLanguage`, les lettres accentuées de la recherche (`PLAIN` dans `Core.lua`), les polices écrites en dur (`Themes.lua`, `UI.lua`) si elles n'ont pas ses lettres.
+7. Les guides, les deux README, `docs/plateformes`, le site et la description du dépôt.
+
 ## Ajouts de la version 1.2
 
 | Fichier | Rôle |
 |---|---|
-| `Locales/enUS.lua` | Traduction anglaise (clé = texte français du code) |
+| `Locales/enUS.lua`, `Locales/deDE.lua` | Une traduction par langue (clé = texte français du code) ; un texte absent d'une autre langue que l'anglais s'écrit en anglais |
 | `Changes.lua` | Nouveautés par version, affichées en jeu ; source de `CHANGELOG.md` |
 | `Comm.lua` | Messages entre joueurs : version, envoi de configuration |
 | `Preview.lua` | Mode test (faux groupe) |
@@ -130,6 +140,7 @@ Outils :
 |---|---|
 | `python outils/publier.py 1.4.0 --nouveau "..." --ameliore "..." --corrige "..."` | Tests, numéro de version, `Changes.lua`, `CHANGELOG.md`, archive dans `dist/` (détails dans `docs/PUBLICATION.md`) |
 | `python outils/etiquettes.py` | Crée sur GitHub les étiquettes de `.github/labels.yml` |
+| `python outils/longueurs.py deDE --police friz.ttf` | Textes d'une langue trop longs pour leur place, dans toutes les fenêtres de Lyorune |
 | `python outils/telechargements.py` | Téléchargements par version sur GitHub |
 | `python outils/interface.py --essai` | Numéro d'interface de WoW Forever d'après Blizzard et WoWInterface, comparé à `Lyorune.toc` |
 | `python outils/impact_api.py` (`--depuis 71037`, `--tout`) | Ce que chaque build de WoW Forever change dans l'API du jeu et qui touche Lyorune, avec le fichier et la ligne |

@@ -329,8 +329,9 @@ local PROGRESS = { 4, 9, 17, 22, 15, 10, 20, 16 }
 -- des cadres de soin, qui garde sa couleur à l'écran
 local function Accent(text)
 	local color = "|cff" .. UI.Hex("accent")
-	return (text:gsub("|cff33dd88(%a*)", function(word)
-		if word == "Groupe" or word == "Group" then return nil end
+	local label = Z.L["Groupe"]
+	return (text:gsub("|cff33dd88([^|]*)", function(word)
+		if word == label then return nil end
 		return color .. word
 	end))
 end

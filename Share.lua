@@ -34,6 +34,7 @@ local function Shared(key)
 	if key == "autoProfile" or key == "activeProfile" or key == "bgSizes" or key == "sizePreview" then return false end -- sans mes profils (jamais partagés), ils n'ont pas de sens
 	-- (sauvetage prêt et mon sort d'urgence, de ma classe : un choix de soigneur, comme mes clics, jamais partagé)
 	if key == "rescue" or key == "rescueSpell" then return false end
+	if key:find("^channel%u") then return false end -- (canaux des soigneurs : chacun choisit les siens)
 	return type(default) ~= "string" or Z.choices[key] ~= nil or key == "theme" or key == "texture"
 end
 

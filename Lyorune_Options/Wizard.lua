@@ -195,7 +195,7 @@ local function Build()
 	window.back = UI.Button(window, Z.L["Précédent"], 96, 26, function() Show(page - 1) end)
 	window.back:SetPoint("RIGHT", window.next, "LEFT", -6, 0)
 	window.back.label:SetJustifyH("CENTER")
-	local skip = UI.Button(window, Z.L["Passer"], 70, 26, function() Finish(false) end)
+	local skip = UI.FitButton(UI.Button(window, Z.L["Passer"], 70, 26, function() Finish(false) end))
 	skip:SetPoint("LEFT", window.progress, "RIGHT", 10, 0)
 	skip.label:SetJustifyH("CENTER")
 	skip.tip = Z.L["Garde les réglages actuels. L'assistant se relance avec /lyorune assistant."]

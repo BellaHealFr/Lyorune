@@ -166,7 +166,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
   Longanimité.
   - Une liste déroulante à cocher, qui propose aussi les affaiblissements déjà vus sur votre groupe.
   - Un champ pour filtrer la liste par nom ou numéro ; Entrée, ou Maj-clic sur un sort, en ajoute un jamais vu.
-  - Les noms sont ceux de votre jeu, en français ou en anglais : vos choix restent les mêmes si vous changez de
+  - Les noms sont ceux de votre jeu, dans sa langue : vos choix restent les mêmes si vous changez de
     langue.
 - Ceux de votre liste « À mettre en avant » toujours en tête (Maj-clic sur un sort pour l'y ajouter), et Lyorune vous
   dit s'il les reconnaît en combat.
@@ -262,7 +262,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 Un chapitre à part :
 
 - Lyorune en chiffres (mises à jour, téléchargements, Discord).
-- Le canal des soigneurs en français et en anglais, pour échanger entre soigneurs sur vos façons de jouer et vos
+- Le canal des soigneurs en français, en anglais et en allemand, pour échanger entre soigneurs sur vos façons de jouer et vos
   spécialisations (à rejoindre si vous le voulez).
 - Votre carnet de soigneur (soins, résurrections et buffs réussis, par personnage, en tout et aujourd'hui, avec un
   bilan en sortant d'un donjon, gardé sur votre ordinateur).

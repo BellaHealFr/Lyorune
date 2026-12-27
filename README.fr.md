@@ -82,7 +82,7 @@ Simple à régler, léger en combat, agréable à regarder. Je l'ai fait pour to
 - **Des buffs qui suivent vos talents.** Lyorune lit votre spécialisation et propose les buffs qui lui servent : Bouclier d'eau en Restauration, Fureur vertueuse pour un tank (ou seul, ou toujours si vous le voulez), avec un avertissement si elle reste sur vous en groupe sans être le tank. Sans composant pour la version de groupe, il le dit en orange et propose la version simple ; une aura déjà portée grâce à un autre paladin lui fait proposer une autre des vôtres ; Esprit divin va aux joueurs à mana, ou à tout le monde si vous le voulez ; en vol, les buffs à poser se cachent. Vous changez de spécialisation, tout change avec vous, sans /reload.
 - **Vos annonces de mana, même quand la mana est cachée.** Sur WoW Forever, la mana est cachée aux addons ; Lyorune annonce quand même votre mana faible et votre mana remontée.
 - **Un carnet de soigneur.** Vos soins, résurrections et buffs réussis, par personnage, avec un bilan en sortant d'un donjon. Il reste sur votre ordinateur.
-- **Un canal des soigneurs.** En français et en anglais, pour échanger entre soigneurs sur vos façons de jouer et vos spécialisations, si vous le voulez.
+- **Un canal des soigneurs.** En français, en anglais et en allemand, pour échanger entre soigneurs sur vos façons de jouer et vos spécialisations, si vous le voulez.
 - **Prêt en une minute.** Aucune dépendance à installer, un tutoriel intégré dès la première connexion, et un mode test pour tout essayer sans groupe.
 - **Discret.** Après une mise à jour, une seule ligne dans le chat avec un lien vers les nouveautés, jamais une fenêtre qui s'impose ; le bouton « Un souci ? » réunit le rapport de bug, le journal d'erreurs et les adresses où écrire.
 - **À côté de votre interface.** Lyorune ne touche à aucun cadre qui n'est pas le sien : il fonctionne avec ElvUI et Clique.
@@ -157,7 +157,7 @@ Elles viennent des règles du jeu, qui cachent certaines informations aux addons
 | | |
 |---|---|
 | Jeu | World of Warcraft: Forever, interface 16001 |
-| Langues | Français, anglais |
+| Langues | Français, anglais, allemand |
 | Dépendances | Aucune. LibSharedMedia est utilisé s'il est présent, pour proposer vos textures. |
 | Autres addons | Compatible avec ElvUI, Clique et les autres cadres de groupe : Lyorune ne touche à aucun cadre qui n'est pas le sien. |
 

@@ -251,6 +251,7 @@ Z.defaults = {
 	tallyExit = true,          -- bilan du jour dans la discussion en sortant d'un donjon ou d'un raid (Tally.lua)
 	channelFR = false,         -- (éteint au départ) rejoindre le canal des soigneurs en français, « LyoruneFR » (Channels.lua)
 	channelEN = false,         -- (éteint au départ) rejoindre le canal des soigneurs en anglais, « LyoruneEN »
+	channelDE = false,         -- (éteint au départ) rejoindre le canal des soigneurs en allemand, « LyoruneDE »
 	channelLocks = {},         -- par faction et royaume (« Alliance-Royaume »), noms de canal refusés à l'entrée -> heure, passés un jour
 
 	-- Listes personnelles (noms de sorts)
@@ -378,8 +379,22 @@ Z.choices = {
 	},
 	logoAnimation = { { "AURORA", "Aurore" }, { "SEAL", "Sceau" }, { "BREATH", "Souffle" }, { "OFF", "Aucune" } },
 	newsMode = { { "CHAT", "Ligne dans le chat" }, { "WINDOW", "Fenêtre" }, { "OFF", "Rien" } },
-	language = { { "AUTO", "Automatique" }, { "frFR", "Français" }, { "enUS", "English" } },
+	language = { { "AUTO", "Automatique" } }, -- (complétée par Z.languages, juste dessous)
 }
+
+-- Langues de Lyorune, une ligne chacune, dans l'ordre des options : code du jeu, nom écrit dans sa langue, fin du
+-- nom de son canal (« LyoruneDE », réglage channelDE), virgule décimale, noms communs à majuscule. Une langue traduite ailleurs que dans le
+-- code a son fichier Locales\<code>.lua ; un texte qui y manque s'écrit en anglais.
+Z.languages = {
+	{ code = "frFR", name = "Français", channel = "FR", comma = true },
+	{ code = "enUS", name = "English", channel = "EN" },
+	{ code = "deDE", name = "Deutsch", channel = "DE", comma = true, capitals = true },
+}
+local languageOf = {}
+for i, language in ipairs(Z.languages) do
+	languageOf[language.code] = language
+	Z.choices.language[i + 1] = { language.code, language.name }
+end
 
 -- Réglages propres à l'ordinateur ou au personnage : ni partagés, ni réinitialisés avec le reste
 Z.private = { minimapAngle = true, tutorialDone = true, wizardDone = true, language = true,
@@ -401,7 +416,7 @@ Z.notInProfile = {
 	clickTrinkets = true, clickConflictAlert = true, trinketButtons = true, clickStats = true,
 	rankChoice = true, rankAdapt = true, clickVariants = true, enemyGuard = true, keyEnemy = true, charmMode = true, charmAlert = true, notebook = true, tallyExit = true,
 	rescue = true, rescueSpell = true, -- (sauvetage prêt : un choix de soigneur, un sort de ma classe, comme mes clics)
-	channelFR = true, channelEN = true, channelLocks = true,
+	channelFR = true, channelEN = true, channelDE = true, channelLocks = true,
 	extraTracked = true, ignoredNames = true, importantNames = true, shownDebuffs = true, pinned = true,
 	assignMark = true, assignGroups = true, assignPlayers = true, assignFade = true, assignAccept = true,
 	manaAlert = true, manaThreshold = true, manaText = true, regenAlert = true, regenThreshold = true, regenText = true,
@@ -431,25 +446,46 @@ Z.charDefaults = {
 }
 
 ----------------------------------------------------------------------------------------------------
--- Traduction : Z.L["texte français"] renvoie la traduction si elle existe, sinon le texte lui-même
+-- Traduction : Z.L["texte français"] renvoie la traduction si elle existe, sinon le texte lui-même. Un texte
+-- absent d'une autre langue que l'anglais (les nouveautés) s'écrit en anglais.
 ----------------------------------------------------------------------------------------------------
 Z.translations = {}
-local activeTranslation = {}
-Z.L = setmetatable({}, { __index = function(_, key) return activeTranslation[key] or key end })
+local NONE = {}
+local activeTranslation, spareTranslation = NONE, NONE
+Z.L = setmetatable({}, { __index = function(_, key) return activeTranslation[key] or spareTranslation[key] or key end })
+
+-- Langue du jeu si Lyorune la parle, sinon l'anglais
+function Z.GameLanguage()
+	local locale = GetLocale()
+	return languageOf[locale] and locale or "enUS"
+end
 
 function Z:SetLanguage()
 	local wanted = Z.db.language
-	if wanted == "AUTO" then wanted = (GetLocale() == "frFR") and "frFR" or "enUS" end
-	activeTranslation = Z.translations[wanted] or {}
-	Z.decimalPoint = Z.translations[wanted] ~= nil -- textes traduits (anglais) : 0.25 ; en français : 0,25
+	if wanted == "AUTO" then wanted = Z.GameLanguage() end
+	local language = languageOf[wanted] or languageOf.enUS
+	activeTranslation = Z.translations[language.code] or NONE
+	spareTranslation = activeTranslation ~= NONE and language.code ~= "enUS" and Z.translations.enUS or NONE
+	Z.decimalPoint = not language.comma -- en anglais : 0.25 ; en français et en allemand : 0,25
+	Z.keepCapitals = language.capitals
 	Z.NameBindings()
 end
+
+-- Un nom au milieu d'une phrase : en minuscules, sauf dans une langue qui garde les majuscules de ses noms (allemand)
+function Z.MidSentence(text) return Z.keepCapitals and text or text:lower() end
 
 -- Les textes des autres langues quittent la mémoire (la traduction anglaise compte plusieurs milliers de textes) :
 -- la langue choisie dans les options s'applique au prochain /reload, qui recharge tout.
 function Z.FreeTranslations()
+	if spareTranslation ~= NONE then -- de l'anglais, seulement ce qui manque à la langue choisie
+		local rest = {}
+		for key, text in pairs(spareTranslation) do
+			if activeTranslation[key] == nil then rest[key] = text end
+		end
+		spareTranslation, Z.translations.enUS = rest, rest
+	end
 	for name, texts in pairs(Z.translations) do
-		if texts ~= activeTranslation then Z.translations[name] = nil end
+		if texts ~= activeTranslation and texts ~= spareTranslation then Z.translations[name] = nil end
 	end
 end
 
@@ -489,7 +525,7 @@ end
 -- Le texte tapé et l'index passent tous deux par ici (options, orthographe d'un sort du grimoire).
 local PLAIN = {}
 for to, from in pairs({ a = "àâäáãÀÂÄÁÃ", e = "éèêëÉÈÊË", i = "îïíìÎÏÍÌ", o = "ôöóòõÔÖÓÒÕ", u = "ùûüúÙÛÜÚ",
-	c = "çÇ", n = "ñÑ", y = "ÿŸ", oe = "œŒ", ae = "æÆ" }) do
+	c = "çÇ", n = "ñÑ", y = "ÿŸ", oe = "œŒ", ae = "æÆ", ss = "ß" }) do
 	for letter in from:gmatch("[\192-\255][\128-\191]*") do PLAIN[letter] = to end
 end
 
@@ -633,6 +669,13 @@ local function Migrate(db)
 	if db.locked ~= nil then -- avant la 1.7.0 : une simple case « verrouiller »
 		if db.locked == true and db.lockMode == nil then db.lockMode = "LOCKED" end
 		db.locked = nil
+	end
+	-- Avant la version en plusieurs langues, un jeu en allemand recevait les annonces en anglais : traduites une seule
+	-- fois, si le joueur ne les a pas réécrites
+	if last and last <= 18400 then
+		for key, text in pairs(Z.announceTexts[Z.GameLanguage()] or NONE) do
+			if db[key] == Z.announceTexts.enUS[key] then db[key] = text end
+		end
 	end
 	-- 1.7.0 : la barre de mana passe à « Tous » par défaut, une seule fois, pour ceux qui gardaient l'ancien défaut
 	if last and last < 10700 and db.manaBars == "HEALERS" then db.manaBars = "ALL" end
@@ -818,10 +861,17 @@ Z:On("PLAYER_LOGOUT", function()
 end)
 
 -- Textes des annonces proposés à un joueur dont le jeu n'est pas en français (il peut les réécrire)
-Z.englishTexts = {
-	manaText = "Low mana: {mana}%! Let me drink.",
-	regenText = "Mana is back ({mana}%), ready to go!",
-	resText = "Resurrecting {nom}.",
+Z.announceTexts = {
+	enUS = {
+		manaText = "Low mana: {mana}%! Let me drink.",
+		regenText = "Mana is back ({mana}%), ready to go!",
+		resText = "Resurrecting {nom}.",
+	},
+	deDE = {
+		manaText = "Wenig Mana: {mana}%! Ich muss trinken.",
+		regenText = "Mana ist zurück ({mana}%), weiter geht's!",
+		resText = "Ich belebe {nom} wieder.",
+	},
 }
 
 -- Où écrire à l'auteur : une seule liste, pour la fenêtre d'aide, le rapport de bug et les options. Un addon
@@ -860,11 +910,8 @@ end
 Z:On("ADDON_LOADED", function(name)
 	if name ~= ADDON then return end
 	LyoruneDB = LyoruneDB or {}
-	if GetLocale() ~= "frFR" then
-		for key, text in pairs(Z.englishTexts) do
-			if LyoruneDB[key] == nil then LyoruneDB[key] = text end
-		end
-	end
+	-- Annonces dans la langue du jeu : pour un nouveau joueur, et pour « Tout réinitialiser »
+	for key, text in pairs(Z.announceTexts[Z.GameLanguage()] or NONE) do Z.defaults[key] = text end
 	Migrate(LyoruneDB)
 	FillDefaults(LyoruneDB)
 	LoadCharacter(LyoruneDB)

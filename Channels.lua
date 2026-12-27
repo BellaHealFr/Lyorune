@@ -1,8 +1,8 @@
 -- Lyorune (c) 2026 BellaDroode. Tous droits réservés, voir LICENSE.
--- Lyorune - Channels.lua : le canal des soigneurs, en français et en anglais (page « Les amis de Lyorune »).
+-- Lyorune - Channels.lua : le canal des soigneurs, un par langue de Lyorune (page « Les amis de Lyorune »).
 -- Un lieu pour que les soigneurs échangent entre eux : façons de jouer, spécialisations, astuces, difficultés.
--- Deux cases indépendantes, éteintes au départ (channelFR, channelEN), ouvertes à tous quelle que soit la langue
--- du jeu. Cochée : Lyorune rejoint le canal du jeu « LyoruneFR » ou « LyoruneEN », comme la commande /join, sur la
+-- Des cases indépendantes, éteintes au départ (channelFR, channelEN...), ouvertes à tous quelle que soit la langue
+-- du jeu. Cochée : Lyorune rejoint le canal du jeu « LyoruneFR », « LyoruneEN »..., comme la commande /join, sur la
 -- fenêtre principale de discussion. Le joueur y écrit avec son numéro (/5 Bonjour), comme dans tout canal.
 -- Lyorune n'y envoie jamais rien : l'affichage, /ignore et le signalement restent ceux du jeu.
 --   * Lyorune ne quitte que le canal qu'il a rejoint lui-même sur ce personnage (Z.char.channels) : un canal
@@ -21,8 +21,8 @@ local _, Z = ...
 local L = Z.L
 local issecret = Z.IsSecret
 
-local KEYS = { FR = "channelFR", EN = "channelEN" }
-local LABEL = { FR = "Canal en français", EN = "Canal en anglais" }
+local KEYS = {} -- { FR = "channelFR", EN = "channelEN"... }, d'après Z.languages
+local LABEL = { FR = "Canal en français", EN = "Canal en anglais", DE = "Canal en allemand" }
 local NAMES = 3          -- LyoruneFR, LyoruneFR2, LyoruneFR3
 local LOCK_FOR = 86400   -- un nom refusé est passé un jour
 local SETTLE = 5         -- secondes laissées au jeu pour remettre ses canaux après l'entrée dans le monde
@@ -32,7 +32,10 @@ local RENUMBER = 3       -- d'autres addons renumérotent les canaux juste aprè
 
 -- Noms de chaque langue, dans l'ordre, et la recherche inverse : « lyoruneen2 » -> { "EN", "LyoruneEN2" }
 local NAMES_OF, BY_LOWER = {}, {}
-for lang, base in pairs({ FR = "LyoruneFR", EN = "LyoruneEN" }) do
+for _, language in ipairs(Z.languages) do
+	local lang = language.channel
+	local base = "Lyorune" .. lang
+	KEYS[lang] = "channel" .. lang
 	NAMES_OF[lang] = {}
 	for i = 1, NAMES do
 		local name = base .. (i > 1 and i or "")

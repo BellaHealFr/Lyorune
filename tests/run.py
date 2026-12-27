@@ -2032,7 +2032,7 @@ step("anglais : visite guidee, nouveautes, messages", function()
   assert(Z:ReportURL():find("bug_en.yml", 1, true), Z:ReportURL())
   SlashCmdList.LYORUNE("diag")
   assert(PRINTED[#PRINTED]:find("error(s) in the log", 1, true), PRINTED[#PRINTED])
-  assert(Z.englishTexts.manaText:find("{mana}", 1, true) and Z.englishTexts.resText:find("{nom}", 1, true))
+  assert(Z.announceTexts.enUS.manaText:find("{mana}", 1, true) and Z.announceTexts.enUS.resText:find("{nom}", 1, true))
   Z.db.language = "AUTO" Z:SetLanguage()
   assert(Z:ReportURL():find("bug.yml", 1, true) and Z.L["Suivant"] == "Suivant")
 end)
@@ -13730,17 +13730,23 @@ end)
 
 step("1.50.0 : canal des soigneurs (eteint au depart, rejoint, nom de secours, quitte, /leave)", function()
   local db, char = Z.db, Z.char
-  assert(db.channelFR == false and db.channelEN == false, "canaux eteints au depart")
+  assert(db.channelFR == false and db.channelEN == false and db.channelDE == false, "canaux eteints au depart")
   FireEvent("PLAYER_ENTERING_WORLD") -- le premier regard attend que le jeu ait remis ses canaux
   assert(#CHANNEL_CALLS == 0, "canal rejoint sans action du joueur")
-  assert(Z.notInProfile.channelFR and Z.notInProfile.channelEN and Z.notInProfile.channelLocks, "canal dans les profils")
+  assert(Z.notInProfile.channelFR and Z.notInProfile.channelEN and Z.notInProfile.channelDE and Z.notInProfile.channelLocks, "canal dans les profils")
+  -- canal allemand : rejoint puis quitte par sa case
+  db.channelDE = true Z:RefreshAlerts()
+  assert(GetChannelName("LyoruneDE") > 0 and char.channels.DE == "LyoruneDE", "LyoruneDE pas rejoint")
+  db.channelDE = false Z:RefreshAlerts()
+  assert(GetChannelName("LyoruneDE") == 0 and not char.channels.DE, "LyoruneDE pas quitte")
   -- case cochee : LyoruneFR rejoint, dans la fenetre principale, avec la ligne qui dit comment y ecrire
+  local asked = #CHANNEL_CALLS + 1
   db.channelFR = true Z:RefreshAlerts()
   assert(GetChannelName("LyoruneFR") > 0 and char.channels.FR == "LyoruneFR", "LyoruneFR pas rejoint")
   assert(PRINTED[#PRINTED]:find("LyoruneFR rejoint", 1, true), "ligne d'aide : " .. PRINTED[#PRINTED])
   assert(DEFAULT_CHAT_FRAME.added[#DEFAULT_CHAT_FRAME.added] == "LyoruneFR", "pas dans la fenetre de discussion")
   Z:RefreshAlerts()
-  assert(#CHANNEL_CALLS == 1, "rejoint deux fois")
+  assert(#CHANNEL_CALLS == asked, "rejoint deux fois")
   -- canal anglais verrouille par un inconnu : nom de secours, nom refuse retenu un jour
   LOCKED_CHANNELS.LyoruneEN = true
   db.channelEN = true Z:RefreshAlerts()
@@ -13773,6 +13779,15 @@ step("1.50.0 : canal des soigneurs (eteint au depart, rejoint, nom de secours, q
   local text = said:GetText()
   assert(text:find("[4. LyoruneFR] [Elwen]", 1, true) and text:find("LyoruneEN2] [Holyfox]", 1, true), "page : " .. text)
   assert(box.figs[1].said:find("/4 Bonjour", 1, true), "ecrire avec son numero")
+  -- chaque langue de Lyorune a son canal, son exemple et son bonjour
+  for _, language in ipairs(Z.languages) do
+    local lang = language.channel
+    if lang ~= "FR" and lang ~= "EN" then
+      db["channel" .. lang] = true Z:RefreshAlerts() box:Update()
+      assert(said:GetText():find("Lyorune" .. lang .. "]", 1, true), "exemple du canal " .. lang)
+      db["channel" .. lang] = false Z:RefreshAlerts() box:Update()
+    end
+  end
   -- un autre addon renumerote les canaux : la page ouverte suit
   CHANNELS.lyorunefr = 12
   FireEvent("CHANNEL_UI_UPDATE")
@@ -13823,7 +13838,7 @@ step("1.50.0 : canal des soigneurs (eteint au depart, rejoint, nom de secours, q
   LOCKED_CHANNELS = {}
   Z:RefreshAlerts()
   assert(char.channels.FR == "LyoruneFR", "pas de nouvel essai apres un jour")
-  for _, key in ipairs({ "Ouverts à tous, quelle que soit la langue de votre jeu : le français, l'anglais ou les deux, à votre choix. Le jeu sépare l'Alliance et la Horde : chaque faction a son canal.",
+  for _, key in ipairs({ "Ouverts à tous, quelle que soit la langue de votre jeu : un seul canal ou plusieurs, à votre choix. Le jeu sépare l'Alliance et la Horde : chaque faction a son canal.",
     "Vous y écrivez avec son numéro : /%d %s", "Règles du canal", "Aucun canal rejoint pour l'instant.", "%s rejoint : écrivez /%d suivi de votre message.",
     "%s est verrouillé par un autre joueur : Lyorune passe à %s.",
     "%s : le jeu n'a pas ouvert le canal. Vous avez peut-être déjà dix canaux : quittez-en un, puis recochez la case.", "Vous avez quitté %s : la case « %s » est décochée.",
@@ -23158,12 +23173,12 @@ step("refonte des options, sous-lot 10k2a : General et aide, onglet Reglages : l
     local w = Z:OptionsWindow()
     local page = w.Select("Général et aide")
     local settings = page.content.settings
-    -- Langue : trois vignettes, chacune écrit « Soins en route » dans sa langue ; la mini-carte à droite
+    -- Langue : quatre vignettes, chacune écrit « Soins en route » dans sa langue ; la mini-carte à droite
     local lang = settings.language
-    assert(lang.tiles and #lang.tiles == 3 and lang.label:GetText() == L["Langue de Lyorune (après /reload)"], "langue en vignettes")
+    assert(lang.tiles and #lang.tiles == 4 and lang.label:GetText() == L["Langue de Lyorune (après /reload)"], "langue en vignettes")
     local samples = {}
     for _, t in ipairs(lang.tiles) do samples[t.value] = t.art.text:GetText() end
-    assert(samples.AUTO == L["Langue du jeu"] and samples.frFR == "Soins en route" and samples.enUS == "Incoming heals", "exemple de chaque langue")
+    assert(samples.AUTO == L["Langue du jeu"] and samples.frFR == "Soins en route" and samples.enUS == "Incoming heals" and samples.deDE == "Heilung naht", "exemple de chaque langue")
     local map, windows, perf = unpack(page.bands)
     local mapPart, langPart, checkPart
     for _, part in ipairs(page.parts) do
@@ -24496,6 +24511,93 @@ step("allegement : cadres en combat seulement, cases completees d'avance hors co
   Z.db.visibility, h.cellsAhead = saved, ahead
   h:SetAttribute("child1", child) Z.buttons[count + 1] = nil
   assert(ok, err)
+end)
+
+step("langues : langue du jeu suivie, tous les textes traduits, formats gardes, anglais en secours", function()
+  local en, de, all = Z.translations.enUS, Z.translations.deDE, Z.translations
+  local saved, locale, point = Z.db.language, GetLocale, Z.decimalPoint
+  local ok, err = pcall(function()
+    -- « Automatique » : la langue du jeu, l'anglais pour toute langue que Lyorune ne parle pas
+    Z.db.language = "AUTO"
+    for game, dead in pairs({ frFR = "Mort", deDE = "Tot", enUS = "Dead", enGB = "Dead", esES = "Dead", ruRU = "Dead" }) do
+      GetLocale = function() return game end
+      Z:SetLanguage()
+      assert(Z.L["Mort"] == dead, game .. " : " .. Z.L["Mort"])
+      assert(Z.decimalPoint == (dead == "Dead"), game .. " : point ou virgule")
+    end
+    -- le choix du joueur passe avant la langue du jeu
+    GetLocale = function() return "deDE" end
+    Z.db.language = "frFR" Z:SetLanguage() assert(Z.L["Mort"] == "Mort", "choix du francais ignore")
+    GetLocale = function() return "frFR" end
+    Z.db.language = "deDE" Z:SetLanguage() assert(Z.L["Mort"] == "Tot", "choix de l'allemand ignore")
+    assert(Z.MidSentence("Gegner") == "Gegner", "majuscule des noms allemands")
+    -- un texte absent de l'allemand s'ecrit en anglais ; de l'anglais, seul ce qui manque reste en memoire
+    local short = CopyTable(de)
+    short["Mort"] = nil
+    Z.translations = { enUS = en, deDE = short, xxXX = {} } Z:SetLanguage()
+    assert(Z.L["Mort"] == "Dead" and Z.L["texte inconnu"] == "texte inconnu", "secours anglais")
+    Z.testFree()
+    assert(Z.L["Mort"] == "Dead" and Z.L["Fermer"] == de["Fermer"], "allemand : textes perdus")
+    assert(Z.translations.enUS["Mort"] == "Dead" and Z.translations.enUS["Fermer"] == nil and not Z.translations.xxXX, "memoire")
+    Z.translations = all
+    Z.db.language = "enUS" Z:SetLanguage() assert(Z.MidSentence("Enemy") == "enemy")
+    -- seules les nouveautes de Changes.lua peuvent manquer ; formats, couleurs et {mots} dans le meme ordre
+    local news = {}
+    for _, entry in ipairs(Z.changes) do
+      for _, part in ipairs({ "added", "improved", "fixed" }) do for _, note in ipairs(entry[part]) do news[note] = true end end
+    end
+    local function Codes(text)
+      local out = {}
+      for code in text:gmatch("%%%-?[%d%.]*[%a%%]") do out[#out + 1] = code end
+      for code in text:gmatch("{%w+}") do out[#out + 1] = code end
+      for code in text:gmatch("|[cr]") do out[#out + 1] = code end
+      return table.concat(out, " ")
+    end
+    for _, language in ipairs(Z.languages) do
+      local code, channel = language.code, "channel" .. language.channel
+      assert(Z.defaults[channel] == false and Z.notInProfile[channel], code .. " : reglage du canal")
+      if code ~= "frFR" and code ~= "enUS" then
+        local texts, missing, wrong = Z.translations[code], {}, {}
+        for key in pairs(en) do if not texts[key] and not news[key] then missing[#missing + 1] = key end end
+        for key, text in pairs(texts) do
+          if not en[key] or (key ~= "%d/%m/%Y" and Codes(key) ~= Codes(text)) then wrong[#wrong + 1] = key end
+        end
+        assert(#missing == 0, code .. ", sans traduction : " .. table.concat(missing, " | "))
+        assert(#wrong == 0, code .. ", formats differents ou cle inconnue : " .. table.concat(wrong, " | "))
+        for key, text in pairs(Z.announceTexts.enUS) do assert(Codes(Z.announceTexts[code][key]) == Codes(text), code .. ", annonce " .. key) end
+      end
+    end
+  end)
+  GetLocale, Z.translations, Z.db.language = locale, all, saved
+  Z:SetLanguage()
+  assert(Z.decimalPoint == point)
+  assert(ok, err)
+end)
+
+step("langues : annonces du jeu allemand (premier lancement, ancienne sauvegarde, reinitialisation), canaux hors du partage", function()
+  local savedDB, savedChar, locale, french = LyoruneDB, LyoruneCharDB, GetLocale, {}
+  for key in pairs(Z.announceTexts.deDE) do french[key] = Z.defaults[key] end
+  local de, en = Z.announceTexts.deDE, Z.announceTexts.enUS
+  local ok, err = pcall(function()
+    GetLocale = function() return "deDE" end
+    LyoruneDB = {} FireEvent("ADDON_LOADED", "Lyorune")
+    assert(Z.db.manaText == de.manaText and Z.db.resText == de.resText, "premier lancement")
+    -- venu de la 1.84.0 : l'anglais donne d'office est traduit, un texte du joueur reste
+    LyoruneDB = { lastVersion = "1.84.0", manaText = en.manaText, resText = "Moi !" } FireEvent("ADDON_LOADED", "Lyorune")
+    assert(Z.db.manaText == de.manaText and Z.db.resText == "Moi !", "ancienne sauvegarde")
+    Z:ResetAll()
+    assert(Z.db.resText == de.resText, "reinitialisation : " .. tostring(Z.db.resText))
+    Z.db.channelDE = true
+    assert(not Z:Export():find("channel", 1, true), "canaux dans le code partage")
+    Z:Import("Lyorune2;channelDE=bfalse;width=n90")
+    assert(Z.db.channelDE == true, "canal change par un code recu")
+  end)
+  GetLocale = locale
+  for key, text in pairs(french) do Z.defaults[key] = text end
+  LyoruneDB, LyoruneCharDB = savedDB, savedChar
+  FireEvent("ADDON_LOADED", "Lyorune")
+  assert(ok, err)
+  Z:Refresh() Z:RefreshAlerts()
 end)
 
 step("allegement : les textes des autres langues quittent la memoire", function()
@@ -27787,11 +27889,12 @@ for f in files:
         if re.search(r'UI\.Window\(\s*"[^"]*"\s*,\s*"(?!"|Lyorune")', ligne): # sauf titre vide ou nom de l'addon
             revue.append('titre de fenetre sans traduction dans %s, ligne %d' % (f, n))
 # Audit lot 16 : une clé de traduction écrite deux fois (la seconde remplace la première sans rien dire)
-vues = set()
-for cle in re.findall(r'\[\s*"((?:[^"\\]|\\.)*)"\s*\]\s*=', sans_commentaires(read(os.path.join(addon, 'Locales', 'enUS.lua')))):
-    if cle in vues:
-        revue.append('cle de traduction en double : %s' % cle[:60])
-    vues.add(cle)
+for langue in sorted(os.listdir(os.path.join(addon, 'Locales'))):
+    vues = set()
+    for cle in re.findall(r'\[\s*"((?:[^"\\]|\\.)*)"\s*\]\s*=', sans_commentaires(read(os.path.join(addon, 'Locales', langue)))):
+        if cle in vues:
+            revue.append('cle de traduction en double (%s) : %s' % (langue, cle[:60]))
+        vues.add(cle)
 # Audit lot 17 (passe finale) : chaque fichier de l'addon est chargé par le .toc (Bindings.xml l'est par le jeu),
 # chaque .xml est bien formé, chaque modèle Lyorune cité par le code existe dans un .xml
 import glob, xml.dom.minidom

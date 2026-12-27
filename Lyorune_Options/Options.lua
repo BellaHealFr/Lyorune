@@ -550,7 +550,7 @@ end
 function LINE.LayoutText()
 	local now, height, next = Z.LayoutSteps()
 	local text = L["Disposition : %s."]:format(L[now])
-	if height then text = text .. " " .. L["Dès %d px de haut : %s."]:format(height, L[next]:lower()) end
+	if height then text = text .. " " .. L["Dès %d px de haut : %s."]:format(height, Z.MidSentence(L[next])) end
 	return text
 end
 -- Ligne de phrase de « Taille des cases » : text() la rend, ou nil (la ligne disparaît, item.only)
@@ -2082,7 +2082,7 @@ local function ChooseVariant(trigger, kind, value)
 		Z:SetVariant(trigger, kind[1], value)
 		return RefreshClicks()
 	end
-	OpenPicker(Z:TriggerLabel(trigger) .. " : " .. L[kind[2]]:lower(), function(chosen)
+	OpenPicker(Z:TriggerLabel(trigger) .. " : " .. Z.MidSentence(L[kind[2]]), function(chosen)
 		if chosen == nil or Z.ValidVariant(kind[1], chosen) then Z:SetVariant(trigger, kind[1], chosen) end
 	end, kind[1] == "ooc", (kind[1] == "enemy" or kind[1] == "charm") and "enemy" or nil)
 end
@@ -2353,7 +2353,7 @@ function CLICK_ROW.OnlyButton(page, box, width, kind)
 	local only = UI.Button(box, "", width, C.ADD_H, function(self)
 		if self.capturing or GetTime() < (self.ignoreUntil or 0) then return end
 		CaptureTrigger(self, function(trigger)
-			OpenPicker(Z:TriggerLabel(trigger) .. " : " .. L[kind[2]]:lower(), function(value)
+			OpenPicker(Z:TriggerLabel(trigger) .. " : " .. Z.MidSentence(L[kind[2]]), function(value)
 				if not Z.ValidVariant(kind[1], value) then return end
 				if (Z:GetBinding(trigger) or "") == "" then Z:SetBinding(trigger, Z.ENEMY_ONLY, true) end
 				Z:SetVariant(trigger, kind[1], value)
@@ -8499,7 +8499,7 @@ ILL.GENERAL = {
 }
 
 -- Langue (maquette langPick) : chaque vignette écrit « Soins en route » dans sa langue ; Automatique, la langue du jeu
-ILL.LANG_SAMPLE = { frFR = "Soins en route", enUS = "Incoming heals" } -- (jamais traduits : l'exemple de chaque langue)
+ILL.LANG_SAMPLE = { frFR = "Soins en route", enUS = "Incoming heals", deDE = "Heilung naht" } -- (jamais traduits : l'exemple de chaque langue)
 ILL.PICK_LANG = { height = 14, state = function() return 1 end, draw = function(tile, value) -- (dessinée une fois)
 	local art = tile.art
 	if not art.text then
@@ -9042,12 +9042,14 @@ end
 -- numéro et vrai nom, couleur des canaux du jeu), deux exemples par canal ; rien de rejoint : la ligne en gris
 ILL.CHANNEL = { MUTED_W = 250, COLOR = { 1, 0.753, 0.753 }, -- (couleur des canaux du jeu si ChatTypeInfo ne la donne pas)
 	SAID = { FR = { { "Elwen", "Bonsoir ! Une astuce pour tenir la mana en raid de 20 ?" }, { "Bella", "Boire entre deux packs, et la règle des 5 secondes !" } },
-		EN = { { "Holyfox", "Any tips for a new Restoration druid?" } } }, -- (ce qu'on lit dans le canal, dans sa langue)
-	HELLO = { FR = "Bonjour", EN = "Hello" } }
--- Les canaux rejoints, français puis anglais : { lang, number, name }
+		EN = { { "Holyfox", "Any tips for a new Restoration druid?" } },
+		DE = { { "Lichtwin", "Habt Ihr Tipps für einen neuen Heiligpaladin?" } } }, -- (ce qu'on lit dans le canal, dans sa langue)
+	HELLO = { FR = "Bonjour", EN = "Hello", DE = "Hallo" } }
+-- Les canaux rejoints, dans l'ordre de Z.languages : { lang, number, name }
 function ILL.Joined()
 	local numbers, list = Z.ChannelNumbers(), {}
-	for _, lang in ipairs({ "FR", "EN" }) do
+	for _, language in ipairs(Z.languages) do
+		local lang = language.channel
 		local here = numbers[lang]
 		if here and here.number then list[#list + 1] = { lang = lang, number = here.number, name = here.name } end
 	end
@@ -9076,7 +9078,7 @@ ILL.Channel = ILL.Make(function()
 	say.caption = first and L["Vous y écrivez avec son numéro : /%d %s"]:format(first.number, C.HELLO[first.lang])
 		or L["Cochez une langue : Lyorune rejoint le canal du jeu, comme /join"]
 	return { say }
-end, { "channelFR", "channelEN", ILL.JoinedKey })
+end, { "channelFR", "channelEN", "channelDE", ILL.JoinedKey })
 -- (Channels.lua la redessine quand un canal est rejoint, quitté ou renuméroté : Z.ChannelsChanged)
 ILL.CHANNEL_HELP = "Un lieu pour que les soigneurs échangent entre eux : vos façons de jouer, vos spécialisations et vos talents, vos astuces de placement ou de mana, vos difficultés comme vos réussites. Débutant ou vétéran, chacun y apprend des autres."
 function ILL.ChannelBand(page, width)
@@ -9094,7 +9096,7 @@ ILL.CHANNEL_RULES = {
 	"Lyorune n'y écrit jamais à votre place. Un gêneur ? Clic droit sur son nom : Ignorer ou Signaler.",
 }
 ILL.CHANNEL_RULES_LONG = {
-	"Ouverts à tous, quelle que soit la langue de votre jeu : le français, l'anglais ou les deux, à votre choix. Le jeu sépare l'Alliance et la Horde : chaque faction a son canal.",
+	"Ouverts à tous, quelle que soit la langue de votre jeu : un seul canal ou plusieurs, à votre choix. Le jeu sépare l'Alliance et la Horde : chaque faction a son canal.",
 	"Entraide et bienveillance entre soigneurs de tous niveaux, et Lyorune bien sûr. Ni publicité, ni vente, ni insulte.",
 	"Lyorune n'y écrit jamais à votre place. Un gêneur ? Clic droit sur son nom : Ignorer ou Signaler, comme partout dans le jeu.",
 }
@@ -10391,9 +10393,10 @@ local function Chapters()
 				{ "custom", ILL.FriendsNumbers },
 			} },
 			{ "Canal des soigneurs", {
-				{ "custom", ILL.ChannelBand }, -- (maquette : la discussion, puis les deux cases et les règles)
+				{ "custom", ILL.ChannelBand }, -- (maquette : la discussion, puis une case par langue et les règles)
 				{ "check", "channelFR", "Canal en français", "Rejoint le canal du jeu « LyoruneFR », pour échanger entre soigneurs en français : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/5 Bonjour). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneFR », pour parler soins et Lyorune." },
 				{ "check", "channelEN", "Canal en anglais", "Rejoint le canal du jeu « LyoruneEN », pour échanger entre soigneurs en anglais : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/6 Hello). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneEN », pour parler soins et Lyorune en anglais." },
+				{ "check", "channelDE", "Canal en allemand", "Rejoint le canal du jeu « LyoruneDE », pour échanger entre soigneurs en allemand : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/7 Hallo). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneDE », pour parler soins et Lyorune en allemand." },
 				{ "custom", ILL.ChannelRules },
 			} },
 			{ "Votre carnet", tab = "Carnet et merci", master = "notebook", {
