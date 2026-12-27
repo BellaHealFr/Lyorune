@@ -8,6 +8,20 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.85.0", date = "2026-12-27",
+		added = {
+			"Lyorune parle six langues de plus : allemand, espagnol, portugais, coréen, chinois simplifié et chinois traditionnel. La langue de votre jeu est suivie toute seule, et vous pouvez en choisir une autre (« Langue de Lyorune », Général et aide). Traductions à relire : un mot sonne faux ? Dites-le-nous sur GitHub.",
+			"Un canal des soigneurs pour chacune de ces langues, à rejoindre si vous le voulez (Les amis de Lyorune). Éteints au départ.",
+			"Vos raccourcis, vos coins de case et vos listes suivent votre jeu quand il change de langue, et une configuration reçue d'un joueur d'une autre langue retrouve les noms de vos sorts.",
+		},
+		improved = {
+			"Les annonces dans la discussion sont écrites dans la langue de Lyorune, tant que vous ne les avez pas réécrites.",
+		},
+		fixed = {
+			"Soins sur la durée chiffrés sur la barre : les descriptions des sorts sont maintenant lues aussi quand le jeu est en allemand, en coréen ou en chinois.",
+		},
+	},
+	{
 		version = "1.84.0", date = "2026-12-27",
 		added = {
 			"« Sauvetage prêt » (Vie et portée) : les prêtres peuvent choisir Mot de pouvoir : Bouclier comme sort d'urgence.",

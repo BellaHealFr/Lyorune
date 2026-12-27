@@ -6,6 +6,22 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.85.0] - 2026-12-27
+
+### Ajouté
+
+- Lyorune parle six langues de plus : allemand, espagnol, portugais, coréen, chinois simplifié et chinois traditionnel. La langue de votre jeu est suivie toute seule, et vous pouvez en choisir une autre (« Langue de Lyorune », Général et aide). Traductions à relire : un mot sonne faux ? Dites-le-nous sur GitHub.
+- Un canal des soigneurs pour chacune de ces langues, à rejoindre si vous le voulez (Les amis de Lyorune). Éteints au départ.
+- Vos raccourcis, vos coins de case et vos listes suivent votre jeu quand il change de langue, et une configuration reçue d'un joueur d'une autre langue retrouve les noms de vos sorts.
+
+### Amélioré
+
+- Les annonces dans la discussion sont écrites dans la langue de Lyorune, tant que vous ne les avez pas réécrites.
+
+### Corrigé
+
+- Soins sur la durée chiffrés sur la barre : les descriptions des sorts sont maintenant lues aussi quand le jeu est en allemand, en coréen ou en chinois.
+
 ## [1.84.0] - 2026-12-27
 
 ### Ajouté
@@ -1599,6 +1615,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.85.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.84.0...v1.85.0
 [1.84.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.83.0...v1.84.0
 [1.83.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.82.0...v1.83.0
 [1.82.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.81.0...v1.82.0

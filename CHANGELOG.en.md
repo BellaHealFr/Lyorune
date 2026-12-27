@@ -6,6 +6,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.85.0] - 2026-12-27
+
+### Added
+
+- Lyorune speaks six more languages: German, Spanish, Portuguese, Korean, Simplified Chinese and Traditional Chinese. It follows your game's language on its own, and you can pick another one ("Lyorune language", General and help). These translations are still to be proofread: a word sounds wrong? Tell us on GitHub.
+- A healers' channel for each of these languages, to join if you wish (Friends of Lyorune). Off by default.
+- Your bindings, cell corners and lists follow your game when it changes language, and a setup received from a player in another language finds your own spell names.
+
+### Improved
+
+- Chat announcements are written in Lyorune's language, as long as you have not rewritten them.
+
+### Fixed
+
+- Heals over time shown on the bar: spell descriptions are now also read when the game is in German, Korean or Chinese.
+
 ## [1.84.0] - 2026-12-27
 
 ### Added
@@ -143,7 +159,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 ### Added
 
 - Quieter news: after an update, a single chat line with the [See what's new] link, and a gold dot on the minimap button until you have read it. Your choice: chat line, window or nothing. (Options › General and help › Help)
-- Help and reporting: the "Something wrong?" button, at the top of the options, opens a small window with Report a bug, the error log and the Discord, CurseForge and GitHub addresses to copy. Also: /lyorune souci.
+- Help and reporting: the "Something wrong?" button, at the top of the options, opens a small window with Report a bug, the error log and the Discord, CurseForge and GitHub addresses to copy. Also: /lyorune support.
 
 ### Improved
 
@@ -1124,7 +1140,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 - Mana recovered announcement when the game hides your mana: with a low threshold, it came late or never. Lyorune now estimates your mana with the regeneration the game gives out of combat, drinking included, and announces as soon as the estimate reaches your threshold, never too early.
 - Macros longer than 255 characters were accepted although the game does not run them: the limit is now 255, a counter shows it, a macro that is too long is flagged in red, and trinkets are no longer added to a click that would go over.
 - Element placement: an element pushed far (name, health, icons, markers) could leave the cell, on screen as in the sample. Each offset now stops at the edge, according to the shape and size of your cells: At the edge of the cell shows, the name and health text shrink near the edge, the leader crown stays in the cell, and an offset brought back to the edge finds its place again if you make the cells bigger.
-- /lyorune mesure: Lua error (iconSize) and no measure when the test mode had not been opened yet in the session.
+- /lyorune measure: Lua error (iconSize) and no measure when the test mode had not been opened yet in the session.
 - Guided tour: the frame lock chosen before the tour could be lost after a /reload; the shield and incoming heals colours named by the tour are now those of your theme.
 - Bug report: a short player name damaged the report text (it is now only replaced as a whole word), and calling the window again erased your answers. Error log: title translated into English. Runic inscription turned off then on again: it comes back without /reload.
 - Bar texture: the click stopped on a duplicate texture when other textures were installed, it now goes through all of them. My macros: a refused name (empty, too long or already taken) stayed in the field.
@@ -1334,7 +1350,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 ### Added
 
 - Missing buffs panel (Heals tab): out of combat, a small window lists the players without your group buff; one click casts it on them, without targeting them, and a whole group without it gets a single line for the group version ([#27](https://github.com/BellaHealFr/Lyorune/issues/27)).
-- Setup assistant: on first launch, three questions (role, group size, cell shape from thumbnails) set Lyorune up before the guided tour; see it again with /lyorune assistant or from the Help tab ([#28](https://github.com/BellaHealFr/Lyorune/issues/28)).
+- Setup assistant: on first launch, three questions (role, group size, cell shape from thumbnails) set Lyorune up before the guided tour; see it again with /lyorune wizard or from the Help tab ([#28](https://github.com/BellaHealFr/Lyorune/issues/28)).
 
 ## [1.15.0] - 2026-11-17
 
@@ -1503,7 +1519,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 ### Improved
 
-- The /lyorune erreurs report now describes the state of each frame.
+- The /lyorune log report now describes the state of each frame.
 
 ## [1.5.0] - 2026-11-17
 
@@ -1591,7 +1607,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 ### Added
 
 - Five themes, mana and resurrection announcements, configuration sharing by code.
-- Error log (/lyorune erreurs) and compatibility check (/lyorune diag).
+- Error log (/lyorune log) and compatibility check (/lyorune diag).
 
 ## 1.0.0 - 2026-11-16
 
@@ -1599,6 +1615,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.85.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.84.0...v1.85.0
 [1.84.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.83.0...v1.84.0
 [1.83.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.82.0...v1.83.0
 [1.82.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.81.0...v1.82.0
