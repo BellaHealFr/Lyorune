@@ -8501,7 +8501,7 @@ ILL.GENERAL = {
 }
 
 -- Langue (maquette langPick) : chaque vignette écrit « Soins en route » dans sa langue ; Automatique, la langue du jeu
-ILL.LANG_SAMPLE = { frFR = "Soins en route", enUS = "Incoming heals", deDE = "Heilung naht", esES = "Curas en ruta", ptBR = "Curas por vir", koKR = "들어오는 치유", zhCN = "预计治疗" } -- (jamais traduits : l'exemple de chaque langue)
+ILL.LANG_SAMPLE = { frFR = "Soins en route", enUS = "Incoming heals", deDE = "Heilung naht", esES = "Curas en ruta", ptBR = "Curas por vir", koKR = "들어오는 치유", zhCN = "预计治疗", zhTW = "預計治療" } -- (jamais traduits : l'exemple de chaque langue)
 ILL.PICK_LANG = { height = 14, state = function() return 1 end, draw = function(tile, value) -- (dessinée une fois)
 	local art = tile.art
 	if not art.text then
@@ -9054,8 +9054,9 @@ ILL.CHANNEL = { MUTED_W = 250, COLOR = { 1, 0.753, 0.753 }, -- (couleur des cana
 		ES = { { "Lunaria", "¿Algún consejo para una sacerdotisa que empieza?" } },
 		PT = { { "Auroraluz", "Alguma dica para um xamã Restauração iniciante?" } },
 		KO = { { "달빛사제", "초보 신성 사제인데 마나 관리 팁 좀 있을까요?" } },
-		ZH = { { "月光祭司", "新手神圣牧师，有什么节省法力值的技巧吗？" } } }, -- (ce qu'on lit dans le canal, dans sa langue)
-	HELLO = { FR = "Bonjour", EN = "Hello", DE = "Hallo", ES = "Hola", PT = "Olá", KO = "안녕하세요", ZH = "你好" } }
+		ZH = { { "月光祭司", "新手神圣牧师，有什么节省法力值的技巧吗？" } },
+		TW = { { "月影祭司", "新手神聖牧師，有什麼節省法力的技巧嗎？" } } }, -- (ce qu'on lit dans le canal, dans sa langue)
+	HELLO = { FR = "Bonjour", EN = "Hello", DE = "Hallo", ES = "Hola", PT = "Olá", KO = "안녕하세요", ZH = "你好", TW = "你好" } }
 -- Les canaux rejoints, dans l'ordre de Z.languages : { lang, number, name, font (nil : celle du jeu a ses lettres),
 -- letters (la police qui a ses lettres, si elles ne sont pas latines) }
 function ILL.Joined()
@@ -9081,6 +9082,10 @@ ILL.Channel = ILL.Make(function()
 	-- première ; l'autre montre l'exemple anglais)
 	for _, ch in ipairs(joined) do
 		if ch.letters and (not letters or not ch.font) then font, letters = ch.font, ch.letters end
+	end
+	-- (les deux chinois ont la même police : elle passe aussi devant celle du client de Taïwan, sans lettres simplifiées ni accents)
+	for _, ch in ipairs(joined) do
+		if not ch.letters or ch.letters == letters then font = font or ch.font end
 	end
 	for _, ch in ipairs(joined) do
 		-- (couleur du canal dans la discussion du joueur : WIM, Modules/ChatEngine.lua, ChatTypeInfo["CHANNEL" .. n])
@@ -10421,6 +10426,7 @@ local function Chapters()
 				{ "check", "channelPT", "Canal en portugais", "Rejoint le canal du jeu « LyorunePT », pour échanger entre soigneurs en portugais : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/9 Olá). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyorunePT », pour parler soins et Lyorune en portugais." },
 				{ "check", "channelKO", "Canal en coréen", "Rejoint le canal du jeu « LyoruneKO », pour échanger entre soigneurs en coréen : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/10 Hello). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneKO », pour parler soins et Lyorune en coréen." },
 				{ "check", "channelZH", "Canal en chinois simplifié", "Rejoint le canal du jeu « LyoruneZH », pour échanger entre soigneurs en chinois simplifié : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/10 Hello). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneZH », pour parler soins et Lyorune en chinois simplifié." },
+				{ "check", "channelTW", "Canal en chinois traditionnel", "Rejoint le canal du jeu « LyoruneTW », pour échanger entre soigneurs en chinois traditionnel : façons de jouer, spécialisations, astuces. Vous y écrivez avec son numéro, comme dans tout canal (/10 Hello). Décochée : Lyorune quitte le canal. Vaut pour tous vos personnages.", desc = "Le canal « LyoruneTW », pour parler soins et Lyorune en chinois traditionnel." },
 				{ "custom", ILL.ChannelRules },
 			} },
 			{ "Votre carnet", tab = "Carnet et merci", master = "notebook", {

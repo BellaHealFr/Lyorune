@@ -7,7 +7,8 @@ import os, subprocess, sys, tempfile, time
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FORMES = ['BAR', 'TILE', 'SQUARE', 'BANNER']
 # Étapes longues qui n'attendent rien des précédentes : début de leur nom, chacune dans son processus
-LONGUES = {'codes': 'securite : codes et messages abimes', '16 px': 'icones a 16 pixels : taille de depart'}
+LONGUES = {'codes': 'securite : codes et messages abimes', '16 px': 'icones a 16 pixels : taille de depart',
+           'centre': 'formes etroites, relecture 2 : centre garde'}
 
 
 def lancer(nom, dossier, **variables):

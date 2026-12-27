@@ -232,7 +232,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('langue')
     p.add_argument('--police', required=True)
-    p.add_argument('--police-langue', help="police de la traduction, si l'autre n'a pas ses lettres (coréen : malgun.ttf de Windows ; chinois : msyh.ttc)")
+    p.add_argument('--police-langue', help="police de la traduction, si l'autre n'a pas ses lettres (coréen : malgun.ttf de Windows ; chinois : msyh.ttc, msjh.ttc pour le traditionnel)")
     p.add_argument('--tout', action='store_true')
     p.add_argument('--lignes', action='store_true')
     a = p.parse_args()

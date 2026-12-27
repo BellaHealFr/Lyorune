@@ -119,14 +119,14 @@ Les cases s'inscrivent dans `ClickCastFrames` (Clique) et les textures de LibSha
 3. Le canal : sa case, son exemple et son bonjour dans `Options.lua` (`channelXX`, `ILL.CHANNEL`), et l'exemple de la vignette de langue (`ILL.LANG_SAMPLE`).
 4. `python outils/longueurs.py <code> --police friz.ttf` (`--police-langue` : une autre police pour la traduction, si `friz.ttf` n'a pas ses lettres) : les textes qui sortent de leur place. Raccourcissez la traduction, ou élargissez l'élément s'il suit son texte.
 5. Les tests suivent `Z.languages` : clés, formats (`%s`, `%d`), couleurs, mots entre accolades, réglage, case et exemple du canal. Ajoutez le mot « Mort » de la langue à l'étape « langues ».
-6. À prévoir selon la langue : un second code du jeu (champ `also` de `Z.languages`, comme esMX pour l'espagnol), les lettres accentuées de la recherche (`PLAIN` dans `Core.lua`), la police du jeu qui a ses lettres (champ `font` de `Z.languages`, comme `2002.TTF` pour le coréen et `ARKai_T.ttf` pour le chinois simplifié : `Z.FontFor` la met alors partout, titres et cases compris).
+6. À prévoir selon la langue : un second code du jeu (champ `also` de `Z.languages`, comme esMX pour l'espagnol), les lettres accentuées de la recherche (`PLAIN` dans `Core.lua`), la police du jeu qui a ses lettres (champ `font` de `Z.languages`, comme `2002.TTF` pour le coréen et `ARKai_T.ttf` pour les deux chinois : `Z.FontFor` la met alors partout, titres et cases compris).
 7. Les guides, les deux README, `docs/plateformes`, le site et la description du dépôt.
 
 ## Ajouts de la version 1.2
 
 | Fichier | Rôle |
 |---|---|
-| `Locales/enUS.lua`, `Locales/deDE.lua`, `Locales/esES.lua`, `Locales/ptBR.lua`, `Locales/koKR.lua`, `Locales/zhCN.lua` | Une traduction par langue (clé = texte français du code) ; un texte absent d'une autre langue que l'anglais s'écrit en anglais |
+| `Locales/enUS.lua`, `Locales/deDE.lua`, `Locales/esES.lua`, `Locales/ptBR.lua`, `Locales/koKR.lua`, `Locales/zhCN.lua`, `Locales/zhTW.lua` | Une traduction par langue (clé = texte français du code) ; un texte absent d'une autre langue que l'anglais s'écrit en anglais |
 | `Changes.lua` | Nouveautés par version, affichées en jeu ; source de `CHANGELOG.md` |
 | `Comm.lua` | Messages entre joueurs : version, envoi de configuration |
 | `Preview.lua` | Mode test (faux groupe) |

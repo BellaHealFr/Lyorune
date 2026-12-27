@@ -96,9 +96,11 @@ local function Joined(text)
 	if korean > 0 then text = text:gsub("[0-9]+의 신성 피해", "") end -- (Pénitence : ses dégâts passent avant son soin)
 	text, chinese = text:gsub("([0-9]) ?秒", "%1 s")
 	if chinese > 0 then
-		text = text:gsub("[0-9]+ ?码", "") -- (Croissance sauvage : sa portée passe entre la durée et le soin)
+		text = text:gsub("[0-9]+ ?码", ""):gsub("[0-9]+ ?碼", "") -- (Croissance sauvage : sa portée passe entre la durée et le soin)
 		-- (Pénitence : ses dégâts, puis son soin, passent avant la durée ; remis dans l'ordre des autres sorts)
 		text = text:gsub("[0-9]+点神圣伤害", ""):gsub("([0-9]+)(点生命值，并在接下来的)([0-9]+ s)(内每[0-9]+ s)(重复)", "%3%4%1%2%5")
+		-- (chinois traditionnel : « 治療60點生命力，每1 s重複一次，持續2 s »)
+		text = text:gsub("[0-9]+點神聖傷害", ""):gsub("([0-9]+)(點生命力，)(每[0-9]+ s)(重複一次)，持續([0-9]+ s)", "%5%3%1%2%4")
 	end
 	return text, german + korean + chinese > 0
 end
@@ -165,7 +167,8 @@ end
 local SPREADS = { "([0-9]+)%s*à%s*([0-9]+)%s*points de vie", "([0-9]+)%s+to%s+([0-9]+)", "([0-9]+) bis ([0-9]+)", "([0-9]+) a ([0-9]+)", "([0-9]+) ?~ ?([0-9]+)", "([0-9]+) ?到 ?([0-9]+)", "([0-9]+) ?至 ?([0-9]+)" }
 local AMOUNTS = { "([0-9]+)%s*points de vie", "[Aa]bsorb%a*%s+([0-9]+)", "[Aa]bsorbiert dabei ([0-9]+)", " um ([0-9]+)", " en ([0-9]+) p%.", "([0-9]+) pontos de vida",
 	"[Aa]bsorv%a* ([0-9]+)", "([0-9]+)만큼", "([0-9]+)의 피해를 흡수", "([0-9]+)의 생명력",
-	"吸收 ?([0-9]+)点", "([0-9]+)点生命值", "治疗 ?([0-9]+)点伤害" }
+	"吸收 ?([0-9]+)点", "([0-9]+)点生命值", "治疗 ?([0-9]+)点伤害",
+	"吸收 ?([0-9]+)點", "([0-9]+)點生命力", "治療 ?([0-9]+)點傷害" }
 function Z.HealFromText(text)
 	if type(text) ~= "string" or issecret(text) or text == "" then return nil end
 	text = Joined(text)

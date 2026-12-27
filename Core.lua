@@ -256,6 +256,7 @@ Z.defaults = {
 	channelPT = false,         -- (éteint au départ) rejoindre le canal des soigneurs en portugais, « LyorunePT »
 	channelKO = false,         -- (éteint au départ) rejoindre le canal des soigneurs en coréen, « LyoruneKO »
 	channelZH = false,         -- (éteint au départ) rejoindre le canal des soigneurs en chinois simplifié, « LyoruneZH »
+	channelTW = false,         -- (éteint au départ) rejoindre le canal des soigneurs en chinois traditionnel, « LyoruneTW »
 	channelLocks = {},         -- par faction et royaume (« Alliance-Royaume »), noms de canal refusés à l'entrée -> heure, passés un jour
 
 	-- Listes personnelles (noms de sorts)
@@ -397,6 +398,8 @@ Z.languages = {
 	{ code = "ptBR", name = "Português", channel = "PT", label = "Canal en portugais", comma = true },
 	{ code = "koKR", name = "한국어", channel = "KO", label = "Canal en coréen", font = "Fonts\\2002.TTF" },
 	{ code = "zhCN", name = "简体中文", channel = "ZH", label = "Canal en chinois simplifié", font = "Fonts\\ARKai_T.ttf" },
+	-- (même police que le simplifié : blei00d.TTF, celle du client de Taïwan, n'a pas les lettres accentuées)
+	{ code = "zhTW", name = "繁體中文", channel = "TW", label = "Canal en chinois traditionnel", font = "Fonts\\ARKai_T.ttf" },
 }
 local languageOf = {}
 for i, language in ipairs(Z.languages) do
@@ -425,7 +428,7 @@ Z.notInProfile = {
 	clickTrinkets = true, clickConflictAlert = true, trinketButtons = true, clickStats = true,
 	rankChoice = true, rankAdapt = true, clickVariants = true, enemyGuard = true, keyEnemy = true, charmMode = true, charmAlert = true, notebook = true, tallyExit = true,
 	rescue = true, rescueSpell = true, -- (sauvetage prêt : un choix de soigneur, un sort de ma classe, comme mes clics)
-	channelFR = true, channelEN = true, channelDE = true, channelES = true, channelPT = true, channelKO = true, channelZH = true, channelLocks = true,
+	channelFR = true, channelEN = true, channelDE = true, channelES = true, channelPT = true, channelKO = true, channelZH = true, channelTW = true, channelLocks = true,
 	extraTracked = true, ignoredNames = true, importantNames = true, shownDebuffs = true, pinned = true,
 	assignMark = true, assignGroups = true, assignPlayers = true, assignFade = true, assignAccept = true,
 	manaAlert = true, manaThreshold = true, manaText = true, regenAlert = true, regenThreshold = true, regenText = true,
@@ -476,8 +479,10 @@ local gameLetters -- vrai : un client coréen, chinois ou russe, où les noms de
 
 -- Police à prendre pour écrire dans cette langue, nil si celle du jeu convient
 function Z.LanguageFont(code)
-	local language = languageOf[code]
-	return language and language ~= languageOf[GetLocale()] and language.font or nil
+	local language, game = languageOf[code], GetLocale()
+	if not language or language == languageOf[game] then return nil end
+	-- (la police du client de Taïwan n'a pas les lettres accentuées : celle du chinois traditionnel les a)
+	return language.font or game == "zhTW" and code ~= "enUS" and languageOf.zhTW.font or nil
 end
 
 -- file : la police voulue par un thème (rien : celle du jeu) ; names : le texte peut être le nom d'un joueur
@@ -925,6 +930,11 @@ Z.announceTexts = {
 		manaText = "法力值不足：{mana}%！我需要喝水。",
 		regenText = "法力值已恢复（{mana}%），出发！",
 		resText = "正在复活：{nom}",
+	},
+	zhTW = {
+		manaText = "法力不足：{mana}%！我需要喝水。",
+		regenText = "法力已恢復（{mana}%），出發！",
+		resText = "正在復活：{nom}",
 	},
 }
 

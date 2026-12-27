@@ -37,6 +37,7 @@ rt.globals().UNTIL_STEP = os.environ.get('LYORUNE_JUSQUA') or None
 # LYORUNE_SANS="balayage" saute les étapes dont le nom commence par ce mot, ou par un de ces mots séparés par des barres | (outils/tests_paralleles.py les fait à côté)
 rt.globals().SKIP_STEP = os.environ.get('LYORUNE_SANS') or None
 rt.globals().ONLY_SHAPES = os.environ.get('LYORUNE_FORMES') or None # balayage : ces formes seulement
+rt.globals().SHOW_FROM = float(os.environ.get('LYORUNE_DUREE') or 10) # LYORUNE_DUREE=2 montre la durée de chaque étape d'au moins 2 secondes
 rt.globals().ADDON_DIR = os.path.abspath(addon) # (lecture d'un fichier de l'addon par une étape)
 rt.globals().SWEEP_FILE = os.environ.get('LYORUNE_CARTES') or os.path.join(here, 'balayage.txt') # cartes du balayage des tailles (fichier local, non publié)
 rt.execute('BEFORE = {} for k in pairs(_G) do BEFORE[k] = true end')
@@ -54,7 +55,7 @@ rt.execute('NS.testFree, NS.FreeTranslations = NS.FreeTranslations, function() e
 
 scenario = r'''
 local Z = NS
-local step = function(label, fn) for skip in (SKIP_STEP or ""):gmatch("[^|]+") do if label:sub(1, #skip) == skip then return end end if ONLY_STEP and label ~= "demarrage" and not label:find(ONLY_STEP, 1, true) then return end if UNTIL_DONE then return end if UNTIL_STEP and label:find(UNTIL_STEP, 1, true) then UNTIL_DONE = true end local clock = os.clock() local ok, err = pcall(fn) clock = os.clock() - clock print((ok and "OK    " or "ERREUR ") .. label .. (clock >= 10 and (" [duree %d s]"):format(clock) or "") .. (ok and "" or (" : " .. tostring(err)))) if not ok then FAILED = true end end
+local step = function(label, fn) for skip in (SKIP_STEP or ""):gmatch("[^|]+") do if label:sub(1, #skip) == skip then return end end if ONLY_STEP and label ~= "demarrage" and not label:find(ONLY_STEP, 1, true) then return end if UNTIL_DONE then return end if UNTIL_STEP and label:find(UNTIL_STEP, 1, true) then UNTIL_DONE = true end local clock = os.clock() local ok, err = pcall(fn) clock = os.clock() - clock print((ok and "OK    " or "ERREUR ") .. label .. (clock >= SHOW_FROM and (" [duree %d s]"):format(clock) or "") .. (ok and "" or (" : " .. tostring(err)))) if not ok then FAILED = true end end
 -- Fenêtre d'options : la ligne dessinée à part qui porte ce champ (tableau des profils...), tous les chapitres construits
 local function OptionPart(field)
   Z:OptionLabels()
@@ -13730,7 +13731,7 @@ end)
 
 step("1.50.0 : canal des soigneurs (eteint au depart, rejoint, nom de secours, quitte, /leave)", function()
   local db, char = Z.db, Z.char
-  assert(db.channelFR == false and db.channelEN == false and db.channelDE == false and db.channelES == false and db.channelPT == false and db.channelKO == false and db.channelZH == false, "canaux eteints au depart")
+  for _, language in ipairs(Z.languages) do assert(db["channel" .. language.channel] == false, "canaux eteints au depart") end
   FireEvent("PLAYER_ENTERING_WORLD") -- le premier regard attend que le jeu ait remis ses canaux
   assert(#CHANNEL_CALLS == 0, "canal rejoint sans action du joueur")
   assert(Z.notInProfile.channelFR and Z.notInProfile.channelEN and Z.notInProfile.channelDE and Z.notInProfile.channelLocks, "canal dans les profils")
@@ -13800,7 +13801,38 @@ step("1.50.0 : canal des soigneurs (eteint au depart, rejoint, nom de secours, q
   local shown = said:GetText()
   GetLocale = game
   assert(shown:find("LyoruneZH] [月光祭司]", 1, true) and shown:find("LyoruneKO] [Holyfox]", 1, true), "jeu chinois, deux canaux : " .. shown)
-  db.channelKO, db.channelZH = false, false Z:RefreshAlerts() box:Update()
+  -- les deux chinois ont la meme police : chacun son exemple, dans un jeu francais comme sur un client de Taiwan
+  db.channelKO, db.channelTW = false, true Z:RefreshAlerts() box:Update()
+  shown = said:GetText()
+  assert(shown:find("LyoruneZH] [月光祭司]", 1, true) and shown:find("LyoruneTW] [月影祭司]", 1, true) and said._font == "Fonts\\ARKai_T.ttf", "deux chinois : " .. shown)
+  GetLocale = function() return "zhTW" end
+  box:Update()
+  shown = said:GetText()
+  GetLocale = game
+  assert(shown:find("LyoruneZH] [月光祭司]", 1, true) and shown:find("LyoruneTW] [月影祭司]", 1, true) and said._font == "Fonts\\ARKai_T.ttf", "deux chinois, client de Taiwan : " .. tostring(said._font))
+  -- client de Taiwan, espagnol et chinois traditionnel : une police qui a aussi les accents
+  db.channelZH, db.channelES = false, true Z:RefreshAlerts()
+  GetLocale = function() return "zhTW" end
+  box:Update()
+  local taiwan = said._font
+  GetLocale = game
+  assert(taiwan == "Fonts\\ARKai_T.ttf", "accents a cote du chinois traditionnel : " .. tostring(taiwan))
+  -- chaque langue a son bonjour, quand son canal est le seul
+  local kept = { db.channelFR, db.channelEN }
+  db.channelFR, db.channelEN, db.channelES, db.channelTW = false, false, false, false
+  local hello = { FR = "Bonjour", EN = "Hello", DE = "Hallo", ES = "Hola", PT = "Olá", KO = "안녕하세요", ZH = "你好", TW = "你好" }
+  for _, language in ipairs(Z.languages) do
+    local lang = language.channel
+    db["channel" .. lang] = true Z:RefreshAlerts()
+    GetLocale = function() return language.code end
+    box:Update()
+    GetLocale = game
+    local line = box.figs[1].said
+    db["channel" .. lang] = false Z:RefreshAlerts()
+    assert(hello[lang] and line:find(hello[lang], 1, true), "bonjour " .. lang .. " : " .. tostring(line))
+  end
+  db.channelFR, db.channelEN = kept[1], kept[2]
+  Z:RefreshAlerts() box:Update()
   assert(said._font ~= "Fonts\\2002.TTF" and said._font ~= "Fonts\\ARKai_T.ttf", "police latine rendue")
   -- un autre addon renumerote les canaux : la page ouverte suit
   CHANNELS.lyorunefr = 12
@@ -23199,19 +23231,19 @@ step("refonte des options, sous-lot 10k2a : General et aide, onglet Reglages : l
     local w = Z:OptionsWindow()
     local page = w.Select("Général et aide")
     local settings = page.content.settings
-    -- Langue : huit vignettes, chacune écrit « Soins en route » dans sa langue ; la mini-carte à droite
+    -- Langue : neuf vignettes, chacune écrit « Soins en route » dans sa langue ; la mini-carte à droite
     local lang = settings.language
-    assert(lang.tiles and #lang.tiles == 8 and lang.label:GetText() == L["Langue de Lyorune (après /reload)"], "langue en vignettes")
+    assert(lang.tiles and #lang.tiles == 9 and lang.label:GetText() == L["Langue de Lyorune (après /reload)"], "langue en vignettes")
     local samples = {}
     for _, t in ipairs(lang.tiles) do samples[t.value] = t.art.text:GetText() end
     for _, t in ipairs(lang.tiles) do
       local own = Z.LanguageFont(t.value)
-      assert((own ~= nil) == (t.value == "koKR" or t.value == "zhCN"), "police propre : " .. t.value)
+      assert((own ~= nil) == (t.value == "koKR" or t.value == "zhCN" or t.value == "zhTW"), "police propre : " .. t.value)
       for _, fs in ipairs({ t.label, t.art.text }) do
         assert(own and fs._font == own or not own and fs._font ~= "Fonts\\2002.TTF" and fs._font ~= "Fonts\\ARKai_T.ttf", "police de la vignette " .. t.value)
       end
     end
-    assert(samples.AUTO == L["Langue du jeu"] and samples.frFR == "Soins en route" and samples.enUS == "Incoming heals" and samples.deDE == "Heilung naht" and samples.esES == "Curas en ruta" and samples.ptBR == "Curas por vir" and samples.koKR == "들어오는 치유" and samples.zhCN == "预计治疗", "exemple de chaque langue")
+    assert(samples.AUTO == L["Langue du jeu"] and samples.frFR == "Soins en route" and samples.enUS == "Incoming heals" and samples.deDE == "Heilung naht" and samples.esES == "Curas en ruta" and samples.ptBR == "Curas por vir" and samples.koKR == "들어오는 치유" and samples.zhCN == "预计治疗" and samples.zhTW == "預計治療", "exemple de chaque langue")
     local map, windows, perf = unpack(page.bands)
     local mapPart, langPart, checkPart
     for _, part in ipairs(page.parts) do
@@ -24552,11 +24584,11 @@ step("langues : langue du jeu suivie, tous les textes traduits, formats gardes, 
   local ok, err = pcall(function()
     -- « Automatique » : la langue du jeu, l'anglais pour toute langue que Lyorune ne parle pas
     Z.db.language = "AUTO"
-    for game, dead in pairs({ frFR = "Mort", deDE = "Tot", enUS = "Dead", enGB = "Dead", esES = "Muerto", esMX = "Muerto", ptBR = "Morto", koKR = "죽음", zhCN = "死亡", ruRU = "Dead" }) do
+    for game, dead in pairs({ frFR = "Mort", deDE = "Tot", enUS = "Dead", enGB = "Dead", esES = "Muerto", esMX = "Muerto", ptBR = "Morto", koKR = "죽음", zhCN = "死亡", zhTW = "死亡", ruRU = "Dead" }) do
       GetLocale = function() return game end
       Z:SetLanguage()
       assert(Z.L["Mort"] == dead, game .. " : " .. Z.L["Mort"])
-      assert(Z.decimalPoint == (dead == "Dead" or game == "koKR" or game == "zhCN"), game .. " : point ou virgule")
+      assert(Z.decimalPoint == (dead == "Dead" or game == "koKR" or game == "zhCN" or game == "zhTW"), game .. " : point ou virgule")
     end
     -- le choix du joueur passe avant la langue du jeu
     GetLocale = function() return "deDE" end
@@ -24640,6 +24672,18 @@ step("langues : soins sur la duree lus dans les descriptions du jeu en allemand,
   Hot("每3秒治疗45点伤害。", 225, 15, 3, 15)
   amount, seconds = Z.PendingFromText("向目标施加一个法术，在该目标下一次受到伤害或获得非周期性治疗时为其恢复800点生命值。这个治疗效果发生之后，愈合祷言会转移到20码范围内的小队或团队成员身上。最多可以转移5次，每次转移之后持续30秒。")
   assert(amount == 800 and seconds == 30, "Priere de guerison en chinois : " .. tostring(amount))
+  Hot("治療目標，在15秒內恢復總計1,245點生命力。", 1245, 15, 3, 15)
+  Hot("治療友方目標，恢復100點生命力，並在21 秒內恢復額外的98點生命力。", 98, 21, 3, 21)
+  Hot("治療目標和其隊伍，使其在7秒內恢復120點生命力。小隊成員必須在目標附近40碼內。野性痊癒的恢復速度在起步時最快，並且隨時間而減緩，直到結束為止。", 120, 7, 1, 7)
+  Hot("為一個友方目標在15秒內治療75點生命力，且你的治療鍊直接對該目標施放時，效果提高25%。", 75, 15, 3)
+  Hot("對目標發出數道神聖之光，立即對敵人造成50點神聖傷害，或為一名盟友治療60點生命力，每1秒重複一次，持續2秒。", 180, 2, 1, 2, 3)
+  Hot("每3秒治療45點傷害。", 225, 15, 3, 15)
+  amount, seconds = Z.PendingFromText("對目標施放一個法術，使其下次受到傷害或非週期性治療時恢復800點生命力。當治療效果發動時，癒合禱言將會跳至半徑20碼範圍內的一名小隊或團隊成員身上。最多跳躍5次，並且每次跳躍後可持續30秒。每位施法者一次只能對一個目標施放此法術。")
+  assert(amount == 800 and seconds == 30, "Priere de guerison en chinois traditionnel : " .. tostring(amount))
+  for text, heal in pairs({ ["治療友方目標，恢復400到600點生命力。"] = 500, ["治療友方目標，恢復450點生命力。"] = 450, ["可以為單一目標治療900點傷害。"] = 900,
+    ["為其加上魔法護盾，可吸收300點傷害。持續30秒。目標在被加上護盾之後的15秒內無法再被加上護盾。"] = 300 }) do
+    assert(Z.HealFromText(text) == heal, text .. " : " .. tostring(Z.HealFromText(text)))
+  end
   for text, heal in pairs({ ["治疗友方目标，恢复400到600点生命值。"] = 500, ["治疗友方目标，恢复450点生命值。"] = 450, ["可以为单一目标治疗900点伤害。"] = 900,
     ["为其施加护盾，吸收300点伤害。持续30秒。受到护盾保护后，该目标在15秒内无法再次受到护盾保护。"] = 300 }) do
     assert(Z.HealFromText(text) == heal, text .. " : " .. tostring(Z.HealFromText(text)))
@@ -24678,6 +24722,13 @@ step("langues : polices du coreen et du chinois, noms des joueurs lisibles sur u
     assert(Z.FontFor(friz, true) == chinese and Z.FontFor(morpheus) == chinese and Z.LanguageFont("koKR") == korean)
     Play("zhCN", "AUTO")
     assert(Z.FontFor(friz, true) == STANDARD_TEXT_FONT and not Z.LanguageFont("zhCN") and Z.LanguageFont("koKR") == korean)
+    Play("frFR", "zhTW") -- chinois traditionnel : la meme police, puis le client de Taiwan garde la sienne
+    assert(Z.FontFor(friz, true) == chinese and Z.FontFor(morpheus) == chinese)
+    Play("zhTW", "AUTO")
+    assert(Z.FontFor(friz, true) == STANDARD_TEXT_FONT and not Z.LanguageFont("zhTW") and Z.LanguageFont("zhCN") == chinese)
+    assert(Z.LanguageFont("esES") == chinese and not Z.LanguageFont("enUS"), "accents des vignettes, client de Taiwan")
+    Play("zhTW", "frFR") -- la police de Taiwan n'a pas les accents
+    assert(Z.FontFor(friz) == chinese and Z.FontFor(friz, true) == chinese, "accents, client de Taiwan")
     -- majuscule et minuscule : une lettre coreenne garde ses trois octets
     assert(Z.UpperFirst("바") == "바" and Z.UpperFirst("cadre bleu") == "Cadre bleu" and Z.Lower("Rang 7 레벨 카") == "rang 7 레벨 카", "lettre coreenne abimee")
     local low, up = string.lower, string.upper -- (un systeme qui change aussi les octets au-dessus de 127)
@@ -24691,7 +24742,7 @@ step("langues : polices du coreen et du chinois, noms des joueurs lisibles sur u
     assert(Z.CleanPinName("바나나") == "바나나", "nom epingle")
     local long = ("고"):rep(24)
     assert(Z.ProfileName(" " .. long .. " ") == long and not Z.ProfileName(long .. "고") and not Z.ProfileName("a\1b") and not Z.ProfileName(" "), "nom de profil")
-    assert(Z.ShortSpell("신의 권능: 인내") == "인내" and Z.ShortSpell("真言术：韧") == "韧" and Z.ShortSpell("Mot de pouvoir : Robustesse") == "Robustesse" and Z.ShortSpell("Soins") == "Soins" and Z.ShortSpell(nil) == "", "nom court")
+    assert(Z.ShortSpell("신의 권능: 인내") == "인내" and Z.ShortSpell("真言术：韧") == "韧" and Z.ShortSpell("真言術：韌") == "韌" and Z.ShortSpell("Mot de pouvoir : Robustesse") == "Robustesse" and Z.ShortSpell("Soins") == "Soins" and Z.ShortSpell(nil) == "", "nom court")
     -- les titres suivent
     Play("frFR", "koKR")
     local fs = UIParent:CreateFontString()
@@ -24710,7 +24761,7 @@ step("langues : annonces des jeux allemand, espagnol, portugais, coreen et chino
   for key in pairs(Z.announceTexts.deDE) do french[key] = Z.defaults[key] end
   local en = Z.announceTexts.enUS
   local ok, err = pcall(function()
-    for game, code in pairs({ deDE = "deDE", esES = "esES", esMX = "esES", ptBR = "ptBR", koKR = "koKR", zhCN = "zhCN" }) do
+    for game, code in pairs({ deDE = "deDE", esES = "esES", esMX = "esES", ptBR = "ptBR", koKR = "koKR", zhCN = "zhCN", zhTW = "zhTW" }) do
     local own = Z.announceTexts[code]
     GetLocale = function() return game end
     LyoruneDB = {} FireEvent("ADDON_LOADED", "Lyorune")
