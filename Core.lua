@@ -252,6 +252,7 @@ Z.defaults = {
 	channelFR = false,         -- (éteint au départ) rejoindre le canal des soigneurs en français, « LyoruneFR » (Channels.lua)
 	channelEN = false,         -- (éteint au départ) rejoindre le canal des soigneurs en anglais, « LyoruneEN »
 	channelDE = false,         -- (éteint au départ) rejoindre le canal des soigneurs en allemand, « LyoruneDE »
+	channelES = false,         -- (éteint au départ) rejoindre le canal des soigneurs en espagnol, « LyoruneES »
 	channelLocks = {},         -- par faction et royaume (« Alliance-Royaume »), noms de canal refusés à l'entrée -> heure, passés un jour
 
 	-- Listes personnelles (noms de sorts)
@@ -383,16 +384,18 @@ Z.choices = {
 }
 
 -- Langues de Lyorune, une ligne chacune, dans l'ordre des options : code du jeu, nom écrit dans sa langue, fin du
--- nom de son canal (« LyoruneDE », réglage channelDE), virgule décimale, noms communs à majuscule. Une langue traduite ailleurs que dans le
--- code a son fichier Locales\<code>.lua ; un texte qui y manque s'écrit en anglais.
+-- nom de son canal (« LyoruneDE », réglage channelDE), libellé de sa case dans les options, virgule décimale, noms communs à majuscule,
+-- second code du jeu lu par la même traduction (l'espagnol d'Amérique). Une langue traduite ailleurs que dans le code a son fichier Locales\<code>.lua ; un texte qui y manque s'écrit en anglais.
 Z.languages = {
-	{ code = "frFR", name = "Français", channel = "FR", comma = true },
-	{ code = "enUS", name = "English", channel = "EN" },
-	{ code = "deDE", name = "Deutsch", channel = "DE", comma = true, capitals = true },
+	{ code = "frFR", name = "Français", channel = "FR", label = "Canal en français", comma = true },
+	{ code = "enUS", name = "English", channel = "EN", label = "Canal en anglais" },
+	{ code = "deDE", name = "Deutsch", channel = "DE", label = "Canal en allemand", comma = true, capitals = true },
+	{ code = "esES", name = "Español", channel = "ES", label = "Canal en espagnol", comma = true, also = "esMX" },
 }
 local languageOf = {}
 for i, language in ipairs(Z.languages) do
 	languageOf[language.code] = language
+	if language.also then languageOf[language.also] = language end
 	Z.choices.language[i + 1] = { language.code, language.name }
 end
 
@@ -416,7 +419,7 @@ Z.notInProfile = {
 	clickTrinkets = true, clickConflictAlert = true, trinketButtons = true, clickStats = true,
 	rankChoice = true, rankAdapt = true, clickVariants = true, enemyGuard = true, keyEnemy = true, charmMode = true, charmAlert = true, notebook = true, tallyExit = true,
 	rescue = true, rescueSpell = true, -- (sauvetage prêt : un choix de soigneur, un sort de ma classe, comme mes clics)
-	channelFR = true, channelEN = true, channelDE = true, channelLocks = true,
+	channelFR = true, channelEN = true, channelDE = true, channelES = true, channelLocks = true,
 	extraTracked = true, ignoredNames = true, importantNames = true, shownDebuffs = true, pinned = true,
 	assignMark = true, assignGroups = true, assignPlayers = true, assignFade = true, assignAccept = true,
 	manaAlert = true, manaThreshold = true, manaText = true, regenAlert = true, regenThreshold = true, regenText = true,
@@ -456,8 +459,7 @@ Z.L = setmetatable({}, { __index = function(_, key) return activeTranslation[key
 
 -- Langue du jeu si Lyorune la parle, sinon l'anglais
 function Z.GameLanguage()
-	local locale = GetLocale()
-	return languageOf[locale] and locale or "enUS"
+	return (languageOf[GetLocale()] or languageOf.enUS).code
 end
 
 function Z:SetLanguage()
@@ -466,7 +468,7 @@ function Z:SetLanguage()
 	local language = languageOf[wanted] or languageOf.enUS
 	activeTranslation = Z.translations[language.code] or NONE
 	spareTranslation = activeTranslation ~= NONE and language.code ~= "enUS" and Z.translations.enUS or NONE
-	Z.decimalPoint = not language.comma -- en anglais : 0.25 ; en français et en allemand : 0,25
+	Z.decimalPoint = not language.comma -- en anglais : 0.25 ; en français, en allemand et en espagnol : 0,25
 	Z.keepCapitals = language.capitals
 	Z.NameBindings()
 end
@@ -670,7 +672,7 @@ local function Migrate(db)
 		if db.locked == true and db.lockMode == nil then db.lockMode = "LOCKED" end
 		db.locked = nil
 	end
-	-- Avant la version en plusieurs langues, un jeu en allemand recevait les annonces en anglais : traduites une seule
+	-- Avant la version en plusieurs langues, un jeu en allemand ou en espagnol recevait les annonces en anglais : traduites une seule
 	-- fois, si le joueur ne les a pas réécrites
 	if last and last <= 18400 then
 		for key, text in pairs(Z.announceTexts[Z.GameLanguage()] or NONE) do
@@ -871,6 +873,11 @@ Z.announceTexts = {
 		manaText = "Wenig Mana: {mana}%! Ich muss trinken.",
 		regenText = "Mana ist zurück ({mana}%), weiter geht's!",
 		resText = "Ich belebe {nom} wieder.",
+	},
+	esES = {
+		manaText = "Poco maná: {mana}%. ¡Tengo que beber!",
+		regenText = "Maná recuperado ({mana}%), ¡sigamos!",
+		resText = "Resucitando a {nom}.",
 	},
 }
 

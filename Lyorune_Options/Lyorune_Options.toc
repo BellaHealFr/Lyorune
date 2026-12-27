@@ -3,6 +3,8 @@
 ## Notes: La fenêtre d'options de Lyorune, ses nouveautés, son assistant et sa visite guidée. Se charge toute seule à la première ouverture : laissez ce dossier à côté de « Lyorune ».
 ## Notes-enUS: Lyorune's options window, its news, its setup assistant and its guided tour. Loads by itself the first time you open it: keep this folder next to "Lyorune".
 ## Notes-deDE: Das Optionsfenster von Lyorune, seine Neuigkeiten, sein Assistent und sein Rundgang. Lädt von selbst beim ersten Öffnen: Lasst diesen Ordner neben »Lyorune«.
+## Notes-esES: La ventana de opciones de Lyorune, sus novedades, su asistente y su visita guiada. Se carga sola la primera vez que la abres: deja esta carpeta junto a «Lyorune».
+## Notes-esMX: La ventana de opciones de Lyorune, sus novedades, su asistente y su visita guiada. Se carga sola la primera vez que la abres: deja esta carpeta junto a «Lyorune».
 ## Author: BellaDroode
 ## X-License: Tous droits réservés (voir LICENSE)
 ## X-Website: https://github.com/BellaHealFr/Lyorune
@@ -11,6 +13,8 @@
 ## Category-frFR: Portraits d'unités
 ## Category-enUS: Unit Frames
 ## Category-deDE: Einheitenfenster
+## Category-esES: Marcos de unidades
+## Category-esMX: Marcos de unidades
 ## Group: Lyorune
 ## Dependencies: Lyorune
 ## LoadOnDemand: 1

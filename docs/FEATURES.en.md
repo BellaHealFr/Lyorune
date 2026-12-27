@@ -252,7 +252,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 A chapter of its own:
 
 - Lyorune in numbers (updates, downloads, Discord).
-- The healers' channel in French, English and German, where healers talk about how they play and their specialisations
+- The healers' channel in French, English, German and Spanish, where healers talk about how they play and their specialisations
   (join it if you wish).
 - Your healer's notebook (successful heals, resurrections and buffs, per character, in total and today, with a summary
   when leaving a dungeon, kept on your computer).

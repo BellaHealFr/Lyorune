@@ -13730,7 +13730,7 @@ end)
 
 step("1.50.0 : canal des soigneurs (eteint au depart, rejoint, nom de secours, quitte, /leave)", function()
   local db, char = Z.db, Z.char
-  assert(db.channelFR == false and db.channelEN == false and db.channelDE == false, "canaux eteints au depart")
+  assert(db.channelFR == false and db.channelEN == false and db.channelDE == false and db.channelES == false, "canaux eteints au depart")
   FireEvent("PLAYER_ENTERING_WORLD") -- le premier regard attend que le jeu ait remis ses canaux
   assert(#CHANNEL_CALLS == 0, "canal rejoint sans action du joueur")
   assert(Z.notInProfile.channelFR and Z.notInProfile.channelEN and Z.notInProfile.channelDE and Z.notInProfile.channelLocks, "canal dans les profils")
@@ -23173,12 +23173,12 @@ step("refonte des options, sous-lot 10k2a : General et aide, onglet Reglages : l
     local w = Z:OptionsWindow()
     local page = w.Select("Général et aide")
     local settings = page.content.settings
-    -- Langue : quatre vignettes, chacune écrit « Soins en route » dans sa langue ; la mini-carte à droite
+    -- Langue : cinq vignettes, chacune écrit « Soins en route » dans sa langue ; la mini-carte à droite
     local lang = settings.language
-    assert(lang.tiles and #lang.tiles == 4 and lang.label:GetText() == L["Langue de Lyorune (après /reload)"], "langue en vignettes")
+    assert(lang.tiles and #lang.tiles == 5 and lang.label:GetText() == L["Langue de Lyorune (après /reload)"], "langue en vignettes")
     local samples = {}
     for _, t in ipairs(lang.tiles) do samples[t.value] = t.art.text:GetText() end
-    assert(samples.AUTO == L["Langue du jeu"] and samples.frFR == "Soins en route" and samples.enUS == "Incoming heals" and samples.deDE == "Heilung naht", "exemple de chaque langue")
+    assert(samples.AUTO == L["Langue du jeu"] and samples.frFR == "Soins en route" and samples.enUS == "Incoming heals" and samples.deDE == "Heilung naht" and samples.esES == "Curas en ruta", "exemple de chaque langue")
     local map, windows, perf = unpack(page.bands)
     local mapPart, langPart, checkPart
     for _, part in ipairs(page.parts) do
@@ -24519,7 +24519,7 @@ step("langues : langue du jeu suivie, tous les textes traduits, formats gardes, 
   local ok, err = pcall(function()
     -- « Automatique » : la langue du jeu, l'anglais pour toute langue que Lyorune ne parle pas
     Z.db.language = "AUTO"
-    for game, dead in pairs({ frFR = "Mort", deDE = "Tot", enUS = "Dead", enGB = "Dead", esES = "Dead", ruRU = "Dead" }) do
+    for game, dead in pairs({ frFR = "Mort", deDE = "Tot", enUS = "Dead", enGB = "Dead", esES = "Muerto", esMX = "Muerto", ruRU = "Dead" }) do
       GetLocale = function() return game end
       Z:SetLanguage()
       assert(Z.L["Mort"] == dead, game .. " : " .. Z.L["Mort"])
@@ -24556,6 +24556,7 @@ step("langues : langue du jeu suivie, tous les textes traduits, formats gardes, 
     for _, language in ipairs(Z.languages) do
       local code, channel = language.code, "channel" .. language.channel
       assert(Z.defaults[channel] == false and Z.notInProfile[channel], code .. " : reglage du canal")
+      assert(en[language.label], code .. " : libelle du canal")
       if code ~= "frFR" and code ~= "enUS" then
         local texts, missing, wrong = Z.translations[code], {}, {}
         for key in pairs(en) do if not texts[key] and not news[key] then missing[#missing + 1] = key end end
@@ -24574,19 +24575,22 @@ step("langues : langue du jeu suivie, tous les textes traduits, formats gardes, 
   assert(ok, err)
 end)
 
-step("langues : annonces du jeu allemand (premier lancement, ancienne sauvegarde, reinitialisation), canaux hors du partage", function()
+step("langues : annonces des jeux allemand et espagnol (premier lancement, ancienne sauvegarde, reinitialisation), canaux hors du partage", function()
   local savedDB, savedChar, locale, french = LyoruneDB, LyoruneCharDB, GetLocale, {}
   for key in pairs(Z.announceTexts.deDE) do french[key] = Z.defaults[key] end
-  local de, en = Z.announceTexts.deDE, Z.announceTexts.enUS
+  local en = Z.announceTexts.enUS
   local ok, err = pcall(function()
-    GetLocale = function() return "deDE" end
+    for game, code in pairs({ deDE = "deDE", esES = "esES", esMX = "esES" }) do
+    local own = Z.announceTexts[code]
+    GetLocale = function() return game end
     LyoruneDB = {} FireEvent("ADDON_LOADED", "Lyorune")
-    assert(Z.db.manaText == de.manaText and Z.db.resText == de.resText, "premier lancement")
+    assert(Z.db.manaText == own.manaText and Z.db.resText == own.resText, game .. " : premier lancement")
     -- venu de la 1.84.0 : l'anglais donne d'office est traduit, un texte du joueur reste
     LyoruneDB = { lastVersion = "1.84.0", manaText = en.manaText, resText = "Moi !" } FireEvent("ADDON_LOADED", "Lyorune")
-    assert(Z.db.manaText == de.manaText and Z.db.resText == "Moi !", "ancienne sauvegarde")
+    assert(Z.db.manaText == own.manaText and Z.db.resText == "Moi !", game .. " : ancienne sauvegarde")
     Z:ResetAll()
-    assert(Z.db.resText == de.resText, "reinitialisation : " .. tostring(Z.db.resText))
+    assert(Z.db.resText == own.resText, game .. " : reinitialisation : " .. tostring(Z.db.resText))
+    end
     Z.db.channelDE = true
     assert(not Z:Export():find("channel", 1, true), "canaux dans le code partage")
     Z:Import("Lyorune2;channelDE=bfalse;width=n90")
@@ -27650,6 +27654,11 @@ _verifie(_itf.parse_repli(read(os.path.join(addon, 'outils', 'interface.txt'))) 
 _toc_options = read(os.path.join(addon, 'Lyorune_Options', 'Lyorune_Options.toc'))
 _verifie(_itf.toc_interface(_toc_options) == _itf.toc_interface(read(os.path.join(addon, 'Lyorune.toc'))), 'les deux .toc ont le meme numero')
 _verifie('## Version: %s\n' % rt.globals().TOC_VERSION in _toc_options, 'les deux .toc ont la meme version')
+for _langue in rt.eval('NS.languages').values(): # chaque langue a sa description et sa catégorie (le français : ## Notes seul)
+    for _code in filter(None, (_langue.code, _langue.also)):
+        for _toc in (read(os.path.join(addon, 'Lyorune.toc')), _toc_options):
+            _verifie(_code == 'frFR' or '## Notes-%s: ' % _code in _toc, 'Notes-%s dans les deux .toc' % _code)
+            _verifie('## Category-%s: ' % _code in _toc, 'Category-%s dans les deux .toc' % _code)
 _verifie(_itf.decide(16001, 16001, 16001, 16001)[0] == 'rien', 'meme numero (build seul change)')
 _verifie(_itf.decide(16001, 16100, 16100, None)[:2] == ('maj', 16100), 'nouveau numero')
 _verifie(_itf.decide(16001, 16100, 16001, None)[0] == 'ecart', 'sources en desaccord')

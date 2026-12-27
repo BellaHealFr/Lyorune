@@ -114,19 +114,19 @@ Les cases s'inscrivent dans `ClickCastFrames` (Clique) et les textures de LibSha
 
 ## Ajouter une langue
 
-1. `Core.lua` : une ligne dans `Z.languages` (code du jeu, nom, fin du nom du canal, virgule décimale), le réglage `channelXX` dans `Z.defaults` et `Z.notInProfile`, les annonces dans `Z.announceTexts`. La détection de la langue du jeu, le choix dans les options et le canal suivent cette liste.
+1. `Core.lua` : une ligne dans `Z.languages` (code du jeu, nom, fin du nom du canal, libellé de sa case, virgule décimale), le réglage `channelXX` dans `Z.defaults` et `Z.notInProfile`, les annonces dans `Z.announceTexts`. La détection de la langue du jeu, le choix dans les options et le canal suivent cette liste.
 2. `Locales/<code>.lua` : tous les textes de l'interface, avec les mots du client du jeu dans cette langue ; les nouveautés des versions peuvent manquer (elles s'écrivent en anglais). Ajoutez le fichier au `.toc`, avec `Notes-<code>` et `Category-<code>` dans les deux `.toc`.
-3. Le canal : son nom dans `Channels.lua` (`LABEL`), sa case, son exemple et son bonjour dans `Options.lua` (`channelXX`, `ILL.CHANNEL`), l'exemple de la vignette de langue (`ILL.LANG_SAMPLE`) et la liste des réglages qui redessinent la page (`ILL.Channel`).
+3. Le canal : sa case, son exemple et son bonjour dans `Options.lua` (`channelXX`, `ILL.CHANNEL`), et l'exemple de la vignette de langue (`ILL.LANG_SAMPLE`).
 4. `python outils/longueurs.py <code> --police friz.ttf` : les textes qui sortent de leur place. Raccourcissez la traduction, ou élargissez l'élément s'il suit son texte.
 5. Les tests suivent `Z.languages` : clés, formats (`%s`, `%d`), couleurs, mots entre accolades, réglage, case et exemple du canal. Ajoutez le mot « Mort » de la langue à l'étape « langues ».
-6. À prévoir selon la langue : un second code du jeu (esES et esMX) dans `Z.GameLanguage`, les lettres accentuées de la recherche (`PLAIN` dans `Core.lua`), les polices écrites en dur (`Themes.lua`, `UI.lua`) si elles n'ont pas ses lettres.
+6. À prévoir selon la langue : un second code du jeu (champ `also` de `Z.languages`, comme esMX pour l'espagnol), les lettres accentuées de la recherche (`PLAIN` dans `Core.lua`), les polices écrites en dur (`Themes.lua`, `UI.lua`) si elles n'ont pas ses lettres.
 7. Les guides, les deux README, `docs/plateformes`, le site et la description du dépôt.
 
 ## Ajouts de la version 1.2
 
 | Fichier | Rôle |
 |---|---|
-| `Locales/enUS.lua`, `Locales/deDE.lua` | Une traduction par langue (clé = texte français du code) ; un texte absent d'une autre langue que l'anglais s'écrit en anglais |
+| `Locales/enUS.lua`, `Locales/deDE.lua`, `Locales/esES.lua` | Une traduction par langue (clé = texte français du code) ; un texte absent d'une autre langue que l'anglais s'écrit en anglais |
 | `Changes.lua` | Nouveautés par version, affichées en jeu ; source de `CHANGELOG.md` |
 | `Comm.lua` | Messages entre joueurs : version, envoi de configuration |
 | `Preview.lua` | Mode test (faux groupe) |

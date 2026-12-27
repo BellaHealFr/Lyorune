@@ -22,7 +22,7 @@ local L = Z.L
 local issecret = Z.IsSecret
 
 local KEYS = {} -- { FR = "channelFR", EN = "channelEN"... }, d'après Z.languages
-local LABEL = { FR = "Canal en français", EN = "Canal en anglais", DE = "Canal en allemand" }
+local LABEL = {} -- { FR = "Canal en français"... }, de même
 local NAMES = 3          -- LyoruneFR, LyoruneFR2, LyoruneFR3
 local LOCK_FOR = 86400   -- un nom refusé est passé un jour
 local SETTLE = 5         -- secondes laissées au jeu pour remettre ses canaux après l'entrée dans le monde
@@ -36,6 +36,7 @@ for _, language in ipairs(Z.languages) do
 	local lang = language.channel
 	local base = "Lyorune" .. lang
 	KEYS[lang] = "channel" .. lang
+	LABEL[lang] = language.label
 	NAMES_OF[lang] = {}
 	for i = 1, NAMES do
 		local name = base .. (i > 1 and i or "")
