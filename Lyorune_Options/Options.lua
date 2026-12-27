@@ -2595,7 +2595,7 @@ local function AlertText(textKey, test, dep, flash, name, idle)
 		edit:SetMaxLetters(120)
 		edit:HookScript("OnTextChanged", function(self, byUser)
 			if byUser and self:GetText():match("%S") then
-				Z.db[textKey] = self:GetText()
+				Z.db[textKey] = Z.TypedAnnounce(textKey, self:GetText())
 				UpdateFoot() -- « Annuler mes changements » paraît (texte à part, hors de Option)
 				ILL.RedrawAlerts()
 			end
@@ -8095,19 +8095,36 @@ function ILL.BuildSay(f)
 	c.text:SetJustifyH("LEFT")
 	c.text:SetSpacing(2)
 	c.text:SetWidth(ILL.SAY.W - 16)
+	c.rows = { c.text }
 	return c
 end
 -- (width : une ligne plus étroite, à côté d'un autre dessin, sans passer à la ligne de la bande)
--- (font : la police d'une autre langue, celle du jeu sinon)
-function ILL.SayFig(kind, go, text, muted, width, font)
+-- (text : un texte, ou une liste de lignes { texte, police }, chacune dans la police de sa langue)
+function ILL.SayFig(kind, go, text, muted, width)
 	local w = width or ILL.SAY.W
 	return { kind = kind, go = go, br = not width, build = ILL.BuildSay, captionW = w, paint = function(c)
-		c.text:SetWidth(w - 16)
-		c.text:SetFont(font or UI.Font(), ILL.SAY.TEXT, "")
-		c.text:SetText(text)
-		if muted then c.text:SetTextColor(ILL.SAY.NONE[1], ILL.SAY.NONE[2], ILL.SAY.NONE[3])
-		else c.text:SetTextColor(1, 1, 1) end
-		c:SetSize(w, math.ceil(c.text:GetStringHeight()) + 12)
+		local rows, y = type(text) == "table" and text or { { text } }, 6
+		for i = 1, math.max(#rows, #c.rows) do
+			local row, line = rows[i], c.rows[i]
+			if row then
+				if not line then
+					line = UI.Text(c, ILL.SAY.TEXT)
+					line:SetPoint("TOPLEFT", 8, -y)
+					line:SetJustifyH("LEFT")
+					line:SetSpacing(2)
+					c.rows[i] = line
+				end
+				line:SetWidth(w - 16)
+				line:SetFont(row[2] or UI.Font(), ILL.SAY.TEXT, "")
+				line:SetText(row[1])
+				if muted then line:SetTextColor(ILL.SAY.NONE[1], ILL.SAY.NONE[2], ILL.SAY.NONE[3])
+				else line:SetTextColor(1, 1, 1) end
+				line:SetPoint("TOPLEFT", 8, -y) -- (même ancre : le jeu la déplace)
+				y = y + math.ceil(line:GetStringHeight()) + 2
+			end
+			line:SetShown(row ~= nil)
+		end
+		c:SetSize(w, y + 4)
 	end }
 end
 ILL.LYO = "|cff33dd88Lyorune|r : " -- (comme Z:Print)
@@ -8508,7 +8525,7 @@ ILL.PICK_LANG = { height = 14, state = function() return 1 end, draw = function(
 		art.text = UI.Paint(UI.Text(art, 11.5), "text") -- (à l'encre sur une page de parchemin, comme le nom)
 		art.text:SetPoint("CENTER")
 	end
-	local font = Z.LanguageFont(value) -- (coréen ou chinois dans un jeu français : la police du jeu n'a pas ses lettres)
+	local font = Z.SampleFont(value) -- (chaque langue avec une police qui a ses lettres)
 	if font then
 		art.text:SetFont(font, 11.5, "")
 		tile.label:SetFont(font, 11, "")
@@ -9057,14 +9074,17 @@ ILL.CHANNEL = { MUTED_W = 250, COLOR = { 1, 0.753, 0.753 }, -- (couleur des cana
 		ZH = { { "月光祭司", "新手神圣牧师，有什么节省法力值的技巧吗？" } },
 		TW = { { "月影祭司", "新手神聖牧師，有什麼節省法力的技巧嗎？" } } }, -- (ce qu'on lit dans le canal, dans sa langue)
 	HELLO = { FR = "Bonjour", EN = "Hello", DE = "Hallo", ES = "Hola", PT = "Olá", KO = "안녕하세요", ZH = "你好", TW = "你好" } }
--- Les canaux rejoints, dans l'ordre de Z.languages : { lang, number, name, font (nil : celle du jeu a ses lettres),
--- letters (la police qui a ses lettres, si elles ne sont pas latines) }
+-- Les canaux rejoints, celui de la langue de Lyorune d'abord, puis dans l'ordre de Z.languages : { lang, number, name,
+-- font (la police de ses phrases), letters (vrai : lettres coréennes ou chinoises) }
 function ILL.Joined()
 	local numbers, list = Z.ChannelNumbers(), {}
 	for _, language in ipairs(Z.languages) do
 		local lang = language.channel
 		local here = numbers[lang]
-		if here and here.number then list[#list + 1] = { lang = lang, number = here.number, name = here.name, font = Z.LanguageFont(language.code), letters = language.font } end
+		if here and here.number then
+			table.insert(list, language.code == Z.speaks and 1 or #list + 1,
+				{ lang = lang, number = here.number, name = here.name, font = Z.SampleFont(language.code), letters = language.font ~= nil })
+		end
 	end
 	return list
 end
@@ -9077,30 +9097,23 @@ function ILL.JoinedKey()
 end
 table.insert(ILL.CHANNEL_KEYS, ILL.JoinedKey)
 ILL.Channel = ILL.Make(function()
-	local C, joined, lines, font, letters = ILL.CHANNEL, ILL.Joined(), {}, nil, nil
-	-- (une seule police pour toutes les lignes : coréen et chinois rejoints, la langue du jeu passe devant, sinon la
-	-- première ; l'autre montre l'exemple anglais)
-	for _, ch in ipairs(joined) do
-		if ch.letters and (not letters or not ch.font) then font, letters = ch.font, ch.letters end
-	end
-	-- (les deux chinois ont la même police : elle passe aussi devant celle du client de Taïwan, sans lettres simplifiées ni accents)
-	for _, ch in ipairs(joined) do
-		if not ch.letters or ch.letters == letters then font = font or ch.font end
-	end
+	local C, joined, lines = ILL.CHANNEL, ILL.Joined(), {}
 	for _, ch in ipairs(joined) do
 		-- (couleur du canal dans la discussion du joueur : WIM, Modules/ChatEngine.lua, ChatTypeInfo["CHANNEL" .. n])
 		local info = ChatTypeInfo and ChatTypeInfo["CHANNEL" .. ch.number]
 		local r, g, b = C.COLOR[1], C.COLOR[2], C.COLOR[3]
 		if info and info.r then r, g, b = info.r, info.g, info.b end
 		local hex = ("%02x%02x%02x"):format(r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
-		for _, said in ipairs(C.SAID[ch.letters and ch.letters ~= letters and "EN" or ch.lang]) do
-			lines[#lines + 1] = "|cff" .. hex .. L["[%d. %s] [%s] : %s"]:format(ch.number, ch.name, said[1], said[2]) .. "|r"
+		for _, said in ipairs(C.SAID[ch.lang]) do
+			lines[#lines + 1] = { "|cff" .. hex .. L["[%d. %s] [%s] : %s"]:format(ch.number, ch.name, said[1], said[2]) .. "|r", ch.font }
 		end
 	end
 	local first = joined[1]
-	local say = ILL.SayFig("canal", first and "channel" .. first.lang or "channelFR", first and table.concat(lines, "\n") or L["Aucun canal rejoint pour l'instant."],
-		not first, not first and C.MUTED_W or nil, font)
-	say.caption = first and L["Vous y écrivez avec son numéro : /%d %s"]:format(first.number, C.HELLO[first.font and "EN" or first.lang])
+	local say = ILL.SayFig("canal", first and "channel" .. first.lang or "channelFR", first and lines or L["Aucun canal rejoint pour l'instant."],
+		not first, not first and C.MUTED_W or nil)
+	-- (la légende est dans la police de Lyorune : « Hello » si elle n'a pas les lettres de ce canal)
+	local hello = first and C.HELLO[first.letters and first.font ~= UI.Font() and "EN" or first.lang]
+	say.caption = first and L["Vous y écrivez avec son numéro : /%d %s"]:format(first.number, hello)
 		or L["Cochez une langue : Lyorune rejoint le canal du jeu, comme /join"]
 	return { say }
 end, ILL.CHANNEL_KEYS)
@@ -9478,14 +9491,15 @@ function ILL.ThanksNote(page, width)
 end
 
 -- Commandes (maquette .cm6) : sur deux colonnes, la commande à l'accent de la fenêtre ; dessous, où poser les touches
+-- (troisième valeur : le mot anglais, montré dans toutes les autres langues ; Lyorune comprend toujours les deux)
 local COMMANDS = {
 	{ "", "ouvrir cette fenêtre" }, { " test", "mode test (faux groupe)" }, { " tuto", "relancer le tutoriel" },
-	{ " assistant", "assistant de départ" }, { " verrou", "verrouiller ou libérer la position" },
-	{ " epingler", "épingler ou retirer le joueur survolé" }, { " porteur", "le joueur survolé reçoit mes buffs uniques" },
-	{ " pourmoi", "ajouter ou retirer le joueur survolé de mes joueurs" }, { " repartir", "répartir les soigneurs" },
-	{ " cadres", "afficher ou masquer les cadres" }, { " sorts", "quels sorts Lyorune propose" }, { " buffs", "buffs lisibles ici, ou cachés par le jeu" },
-	{ " groupe", "qui a Lyorune dans le groupe" }, { " annuler", "annuler le dernier import" },
-	{ " mesure", "mesurer les performances" }, { " bug", "signaler un bug" }, { " souci", "aide et signalement" },
+	{ " assistant", "assistant de départ", " wizard" }, { " verrou", "verrouiller ou libérer la position", " lock" },
+	{ " epingler", "épingler ou retirer le joueur survolé", " pin" }, { " porteur", "le joueur survolé reçoit mes buffs uniques", " bearer" },
+	{ " pourmoi", "ajouter ou retirer le joueur survolé de mes joueurs", " mine" }, { " repartir", "répartir les soigneurs", " assign" },
+	{ " cadres", "afficher ou masquer les cadres", " frames" }, { " sorts", "quels sorts Lyorune propose", " spells" }, { " buffs", "buffs lisibles ici, ou cachés par le jeu" },
+	{ " groupe", "qui a Lyorune dans le groupe", " group" }, { " annuler", "annuler le dernier import", " undo" },
+	{ " mesure", "mesurer les performances", " measure" }, { " bug", "signaler un bug" }, { " souci", "aide et signalement", " support" },
 	{ " diag", "compatibilité avec le jeu" },
 }
 -- (ce que la liste courte de la maquette ne dit plus passe dans l'aide, rien ne se perd)
@@ -9514,7 +9528,7 @@ local function CommandList(page, width)
 		local lines = { {}, {} }
 		for i, command in ipairs(COMMANDS) do
 			local col = lines[i <= first and 1 or 2]
-			col[#col + 1] = c .. "/lyorune" .. command[1] .. "|r " .. L[command[2]]
+			col[#col + 1] = c .. "/lyorune" .. (Z.speaks ~= "frFR" and command[3] or command[1]) .. "|r " .. L[command[2]]
 		end
 		local tall = 0
 		for i, list in ipairs(box.columns) do

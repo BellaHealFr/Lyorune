@@ -114,7 +114,7 @@ No group at hand? Type `/lyorune test`: a fake group appears, with its wounded p
 | `/lyorune tuto` | Restart the tutorial |
 | `/lyorune lock` | Lock or unlock the frames' position |
 | `/lyorune bug` | Report a problem |
-| `/lyorune souci` | Help and reporting: bug report, error log, where to write |
+| `/lyorune support` | Help and reporting: bug report, error log, where to write |
 | `/lyorune news` | See what's new, with "Show me" to go to the setting |
 
 The full player guide is in [docs/GUIDE.en.md](docs/GUIDE.en.md). In game, Lyorune follows the language of your game (English, French, German, Spanish, Portuguese, Korean, Simplified or Traditional Chinese; English for the others): options, guided tour and chat messages.

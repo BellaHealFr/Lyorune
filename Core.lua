@@ -485,21 +485,38 @@ function Z.LanguageFont(code)
 	return language.font or game == "zhTW" and code ~= "enUS" and languageOf.zhTW.font or nil
 end
 
+-- Police d'un texte écrit tout entier dans cette langue, quelle que soit celle de Lyorune (nom et exemple des vignettes,
+-- phrases des canaux). La police chinoise n'a ni « ç » ni « ñ » (vu en jeu) : une langue à lettres latines prend celle
+-- du jeu, ou Friz Quadrata, présente dans tous les clients, quand le jeu est lui-même en coréen ou en chinois.
+function Z.SampleFont(code)
+	local language, game = languageOf[code], languageOf[GetLocale()]
+	if not language then return nil end
+	if language.font then return language == game and STANDARD_TEXT_FONT or language.font end
+	return game and game.font and "Fonts\\FRIZQT__.TTF" or STANDARD_TEXT_FONT
+end
+
 -- file : la police voulue par un thème (rien : celle du jeu) ; names : le texte peut être le nom d'un joueur
 function Z.FontFor(file, names)
 	return ownFont or not (names and gameLetters) and file or STANDARD_TEXT_FONT
 end
 
+-- Langue de Lyorune d'après ces réglages : le choix du joueur, sinon celle du jeu
+local function ChosenLanguage(db)
+	local wanted = db.language
+	if wanted == nil or wanted == "AUTO" then wanted = Z.GameLanguage() end
+	return languageOf[wanted] or languageOf.enUS
+end
+
 function Z:SetLanguage()
-	local wanted = Z.db.language
-	if wanted == "AUTO" then wanted = Z.GameLanguage() end
-	local language = languageOf[wanted] or languageOf.enUS
+	local language = ChosenLanguage(Z.db)
+	Z.speaks = language.code -- la langue affichée
 	activeTranslation = Z.translations[language.code] or NONE
 	spareTranslation = activeTranslation ~= NONE and language.code ~= "enUS" and Z.translations.enUS or NONE
 	Z.decimalPoint = not language.comma -- 0.25 en anglais, en coréen et en chinois, 0,25 ailleurs
 	Z.keepCapitals = language.capitals
 	gameLetters = OTHER_LETTERS[GetLocale()]
 	ownFont = Z.LanguageFont(language.code) or language.font and STANDARD_TEXT_FONT or nil
+	Z.UI.PlainSpaces(ownFont or gameLetters) -- (la police chinoise montre un carré pour l'espace insécable)
 	Z.NameBindings()
 end
 
@@ -709,13 +726,6 @@ local function Migrate(db)
 		if db.locked == true and db.lockMode == nil then db.lockMode = "LOCKED" end
 		db.locked = nil
 	end
-	-- Avant la version en plusieurs langues, un jeu dans une autre langue que le français recevait les annonces en anglais : traduites une seule
-	-- fois, si le joueur ne les a pas réécrites
-	if last and last <= 18400 then
-		for key, text in pairs(Z.announceTexts[Z.GameLanguage()] or NONE) do
-			if db[key] == Z.announceTexts.enUS[key] then db[key] = text end
-		end
-	end
 	-- 1.7.0 : la barre de mana passe à « Tous » par défaut, une seule fois, pour ceux qui gardaient l'ancien défaut
 	if last and last < 10700 and db.manaBars == "HEALERS" then db.manaBars = "ALL" end
 	-- 1.59.0 : bordure de menace et barre fine réunies en un seul réglage, la barre lumineuse pour tous (choix de
@@ -899,7 +909,7 @@ Z:On("PLAYER_LOGOUT", function()
 	if Z.db and type(Z.db.placements) == "table" then Z.db.placements[Z.CharKey()] = Z.db.placement end
 end)
 
--- Textes des annonces proposés à un joueur dont le jeu n'est pas en français (il peut les réécrire)
+-- Textes des annonces proposés au joueur, dans la langue de Lyorune (il peut les réécrire)
 Z.announceTexts = {
 	enUS = {
 		manaText = "Low mana: {mana}%! Let me drink.",
@@ -938,6 +948,33 @@ Z.announceTexts = {
 	},
 }
 
+Z.announceTexts.frFR = { manaText = Z.defaults.manaText, regenText = Z.defaults.regenText, resText = Z.defaults.resText }
+
+-- Un texte proposé par Lyorune dans une autre langue que la sienne
+local function OtherLanguage(key, text)
+	for code, texts in pairs(Z.announceTexts) do
+		if texts[key] == text and Z.defaults[key] ~= text then return true end
+	end
+	return false
+end
+
+-- Les annonces jamais réécrites suivent la langue de Lyorune, dans les réglages comme dans chaque profil enregistré
+local function TranslateAnnounces(db)
+	for key in pairs(Z.announceTexts.frFR) do
+		Z.defaults[key] = Z.announceTexts[ChosenLanguage(db).code][key]
+		if OtherLanguage(key, db[key]) then db[key] = Z.defaults[key] end
+		for _, profile in pairs(type(db.profiles) == "table" and db.profiles or NONE) do
+			if type(profile) == "table" and OtherLanguage(key, profile[key]) then profile[key] = Z.defaults[key] end
+		end
+	end
+end
+
+-- Texte tapé par le joueur : s'il reprend mot pour mot celui d'une autre langue, une espace à la fin le marque comme
+-- sien, et il n'est plus traduit
+function Z.TypedAnnounce(key, text)
+	return OtherLanguage(key, text) and text .. " " or text
+end
+
 -- Où écrire à l'auteur : une seule liste, pour la fenêtre d'aide, le rapport de bug et les options. Un addon
 -- ne peut pas ouvrir de page : le joueur copie l'adresse.
 Z.links = {
@@ -961,7 +998,7 @@ local NEWS_LINK = "addon:Lyorune:news"
 function Z:NewsLine()
 	local L = Z.L
 	Z:Print(L["version %s installée."]:format(Z.version) .. " |cff71d5ff|H" .. NEWS_LINK .. "|h["
-		.. L["Voir les nouveautés"] .. "]|h|r |cff999999(/lyorune nouveautes)|r")
+		.. L["Voir les nouveautés"] .. "]|h|r |cff999999(/lyorune " .. (Z.speaks == "frFR" and "nouveautes" or "news") .. ")|r")
 end
 if EventRegistry and EventRegistry.RegisterCallback then
 	EventRegistry:RegisterCallback("SetItemRef", function(_, link)
@@ -974,8 +1011,7 @@ end
 Z:On("ADDON_LOADED", function(name)
 	if name ~= ADDON then return end
 	LyoruneDB = LyoruneDB or {}
-	-- Annonces dans la langue du jeu : pour un nouveau joueur, et pour « Tout réinitialiser »
-	for key, text in pairs(Z.announceTexts[Z.GameLanguage()] or NONE) do Z.defaults[key] = text end
+	TranslateAnnounces(LyoruneDB) -- (textes d'origine compris : nouveau joueur, « Tout réinitialiser »)
 	Migrate(LyoruneDB)
 	FillDefaults(LyoruneDB)
 	LoadCharacter(LyoruneDB)

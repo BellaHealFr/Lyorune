@@ -2214,6 +2214,10 @@ end
 local RAIL_W, RAIL_H, BAR_H, ARROW_W, VALUE_W = 128, 16, 3, 16, 40
 local NBSP = "\194\160"
 UI.NBSP = NBSP
+function UI.PlainSpaces(plain) -- vrai : une espace ordinaire à la place (coréen, chinois)
+	NBSP = plain and " " or "\194\160"
+	UI.NBSP = NBSP
+end
 
 -- Légende (maquette, s30) : un nombre ou un mot court n'est jamais seul au bout ou au début d'une ligne. Deviennent
 -- insécables : l'espace autour d'un nombre (« espacement 4 », « 3 joueurs »), après un mot d'une ou deux lettres

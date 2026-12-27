@@ -13776,7 +13776,16 @@ step("1.50.0 : canal des soigneurs (eteint au depart, rejoint, nom de secours, q
   assert(box and OptionPart("rules"), "partie du canal absente")
   box:Update()
   -- (10l) la discussion de chaque canal rejoint, a son vrai numero et son vrai nom
-  local said = box.figs[1].arts.canal.text
+  local rows = box.figs[1].arts.canal.rows
+  local said = {} -- (une ligne par phrase, chacune dans la police de sa langue)
+  function said:GetText()
+    local out = {}
+    for _, row in ipairs(rows) do if row:IsShown() then out[#out + 1] = row:GetText() end end
+    return table.concat(out, "\n")
+  end
+  local function FontOf(words)
+    for _, row in ipairs(rows) do if row:IsShown() and row:GetText():find(words, 1, true) then return row._font end end
+  end
   local text = said:GetText()
   assert(text:find("[4. LyoruneFR] [Elwen]", 1, true) and text:find("LyoruneEN2] [Holyfox]", 1, true), "page : " .. text)
   assert(box.figs[1].said:find("/4 Bonjour", 1, true), "ecrire avec son numero")
@@ -13789,34 +13798,24 @@ step("1.50.0 : canal des soigneurs (eteint au depart, rejoint, nom de secours, q
       db["channel" .. lang] = false Z:RefreshAlerts() box:Update()
     end
   end
-  -- coreen et chinois ensemble : une seule police pour la bande, le second montre l'exemple anglais
-  db.channelZH = true Z:RefreshAlerts() box:Update()
-  assert(said:GetText():find("LyoruneZH] [月光祭司]", 1, true) and said._font == "Fonts\\ARKai_T.ttf", "chinois seul : " .. said:GetText())
-  db.channelKO = true Z:RefreshAlerts() box:Update()
-  assert(said:GetText():find("LyoruneKO] [달빛사제]", 1, true) and said:GetText():find("LyoruneZH] [Holyfox]", 1, true) and said._font == "Fonts\\2002.TTF", "coreen et chinois : " .. said:GetText())
-  -- jeu en chinois : sa langue passe devant le coreen
+  -- chaque phrase dans la police de sa langue, toutes ensemble
   local game = GetLocale
-  GetLocale = function() return "zhCN" end
-  box:Update()
-  local shown = said:GetText()
-  GetLocale = game
-  assert(shown:find("LyoruneZH] [月光祭司]", 1, true) and shown:find("LyoruneKO] [Holyfox]", 1, true), "jeu chinois, deux canaux : " .. shown)
-  -- les deux chinois ont la meme police : chacun son exemple, dans un jeu francais comme sur un client de Taiwan
-  db.channelKO, db.channelTW = false, true Z:RefreshAlerts() box:Update()
-  shown = said:GetText()
-  assert(shown:find("LyoruneZH] [月光祭司]", 1, true) and shown:find("LyoruneTW] [月影祭司]", 1, true) and said._font == "Fonts\\ARKai_T.ttf", "deux chinois : " .. shown)
+  local FRIZ, KOREAN, CHINESE = "Fonts\\FRIZQT__.TTF", "Fonts\\2002.TTF", "Fonts\\ARKai_T.ttf"
+  db.channelZH, db.channelKO, db.channelTW, db.channelES = true, true, true, true Z:RefreshAlerts() box:Update()
+  assert(FontOf("Elwen") == STANDARD_TEXT_FONT and FontOf("¿Algún") == STANDARD_TEXT_FONT and FontOf("달빛사제") == KOREAN
+    and FontOf("月光祭司") == CHINESE and FontOf("月影祭司") == CHINESE, "polices des canaux : " .. said:GetText())
+  -- client chinois : l'espagnol garde ses accents, le chinois prend la police du jeu
   GetLocale = function() return "zhTW" end
   box:Update()
-  shown = said:GetText()
+  local spanish, own = FontOf("¿Algún"), FontOf("月影祭司")
   GetLocale = game
-  assert(shown:find("LyoruneZH] [月光祭司]", 1, true) and shown:find("LyoruneTW] [月影祭司]", 1, true) and said._font == "Fonts\\ARKai_T.ttf", "deux chinois, client de Taiwan : " .. tostring(said._font))
-  -- client de Taiwan, espagnol et chinois traditionnel : une police qui a aussi les accents
-  db.channelZH, db.channelES = false, true Z:RefreshAlerts()
-  GetLocale = function() return "zhTW" end
-  box:Update()
-  local taiwan = said._font
-  GetLocale = game
-  assert(taiwan == "Fonts\\ARKai_T.ttf", "accents a cote du chinois traditionnel : " .. tostring(taiwan))
+  assert(spanish == FRIZ and own == STANDARD_TEXT_FONT, "client de Taiwan : " .. tostring(spanish))
+  -- le canal de la langue de Lyorune passe devant
+  local language = db.language
+  db.language = "zhTW" Z:SetLanguage() box:Update()
+  local first, caption = rows[1]:GetText(), box.figs[1].said
+  db.language = language Z:SetLanguage()
+  assert(first:find("月影祭司", 1, true) and caption:find("你好", 1, true), "canal de ma langue : " .. first .. caption)
   -- chaque langue a son bonjour, quand son canal est le seul
   local kept = { db.channelFR, db.channelEN }
   db.channelFR, db.channelEN, db.channelES, db.channelTW = false, false, false, false
@@ -13833,7 +13832,7 @@ step("1.50.0 : canal des soigneurs (eteint au depart, rejoint, nom de secours, q
   end
   db.channelFR, db.channelEN = kept[1], kept[2]
   Z:RefreshAlerts() box:Update()
-  assert(said._font ~= "Fonts\\2002.TTF" and said._font ~= "Fonts\\ARKai_T.ttf", "police latine rendue")
+  assert(rows[1]._font == STANDARD_TEXT_FONT, "police latine rendue")
   -- un autre addon renumerote les canaux : la page ouverte suit
   CHANNELS.lyorunefr = 12
   FireEvent("CHANNEL_UI_UPDATE")
@@ -22985,6 +22984,18 @@ step("refonte des options, sous-lot 10k2b : General et aide, onglet Aide : nouve
     assert(list and list.columns[2]:GetText():find("/lyorune cadres", 1, true) and list.columns[1]:GetText():find("/lyorune test", 1, true)
       and (list.columns[1]:GetText() .. list.columns[2]:GetText()):find("/lyorune souci", 1, true), "deux colonnes")
     assert(list.columns[2]._point[2] > 0 and list.keys._point[3] < 0, "colonnes cote a cote, touches dessous")
+    -- Hors du français, les commandes anglaises ; chacune est comprise (sinon elle ouvrirait les options)
+    local language = Z.db.language
+    Z.db.language = "zhTW" Z:SetLanguage() list:Update()
+    local english = list.columns[1]:GetText() .. "\n" .. list.columns[2]:GetText()
+    Z.db.language = language Z:SetLanguage() list:Update()
+    for _, word in ipairs({ "wizard", "lock", "pin", "bearer", "mine", "assign", "frames", "spells", "group", "undo", "measure", "support" }) do
+      assert(english:find("/lyorune " .. word .. "|r", 1, true), "commande anglaise absente : " .. word)
+    end
+    for _, word in ipairs({ "assistant", "verrou", "epingler", "porteur", "pourmoi", "repartir", "cadres", "sorts", "groupe", "annuler", "mesure", "souci" }) do
+      assert(not english:find("/lyorune " .. word .. "|r", 1, true), "commande francaise hors du francais : " .. word)
+    end
+    assert(list.columns[2]:GetText():find("/lyorune cadres", 1, true), "retour au francais")
     w:Hide()
   end)
   local back = {}
@@ -24727,6 +24738,11 @@ step("langues : polices du coreen et du chinois, noms des joueurs lisibles sur u
     Play("zhTW", "AUTO")
     assert(Z.FontFor(friz, true) == STANDARD_TEXT_FONT and not Z.LanguageFont("zhTW") and Z.LanguageFont("zhCN") == chinese)
     assert(Z.LanguageFont("esES") == chinese and not Z.LanguageFont("enUS"), "accents des vignettes, client de Taiwan")
+    assert(Z.SampleFont("esES") == friz and Z.SampleFont("zhTW") == STANDARD_TEXT_FONT and Z.SampleFont("koKR") == korean and UI.NBSP == " ", "vignettes, client de Taiwan")
+    Play("frFR", "zhTW") -- « Français », « Español » : la police chinoise n'a ni c cedille ni n tilde, ni l'espace insecable
+    assert(Z.SampleFont("frFR") == STANDARD_TEXT_FONT and Z.SampleFont("zhCN") == chinese and not Z.SampleFont("AUTO"), "vignettes en chinois")
+    assert(UI.NBSP == " " and not UI.Unbreak("20 % en bas 3 fois"):find("\194\160", 1, true), "espace insecable en chinois")
+    Play("frFR", "deDE") assert(UI.NBSP == "\194\160", "espace insecable perdue")
     Play("zhTW", "frFR") -- la police de Taiwan n'a pas les accents
     assert(Z.FontFor(friz) == chinese and Z.FontFor(friz, true) == chinese, "accents, client de Taiwan")
     -- majuscule et minuscule : une lettre coreenne garde ses trois octets
@@ -24759,7 +24775,7 @@ end)
 step("langues : annonces des jeux allemand, espagnol, portugais, coreen et chinois (premier lancement, ancienne sauvegarde, reinitialisation), canaux hors du partage", function()
   local savedDB, savedChar, locale, french = LyoruneDB, LyoruneCharDB, GetLocale, {}
   for key in pairs(Z.announceTexts.deDE) do french[key] = Z.defaults[key] end
-  local en = Z.announceTexts.enUS
+  local en, fr = Z.announceTexts.enUS, Z.announceTexts.frFR
   local ok, err = pcall(function()
     for game, code in pairs({ deDE = "deDE", esES = "esES", esMX = "esES", ptBR = "ptBR", koKR = "koKR", zhCN = "zhCN", zhTW = "zhTW" }) do
     local own = Z.announceTexts[code]
@@ -24772,6 +24788,22 @@ step("langues : annonces des jeux allemand, espagnol, portugais, coreen et chino
     Z:ResetAll()
     assert(Z.db.resText == own.resText, game .. " : reinitialisation : " .. tostring(Z.db.resText))
     end
+    -- langue choisie dans un jeu francais : les annonces la suivent, profils compris, sauf un texte du joueur
+    GetLocale = function() return "frFR" end
+    for _, language in ipairs(Z.languages) do
+      local own = Z.announceTexts[language.code]
+      LyoruneDB = { language = language.code, manaText = fr.manaText, regenText = Z.announceTexts.deDE.regenText, resText = "Moi !",
+        profiles = { A = { manaText = en.manaText, resText = "Moi !" } } }
+      FireEvent("ADDON_LOADED", "Lyorune")
+      assert(Z.db.manaText == own.manaText and Z.db.regenText == own.regenText and Z.db.resText == "Moi !", language.code .. " : annonces")
+      assert(Z.db.profiles.A.manaText == own.manaText and Z.db.profiles.A.resText == "Moi !", language.code .. " : profil")
+    end
+    -- un texte d'une autre langue tape expres reste tel quel
+    LyoruneDB = { language = "zhTW" } FireEvent("ADDON_LOADED", "Lyorune")
+    Z.db.resText = Z.TypedAnnounce("resText", fr.resText)
+    FireEvent("ADDON_LOADED", "Lyorune")
+    assert(Z.Trim(Z.db.resText) == fr.resText and Z.TypedAnnounce("resText", "Moi !") == "Moi !", "texte tape retraduit : " .. Z.db.resText)
+    LyoruneDB = {} FireEvent("ADDON_LOADED", "Lyorune")
     Z.db.channelDE = true
     assert(not Z:Export():find("channel", 1, true), "canaux dans le code partage")
     Z:Import("Lyorune2;channelDE=bfalse;width=n90")
@@ -24803,6 +24835,24 @@ step("langues : espagnol d'Amerique, la phrase de l'epee de Blizzard, le reste c
   end
   assert(count == 1 and read.esMX[blade] == "«Quien empuñe esta espada ejercerá poder eterno.»", "phrase de l'epee en esMX")
   assert(read.esES[blade] == "«Quien coja esta hoja obtendrá el poder eterno.»", "phrase de l'epee en esES")
+end)
+
+step("langues : les commandes citees dans les traductions sont les mots anglais, compris par Lyorune", function()
+  local file = assert(io.open(ADDON_DIR .. "/Core.lua", "rb"))
+  local core = file:read("*a")
+  file:close()
+  local FRENCH = { epingler = 1, erreurs = 1, mesure = 1, nouveautes = 1, repartir = 1, sorts = 1, souci = 1, assistant = 1,
+    verrou = 1, cadres = 1, porteur = 1, pourmoi = 1, groupe = 1, annuler = 1 }
+  for _, code in ipairs({ "enUS", "deDE", "esES", "ptBR", "koKR", "zhCN", "zhTW" }) do
+    local own = { translations = {} }
+    assert(loadfile(ADDON_DIR .. "/Locales/" .. code .. ".lua"))("Lyorune", own)
+    for key, text in pairs(own.translations[code]) do
+      for word in text:gmatch("/lyorune ([a-z]+)") do
+        assert(not FRENCH[word], code .. " : commande francaise dans : " .. text)
+        assert(word == "and" or core:find('== "' .. word .. '"', 1, true), code .. " : commande inconnue " .. word)
+      end
+    end
+  end
 end)
 
 step("allegement : les textes des autres langues quittent la memoire", function()
