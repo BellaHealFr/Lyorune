@@ -630,7 +630,7 @@ end
 -- Un nom de profil : 1 à 24 caractères, sans caractère de contrôle. Renvoie le nom nettoyé, ou nil.
 function Z.ProfileName(text)
 	text = Z.Trim(tostring(text or ""))
-	local letters = #text:gsub("[\128-\191]", "") -- (une lettre accentuée ou coréenne : plusieurs octets, comptée une fois)
+	local letters = #text:gsub("[\128-\191]", "") -- (une lettre accentuée, coréenne ou chinoise : plusieurs octets, comptée une fois)
 	if letters == 0 or letters > MAX_NAME or text:find("[%z\1-\31\127]") then return nil end
 	return text
 end

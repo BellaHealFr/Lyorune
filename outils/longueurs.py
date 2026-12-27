@@ -122,9 +122,7 @@ function SCAN(out)
       if room and how ~= "cadre" and not f._nowrap then
         -- plusieurs lignes permises : le mot le plus long doit tenir (les lignes en plus : main les liste à part)
         lines = LINES(text, size, room)
-        local word = 0
-        for w in text:gmatch("[^ \n]+") do word = math.max(word, MEASURE(w, size)) end
-        need = word
+        need = WORD(text, size)
       end
       if room then out(i, text, size, need, room, how, lines, f._maxLines or 0) end
       -- un voisin du même cadre, posé à la même hauteur, que ce texte recouvre
@@ -146,6 +144,16 @@ end
 '''
 
 
+# Le chinois n'a pas d'espaces : le jeu passe à la ligne entre deux lettres, un signe de ponctuation suit la sienne.
+# (en coréen, comme ailleurs, seulement aux espaces : la mesure la plus sévère)
+CHINOIS = re.compile('[“（《]*(?:[\u3400-\u9fff]|[^\u3400-\u9fff“（《，。：；！？、）》”…]+)[，。：；！？、）》”…]*|.')
+
+
+def bouts_de(mot):
+    """Les morceaux entre lesquels le jeu peut passer à la ligne : le mot entier s'il n'a pas de lettre chinoise."""
+    return CHINOIS.findall(mot) if re.search('[\u3400-\u9fff]', mot) else [mot]
+
+
 def releve(langue, police):
     """{(fenêtre, numéro du texte): (texte, taille, besoin, place, comment, lignes, lignes permises)} de toutes les fenêtres ouvertes."""
     rt = lua51.LuaRuntime(encoding='utf-8', unpack_returned_tuples=True)
@@ -164,12 +172,18 @@ def releve(langue, police):
             total += 1
             x = 0
             for mot in morceau.split(' ') if place > 0 else []:
-                w = mesure(mot + ' ', taille)
-                if x and x + w > place + mesure(' ', taille):
-                    total, x = total + 1, 0
-                x += w
+                bouts = bouts_de(mot)
+                for i, bout in enumerate(bouts):
+                    fin = ' ' if i == len(bouts) - 1 else ''
+                    w = mesure(bout + fin, taille)
+                    if x and x + w > place + (mesure(' ', taille) if fin else 0): # (l'espace de fin ne compte pas)
+                        total, x = total + 1, 0
+                    x += w
         return total
-    g.MEASURE, g.LINES = mesure, lignes
+
+    def mot_large(texte, taille):
+        return max([mesure(b, taille) for mot in re.split('[ \n]+', texte) for b in bouts_de(mot)])
+    g.MEASURE, g.LINES, g.WORD = mesure, lignes, mot_large
     rt.execute(lire('tests', 'mock.lua').replace('local Obj = {}\n', 'local Obj = {}\nPROTO = Obj\n', 1))
     rt.execute(SONDE)
     rt.execute('NS = {} function GetLocale() return "%s" end' % langue)
@@ -218,7 +232,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('langue')
     p.add_argument('--police', required=True)
-    p.add_argument('--police-langue', help="police de la traduction, si l'autre n'a pas ses lettres (coréen : malgun.ttf de Windows)")
+    p.add_argument('--police-langue', help="police de la traduction, si l'autre n'a pas ses lettres (coréen : malgun.ttf de Windows ; chinois : msyh.ttc)")
     p.add_argument('--tout', action='store_true')
     p.add_argument('--lignes', action='store_true')
     a = p.parse_args()

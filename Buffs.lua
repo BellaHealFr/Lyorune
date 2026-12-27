@@ -1000,9 +1000,10 @@ local PANEL_OUTSET = 3 -- débord du fond de groupe autour des cases (Frames.lua
 local TEXT_MIN_W = 40 -- place du texte en dessous de laquelle le bandeau montre l'icône seule et « +N »
 local block
 
--- Nom court d'un sort : « Mot de pouvoir : Robustesse » devient « Robustesse », « 신의 권능: 인내 » devient « 인내 »
+-- Nom court d'un sort : « Mot de pouvoir : Robustesse » devient « Robustesse », « 신의 권능: 인내 » devient « 인내 »,
+-- « 真言术：韧 » (deux-points large du chinois) devient « 韧 »
 local function ShortSpell(name)
-	return name and (name:match(".*: (.+)$") or name) or ""
+	return name and (name:match(".*: (.+)$") or name:match(".*：(.+)$") or name) or ""
 end
 Z.ShortSpell = ShortSpell
 

@@ -7,6 +7,7 @@
 ## Notes-esMX: La ventana de opciones de Lyorune, sus novedades, su asistente y su visita guiada. Se carga sola la primera vez que la abres: deja esta carpeta junto a «Lyorune».
 ## Notes-ptBR: A janela de opções do Lyorune, suas novidades, seu assistente e sua visita guiada. Carrega sozinha na primeira vez que você a abre: deixe esta pasta ao lado de “Lyorune”.
 ## Notes-koKR: Lyorune의 설정 창, 새 소식, 도우미, 둘러보기입니다. 처음 열 때 저절로 불러옵니다. 이 폴더를 "Lyorune" 폴더 옆에 그대로 두세요.
+## Notes-zhCN: Lyorune的设置窗口、更新内容、助手和导览。第一次打开时自动载入：请将此文件夹保留在“Lyorune”文件夹旁边。
 ## Author: BellaDroode
 ## X-License: Tous droits réservés (voir LICENSE)
 ## X-Website: https://github.com/BellaHealFr/Lyorune
@@ -19,6 +20,7 @@
 ## Category-esMX: Marcos de unidades
 ## Category-ptBR: Quadros de unidade
 ## Category-koKR: 유닛 프레임
+## Category-zhCN: 单位框体
 ## Group: Lyorune
 ## Dependencies: Lyorune
 ## LoadOnDemand: 1

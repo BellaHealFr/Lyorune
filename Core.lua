@@ -255,6 +255,7 @@ Z.defaults = {
 	channelES = false,         -- (éteint au départ) rejoindre le canal des soigneurs en espagnol, « LyoruneES »
 	channelPT = false,         -- (éteint au départ) rejoindre le canal des soigneurs en portugais, « LyorunePT »
 	channelKO = false,         -- (éteint au départ) rejoindre le canal des soigneurs en coréen, « LyoruneKO »
+	channelZH = false,         -- (éteint au départ) rejoindre le canal des soigneurs en chinois simplifié, « LyoruneZH »
 	channelLocks = {},         -- par faction et royaume (« Alliance-Royaume »), noms de canal refusés à l'entrée -> heure, passés un jour
 
 	-- Listes personnelles (noms de sorts)
@@ -395,6 +396,7 @@ Z.languages = {
 	{ code = "esES", name = "Español", channel = "ES", label = "Canal en espagnol", comma = true, also = "esMX" },
 	{ code = "ptBR", name = "Português", channel = "PT", label = "Canal en portugais", comma = true },
 	{ code = "koKR", name = "한국어", channel = "KO", label = "Canal en coréen", font = "Fonts\\2002.TTF" },
+	{ code = "zhCN", name = "简体中文", channel = "ZH", label = "Canal en chinois simplifié", font = "Fonts\\ARKai_T.ttf" },
 }
 local languageOf = {}
 for i, language in ipairs(Z.languages) do
@@ -423,7 +425,7 @@ Z.notInProfile = {
 	clickTrinkets = true, clickConflictAlert = true, trinketButtons = true, clickStats = true,
 	rankChoice = true, rankAdapt = true, clickVariants = true, enemyGuard = true, keyEnemy = true, charmMode = true, charmAlert = true, notebook = true, tallyExit = true,
 	rescue = true, rescueSpell = true, -- (sauvetage prêt : un choix de soigneur, un sort de ma classe, comme mes clics)
-	channelFR = true, channelEN = true, channelDE = true, channelES = true, channelPT = true, channelKO = true, channelLocks = true,
+	channelFR = true, channelEN = true, channelDE = true, channelES = true, channelPT = true, channelKO = true, channelZH = true, channelLocks = true,
 	extraTracked = true, ignoredNames = true, importantNames = true, shownDebuffs = true, pinned = true,
 	assignMark = true, assignGroups = true, assignPlayers = true, assignFade = true, assignAccept = true,
 	manaAlert = true, manaThreshold = true, manaText = true, regenAlert = true, regenThreshold = true, regenText = true,
@@ -489,7 +491,7 @@ function Z:SetLanguage()
 	local language = languageOf[wanted] or languageOf.enUS
 	activeTranslation = Z.translations[language.code] or NONE
 	spareTranslation = activeTranslation ~= NONE and language.code ~= "enUS" and Z.translations.enUS or NONE
-	Z.decimalPoint = not language.comma -- 0.25 en anglais et en coréen, 0,25 ailleurs
+	Z.decimalPoint = not language.comma -- 0.25 en anglais, en coréen et en chinois, 0,25 ailleurs
 	Z.keepCapitals = language.capitals
 	gameLetters = OTHER_LETTERS[GetLocale()]
 	ownFont = Z.LanguageFont(language.code) or language.font and STANDARD_TEXT_FONT or nil
@@ -500,7 +502,7 @@ end
 function Z.MidSentence(text) return Z.keepCapitals and text or Z.Lower(text) end
 
 -- Majuscules et minuscules des lettres sans accent seulement : selon la langue du système, lower et upper changent
--- aussi un octet pris au milieu d'une lettre coréenne, qui devient illisible.
+-- aussi un octet pris au milieu d'une lettre coréenne ou chinoise, qui devient illisible.
 function Z.Lower(text) return (text:gsub("[A-Z]+", string.lower)) end
 function Z.UpperFirst(text) return (text:gsub("^[a-z]", string.upper)) end
 -- Sans espaces au début ni à la fin (même raison : jamais %s ni %c sur un nom ou un texte du joueur)
@@ -918,6 +920,11 @@ Z.announceTexts = {
 		manaText = "마나 부족: {mana}%! 마나 좀 채울게요.",
 		regenText = "마나 회복 완료 ({mana}%), 출발하죠!",
 		resText = "부활 시전 중: {nom}",
+	},
+	zhCN = {
+		manaText = "法力值不足：{mana}%！我需要喝水。",
+		regenText = "法力值已恢复（{mana}%），出发！",
+		resText = "正在复活：{nom}",
 	},
 }
 

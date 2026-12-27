@@ -3762,7 +3762,7 @@ end
 -- porte ce nom, quelle que soit la casse, Lyorune prend son nom exact. Sinon, la première lettre en majuscule.
 function Z.CleanPinName(text)
 	if type(text) ~= "string" or issecret(text) then return nil end
-	text = text:gsub("[, \t\r\n]", "") -- (ni %s ni %c : selon le système, ils prennent un octet d'une lettre coréenne)
+	text = text:gsub("[, \t\r\n]", "") -- (ni %s ni %c : selon le système, ils prennent un octet d'une lettre coréenne ou chinoise)
 	if text == "" or #text > 60 then return nil end
 	local wanted = text:lower()
 	for _, name in ipairs(MemberNames()) do
