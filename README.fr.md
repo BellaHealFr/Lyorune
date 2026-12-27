@@ -26,7 +26,9 @@
 <a href="README.md">English</a>
 </p>
 
-<p align="center"><img src="docs/images/captures/banniere.jpg" alt="Lyorune, des cadres de soin pour World of Warcraft: Forever" width="100%"></p>
+<p align="center"><img src="docs/images/captures/presentation.jpg" alt="Lyorune en un coup d'œil : sorts sur les clics, rangement, formes de case, cadres de soin et buffs manquants (image en anglais)" width="100%"></p>
+
+<p align="center"><img src="docs/images/captures/presentation-groupes.jpg" alt="Lyorune de 5 à 40 joueurs, en donjon, en raid et en champ de bataille (image en anglais)" width="100%"></p>
 
 ---
 

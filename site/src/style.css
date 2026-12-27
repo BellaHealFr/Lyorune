@@ -263,6 +263,10 @@ input[type=radio], input[type=checkbox] { accent-color: var(--or); }
 .liste-fonctions h3 { margin: 0 0 2px; font: 700 18px "Alegreya Sans", sans-serif; color: var(--or-clair); letter-spacing: 0; }
 .liste-fonctions p { margin: 0; color: var(--doux); font-size: 16px; }
 
+/* Images de présentation, sous l'accueil */
+.presentation { display: grid; gap: 20px; padding-top: 20px; padding-bottom: 30px; }
+.presentation img { display: block; width: 100%; height: auto; border: 1px solid var(--cadre-clair); border-radius: 4px; }
+
 /* En jeu */
 .video figure { margin: 0 auto; max-width: 900px; }
 .video img, .video video { border: 1px solid var(--cadre-clair); border-radius: 4px; }

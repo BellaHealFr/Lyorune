@@ -9,7 +9,9 @@ ce que l'addon ne fait pas.
 
 | Fichier | Contenu |
 |---|---|
-| `banniere.jpg` | image d'en-tête des README et du site (placée à la main) |
+| `presentation.jpg` | image principale des README et du site, en anglais (illustration placée à la main, pas une capture) |
+| `presentation-groupes.jpg` | sa suite : de 5 à 40 joueurs (illustration placée à la main, pas une capture) |
+| `banniere.jpg` | ancienne image d'en-tête, gardée pour le kit presse et CurseForge (placée à la main) |
 | `cases.jpg` | les cases : vie, mana, soins et rôle |
 | `options.png` | la fenêtre d'options, thème Classique |
 | `options-moderne.png` | la fenêtre d'options, thème Moderne |

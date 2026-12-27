@@ -30,6 +30,8 @@
     "version": "Version <span data-version>{version}</span>, publiée le <time data-date datetime=\"{date_iso}\">{date}</time>",
     "infos": "Gratuit · Interface 16001 · En huit langues · Aucune dépendance",
     "groupe_alt": "Cinq cases de soin de Lyorune en plein combat",
+    "presentation_alt": "Lyorune en un coup d'œil : sorts sur les clics, rangement, formes de case, cadres de soin et buffs manquants (image en anglais)",
+    "groupes_alt": "Lyorune de 5 à 40 joueurs, en donjon, en raid et en champ de bataille (image en anglais)",
     "guide": "Guide du joueur",
     "guide_url": "https://github.com/BellaHealFr/Lyorune/blob/main/docs/TUTORIEL.md"
   },

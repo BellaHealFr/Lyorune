@@ -199,7 +199,11 @@ def bloc_accueil(t, c):
     <div class="fenetre-titre" aria-hidden="true">{t['demo']['groupe'].format(n=1)}</div>
     <div class="mini-groupe" data-mini></div>
   </div>
-</section>'''
+</section>
+<div class="presentation conteneur">
+  <img src="{c['racine']}images/captures/presentation.jpg?v={c['build']}" alt="{attr(h['presentation_alt'])}" width="1344" height="756">
+  <img src="{c['racine']}images/captures/presentation-groupes.jpg?v={c['build']}" alt="{attr(h['groupes_alt'])}" width="1344" height="756" loading="lazy">
+</div>'''
 
 
 def bloc_demo(t, c):

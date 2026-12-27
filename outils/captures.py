@@ -18,7 +18,7 @@ LARGEUR_MAX = 1600
 
 # (nom du fichier sans extension, légende française, légende anglaise)
 # themes-en.jpg (thèmes des fenêtres) est placée à la main juste avant la galerie.
-# banniere.jpg, dans le même dossier, est l'image d'en-tête : placée à la main en haut des deux pages et du site.
+# presentation.jpg et presentation-groupes.jpg, dans le même dossier, sont les images principales : placées à la main.
 CAPTURES = [
     ('cases', 'Les cases de Lyorune : vie, mana, soins et rôle d\'un coup d\'œil', 'Lyorune frames: health, mana, heals and role at a glance'),
     ('groupe', 'En donjon : tout le groupe sous les yeux', 'In a dungeon: the whole group at a glance'),

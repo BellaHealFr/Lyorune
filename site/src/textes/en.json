@@ -30,6 +30,8 @@
     "version": "Version <span data-version>{version}</span>, released <time data-date datetime=\"{date_iso}\">{date}</time>",
     "infos": "Free · Interface 16001 · In eight languages · No dependencies",
     "groupe_alt": "Five Lyorune healing frames in the middle of a fight",
+    "presentation_alt": "Lyorune at a glance: click-casting, sorting, frame styles, healing frames and missing buffs",
+    "groupes_alt": "Lyorune from 5 to 40 players, in dungeons, raids and battlegrounds",
     "guide": "Player guide",
     "guide_url": "https://github.com/BellaHealFr/Lyorune/blob/main/docs/GUIDE.en.md"
   },

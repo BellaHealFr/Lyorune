@@ -26,7 +26,9 @@
 <a href="README.fr.md">Version française</a>
 </p>
 
-<p align="center"><img src="docs/images/captures/banniere.jpg" alt="Lyorune, healing frames for World of Warcraft: Forever" width="100%"></p>
+<p align="center"><img src="docs/images/captures/presentation.jpg" alt="Lyorune at a glance: click-casting, sorting, frame styles, healing frames and missing buffs" width="100%"></p>
+
+<p align="center"><img src="docs/images/captures/presentation-groupes.jpg" alt="Lyorune from 5 to 40 players, in dungeons, raids and battlegrounds" width="100%"></p>
 
 ---
 
