@@ -1523,7 +1523,7 @@ Point fait le 1er décembre 2026 sur ce que Lyorune fait déjà :
   Branche `sauvetage-suite`.
 - [x] Relecture par 3 agents (25 décembre 2026). En champ de bataille, le prêtre la voit pour ses propres boucliers seulement (coups ennemis). Contrôle
   à dissiper toujours devant l'icône grise (niveaux de la case décalés de 2 : contrôle +8, textes +9, boisson et auras privées +10).
-- [ ] À essayer en jeu : le voile suit la vie basse en combat, et l'icône grise couvre bien l'autre.
+- [x] Essayé en jeu par l'auteur (27 décembre 2026) : le voile suit la vie basse en combat, et l'icône grise couvre bien l'autre.
 
 ## Étapes 47 et 48 : thèmes des fenêtres
 
