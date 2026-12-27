@@ -5,7 +5,7 @@
 ## Notes-deDE: Einfache, schnelle und elegante Heilrahmen für WoW Forever: Klickzauber für alle Eure Heilzauber und Buffs im Rang Eurer Wahl, mit Varianten auf Gegner, im PvP, auf Tanks und außerhalb des Kampfes
 ## Notes-esES: Marcos de sanación simples, rápidos y elegantes para WoW Forever: lanzamiento con clic de todas tus curas y buffs en el rango que elijas, con variantes en un enemigo, en JcJ, en un tanque y fuera de combate
 ## Notes-esMX: Marcos de sanación simples, rápidos y elegantes para WoW Forever: lanzamiento con clic de todas tus curas y buffs en el rango que elijas, con variantes en un enemigo, en JcJ, en un tanque y fuera de combate
-## Notes-ptBR: Quadros de cura simples, rápidos e elegantes para WoW Forever: lançar com clique todas as suas curas e buffs no posto que você escolher, com variantes num inimigo, em JxJ, num tanque e fora de combate
+## Notes-ptBR: Quadros de cura simples, rápidos e elegantes para WoW Forever: lançar com clique todas as suas curas e buffs no grau que você escolher, com variantes num inimigo, em JxJ, num tanque e fora de combate
 ## Notes-koKR: WoW Forever용 간단하고 빠르며 보기 좋은 치유 프레임: 모든 치유와 버프를 원하는 레벨로 클릭 시전하고, 적에게, PvP에서, 탱커에게, 비전투 중에 쓸 주문을 따로 정할 수 있습니다
 ## Notes-zhCN: 适用于WoW Forever的治疗框体，简单、快速、美观：点击即可施放你所有的治疗和增益，等级由你选择，并可为敌人、PvP、坦克和脱离战斗时设置不同的法术
 ## Notes-zhTW: 適用於WoW Forever的治療框架，簡單、快速、美觀：點擊即可施放你所有的治療和增益，等級由你選擇，並可為敵人、PvP、坦克和脫離戰鬥時設定不同的法術
@@ -23,7 +23,7 @@
 ## Category-esES: Marcos de unidades
 ## Category-esMX: Marcos de unidades
 ## Category-ptBR: Quadros de unidade
-## Category-koKR: 유닛 프레임
+## Category-koKR: 개체창
 ## Category-zhCN: 单位框体
 ## Category-zhTW: 單位框架
 ## SavedVariables: LyoruneDB

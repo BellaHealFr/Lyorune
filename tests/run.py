@@ -24785,6 +24785,26 @@ step("langues : annonces des jeux allemand, espagnol, portugais, coreen et chino
   Z:Refresh() Z:RefreshAlerts()
 end)
 
+step("langues : espagnol d'Amerique, la phrase de l'epee de Blizzard, le reste comme en Espagne", function()
+  local file = assert(io.open(ADDON_DIR .. "/Locales/esES.lua", "rb"))
+  local source, locale, read = file:read("*a"), GetLocale, {}
+  file:close()
+  for _, game in ipairs({ "esES", "esMX" }) do
+    local own = { translations = {} }
+    GetLocale = function() return game end
+    local ok, err = pcall(assert(loadstring(source)), "Lyorune", own)
+    GetLocale = locale
+    assert(ok, err)
+    read[game] = own.translations.esES
+  end
+  local blade, count = "« Quiconque prend cette épée s'empare d'un pouvoir éternel. »", 0
+  for key, text in pairs(read.esES) do
+    if read.esMX[key] ~= text then count = count + 1 assert(key == blade, "autre texte change : " .. key) end
+  end
+  assert(count == 1 and read.esMX[blade] == "«Quien empuñe esta espada ejercerá poder eterno.»", "phrase de l'epee en esMX")
+  assert(read.esES[blade] == "«Quien coja esta hoja obtendrá el poder eterno.»", "phrase de l'epee en esES")
+end)
+
 step("allegement : les textes des autres langues quittent la memoire", function()
   local all, saved = Z.translations, Z.db.language
   Z.translations = { enUS = all.enUS }
