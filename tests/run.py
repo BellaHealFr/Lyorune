@@ -13730,7 +13730,7 @@ end)
 
 step("1.50.0 : canal des soigneurs (eteint au depart, rejoint, nom de secours, quitte, /leave)", function()
   local db, char = Z.db, Z.char
-  assert(db.channelFR == false and db.channelEN == false and db.channelDE == false and db.channelES == false and db.channelPT == false, "canaux eteints au depart")
+  assert(db.channelFR == false and db.channelEN == false and db.channelDE == false and db.channelES == false and db.channelPT == false and db.channelKO == false, "canaux eteints au depart")
   FireEvent("PLAYER_ENTERING_WORLD") -- le premier regard attend que le jeu ait remis ses canaux
   assert(#CHANNEL_CALLS == 0, "canal rejoint sans action du joueur")
   assert(Z.notInProfile.channelFR and Z.notInProfile.channelEN and Z.notInProfile.channelDE and Z.notInProfile.channelLocks, "canal dans les profils")
@@ -23185,12 +23185,16 @@ step("refonte des options, sous-lot 10k2a : General et aide, onglet Reglages : l
     local w = Z:OptionsWindow()
     local page = w.Select("Général et aide")
     local settings = page.content.settings
-    -- Langue : six vignettes, chacune écrit « Soins en route » dans sa langue ; la mini-carte à droite
+    -- Langue : sept vignettes, chacune écrit « Soins en route » dans sa langue ; la mini-carte à droite
     local lang = settings.language
-    assert(lang.tiles and #lang.tiles == 6 and lang.label:GetText() == L["Langue de Lyorune (après /reload)"], "langue en vignettes")
+    assert(lang.tiles and #lang.tiles == 7 and lang.label:GetText() == L["Langue de Lyorune (après /reload)"], "langue en vignettes")
     local samples = {}
     for _, t in ipairs(lang.tiles) do samples[t.value] = t.art.text:GetText() end
-    assert(samples.AUTO == L["Langue du jeu"] and samples.frFR == "Soins en route" and samples.enUS == "Incoming heals" and samples.deDE == "Heilung naht" and samples.esES == "Curas en ruta" and samples.ptBR == "Curas por vir", "exemple de chaque langue")
+    for _, t in ipairs(lang.tiles) do
+      local own = t.value == "koKR"
+      assert((t.label._font == "Fonts\\2002.TTF") == own and (t.art.text._font == "Fonts\\2002.TTF") == own, "police de la vignette " .. t.value)
+    end
+    assert(samples.AUTO == L["Langue du jeu"] and samples.frFR == "Soins en route" and samples.enUS == "Incoming heals" and samples.deDE == "Heilung naht" and samples.esES == "Curas en ruta" and samples.ptBR == "Curas por vir" and samples.koKR == "들어오는 치유", "exemple de chaque langue")
     local map, windows, perf = unpack(page.bands)
     local mapPart, langPart, checkPart
     for _, part in ipairs(page.parts) do
@@ -24531,11 +24535,11 @@ step("langues : langue du jeu suivie, tous les textes traduits, formats gardes, 
   local ok, err = pcall(function()
     -- « Automatique » : la langue du jeu, l'anglais pour toute langue que Lyorune ne parle pas
     Z.db.language = "AUTO"
-    for game, dead in pairs({ frFR = "Mort", deDE = "Tot", enUS = "Dead", enGB = "Dead", esES = "Muerto", esMX = "Muerto", ptBR = "Morto", ruRU = "Dead" }) do
+    for game, dead in pairs({ frFR = "Mort", deDE = "Tot", enUS = "Dead", enGB = "Dead", esES = "Muerto", esMX = "Muerto", ptBR = "Morto", koKR = "죽음", ruRU = "Dead" }) do
       GetLocale = function() return game end
       Z:SetLanguage()
       assert(Z.L["Mort"] == dead, game .. " : " .. Z.L["Mort"])
-      assert(Z.decimalPoint == (dead == "Dead"), game .. " : point ou virgule")
+      assert(Z.decimalPoint == (dead == "Dead" or game == "koKR"), game .. " : point ou virgule")
     end
     -- le choix du joueur passe avant la langue du jeu
     GetLocale = function() return "deDE" end
@@ -24560,7 +24564,7 @@ step("langues : langue du jeu suivie, tous les textes traduits, formats gardes, 
     end
     local function Codes(text)
       local out = {}
-      for code in text:gmatch("%%%-?[%d%.]*[%a%%]") do out[#out + 1] = code end
+      for code in text:gmatch("%%%-?[%d%.]*[A-Za-z%%]") do out[#out + 1] = code end
       for code in text:gmatch("{%w+}") do out[#out + 1] = code end
       for code in text:gmatch("|[cr]") do out[#out + 1] = code end
       return table.concat(out, " ")
@@ -24587,12 +24591,88 @@ step("langues : langue du jeu suivie, tous les textes traduits, formats gardes, 
   assert(ok, err)
 end)
 
-step("langues : annonces des jeux allemand, espagnol et portugais (premier lancement, ancienne sauvegarde, reinitialisation), canaux hors du partage", function()
+step("langues : soins sur la duree lus dans les descriptions du jeu en allemand, en espagnol, en portugais et en coreen", function()
+  -- (textes du client 1.60.1.71619, table Spell, avec des nombres a la place des variables)
+  local function Hot(text, total, seconds, every, duration, ticks)
+    local a, b = Z.HotFromText(text, every, duration, ticks)
+    assert(a == total and b == seconds, text .. " : " .. tostring(a) .. ", " .. tostring(b))
+  end
+  Hot("Heilt das Ziel 15 Sek. lang um 1.245 Schadenspunkt(e).", 1245, 15, 3, 15)
+  Hot("Heilt ein befreundetes Ziel um 100 und über 21 Sek. um weitere 98.", 98, 21, 3, 21)
+  Hot("Heilt das Ziel und seine Gruppenmitglieder innerhalb von 40 Metern um ihn herum im Verlauf von 7 Sek. um 120 Gesundheit.", 120, 7, 1, 7)
+  Hot("Heilt ein befreundetes Ziel im Verlauf von 15 Sek. um 75 Gesundheit. Erhöht die Effektivität Eurer Einsätze um 25%.", 75, 15, 3)
+  Hot("Schleudert eine Salve heiligen Lichts auf das Ziel, die einem Gegner 50 Heiligschaden zufügt oder ein verbündetes Ziel sofort sowie 2 Sek. lang alle 1 Sek. um 60 Gesundheit heilt.", 180, 2, 1, 2, 3)
+  Hot("Heilt alle 3 Sekunden 45 Punkte Schaden.", 225, 15, 3, 15)
+  Hot("Cura el objetivo en 45 p. de daño durante 15 s.", 45, 15, 3, 15)
+  Hot("Cura $s1 pontos de vida de um alvo aliado e mais 98 ao longo de 21 s.", 98, 21, 3, 21)
+  Hot("15초에 걸쳐 대상의 생명력을 총 1,245만큼 회복시킵니다.", 1245, 15, 3, 15)
+  Hot("12초에 걸쳐 32의 생명력을 회복시킵니다.", 32, 12, 3, 12)
+  Hot("대상의 생명력을 100만큼 회복시키고 추가로 21초에 걸쳐 총 98의 생명력을 회복시킵니다.", 98, 21, 3, 21)
+  Hot("대상과 대상의 파티를 7초에 걸쳐 120만큼 치유합니다. 파티원이 대상의 40미터 내에 있어야 합니다.", 120, 7, 1, 7)
+  Hot("대상에게 신성한 빛의 화살을 날립니다. 적에게는 즉시, 그리고 2초 동안 1초마다 50의 신성 피해를 입히며, 아군에게는 같은 주기로 60만큼 생명력을 회복시킵니다.", 180, 2, 1, 2, 3)
+  Hot("매 3초마다 45의 생명력 회복", 225, 15, 3, 15)
+  local amount, seconds = Z.PendingFromText("다음 피해를 받을 때 800의 생명력을 회복하게 합니다. 20미터 반경 내의 파티원에게 전달됩니다. 최대 5번까지 이동하며, 매 이동 시 효과가 30초 동안 지속됩니다.")
+  assert(amount == 800 and seconds == 30, "Priere de guerison en coreen : " .. tostring(amount))
+  for text, heal in pairs({ ["대상의 생명력을 400~600만큼 회복시킵니다."] = 500, ["보호막을 생성하여 300의 피해를 흡수합니다. 30초 동안 지속됩니다."] = 300,
+    ["Heilt ein befreundetes Ziel um 400 bis 600 Punkt(e)."] = 500, ["zum Abschirmen und absorbiert dabei 300 Punkt(e) Schaden. Hält 30 Sek. lang an."] = 300,
+    ["Cura un objetivo amigo en 400 a 600 p."] = 500, ["Cura 450 pontos de vida de um alvo aliado."] = 450, ["para protegê-lo, absorvendo 300 de dano. Dura 30 s."] = 300 }) do
+    assert(Z.HealFromText(text) == heal, text .. " : " .. tostring(Z.HealFromText(text)))
+  end
+end)
+
+step("langues : police du coreen, noms des joueurs lisibles sur un client coreen", function()
+  local saved, locale = Z.db.language, GetLocale
+  local UI = Z.UI
+  local friz, morpheus, korean = "Fonts\\FRIZQT__.TTF", "Fonts\\MORPHEUS.TTF", "Fonts\\2002.TTF"
+  local function Play(game, language)
+    GetLocale = function() return game end
+    Z.db.language = language Z:SetLanguage()
+  end
+  local ok, err = pcall(function()
+    Play("frFR", "AUTO") -- rien ne change dans un jeu en lettres latines
+    assert(Z.FontFor(friz, true) == friz and Z.FontFor(morpheus) == morpheus and UI.Font() == STANDARD_TEXT_FONT)
+    assert(Z.LanguageFont("koKR") == korean and not Z.LanguageFont("deDE"), "police de la vignette")
+    Play("frFR", "koKR") -- coreen choisi dans un jeu francais : la police coreenne partout
+    assert(Z.FontFor(friz, true) == korean and Z.FontFor(morpheus) == korean and UI.Font() == korean)
+    Play("koKR", "AUTO") -- client coreen : sa police, deja la bonne
+    assert(Z.FontFor(friz, true) == STANDARD_TEXT_FONT and Z.FontFor(morpheus) == STANDARD_TEXT_FONT and not Z.LanguageFont("koKR"))
+    Play("koKR", "enUS") -- anglais dans un client coreen : titres du theme, noms des joueurs lisibles
+    assert(Z.FontFor(friz, true) == STANDARD_TEXT_FONT and Z.FontFor(morpheus) == morpheus)
+    Play("ruRU", "AUTO")
+    assert(Z.FontFor(friz, true) == STANDARD_TEXT_FONT, "nom russe illisible")
+    -- majuscule et minuscule : une lettre coreenne garde ses trois octets
+    assert(Z.UpperFirst("바") == "바" and Z.UpperFirst("cadre bleu") == "Cadre bleu" and Z.Lower("Rang 7 레벨 카") == "rang 7 레벨 카", "lettre coreenne abimee")
+    local low, up = string.lower, string.upper -- (un systeme qui change aussi les octets au-dessus de 127)
+    string.lower = function(s) return (low(s):gsub("[\192-\222]", function(c) return string.char(c:byte() + 32) end)) end
+    string.upper = function(s) return (up(s):gsub("[\224-\254]", function(c) return string.char(c:byte() - 32) end)) end
+    local kept = Z.UpperFirst("바") == "바" and Z.Lower("Rang 7 É 바") == "rang 7 É 바"
+    string.lower, string.upper = low, up
+    assert(kept, "lettre coreenne abimee par le systeme")
+    -- noms : espaces des bords, longueur comptee en lettres, nom court d'un sort
+    assert(Z.Trim(" \t사고 ") == "사고" and Z.Trim("  ") == "", "espaces des bords")
+    assert(Z.CleanPinName("바나나") == "바나나", "nom epingle")
+    local long = ("고"):rep(24)
+    assert(Z.ProfileName(" " .. long .. " ") == long and not Z.ProfileName(long .. "고") and not Z.ProfileName("a\1b") and not Z.ProfileName(" "), "nom de profil")
+    assert(Z.ShortSpell("신의 권능: 인내") == "인내" and Z.ShortSpell("Mot de pouvoir : Robustesse") == "Robustesse" and Z.ShortSpell("Soins") == "Soins" and Z.ShortSpell(nil) == "", "nom court")
+    -- les titres suivent
+    Play("frFR", "koKR")
+    local fs = UIParent:CreateFontString()
+    UI.HeadFont(fs) assert(fs._font == korean, "titre : " .. tostring(fs._font))
+    Z:Refresh() -- (une vraie case)
+    assert(Z.buttons[1].name._font == korean, "nom sur la case : " .. tostring(Z.buttons[1].name._font))
+  end)
+  GetLocale, Z.db.language = locale, saved
+  Z:SetLanguage()
+  Z:Refresh()
+  assert(ok, err)
+end)
+
+step("langues : annonces des jeux allemand, espagnol, portugais et coreen (premier lancement, ancienne sauvegarde, reinitialisation), canaux hors du partage", function()
   local savedDB, savedChar, locale, french = LyoruneDB, LyoruneCharDB, GetLocale, {}
   for key in pairs(Z.announceTexts.deDE) do french[key] = Z.defaults[key] end
   local en = Z.announceTexts.enUS
   local ok, err = pcall(function()
-    for game, code in pairs({ deDE = "deDE", esES = "esES", esMX = "esES", ptBR = "ptBR" }) do
+    for game, code in pairs({ deDE = "deDE", esES = "esES", esMX = "esES", ptBR = "ptBR", koKR = "koKR" }) do
     local own = Z.announceTexts[code]
     GetLocale = function() return game end
     LyoruneDB = {} FireEvent("ADDON_LOADED", "Lyorune")

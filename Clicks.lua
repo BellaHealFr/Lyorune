@@ -656,7 +656,7 @@ function Z.RankLabel(value)
 	if type(cast) ~= "number" and not unknown then return name end -- choix du rang éteint : le plus haut
 	if unknown then return "|cffff9933" .. name .. ", " .. L["rang inconnu de ce personnage"] .. "|r" end
 	local rank = Z.RankText(cast)
-	return rank ~= "" and ("%s, %s"):format(name, rank:lower()) or name
+	return rank ~= "" and ("%s, %s"):format(name, Z.Lower(rank)) or name
 end
 
 -- Début de macro qui relève un joueur mort avec le même clic (option « résurrection automatique »)
@@ -1162,7 +1162,7 @@ function Z:BarMacros()
 		local ref = Z.MacroRef(value)
 		if type(value) ~= "string" or value == "" or (value:sub(1, 1) == "@" and not ref) then return end
 		local macro = Z.IsMacro(value)
-		local rank = Z.db.rankChoice and Z.RankId(value) and Z.RankText(Z.RankId(value)):match("%d+")
+		local rank = Z.db.rankChoice and Z.RankId(value) and Z.RankText(Z.RankId(value)):match("[0-9]+")
 		local shown = rank and ("%s %s"):format(rank, select(2, Z.CastOf(value)) or value) or value -- « 2 Soins » : jamais le nom du rang le plus haut
 		local name = ref and Copies()[ref] or MacroName(ref or (macro and label) or shown) -- copie déjà glissée : la même
 		local body = BarBody(value)
@@ -1466,7 +1466,7 @@ end
 -- (n : le chiffre du texte « Rang 2 »), et top : le numéro de son rang le plus haut, même si le grimoire ne
 -- montre pas les autres (option du jeu « Tous les rangs » décochée).
 local function RankNumber(sub, fallback)
-	return tonumber(type(sub) == "string" and sub:match("%d+") or nil) or fallback
+	return tonumber(type(sub) == "string" and sub:match("[0-9]+") or nil) or fallback
 end
 
 -- Le jeu dit-il ce sort offensif ? (variante « sur un ennemi » ; sans réponse du jeu : non)
@@ -1556,7 +1556,7 @@ function Z:KnownSpells(side)
 	end
 	for _, spell in ipairs(spells) do
 		table.sort(spell.ranks, function(a, b) return a.n < b.n end)
-		if #spell.ranks == 1 and not (spell.ranks[1].sub or ""):find("%d") then spell.top = nil end -- sort sans rang
+		if #spell.ranks == 1 and not (spell.ranks[1].sub or ""):find("[0-9]") then spell.top = nil end -- sort sans rang
 	end
 
 	-- Grimoire illisible : on propose au moins les sorts connus de la classe

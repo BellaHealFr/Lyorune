@@ -6,6 +6,7 @@
 ## Notes-esES: Marcos de sanación simples, rápidos y elegantes para WoW Forever: lanzamiento con clic de todas tus curas y buffs en el rango que elijas, con variantes en un enemigo, en JcJ, en un tanque y fuera de combate
 ## Notes-esMX: Marcos de sanación simples, rápidos y elegantes para WoW Forever: lanzamiento con clic de todas tus curas y buffs en el rango que elijas, con variantes en un enemigo, en JcJ, en un tanque y fuera de combate
 ## Notes-ptBR: Quadros de cura simples, rápidos e elegantes para WoW Forever: lançar com clique todas as suas curas e buffs no posto que você escolher, com variantes num inimigo, em JxJ, num tanque e fora de combate
+## Notes-koKR: WoW Forever용 간단하고 빠르며 보기 좋은 치유 프레임: 모든 치유와 버프를 원하는 레벨로 클릭 시전하고, 적에게, PvP에서, 탱커에게, 비전투 중에 쓸 주문을 따로 정할 수 있습니다
 ## Author: BellaDroode
 ## X-License: Tous droits réservés (voir LICENSE)
 ## X-Website: https://github.com/BellaHealFr/Lyorune
@@ -20,6 +21,7 @@
 ## Category-esES: Marcos de unidades
 ## Category-esMX: Marcos de unidades
 ## Category-ptBR: Quadros de unidade
+## Category-koKR: 유닛 프레임
 ## SavedVariables: LyoruneDB
 ## SavedVariablesPerCharacter: LyoruneCharDB
 ## OptionalDeps: LibStub, LibSharedMedia-3.0, SharedMedia, ElvUI_Libraries
@@ -30,6 +32,7 @@ Locales\enUS.lua
 Locales\deDE.lua
 Locales\esES.lua
 Locales\ptBR.lua
+Locales\koKR.lua
 Log.lua
 About.lua
 Data.lua

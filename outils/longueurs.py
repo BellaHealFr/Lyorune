@@ -218,12 +218,13 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('langue')
     p.add_argument('--police', required=True)
+    p.add_argument('--police-langue', help="police de la traduction, si l'autre n'a pas ses lettres (coréen : malgun.ttf de Windows)")
     p.add_argument('--tout', action='store_true')
     p.add_argument('--lignes', action='store_true')
     a = p.parse_args()
     sys.stdout.reconfigure(encoding='utf-8')
     with concurrent.futures.ProcessPoolExecutor(2) as groupe: # les deux langues à la fois
-        fr, autre = groupe.map(releve, ('frFR', a.langue), (a.police, a.police))
+        fr, autre = groupe.map(releve, ('frFR', a.langue), (a.police, a.police_langue or a.police))
     print('%d textes mesurés (%d en français)' % (len(autre), len(fr)))
     if abs(len(autre) - len(fr)) > 20:
         print('ATTENTION : les deux langues ne créent pas les mêmes textes, la comparaison avec le français est moins sûre')

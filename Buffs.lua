@@ -1000,10 +1000,11 @@ local PANEL_OUTSET = 3 -- débord du fond de groupe autour des cases (Frames.lua
 local TEXT_MIN_W = 40 -- place du texte en dessous de laquelle le bandeau montre l'icône seule et « +N »
 local block
 
--- Nom court d'un sort : « Mot de pouvoir : Robustesse » devient « Robustesse »
+-- Nom court d'un sort : « Mot de pouvoir : Robustesse » devient « Robustesse », « 신의 권능: 인내 » devient « 인내 »
 local function ShortSpell(name)
-	return name and (name:match(".* : (.+)$") or name) or ""
+	return name and (name:match(".*: (.+)$") or name) or ""
 end
+Z.ShortSpell = ShortSpell
 
 local function Tile(index)
 	if tiles[index] then return tiles[index] end
@@ -1096,8 +1097,8 @@ local function StyleTile(tile, entry, others)
 	tile.icon:SetTexture(entry.icon or entry.check.icon)
 	tile.icon:ClearAllPoints()
 	tile.icon:SetSize(icon, icon)
-	tile.label:SetFont(theme.font, size, theme.flags)
-	tile.sub:SetFont(theme.font, size - 1, theme.flags)
+	tile.label:SetFont(Z.FontFor(theme.font, true), size, theme.flags)
+	tile.sub:SetFont(Z.FontFor(theme.font, true), size - 1, theme.flags)
 	tile.label:ClearAllPoints()
 	tile.sub:ClearAllPoints()
 	if narrow then -- icône seule, centrée ; « +N » dans son coin s'il reste d'autres buffs

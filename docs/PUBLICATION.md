@@ -33,7 +33,7 @@ Lyorune suit les [versions sémantiques](https://semver.org/lang/fr/) : `MAJEUR.
    La traduction est rangée dans `Locales/enUS.lua` (nouveautés affichées en jeu) et sert au journal anglais
    `CHANGELOG.en.md` et à la partie anglaise des notes de publication. Si vous l'oubliez, la commande liste les
    changements sans traduction : ajoutez-les dans `Locales/enUS.lua`, puis relancez `python outils/publier.py`.
-   Les nouveautés ne sont pas traduites dans les autres langues : un jeu en allemand, en espagnol ou en portugais les lit en anglais.
+   Les nouveautés ne sont pas traduites dans les autres langues : un jeu en allemand, en espagnol, en portugais ou en coréen les lit en anglais.
 
    Les badges « version » et « téléchargements » des README se mettent à jour tout seuls, toutes les heures et
    après chaque publication (`.github/workflows/badges.yml`, branche `badges`).

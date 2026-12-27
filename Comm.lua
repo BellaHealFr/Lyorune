@@ -174,7 +174,7 @@ local function Full(name)
 	local realm = GetNormalizedRealmName and GetNormalizedRealmName()
 	return realm and (name .. "-" .. realm) or name
 end
-local function Key(name) return (Full(name):gsub("[%s']", "")) end
+local function Key(name) return (Full(name):gsub("[ \t\r\n']", "")) end
 local function Short(name) return name:match("^[^-]+") or name end
 Z.CommKey = Key
 Z.CommShort = Short
@@ -458,7 +458,7 @@ end
 function Z:SendConfig(target)
 	local L = Z.L
 	if not Enabled() then return false, L["La synchronisation entre joueurs est coupée (chapitre Profils et partage)."] end
-	target = (target or ""):match("^%s*(.-)%s*$")
+	target = Z.Trim(target or "")
 	if target == "" then return false, L["Indiquez le nom du joueur."] end
 	local code = Z:Export()
 	local total = math.ceil(#code / CHUNK)
@@ -564,7 +564,7 @@ local function OnRes(arg, sender)
 	local from = Key(sender)
 	if arg == "-" or arg == "+" then return EndRes(from, arg == "+") end
 	-- « Nom-Royaume » (royaume vide sur WoW Forever), sans espace ni deux-points, d'une longueur raisonnable
-	if #arg > 60 or not arg:match("^[^%s:%-]+%-[^%s:%-]*$") then return end
+	if #arg > 60 or not arg:match("^[^ \t\r\n:%-]+%-[^ \t\r\n:%-]*$") then return end
 	StartRes(arg, from, Short(sender))
 end
 

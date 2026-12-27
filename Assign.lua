@@ -212,7 +212,7 @@ local function Encode(prefix, healer)
 	return text
 end
 
-local NAME = "^[^%s:,/=%-]+%-[^%s:,/=%-]*$" -- « Nom-Royaume », sans espace ni séparateur (royaume vide sur WoW Forever)
+local NAME = "^[^ \t\r\n:,/=%-]+%-[^ \t\r\n:,/=%-]*$" -- « Nom-Royaume », sans espace ni séparateur (royaume vide sur WoW Forever)
 
 local function Decode(body)
 	local name, numbers, list = body:match("^([^=]+)=(%d*)/(.*)$")

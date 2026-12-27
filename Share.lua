@@ -165,7 +165,7 @@ end
 
 -- Un nom de sort reçu d'un autre joueur : jamais une macro, jamais de saut de ligne (il finirait dans une commande)
 local function SafeSpell(raw)
-	return #raw > 0 and #raw <= 80 and not Z.IsMacro(raw) and not Z.MacroRef(raw) and not raw:find("%c")
+	return #raw > 0 and #raw <= 80 and not Z.IsMacro(raw) and not Z.MacroRef(raw) and not raw:find("[%z\1-\31\127]")
 end
 
 -- Renvoie true et un résumé, ou false et la raison du refus
@@ -629,8 +629,9 @@ end
 
 -- Un nom de profil : 1 à 24 caractères, sans caractère de contrôle. Renvoie le nom nettoyé, ou nil.
 function Z.ProfileName(text)
-	text = tostring(text or ""):match("^%s*(.-)%s*$")
-	if #text == 0 or #text > MAX_NAME or text:find("%c") then return nil end
+	text = Z.Trim(tostring(text or ""))
+	local letters = #text:gsub("[\128-\191]", "") -- (une lettre accentuée ou coréenne : plusieurs octets, comptée une fois)
+	if letters == 0 or letters > MAX_NAME or text:find("[%z\1-\31\127]") then return nil end
 	return text
 end
 

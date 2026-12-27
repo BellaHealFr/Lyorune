@@ -84,28 +84,39 @@ end
 -- Montant appris
 ----------------------------------------------------------------------------------------------------
 
--- « 1 234 », « 1,234 », « 1.234 » : un seul nombre (espaces insécables du client français compris)
+-- « 1 234 », « 1,234 », « 1.234 » : un seul nombre (espaces insécables du client français compris). « 15 Sek. » et
+-- « 15초 » deviennent « 15 s ». Second résultat : en allemand et en coréen, la durée s'écrit avant le soin. (Jamais %d
+-- ici : selon la langue du système, il prend aussi un octet d'une lettre coréenne.)
 local function Joined(text)
 	text = text:gsub("\194\160", " "):gsub("\226\128\175", " ")
-	local done
-	repeat text, done = text:gsub("(%d)[ ,%.](%d%d%d)%f[%D]", "%1%2") until done == 0
-	return text
+	local done, german, korean
+	repeat text, done = text:gsub("([0-9])[ ,%.]([0-9][0-9][0-9])%f[^0-9]", "%1%2") until done == 0
+	text, german = text:gsub("([0-9]) ?Sek", "%1 s")
+	text, korean = text:gsub("([0-9]) ?초", "%1 s")
+	if korean > 0 then text = text:gsub("[0-9]+의 신성 피해", "") end -- (Pénitence : ses dégâts passent avant son soin)
+	return text, german + korean > 0
 end
 
 -- Soin total et durée lus dans un texte du jeu (bulle d'aide, description) : « 98 points de vie supplémentaires
 -- en 21 sec », « 45 points de vie toutes les 3 sec pendant 15 sec », « Heals 45 damage every 3 seconds ».
 -- Chaque nombre suivi de « s » (sec, secondes, seconds) est une durée, et le nombre juste avant lui un soin :
--- celui de l'intervalle est un soin par coup. every, duration : connus de Data.lua ou de l'aura (nil possible).
+-- celui de l'intervalle est un soin par coup. En allemand et en coréen, le soin est le nombre juste après la durée :
+-- « Heilt das Ziel 15 Sek. lang um 45 », « 15초에 걸쳐 대상의 생명력을 총 45만큼 회복시킵니다 ».
+-- every, duration : connus de Data.lua ou de l'aura (nil possible).
 -- ticks : nombre de coups connu (une canalisation frappe aussi dès son début : Pénitence, 3 coups en 2 sec).
 -- Rend total, durée (ou nil, nil).
 function Z.HotFromText(text, every, duration, ticks)
 	if type(text) ~= "string" or issecret(text) or text == "" then return nil end
-	local found, amount, longest = {}, nil, nil
-	for number, after in Joined(text):gmatch("(%d+)(%s*%a?)") do
+	local found, amount, longest, before, durationFirst = {}, nil, nil, nil, nil
+	text, durationFirst = Joined(text)
+	for number, after in text:gmatch("([0-9]+)(%s*%a?)") do
 		local n = tonumber(number)
 		if after:find("^%s*s$") then
-			if amount then found[#found + 1] = { amount = amount, seconds = n } amount = nil end
+			if durationFirst then before = n
+			elseif amount then found[#found + 1] = { amount = amount, seconds = n } amount = nil end
 			if n ~= every and n > (longest or 0) then longest = n end
+		elseif durationFirst then
+			if before then found[#found + 1] = { amount = n, seconds = before } before = nil end
 		else
 			amount = n
 		end
@@ -128,7 +139,8 @@ end
 function Z.PendingFromText(text)
 	if type(text) ~= "string" or issecret(text) or text == "" then return nil end
 	local amount, longest
-	for number, after in Joined(text):gmatch("(%d+)(%s*%a?)") do
+	text = Joined(text)
+	for number, after in text:gmatch("([0-9]+)(%s*%a?)") do
 		local n = tonumber(number)
 		if after:find("^%s*s$") then
 			if n > (longest or 0) then longest = n end
@@ -142,17 +154,22 @@ end
 
 -- Soin direct (ou bouclier) lu dans la description d'un sort, pour le mode test : « Rend 1053 à 1206 points de
 -- vie » (la moyenne), « Rend 450 points de vie », « Absorbe 300 points de dégâts », « Heals for 1053 to 1206 ».
--- Rend le montant, ou nil.
+-- Rend le montant, ou nil. Une fourchette (« 400 bis 600 », « 400 a 600 », « 400~600 ») passe d'abord.
+local SPREADS = { "([0-9]+)%s*à%s*([0-9]+)%s*points de vie", "([0-9]+)%s+to%s+([0-9]+)", "([0-9]+) bis ([0-9]+)", "([0-9]+) a ([0-9]+)", "([0-9]+) ?~ ?([0-9]+)" }
+local AMOUNTS = { "([0-9]+)%s*points de vie", "[Aa]bsorb%a*%s+([0-9]+)", "[Aa]bsorbiert dabei ([0-9]+)", " um ([0-9]+)", " en ([0-9]+) p%.", "([0-9]+) pontos de vida",
+	"[Aa]bsorv%a* ([0-9]+)", "([0-9]+)만큼", "([0-9]+)의 피해를 흡수", "([0-9]+)의 생명력" }
 function Z.HealFromText(text)
 	if type(text) ~= "string" or issecret(text) or text == "" then return nil end
 	text = Joined(text)
-	local low, high = text:match("(%d+)%s*à%s*(%d+)%s*points de vie")
-	if not low then low, high = text:match("(%d+)%s+to%s+(%d+)") end
-	if low then return (tonumber(low) + tonumber(high)) / 2 end
-	local one = text:match("(%d+)%s*points de vie") or text:match("[Aa]bsorb%a*%s+(%d+)")
+	for _, pattern in ipairs(SPREADS) do
+		local low, high = text:match(pattern)
+		if low then return (tonumber(low) + tonumber(high)) / 2 end
+	end
+	local one
+	for _, pattern in ipairs(AMOUNTS) do one = one or text:match(pattern) end
 	if not one then -- « for 450 », jamais une durée (« for 30 min », « for 10 sec »)
 		local after
-		one, after = text:match("for%s+(%d+)(%s*%a*)")
+		one, after = text:match("for%s+([0-9]+)(%s*%a*)")
 		if after and after:find("^%s*[sm]") then one = nil end
 	end
 	one = tonumber(one)

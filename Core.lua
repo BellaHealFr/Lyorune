@@ -254,6 +254,7 @@ Z.defaults = {
 	channelDE = false,         -- (éteint au départ) rejoindre le canal des soigneurs en allemand, « LyoruneDE »
 	channelES = false,         -- (éteint au départ) rejoindre le canal des soigneurs en espagnol, « LyoruneES »
 	channelPT = false,         -- (éteint au départ) rejoindre le canal des soigneurs en portugais, « LyorunePT »
+	channelKO = false,         -- (éteint au départ) rejoindre le canal des soigneurs en coréen, « LyoruneKO »
 	channelLocks = {},         -- par faction et royaume (« Alliance-Royaume »), noms de canal refusés à l'entrée -> heure, passés un jour
 
 	-- Listes personnelles (noms de sorts)
@@ -386,13 +387,14 @@ Z.choices = {
 
 -- Langues de Lyorune, une ligne chacune, dans l'ordre des options : code du jeu, nom écrit dans sa langue, fin du
 -- nom de son canal (« LyoruneDE », réglage channelDE), libellé de sa case dans les options, virgule décimale, noms communs à majuscule,
--- second code du jeu lu par la même traduction (l'espagnol d'Amérique). Une langue traduite ailleurs que dans le code a son fichier Locales\<code>.lua ; un texte qui y manque s'écrit en anglais.
+-- second code du jeu lu par la même traduction (l'espagnol d'Amérique), police du jeu qui a ses lettres (présente dans tous les clients). Une langue traduite ailleurs que dans le code a son fichier Locales\<code>.lua ; un texte qui y manque s'écrit en anglais.
 Z.languages = {
 	{ code = "frFR", name = "Français", channel = "FR", label = "Canal en français", comma = true },
 	{ code = "enUS", name = "English", channel = "EN", label = "Canal en anglais" },
 	{ code = "deDE", name = "Deutsch", channel = "DE", label = "Canal en allemand", comma = true, capitals = true },
 	{ code = "esES", name = "Español", channel = "ES", label = "Canal en espagnol", comma = true, also = "esMX" },
 	{ code = "ptBR", name = "Português", channel = "PT", label = "Canal en portugais", comma = true },
+	{ code = "koKR", name = "한국어", channel = "KO", label = "Canal en coréen", font = "Fonts\\2002.TTF" },
 }
 local languageOf = {}
 for i, language in ipairs(Z.languages) do
@@ -421,7 +423,7 @@ Z.notInProfile = {
 	clickTrinkets = true, clickConflictAlert = true, trinketButtons = true, clickStats = true,
 	rankChoice = true, rankAdapt = true, clickVariants = true, enemyGuard = true, keyEnemy = true, charmMode = true, charmAlert = true, notebook = true, tallyExit = true,
 	rescue = true, rescueSpell = true, -- (sauvetage prêt : un choix de soigneur, un sort de ma classe, comme mes clics)
-	channelFR = true, channelEN = true, channelDE = true, channelES = true, channelPT = true, channelLocks = true,
+	channelFR = true, channelEN = true, channelDE = true, channelES = true, channelPT = true, channelKO = true, channelLocks = true,
 	extraTracked = true, ignoredNames = true, importantNames = true, shownDebuffs = true, pinned = true,
 	assignMark = true, assignGroups = true, assignPlayers = true, assignFade = true, assignAccept = true,
 	manaAlert = true, manaThreshold = true, manaText = true, regenAlert = true, regenThreshold = true, regenText = true,
@@ -464,19 +466,45 @@ function Z.GameLanguage()
 	return (languageOf[GetLocale()] or languageOf.enUS).code
 end
 
+-- Polices. Un client coréen, chinois ou russe donne à STANDARD_TEXT_FONT une police qui a ses lettres (interface du
+-- jeu : Blizzard_Fonts_Shared/Shared/GameFonts.xml) ; Friz Quadrata et les polices des titres ne les ont pas toutes.
+local OTHER_LETTERS = { koKR = true, zhCN = true, zhTW = true, ruRU = true }
+local ownFont -- police de la langue de Lyorune, si elle n'a pas l'alphabet latin
+local gameLetters -- vrai : un client coréen, chinois ou russe, où les noms des joueurs demandent la police du jeu
+
+-- Police à prendre pour écrire dans cette langue, nil si celle du jeu convient
+function Z.LanguageFont(code)
+	local language = languageOf[code]
+	return language and language ~= languageOf[GetLocale()] and language.font or nil
+end
+
+-- file : la police voulue par un thème (rien : celle du jeu) ; names : le texte peut être le nom d'un joueur
+function Z.FontFor(file, names)
+	return ownFont or not (names and gameLetters) and file or STANDARD_TEXT_FONT
+end
+
 function Z:SetLanguage()
 	local wanted = Z.db.language
 	if wanted == "AUTO" then wanted = Z.GameLanguage() end
 	local language = languageOf[wanted] or languageOf.enUS
 	activeTranslation = Z.translations[language.code] or NONE
 	spareTranslation = activeTranslation ~= NONE and language.code ~= "enUS" and Z.translations.enUS or NONE
-	Z.decimalPoint = not language.comma -- en anglais : 0.25 ; dans les autres langues : 0,25
+	Z.decimalPoint = not language.comma -- 0.25 en anglais et en coréen, 0,25 ailleurs
 	Z.keepCapitals = language.capitals
+	gameLetters = OTHER_LETTERS[GetLocale()]
+	ownFont = Z.LanguageFont(language.code) or language.font and STANDARD_TEXT_FONT or nil
 	Z.NameBindings()
 end
 
 -- Un nom au milieu d'une phrase : en minuscules, sauf dans une langue qui garde les majuscules de ses noms (allemand)
-function Z.MidSentence(text) return Z.keepCapitals and text or text:lower() end
+function Z.MidSentence(text) return Z.keepCapitals and text or Z.Lower(text) end
+
+-- Majuscules et minuscules des lettres sans accent seulement : selon la langue du système, lower et upper changent
+-- aussi un octet pris au milieu d'une lettre coréenne, qui devient illisible.
+function Z.Lower(text) return (text:gsub("[A-Z]+", string.lower)) end
+function Z.UpperFirst(text) return (text:gsub("^[a-z]", string.upper)) end
+-- Sans espaces au début ni à la fin (même raison : jamais %s ni %c sur un nom ou un texte du joueur)
+function Z.Trim(text) return (text:match("^[ \t\r\n]*(.-)[ \t\r\n]*$")) end
 
 -- Les textes des autres langues quittent la mémoire (la traduction anglaise compte plusieurs milliers de textes) :
 -- la langue choisie dans les options s'applique au prochain /reload, qui recharge tout.
@@ -886,6 +914,11 @@ Z.announceTexts = {
 		regenText = "Mana recuperado ({mana}%), vamos!",
 		resText = "Ressuscitando {nom}.",
 	},
+	koKR = {
+		manaText = "마나 부족: {mana}%! 마나 좀 채울게요.",
+		regenText = "마나 회복 완료 ({mana}%), 출발하죠!",
+		resText = "부활 시전 중: {nom}",
+	},
 }
 
 -- Où écrire à l'auteur : une seule liste, pour la fenêtre d'aide, le rapport de bug et les options. Un addon
@@ -1062,9 +1095,9 @@ SlashCmdList.LYORUNE = function(msg)
 end
 
 function Z.Command(msg)
-	msg = (msg or ""):match("^%s*(.-)%s*$")
+	msg = Z.Trim(msg or "")
 	-- « épingler » est comparé tel quel : lower() ne sait pas mettre en minuscules une lettre accentuée
-	local pinWord, pinName = msg:match("^(%S+)%s*(.-)$")
+	local pinWord, pinName = msg:match("^([^ \t\r\n]+)[ \t\r\n]*(.-)$")
 	local pin = pinWord == "épingler" or pinWord == "Épingler" or pinWord and (pinWord:lower() == "epingler" or pinWord:lower() == "pin")
 	local raw = msg -- (texte tapé, avant lower(), pour les mots accentués)
 	msg = msg:lower()
