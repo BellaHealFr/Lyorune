@@ -208,7 +208,7 @@ Au bas de la fenêtre d'options, une ligne de runes dorées s'illumine de temps 
 
 **Ce qu'elles disent :**
 
-> *« Quiconque s'emparera de cette lame détiendra un pouvoir éternel. »*
+> *« Quiconque prend cette épée s'empare d'un pouvoir éternel. »*
 >
 > En version originale : *"Whomsoever takes up this blade shall wield power eternal."*
 

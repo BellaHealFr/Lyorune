@@ -1995,7 +1995,7 @@ step("inscription runique", function()
   strip:Run("OnShow") strip:Run("OnEnter") strip:Run("OnLeave") strip:Run("OnHide")
   Z.db.showRunes = false Z:Refresh() assert(not strip:IsShown(), "runes encore visibles")
   Z.db.showRunes = true Z:Refresh() assert(strip:IsShown())
-  for _, key in ipairs({ "Inscription runique", "« Quiconque s'emparera de cette lame détiendra un pouvoir éternel. »",
+  for _, key in ipairs({ "Inscription runique", "« Quiconque prend cette épée s'empare d'un pouvoir éternel. »",
     "Runes du socle de Deuillegivre, déchiffrées par Muradin (Warcraft III).", "Clic gauche : ouvrir les options",
     "Clic droit : mode test", "Glisser : déplacer ce bouton" }) do
     assert(Z.translations.enUS[key], "sans traduction anglaise : " .. key)
@@ -22103,7 +22103,7 @@ step("refonte des options, sous-lot 10e2a : bandes du lancement et des rangs (so
     local s = page.content.settings
     assert(s.castOnDown.part.half and s.autoRes.part.half and not s.externalClicks.part.half, "colonnes de la maquette")
     assert(s.castOnDown.label:GetText() == L["Lancer dès l'appui"] and s.clickStats.label:GetText() == L["Compter mes clics et mes touches"], "noms courts")
-    for _, text in ipairs({ "Le sort part dès l'appui", "Rang le plus haut", "Votre raccourci de soin lance %s (%s en combat)", "Brute du Fléau",
+    for _, text in ipairs({ "Le sort part dès l'appui", "Rang le plus haut", "Votre raccourci de soin lance %s (%s en combat)", "Squelette",
       "Le résultat se voit dans « Mes raccourcis », plus haut : nombre de fois à droite, ligne jamais utilisée en pâle, bandeau du sort sans raccourci, clic pris par le jeu en orange." }) do
       assert(Z.translations.enUS[text], "sans traduction : " .. text)
     end

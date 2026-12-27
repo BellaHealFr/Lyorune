@@ -5484,7 +5484,7 @@ ILL.Behave = ILL.FollowClicks(ILL.Make(function()
 			end },
 		{ index = 6, w = 110, h = 38, pose = P({ class = "PALADIN", health = 0, name = "Kesh" }), go = "autoRes", caption = dead,
 			spell = db.autoRes and raise and res[1] or nil },
-		{ index = 7, w = 110, h = 38, pose = P({ health = 76, enemy = true, name = L["Brute du Fléau"], text = L["Cible"] }), go = "enemyGuard",
+		{ index = 7, w = 110, h = 38, pose = P({ health = 76, enemy = true, name = L["Squelette"], text = L["Cible"] }), go = "enemyGuard",
 			caption = L[db.enemyGuard and "Ennemi : un raccourci sans sort du côté « Ennemis » ne lance rien" or "Ennemi : votre soin part quand même"] },
 	}
 end, { "castOnDown", "autoRes", "enemyGuard" }))
@@ -5768,9 +5768,9 @@ ILL.ICONS = "Interface\\Icons\\"
 ILL.WORN = {
 	{ name = "Malédiction de faiblesse", dispelName = "Curse", texture = "Spell_Shadow_CurseOfTounges", left = 12, duration = 120 },
 	{ name = "Mot de l'ombre : Douleur", dispelName = "Magic", texture = "Spell_Shadow_ShadowWordPain", left = 10, duration = 18 },
-	{ name = "Venin de mantide", dispelName = "Poison", texture = "Ability_Poisons", left = 6, duration = 12 },
-	{ name = "Fièvre putride", dispelName = "Disease", texture = "Spell_Shadow_CreepingPlague", left = 15, duration = 30 },
-	{ name = "Coupure profonde", texture = "Ability_Gouge", left = 9, duration = 12 },
+	{ name = "Poison mortel", dispelName = "Poison", texture = "Ability_Rogue_DualWeild", left = 6, duration = 12 },
+	{ name = "Peste progressive", dispelName = "Disease", texture = "Spell_Nature_BloodLust", left = 15, duration = 30 },
+	{ name = "Blessures profondes", texture = "Ability_BackStab", left = 9, duration = 12 },
 	{ shown = true, left = 14, duration = 15 },
 	{ name = "Épuisement", texture = "Spell_Nature_Sleep", left = 580, duration = 600 },
 	{ name = "Hémorragie", texture = "Ability_Rogue_Rupture", left = 4, duration = 15 },
@@ -6259,8 +6259,8 @@ function ILL.PaintScreen(a)
 	end
 	if db.showTargetTarget then target[#target + 1] = group[1]; go = go or "showTargetTarget" end
 	if db.showFocus then target[#target + 1] = group[3]; go = go or "showFocus" end
-	if db.showFocusTarget then -- (maquette : « Brute » ; un ennemi n'a pas d'auras sur sa case, Auras.lua)
-		target[#target + 1] = { L["Brute"], enemy[1], enemy[2], enemy[3] }
+	if db.showFocusTarget then -- (maquette : un ennemi ; un ennemi n'a pas d'auras sur sa case, Auras.lua)
+		target[#target + 1] = { L["Squelette"], enemy[1], enemy[2], enemy[3] }
 		go = go or "showFocusTarget"
 	end
 	blocks.target:SetShown(#target > 0)
