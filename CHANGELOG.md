@@ -6,6 +6,17 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.84.0] - 2026-12-27
+
+### Ajouté
+
+- « Sauvetage prêt » (Vie et portée) : les prêtres peuvent choisir Mot de pouvoir : Bouclier comme sort d'urgence.
+- « Sauvetage prêt » : si Âme affaiblie empêche votre Bouclier, ou Longanimité votre Bénédiction de protection, une icône grise couvre celle du sort : il ne partirait pas sur ce joueur.
+
+### Corrigé
+
+- Âme affaiblie et Longanimité au bout de vos soins : un effet plus long posé par un joueur n'est plus pris pour l'une d'elles.
+
 ## [1.83.0] - 2026-12-25
 
 ### Ajouté
@@ -1588,6 +1599,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.84.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.83.0...v1.84.0
 [1.83.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.82.0...v1.83.0
 [1.82.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.81.0...v1.82.0
 [1.81.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.80.0...v1.81.0

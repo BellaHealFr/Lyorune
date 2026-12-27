@@ -6,6 +6,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.84.0] - 2026-12-27
+
+### Added
+
+- "Rescue ready" (Health and range): priests can choose Power Word: Shield as their emergency spell.
+- "Rescue ready": if Weakened Soul prevents your Shield, or Forbearance your Blessing of Protection, a grey icon covers the spell icon: it would not land on this player.
+
+### Fixed
+
+- Weakened Soul and Forbearance at the end of your heals: a longer effect applied by a player is no longer mistaken for one of them.
+
 ## [1.83.0] - 2026-12-25
 
 ### Added
@@ -1588,6 +1599,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.84.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.83.0...v1.84.0
 [1.83.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.82.0...v1.83.0
 [1.82.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.81.0...v1.82.0
 [1.81.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.80.0...v1.81.0

@@ -8,6 +8,18 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.84.0", date = "2026-12-27",
+		added = {
+			"« Sauvetage prêt » (Vie et portée) : les prêtres peuvent choisir Mot de pouvoir : Bouclier comme sort d'urgence.",
+			"« Sauvetage prêt » : si Âme affaiblie empêche votre Bouclier, ou Longanimité votre Bénédiction de protection, une icône grise couvre celle du sort : il ne partirait pas sur ce joueur.",
+		},
+		improved = {
+		},
+		fixed = {
+			"Âme affaiblie et Longanimité au bout de vos soins : un effet plus long posé par un joueur n'est plus pris pour l'une d'elles.",
+		},
+	},
+	{
 		version = "1.83.0", date = "2026-12-25",
 		added = {
 			"« Bénédictions supérieures » (Buffs et répartition) : pour les paladins, une seule ligne par classe quand tous ses joueurs attendent la même bénédiction de vous, avec le Symbole des rois compté. Classe mélangée : les simples restent proposées. Éteint au départ.",
