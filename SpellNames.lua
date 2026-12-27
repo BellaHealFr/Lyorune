@@ -10,7 +10,7 @@ local _, Z = ...
 
 local LISTS = { "extraTracked", "ignoredNames", "importantNames", "cooldownIgnored" }
 
--- Passe sur chaque nom de sort de ces réglages (clics, touches, variantes, listes) et le remplace par change(nom, jeu de
+-- Passe sur chaque nom de sort de ces réglages (clics, touches, variantes, coins de case, listes) et le remplace par change(nom, jeu de
 -- clics) ; le jeu de clics (« PRIEST », « PRIEST2 ») est nil pour une liste. Rangs fixes, actions et macros comprises :
 -- change rend ce qu'il ne connaît pas tel quel.
 function Z.EachSpellName(db, change)
@@ -25,14 +25,32 @@ function Z.EachSpellName(db, change)
 			for kind, value in pairs(entry) do entry[kind] = change(value, set) end
 		end
 	end
+	for class, corners in pairs(db.cornerSpells or {}) do
+		for point, name in pairs(corners) do corners[point] = change(name, class) end
+	end
 	for _, list in ipairs(LISTS) do
 		if type(db[list]) == "table" then
-			local renamed = {}
-			for name, value in pairs(db[list]) do renamed[change(name)] = value end
-			wipe(db[list])
-			for name, value in pairs(renamed) do db[list][name] = value end
+			local renamed, changed = {}, false
+			for name, value in pairs(db[list]) do
+				local new = change(name)
+				renamed[new], changed = value, changed or new ~= name
+			end
+			if changed then
+				wipe(db[list])
+				for name, value in pairs(renamed) do db[list][name] = value end
+			end
 		end
 	end
+end
+
+-- Numéro retenu pour ce nom : celui d'un raccourci, sinon celui d'une aura déjà vue (un affaiblissement n'est pas dans
+-- mon grimoire : seul LyoruneDB.auraIds le connaît, Containers.lua). Ou nil.
+function Z.SpellIdOf(name)
+	local ids, seen = Z.db.spellIds, Z.db.auraIds
+	local id = type(ids) == "table" and ids[name]
+	if id then return id end
+	seen = type(seen) == "table" and seen[name]
+	return type(seen) == "table" and next(seen) or nil
 end
 
 -- Nom de ce numéro dans mon jeu, ou nil
@@ -64,13 +82,19 @@ function Z.TranslateSpellNames()
 	local ids = type(db.spellIds) == "table" and db.spellIds or {}
 	local found = {}
 	local function Mine(value)
-		local name = NameOf(ids[value])
-		if name then found[name] = ids[value] end
+		local id = Z.SpellIdOf(value)
+		local name = NameOf(id)
+		if name then
+			found[name] = id
+			local seen = type(db.auraIds) == "table" and db.auraIds
+			if seen and seen[value] and not seen[name] then seen[name] = seen[value] end -- (lu par les places du jeu, Containers.lua)
+		end
 		return name or value
 	end
 	if db.spellLocale and db.spellLocale ~= game then
 		Z.EachSpellName(db, Mine)
 		if type(db.importBackup) == "table" then Z.EachSpellName(db.importBackup, Mine) end
+		for _, profile in pairs(type(db.profiles) == "table" and db.profiles or {}) do Z.EachSpellName(profile, Mine) end
 	end
 	db.spellLocale = game
 	if char.spellLocale and char.spellLocale ~= game then
@@ -78,6 +102,9 @@ function Z.TranslateSpellNames()
 		local asked = {}
 		for name in pairs(char.enemyAsked or {}) do asked[Mine(name)] = true end
 		char.enemyAsked = asked
+		for _, stats in pairs(char.clickStats or {}) do -- les comptes de mes clics suivent leur sort
+			for _, line in pairs(stats.lines or {}) do line.v = Mine(line.v) end
+		end
 	end
 	char.spellLocale = game
 	-- (les anciens noms restent retenus : un autre personnage peut encore les porter)

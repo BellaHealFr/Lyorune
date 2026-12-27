@@ -110,7 +110,7 @@ Pas de groupe sous la main ? Tapez `/lyorune test` : un faux groupe apparaît, a
 | `/lyorune souci` | Aide et signalement : rapport de bug, journal d'erreurs, où écrire |
 | `/lyorune nouveautes` | Voir les nouveautés, avec « Me montrer » pour aller au réglage |
 
-Le guide complet pour les joueurs est dans [docs/TUTORIEL.md](docs/TUTORIEL.md). En jeu, Lyorune suit la langue de votre jeu (français, anglais, allemand, espagnol, portugais, coréen, chinois simplifié ou traditionnel ; l'anglais pour les autres) : options, visite guidée et messages dans la discussion.
+Le guide complet pour les joueurs est dans [docs/TUTORIEL.md](docs/TUTORIEL.md). En jeu, Lyorune suit la langue de votre jeu (français, anglais, allemand, espagnol, portugais, coréen, chinois simplifié ou traditionnel ; l'anglais pour les autres) : options, visite guidée et messages dans la discussion. Les six nouvelles traductions restent à relire par des joueurs : un mot sonne faux ? [Dites-le-moi ici](https://github.com/BellaHealFr/Lyorune/issues/new?template=traduction.yml).
 
 ## Questions fréquentes
 

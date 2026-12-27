@@ -24925,13 +24925,13 @@ end)
 step("langues : mes raccourcis suivent un jeu passe dans une autre langue, et un code recu d'une autre langue", function()
   local db, char, locale = Z.db, Z.char, GetLocale
   local name, info = C_Spell.GetSpellName, C_Spell.GetSpellInfo
-  local tables = { "clicks", "hoverKeys", "clickVariants", "clickTrinkets", "extraTracked", "ignoredNames", "importantNames", "cooldownIgnored", "placement" }
-  local kept = { spellIds = db.spellIds, spellLocale = db.spellLocale, importBackup = db.importBackup }
-  local keptChar = { spellLocale = char.spellLocale, knownSpells = char.knownSpells, newSpells = char.newSpells, enemyAsked = char.enemyAsked }
+  local tables = { "clicks", "hoverKeys", "clickVariants", "clickTrinkets", "extraTracked", "ignoredNames", "importantNames", "cooldownIgnored", "placement", "cornerSpells", "profiles" }
+  local kept = { spellIds = db.spellIds, spellLocale = db.spellLocale, importBackup = db.importBackup, auraIds = db.auraIds }
+  local keptChar = { spellLocale = char.spellLocale, knownSpells = char.knownSpells, newSpells = char.newSpells, enemyAsked = char.enemyAsked, clickStats = char.clickStats }
   for _, key in ipairs(tables) do kept[key] = CopyTable(db[key] or {}) end
-  local width, set = db.width, Z:ClickSet()
-  local korean = { [2061] = "순간 치유", [139] = "소생" }
-  local french = { [2061] = name(2061), [139] = name(139) }
+  local width, set, bars = db.width, Z:ClickSet(), db.actionBarMacros
+  local korean = { [2061] = "순간 치유", [139] = "소생", [900001] = "본 저주" }
+  local french = { [2061] = name(2061), [139] = name(139), [900001] = "Mal vu" }
   assert(french[2061] and french[139], "sorts du faux client")
   local names = french
   -- (comme le jeu : le nom d'un numero toujours, le numero d'un nom seulement dans la langue du jeu)
@@ -24944,6 +24944,11 @@ step("langues : mes raccourcis suivent un jeu passe dans une autre langue, et un
     db.hoverKeys = { [set] = { { key = "F", spell = french[139] } } }
     db.clickVariants = { [set] = { ["1"] = { tank = french[139] } } }
     db.ignoredNames, db.importantNames, db.extraTracked = { ["Mal inconnu"] = true }, {}, { [french[139]] = true }
+    -- coin de case, profil enregistre, affaiblissement vu en jeu (absent du grimoire), comptes de mes clics
+    db.cornerSpells = { [Z.class] = { TOPLEFT = french[139], TOPRIGHT = "" } }
+    db.profiles = { Test = { cornerSpells = { [Z.class] = { TOPLEFT = french[139] } }, extraTracked = { [french[139]] = true } } }
+    db.importantNames["Mal vu"], db.auraIds = true, { ["Mal vu"] = { [900001] = true } }
+    char.clickStats = { [set] = { since = 1, lines = { ["1"] = { v = french[2061], n = 7 } } } }
   end
   local ok, err = pcall(function()
     db.spellIds, db.spellLocale, char.spellLocale = nil, nil, nil
@@ -24955,14 +24960,30 @@ step("langues : mes raccourcis suivent un jeu passe dans une autre langue, et un
     assert(db.clicks[set]["1"] == french[2061] and char.knownSpells, "meme langue : rien ne bouge")
     local code, short = Z:Export(), Z:Export(true)
     assert(code:find("n.2061=s", 1, true) and not short:find(";n.", 1, true) and code:sub(1, #short) == short, "numeros dans le code")
-    -- le jeu passe en coreen, puis revient en francais
+    -- le jeu passe en coreen, puis revient en francais ; la macro posee dans une barre est renommee, jamais recreee
+    db.actionBarMacros = true
+    Z:ApplyClicks()
+    local posed
+    for _, macro in ipairs(MACROS) do if macro.name:find("^Lyo:") and macro.body:find("%] " .. french[2061] .. "$") then posed = macro end end
+    assert(posed, "macro de barre")
     names, GetLocale = korean, function() return "koKR" end
     Z.TranslateSpellNames()
+    Z:ApplyClicks()
+    local still = false
+    for _, macro in ipairs(MACROS) do still = still or macro == posed end
+    assert(still and posed.body:find(korean[2061], 1, true) and posed.name:find("순간", 1, true), "macro de barre : " .. posed.name)
+    Z:RemoveBarMacros()
+    db.actionBarMacros = false
+    assert(db.auraIds["본 저주"][900001], "aura vue")
     local c = db.clicks[set]
     assert(c["1"] == korean[2061] and c["2"] == "@menu" and c["shift-1"] == "#139" and c["alt-3"] == "/cast " .. french[139], "clics : " .. tostring(c["1"]))
     assert(db.hoverKeys[set][1].spell == korean[139] and db.clickVariants[set]["1"].tank == korean[139], "touche ou variante")
     assert(db.extraTracked[korean[139]] and not db.extraTracked[french[139]] and db.ignoredNames["Mal inconnu"], "listes")
     assert(char.knownSpells == nil and char.enemyAsked[korean[139]], "sorts deja vus")
+    assert(db.cornerSpells[Z.class].TOPLEFT == korean[139] and db.cornerSpells[Z.class].TOPRIGHT == "", "coins de case")
+    assert(db.profiles.Test.cornerSpells[Z.class].TOPLEFT == korean[139] and db.profiles.Test.extraTracked[korean[139]], "profil enregistre")
+    assert(db.importantNames["본 저주"] and not db.importantNames["Mal vu"], "affaiblissement vu en jeu")
+    assert(char.clickStats[set].lines["1"].v == korean[2061] and char.clickStats[set].lines["1"].n == 7, "comptes des clics")
     names, GetLocale = french, locale
     Z.TranslateSpellNames()
     assert(db.clicks[set]["1"] == french[2061] and db.extraTracked[french[139]], "retour au francais")
@@ -24978,6 +24999,12 @@ step("langues : mes raccourcis suivent un jeu passe dans une autre langue, et un
     assert(message:find("^1 ") and message:find("gardés", 1, true), message)
     done, message = Z:Import("Lyorune2;c." .. set .. ".1=sFlash%20Heal")
     assert(not done and message:find("gardés", 1, true), "seulement des raccourcis illisibles")
+    -- un seul nom commun aux deux langues ne suffit pas ; mes listes restent aussi
+    db.importantNames = { [korean[900001]] = true }
+    done, message = Z:Import("Lyorune2;width=n130;l.importantNames=sBad%20Curse;c." .. set .. ".1=sFlash%20Heal;c." .. set .. ".2=sSmite%20X;c." .. set .. ".3=s"
+      .. korean[139]:gsub(".", function(c) return ("%%%02X"):format(c:byte()) end))
+    assert(done and db.clicks[set]["1"] == korean[139] and message:find("^1 ") and message:find("gardés", 1, true), "nom commun : " .. message)
+    assert(db.importantNames[korean[900001]] and not db.importantNames["Bad Curse"], "liste ecrasee")
     -- un code abime ne fait rien entrer par ses numeros
     done = Z:Import("Lyorune2;width=n120;n.99999999999=sX;n.2061=n5;n.=sX;n.7=s%2Fdance")
     assert(done and db.clicks[set]["1"] == korean[139], "numeros abimes")
@@ -24987,10 +25014,11 @@ step("langues : mes raccourcis suivent un jeu passe dans une autre langue, et un
     assert(done and db.clicks[set]["1"] == french[2061] and not message:find("gardés", 1, true), "code d'avant, meme langue")
   end)
   C_Spell.GetSpellName, C_Spell.GetSpellInfo, GetLocale = name, info, locale
-  for _, key in ipairs({ "spellIds", "spellLocale", "importBackup" }) do db[key] = kept[key] end
+  for _, key in ipairs({ "spellIds", "spellLocale", "importBackup", "auraIds" }) do db[key] = kept[key] end
   for _, key in ipairs(tables) do db[key] = kept[key] end
-  for _, key in ipairs({ "spellLocale", "knownSpells", "newSpells", "enemyAsked" }) do char[key] = keptChar[key] end
-  db.width = width
+  for _, key in ipairs({ "spellLocale", "knownSpells", "newSpells", "enemyAsked", "clickStats" }) do char[key] = keptChar[key] end
+  if db.actionBarMacros and not bars then Z:RemoveBarMacros() end
+  db.width, db.actionBarMacros = width, bars
   Z:Refresh() Z:ApplyClicks()
   assert(ok, err)
 end)

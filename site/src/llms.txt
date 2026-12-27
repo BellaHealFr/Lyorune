@@ -1,6 +1,6 @@
 # Lyorune
 
-> Lyorune is a free healing frames addon (raid frames with click casting) for World of Warcraft: Forever, the official Blizzard game (interface 16001). Made by BellaDroode. Available in French and English. Current version: {{version}}.
+> Lyorune is a free healing frames addon (raid frames with click casting) for World of Warcraft: Forever, the official Blizzard game (interface 16001). Made by BellaDroode. Available in English, French, German, Spanish, Portuguese, Korean and Chinese (Simplified and Traditional); it follows the language of the game. Current version: {{version}}.
 
 Lyorune shows the whole group or raid as frames and casts the healer's spells with one click on a player's frame. It is designed to be simple, light in combat (events per unit, no permanent loop) and pleasant to look at. It suits every healer class on WoW Forever: priest, druid, paladin and shaman. It never changes the game's frames or other addons' frames, so it runs alongside ElvUI, Clique and other interface addons. No dependencies.
 
@@ -20,7 +20,7 @@ Main features:
 - Profiles per group size, battleground and specialization, applied automatically; partial copy; sharing by code or in game; four ready-made profiles.
 - Test mode with a fake group of 5 to 40 players; built-in one-minute tutorial.
 - Options window in thirteen chapters, sorted by what the player looks at: a preview cell shows every setting live, a golden rune marks changed settings (one click resets them), and a search finds any setting; nine window looks: Modern, Classic, MMORPG, Christmas, and those of the four healing classes (druid, priest in Light or Shadow, paladin, shaman), with a "My class" choice.
-- Friends of Lyorune: healer's notebook with today's summary, healers' channel in French and in English.
+- Friends of Lyorune: healer's notebook with today's summary, healers' channels in the same eight languages.
 
 Keywords: World of Warcraft, World of Warcraft: Forever, WoW Forever, WoW addon, MMORPG, healing frames, raid frames, party frames, click casting, healer addon, dungeon, raid, PvP, battleground, arena.
 

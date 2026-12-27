@@ -2,7 +2,7 @@ WoWInterface : texte à coller dans « Description » (format BBCode). Mode d'em
 Ne collez pas ces lignes d'en-tête : copiez à partir de la ligne [center].
 Anglais seulement (décision de l'auteur, 1er décembre 2026) ; le français est sur Wago et GitHub.
 Résumé (160 caractères au plus) :
-  EN (137) : Healing frames for WoW Forever: your heals on every click from the first login, HoTs and dispels at a glance, light in combat. EN and FR.
+  EN (139) : Healing frames for WoW Forever: your heals on every click from the first login, HoTs and dispels at a glance, light in combat. 8 languages.
 Visuels : docs/images/pages (boutons, barres de runes, cartes par classe aux quatre thèmes), docs/images/captures (GIF du clic-soin, case annotée).
 ==================== à coller ci-dessous ====================
 
@@ -12,7 +12,7 @@ Visuels : docs/images/pages (boutons, barres de runes, cartes par classe aux qua
 
 [i]The light that guides every healer.[/i]
 
-[b]Available in English and in French.[/b] Lyorune follows your game's language: options, guided tour, news and chat messages, everything switches on its own.
+[b]Available in eight languages:[/b] English, French, German, Spanish, Portuguese, Korean and Chinese (Simplified and Traditional). Lyorune follows your game's language: options, guided tour and chat messages, everything switches on its own (the news of each version are in English and French). The six new translations are still to be proofread by players: if a word sounds wrong in your language, tell me on GitHub!
 
 [url=https://github.com/BellaHealFr/Lyorune/blob/main/docs/FEATURES.en.md][img]https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-fonctionnalites-en.png[/img][/url] [url=https://github.com/BellaHealFr/Lyorune/blob/main/docs/GUIDE.en.md][img]https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-guide-en.png[/img][/url] [url=https://discord.gg/uRaEPTGePu][img]https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-discord-en.png[/img][/url] [url=https://github.com/BellaHealFr/Lyorune/issues/new?template=bug_en.yml][img]https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-bug-en.png[/img][/url]
 
@@ -89,7 +89,7 @@ The tank who survives by a miracle. The mage who "just wanted to see". The heal 
 [*][b]Bring them back with the same click.[/b] On a fallen friend, your heal click casts your resurrection. The cell shows how long they have to accept, then a green check mark when they stand up. Summons too.
 [*][b]Mana calls, even with hidden mana.[/b] WoW Forever hides mana from addons. Lyorune still tells your group when you are low and when you are back in shape.
 [*][b]A healer's notebook.[/b] Your heals, resurrections and buffs, per character, with a summary when you leave a dungeon. It stays on your computer, just for you.
-[*][b]A healers' channel[/b], in English and in French, to chat with other healers about how you play. Only if you want to.
+[*][b]A healers' channel[/b] in each of the eight languages, to chat with other healers about how you play. Only if you want to.
 [/list]
 
 [img]https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/runes-chaman.png[/img]

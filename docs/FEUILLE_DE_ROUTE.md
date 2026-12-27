@@ -1554,6 +1554,16 @@ Moderne.
 - [x] Visite (carte « La fenêtre d'options »), guides, description (.toc, README, fonctionnalités, site, plateformes).
 - [x] Relecture, essai en jeu (« tout est ok », 4 décembre 2026), feu vert, publication en 1.65.0.
 
+## Étape 49 : huit langues (1.85.0)
+- [x] Interface, visite guidée et messages en allemand, espagnol, portugais, coréen, chinois simplifié et chinois traditionnel, avec les
+  termes du jeu ; langue du jeu suivie toute seule, police du jeu qui a les lettres de chaque langue
+- [x] Un canal des soigneurs par langue (LyoruneDE, LyoruneES, LyorunePT, LyoruneKO, LyoruneZH, LyoruneTW), éteints au départ
+- [x] Soins sur la durée lus dans les descriptions du jeu de chaque langue
+- [x] Raccourcis gardés quand le jeu change de langue, et dans une configuration reçue d'un joueur d'une autre langue
+- [ ] Traductions à relire par des joueurs de chaque langue (modèle de demande « Improve a translation »)
+
+Ni russe ni italien (décision de l'auteur, 27 décembre 2026). Les nouveautés de chaque version restent en français et en anglais.
+
 ## Fin d'une étape
 1. Tests hors jeu : `python tests/run.py .`, avec une étape de test pour chaque fonction nouvelle.
 2. Guide des joueurs (`docs/TUTORIEL.md`, `docs/GUIDE.en.md`), visite guidée en jeu, traduction anglaise.

@@ -1172,6 +1172,7 @@ function Z:BarMacros()
 		seen[name] = true
 		local plain = not (macro or ref)
 		list[#list + 1] = { name = name, body = body, spell = plain and value or nil, ref = ref,
+			key = plain and (Z.RankId(value) and value or Z.SpellIdOf(value)) or nil,
 			icon = plain and C_Spell.GetSpellTexture(Z.SpellOf(value)) or Z:MacroIcon(body) }
 	end
 	local clicks, keys = Z:GetClicks(), {}
@@ -1182,7 +1183,8 @@ function Z:BarMacros()
 	return list
 end
 
--- Les macros créées par Lyorune pour ce personnage : nom -> true
+-- Les macros créées par Lyorune pour ce personnage : nom -> true, ou ce qu'elle lance sans dépendre de la langue du jeu
+-- (numéro du sort, « #2054 » pour un rang fixe)
 local function Owned()
 	local char = Z.char or {}
 	char.barMacros = char.barMacros or {}
@@ -1245,6 +1247,22 @@ local function AddCopies(wanted, names)
 	end
 end
 
+-- Jeu passé dans une autre langue : la macro du même sort est renommée. Supprimée puis recréée, elle viderait son
+-- emplacement dans les barres du joueur.
+local function RenameMacros(wanted, names)
+	local owned, old = Owned(), {}
+	for name, key in pairs(owned) do
+		if key ~= true and not names[name] then old[key] = name end
+	end
+	for _, macro in ipairs(wanted) do
+		local name = macro.key and old[macro.key]
+		if name and GetMacroIndexByName(macro.name) == 0 then
+			EditMacro(GetMacroIndexByName(name), macro.name, nil, macro.body)
+			owned[name], owned[macro.name], old[macro.key] = nil, macro.key, nil
+		end
+	end
+end
+
 -- Nom libre pour une nouvelle copie : « Lyo:Nom », sinon « Lyo:No 2 », « Lyo:No 3 »...
 local function FreeCopyName(lib)
 	local taken = {}
@@ -1275,6 +1293,7 @@ function Z:SyncBarMacros()
 	end
 	for _, macro in ipairs(wanted) do names[macro.name] = true end
 	AddCopies(wanted, names)
+	RenameMacros(wanted, names)
 	EachOwnMacro(function(index, name)
 		if not names[name] then -- sort retiré de mes clics, macro supprimée de Mes macros
 			DeleteMacro(index)
@@ -1286,10 +1305,11 @@ function Z:SyncBarMacros()
 		if index and index > 0 then
 			-- une macro du joueur porte déjà ce nom : on la laisse telle quelle
 			if macro.body and owned[macro.name] and GetMacroBody(index) ~= macro.body then EditMacro(index, macro.name, nil, macro.body) end
+			if owned[macro.name] and macro.key then owned[macro.name] = macro.key end
 		elseif not macro.copy then -- une copie n'est créée qu'au glisser (Z:PickupGameCopy)
 			local _, used = GetNumMacros()
 			if used < (MAX_CHARACTER_MACROS or 30) and pcall(CreateMacro, macro.name, MACRO_ICON, macro.body, true) then
-				owned[macro.name] = true
+				owned[macro.name] = macro.key or true
 				created = created + 1
 			elseif not warnedFull then
 				warnedFull = true
@@ -1819,8 +1839,9 @@ function Z:CheckNewSpells()
 	if not char or not Z.clickDefaults[Z.class] then return end
 	local spells = Z:KnownSpells()
 	if #spells == 0 then return end -- grimoire pas encore chargé
-	local first = char.knownSpells == nil
 	char.knownSpells = char.knownSpells or {}
+	local first = true -- premier passage, ou jeu passé dans une autre langue : aucun de ces noms n'est connu, on les retient en silence
+	for _, spell in ipairs(spells) do first = first and not char.knownSpells[spell.name] end
 	char.newSpells = char.newSpells or {}
 	local skip, found = Excluded(), {}
 	for _, spell in ipairs(spells) do

@@ -28,7 +28,7 @@
     "auto": "Auto-updates through the app",
     "manuel": "Direct download",
     "version": "Version <span data-version>{version}</span>, released <time data-date datetime=\"{date_iso}\">{date}</time>",
-    "infos": "Free · Interface 16001 · English and French · No dependencies",
+    "infos": "Free · Interface 16001 · In eight languages · No dependencies",
     "groupe_alt": "Five Lyorune healing frames in the middle of a fight",
     "guide": "Player guide",
     "guide_url": "https://github.com/BellaHealFr/Lyorune/blob/main/docs/GUIDE.en.md"
@@ -125,7 +125,7 @@
       { "rune": "k", "titre": "Game key bindings", "texte": "In the game's key bindings, keys of your choice open the options, hide the frames, cast the next buff or start test mode." },
       { "rune": "y", "titre": "Macros on your bars", "texte": "Write a macro once, then put it on a click or drag it onto one of the game's action bars." },
       { "rune": "f", "titre": "A clear options window", "texte": "Thirteen chapters sorted by what you look at, a preview cell that shows every setting live, a golden rune on what you changed and a search that finds everything. Nine looks to choose from, including Christmas and the four healing classes." },
-      { "rune": "w", "titre": "Friends of Lyorune", "texte": "Your healer's notebook with today's summary, and the healers' channel in French and in English, if you want to join." }
+      { "rune": "w", "titre": "Friends of Lyorune", "texte": "Your healer's notebook with today's summary, and a healers' channel in each of the eight languages, if you want to join." }
     ],
     "elvui": "Lyorune never changes the game's frames or any other addon's: it runs alongside ElvUI, Clique and your other interface addons.",
     "tout": "See every feature",
@@ -255,7 +255,7 @@
     "court_titre": "Short description",
     "court": "Lyorune is a free healing frames addon for World of Warcraft: Forever. One-click healing, dispels, incoming heals, missing buffs: your whole group in front of your eyes, all your spells under your fingers.",
     "long_titre": "Long description",
-    "long": "Lyorune is a free healing frames addon for World of Warcraft: Forever, written by BellaDroode, a healer in the guild La Taverne Nocturne. Every mouse button casts the spell of your choice on a player's frame; the frame shows health, incoming heals, shields, mana, what to dispel and range, even while the game hides those values in combat. Five themes, four frame shapes, a fake group of 5 to 40 players to tune everything, and profiles you can share as a code. Lyorune is light, in English and French, and never changes the game's frames or any other addon's. It is available on CurseForge, Wago, WoWInterface and GitHub."
+    "long": "Lyorune is a free healing frames addon for World of Warcraft: Forever, written by BellaDroode, a healer in the guild La Taverne Nocturne. Every mouse button casts the spell of your choice on a player's frame; the frame shows health, incoming heals, shields, mana, what to dispel and range, even while the game hides those values in combat. Five themes, four frame shapes, a fake group of 5 to 40 players to tune everything, and profiles you can share as a code. Lyorune is light, speaks eight languages (English, French, German, Spanish, Portuguese, Korean and Chinese (Simplified and Traditional)) and never changes the game's frames or any other addon's. It is available on CurseForge, Wago, WoWInterface and GitHub."
   },
   "pied": {
     "code": "Source code",

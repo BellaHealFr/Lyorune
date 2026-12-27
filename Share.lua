@@ -123,12 +123,13 @@ function Z:Export(short)
 		end
 	end
 	if not short then -- « n.2061=sSoins%20rapides » : le numéro de chaque sort nommé plus haut (SpellNames.lua)
-		local ids, listed, names = Z.db.spellIds or {}, {}, {}
+		local listed, names = {}, {}
 		Z.EachSpellName({ clicks = Z.db.clicks, hoverKeys = Z.db.hoverKeys, clickVariants = Z.db.clickVariants, extraTracked = Z.db.extraTracked,
 			ignoredNames = Z.db.ignoredNames, importantNames = Z.db.importantNames }, function(value)
-			if ids[value] and not listed[value] then
+			local id = type(value) == "string" and not listed[value] and Z.SpellIdOf(value)
+			if id then
 				listed[value] = true
-				names[#names + 1] = "n." .. ids[value] .. "=s" .. Encode(value)
+				names[#names + 1] = "n." .. id .. "=s" .. Encode(value)
 			end
 			return value
 		end)
@@ -184,10 +185,13 @@ local function SafeSpell(raw)
 end
 
 -- Ce raccourci reçu lance-t-il un sort que mon jeu sait nommer ? Un des sorts proposés pour sa classe compte même s'il
--- n'est pas encore appris. nil : ce n'est pas un nom de sort (rang fixe, action).
-local function Readable(value, set)
-	if type(value) ~= "string" or not value:find("^[^@#]") then return nil end
-	for _, ids in pairs(Z.clickDefaults[set:match("^%u+")] or {}) do
+-- n'est pas encore appris (mine : ceux de ma classe). nil : pas un nom de sort (rang fixe, action), ou une classe dont
+-- Lyorune ne connaît pas les sorts : impossible de dire « autre langue » plutôt que « pas encore appris ».
+local function Readable(value, set, mine)
+	local class = set:match("^%u+")
+	if type(value) ~= "string" or not value:find("^[^@#]") or not Z.clickDefaults[class] then return nil end
+	if class == Z.class and mine[value] then return true end
+	for _, ids in pairs(Z.clickDefaults[class]) do
 		for _, id in ipairs(ids) do
 			if Z.SpellNameOf(id) == value then return true end
 		end
@@ -295,24 +299,31 @@ function Z:Import(code)
 	end
 
 	-- Sorts reçus par leur numéro : le nom de mon jeu remplace celui de l'expéditeur. Un code sans numéros (Lyorune plus
-	-- ancien) dont aucun sort ne m'est connu vient d'un jeu dans une autre langue : mes raccourcis restent.
+	-- ancien) dont la plupart des sorts me sont inconnus vient d'un jeu dans une autre langue : mes raccourcis restent.
 	local received = { clicks = clicks, hoverKeys = hovers, clickVariants = variants, extraTracked = lists.extraTracked,
 		ignoredNames = lists.ignoredNames, importantNames = lists.importantNames }
-	local good, bad = {}, {} -- jeux de clics où un sort au moins est connu, ou inconnu
+	local score, mine = {}, Z:ClassSpellNames() -- par jeu de clics : sorts connus moins sorts inconnus
+	local fromId = {}
 	Z.EachSpellName(received, function(value, set)
 		local name = Z.SpellNameOf(numbers[value])
 		if name and not SafeSpell(name) then name = nil end
+		if name then fromId[name] = true end
 		if set then
-			local readable = name ~= nil or Readable(value, set)
-			if readable then good[set] = true elseif readable == false then bad[set] = true end
+			local readable = name ~= nil or Readable(value, set, mine)
+			if readable ~= nil then score[set] = (score[set] or 0) + (readable and 1 or -1) end
 		end
 		return name or value
 	end)
 	local foreign = false
-	for set in pairs(bad) do foreign = foreign or not good[set] and set:match("^%u+") == Z.class end
+	for set, points in pairs(score) do foreign = foreign or points < 0 and set:match("^%u+") == Z.class end
 	if foreign then
-		for set in pairs(bad) do
-			if not good[set] then
+		for list, names in pairs(lists) do -- mes listes aussi, si aucun de leurs noms n'a de numéro
+			local size, numbered = 0, false
+			for name in pairs(names) do size, numbered = size + 1, numbered or fromId[name] end
+			if not numbered then lists[list], count = nil, count - size end
+		end
+		for set, points in pairs(score) do
+			if points < 0 then
 				for _, entry in pairs(variants[set] or {}) do
 					for _ in pairs(entry) do count = count - 1 end
 				end

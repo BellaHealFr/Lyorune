@@ -1,7 +1,7 @@
 <!--
 CurseForge (projet « Lyorune Healing », onglet Description, format Markdown) : texte à coller dans la description du projet. Mode d'emploi : LISEZMOI.md.
 Résumé (champ « Summary », 160 caractères au plus, en anglais) :
-  EN (137) : Healing frames for WoW Forever: your heals on every click from the first login, HoTs and dispels at a glance, light in combat. EN and FR.
+  EN (139) : Healing frames for WoW Forever: your heals on every click from the first login, HoTs and dispels at a glance, light in combat. 8 languages.
 Visuels : docs/images/pages (boutons, barres de runes, cartes par classe aux quatre thèmes), docs/images/captures (GIF du clic-soin, case annotée).
 Anglais seulement (décision de l'auteur, 1er décembre 2026) ; le français est sur Wago, WoWInterface et GitHub.
 -->
@@ -12,7 +12,7 @@ Anglais seulement (décision de l'auteur, 1er décembre 2026) ; le français est
 
 *The light that guides every healer.*
 
-**Available in English and in French.** Lyorune follows your game's language: options, guided tour, news and chat messages, everything switches on its own.
+**Available in eight languages:** English, French, German, Spanish, Portuguese, Korean and Chinese (Simplified and Traditional). Lyorune follows your game's language: options, guided tour and chat messages, everything switches on its own (the news of each version are in English and French). The six new translations are still to be proofread by players: if a word sounds wrong in your language, tell me on GitHub!
 
 | [![All features](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-fonctionnalites-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FEATURES.en.md) | [![Player guide](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-guide-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/GUIDE.en.md) | [![Discord](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-discord-en.png)](https://discord.gg/uRaEPTGePu) | [![Report a bug](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-bug-en.png)](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug_en.yml) |
 |:-:|:-:|:-:|:-:|
@@ -77,7 +77,7 @@ The tank who survives by a miracle. The mage who "just wanted to see". The heal 
 - **Bring them back with the same click.** On a fallen friend, your heal click casts your resurrection. The cell shows how long they have to accept, then a green check mark when they stand up. Summons too.
 - **Mana calls, even with hidden mana.** WoW Forever hides mana from addons. Lyorune still tells your group when you are low and when you are back in shape.
 - **A healer's notebook.** Your heals, resurrections and buffs, per character, with a summary when you leave a dungeon. It stays on your computer, just for you.
-- **A healers' channel**, in English and in French, to chat with other healers about how you play. Only if you want to.
+- **A healers' channel** in each of the eight languages, to chat with other healers about how you play. Only if you want to.
 
 ![](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/runes-chaman.png)
 
