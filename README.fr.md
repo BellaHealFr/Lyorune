@@ -36,6 +36,8 @@ Lyorune, ce sont des cadres de soin pour **World of Warcraft: Forever** : tout v
 
 Simple à régler, léger en combat, agréable à regarder. Je l'ai fait pour tous ceux qui aiment veiller sur les autres.
 
+**Huit langues :** Français · English · Deutsch · Español · Português · 한국어 · 简体中文 · 繁體中文. Lyorune suit tout seul la langue de votre jeu.
+
 <p align="center"><img src="docs/images/piliers.png" alt="Soignez avec précision, protégez vos alliés, anticipez chaque menace, devenez indispensable" width="100%"></p>
 
 ## Ce que Lyorune fait pour vous

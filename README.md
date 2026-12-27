@@ -36,6 +36,8 @@ Lyorune is a set of healing frames for **World of Warcraft: Forever**: your whol
 
 Easy to set up, light in combat, pleasant to look at. I made it for everyone who loves watching over others.
 
+**Eight languages:** English · Français · Deutsch · Español · Português · 한국어 · 简体中文 · 繁體中文. Lyorune follows the language of your game on its own.
+
 <table>
 <tr>
 <td align="center" width="25%"><img src="docs/images/piliers/soigner.png" alt="" width="150"><br><strong>HEAL</strong><br>with precision</td>
