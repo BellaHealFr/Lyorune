@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.85.2] - 2026-12-28
+
+### Fixed
+
+- Priest and paladin: the grey Weakened Soul or Forbearance icon no longer hides under a debuff to dispel. In Bar and Strip, it now has its own place, and the name gets a little shorter if the cell is low. Only very small cells still share that place.
+
 ## [1.85.1] - 2026-12-28
 
 ### Fixed
@@ -1621,6 +1627,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.85.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.1...v1.85.2
 [1.85.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.0...v1.85.1
 [1.85.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.84.0...v1.85.0
 [1.84.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.83.0...v1.84.0

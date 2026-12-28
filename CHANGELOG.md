@@ -6,6 +6,12 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.85.2] - 2026-12-28
+
+### Corrigé
+
+- Prêtre et paladin : l'icône grise d'Âme affaiblie ou de Longanimité ne se cache plus sous un affaiblissement à dissiper. En Barre et en Bandeau, elle a maintenant sa propre place, et le nom raccourcit un peu si la case est basse. Seules les très petites cases partagent encore cette place.
+
 ## [1.85.1] - 2026-12-28
 
 ### Corrigé
@@ -1621,6 +1627,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.85.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.1...v1.85.2
 [1.85.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.0...v1.85.1
 [1.85.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.84.0...v1.85.0
 [1.84.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.83.0...v1.84.0

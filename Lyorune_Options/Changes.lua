@@ -8,6 +8,16 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.85.2", date = "2026-12-28",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Prêtre et paladin : l'icône grise d'Âme affaiblie ou de Longanimité ne se cache plus sous un affaiblissement à dissiper. En Barre et en Bandeau, elle a maintenant sa propre place, et le nom raccourcit un peu si la case est basse. Seules les très petites cases partagent encore cette place.",
+		},
+	},
+	{
 		version = "1.85.1", date = "2026-12-28",
 		added = {
 		},
