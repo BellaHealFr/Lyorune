@@ -6,6 +6,12 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.85.1] - 2026-12-28
+
+### Corrigé
+
+- Répartir les soigneurs : une case cochée après l'envoi ne change plus la répartition en cours. Elle reste un brouillon jusqu'au prochain envoi, et un joueur qui rejoint le groupe reçoit bien la répartition envoyée.
+
 ## [1.85.0] - 2026-12-27
 
 ### Ajouté
@@ -1615,6 +1621,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.85.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.0...v1.85.1
 [1.85.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.84.0...v1.85.0
 [1.84.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.83.0...v1.84.0
 [1.83.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.82.0...v1.83.0

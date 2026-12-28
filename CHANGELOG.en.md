@@ -6,6 +6,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.85.1] - 2026-12-28
+
+### Fixed
+
+- Assign healers: a box ticked after sending no longer changes the current assignment. It stays a draft until you send again, and a player who joins the group gets the assignment you actually sent.
+
 ## [1.85.0] - 2026-12-27
 
 ### Added
@@ -1615,6 +1621,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.85.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.0...v1.85.1
 [1.85.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.84.0...v1.85.0
 [1.84.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.83.0...v1.84.0
 [1.83.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.82.0...v1.83.0

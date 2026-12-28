@@ -8,6 +8,16 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.85.1", date = "2026-12-28",
+		added = {
+		},
+		improved = {
+		},
+		fixed = {
+			"Répartir les soigneurs : une case cochée après l'envoi ne change plus la répartition en cours. Elle reste un brouillon jusqu'au prochain envoi, et un joueur qui rejoint le groupe reçoit bien la répartition envoyée.",
+		},
+	},
+	{
 		version = "1.85.0", date = "2026-12-27",
 		added = {
 			"Lyorune parle six langues de plus : allemand, espagnol, portugais, coréen, chinois simplifié et chinois traditionnel. La langue de votre jeu est suivie toute seule, et vous pouvez en choisir une autre (« Langue de Lyorune », Général et aide). Traductions à relire : un mot sonne faux ? Dites-le-nous sur GitHub.",
