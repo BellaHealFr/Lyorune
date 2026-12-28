@@ -8828,6 +8828,12 @@ step("etape 25, lot 2 : repartition du chef (droits, reception, envoi, blocage, 
     first = #ADDON_SENT + 1
     w.send:Run("OnClick")
     assert(ADDON_SENT[first] and ADDON_SENT[first].text:match("^A:%d+:1:%d:"), "envoi depuis la fenetre : " .. tostring(w.status:GetText()))
+    -- C104 : une case cochée après l'envoi reste un brouillon ; un nouveau venu reçoit ce qui a été envoyé
+    local sentBody = ADDON_SENT[first].text
+    w.rows[2].boxes[2]:Run("OnClick")
+    first = #ADDON_SENT + 1
+    Z.AssignNewMember("Apres")
+    assert(ADDON_SENT[first] and ADDON_SENT[first].text == sentBody, "C104 : brouillon envoye au nouveau venu : " .. tostring(ADDON_SENT[first] and ADDON_SENT[first].text))
     w.clear:Run("OnClick")
     assert(Z.char.assignShared == nil and ADDON_SENT[#ADDON_SENT].text:match(":0:0:$"), "effacer pour tous")
     w:Hide()

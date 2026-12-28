@@ -325,7 +325,7 @@ function Z:AssignSend(healers)
 	if GetTime() - lastSend < SEND_GAP then return false, L["Attendez quelques secondes avant de renvoyer."] end
 	local kept = {}
 	for key, healer in pairs(healers) do
-		if next(healer.groups) or next(healer.players) then kept[key] = healer end
+		if next(healer.groups) or next(healer.players) then kept[key] = CopyTable(healer) end -- (une copie : la fenêtre continue de changer son brouillon, C104)
 	end
 	local count = #SortedKeys(kept)
 	if count == 0 then return false, L["Choisissez au moins un groupe ou un joueur pour un soigneur."] end
