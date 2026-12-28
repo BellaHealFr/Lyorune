@@ -8164,6 +8164,152 @@ step("etape 23, lot 4 : liseré de ma mana basse au bord de l'écran (courbe du 
   assert(ok, err)
 end)
 
+step("etape 45 : cout du sort sur ma barre de mana, pendant l'incantation", function()
+  local b, L = Z.buttons[1], Z.L
+  local old = { on = Z.db.manaCost, bars = Z.db.manaBars, color = Z.db.manaColor, isUnit = UnitIsUnit, cost = C_Spell.GetSpellPowerCost, class = Z.class, cast = UnitCastingInfo, anchor = AnchorUtil }
+  local ok, err = pcall(function()
+    Z:ClearLog() -- (Z:Try garde les erreurs : comptees a la fin)
+    -- (toujours la dans le jeu ; retire du faux client par une etape d'avant, qui laisse ses conteneurs d'auras sur les cases)
+    AnchorUtil = { FlowDirection = { Right = 1, Left = 2, Up = 3, Down = 4 }, FlowLayoutAxis = { Horizontal = 1, Vertical = 2 } }
+    assert(Z.defaults.manaCost == false, "reglage manaCost : eteint au depart")
+    b:SetAttribute("unit", "player") b.unit = "player"
+    UnitIsUnit = function(a, c) return a == c end
+    local costs = { [2061] = { { type = 0, cost = 120 } }, [5019] = {}, [8] = { { type = 3, cost = 40 } }, [9] = { { type = 0, cost = MakeSecret() } },
+      [10] = { { type = 0, cost = 300, hasRequiredAura = false }, { type = 0, cost = 80, hasRequiredAura = true } }, [11] = { { type = 0, cost = 0 } },
+      [12] = { { type = 3, cost = 10, hasRequiredAura = false, requiredAuraID = 0 }, { type = 0, cost = 90, hasRequiredAura = false, requiredAuraID = 0 } },
+      [13] = { { type = 0, cost = 300, hasRequiredAura = false, requiredAuraID = 0 }, { type = 0, cost = 70, hasRequiredAura = true, requiredAuraID = 15473 } },
+      [14] = { { type = 0, cost = 50, hasRequiredAura = false, requiredAuraID = 15473 }, { type = 3, cost = 10, hasRequiredAura = false, requiredAuraID = 0 } } }
+    C_Spell.GetSpellPowerCost = function(id) return costs[id] end
+    local function Shown() return b.manaCost ~= nil and b.manaCost:IsShown() end
+    local function Cast(id, guid) FireEvent("UNIT_SPELLCAST_START", "player", guid or "g1", id) end
+    Z.class, Z.db.manaBars, Z.db.manaColor, Z.db.manaCost = "PRIEST", "ALL", "BLUE", false Z:Refresh()
+    Cast(2061)
+    assert(not Shown(), "montre malgre l'interrupteur coupe")
+    Z.db.manaCost = true Z:Refresh()
+    assert(b.powerShown, "barre de mana")
+    Cast(2061)
+    assert(Shown() and b.manaCost._value == 120 and b.manaCost:GetWidth() == b.barWidth and b.barWidth > 10, "cout absent")
+    assert(b.manaCost._max == UnitPowerMax("player", 0) and b.manaCost._barColor[1] == 1, "maximum de la barre, voile clair")
+    assert(b.manaCost:GetParent():DoesClipChildren() and not b.power:DoesClipChildren(), "rogne aux bords de la barre")
+    assert(b.manaCost._points.TOPRIGHT[2] == b.power:GetStatusBarTexture(), "accroche au bout de la mana")
+    assert(b.manaCost:GetFrameLevel() < b.powerText:GetParent():GetFrameLevel(), "cache le pourcentage")
+    -- un clic refuse ou un sort instantane pendant l'incantation : elle garde son cout
+    UnitCastingInfo = function() return "Soins" end
+    FireEvent("UNIT_SPELLCAST_FAILED", "player", "g2", 2061)
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "g3", 17)
+    assert(Shown(), "efface par un autre sort")
+    -- un rafraichissement aussi ; la case passe a un autre joueur : efface, et remis quand elle me revient
+    Z:Refresh()
+    assert(Shown(), "perdu par un rafraichissement")
+    b:SetAttribute("unit", "party1") Z.RefreshRoles()
+    assert(not Shown(), "reste sur la case d'un autre joueur")
+    b:SetAttribute("unit", "player") Z.RefreshRoles()
+    assert(Shown(), "pas remis sur ma case")
+    FireEvent("UNIT_SPELLCAST_STOP", "player", "g1", 2061)
+    assert(not Shown(), "reste apres l'incantation")
+    -- deux sorts enchaines : la fin du premier, en retard, laisse le cout du second
+    UnitCastingInfo = function() return "Soins" end
+    Cast(2061) Cast(10, "g2")
+    FireEvent("UNIT_SPELLCAST_STOP", "player", "g1", 2061)
+    assert(Shown() and b.manaCost._value == 80, "second sort efface par la fin du premier")
+    FireEvent("UNIT_SPELLCAST_STOP", "player", "g2", 10)
+    assert(not Shown(), "second sort : reste")
+    -- taille changee pendant l'incantation
+    Cast(2061)
+    local width = Z.db.width
+    Z.db.width = width + 40 Z:Refresh()
+    assert(Shown() and b.manaCost:GetWidth() == b.barWidth, "taille changee : ancienne largeur")
+    Z.db.width = width Z:Refresh()
+    -- mana maximum secrete : passee telle quelle au jeu
+    local powerMax = UnitPowerMax
+    UnitPowerMax = function() return MakeSecret() end
+    local fine, why = pcall(Cast, 2061)
+    UnitPowerMax = powerMax
+    assert(fine and Shown(), "mana maximum secrete : " .. tostring(why))
+    -- numeros secrets : seule la fin de l'incantation l'efface
+    Cast(2061, MakeSecret())
+    FireEvent("UNIT_SPELLCAST_FAILED", "player", MakeSecret(), 2061)
+    assert(Shown(), "numero secret : efface trop tot")
+    UnitCastingInfo = function() end
+    FireEvent("UNIT_SPELLCAST_INTERRUPTED", "player", MakeSecret(), 2061)
+    assert(not Shown(), "numero secret : reste")
+    -- rien : sans cout, energie, cout secret, cout nul, numero de sort secret, sort inconnu
+    for _, id in ipairs({ 5019, 8, 9, 11, 14, 7620 }) do
+      Cast(id)
+      assert(not Shown(), "cout montre pour " .. id)
+    end
+    Cast(MakeSecret())
+    assert(not Shown(), "numero de sort secret")
+    Cast(10)
+    assert(Shown() and b.manaCost._value == 80, "plusieurs couts : celui qui s'applique")
+    Cast(12)
+    assert(Shown() and b.manaCost._value == 90, "deux ressources, sans effet demande")
+    Cast(13)
+    assert(Shown() and b.manaCost._value == 70, "l'effet passe devant le cout de base")
+    -- barre blanche : voile sombre
+    Z.db.manaColor = "WHITE" Cast(2061)
+    assert(Shown() and b.manaCost._barColor[1] < 0.2, "barre blanche : voile sombre")
+    -- barre de mana cachee, interrupteur coupe pendant l'incantation
+    Z.db.manaBars = "OFF" Z:Refresh()
+    assert(not Shown(), "sans barre de mana")
+    Z.db.manaBars = "ALL" Z:Refresh()
+    assert(Shown(), "barre de mana revenue")
+    Z.db.manaCost = false Z:Refresh()
+    assert(not Shown(), "interrupteur : reste")
+    -- mode test : sur ma case du faux groupe, efface meme si le mode test se ferme avant la fin
+    Z.db.manaCost = true Z:Refresh()
+    Z:TogglePreview()
+    local fake = Z.PreviewMyCell()
+    assert(fake and fake.powerShown, "ma case du faux groupe")
+    Cast(2061)
+    assert(fake.manaCost and fake.manaCost:IsShown(), "mode test")
+    Z.db.manaColor = "BLUE" Z:Refresh()
+    fake = Z.PreviewMyCell()
+    assert(fake.manaCost:IsShown() and fake.manaCost._barColor[1] == 1, "mode test : teinte changee pendant l'incantation")
+    Z:TogglePreview()
+    FireEvent("UNIT_SPELLCAST_STOP", "player", "g1", 2061)
+    assert(not fake.manaCost:IsShown(), "mode test ferme : reste")
+    -- options : la bande le montre, et dit quand il est coupe
+    Z:ToggleOptions("Alertes")
+    local page = Z:OptionsWindow().Select("Alertes")
+    local fig = page.bands[4].figs[3]
+    Z.SetOptions({ manaCost = false })
+    assert(fig.said == L["Coût du sort non montré"] and not fig.arts["mon sort"].cell.manaCost:IsShown(), "bande : coupe")
+    assert(page.bands[4].scale == 1, "bande : trop large, reduite a " .. page.bands[4].scale)
+    Z.SetOptions({ manaCost = true })
+    assert(fig.arts["mon sort"].cell.manaCost:IsShown(), "bande : montre")
+    Cast(2061) FireEvent("UNIT_SPELLCAST_STOP", "player", "g1", 2061)
+    assert(fig.arts["mon sort"].cell.manaCost:IsShown(), "bande : effacee par un vrai sort")
+    -- barre de mana des soigneurs seulement, et je suis tank : ni image, ni legende, ni phrase de la visite
+    local unitRole = Z.UnitRole
+    local good, bad = pcall(function()
+      Z.UnitRole = function() return "TANK" end
+      Z.SetOptions({ manaBars = "HEALERS" })
+      assert(not Z.ManaCostSeen() and fig.said == L["Coût du sort non montré"] and not fig.arts["mon sort"].cell.manaCost:IsShown(), "bande : tank sans barre de mana")
+      Z.UnitRole = function() return "HEALER" end
+      Z.SetOptions({ manaBars = "ALL" }) Z.SetOptions({ manaBars = "HEALERS" })
+      assert(Z.ManaCostSeen() and fig.arts["mon sort"].cell.manaCost:IsShown(), "bande : soigneur")
+    end)
+    Z.UnitRole = unitRole
+    assert(good, bad)
+    Z.SetOptions({ manaBars = "OFF" })
+    assert(not fig.arts["mon sort"].cell.manaCost:IsShown() and page.content.settings.manaCost.part.dimmed, "bande : sans barre de mana")
+    Z:OptionsWindow():Hide()
+    -- classe sans mana : rien n'est ecoute
+    Z.db.manaBars, Z.class, POWER_TYPE = "ALL", "ROGUE", 3 Z:Refresh()
+    Cast(2061)
+    assert(not Shown() and not Z.ManaCostSeen(), "classe sans mana")
+    assert(Z.ErrorCount() == 0, "erreur avalee : " .. tostring(Z.LastError() and Z.LastError().message))
+  end)
+  POWER_TYPE = nil
+  FireEvent("UNIT_SPELLCAST_STOP", "player", "g1", 2061)
+  if Z.previewActive then Z:TogglePreview() end
+  Z.db.manaCost, Z.db.manaBars, Z.db.manaColor, UnitIsUnit, C_Spell.GetSpellPowerCost, Z.class, UnitCastingInfo = old.on, old.bars, old.color, old.isUnit, old.cost, old.class, old.cast
+  Z:Refresh()
+  AnchorUtil = old.anchor
+  assert(ok, err)
+end)
+
 step("etape 23, lot 5 : regle des 5 secondes, un trait qui se vide sur ma case apres un sort paye en mana", function()
   local kept, isUnit, cost, class = Z.db.fiveSecondRule, UnitIsUnit, C_Spell.GetSpellPowerCost, Z.class
   local ok, err = pcall(function()

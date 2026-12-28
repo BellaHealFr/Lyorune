@@ -987,6 +987,7 @@ local function UpdateRole(b)
 		-- leur repère gris aussi (posé sur le bouton du jeu, C92) : véhicule, sans changement d'aura
 		if Z.QueueAuras then Z.QueueAuras(b) end
 	end
+	if Z.ShowManaCost then Z.ShowManaCost(b) end -- coût de mon sort : la case change de joueur ou de ressource (Mana.lua)
 	-- Mana basse d'un soigneur (seulement si le jeu a UnitPowerPercent : jamais de comparaison de la mana)
 	local drop = (hasMana and (tonumber(db.lowManaHealers) or 0) > 0 and role == "HEALER" and UnitPowerPercent ~= nil) or false
 	if drop ~= b.lowManaShown then
@@ -1749,6 +1750,7 @@ local function Style(b, rows, partsOnly)
 	-- Couleur posée après la texture : le jeu remet en blanc toute nouvelle texture de barre
 	b.power:SetStatusBarColor(Z.PowerColor(b.powerType or MANA, b.powerToken))
 	b.power:SetHeight(Z.PowerHeight())
+	b.barWidth = width - 2 * inset -- largeur des barres (coût de mon sort, Mana.lua)
 	b.powerText:SetFont(Z.FontFor(theme.font, true), PERCENT_HEIGHT, "OUTLINE")
 	local threatHeight = math.max(2, math.floor(height / 18))
 	b.threatBar:SetHeight(threatHeight)
@@ -3402,6 +3404,7 @@ function Z:Refresh()
 	if Z.RefreshGroupCooldowns then Z:RefreshGroupCooldowns() end
 	if Z.RefreshManaEdge then Z:RefreshManaEdge() end
 	if Z.RefreshFiveSecondRule then Z:RefreshFiveSecondRule() end
+	if Z.RefreshManaCost then Z:RefreshManaCost() end
 	if Z.KeepOnScreen then Z.KeepOnScreen() end -- taille du groupe et de sa pile, pour le bord de l'écran (C100)
 end
 

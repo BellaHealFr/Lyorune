@@ -208,6 +208,7 @@ Z.defaults = {
 	powerHeight = 4,           -- hauteur de la barre de mana, en pixels
 	manaColor = "BLUE",        -- couleur de la barre de mana (teintes de Z.manaColors, Frames.lua)
 	fiveSecondRule = true,     -- (allumé au départ depuis la refonte des options, choix de l'auteur) trait sur ma case pendant les 5 secondes sans régénération après un sort (Mana.lua)
+	manaCost = false,          -- pendant mon incantation, la mana que le sort va prendre, au bout de ma barre de mana (Mana.lua)
 	manaEdge = 20,             -- liseré bleu au bord de l'écran quand ma mana passe sous ce % (0 : jamais ; courbe du jeu)
 	lowManaHealers = 20,       -- icône de boisson sur la case d'un soigneur sous ce % de mana (0 : jamais ; courbe du jeu, marche en combat)
 	drinkHealers = true,       -- soigneur qui boit : l'icône de sa boisson à côté de sa mana basse (Z.drinkSpells, Data.lua)

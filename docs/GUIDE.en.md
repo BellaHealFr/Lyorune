@@ -495,7 +495,7 @@ This chapter gathers what only matters in battlegrounds. What also works in dung
 
 ## 10. Announcements and your mana signals
 
-**Alerts** chapter: Lyorune can announce that your mana is low, that it is back, and that you are resurrecting a player. Each announcement is turned on separately and its wording is yours. Write `{mana}` for your mana percentage and `{nom}` for the resurrected player. The thresholds are set with "Low mana threshold" and "Mana back up threshold" (always at least 10 points above the first). The channel ("Say" or "Party or raid") is chosen with thumbnails. Each part opens on a picture: your screen with the announcement in blue at the top and the chat, one line per ticked announcement, with your real texts ("Test" sends the announcement and lights its line for a moment, even unticked); the curve of your mana during a fight, with its two thresholds and what goes off at each (announcement, sound, or nothing); a small screen at 12% mana with the chosen edge, and your frame with the five-second line emptying (still under "Reduced motion"). For a class without mana (warrior, rogue), the mana alerts are greyed: only the resurrection one is useful.
+**Alerts** chapter: Lyorune can announce that your mana is low, that it is back, and that you are resurrecting a player. Each announcement is turned on separately and its wording is yours. Write `{mana}` for your mana percentage and `{nom}` for the resurrected player. The thresholds are set with "Low mana threshold" and "Mana back up threshold" (always at least 10 points above the first). The channel ("Say" or "Party or raid") is chosen with thumbnails. Each part opens on a picture: your screen with the announcement in blue at the top and the chat, one line per ticked announcement, with your real texts ("Test" sends the announcement and lights its line for a moment, even unticked); the curve of your mana during a fight, with its two thresholds and what goes off at each (announcement, sound, or nothing); a small screen at 12% mana with the chosen edge, your frame with the five-second line emptying (still under "Reduced motion"), and the same frame during a cast, with the spell cost. For a class without mana (warrior, rogue), the mana alerts are greyed: only the resurrection one is useful.
 
 Good to know: outside dungeons and raids, the game does not let an addon write in /say on its own. The announcement then goes to the party channel.
 
@@ -503,7 +503,9 @@ Good to know: outside dungeons and raids, the game does not let an addon write i
 
 **Five-second rule on my frame** (My mana signals part, on at first): after a spell that costs mana, the game stops your regeneration for 5 seconds. A thin line, just above the mana bar of your own frame, empties during that time: once it is gone, your mana comes back again. Waiting for it to end before the next heal, when the group allows it, makes your mana last. A wand or an item does not restart it.
 
-**Sound when my mana is low** (same part, off at first): an alert sound when your mana drops below the "Low mana threshold (%)", even when the announcement is off.
+**Spell cost on my mana bar** (same part, off at first): while you cast, the mana the spell will take stands out at the end of your mana bar, on your frame. You see what you will have left before the spell ends. Nothing for an instant or channelled spell: its cost goes right at the start. Your mana bar must be shown ("Mana bar", Look chapter); a taller bar makes the cost easier to read.
+
+**Sound when my mana is low** (My mana, low then back up part, off at first): an alert sound when your mana drops below the "Low mana threshold (%)", even when the announcement is off.
 
 ## 11. Profiles and sharing
 

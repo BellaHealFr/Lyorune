@@ -5,6 +5,8 @@
 --   2. Règle des 5 secondes (réglage « fiveSecondRule ») : après un sort qui coûte de la mana, le jeu coupe ma
 --      régénération pendant 5 secondes. Un trait fin sur ma propre case se vide pendant ce temps : quand il a
 --      disparu, ma mana remonte de nouveau.
+--   3. Coût du sort (réglage « manaCost ») : pendant mon incantation, la mana que le sort va prendre, au bout de
+--      ma barre de mana.
 -- Sur WoW Forever, ma mana est secrète, même hors combat : aucune comparaison possible. Le jeu calcule lui-même
 -- l'opacité du liseré à partir d'une courbe (UnitPowerPercent), Lyorune la passe telle quelle à SetAlpha.
 -- Le liseré est un cadre de Lyorune posé sur l'écran, jamais cliquable, sous toutes les fenêtres du jeu.
@@ -239,7 +241,151 @@ function Z:RefreshFiveSecondRule()
 	pcall(ruleEvents.RegisterUnitEvent, ruleEvents, "UNIT_SPELLCAST_SUCCEEDED", "player")
 end
 
+----------------------------------------------------------------------------------------------------
+-- 3. Coût du sort en cours, au bout de ma barre de mana. Le jeu dit en clair le coût de mes sorts et ma mana
+-- maximum ; seule ma mana du moment est secrète. Une seconde barre, remplie à l'envers, est accrochée au bout de la
+-- première : le jeu place ce bord lui-même, rien n'est calculé ni comparé. Rien pour un sort instantané ou canalisé
+-- (son coût part au début), ni quand le jeu cache le coût.
+----------------------------------------------------------------------------------------------------
+local COST_LIGHT = { 1, 1, 1, 0.55 }        -- voile clair sur une barre de couleur
+local COST_DARK = { 0.08, 0.16, 0.42, 0.6 } -- voile sombre sur une barre presque blanche (teinte « WHITE »)
+local costEvents
+local castCost, castID -- coût en mana et numéro de mon incantation en cours (rien : aucune)
+local costCells = {}   -- cases où le coût est montré (une fausse case comprise, même mode test fermé entre-temps)
+
+-- Coût en mana d'un sort, ou rien. Plusieurs coûts (une forme, un effet) : le jeu marque celui qui s'applique
+-- (hasRequiredAura) ; à défaut, le coût qui ne demande aucun effet (requiredAuraID à 0, jamais marqué).
+local function ManaCost(spellID)
+	if issecret(spellID) or not spellID then return nil end
+	local ok, costs = pcall(C_Spell.GetSpellPowerCost, spellID)
+	if not ok or issecret(costs) or type(costs) ~= "table" then return nil end
+	local found
+	for _, info in ipairs(costs) do
+		if issecret(info.type) or issecret(info.cost) or issecret(info.hasRequiredAura) or issecret(info.requiredAuraID) then
+			return nil
+		end
+		if info.type == MANA then
+			if info.hasRequiredAura then
+				found = info.cost
+				break
+			elseif #costs == 1 or info.requiredAuraID == 0 then
+				found = found or info.cost
+			end
+		end
+	end
+	return (found or 0) > 0 and found or nil
+end
+
+-- Le coût se verra-t-il sur ma case ? Réglage allumé, de la mana, et une barre de mana pour mon rôle (« Soigneurs » :
+-- aucune sur un tank ou un joueur de dégâts). Pour l'image des options et la visite guidée.
+function Z.ManaCostSeen()
+	return Z.db.manaCost and HasMana() and Z.PowerWanted(Z.UnitRole("player"), MANA) or false
+end
+
+-- Dessine un coût sur une case (nil : l'efface), rien de plus. Aussi pour la bande « Signaux de ma mana » des options.
+function Z.PaintManaCost(b, cost, max)
+	local bar = b.manaCost
+	if not cost then
+		if bar then bar:Hide() end
+		return
+	end
+	if not bar then
+		-- rogné aux bords fixes de la barre (mana brûlée pendant l'incantation) : un cadre à part, la barre de mana ne
+		-- rogne pas (la part perdue la dépasse d'un pixel) ; sous le pourcentage écrit
+		local clip = CreateFrame("Frame", nil, b.power)
+		clip:SetAllPoints(b.power)
+		clip:SetClipsChildren(true)
+		bar = CreateFrame("StatusBar", nil, clip)
+		bar:SetFrameLevel(clip:GetFrameLevel())
+		bar:SetStatusBarTexture(Z.UI.WHITE)
+		bar:SetReverseFill(true)
+		b.manaCost = bar
+	end
+	-- (raccroché à chaque fois : le jeu peut changer la texture de la barre avec le thème)
+	local fill = b.power:GetStatusBarTexture()
+	bar:ClearAllPoints()
+	bar:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
+	bar:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
+	bar:SetWidth(b.barWidth or 1)
+	local r, g, bl = Z.PowerColor(MANA)
+	bar:SetStatusBarColor(unpack((r + g + bl) / 3 > 0.8 and COST_DARK or COST_LIGHT))
+	bar:SetMinMaxValues(0, max)
+	bar:SetValue(cost)
+	bar:Show()
+end
+
+-- Le coût de ma vraie incantation sur une case (shown faux : l'efface). La case est retenue pour la fin du sort ;
+-- l'image des options, dessinée sans passer ici, n'est jamais effacée par un vrai sort.
+local function MarkCost(b, shown)
+	shown = shown and castCost and b.powerShown and (b.powerType or MANA) == MANA
+	costCells[b] = shown and true or nil
+	Z.PaintManaCost(b, shown and castCost or nil, shown and UnitPowerMax("player", MANA))
+end
+
+-- Le coût en cours sur une vraie case, seulement si c'est la mienne et qu'elle montre ma mana (appelé aussi par
+-- UpdateRole, Frames.lua)
+function Z.ShowManaCost(b)
+	if not castCost and not costCells[b] then return end
+	MarkCost(b, castCost and b.unit and Z.IsMe(b.unit))
+end
+
+-- Le coût en cours sur toutes mes cases, effacé des autres (aucune incantation : effacé partout)
+local function DrawCost()
+	for b in pairs(costCells) do MarkCost(b, false) end
+	if not castCost then return end
+	for _, b in ipairs(Z.buttons or {}) do
+		if b.unit and b:IsVisible() then Z.ShowManaCost(b) end
+	end
+	local fake = Z.PreviewMyCell and Z.PreviewMyCell() -- ma case du faux groupe montre ma vraie mana
+	if fake and fake:IsVisible() then MarkCost(fake, true) end
+end
+
+local function ClearCost()
+	castCost, castID = nil, nil
+	DrawCost()
+end
+
+local function StartCost(guid, spellID)
+	castCost, castID = ManaCost(spellID), guid
+	DrawCost()
+end
+
+-- Une fin annoncée par le jeu est-elle celle de mon incantation ? Un sort instantané ou un clic refusé pendant
+-- elle a un autre numéro : elle continue, avec son coût.
+local function CostEnded(guid)
+	if not (issecret(guid) or issecret(castID)) and guid == castID then return true end
+	local name = UnitCastingInfo and UnitCastingInfo("player")
+	return not issecret(name) and name == nil
+end
+
+local function OnCostEvent(_, event, _, guid, spellID)
+	if event == "UNIT_SPELLCAST_START" then
+		StartCost(guid, spellID)
+	elseif castCost and CostEnded(guid) then
+		ClearCost()
+	end
+end
+
+local COST_EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_SUCCEEDED",
+	"UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED" }
+
+-- Réglage changé : mes incantations ne sont écoutées que si le coût est voulu (et si ma classe a de la mana)
+function Z:RefreshManaCost()
+	if not (Z.db and Z.db.manaCost and HasMana()) then
+		if costEvents then costEvents:UnregisterAllEvents() end
+		ClearCost()
+		return
+	end
+	if not costEvents then
+		costEvents = CreateFrame("Frame")
+		costEvents:SetScript("OnEvent", function(...) Z:Try("coût du sort", OnCostEvent, ...) end)
+	end
+	for _, event in ipairs(COST_EVENTS) do pcall(costEvents.RegisterUnitEvent, costEvents, event, "player") end
+	if castCost then DrawCost() end -- taille, forme ou mode test changés pendant l'incantation
+end
+
 Z:On("PLAYER_LOGIN", function()
 	Z:RefreshManaEdge()
 	Z:RefreshFiveSecondRule()
+	Z:RefreshManaCost()
 end)

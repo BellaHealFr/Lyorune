@@ -7979,7 +7979,7 @@ end, { "manaThreshold", "regenThreshold", "manaAlert", "soundMana", "regenAlert"
 
 -- Signaux de ma mana : un petit écran à 12 % de mana, avec le liseré du seuil choisi, et ma case (ma classe, mon nom,
 -- ma barre de mana si elle est montrée) avec le trait des 5 secondes à sa vraie place
-ILL.SIGNAL = { W = 240, H = 100, MANA = 12, EDGE_K = 0.55, CELL_W = 150, CELL_H = 50, MY_MANA = 46, LOOP_PAUSE = 1 }
+ILL.SIGNAL = { W = 240, H = 100, MANA = 12, EDGE_K = 0.55, CELL_W = 150, CELL_H = 50, MY_MANA = 46, COST = 14, LOOP_PAUSE = 1 }
 function ILL.BuildEdgeScreen(f)
 	local S, A, E = ILL.SIGNAL, ILL.ALERT, Z.MANA_EDGE
 	local s = CreateFrame("Frame", nil, f)
@@ -8033,8 +8033,8 @@ function ILL.BuildMyCell(f)
 	art:SetScript("OnHide", function(self) if self.loop then self.loop:Stop() end end)
 	return art
 end
-function ILL.PaintMyCell(art)
-	local S, db = ILL.SIGNAL, Z.db
+function ILL.PlaceMyCell(art)
+	local S = ILL.SIGNAL
 	local cellW, cellH = Z.CellSize()
 	local side = Z.SideRoom(cellW, cellH) -- (icônes hors de la case comprises)
 	local k = math.min(S.CELL_W / (cellW + side), S.CELL_H / cellH)
@@ -8042,6 +8042,16 @@ function ILL.PaintMyCell(art)
 	Z.DrawFakeCell(art.cell, 2, false, cellW, cellH, nil, Z.FakePose({ class = Z.class or Z.PreviewMember(2), health = 88,
 		role = "HEALER", mana = S.MY_MANA, name = UnitName("player") }))
 	art:SetSize((cellW + side) * k, cellH * k)
+end
+-- Ma case pendant une incantation : la part que le sort va prendre, au bout de ma barre de mana (Z.PaintManaCost)
+function ILL.PaintMyCost(art)
+	Z.CellNeeds(art.cell, true) -- (le pourcentage de mana au-dessus du coût du sort, comme sur une vraie case)
+	ILL.PlaceMyCell(art)
+	Z.PaintManaCost(art.cell, art.cell.powerShown and Z.ManaCostSeen() and ILL.SIGNAL.COST or nil, 100)
+end
+function ILL.PaintMyCell(art)
+	local S, db = ILL.SIGNAL, Z.db
+	ILL.PlaceMyCell(art)
 	local line = Z.FiveSecondLine(art.cell) -- (au-dessus de la barre de mana, sinon au bas de la vie)
 	if not art.loop then
 		art.loop = line:CreateAnimationGroup()
@@ -8067,11 +8077,15 @@ ILL.Signals = ILL.Make(function()
 		{ kind = "lisere", go = "manaEdge", build = ILL.BuildEdgeScreen, paint = ILL.PaintEdgeScreen, captionW = 200,
 			caption = at > 0 and L["Liseré au bord de l'écran sous %d %%, plus net à mesure que la mana baisse"]:format(at)
 				or L["Pas de liseré"] },
-		{ kind = "ma case", go = "fiveSecondRule", build = ILL.BuildMyCell, paint = ILL.PaintMyCell, captionW = 170,
+		{ br = true, kind = "ma case", go = "fiveSecondRule", build = ILL.BuildMyCell, paint = ILL.PaintMyCell, captionW = 170,
 			caption = L[five and "Après un sort : un trait se vide en 5 secondes, puis la mana remonte"
 				or "Règle des 5 secondes non montrée"] },
+		{ kind = "mon sort", go = "manaCost", build = ILL.BuildMyCell, paint = ILL.PaintMyCost, captionW = 170,
+			caption = L[Z.ManaCostSeen() and "Pendant l'incantation : la mana que le sort va prendre"
+				or "Coût du sort non montré"] },
 	}, 18
-end, { "manaEdge", "fiveSecondRule", "manaBars", "manaPercent", "reduceMotion", ILL.LookState })
+end, { "manaEdge", "fiveSecondRule", "manaCost", "reduceMotion",
+	function() return tostring(Z.ManaCostSeen()) end, ILL.LookState })
 
 ----------------------------------------------------------------------------------------------------
 -- Profils et partage (10k1, maquette illAuto, illPresets, illSync, illOffer). Des exemples, rien n'est envoyé :
@@ -10337,6 +10351,7 @@ local function Chapters()
 			{ "Signaux de ma mana", {
 				{ "custom", ILL.Signals },
 				{ "check", "fiveSecondRule", "Règle des 5 secondes sur ma case", "Après un sort qui coûte de la mana, le jeu coupe votre régénération pendant 5 secondes. Un trait fin sur votre case se vide pendant ce temps : quand il a disparu, votre mana remonte de nouveau.", desc = "Un trait qui se vide jusqu'au retour de la régénération.", idle = ILL.NoMana },
+				{ "check", "manaCost", "Coût du sort sur ma barre de mana", "Pendant votre incantation, la mana que le sort va prendre se détache au bout de votre barre de mana, sur votre case. Rien pour un sort instantané ou canalisé : son coût part dès le début. Votre barre de mana doit être montrée (chapitre Apparence).", desc = "La mana que votre sort en cours va prendre.", dep = { "manaBars", "!OFF" }, idle = ILL.NoMana },
 				{ "seg", "manaEdge", "Liseré de ma mana basse", pick = MINI.ManaEdgePick, nil, "Un liseré bleu doux au bord de l'écran, de plus en plus net à mesure que votre mana descend sous ce seuil. Le jeu le calcule lui-même : il marche en combat, même quand la mana est cachée.", desc = "Un liseré bleu doux au bord de l'écran.", idle = ILL.NoMana },
 			} },
 		} },

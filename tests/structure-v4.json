@@ -591,6 +591,7 @@
     "master": null,
     "keys": [
      "fiveSecondRule",
+     "manaCost",
      "manaEdge"
     ]
    }

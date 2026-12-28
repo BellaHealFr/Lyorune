@@ -64,6 +64,7 @@ The tank who survives by a miracle. The mage who "just wanted to see". The heal 
 **Mana and rhythm**
 - See when another healer runs low, and when they sit down to drink.
 - A soft blue glow on the edge of your screen when your own mana runs low, and a line counting the five second rule.
+- While you cast, the mana the spell will take, at the end of your bar (optional).
 - Global cooldown, your cooldowns, your shaman totems, and the big saves of allies using Lyorune (Rebirth, Innervate, Lay on Hands...) under the frames.
 - A line slowly emptying on the player receiving your channelled heal (Penance).
 
