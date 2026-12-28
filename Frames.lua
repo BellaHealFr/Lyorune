@@ -1795,7 +1795,8 @@ local function Style(b, rows, partsOnly)
 	end
 	-- « Vie et total » dans un texte étroit (Carré, familier) : sans espaces autour de la barre, pour tenir en entier.
 	-- Mesuré sur la largeur posée par Lyorune, jamais lue sur le texte : GetWidth d'un texte secret est secret (C59)
-	b.tightText = b.textW < math.ceil((b.rows.homes.text.h - 1) * Z.Digits(b.rows))
+	-- (à côté de l'icône grise, C105 : à la vraie police de la vie, comme Strip)
+	b.tightText = b.textW < math.ceil((b.rows.homes.text.h - (b.rows.lockout and 2 or 1)) * Z.Digits(b.rows))
 	-- Tailles d'origine (Z.AuraRows), fois la taille choisie dans l'éditeur de placement (Z.ElementSize)
 	local homes = b.rows.homes
 	for _, key in ipairs(SQUARE_HOMES) do b[key]:SetSize(homes[key].w, homes[key].w) end

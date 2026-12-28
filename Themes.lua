@@ -279,8 +279,11 @@ end
 -- C101 : retirée du bout de mes soins, elle va sous la dernière place des affaiblissements : visible tant que cette
 -- place est libre, couverte par l'affaiblissement qui la prend. Rend sa place (une rangée d'une icône) et le numéro
 -- de la place partagée ; nil si elle est au bout de mes soins, ou sans rangée d'affaiblissements.
+-- C105 : en Barre et en Bandeau, une place à elle (rows.lockout, Strip) dès que le texte la lui laisse : jamais
+-- couverte, et aucun numéro de place partagée.
 function Z.LockoutUnder(rows)
 	if not (Z.ShowsLockouts() and Retreated(rows, "lockout") and Z.db.showDebuffs and rows.debuffs) then return nil end
+	if rows.lockout then return rows.lockout end
 	local row, last = rows.debuffs, Z.DebuffSlots(rows)
 	if last < 1 then return nil end
 	local step, extra, bigs = row.size + GAP, row.extra or 0, row.bigs or 0
@@ -704,6 +707,26 @@ local function Strip(W, H, rows, c)
 	local hotsY, lowY, nameY, textY = 0, 0, 0, 0
 	if nameOn and textOn then nameY, textY = math.ceil((textL + 1) / 2), -math.ceil((nameL + 1) / 2) end
 	local hotsRight, debRight, defRight, nameEnd, textEnd, stop
+	-- C105 : l'affaiblissement qui bloque un de mes sorts, sans place au bout de mes soins, prend la sienne si le texte la
+	-- lui laisse (sinon sous la dernière place des affaiblissements, C101). Barre : en haut à droite, au bout des lignes du
+	-- texte. Bandeau, Barre et Tuile basses : après les icônes de la rangée, le nom gardant au moins 5 lettres.
+	local lockS = db.showDebuffs and rows.retreat.lockout and Z.ShowsLockouts() and math.min(debS, FLOOR) or 0
+	local nameFrom = textFrom + (classOn and classW + 2 or 0)
+	local textLeft = ClassOnText() and nameFrom or textFrom -- (sans le nom : la vie commence après l'icône de classe)
+	-- (la vie s'écrit un point plus petit que le nom, Frames.lua : son chiffre, au plus juste)
+	local tightDigits = textOn and math.ceil((font - 1) * Z.DIGITS) or 0
+	-- vrai si le nom et la vie, finis à ces endroits, gardent leur place (least : celle du nom), et le centre une icône
+	local function Leaves(nameStop, textStop, least)
+		return (not nameOn or nameStop - nameFrom >= least) and (not textOn or textStop - textLeft >= tightDigits)
+			and math.min(nameStop, textStop) - nameFrom >= FLOOR
+	end
+	local shortName = math.ceil(nameNeed * 5 / 8)
+	local function Own(right, y)
+		rows.lockout = { point = "RIGHT", relative = "HP", x = right - (W - inset), y = y, size = lockS, flow = "TOPRIGHT",
+			perLine = 1, lines = 1, dirX = -1, dirY = -1, width = lockS, height = lockS }
+		digits = tightDigits
+		if not stack then rows.nameLeast = shortName end -- (la réduction en grand raid s'y tient : Z.ReadableShrink)
+	end
 	local debY, defY, blockTop, blockLow, under -- (empilée : places des rangées en bas, bornes du bloc du texte)
 	if stack then
 		-- Barre empilée : les rangées collées en bas (un pixel au-dessus du bas de la barre de vie), mes soins au bord ;
@@ -732,11 +755,18 @@ local function Strip(W, H, rows, c)
 		nameY, textY = mid, mid
 		if nameOn and textOn then nameY, textY = mid + math.ceil((textL + 1) / 2), mid - math.ceil((nameL + 1) / 2) end
 		stop = R + GAP
+		local left = R - lockS
+		if lockS > 0 and lockS <= blockTop - blockLow and Leaves(left - TEXT_GAP, left - TEXT_GAP, nameNeed) then
+			Own(R, blockTop - lockS / 2)
+			nameEnd = math.min(nameEnd, left - TEXT_GAP)
+			textEnd, stop = nameEnd, left
+		end
 	elseif high then
 		-- (le nom et la vie au milieu des rangées à leur taille d'origine ; mes soins agrandis restent dans la case)
 		nameY, textY = hpH / 2 - 1 - s / 2, -(hpH / 2 - 1 - s / 2)
 		hotsY, lowY = hpH / 2 - 1 - hotS / 2, textY
 		hotsRight = Put(hotsOn, hotsWide)
+		if lockS > 0 and Leaves(edge - GAP - lockS - TEXT_GAP, math.huge, shortName) then Own(Put(true, lockS), hotsY) end
 		nameEnd, stop = TextEnd(), edge
 		edge = R + GAP
 		debRight = Put(debuffsOn, debWide)
@@ -746,6 +776,8 @@ local function Strip(W, H, rows, c)
 	else
 		hotsRight = Put(hotsOn, hotsWide)
 		debRight = Put(debuffsOn, debWide)
+		local last = edge - GAP - lockS - defBlock - TEXT_GAP
+		if lockS > 0 and Leaves(last, last, shortName) then Own(Put(true, lockS), 0) end
 		stop = edge
 		defRight = Put(defOn, defWide)
 		textEnd = TextEnd()
@@ -771,21 +803,22 @@ local function Strip(W, H, rows, c)
 	-- Texte : la vie sur sa ligne jusqu'à ce qui la suit ; le nom après l'icône de classe
 	local classX = textFrom
 	local nameX = classOn and classX + classW + 2 or classX
-	local textLeft = ClassOnText() and nameX or textFrom -- (sans le nom : la vie commence après l'icône de classe)
 	local textW = math.max(1, textEnd - textLeft)
 	rows.textMode, rows.stack = db.text, stack -- (stack : palier empilé de la Barre, 1 ou 2 rangées, nil sinon)
 	rows.high = high or nil -- (palier haut du Bandeau : deux rangées au bout ; Z.LayoutName)
-	if db.text == "CURRENT" and textW < math.ceil(font * Z.TOTAL_DIGITS) then rows.textMode = "PERCENT" end -- (point H)
+	if db.text == "CURRENT" and textW < math.ceil((rows.lockout and font - 1 or font) * Z.TOTAL_DIGITS) then rows.textMode = "PERCENT" end -- (point H)
 	rows.textX, rows.textW, rows.textEdge, rows.textLeft = textEnd - (W - inset), textW, textEnd, textLeft
 	rows.squeezed = (textOn and textW < digits) or (defOn and defS < math.floor(s * Z.ElementScale("defensives") + 0.5)) or nil
 	-- place laissée aux affaiblissements à dissiper agrandis (BigExtra) : en hauteur, et sur la ligne qu'ils raccourcissent
 	local nameW = math.max(font, nameEnd - nameX)
 	local spare = textW - digits
-	if not high and nameOn then spare = math.min(spare, nameW - nameNeed) end
+	-- (à côté de sa propre place, C105, le nom du Bandeau garde 5 lettres)
+	if not high and nameOn then spare = math.min(spare, nameW - (rows.nameLeast or nameNeed)) end
 	rows.growHigh = high and hpH - 2 - GAP - hotS - debS or hpH - 2 - debS
 	rows.growWide = math.max(0, spare)
 	if stack then -- (empilée : la place libre au-dessus de leur rangée, et le bout de leur rangée qui reste vide)
-		rows.growHigh = math.floor(blockTop - blockLow - block + under - debS)
+		-- (et l'icône du haut à droite garde sa hauteur : C105)
+		rows.growHigh = math.floor(blockTop - blockLow - math.max(block, rows.lockout and rows.lockout.size or 0) + under - debS)
 		local used = (stack == 1 and hotsOn) and hotsWide + GAP or 0
 		rows.growWide = math.max(0, R - textFrom - used - (debWide - bigs * grown) - defBlock)
 	end
@@ -1512,7 +1545,7 @@ function Z.ReadableShrink(k, how, width, height)
 			if how == "BOTH" and w < Z.MinLimit("width", nil, h) then return true end
 			local rows = Build(w, h, true)
 			return (hots > 0 and rows.hots.size < hots) or (debuffs > 0 and rows.debuffs.size < debuffs)
-				or (name > 0 and rows.homes.name.w < name) or (rows.lack or 0) > (full.lack or 0)
+				or (name > 0 and rows.homes.name.w < math.min(name, rows.nameLeast or name)) or (rows.lack or 0) > (full.lack or 0)
 				or (not db.showName and rows.squeezed)
 		end
 		while k < 1 and Small(k) do k = math.min(1, k + 0.01) end

@@ -17,7 +17,7 @@
 --                par-dessus l'icône du sauvetage, dans un voile à l'opacité de cette icône (b.rescueVeil, Frames.lua) ;
 --                rescueOther : le même posé par un autre, quand le jeu ne le reconnaît pas à son numéro (b.rescueVeilOther)
 --   lockUnder  : seulement sur une case trop courte (C101) : l'affaiblissement qui bloque un de mes sorts, sous la
---                dernière place des affaiblissements (Z.LockoutUnder, Themes.lua)
+--                dernière place des affaiblissements, ou à sa propre place (C105 ; Z.LockoutUnder, Themes.lua)
 --   ccDispel   : seulement avec « Contrôle à dissiper d'abord » (1.72.0) : le contrôle que je peux dissiper, à la place
 --                du précédent et un cran au-dessus, liseré de son type ; « controls » garde alors les autres
 --   drink      : la boisson d'un soigneur qui boit (Z.drinkSpells), à côté de sa mana basse
@@ -1080,6 +1080,7 @@ local function Place(b)
 	dx, dy = Z.Offset("debuffs")
 	PlaceRow(b, boxes.debuffs, rows.debuffs, dx, dy)
 	local under = boxes.lockUnder and Z.LockoutUnder(rows)
+	if under and under == rows.lockout then dx, dy = 0, 0 end -- (sa place à elle, C105 : elle ne suit pas les affaiblissements déplacés)
 	if under then PlaceRow(b, boxes.lockUnder, under, dx, dy) end
 	PlaceRow(b, boxes.defensives, rows.defensives, Z.Offset("defensives"))
 	local mine = boxes.defMine and Z.MyDefensiveRow(rows.defensives) -- (« Distinguer » : le vôtre, plus grand, même place)

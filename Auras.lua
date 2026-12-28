@@ -422,6 +422,10 @@ end
 function Z.LockoutUnderIcon(b, shown)
 	local rows = b.rows or Z.AuraRows()
 	local under, last = Z.LockoutUnder(rows)
+	if under and not last then -- sa place à elle (C105) : son icône à part, jamais celle d'un affaiblissement
+		b.lockIcons = b.lockIcons or {}
+		return RowIcon(b, b.lockIcons, 1, under, 0, 0)
+	end
 	if not under or shown >= last then return nil end
 	local icon = Z.DebuffIcon(b, last)
 	local dx, dy = Z.Offset("debuffs")
@@ -790,7 +794,7 @@ end
 -- Cache toutes les icônes d'une case (changement de style ou de taille)
 function Z.HideAuras(b)
 	if b.corners then for _, square in pairs(b.corners) do square:Hide() end end
-	for _, list in ipairs({ b.hots, b.hotBars, b.debuffs, b.defensives or {} }) do
+	for _, list in ipairs({ b.hots, b.hotBars, b.debuffs, b.defensives or {}, b.lockIcons or {} }) do
 		for _, element in ipairs(list) do element:Hide() end
 	end
 	if b.controlIcon then b.controlIcon:Hide() end
@@ -1571,6 +1575,7 @@ local function UpdateWithReading(b)
 		shown = #order
 	end
 	for i = shown + 1, #b.debuffs do b.debuffs[i]:Hide() end
+	if b.lockIcons then b.lockIcons[1]:Hide() end
 	-- case trop courte (C101) : l'Âme affaiblie à la dernière place, si elle est libre et pas déjà montrée
 	if db.showDebuffs and harmful and not lockouts and Z.LockoutUnder(b.rows) then
 		local found

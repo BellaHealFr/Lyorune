@@ -7401,7 +7401,8 @@ step("etape 21, lot 2 : icones a la mesure de chaque forme (Barre, Tuile, Carre,
   assert(r.retreat.debuff and Z.DebuffSlots(r) == 2 and r.debuffs.size == r.hots.size, "Carre : 5 affaiblissements, retrait, taille des soins")
   r = At("BAR", 4, 2)
   -- (formes étroites, lot C : à 122 x 50, le nom en haut et la vie dessous jusqu'au bout, une rangée de 16 en bas)
-  assert(r.hots.size == 16 and r.hots.point == "RIGHT" and r.hots.relative == "HP" and r.stack == 1 and r.textX == -4, "Barre : 16 pixels")
+  assert(r.hots.size == 16 and r.hots.point == "RIGHT" and r.hots.relative == "HP" and r.stack == 1
+    and r.textX == (r.lockout and r.lockout.x - 16 - 3 or -4), "Barre : 16 pixels") -- (C105 : jusqu'a l'icone grise)
   r = At("BANNER", 4, 2)
   assert(r.hots.size == 16 and r.debuffs.size == 16 and r.hots.point == "RIGHT" and r.debuffs.point == "RIGHT" and r.textX < -4, "Bandeau : une rangee de 16 pixels, chiffre de vie a gauche")
   -- Bandeau : seules les rangées montrées comptent pour le bloc
@@ -18272,7 +18273,7 @@ step("etape 46 : texte de vie Vie et total, ecrit par le jeu meme secret", funct
       if rows.stack then
         -- (Barre empilée, lot C : le nom et la vie sur toute la largeur, les rangées dessous)
         local top = math.max(rows.hots.y + rows.hots.height / 2, rows.debuffs.y + rows.debuffs.height / 2)
-        assert(text.y - text.h / 2 >= top - 1 and rows.textX == -4, shape .. " : vie sur les rangees")
+        assert(text.y - text.h / 2 >= top - 1 and rows.textX == (rows.lockout and rows.lockout.x - 19 or -4), shape .. " : vie sur les rangees")
       else
         assert(text.y < 0, shape .. " : vie au-dessus du milieu")
         local hotsLeft = W - 2 - rows.hots.width
@@ -19606,7 +19607,7 @@ step("refonte des icones, lot 5 : aucun element n'en couvre un autre ni ne sort 
         end
         if text == "CURRENT" and not rows.stack then
           -- (Barre, 08/12/2026 : la vie partage sa ligne avec les affaiblissements, écrite serrée avec « / »)
-          local least = math.ceil((rows.homes.text.h - 1) * Z.Digits(rows)) - (id == "BAR" and 4 or 0)
+          local least = math.ceil((rows.homes.text.h - (rows.lockout and 2 or 1)) * Z.Digits(rows)) - (id == "BAR" and 4 or 0)
           -- (Bandeau, lot B : le gros défensif a sa colonne, sur toute la hauteur)
           assert((id == "BANNER" or def.y == name.y) and rows.homes.text.w >= least,
             id .. " : defensifs sur la ligne de la vie, ou vie trop etroite")
@@ -19908,7 +19909,8 @@ step("icones a 16 pixels : taille de depart et grand raid, jamais sur la barre d
     -- (formes etroites, lot B : en Bandeau de 128 sur 30, agrandie de la place que le nom laisse au-delà de ses 8 lettres)
     MEMBERS = 5
     Z.db.shapeSizes = {} Z:ApplyShape("BANNER") Z:Refresh()
-    assert(Z.AuraRows().debuffs.big == 20 and Z.AuraRows().homes.name.w >= Z.NameLeast() and #Z.PlacementOverlaps() == 0,
+    -- (C105 : pretre, l'icone grise a sa place a cote : 18 pixels, et 5 lettres au nom)
+    assert(Z.AuraRows().lockout and Z.AuraRows().debuffs.big == 18 and Z.AuraRows().homes.name.w >= math.ceil(Z.NameLeast() * 5 / 8) and #Z.PlacementOverlaps() == 0,
       "BANNER : dissipation agrandie de " .. tostring(Z.AuraRows().debuffs.big) .. ", nom de " .. Z.AuraRows().homes.name.w)
     for id, big in pairs({ BAR = 20, TILE = 20, SQUARE = 20 }) do
       Z.db.shapeSizes = {} Z:ApplyShape(id) Z:Refresh()
@@ -24224,8 +24226,11 @@ step("balayage : toutes les tailles permises, icones de 16 pixels, nom de 8 lett
       end
       if db.missingBuffs and not Z.Retreated(rows, "buff") and rows.buffW < 16 then Fault("x", "buff de " .. rows.buffW, "buff sous 16") end
       if icons.debuffs and Z.DebuffSlots(rows) < 1 then Fault("x", "aucun affaiblissement", "aucun affaiblissement") end
-      if db.showName and rows.homes.name.w < math.ceil(8 * LETTER * font) then Fault("n", "nom de " .. rows.homes.name.w, "nom court") end
-      if db.text ~= "NONE" and rows.homes.text.w < math.ceil(font * Z.Digits(rows)) then Fault("v", "vie de " .. rows.homes.text.w, "vie courte") end
+      -- (C105 : l'affaiblissement qui bloque un sort a sa propre place dans la rangee du Bandeau ; le nom garde alors 5
+      -- lettres, et la vie son chiffre a sa vraie police, un point plus petite que celle du nom)
+      local beside = rows.lockout and not rows.stack
+      if db.showName and rows.homes.name.w < math.ceil((beside and 5 or 8) * LETTER * font) then Fault("n", "nom de " .. rows.homes.name.w, "nom court") end
+      if db.text ~= "NONE" and rows.homes.text.w < math.ceil((rows.lockout and font - 1 or font) * Z.Digits(rows)) then Fault("v", "vie de " .. rows.homes.text.w, "vie courte") end
       local over, out = Z.PlacementOverlaps()
       for _, pair in ipairs(over) do Fault("o", table.concat(pair, " sur "), table.concat(pair, " sur ")) end
       for _, key in ipairs(out) do Fault("o", key .. " hors de la case", key .. " hors de la case") end
@@ -24520,7 +24525,7 @@ step("formes etroites, relecture 2 : centre garde sans texte, minimum de la Tuil
           for W = Z.MinLimit("width"), Z.MinLimit("width") + 30, 2 do
             db.width = W
             local rows = Z.AuraRows()
-            assert(rows.homes.name.w >= Z.NameLeast(), "police " .. font .. ", " .. W .. "x" .. H .. " : nom de " .. rows.homes.name.w)
+            assert(rows.homes.name.w >= (rows.nameLeast or Z.NameLeast()), "police " .. font .. ", " .. W .. "x" .. H .. " : nom de " .. rows.homes.name.w)
           end
         end
       end
@@ -24562,7 +24567,7 @@ step("formes etroites, relecture 3 : coins comptes en Barre, Bandeau et Tuile, C
       local over, out = Z.PlacementOverlaps()
       assert(not over[1] and not out[1], where .. " : " .. (over[1] and table.concat(over[1], " sur ") or (tostring(out[1]) .. " hors de la case")))
       assert(rows.hots.size >= 16 and rows.debuffs.size >= 16, where .. " : icones de " .. rows.hots.size .. "/" .. rows.debuffs.size)
-      assert(not db.showName or rows.homes.name.w >= Z.NameLeast(), where .. " : nom de " .. rows.homes.name.w)
+      assert(not db.showName or rows.homes.name.w >= (rows.nameLeast or Z.NameLeast()), where .. " : nom de " .. rows.homes.name.w)
     end
     Z.WithRaidLayout(true, function()
       -- (1) (avant : buff sous le carré du coin dans presque toutes les Barres et tous les Bandeaux, nom de 25 pixels à
@@ -25935,6 +25940,21 @@ step("C101 : Ame affaiblie et Longanimite jamais perdues sur une case trop court
     Z.header:InitButton(box:GetName())
     made[1] = box
     box:SetAttribute("unit", "player")
+    -- C105 : sa propre place ne touche aucun element montre et reste dans la case ; rend le premier defaut
+    local function Touched(rows)
+      local W, H = Z.CellSize()
+      for _, power in ipairs(Z.db.manaBars ~= "OFF" and { false, true } or { false }) do
+        local rects = Z.PlacementRects(power, rows)
+        local d, own = rects.debuffs, rows.lockout
+        local right = d[2] - rows.debuffs.x + own.x
+        local mid = (d[3] + d[4]) / 2 - rows.debuffs.y + own.y
+        local box4 = { right - own.width, right, mid - own.height / 2, mid + own.height / 2 }
+        if box4[1] < 0 or box4[2] > W or box4[3] < 0 or box4[4] > H then return "hors de la case" end
+        for key, r in pairs(rects) do
+          if box4[1] < r[2] - 0.01 and r[1] < box4[2] - 0.01 and box4[3] < r[4] - 0.01 and r[3] < box4[4] - 0.01 then return key end
+        end
+      end
+    end
     local moved = 0
     for _, who in ipairs({ "PRIEST", "PALADIN" }) do
       Z.class = who Z:BuildData()
@@ -25950,13 +25970,17 @@ step("C101 : Ame affaiblie et Longanimite jamais perdues sur une case trop court
           if under then
             moved = moved + 1
             local g = boxes.lockUnder.groups.lockouts
-            assert(g and g.filter == "HARMFUL" and g.max == 1 and g.size == rows.debuffs.size, say .. " : groupe sous les affaiblissements")
+            assert(g and g.filter == "HARMFUL" and g.max == 1 and g.size == under.size, say .. " : groupe sous les affaiblissements")
             -- ses secondes (icone + 1) restent sous l'icone d'affaiblissement
             assert(boxes.debuffs:GetFrameLevel() >= boxes.lockUnder:GetFrameLevel() + 2, say .. " : secondes par-dessus")
             assert(boxes.debuffs:GetFrameLevel() < box.top:GetFrameLevel(), say .. " : sous le nom")
-            -- exactement a la derniere place, dans la rangee
-            assert(last == Z.DebuffSlots(rows), say .. " : derniere place")
-            assert(math.abs(under.x - rows.debuffs.x) + under.width <= rows.debuffs.width, say .. " : hors de la rangee")
+            -- C105 : tailles de depart, une place a elle, jamais celle d'un affaiblissement, le nom garde 5 lettres
+            assert(rows.lockout == under and last == nil and under.size == 16, say .. " : place partagee avec un affaiblissement")
+            local hit = Touched(rows)
+            assert(not hit, say .. " : l'icone grise touche " .. tostring(hit))
+            local need = Z.NameLeast()
+            assert(rows.homes.name.w >= (shape == "BANNER" and math.ceil(need * 5 / 8) or need), say .. " : nom de " .. rows.homes.name.w)
+            assert(not rows.squeezed, say .. " : vie trop courte")
             local lines = {}
             Z.DescribeAuraBoxes(box, function(line) lines[#lines + 1] = line end)
             assert(table.concat(lines, "\n"):find("lockUnder :", 1, true), say .. " : releve")
@@ -25967,6 +25991,31 @@ step("C101 : Ame affaiblie et Longanimite jamais perdues sur une case trop court
       end
     end
     assert(moved >= 12, "Barre et Bandeau : " .. moved)
+    -- C105 : toutes les tailles, en groupe : a sa place ou, le texte n'en laissant pas, sous le dernier (C101), sans rien toucher
+    for _, who in ipairs({ "PRIEST", "PALADIN" }) do
+      Z.class = who Z:BuildData()
+      for _, shape in ipairs({ "BAR", "TILE", "SQUARE", "BANNER" }) do
+        Z.db.shapeSizes = {} Z:ApplyShape(shape)
+        local own, shared = 0, 0
+        for H = Z.MinLimit("height"), Z.limits.height[2], 4 do
+          Z.db.height = H
+          for W = Z.MinLimit("width"), Z.limits.width[2], 4 do
+            Z.db.width = W
+            Z.ForgetPlacementRanges()
+            local rows = Z.AuraRows()
+            local under, last = Z.LockoutUnder(rows)
+            if under and last then shared = shared + 1
+            elseif under then
+              own = own + 1
+              local hit = Touched(rows)
+              assert(not hit, who .. " " .. shape .. " " .. W .. "x" .. H .. " : l'icone grise touche " .. tostring(hit))
+            end
+          end
+        end
+        assert(shape == "SQUARE" or own > shared, who .. " " .. shape .. " : " .. own .. " a sa place, " .. shared .. " partagees")
+      end
+    end
+    Z.db.shapeSizes = {} Z:ApplyShape("BANNER") Z:Refresh()
     -- reglage coupe, ou affaiblissements coupes : rien de plus
     Z.db.showLockouts = false Z:Refresh()
     assert(not Z.LockoutUnder(box.rows) and not box.boxes.lockUnder, "reglage coupe")
@@ -25989,16 +26038,21 @@ step("C101 : Ame affaiblie et Longanimite jamais perdues sur une case trop court
     local magic = { name = "Mal", icon = 78, auraInstanceID = 72, spellId = 98, dispelName = "Magic" }
     AURAS = { HARMFUL = { soul }, ["HARMFUL|RAID"] = {} }
     Z.UpdateAurasNow(b)
-    local icon = b.debuffs[1]
+    local icon = b.lockIcons and b.lockIcons[1]
     assert(icon and icon:IsShown() and icon.texture._tex == 77 and icon.texture._color[1] == Z.LOCKOUT_SHADE, "Bandeau : invisible")
     AURAS = { HARMFUL = { soul, magic }, ["HARMFUL|RAID"] = { magic } }
     Z.UpdateAurasNow(b)
     assert(b.debuffs[1].texture._tex == 78 and b.debuffs[1].texture._color[1] == 1, "a dissiper d'abord, en couleur")
+    assert(icon:IsShown() and icon.texture._tex == 77, "C105 : l'icone grise reste a cote de celui a dissiper")
+    AURAS = {}
+    Z.UpdateAurasNow(b)
+    assert(not icon:IsShown(), "C105 : l'icone grise reste sans son affaiblissement")
     AURAS = {}
     -- mode test : un joueur sur quatre, sans affaiblissement
     local fake = Z.FakeCell(UIParent)
     Z.DrawFakeCell(fake, 1, false, Z.db.width, Z.db.height)
-    assert(fake.debuffs[1] and fake.debuffs[1]:IsShown() and fake.debuffs[1].texture._color[1] == Z.LOCKOUT_SHADE, "mode test : invisible")
+    local gray = fake.lockIcons and fake.lockIcons[1]
+    assert(gray and gray:IsShown() and gray.texture._color[1] == Z.LOCKOUT_SHADE, "mode test : invisible")
   end, debug.traceback)
   CreateFrame, C_Spell.GetSpellName = oldCreate, oldName
   AuraContainerSortMethod, AnchorUtil, Enum.CustomAuraButtonDispelTypeTextureStyle = nil, nil, nil
