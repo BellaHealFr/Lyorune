@@ -1821,7 +1821,7 @@ Z.translations.zhCN = {
 	["Un clic choisit ce que montrent vos cases, pour le profil en cours. La forme, la taille, les couleurs, les raccourcis et les sons ne changent pas. Ce que vous avez coupé ailleurs reste coupé. Chaque détail se règle ensuite dans les chapitres."] = "一次点击选择当前配置的格子显示什么。形状、大小、颜色、绑定和声音不变。你在其他地方关闭的内容保持关闭。之后可在各章节中调整每个细节。",
 	["L'essentiel pour soigner. Sans alerte de gaspillage, éclat du soin, soins sur la durée sur la barre, trait de canalisation, règle des 5 secondes, halo de menace, liseré de mana ni couronne."] = "治疗所需的要点。没有浪费警报、治疗闪光、条上的持续治疗、引导线、5秒规则、仇恨光晕、法力值边框和皇冠。",
 	["Comme à l'installation, pour tout ce que Sobre et Complet changent."] = "对于简洁和完整所更改的一切，与安装时相同。",
-	["Standard, avec la case de votre cible, le joueur qu'elle frappe, les sorts incantés sur vous, les pertes de contrôle, les soins des autres soigneurs, le chiffre des boucliers et qui a posé chaque défensif."] = "标准，再加上你的目标的格子、它攻击的玩家、正对你施放的法术、失控、其他治疗者的治疗、护盾数字以及谁施放了每个防御技能。",
+	["Standard, avec la case de votre cible, le joueur qu'elle frappe, les sorts incantés sur vous, les pertes de contrôle, les soins des autres soigneurs, le chiffre des boucliers, le coût de vos sorts et qui a posé chaque défensif."] = "标准，再加上你的目标的格子、它攻击的玩家、正对你施放的法术、失控、其他治疗者的治疗、护盾数字、你的法术消耗以及谁施放了每个防御技能。",
 	-- Profils par taille : aperçu de l'Accueil, préparation en un clic
 	["Aperçu du profil prévu"] = "预定配置的预览",
 	["Quand vous changez la taille du groupe montré, les cases prennent l'apparence du profil prévu pour cette taille, sans le charger. Décoché : elles gardent votre profil en cours."] = "当你更改显示的队伍人数时，格子会采用为该人数预定的配置外观，但不会载入它。取消勾选：保持你当前的配置。",

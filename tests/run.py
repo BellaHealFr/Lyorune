@@ -27679,7 +27679,7 @@ step("Prereglages Sobre, Standard, Complet (1.79.0)", function()
     count = count + 1
     assert(Z.defaults[key] ~= nil and not Z.notInProfile[key] and not forbidden[key], "reglage interdit : " .. key)
   end
-  assert(count == 21, "nombre de reglages : " .. count)
+  assert(count == 22, "nombre de reglages : " .. count)
   for _, display in ipairs(Z.displays) do
     for key, value in pairs(display[3]) do
       assert(type(value) == type(Z.defaults[key]) and value ~= Z.defaults[key], display[1] .. " : ecart inutile : " .. key)
@@ -27702,16 +27702,17 @@ step("Prereglages Sobre, Standard, Complet (1.79.0)", function()
   for key, value in pairs(Z.DisplayValues("STANDARD")) do db[key] = value end
   assert(Z.DisplayNow() == "STANDARD" and not Z.CanUndoDisplay(), "installation : Standard")
   -- mes reglages a moi, puis les trois a la suite : Revenir rend les miens
-  db.threatGlow, db.absorbText = 30, true
+  db.threatGlow, db.absorbText, db.manaCost = 30, true, true
   assert(Z.DisplayNow() == nil, "un detail change : aucun des trois")
   local before = Others()
   for _, id in ipairs({ "SOBER", "FULL", "STANDARD", "SOBER" }) do
     assert(Z:ApplyDisplay(id) and Z.DisplayNow() == id, "applique : " .. id)
     assert(Others() == before, "un autre reglage a change : " .. id)
+    assert(db.manaCost == (id == "FULL"), "cout du sort : seulement en Complet, " .. id)
   end
   assert(db.manaEdge == 0 and db.showLeader == false and db.showTarget == false, "sobre")
   Z:UndoDisplay()
-  assert(db.threatGlow == 30 and db.absorbText == true and db.showLeader == true and not Z.CanUndoDisplay(), "revenir")
+  assert(db.threatGlow == 30 and db.absorbText == true and db.showLeader == true and db.manaCost == true and not Z.CanUndoDisplay(), "revenir")
   assert(not Z:ApplyDisplay("INCONNU"))
   -- un detail change apres un clic : le clic suivant garde ce detail
   Z:ApplyDisplay("SOBER") db.showLeader = true Z:ApplyDisplay("FULL") Z:UndoDisplay()

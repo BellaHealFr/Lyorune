@@ -7167,7 +7167,7 @@ HOME.DISPLAY_HELP = "Un clic choisit ce que montrent vos cases, pour le profil e
 HOME.DISPLAY_TIPS = {
 	SOBER = "L'essentiel pour soigner. Sans alerte de gaspillage, éclat du soin, soins sur la durée sur la barre, trait de canalisation, règle des 5 secondes, halo de menace, liseré de mana ni couronne.",
 	STANDARD = "Comme à l'installation, pour tout ce que Sobre et Complet changent.",
-	FULL = "Standard, avec la case de votre cible, le joueur qu'elle frappe, les sorts incantés sur vous, les pertes de contrôle, les soins des autres soigneurs, le chiffre des boucliers et qui a posé chaque défensif.",
+	FULL = "Standard, avec la case de votre cible, le joueur qu'elle frappe, les sorts incantés sur vous, les pertes de contrôle, les soins des autres soigneurs, le chiffre des boucliers, le coût de vos sorts et qui a posé chaque défensif.",
 }
 HOME.DISPLAY_ART = ILL.CellPick(function(id)
 	local values = Z.DisplayValues(id)
