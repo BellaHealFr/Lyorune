@@ -44,6 +44,10 @@ Z.optionalAPI = {
 	"C_LossOfControl.GetActiveLossOfControlDataByUnit", "C_LossOfControl.GetActiveLossOfControlDataCountByUnit",
 	"C_LossOfControl.GetActiveLossOfControlDuration", -- perte de contrôle sur la case (Loss.lua : Z.HasLoss, Z.UpdateLoss)
 	"UnitIsCharmed", "HasFullControl", -- allié sous Contrôle mental (Charm.lua : Z.IsCharmed)
+	"C_Traits.GetTreeNodes", "C_Traits.GetNodeInfo", "C_Traits.GetEntryInfo", "C_Traits.GetDefinitionInfo", "C_Traits.GetTreeCurrencyInfo",
+	"C_Traits.CanPurchaseRank", "C_Traits.PurchaseRank", "C_Traits.CommitConfig", "C_Traits.RollbackConfig", "C_Traits.ConfigHasStagedChanges",
+	"C_Traits.GetStagedChanges", "C_Traits.GetConfigInfo", "C_Traits.GetGroupDisplayInfoByTreeID",
+	"C_ClassTalents.GetActiveConfigID", "C_ClassTalents.CanChangeTalents", -- lire mes talents et poser un build (Talents.lua)
 	"C_Spell.GetSpellCooldown", -- sauvetage prêt (Rescue.lua : Z.CheckRescue) et Mes recharges (Cooldowns.lua : Z.SpellCooling)
 }
 

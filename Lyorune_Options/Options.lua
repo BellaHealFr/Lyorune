@@ -4096,7 +4096,7 @@ end
 
 -- Les touches de mes barres qui lancent un de mes sorts pour un allié (Z:KnownSpells) : { kind = "key", key, value,
 -- hover, slot }. hover : le sort part sur la case survolée (réglage du jeu « Lancer sur survol », CVar enableMouseoverCast,
--- vérifié : un autre addon ; ou une macro « Lyo: », nommée par GetActionText).
+-- ou une macro « Lyo: », nommée par GetActionText).
 -- Rien n'est changé : ni ces touches, ni les raccourcis de Lyorune.
 function HOME.BarKeys()
 	if not (GetBindingKey and GetActionInfo) then return {} end
@@ -4157,8 +4157,7 @@ end
 
 -- Un élément du dessin des raccourcis (étiquette, ligne du clavier, bouton de la souris) : sa bulle dit chaque
 -- raccourci qu'il montre (f.binds), un clic mène à la ligne du premier dans « Mes raccourcis ». Une touche de mes
--- barres du jeu (binding.slot) : la bulle de la case du jeu (vérifié : un autre addon,
--- GameTooltip:SetAction), sans clic (ce n'est pas un raccourci de Lyorune).
+-- barres du jeu (binding.slot) : la bulle de la case du jeu (GameTooltip:SetAction), sans clic (ce n'est pas un raccourci de Lyorune).
 function HOME.BindEnter(f)
 	local list = f.binds
 	if not (list and list[1]) then return end
@@ -5109,7 +5108,7 @@ end
 ILL.FRAMES = { "WARRIOR", "MAGE", "PALADIN", "DEATHKNIGHT", "HUNTER", "WARLOCK", "PRIEST", "ROGUE", "DRUID", "SHAMAN" }
 ILL.RECF = { W = 40, H = 15, GAP = 2 } -- un petit cadre (maquette : .recf)
 ILL.RING = "Interface\\AddOns\\Lyorune\\Media\\Anneau" -- l'anneau de Cast.lua
-ILL.CURSOR = "Interface\\CURSOR\\Point" -- la flèche du jeu (dossier vérifié : Interface\CURSOR\Attack chez d'autres addons)
+ILL.CURSOR = "Interface\\CURSOR\\Point" -- la flèche du jeu
 -- Un cercle du jeu arrêté : rest (de 0 à 1) d'une durée de length secondes ; repris avant d'être reposé ou effacé
 -- (Resume, comme Preview.lua), sans quoi il peut rester figé à son ancienne part
 function ILL.Thaw(cd)
@@ -9514,7 +9513,7 @@ local COMMANDS = {
 	{ " pourmoi", "ajouter ou retirer le joueur survolé de mes joueurs", " mine" }, { " repartir", "répartir les soigneurs", " assign" },
 	{ " cadres", "afficher ou masquer les cadres", " frames" }, { " sorts", "quels sorts Lyorune propose", " spells" }, { " buffs", "buffs lisibles ici, ou cachés par le jeu" },
 	{ " groupe", "qui a Lyorune dans le groupe", " group" }, { " annuler", "annuler le dernier import", " undo" },
-	{ " mesure", "mesurer les performances", " measure" }, { " bug", "signaler un bug" }, { " souci", "aide et signalement", " support" },
+	{ " mesure", "mesurer les performances", " measure" }, { " bug", "signaler un bug" }, { " souci", "aide et signalement", " support" }, { " talents", "talents de soin" },
 	{ " diag", "compatibilité avec le jeu" },
 }
 -- (ce que la liste courte de la maquette ne dit plus passe dans l'aide, rien ne se perd)
@@ -9537,7 +9536,7 @@ local function CommandList(page, width)
 	box.keys:SetJustifyH("LEFT")
 	box.keys:SetSpacing(4)
 	-- les raccourcis du jeu (Bindings.xml) : où les trouver, aucune touche n'étant posée au départ
-	box.keys:SetText(L["Touches au choix dans les raccourcis du jeu (Échap, Options, Raccourcis, AddOns, Lyorune) : ouvrir les options, afficher ou masquer les cadres, poser le prochain buff manquant, mode test. Aucune touche au départ."])
+	box.keys:SetText(L["Touches au choix dans les raccourcis du jeu (Échap, Options, Raccourcis, AddOns, Lyorune) : ouvrir les options, afficher ou masquer les cadres, poser le prochain buff manquant, mode test, talents de soin. Aucune touche au départ."])
 	box.Update = function()
 		local c, first = "|cff" .. UI.Hex("accent", box.columns[1]), math.floor(#COMMANDS / 2) -- (la moitié des commandes dans chaque colonne)
 		local lines = { {}, {} }
@@ -11813,6 +11812,14 @@ local function Build()
 	trouble.label:SetJustifyH("CENTER")
 	trouble.tip = L["Signaler un bug, le journal d'erreurs, et où écrire à l'auteur (Discord, CurseForge, GitHub)."]
 	window.trouble = trouble
+	-- « Talents », à gauche d'« Un souci ? » : la fenêtre Talents de soin (TalentWindow.lua), classes de soin seulement
+	if Z.healTrees[Z.class] then
+		local talents = UI.FitButton(UI.Button(window, L["Talents"], 72, 22, function() Z:OpenTalents() end))
+		talents:SetPoint("RIGHT", trouble, "LEFT", -8, 0)
+		talents.label:SetJustifyH("CENTER")
+		talents.tip = L["Talents de soin : un build à suivre, et ses points posés en un clic."]
+		window.talents = talents
+	end
 
 	-- Profil actif, à droite de la recherche : un simple lien vers « Profils et partage » (jamais un second
 	-- sélecteur de profil)

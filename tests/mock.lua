@@ -691,7 +691,7 @@ function DEFAULT_CHAT_FRAME:AddChannel(name) self.added = self.added or {} self.
 MOCK_ATLASES = {}
 for _, name in ipairs({ "spellbook-background-evergreen-left", "spellbook-background-evergreen-right",
 	"spellbook-background-evergreen-ribbon", "QuestLog-frame", "QuestLog-frame-devider", "RedButton-Exit",
-	"uiframe-tab-left", "uiframe-activetab-left" }) do
+	"uiframe-tab-left", "uiframe-activetab-left", "talents-node-square-greenglow" }) do
 	MOCK_ATLASES[name] = {}
 end
 MOCK_TEXTURE = { GetAtlasInfo = function(name) return MOCK_ATLASES[name] end }

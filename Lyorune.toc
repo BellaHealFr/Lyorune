@@ -72,6 +72,11 @@ Channels.lua
 Share.lua
 Comm.lua
 Roles.lua
+Talents.lua
+TalentTrees.lua
+TalentCode.lua
+TalentBuilds.lua
+TalentsEssai.lua
 Assign.lua
 BuffAssign.lua
 GroupCooldowns.lua

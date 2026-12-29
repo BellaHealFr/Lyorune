@@ -1,0 +1,187 @@
+{
+    "format": "LyoruneT1",
+    "trees": "1.60.1.71619",
+    "valid": [
+        {
+            "case": "without an order",
+            "code": "LyoruneT1;PRIEST;1;N;29ol329on529oq329or2;22080ce3",
+            "class": "PRIEST",
+            "version": 1,
+            "ordered": false,
+            "segments": [
+                [105861, 3],
+                [105863, 5],
+                [105866, 3],
+                [105867, 2]
+            ]
+        },
+        {
+            "case": "with an order",
+            "code": "LyoruneT1;PRIEST;1;O;2djb529on529om1;e63f0b7e",
+            "class": "PRIEST",
+            "version": 1,
+            "ordered": true,
+            "segments": [
+                [110855, 5],
+                [105863, 5],
+                [105862, 1]
+            ]
+        },
+        {
+            "case": "with an order, a talent filled in two times",
+            "code": "LyoruneT1;PRIEST;1;O;29oq229or329oq129on4;226e0ce6",
+            "class": "PRIEST",
+            "version": 1,
+            "ordered": true,
+            "segments": [
+                [105866, 2],
+                [105867, 3],
+                [105866, 1],
+                [105863, 4]
+            ]
+        },
+        {
+            "case": "as many points in a healing branch as in another",
+            "code": "LyoruneT1;DRUID;1;N;28yk528zh5;a3240996",
+            "class": "DRUID",
+            "version": 1,
+            "ordered": false,
+            "segments": [
+                [104924, 5],
+                [104957, 5]
+            ]
+        }
+    ],
+    "refused": [
+        {
+            "case": "empty",
+            "reason": "prefix",
+            "code": ""
+        },
+        {
+            "case": "settings of the addon",
+            "reason": "prefix",
+            "code": "Lyorune2;a=t1"
+        },
+        {
+            "case": "later format",
+            "reason": "prefix",
+            "code": "LyoruneT2;PRIEST;1;N;29ol329on529oq329or2;222a0ce4"
+        },
+        {
+            "case": "space at the end",
+            "reason": "shape",
+            "code": "LyoruneT1;PRIEST;1;N;29ol329on529oq329or2;22080ce3 "
+        },
+        {
+            "case": "capital letters in the segments",
+            "reason": "shape",
+            "code": "LyoruneT1;PRIEST;1;N;29OL329ON529OQ329OR2;17080be3"
+        },
+        {
+            "case": "cut segment",
+            "reason": "shape",
+            "code": "LyoruneT1;PRIEST;1;N;29ol329on529oq329or;152e0cb1"
+        },
+        {
+            "case": "no segment",
+            "reason": "shape",
+            "code": "LyoruneT1;PRIEST;1;N;;586d06f1"
+        },
+        {
+            "case": "unknown flag",
+            "reason": "shape",
+            "code": "LyoruneT1;PRIEST;1;X;29ol329on529oq329or2;22ee0ced"
+        },
+        {
+            "case": "version with a leading zero",
+            "reason": "shape",
+            "code": "LyoruneT1;PRIEST;01;N;29ol329on529oq329or2;2ca90d13"
+        },
+        {
+            "case": "more than 320 characters",
+            "reason": "length",
+            "code": "LyoruneT1;PRIEST;1;N;29ol329on529oq329or229ol329on529oq329or229ol329on529oq329or229ol329on529oq329or229ol329on529oq329or229ol329on529oq329or229ol329on529oq329or229ol329on529oq329or229ol329on529oq329or229ol329on529oq329or229ol329on529oq329or229ol329on529oq329or229ol329on529oq329or229ol329on529oq329or229ol329on529oq329or229ol329on529oq329or2;b1e96611"
+        },
+        {
+            "case": "one point changed after the sum",
+            "reason": "sum",
+            "code": "LyoruneT1;PRIEST;1;N;29ol229on529oq329or2;22080ce3"
+        },
+        {
+            "case": "sum in capital letters",
+            "reason": "shape",
+            "code": "LyoruneT1;PRIEST;1;N;29ol329on529oq329or2;22080CE3"
+        },
+        {
+            "case": "class without healing",
+            "reason": "class",
+            "code": "LyoruneT1;MAGE;1;N;29ol329on529oq329or2;03db0c26"
+        },
+        {
+            "case": "talent of another class",
+            "reason": "talent",
+            "code": "LyoruneT1;PRIEST;1;N;28t0129ol329on529oq329or2;61880e22"
+        },
+        {
+            "case": "unknown talent",
+            "reason": "talent",
+            "code": "LyoruneT1;PRIEST;1;N;0001129ol329on529oq329or2;5a430dd5"
+        },
+        {
+            "case": "no point in a talent",
+            "reason": "points",
+            "code": "LyoruneT1;PRIEST;1;N;29oq0;7fb3086c"
+        },
+        {
+            "case": "more points than ranks",
+            "reason": "points",
+            "code": "LyoruneT1;PRIEST;1;N;29oq4;7fbb0870"
+        },
+        {
+            "case": "more points than ranks in two times",
+            "reason": "points",
+            "code": "LyoruneT1;PRIEST;1;O;29oq329or129oq1;e4bb0b69"
+        },
+        {
+            "case": "52 points",
+            "reason": "points",
+            "code": "LyoruneT1;PRIEST;1;N;29o9429ob129oc329od529oe129of229og129oh229oi329oj229ok329ol329om129on529oo529oq329or32djb5;61f22134"
+        },
+        {
+            "case": "not sorted",
+            "reason": "order",
+            "code": "LyoruneT1;PRIEST;1;N;29or229oq329on529ol3;22580ce3"
+        },
+        {
+            "case": "same talent twice without an order",
+            "reason": "order",
+            "code": "LyoruneT1;PRIEST;1;N;29oq129oq2;ae6b09ea"
+        },
+        {
+            "case": "neighbouring segments of one talent",
+            "reason": "order",
+            "code": "LyoruneT1;PRIEST;1;O;29oq129oq2;ae7809eb"
+        },
+        {
+            "case": "row not open",
+            "reason": "tier",
+            "code": "LyoruneT1;PRIEST;1;N;29on529oq3;ae7109ec"
+        },
+        {
+            "case": "row not open yet at that step",
+            "reason": "tier",
+            "code": "LyoruneT1;PRIEST;1;O;29oq329on529or2;e4bc0b6b"
+        },
+        {
+            "case": "first talent not full",
+            "reason": "required",
+            "code": "LyoruneT1;PRIEST;1;N;29oh129ol329on429oq329or22djb5;b2ff0fec"
+        },
+        {
+            "case": "mostly another branch",
+            "reason": "healing",
+            "code": "LyoruneT1;PRIEST;1;N;29ns529nt5;ae9909f4"
+        }
+    ]
+}

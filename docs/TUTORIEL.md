@@ -589,6 +589,18 @@ Pour en avoir le cœur net, cliquez sur **Mesurer les performances** (plus bas d
 
 Joignez ce résultat à votre signalement si le jeu ralentit avec Lyorune.
 
+## Les talents de soin
+
+Prêtre, paladin, chaman et druide. La fenêtre « Talents de soin » s'ouvre par le bouton **Talents**, en haut des options, par `/lyorune talents`, ou par une touche de votre choix. Elle montre un build de soin sur les trois arbres de votre classe et compte ce qu'il vous reste à poser.
+
+- **Choisir** : un onglet par usage (Montée de niveau, Donjon, Raid, PvP), et pour le prêtre, Discipline ou Sacré. Regarder un build ne change rien. « Suivre ce build » le retient pour la spécialisation en cours : chacune de vos deux spécialisations a le sien ; « Revenir au mien » y ramène.
+- **Lire** : doré, le point est déjà pris ; vert, il est à poser ; un halo vert respire doucement sur le prochain talent à remplir, passe au suivant quand il a tous ses points, et s'éteint quand le build est complet (un build sans ordre n'a pas de halo) ; doré éteint, il viendra plus tard ; cadre fin et gris, sans chiffre, il n'est pas dans ce build ; rouge, un point pris hors de ce build, ou refusé par le jeu. Le chiffre dit les points pris et ceux que le build demande : « 4/5 », il en reste un à prendre. Survolez un talent pour lire son effet et ce que le build en demande.
+- **Poser** : « Poser 5 points » pose tous vos points libres, « Poser le suivant » un seul. Un build de montée de niveau se pose au fil des points. La plupart des autres n'ont pas d'ordre : ils se posent en une fois, quand vous avez assez de points libres. La liste s'affiche d'abord, et rien n'est posé sans votre accord. C'est tout ou rien : si le jeu refuse un point, aucun n'est posé, et le talent en cause passe en rouge. Hors combat, sans bouger le temps que le jeu valide.
+- **Des points hors du build** : un point pris à la main dans un talent du build compte, et Lyorune continue après lui. Un point pris ailleurs s'affiche en rouge. Lyorune ne reprend jamais un point : la suite d'un build dans l'ordre se pose quand même, mais il restera incomplet. Un build sans ordre attend que vous repreniez ces points vous-même.
+- **Un nouveau point** : si vous suivez un build dans l'ordre, comme ceux de montée de niveau, une ligne dans la discussion vous dit quel talent vient ensuite. Pour ne plus la voir, décochez « Prévenir quand un point se débloque », en bas à droite de la fenêtre.
+
+La fenêtre de talents du jeu n'est jamais modifiée. Si vous y avez préparé des points sans les appliquer, Lyorune attend que vous les appliquiez ou les annuliez.
+
 ## Les commandes
 
 Cette liste se retrouve en jeu : chapitre Général et aide, « Commandes ».
@@ -616,11 +628,12 @@ Cette liste se retrouve en jeu : chapitre Général et aide, « Commandes ».
 | `/lyorune mesure` | Mesurer les performances (hors combat) |
 | `/lyorune bug` | Signaler un problème |
 | `/lyorune souci` | Aide et signalement : rapport de bug, journal d'erreurs, où écrire à l'auteur |
+| `/lyorune talents` | Talents de soin : un build à suivre, et ses points à poser |
 | `/lyorune nouveautes` | Voir les nouveautés, avec « Me montrer dans » pour aller au chapitre ou au réglage |
 
 ## Les raccourcis du jeu
 
-Quatre actions de Lyorune peuvent recevoir une touche : Échap, Options, Raccourcis, rubrique AddOns, Lyorune. Aucune touche n'est posée au départ : vous choisissez les vôtres.
+Cinq actions de Lyorune peuvent recevoir une touche : Échap, Options, Raccourcis, rubrique AddOns, Lyorune. Aucune touche n'est posée au départ : vous choisissez les vôtres.
 
 | Raccourci | Effet |
 |---|---|
@@ -628,3 +641,4 @@ Quatre actions de Lyorune peuvent recevoir une touche : Échap, Options, Raccour
 | Afficher ou masquer les cadres | Hors combat. Masqués, ils le restent même en combat, jusqu'au prochain appui (ou `/lyorune cadres`). Ils reviennent d'eux-mêmes après un `/reload` ou à la prochaine connexion. |
 | Poser le prochain buff manquant | Hors combat : lance le premier buff manquant proposé (sous vos cadres, ou première ligne de la fenêtre, même fermée). Appuyez autant de fois qu'il reste de buffs. En combat : relance votre buff unique sur son porteur. |
 | Mode test | Comme `/lyorune test` |
+| Ouvrir ou fermer les talents de soin | Comme `/lyorune talents` |

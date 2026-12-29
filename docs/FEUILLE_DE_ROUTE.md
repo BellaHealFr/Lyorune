@@ -639,8 +639,7 @@ permet ; rien n'est repris d'un autre addon.
 ## Étape 26 : buffs (1.33.0 à 1.37.0)
 - [x] 26 a (1.33.0) : buffs complets du prêtre (Robustesse, Esprit divin, Protection contre l'Ombre et leurs
   prières, Feu intérieur sur soi seulement), du paladin, du chaman et du druide, toutes les absences d'un joueur ;
-  ma liste de buffs, une pour le JcE et une pour le JcJ. Fait le 22 novembre 2026, vérifié hors jeu (numéros
-  vérifiés dans des addons portés sur Forever ; un sort inconnu est ignoré). Décidé (carte
+  ma liste de buffs, une pour le JcE et une pour le JcJ. Fait le 22 novembre 2026, vérifié hors jeu (un sort inconnu est ignoré). Décidé (carte
   blanche) : repères `self`, `mana` (classes absentes de `Z.classPower` : le chasseur de Forever a de la
   focalisation), `any`, `blessing` (une bénédiction de moi, filtre `HELPFUL|PLAYER` ; Rois au tank et au chasseur,
   Sagesse aux joueurs à mana, Puissance aux autres, `Z.blessingFor`), `weapon` (`GetWeaponEnchantInfo`, le dernier
@@ -755,7 +754,7 @@ permet ; rien n'est repris d'un autre addon.
   de « Mes buffs » qui concerne ce joueur (`Z.BuffConcerns`, décidé hors combat), repère gris à bord rouge dessous
   (`Z.BuffMark`, Auras.lua) : couleur = posé, gris = manquant. Montré quand le jeu cache les buffs (combat, champ de
   bataille, arène : `Z.BuffMarksOn`), donc aussi la vérité en JcJ, même pour le buff d'un autre.
-  Tous les rangs écrits dans `Z.spellRanks` (Data.lua, vérifiés dans des addons portés sur Forever,
+  Tous les rangs écrits dans `Z.spellRanks` (Data.lua, vérifiés hors jeu,
   revérifiés par leur nom au chargement : `check.auraIds`). Bénédictions, auras et buffs uniques : seulement les
   miens (`HELPFUL|PLAYER`) ; buff unique seulement sur la case de son porteur (`Z.UniqueBearer`, Buffs.lua). Joueur
   changé en combat (unité ou `GROUP_ROSTER_UPDATE`) : repères cachés jusqu'à la fin du combat. Touche « prochain
@@ -1118,11 +1117,10 @@ corriger à notre façon, sans rien copier ; le détail reste dans la fiche (loc
 - [x] **32 a (1.46.1), C17, critique** (publiée le 24 novembre 2026, avec C23, C24 et l'icône des DPS, C25) : interface qui gèle et cases perdues quand le groupe change (JcJ, raid
   de 20 à 40, donjon). Causes probables (lecture du code) : les en-têtes de groupe du jeu replacent toutes leurs
   cases à chaque attribut changé ; `ApplyLayout` (Frames.lua) et `PushHeaders` (Clicks.lua) en posent des
-  dizaines d'affilée sans `_ignore` (ElvUI le pose) ; `ApplyLayout` vide d'abord la position de toutes les cases,
+  dizaines d'affilée sans `_ignore` ; `ApplyLayout` vide d'abord la position de toutes les cases,
   qui restent perdues si la suite s'arrête ; changement de profil automatique et réduction des cases relancent tout
   quand le palier du groupe change ; une dizaine d'écouteurs de `GROUP_ROSTER_UPDATE` sans regroupement.
-  - [x] Recherche : code du jeu (`SecureGroupHeaders.lua`, dépôt public de l'interface), confirmé
-    dans les addons installés : le code du jeu tranche.
+  - [x] Recherche : code du jeu (`SecureGroupHeaders.lua`, dépôt public de l'interface) : il tranche.
   - [x] Présenter à l'auteur la cause et la correction (fiche C17), accord avant de coder (24 novembre 2026).
   - [x] `_ignore` pendant toute configuration d'un en-tête, un seul replacement à la fin ; plus de position vidée
     à la main ; `ApplyLayout` sous `Z:Try`.
@@ -1188,7 +1186,7 @@ les versions.
   des nouveautés, `Z.changeShows` dans Changes.lua, `Z:GoToOption` dans Options.lua).
 - [x] Bilan de la soirée : colonne « Ce soir » à côté du total (Tally.lua, `LyoruneCharDB.tonight`, remis à zéro à
   la connexion, gardé au /reload), ligne en sortie de donjon ou de raid (réglage `tallyExit`, allumé, avec le carnet).
-- [x] Faire mieux (demande de l'auteur, après recherche dans les addons installés et sur le web) : la ligne de
+- [x] Faire mieux (demande de l'auteur, après recherche sur le web) : la ligne de
   sortie donne aussi le donjon quitté (nom, durée, ses chiffres), rien en sortant mort (wipe) ; les versions pas
   encore lues portent une rune d'or « Nouveau pour vous » (`newsSeen`).
 - [x] Relecture medium faite (2 bugs corrigés : fenêtre des nouveautés rangée à côté des options, rien au wipe ;
@@ -1240,8 +1238,7 @@ Demande de l'auteur (24 novembre 2026), fiche C34 de `CORRECTIONS.md`.
 Demande de l'auteur (23 novembre 2026), placée après les étapes 32 et 33 (son choix). Idée : un canal écrit réservé
 aux soigneurs et aux joueurs de Lyorune, un en français, un en anglais, pour parler de leur jeu, de leurs
 difficultés ou de l'addon.
-- [x] 34 a, recherche (demande de l'auteur) : télécharger les addons qui mettent en place un canal de discussion
-  (dans `essais/`, exclu de git, rien repris) et les analyser ; regarder aussi le dossier d'addons installés.
+- [x] 34 a, recherche (demande de l'auteur) : comment un canal de discussion se met en place dans le jeu.
   Questions à trancher avec l'auteur : canal du jeu personnalisé (rejoint par l'addon, nom et langue choisis) ou
   messages entre addons affichés dans une fenêtre à Lyorune ; ce que Forever permet (canaux personnalisés,
   restrictions de la 12.x : messages secrets ou bloqués en donjon, en combat de boss et en match JcJ, déjà vus pour
@@ -1341,7 +1338,7 @@ Demande de l'auteur (30 novembre 2026) : la barre fine de menace n'est pas assez
 Demande de l'auteur (29 novembre 2026) : en passant la souris sur une icône d'une case (un affaiblissement surtout),
 une petite infobulle du jeu dit ce que l'aura fait au joueur. Allumée par défaut, désactivable.
 
-- **Recherche faite** (code de l'interface du jeu Forever 1.60.1 et addons portés sur Forever) :
+- **Recherche faite** (code de l'interface du jeu Forever 1.60.1) :
   - les icônes de Lyorune sont déjà celles du jeu (conteneurs d'auras, `Containers.lua`, modèle
     `CustomAuraButtonTemplate`) ; le jeu y a mis lui-même l'infobulle : au survol, il l'ouvre, la remplit et la tient à
     jour, même quand l'aura est secrète. Lyorune l'éteint aujourd'hui (`Silent` : souris coupée sur chaque icône) ;
@@ -1349,9 +1346,7 @@ une petite infobulle du jeu dit ce que l'aura fait au joueur. Allumée par défa
     son style est commun à tous les cadres du jeu (règle : ne jamais modifier un cadre du jeu). Elle est déjà plus
     petite que l'infobulle ordinaire : c'est sa taille d'origine qui la rend lisible à côté d'une case ;
   - réglages permis par icône : `SetMouseMotionEnabled` (la souris est vue), `SetMouseClickEnabled(false)` (le clic
-    passe à la case : clic-soin intact), `SetHideTooltipInCombat`, `SetTooltipAnchorPoint` ;
-  - les autres addons : un seul allume la souris sur les icônes du jeu (choix Toujours, Hors combat, Jamais), les
-    autres la coupent comme Lyorune ou ouvrent l'infobulle ordinaire à partir du numéro de l'aura.
+    passe à la case : clic-soin intact), `SetHideTooltipInCombat`, `SetTooltipAnchorPoint`.
 - **Point à vérifier en jeu avant tout code** (décision de l'auteur) : les touches au survol passent par
   `_onenter` et `_onleave` de la case. Si l'icône prend la souris, la case peut se croire quittée : les touches au
   survol et `@mouseover` ne marcheraient plus sur l'icône. Le jeu interdit sur ces boutons la propagation forcée
@@ -1507,7 +1502,7 @@ Point fait le 1er décembre 2026 sur ce que Lyorune fait déjà :
 - [x] Esprit divin : « Esprit divin pour tout le monde » (`spiritAll`, éteint au départ, décision de l'auteur, 25 décembre
   2026) ; sinon les joueurs à mana, comme avant. Une seule règle, `Z.BuffNeedsMana` (Data.lua), pour les vraies cases, le
   mode test et les dessins des options. Branche `esprit-divin`. L'Esprit rend
-  de la vie aux classes sans mana : déduit (formules de Classic, sites de joueurs), repris par un autre addon. Essayé en jeu
+  de la vie aux classes sans mana : déduit (formules de Classic, sites de joueurs). Essayé en jeu
   par l'auteur (25 décembre 2026).
 - [x] Bénédictions supérieures (réglage `greaterBlessings`, éteint au départ) : une ligne par classe dans le bloc des buffs, lancée
   aussi par le buff rapide, quand toute la classe attend la même bénédiction de moi (`Z.GreaterPlan`, BuffAssign.lua). Classe

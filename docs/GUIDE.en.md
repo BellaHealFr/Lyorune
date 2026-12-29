@@ -584,6 +584,18 @@ To be sure, click **Measure performance** (further down the same part) or type `
 
 Attach this result to your report if the game slows down with Lyorune.
 
+## Healing talents
+
+Priest, paladin, shaman and druid. The "Healing talents" window opens from the **Talents** button at the top of the options, with `/lyorune talents`, or with a key of your choice. It shows a healing build on your class's three trees and counts what is left to place.
+
+- **Choose**: one tab per use (Leveling, Dungeon, Raid, PvP), and for the priest, Discipline or Holy. Viewing a build changes nothing. "Follow this build" keeps it for your current specialization: each of your two specializations has its own; "Back to mine" returns to it.
+- **Read**: gold, the point is already taken; green, it is to be placed; a green glow breathes softly on the next talent to fill, moves on once it has all its points, and goes out when the build is complete (a build without an order has no halo); dim gold, it comes later; thin grey frame with no number, it is not in this build; red, a point taken outside this build, or refused by the game. The number shows the points taken and those the build asks for: "4/5", one left to take. Hover a talent to read its effect and how many points the build asks for.
+- **Place**: "Place 5 points" places all your free points, "Place the next one" just one. A leveling build is placed as the points come. Most others have no order: they are placed in one go, once you have enough free points. The list is shown first, and nothing is placed without your agreement. It is all or nothing: if the game refuses a point, none is placed, and that talent turns red. Out of combat, and stand still while the game confirms.
+- **Points outside the build**: a point you took by hand in one of the build's talents counts, and Lyorune carries on after it. A point taken elsewhere is shown in red. Lyorune never takes a point back: a build with an order still goes on, but it will stay incomplete. A build without an order waits until you take those points back yourself.
+- **A new point**: if you follow a build with an order, such as the leveling ones, a line in the chat tells you which talent comes next. To stop it, untick "Tell me when a point unlocks", at the bottom right of the window.
+
+The game's own talent window is never changed. If you prepared points there without applying them, Lyorune waits until you apply or cancel them.
+
 ## Commands
 
 This list is also in game: General and help chapter, "Commands".
@@ -611,11 +623,12 @@ This list is also in game: General and help chapter, "Commands".
 | `/lyorune measure` | Measure performance (out of combat) |
 | `/lyorune bug` | Report a problem |
 | `/lyorune support` | Help and reporting: bug report, error log, where to write to the author |
+| `/lyorune talents` | Healing talents: a build to follow, and its points to place |
 | `/lyorune news` | See what is new, with "Show me in" to reach the chapter or the setting |
 
 ## Game key bindings
 
-Four Lyorune actions can get a key: Esc, Options, Keybindings, AddOns section, Lyorune. No key is set at first: you choose your own.
+Five Lyorune actions can get a key: Esc, Options, Keybindings, AddOns section, Lyorune. No key is set at first: you choose your own.
 
 | Binding | Effect |
 |---|---|
@@ -623,3 +636,4 @@ Four Lyorune actions can get a key: Esc, Options, Keybindings, AddOns section, L
 | Show or hide the frames | Out of combat. Once hidden, they stay hidden even in combat, until the next press (or `/lyorune frames`). They come back by themselves after a `/reload` or at your next login. |
 | Cast the next missing buff | Out of combat: casts the first missing buff offered (under your frames, or the first line of the window, even closed). Press as many times as there are buffs left. In combat: recasts your single-target buff on its holder. |
 | Test mode | Same as `/lyorune test` |
+| Open or close the healing talents | Same as `/lyorune talents` |

@@ -32,3 +32,4 @@ Options.lua
 Runes.lua
 Wizard.lua
 Tutorial.lua
+TalentWindow.lua
