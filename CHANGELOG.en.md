@@ -6,6 +6,16 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.86.0] - 2026-12-29
+
+### Added
+
+- Spell cost on your mana bar (Alerts, "My mana signals"): while you cast, the mana the spell will take shows on your frame, on the bar, in numbers, or both. After an instant or channelled spell (Rejuvenation, Tranquility), the mana it has just taken shows for one second. Not shown at first.
+
+### Improved
+
+- The "Full" preset also shows the spell cost on your mana bar. Already on "Full"? Click it again to get it.
+
 ## [1.85.2] - 2026-12-28
 
 ### Fixed
@@ -1627,6 +1637,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.86.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.2...v1.86.0
 [1.85.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.1...v1.85.2
 [1.85.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.0...v1.85.1
 [1.85.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.84.0...v1.85.0

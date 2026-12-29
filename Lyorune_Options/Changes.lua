@@ -8,6 +8,17 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.86.0", date = "2026-12-29",
+		added = {
+			"Coût du sort sur votre barre de mana (Alertes, « Signaux de ma mana ») : pendant votre incantation, la mana que le sort va prendre se voit sur votre case, sur la barre, en chiffres, ou les deux. Après un sort instantané ou canalisé (Récupération, Tranquillité), celle qu'il vient de prendre se voit une seconde. Non montré au départ.",
+		},
+		improved = {
+			"Le préréglage « Complet » montre aussi le coût du sort sur votre barre de mana. Déjà en « Complet » ? Cliquez de nouveau dessus pour l'avoir.",
+		},
+		fixed = {
+		},
+	},
+	{
 		version = "1.85.2", date = "2026-12-28",
 		added = {
 		},
