@@ -6,7 +6,7 @@
 --      régénération pendant 5 secondes. Un trait fin sur ma propre case se vide pendant ce temps : quand il a
 --      disparu, ma mana remonte de nouveau.
 --   3. Coût du sort (réglage « manaCost ») : pendant mon incantation, la mana que le sort va prendre, au bout de
---      ma barre de mana, en chiffres, ou les deux.
+--      ma barre de mana, en chiffres, ou les deux ; après un sort instantané ou canalisé, celle qu'il vient de prendre.
 -- Sur WoW Forever, ma mana est secrète, même hors combat : aucune comparaison possible. Le jeu calcule lui-même
 -- l'opacité du liseré à partir d'une courbe (UnitPowerPercent), Lyorune la passe telle quelle à SetAlpha.
 -- Le liseré est un cadre de Lyorune posé sur l'écran, jamais cliquable, sous toutes les fenêtres du jeu.
@@ -244,15 +244,21 @@ end
 ----------------------------------------------------------------------------------------------------
 -- 3. Coût du sort en cours, au bout de ma barre de mana. Le jeu dit en clair le coût de mes sorts et ma mana
 -- maximum ; seule ma mana du moment est secrète. Une seconde barre, remplie à l'envers, est accrochée au bout de la
--- première : le jeu place ce bord lui-même, rien n'est calculé ni comparé. Rien pour un sort instantané ou canalisé
--- (son coût part au début), ni quand le jeu cache le coût. En chiffres : le coût seul, jamais la mana qui restera.
+-- première : le jeu place ce bord lui-même, rien n'est calculé ni comparé. Un sort instantané ou canalisé (Récupération,
+-- Tranquillité) paie dès le début : la part partie se voit un instant, juste après le bout de la mana (C106). Rien quand
+-- le jeu cache le coût. En chiffres : le coût seul, jamais la mana qui restera.
 ----------------------------------------------------------------------------------------------------
 local COST_LIGHT = { 1, 1, 1, 0.55 }        -- voile clair sur une barre de couleur
 local COST_DARK = { 0.08, 0.16, 0.42, 0.6 } -- voile sombre sur une barre presque blanche (teinte « WHITE »)
+local SPENT_SECONDS = 1                     -- temps pendant lequel le coût d'un sort instantané reste montré
 local COST_MARGIN = 2                       -- place libre de chaque côté du chiffre, en pixels
 local PERCENT_HALF = 12                     -- demi-largeur du pourcentage de mana, écrit au milieu (« 100% », secret)
 local costEvents
-local castCost, castID -- coût en mana et numéro de mon incantation en cours (rien : aucune)
+local castCost         -- coût en mana montré en ce moment (rien : aucun)
+local castSpent        -- vrai : ce coût est celui d'un sort instantané ou canalisé, déjà payé
+local castID           -- numéro de ma dernière incantation, gardé après elle (sa réussite peut suivre sa fin)
+local sentCost, sentGUID, sentID -- mon dernier sort annoncé : son coût à cet instant, son numéro d'incantation, le sort
+local spentCount = 0   -- compte les coûts déjà payés : seul le dernier s'efface à son heure
 local costCells = {}   -- cases où le coût est montré (une fausse case comprise, même mode test fermé entre-temps)
 
 -- Coût en mana d'un sort, ou rien. Plusieurs coûts (une forme, un effet) : le jeu marque celui qui s'applique
@@ -316,7 +322,8 @@ local function PaintCostText(b, cost)
 end
 
 -- Dessine un coût sur une case (nil : l'efface), rien de plus. Aussi pour la bande « Signaux de ma mana » des options.
-function Z.PaintManaCost(b, cost, max)
+-- spent : ce coût est déjà parti, il se dessine après le bout de la mana et non sur elle.
+function Z.PaintManaCost(b, cost, max, spent)
 	local bar = b.manaCost
 	local written = PaintCostText(b, Z.CostInDigits() and cost or nil)
 	-- (en chiffres seulement, mais pas la place de les écrire : la barre les remplace)
@@ -333,28 +340,30 @@ function Z.PaintManaCost(b, cost, max)
 		bar = CreateFrame("StatusBar", nil, clip)
 		bar:SetFrameLevel(clip:GetFrameLevel())
 		bar:SetStatusBarTexture(Z.UI.WHITE)
-		bar:SetReverseFill(true)
 		b.manaCost = bar
 	end
 	-- (raccroché à chaque fois : le jeu peut changer la texture de la barre avec le thème)
 	local fill = b.power:GetStatusBarTexture()
 	bar:ClearAllPoints()
-	bar:SetPoint("TOPRIGHT", fill, "TOPRIGHT")
-	bar:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT")
+	local side = spent and "LEFT" or "RIGHT"
+	bar:SetPoint("TOP" .. side, fill, "TOPRIGHT")
+	bar:SetPoint("BOTTOM" .. side, fill, "BOTTOMRIGHT")
+	bar:SetReverseFill(not spent)
 	bar:SetWidth(b.barWidth or 1)
 	local r, g, bl = Z.PowerColor(MANA)
-	bar:SetStatusBarColor(unpack((r + g + bl) / 3 > 0.8 and COST_DARK or COST_LIGHT))
+	-- (la part déjà partie est sur le fond sombre de la case : toujours claire)
+	bar:SetStatusBarColor(unpack(not spent and (r + g + bl) / 3 > 0.8 and COST_DARK or COST_LIGHT))
 	bar:SetMinMaxValues(0, max)
 	bar:SetValue(cost)
 	bar:Show()
 end
 
--- Le coût de ma vraie incantation sur une case (shown faux : l'efface). La case est retenue pour la fin du sort ;
+-- Le coût de mon vrai sort sur une case (shown faux : l'efface). La case est retenue pour la fin du sort ;
 -- l'image des options, dessinée sans passer ici, n'est jamais effacée par un vrai sort.
 local function MarkCost(b, shown)
 	shown = shown and castCost and b.powerShown and (b.powerType or MANA) == MANA
 	costCells[b] = shown and true or nil
-	Z.PaintManaCost(b, shown and castCost or nil, shown and UnitPowerMax("player", MANA))
+	Z.PaintManaCost(b, shown and castCost or nil, shown and UnitPowerMax("player", MANA), castSpent)
 end
 
 -- Le coût en cours sur une vraie case, seulement si c'est la mienne et qu'elle montre ma mana (appelé aussi par
@@ -364,7 +373,7 @@ function Z.ShowManaCost(b)
 	MarkCost(b, castCost and b.unit and Z.IsMe(b.unit))
 end
 
--- Le coût en cours sur toutes mes cases, effacé des autres (aucune incantation : effacé partout)
+-- Le coût en cours sur toutes mes cases, effacé des autres (aucun : effacé partout)
 local function DrawCost()
 	for b in pairs(costCells) do MarkCost(b, false) end
 	if not castCost then return end
@@ -376,35 +385,66 @@ local function DrawCost()
 end
 
 local function ClearCost()
-	castCost, castID = nil, nil
+	castCost, castSpent = nil, nil
 	DrawCost()
 end
 
 local function StartCost(guid, spellID)
-	castCost, castID = ManaCost(spellID), guid
+	castCost, castSpent, castID = ManaCost(spellID), nil, guid
 	DrawCost()
+end
+
+-- Deux numéros lisibles et égaux ?
+local function Same(a, b)
+	return not (issecret(a) or issecret(b)) and a ~= nil and a == b
+end
+
+-- Un sort sans incantation vient de réussir : son coût, un instant. Seulement un sort que j'ai annoncé, et une seule fois
+-- (ni un effet déclenché, ni la seconde réussite d'une canalisation). Une canalisation change de numéro : le sort suffit.
+-- Le coût est celui de l'annonce : l'effet qui rend un sort gratuit a pu être consommé quand il réussit.
+local function SpendCost(guid, spellID)
+	if not (Same(guid, sentGUID) or Same(spellID, sentID)) then return end
+	local cost = sentCost
+	sentCost, sentGUID, sentID = nil, nil, nil
+	if not cost then return end
+	castCost, castSpent = cost, true
+	spentCount = spentCount + 1
+	local count = spentCount
+	DrawCost()
+	C_Timer.After(SPENT_SECONDS, function()
+		if castSpent and count == spentCount then ClearCost() end -- (une incantation commencée depuis garde le sien)
+	end)
 end
 
 -- Une fin annoncée par le jeu est-elle celle de mon incantation ? Un sort instantané ou un clic refusé pendant
 -- elle a un autre numéro : elle continue, avec son coût.
 local function CostEnded(guid)
-	if not (issecret(guid) or issecret(castID)) and guid == castID then return true end
+	if Same(guid, castID) then return true end
 	local name = UnitCastingInfo and UnitCastingInfo("player")
 	return not issecret(name) and name == nil
 end
 
-local function OnCostEvent(_, event, _, guid, spellID)
-	if event == "UNIT_SPELLCAST_START" then
-		StartCost(guid, spellID)
-	elseif castCost and CostEnded(guid) then
+local function OnCostEvent(_, event, _, ...)
+	if event == "UNIT_SPELLCAST_SENT" then
+		local _, guid, spellID = ... -- (le nom de la cible d'abord)
+		local cost = ManaCost(spellID)
+		-- (un bijou ou un sort gratuit lancé par le même clic ne fait pas oublier le soin ; le même sort, devenu gratuit, si)
+		if cost or Same(spellID, sentID) then sentCost, sentGUID, sentID = cost, guid, spellID end
+		return
+	end
+	local guid, spellID = ...
+	if event == "UNIT_SPELLCAST_START" then return StartCost(guid, spellID) end
+	if castCost and not castSpent then
+		if not CostEnded(guid) then return end
 		ClearCost()
 	end
+	if event == "UNIT_SPELLCAST_SUCCEEDED" and not Same(guid, castID) then SpendCost(guid, spellID) end
 end
 
-local COST_EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_SUCCEEDED",
+local COST_EVENTS = { "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_SUCCEEDED",
 	"UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED" }
 
--- Réglage changé : mes incantations ne sont écoutées que si le coût est voulu (et si ma classe a de la mana)
+-- Réglage changé : mes sorts ne sont écoutés que si le coût est voulu (et si ma classe a de la mana)
 function Z:RefreshManaCost()
 	if not (Z.db and Z.db.manaCost ~= "OFF" and HasMana()) then
 		if costEvents then costEvents:UnregisterAllEvents() end

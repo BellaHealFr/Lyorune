@@ -66,7 +66,7 @@ Le tank qui survit par miracle. Le mage qui « voulait juste voir ». Le soin qu
 **Mana et rythme**
 - Vous voyez quand un autre soigneur manque de mana, et quand il s'assoit pour boire.
 - Un liseré bleu doux au bord de l'écran quand votre mana baisse, et un trait qui compte la règle des 5 secondes.
-- Pendant votre incantation, la mana que le sort va prendre : sur votre barre, en chiffres, ou les deux (au choix).
+- Pendant votre incantation, la mana que le sort va prendre (après un sort instantané, celle qu'il vient de prendre) : sur votre barre, en chiffres, ou les deux (au choix).
 - Recharge globale, vos recharges, vos totems, et les gros sauvetages des alliés qui ont Lyorune (Renaissance, Innervation, Imposition des mains...) sous les cadres.
 - Un trait qui se vide doucement sur le joueur qui reçoit votre soin canalisé (Pénitence).
 
@@ -206,7 +206,7 @@ The tank who survives by a miracle. The mage who "just wanted to see". The heal 
 **Mana and rhythm**
 - See when another healer runs low, and when they sit down to drink.
 - A soft blue glow on the edge of your screen when your own mana runs low, and a line counting the five second rule.
-- While you cast, the mana the spell will take: on your bar, in numbers, or both (optional).
+- While you cast, the mana the spell will take (after an instant spell, the mana it has just taken): on your bar, in numbers, or both (optional).
 - Global cooldown, your cooldowns, your shaman totems, and the big saves of allies using Lyorune (Rebirth, Innervate, Lay on Hands...) under the frames.
 - A line slowly emptying on the player receiving your channelled heal (Penance).
 

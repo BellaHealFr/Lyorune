@@ -1473,8 +1473,9 @@ signalement d'un joueur.
 - [x] Coût du sort sur sa propre barre de mana pendant l'incantation (réglage `manaCost`, éteint au départ, `Mana.lua` ; sur la barre, en chiffres ou les deux, demande de l'auteur du 29 décembre) :
   seule la mana du moment est secrète ; le coût du sort et la mana maximum sont lisibles. Une seconde barre, remplie à
   l'envers, est accrochée au bout de la première, sans calcul ni courbe. Codé sur la branche `cout-du-sort` (28 décembre
-  2026), relu le 29. À essayer en jeu : fin du sort sans clignotement, sort gratuit ou à coût réduit, rang inférieur,
-  combat, donjon.
+  2026), relu le 29. Le 29 aussi (C106) : après un sort instantané ou canalisé, la mana qu'il vient de prendre se voit une
+  seconde, juste après le bout de la barre. À essayer en jeu : fin du sort sans clignotement, sort instantané ou canalisé,
+  sort gratuit ou à coût réduit, rang inférieur, combat, donjon.
 - [x] Dire au joueur où masquer les cadres de groupe et de raid du jeu, sans y toucher nous-mêmes. Vérifié dans le
   code de Forever 1.60.1 (2 décembre 2026) : en raid, bouton en forme d'œil « Masquer les groupes » du gestionnaire de
   raid ; en groupe, aucune option du jeu, seulement le mode Édition pour les déplacer. Une phrase sur la carte

@@ -8216,6 +8216,76 @@ step("etape 45 : cout du sort sur ma barre de mana, pendant l'incantation", func
     assert(Shown() and b.manaCost._value == 80, "second sort efface par la fin du premier")
     FireEvent("UNIT_SPELLCAST_STOP", "player", "g2", 10)
     assert(not Shown(), "second sort : reste")
+    -- C106 : un sort instantane (Recuperation) ou canalise paie sans incantation : la part partie se voit un instant, apres le
+    -- bout de la mana ; une seule fois, au cout de l'annonce, jamais pour un sort que je n'ai pas annonce
+    local after, later, casting = C_Timer.After, {}, UnitCastingInfo
+    local spentOk, spentWhy = pcall(function()
+      -- (seules les minuteries d'une seconde sont gardees ; les autres, d'un rafraichissement, partent comme dans le faux client)
+      C_Timer.After = function(s, f) if s == 1 then later[#later + 1] = { s = s, f = f } else f() end end
+      UnitCastingInfo = function() end
+      local reverse
+      b.manaCost.SetReverseFill = function(_, on) reverse = on end
+      local fill = b.power:GetStatusBarTexture()
+      local function Sent(id, guid) FireEvent("UNIT_SPELLCAST_SENT", "player", "Bella", guid, id) end
+      local function Done(id, guid) FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", guid, id) end
+      Done(2061, "p0")
+      assert(not Shown(), "sort jamais annonce : montre")
+      Sent(2061, "p1")
+      assert(not Shown(), "montre des l'annonce")
+      Done(2061, "p1")
+      assert(Shown() and b.manaCost._value == 120 and #later == 1 and later[1].s == 1, "sort instantane : pas montre")
+      assert(reverse == false and b.manaCost._points.TOPLEFT[2] == fill and b.manaCost._points.TOPLEFT[3] == "TOPRIGHT" and not b.manaCost._points.TOPRIGHT, "part partie : apres le bout de la mana")
+      FireEvent("UNIT_SPELLCAST_FAILED", "player", "p2", 2061)
+      assert(Shown(), "clic refuse : efface trop tot")
+      Z:Refresh()
+      assert(Shown() and reverse == false, "rafraichissement : perdu ou retourne")
+      Done(2061, "p1")
+      assert(#later == 1, "seconde reussite : montre deux fois")
+      later[1].f()
+      assert(not Shown(), "sort instantane : reste")
+      -- deux de suite : le delai du premier n'efface pas le second
+      Sent(2061, "p3") Done(2061, "p3") Sent(10, "p4") Done(10, "p4")
+      later[2].f()
+      assert(Shown() and b.manaCost._value == 80, "second sort instantane efface par le premier")
+      later[3].f()
+      assert(not Shown(), "second sort instantane : reste")
+      -- canalisation : un autre numero a la reussite ; cout de l'annonce, meme si le jeu en dit un autre ensuite
+      Sent(2061, "p5") costs[2061][1].cost = 999 Done(2061, "c5") costs[2061][1].cost = 120
+      assert(Shown() and b.manaCost._value == 120, "canalisation, ou cout relu trop tard")
+      later[4].f()
+      -- un bijou lance par le meme clic ne fait pas oublier le soin ; un sort gratuit ne montre rien
+      Sent(2061, "p6") Sent(5019, "p7") Done(5019, "p7")
+      assert(not Shown(), "bijou montre")
+      Done(2061, "p6")
+      assert(Shown(), "soin oublie a cause du bijou")
+      later[5].f()
+      Sent(2061, "p8") costs[2061][1].cost = 0 Sent(2061, "p9") costs[2061][1].cost = 120 Done(2061, "p9")
+      assert(not Shown() and #later == 5, "sort devenu gratuit : montre")
+      -- une incantation : sur la mana, et jamais une seconde fois a sa reussite, avant ou apres sa fin
+      Sent(2061, "g1") Cast(2061)
+      assert(Shown() and reverse == true and b.manaCost._points.TOPRIGHT[2] == fill and not b.manaCost._points.TOPLEFT, "incantation : sur la mana")
+      FireEvent("UNIT_SPELLCAST_STOP", "player", "g1", 2061) Done(2061, "g1")
+      assert(not Shown() and #later == 5, "incantation finie : montree deux fois")
+      Sent(2061, "g1") Cast(2061) Done(2061, "g1") FireEvent("UNIT_SPELLCAST_STOP", "player", "g1", 2061)
+      assert(not Shown() and #later == 5, "incantation reussie : montree deux fois")
+      -- une incantation commencee pendant qu'un sort instantane se montre : le delai ne l'efface pas
+      Sent(2061, "p10") Done(2061, "p10") Cast(10, "g2")
+      later[6].f()
+      assert(Shown() and b.manaCost._value == 80 and reverse == true, "incantation effacee par le delai")
+      FireEvent("UNIT_SPELLCAST_STOP", "player", "g2", 10)
+      -- numeros secrets : rien, sans erreur
+      Sent(MakeSecret(), MakeSecret()) Done(MakeSecret(), MakeSecret())
+      assert(not Shown() and #later == 6, "numeros secrets : montre")
+      -- barre blanche : la part partie est sur le fond sombre, donc claire
+      Z.db.manaColor = "WHITE" Sent(2061, "p11") Done(2061, "p11")
+      assert(Shown() and b.manaCost._barColor[1] == 1, "barre blanche : part partie invisible")
+      Z.db.manaColor = "BLUE" Z:Refresh()
+      later[7].f()
+      assert(not Shown(), "sort instantane : reste a la fin")
+    end)
+    C_Timer.After, UnitCastingInfo = after, casting
+    if b.manaCost then b.manaCost.SetReverseFill = nil end
+    assert(spentOk, spentWhy)
     -- taille changee pendant l'incantation
     Cast(2061)
     local width = Z.db.width
@@ -8277,6 +8347,15 @@ step("etape 45 : cout du sort sur ma barre de mana, pendant l'incantation", func
     assert(Written() == "-120" and Shown(), "barre et chiffre")
     FireEvent("UNIT_SPELLCAST_STOP", "player", "g1", 2061)
     assert(not Written() and not Shown(), "chiffre reste apres l'incantation")
+    -- un sort instantane aussi (C106)
+    local timer, finish = C_Timer.After
+    C_Timer.After = function(s, f) if s == 1 then finish = f else f() end end
+    FireEvent("UNIT_SPELLCAST_SENT", "player", "Bella", "p12", 2061)
+    FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "p12", 2061)
+    C_Timer.After = timer
+    assert(Written() == "-120" and Shown() and finish, "sort instantane : chiffre")
+    finish()
+    assert(not Written() and not Shown(), "sort instantane : chiffre reste")
     -- trop etroit pour le chiffre, ou pour lui et le pourcentage : la barre le remplace
     local ran, bug = pcall(function()
       Z.db.manaCost = "NUMBER" Z:Refresh()
