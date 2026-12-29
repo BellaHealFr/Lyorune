@@ -251,13 +251,15 @@ end
 local COST_LIGHT = { 1, 1, 1, 0.55 }        -- voile clair sur une barre de couleur
 local COST_DARK = { 0.08, 0.16, 0.42, 0.6 } -- voile sombre sur une barre presque blanche (teinte « WHITE »)
 local SPENT_SECONDS = 1                     -- temps pendant lequel le coût d'un sort instantané reste montré
+local CHANNEL_LINK = 1.5                    -- une canalisation est rattachée à un sort annoncé il y a moins de ce temps
 local COST_MARGIN = 2                       -- place libre de chaque côté du chiffre, en pixels
 local PERCENT_HALF = 12                     -- demi-largeur du pourcentage de mana, écrit au milieu (« 100% », secret)
 local costEvents
 local castCost         -- coût en mana montré en ce moment (rien : aucun)
 local castSpent        -- vrai : ce coût est celui d'un sort instantané ou canalisé, déjà payé
 local castID           -- numéro de ma dernière incantation, gardé après elle (sa réussite peut suivre sa fin)
-local sentCost, sentGUID, sentID -- mon dernier sort annoncé : son coût à cet instant, son numéro d'incantation, le sort
+local sentCost, sentGUID, sentID, sentAt -- mon dernier sort annoncé : son coût à cet instant, son numéro d'incantation, le sort, l'heure
+local heardAt          -- heure de la dernière annonce, même d'un sort gratuit
 local spentCount = 0   -- compte les coûts déjà payés : seul le dernier s'efface à son heure
 local costCells = {}   -- cases où le coût est montré (une fausse case comprise, même mode test fermé entre-temps)
 
@@ -399,12 +401,8 @@ local function Same(a, b)
 	return not (issecret(a) or issecret(b)) and a ~= nil and a == b
 end
 
--- Un sort sans incantation vient de réussir : son coût, un instant. Seulement un sort que j'ai annoncé, et une seule fois
--- (ni un effet déclenché, ni la seconde réussite d'une canalisation). Une canalisation change de numéro : le sort suffit.
--- Le coût est celui de l'annonce : l'effet qui rend un sort gratuit a pu être consommé quand il réussit.
-local function SpendCost(guid, spellID)
-	if not (Same(guid, sentGUID) or Same(spellID, sentID)) then return end
-	local cost = sentCost
+-- Un coût déjà payé, montré un instant. L'annonce est oubliée : un même sort ne se montre jamais deux fois.
+local function SpendCost(cost)
 	sentCost, sentGUID, sentID = nil, nil, nil
 	if not cost then return end
 	castCost, castSpent = cost, true
@@ -414,6 +412,14 @@ local function SpendCost(guid, spellID)
 	C_Timer.After(SPENT_SECONDS, function()
 		if castSpent and count == spentCount then ClearCost() end -- (une incantation commencée depuis garde le sien)
 	end)
+end
+
+-- Le coût d'une canalisation qui commence. Sur WoW Forever, elle peut porter un autre numéro d'incantation et un autre
+-- numéro de sort que son annonce (Pénitence) : rattachée par le temps. Déjà montrée à sa réussite, ou gratuite : rien.
+local function ChannelCost(spellID)
+	local now = GetTime()
+	if sentCost and now - sentAt < CHANNEL_LINK then return sentCost end
+	if not heardAt or now - heardAt >= CHANNEL_LINK then return ManaCost(spellID) end -- (aucune annonce : le coût du moment)
 end
 
 -- Une fin annoncée par le jeu est-elle celle de mon incantation ? Un sort instantané ou un clic refusé pendant
@@ -429,20 +435,26 @@ local function OnCostEvent(_, event, _, ...)
 		local _, guid, spellID = ... -- (le nom de la cible d'abord)
 		local cost = ManaCost(spellID)
 		-- (un bijou ou un sort gratuit lancé par le même clic ne fait pas oublier le soin ; le même sort, devenu gratuit, si)
-		if cost or Same(spellID, sentID) then sentCost, sentGUID, sentID = cost, guid, spellID end
+		heardAt = GetTime()
+		if cost or Same(spellID, sentID) then sentCost, sentGUID, sentID, sentAt = cost, guid, spellID, heardAt end
 		return
 	end
 	local guid, spellID = ...
 	if event == "UNIT_SPELLCAST_START" then return StartCost(guid, spellID) end
+	if event == "UNIT_SPELLCAST_CHANNEL_START" then return SpendCost(ChannelCost(spellID)) end
 	if castCost and not castSpent then
 		if not CostEnded(guid) then return end
 		ClearCost()
 	end
-	if event == "UNIT_SPELLCAST_SUCCEEDED" and not Same(guid, castID) then SpendCost(guid, spellID) end
+	-- Un sort sans incantation vient de réussir : seulement s'il est celui que j'ai annoncé, pas un effet déclenché. Son coût
+	-- est celui de l'annonce : l'effet qui rend un sort gratuit a pu être consommé quand il réussit.
+	if event == "UNIT_SPELLCAST_SUCCEEDED" and not Same(guid, castID) and (Same(guid, sentGUID) or Same(spellID, sentID)) then
+		SpendCost(sentCost)
+	end
 end
 
 local COST_EVENTS = { "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_SUCCEEDED",
-	"UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED" }
+	"UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_CHANNEL_START" }
 
 -- Réglage changé : mes sorts ne sont écoutés que si le coût est voulu (et si ma classe a de la mana)
 function Z:RefreshManaCost()

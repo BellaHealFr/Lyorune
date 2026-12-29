@@ -8218,7 +8218,7 @@ step("etape 45 : cout du sort sur ma barre de mana, pendant l'incantation", func
     assert(not Shown(), "second sort : reste")
     -- C106 : un sort instantane (Recuperation) ou canalise paie sans incantation : la part partie se voit un instant, apres le
     -- bout de la mana ; une seule fois, au cout de l'annonce, jamais pour un sort que je n'ai pas annonce
-    local after, later, casting = C_Timer.After, {}, UnitCastingInfo
+    local after, later, casting, channelling, now = C_Timer.After, {}, UnitCastingInfo, UnitChannelInfo, NOW
     local spentOk, spentWhy = pcall(function()
       -- (seules les minuteries d'une seconde sont gardees ; les autres, d'un rafraichissement, partent comme dans le faux client)
       C_Timer.After = function(s, f) if s == 1 then later[#later + 1] = { s = s, f = f } else f() end end
@@ -8282,8 +8282,35 @@ step("etape 45 : cout du sort sur ma barre de mana, pendant l'incantation", func
       Z.db.manaColor = "BLUE" Z:Refresh()
       later[7].f()
       assert(not Shown(), "sort instantane : reste a la fin")
+      -- Tranquillite, essai en jeu : la canalisation peut partir sous un autre numero d'incantation et un autre numero de sort que
+      -- son annonce ; rattachee par le temps, avant ou apres sa reussite, une seule fois
+      local function Channel(id, guid) FireEvent("UNIT_SPELLCAST_CHANNEL_START", "player", guid, id) end
+      UnitChannelInfo = function() end -- (absente du faux client ; lue par le trait de canalisation, Frames.lua)
+      NOW = NOW + 10
+      Sent(2061, "t1") Done(7620, "t2") Channel(7620, "t2")
+      assert(Shown() and b.manaCost._value == 120 and reverse == false and #later == 8, "canalisation sous un autre numero : pas montree")
+      Done(2061, "t1")
+      assert(#later == 8, "canalisation puis reussite : montree deux fois")
+      later[8].f()
+      assert(not Shown(), "canalisation : reste")
+      NOW = NOW + 10
+      Sent(2061, "t3") Done(2061, "t3") Channel(2061, "t4")
+      assert(Shown() and #later == 9, "reussite puis canalisation : montree deux fois")
+      later[9].f()
+      NOW = NOW + 10
+      Sent(11, "t5") Channel(2061, "t6")
+      assert(not Shown() and #later == 9, "canalisation gratuite : montree")
+      NOW = NOW + 10
+      Channel(2061, "t7")
+      assert(Shown() and b.manaCost._value == 120 and #later == 10, "canalisation sans annonce : pas montree")
+      later[10].f()
+      -- un sort refuse, annonce bien avant, ne donne pas son cout a la canalisation
+      Sent(10, "t8") NOW = NOW + 5 Channel(2061, "t9")
+      assert(b.manaCost._value == 120 and #later == 11, "cout d'une vieille annonce")
+      later[11].f()
+      assert(not Shown(), "derniere canalisation : reste")
     end)
-    C_Timer.After, UnitCastingInfo = after, casting
+    C_Timer.After, UnitCastingInfo, UnitChannelInfo, NOW = after, casting, channelling, now
     if b.manaCost then b.manaCost.SetReverseFill = nil end
     assert(spentOk, spentWhy)
     -- taille changee pendant l'incantation
