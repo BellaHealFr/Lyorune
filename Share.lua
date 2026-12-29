@@ -578,7 +578,7 @@ Z.displays = {
 	{ "STANDARD", "Standard", {} },
 	{ "FULL", "Complet", { absorbText = true, otherHots = true, showTarget = true, hitMark = true, castOnMe = true,
 		castTarget = true, castCC = true, ccFirst = true, locShow = true, locHealer = true, charmShow = true,
-		defStyle = "SPLIT", manaCost = true } },
+		defStyle = "SPLIT", manaCost = "BAR" } },
 }
 
 -- Les valeurs d'un préréglage : tous les réglages de la table, ceux d'un autre préréglage compris

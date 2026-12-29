@@ -29,7 +29,7 @@ The options window lives in its own folder, `Lyorune_Options`, loaded only when 
 | | Look | Cell size, shape, colours, transparency, text and name, mana bar |
 | | Players | Role, marker, leader, big defensives, centre icon, threat, healers' mana, tooltip, my target on the cells, player hit by my target |
 | Group | Buffs and assignments | Your buffs on the cells, the buffs to cast, your players, the leader's assignments and the paladin agreement |
-| | Alerts | Chat announcements, your mana signals (five-second rule, edge, sound) |
+| | Alerts | Chat announcements, your mana signals (five-second rule, spell cost, edge, sound) |
 | | Battleground | Flag carrier, one profile per size, links to the settings useful in battlegrounds that live elsewhere |
 | Share | Profiles and sharing | Profiles, sharing a configuration, sync between players, reset |
 | | General and help | Language, minimap button, this window's theme, effects, help, performance, reading a cell, commands |
@@ -503,7 +503,7 @@ Good to know: outside dungeons and raids, the game does not let an addon write i
 
 **Five-second rule on my frame** (My mana signals part, on at first): after a spell that costs mana, the game stops your regeneration for 5 seconds. A thin line, just above the mana bar of your own frame, empties during that time: once it is gone, your mana comes back again. Waiting for it to end before the next heal, when the group allows it, makes your mana last. A wand or an item does not restart it.
 
-**Spell cost on my mana bar** (same part, off at first): while you cast, the mana the spell will take stands out at the end of your mana bar, on your frame. You see what you will have left before the spell ends. Nothing for an instant or channelled spell: its cost goes right at the start. Your mana bar must be shown ("Mana bar", Look chapter); a taller bar makes the cost easier to read.
+**Spell cost on my mana bar** (same part, "Not shown" at first): while you cast, the mana the spell will take shows on your frame. The choice is yours: **On the bar**, this part stands out at the end of your mana bar, and you see what you will have left; **In numbers**, its amount ("-380") is written on the right inside the bar (every mana bar is then at least 8 pixels high, and a very low frame grows a little); **Bar and numbers**, both. On a frame too narrow for the number, the lighter part replaces it. The game hides your mana from addons: Lyorune writes the cost, never the mana you will have left. Nothing for an instant or channelled spell: its cost goes right at the start. Your mana bar must be shown ("Mana bar", Look chapter); a taller bar makes the cost easier to read.
 
 **Sound when my mana is low** (My mana, low then back up part, off at first): an alert sound when your mana drops below the "Low mana threshold (%)", even when the announcement is off.
 

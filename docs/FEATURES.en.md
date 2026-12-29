@@ -80,7 +80,7 @@ everything up step by step, see the [player guide](GUIDE.en.md).
 - Other healers' low mana and their drink while they drink.
 - When your mana runs low, a soft blue edge borders the screen.
 - After a spell paid with mana, a line on your cell counts the 5 seconds before your mana comes back.
-- While you cast, the mana the spell will take, at the end of your bar (optional).
+- While you cast, the mana the spell will take: on your bar, in numbers, or both (optional).
 
 ### Auras and player states
 

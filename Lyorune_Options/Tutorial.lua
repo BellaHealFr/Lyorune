@@ -176,7 +176,7 @@ local steps = {
 				mana[#mana + 1] = L["Après un sort payé en mana, un trait fin sur votre case se vide en 5 secondes : ensuite, votre mana repart."]
 			end
 			if Z.ManaCostSeen() then -- (aucune barre de mana sur ma case : rien à annoncer)
-				mana[#mana + 1] = L["Pendant une incantation, la mana que le sort va prendre se détache au bout de votre barre."]
+				mana[#mana + 1] = L["Pendant une incantation, votre barre de mana montre ce que le sort va prendre."]
 			end
 			if mine and (tonumber(db.manaEdge) or 0) > 0 then
 				mana[#mana + 1] = L["Le bord de l'écran bleuit quand votre mana baisse."]

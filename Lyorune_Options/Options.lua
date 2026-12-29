@@ -6880,7 +6880,7 @@ ILL.APP = {
 	PICK_H = 34, PAD = 8, TEXTURE_PICKS = 8, WORLD_PAD = 9, GAP = 2,
 	-- réglages qui changent l'allure d'une case : chaque bande et chaque vignette d'Apparence les suit
 	LOOK = { "shape", "corners", "theme", "texture", "highContrast", "color", "classIntensity", "brightness", "showName",
-		"text", "fontSize", "manaBars", "powerHeight", "manaColor", "manaPercent", "scale", "spacing", "autoShrink",
+		"text", "fontSize", "manaBars", "powerHeight", "manaColor", "manaPercent", "manaCost", "scale", "spacing", "autoShrink",
 		"iconsOutside", "screenPx", "frameAlpha", "rangeAlpha", "smooth" },
 	-- (index des faux joueurs : des places de dégâts, ILL.PLACES ; un soigneur reçoit son rôle posé)
 	PLAYERS = { WARRIOR = { 3, 63 }, DRUID = { 4, 100 }, MAGE = { 5, 48 }, PALADIN = { 8, 82 }, ROGUE = { 9, 31 } },
@@ -7978,8 +7978,9 @@ ILL.ManaCurve = ILL.Make(function()
 end, { "manaThreshold", "regenThreshold", "manaAlert", "soundMana", "regenAlert" }, nil, true)
 
 -- Signaux de ma mana : un petit écran à 12 % de mana, avec le liseré du seuil choisi, et ma case (ma classe, mon nom,
--- ma barre de mana si elle est montrée) avec le trait des 5 secondes à sa vraie place
-ILL.SIGNAL = { W = 240, H = 100, MANA = 12, EDGE_K = 0.55, CELL_W = 150, CELL_H = 50, MY_MANA = 46, COST = 14, LOOP_PAUSE = 1 }
+-- ma barre de mana si elle est montrée) avec le trait des 5 secondes à sa vraie place, puis la même pendant une
+-- incantation, avec le coût du sort
+ILL.SIGNAL = { W = 240, H = 100, MANA = 12, EDGE_K = 0.55, CELL_W = 150, CELL_H = 50, MY_MANA = 46, COST = 380, COST_MAX = 2700, LOOP_PAUSE = 1 }
 function ILL.BuildEdgeScreen(f)
 	local S, A, E = ILL.SIGNAL, ILL.ALERT, Z.MANA_EDGE
 	local s = CreateFrame("Frame", nil, f)
@@ -8043,11 +8044,11 @@ function ILL.PlaceMyCell(art)
 		role = "HEALER", mana = S.MY_MANA, name = UnitName("player") }))
 	art:SetSize((cellW + side) * k, cellH * k)
 end
--- Ma case pendant une incantation : la part que le sort va prendre, au bout de ma barre de mana (Z.PaintManaCost)
+-- Ma case pendant une incantation : la part que le sort va prendre, sur ma barre de mana ou en chiffres (Z.PaintManaCost)
 function ILL.PaintMyCost(art)
 	Z.CellNeeds(art.cell, true) -- (le pourcentage de mana au-dessus du coût du sort, comme sur une vraie case)
 	ILL.PlaceMyCell(art)
-	Z.PaintManaCost(art.cell, art.cell.powerShown and Z.ManaCostSeen() and ILL.SIGNAL.COST or nil, 100)
+	Z.PaintManaCost(art.cell, art.cell.powerShown and Z.ManaCostSeen() and ILL.SIGNAL.COST or nil, ILL.SIGNAL.COST_MAX)
 end
 function ILL.PaintMyCell(art)
 	local S, db = ILL.SIGNAL, Z.db
@@ -8084,7 +8085,7 @@ ILL.Signals = ILL.Make(function()
 			caption = L[Z.ManaCostSeen() and "Pendant l'incantation : la mana que le sort va prendre"
 				or "Coût du sort non montré"] },
 	}, 18
-end, { "manaEdge", "fiveSecondRule", "manaCost", "reduceMotion",
+end, { "manaEdge", "fiveSecondRule", "reduceMotion",
 	function() return tostring(Z.ManaCostSeen()) end, ILL.LookState })
 
 ----------------------------------------------------------------------------------------------------
@@ -9800,6 +9801,21 @@ MINI.ManaEdgePick = { height = MINI.H, draw = function(tile, value)
 	MINI.Paint(tile, MINI.SCREEN_FILL)
 	MINI.Ring(tile, at > 0 and (at >= 30 and 3 or 2) or nil, { 0.35, 0.62, 1, 0.25 + at / 80 })
 end }
+-- Coût du sort : une barre de mana, avec sa part claire au bout, le chiffre à droite, ou les deux
+MINI.DISPO.manaCostOFF = { MINI.Px(0, 72, MINI.PANEL), MINI.Px(0, 44, MINI.MANA) }
+MINI.DISPO.manaCostNUMBER = MINI.DISPO.manaCostOFF
+MINI.DISPO.manaCostBAR = { MINI.DISPO.manaCostOFF[1], MINI.DISPO.manaCostOFF[2], MINI.Px(32, 12, { 1, 1, 1, 0.55 }) }
+MINI.DISPO.manaCostBOTH = MINI.DISPO.manaCostBAR
+MINI.CostPick = { height = MINI.H, draw = function(tile, value)
+	MINI.Paint(tile, MINI.DISPO["manaCost" .. value])
+	local art = tile.art
+	if (value == "NUMBER" or value == "BOTH") and not art.cost then -- (une vignette garde toujours sa valeur)
+		art.cost = art:CreateFontString(nil, "OVERLAY")
+		art.cost:SetFont(STANDARD_TEXT_FONT, 9, "OUTLINE")
+		art.cost:SetPoint("RIGHT", -3, 0)
+		art.cost:SetText("-" .. ILL.SIGNAL.COST)
+	end
+end }
 -- (valeur vraie ou fausse de « Sens des groupes » : écrite en mots pour la clé)
 function MINI.DispoPick(key)
 	return { height = MINI.H, draw = function(tile, value) MINI.Paint(tile, MINI.DISPO[key .. tostring(value)]) end }
@@ -10351,7 +10367,7 @@ local function Chapters()
 			{ "Signaux de ma mana", {
 				{ "custom", ILL.Signals },
 				{ "check", "fiveSecondRule", "Règle des 5 secondes sur ma case", "Après un sort qui coûte de la mana, le jeu coupe votre régénération pendant 5 secondes. Un trait fin sur votre case se vide pendant ce temps : quand il a disparu, votre mana remonte de nouveau.", desc = "Un trait qui se vide jusqu'au retour de la régénération.", idle = ILL.NoMana },
-				{ "check", "manaCost", "Coût du sort sur ma barre de mana", "Pendant votre incantation, la mana que le sort va prendre se détache au bout de votre barre de mana, sur votre case. Rien pour un sort instantané ou canalisé : son coût part dès le début. Votre barre de mana doit être montrée (chapitre Apparence).", desc = "La mana que votre sort en cours va prendre.", dep = { "manaBars", "!OFF" }, idle = ILL.NoMana },
+				{ "seg", "manaCost", "Coût du sort sur ma barre de mana", pick = MINI.CostPick, nil, "Pendant votre incantation, la mana que le sort va prendre, sur votre case. Sur la barre : cette part se détache au bout de votre barre de mana. En chiffres : son montant s'écrit à droite dans la barre ; toutes les barres de mana passent alors à 8 pixels de haut au moins, et une case très basse grandit un peu. Si la case est trop étroite, la barre le remplace. Rien pour un sort instantané ou canalisé : son coût part dès le début. Votre barre de mana doit être montrée (chapitre Apparence).", desc = "La mana que votre sort en cours va prendre.", dep = { "manaBars", "!OFF" }, idle = ILL.NoMana },
 				{ "seg", "manaEdge", "Liseré de ma mana basse", pick = MINI.ManaEdgePick, nil, "Un liseré bleu doux au bord de l'écran, de plus en plus net à mesure que votre mana descend sous ce seuil. Le jeu le calcule lui-même : il marche en combat, même quand la mana est cachée.", desc = "Un liseré bleu doux au bord de l'écran.", idle = ILL.NoMana },
 			} },
 		} },

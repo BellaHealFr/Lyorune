@@ -30,7 +30,7 @@ La fenêtre d'options est dans son propre dossier, `Lyorune_Options`, chargé se
 | | Apparence | Taille des cases, forme, couleurs, transparence, texte et nom, barre de mana |
 | | Joueurs | Rôle, marqueur, chef, gros défensifs, icône au centre, menace, mana des soigneurs, infobulle, ma cible sur les cases, joueur frappé par ma cible |
 | Groupe | Buffs et répartition | Vos buffs sur les cases, les buffs à poser, vos joueurs, la répartition du chef et l'entente entre paladins |
-| | Alertes | Annonces dans le chat, signaux de votre mana (règle des 5 secondes, liseré, son) |
+| | Alertes | Annonces dans le chat, signaux de votre mana (règle des 5 secondes, coût du sort, liseré, son) |
 | | Champ de bataille | Porteur du drapeau, un profil par taille, liens vers les réglages utiles en champ de bataille rangés ailleurs |
 | Partager | Profils et partage | Profils, partage de configuration, synchronisation entre joueurs, remise à zéro |
 | | Général et aide | Langue, bouton de la mini-carte, thème de cette fenêtre, effets, aide, performances, lecture d'une case, commandes |
@@ -504,7 +504,7 @@ Chapitre **Alertes** : Lyorune peut annoncer que votre mana est faible, qu'elle 
 
 **Règle des 5 secondes sur ma case** (partie Signaux de ma mana, allumée au départ) : après un sort qui coûte de la mana, le jeu coupe votre régénération pendant 5 secondes. Un trait fin, juste au-dessus de la barre de mana de votre propre case, se vide pendant ce temps : quand il a disparu, votre mana remonte de nouveau. Attendre sa fin avant le soin suivant, quand le groupe le permet, fait durer votre mana. Une baguette ou un objet ne le relancent pas.
 
-**Coût du sort sur ma barre de mana** (même partie, éteint au départ) : pendant votre incantation, la mana que le sort va prendre se détache au bout de votre barre de mana, sur votre case. Vous voyez ce qu'il vous restera avant la fin du sort. Rien pour un sort instantané ou canalisé : son coût part dès le début. Il faut que votre barre de mana soit montrée (« Barre de mana », chapitre Apparence) ; une barre plus haute rend le coût plus facile à lire.
+**Coût du sort sur ma barre de mana** (même partie, « Non montré » au départ) : pendant votre incantation, la mana que le sort va prendre se voit sur votre case. À vous de choisir : **Sur la barre**, cette part se détache au bout de votre barre de mana, et vous voyez ce qu'il vous restera ; **En chiffres**, son montant (« -380 ») s'écrit à droite dans la barre (toutes les barres de mana passent alors à 8 pixels de haut au moins, et une case très basse grandit un peu) ; **Barre et chiffres**, les deux. Sur une case trop étroite pour le chiffre, la part claire le remplace. Le jeu cache votre mana aux addons : Lyorune écrit le coût, jamais la mana qu'il vous restera. Rien pour un sort instantané ou canalisé : son coût part dès le début. Il faut que votre barre de mana soit montrée (« Barre de mana », chapitre Apparence) ; une barre plus haute rend le coût plus facile à lire.
 
 **Son quand ma mana est faible** (partie Ma mana, faible puis remontée, éteint au départ) : un son d'alerte quand votre mana passe sous le « Seuil de mana faible (%) », même si l'annonce est coupée. Le son et l'annonce ne reviennent qu'après une remontée de votre mana au « Seuil de mana remontée (%) ».
 

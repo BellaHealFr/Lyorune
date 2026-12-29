@@ -81,7 +81,7 @@ tout régler pas à pas, voyez le [guide du joueur](TUTORIEL.md).
 - Mana basse des autres soigneurs et leur boisson quand ils boivent.
 - Quand votre mana baisse, un liseré bleu doux borde l'écran.
 - Après un sort payé en mana, un trait sur votre case compte les 5 secondes avant que la mana reparte.
-- Pendant votre incantation, la mana que le sort va prendre, au bout de votre barre (au choix).
+- Pendant votre incantation, la mana que le sort va prendre : sur votre barre, en chiffres, ou les deux (au choix).
 
 ### Auras et état des joueurs
 

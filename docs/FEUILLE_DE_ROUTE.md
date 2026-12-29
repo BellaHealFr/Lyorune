@@ -1470,7 +1470,7 @@ signalement d'un joueur.
 
 ### Étape 45 : à vérifier avec l'auteur avant tout code
 - [ ] Placement des cadres par le mode Édition du jeu (sans toucher aux cadres du jeu).
-- [x] Coût du sort sur sa propre barre de mana pendant l'incantation (réglage `manaCost`, éteint au départ, `Mana.lua`) :
+- [x] Coût du sort sur sa propre barre de mana pendant l'incantation (réglage `manaCost`, éteint au départ, `Mana.lua` ; sur la barre, en chiffres ou les deux, demande de l'auteur du 29 décembre) :
   seule la mana du moment est secrète ; le coût du sort et la mana maximum sont lisibles. Une seconde barre, remplie à
   l'envers, est accrochée au bout de la première, sans calcul ni courbe. Codé sur la branche `cout-du-sort` (28 décembre
   2026), relu le 29. À essayer en jeu : fin du sort sans clignotement, sort gratuit ou à coût réduit, rang inférieur,

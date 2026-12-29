@@ -6,7 +6,7 @@
 --      régénération pendant 5 secondes. Un trait fin sur ma propre case se vide pendant ce temps : quand il a
 --      disparu, ma mana remonte de nouveau.
 --   3. Coût du sort (réglage « manaCost ») : pendant mon incantation, la mana que le sort va prendre, au bout de
---      ma barre de mana.
+--      ma barre de mana, en chiffres, ou les deux.
 -- Sur WoW Forever, ma mana est secrète, même hors combat : aucune comparaison possible. Le jeu calcule lui-même
 -- l'opacité du liseré à partir d'une courbe (UnitPowerPercent), Lyorune la passe telle quelle à SetAlpha.
 -- Le liseré est un cadre de Lyorune posé sur l'écran, jamais cliquable, sous toutes les fenêtres du jeu.
@@ -245,10 +245,12 @@ end
 -- 3. Coût du sort en cours, au bout de ma barre de mana. Le jeu dit en clair le coût de mes sorts et ma mana
 -- maximum ; seule ma mana du moment est secrète. Une seconde barre, remplie à l'envers, est accrochée au bout de la
 -- première : le jeu place ce bord lui-même, rien n'est calculé ni comparé. Rien pour un sort instantané ou canalisé
--- (son coût part au début), ni quand le jeu cache le coût.
+-- (son coût part au début), ni quand le jeu cache le coût. En chiffres : le coût seul, jamais la mana qui restera.
 ----------------------------------------------------------------------------------------------------
 local COST_LIGHT = { 1, 1, 1, 0.55 }        -- voile clair sur une barre de couleur
 local COST_DARK = { 0.08, 0.16, 0.42, 0.6 } -- voile sombre sur une barre presque blanche (teinte « WHITE »)
+local COST_MARGIN = 2                       -- place libre de chaque côté du chiffre, en pixels
+local PERCENT_HALF = 12                     -- demi-largeur du pourcentage de mana, écrit au milieu (« 100% », secret)
 local costEvents
 local castCost, castID -- coût en mana et numéro de mon incantation en cours (rien : aucune)
 local costCells = {}   -- cases où le coût est montré (une fausse case comprise, même mode test fermé entre-temps)
@@ -279,13 +281,46 @@ end
 -- Le coût se verra-t-il sur ma case ? Réglage allumé, de la mana, et une barre de mana pour mon rôle (« Soigneurs » :
 -- aucune sur un tank ou un joueur de dégâts). Pour l'image des options et la visite guidée.
 function Z.ManaCostSeen()
-	return Z.db.manaCost and HasMana() and Z.PowerWanted(Z.UnitRole("player"), MANA) or false
+	return Z.db.manaCost ~= "OFF" and HasMana() and Z.PowerWanted(Z.UnitRole("player"), MANA) or false
+end
+
+-- Le coût s'écrit-il en chiffres ? La barre de mana est alors assez haute pour eux (Z.PowerHeight, Frames.lua)
+function Z.CostInDigits()
+	local mode = Z.db.manaCost
+	return (mode == "NUMBER" or mode == "BOTH") and HasMana()
+end
+
+-- Le chiffre, à droite dans la barre de mana, de la même écriture que le pourcentage, à gauche du carré de coin s'il y en
+-- a un (en bas à droite). Rend faux, chiffre caché, si la barre est trop étroite pour lui, ou pour lui et le pourcentage.
+local function PaintCostText(b, cost)
+	local text = b.manaCostText
+	if not cost then
+		if text then text:Hide() end
+		return false
+	end
+	if not text then
+		text = b.powerText:GetParent():CreateFontString(nil, "OVERLAY") -- (au-dessus du voile et de la part perdue)
+		b.manaCostText = text
+	end
+	local right = math.max(COST_MARGIN, Z.CornerShift(b, "BOTTOMRIGHT"))
+	text:ClearAllPoints()
+	text:SetPoint("RIGHT", b.power, "RIGHT", -right, 0)
+	text:SetFont(b.digitFont or STANDARD_TEXT_FONT, Z.PERCENT_HEIGHT, "OUTLINE")
+	text:SetFormattedText("-%.0f", cost)
+	local bar = b.barWidth or 0
+	local room = Z.db.manaPercent and bar / 2 - PERCENT_HALF - right or bar - COST_MARGIN - right
+	local width = text:GetUnboundedStringWidth()
+	local fits = not issecret(width) and width <= room -- (largeur cachée par le jeu : la barre)
+	text:SetShown(fits)
+	return fits
 end
 
 -- Dessine un coût sur une case (nil : l'efface), rien de plus. Aussi pour la bande « Signaux de ma mana » des options.
 function Z.PaintManaCost(b, cost, max)
 	local bar = b.manaCost
-	if not cost then
+	local written = PaintCostText(b, Z.CostInDigits() and cost or nil)
+	-- (en chiffres seulement, mais pas la place de les écrire : la barre les remplace)
+	if not cost or (written and Z.db.manaCost == "NUMBER") then
 		if bar then bar:Hide() end
 		return
 	end
@@ -371,7 +406,7 @@ local COST_EVENTS = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELL
 
 -- Réglage changé : mes incantations ne sont écoutées que si le coût est voulu (et si ma classe a de la mana)
 function Z:RefreshManaCost()
-	if not (Z.db and Z.db.manaCost and HasMana()) then
+	if not (Z.db and Z.db.manaCost ~= "OFF" and HasMana()) then
 		if costEvents then costEvents:UnregisterAllEvents() end
 		ClearCost()
 		return
@@ -383,6 +418,11 @@ function Z:RefreshManaCost()
 	for _, event in ipairs(COST_EVENTS) do pcall(costEvents.RegisterUnitEvent, costEvents, event, "player") end
 	if castCost then DrawCost() end -- taille, forme ou mode test changés pendant l'incantation
 end
+
+-- Chasseur connecté en plein combat : le jeu ne dit qu'après s'il a de la mana, les cases le suivent alors
+Z:On("PLAYER_REGEN_ENABLED", function()
+	if Z.classPower[Z.class] and knownMana == nil and HasMana() then Z:Refresh() end
+end)
 
 Z:On("PLAYER_LOGIN", function()
 	Z:RefreshManaEdge()

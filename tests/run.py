@@ -8166,12 +8166,14 @@ end)
 
 step("etape 45 : cout du sort sur ma barre de mana, pendant l'incantation", function()
   local b, L = Z.buttons[1], Z.L
-  local old = { on = Z.db.manaCost, bars = Z.db.manaBars, color = Z.db.manaColor, isUnit = UnitIsUnit, cost = C_Spell.GetSpellPowerCost, class = Z.class, cast = UnitCastingInfo, anchor = AnchorUtil }
+  local old = { on = Z.db.manaCost, bars = Z.db.manaBars, color = Z.db.manaColor, isUnit = UnitIsUnit, cost = C_Spell.GetSpellPowerCost, class = Z.class, cast = UnitCastingInfo, anchor = AnchorUtil,
+    tall = Z.db.powerHeight, wide = Z.db.width, percent = Z.db.manaPercent, corners = Z.db.cornerSpells }
+  local unwide = function() end -- rend au faux client sa largeur de texte
   local ok, err = pcall(function()
     Z:ClearLog() -- (Z:Try garde les erreurs : comptees a la fin)
     -- (toujours la dans le jeu ; retire du faux client par une etape d'avant, qui laisse ses conteneurs d'auras sur les cases)
     AnchorUtil = { FlowDirection = { Right = 1, Left = 2, Up = 3, Down = 4 }, FlowLayoutAxis = { Horizontal = 1, Vertical = 2 } }
-    assert(Z.defaults.manaCost == false, "reglage manaCost : eteint au depart")
+    assert(Z.defaults.manaCost == "OFF" and #Z.choices.manaCost == 4, "reglage manaCost : eteint au depart")
     b:SetAttribute("unit", "player") b.unit = "player"
     UnitIsUnit = function(a, c) return a == c end
     local costs = { [2061] = { { type = 0, cost = 120 } }, [5019] = {}, [8] = { { type = 3, cost = 40 } }, [9] = { { type = 0, cost = MakeSecret() } },
@@ -8182,10 +8184,10 @@ step("etape 45 : cout du sort sur ma barre de mana, pendant l'incantation", func
     C_Spell.GetSpellPowerCost = function(id) return costs[id] end
     local function Shown() return b.manaCost ~= nil and b.manaCost:IsShown() end
     local function Cast(id, guid) FireEvent("UNIT_SPELLCAST_START", "player", guid or "g1", id) end
-    Z.class, Z.db.manaBars, Z.db.manaColor, Z.db.manaCost = "PRIEST", "ALL", "BLUE", false Z:Refresh()
+    Z.class, Z.db.manaBars, Z.db.manaColor, Z.db.manaCost = "PRIEST", "ALL", "BLUE", "OFF" Z:Refresh()
     Cast(2061)
     assert(not Shown(), "montre malgre l'interrupteur coupe")
-    Z.db.manaCost = true Z:Refresh()
+    Z.db.manaCost = "BAR" Z:Refresh()
     assert(b.powerShown, "barre de mana")
     Cast(2061)
     assert(Shown() and b.manaCost._value == 120 and b.manaCost:GetWidth() == b.barWidth and b.barWidth > 10, "cout absent")
@@ -8254,10 +8256,68 @@ step("etape 45 : cout du sort sur ma barre de mana, pendant l'incantation", func
     assert(not Shown(), "sans barre de mana")
     Z.db.manaBars = "ALL" Z:Refresh()
     assert(Shown(), "barre de mana revenue")
-    Z.db.manaCost = false Z:Refresh()
+    Z.db.manaCost = "OFF" Z:Refresh()
     assert(not Shown(), "interrupteur : reste")
+    -- en chiffres : le montant seul, a droite dans la barre, haute de 8 pixels au moins ; les deux ; la barre seule
+    local function Written() return b.manaCostText ~= nil and b.manaCostText:IsShown() and b.manaCostText:GetText() end
+    local proto = getmetatable(b.powerText)
+    local index = proto.__index
+    unwide = function() proto.__index = index end
+    proto.__index = function(o, k) -- (le faux client donne 120 pixels a tout texte : ici, 5 par lettre)
+      if k == "GetUnboundedStringWidth" then return function(self) return 5 * #(self:GetText() or "") end end
+      return index(o, k)
+    end
+    Z.db.powerHeight, Z.db.manaPercent = 4, false
+    Z.db.manaCost = "BAR" Z:Refresh() Cast(2061)
+    assert(Shown() and not Written() and Z.PowerHeight() == 4, "barre seule")
+    Z.db.manaCost = "NUMBER" Z:Refresh()
+    assert(Written() == "-120" and not Shown() and Z.PowerHeight() == 8 and b.power:GetHeight() == 8, "chiffre seul : " .. tostring(Written()))
+    assert(b.manaCostText._points.RIGHT[2] == b.power and b.manaCostText:GetParent() == b.powerText:GetParent(), "chiffre : place")
+    Z.db.manaCost = "BOTH" Z:Refresh()
+    assert(Written() == "-120" and Shown(), "barre et chiffre")
+    FireEvent("UNIT_SPELLCAST_STOP", "player", "g1", 2061)
+    assert(not Written() and not Shown(), "chiffre reste apres l'incantation")
+    -- trop etroit pour le chiffre, ou pour lui et le pourcentage : la barre le remplace
+    local ran, bug = pcall(function()
+      Z.db.manaCost = "NUMBER" Z:Refresh()
+      b.manaCostText.GetUnboundedStringWidth = function() return b.barWidth - 4 end
+      Cast(2061) assert(Written() and not Shown(), "place juste suffisante")
+      b.manaCostText.GetUnboundedStringWidth = function() return b.barWidth - 3 end
+      Cast(2061) assert(not Written() and Shown(), "trop etroit : la barre remplace le chiffre")
+      b.manaCostText.GetUnboundedStringWidth = function() return MakeSecret() end
+      Cast(2061) assert(not Written() and Shown(), "largeur secrete : la barre")
+      Z.db.manaPercent = true Z:Refresh()
+      b.manaCostText.GetUnboundedStringWidth = function() return (b.barWidth - 4) / 2 - 12 end
+      Cast(2061) assert(Written() and not Shown(), "a cote du pourcentage")
+      b.manaCostText.GetUnboundedStringWidth = function() return (b.barWidth - 4) / 2 - 11 end
+      Cast(2061) assert(not Written() and Shown(), "le chiffre couvre le pourcentage")
+    end)
+    b.manaCostText.GetUnboundedStringWidth = nil
+    assert(ran, bug)
+    -- une classe sans mana ne grandit pas ses barres pour rien
+    Z.db.manaPercent, Z.class, POWER_TYPE = false, "ROGUE", 3
+    assert(Z.PowerHeight() == 4, "classe sans mana : barre grandie")
+    Z.class, POWER_TYPE = "PRIEST", nil
+    -- un sort dans le coin bas droit : le chiffre se pose a sa gauche, jamais dessous
+    Z.db.cornerSpells = { PRIEST = { BOTTOMRIGHT = "Rénovation" } } Z:Refresh()
+    local corner = Z.CornerShift(b, "BOTTOMRIGHT")
+    assert(corner > 2 and Written() == "-120" and b.manaCostText._points.RIGHT[4] == -corner, "chiffre sous le carre du coin")
+    Z.db.cornerSpells = old.corners Z:Refresh()
+    assert(Written() == "-120" and not Shown() and b.manaCostText._points.RIGHT[4] == -2, "chiffre revenu au bord")
+    Z.db.manaCost = "BAR" Z:Refresh()
+    assert(not Written() and Shown(), "chiffre reste en passant a la barre")
+    Z.db.manaCost = "NUMBER" Z:Refresh()
+    assert(Written() == "-120", "chiffre avant la coupure")
+    -- mode test : le chiffre aussi sur ma case du faux groupe
+    Z:TogglePreview() Cast(2061)
+    local mine = Z.PreviewMyCell()
+    assert(mine.manaCostText and mine.manaCostText:IsShown() and mine.manaCostText:GetText() == "-120", "mode test : chiffre")
+    Z:TogglePreview() Cast(2061)
+    assert(not mine.manaCostText:IsShown(), "mode test ferme : chiffre reste")
+    Z.db.powerHeight, Z.db.manaPercent, Z.db.manaCost = old.tall, old.percent, "OFF" Z:Refresh()
+    assert(not Written() and not Shown(), "coupe : chiffre reste")
     -- mode test : sur ma case du faux groupe, efface meme si le mode test se ferme avant la fin
-    Z.db.manaCost = true Z:Refresh()
+    Z.db.manaCost = "BAR" Z:Refresh()
     Z:TogglePreview()
     local fake = Z.PreviewMyCell()
     assert(fake and fake.powerShown, "ma case du faux groupe")
@@ -8273,13 +8333,19 @@ step("etape 45 : cout du sort sur ma barre de mana, pendant l'incantation", func
     Z:ToggleOptions("Alertes")
     local page = Z:OptionsWindow().Select("Alertes")
     local fig = page.bands[4].figs[3]
-    Z.SetOptions({ manaCost = false })
+    Z.SetOptions({ manaCost = "OFF" })
     assert(fig.said == L["Coût du sort non montré"] and not fig.arts["mon sort"].cell.manaCost:IsShown(), "bande : coupe")
     assert(page.bands[4].scale == 1, "bande : trop large, reduite a " .. page.bands[4].scale)
-    Z.SetOptions({ manaCost = true })
+    Z.SetOptions({ manaCost = "BAR" })
     assert(fig.arts["mon sort"].cell.manaCost:IsShown(), "bande : montre")
     Cast(2061) FireEvent("UNIT_SPELLCAST_STOP", "player", "g1", 2061)
     assert(fig.arts["mon sort"].cell.manaCost:IsShown(), "bande : effacee par un vrai sort")
+    for _, mode in ipairs({ "NUMBER", "BOTH", "BAR" }) do
+      Z.SetOptions({ manaCost = mode })
+      local cell = fig.arts["mon sort"].cell
+      assert((cell.manaCostText ~= nil and cell.manaCostText:IsShown() or false) == (mode ~= "BAR") and cell.manaCost:IsShown() == (mode ~= "NUMBER"), "bande : " .. mode)
+    end
+    assert(#page.content.settings.manaCost.part.widget.tiles == 4, "quatre vignettes")
     -- barre de mana des soigneurs seulement, et je suis tank : ni image, ni legende, ni phrase de la visite
     local unitRole = Z.UnitRole
     local good, bad = pcall(function()
@@ -8301,10 +8367,14 @@ step("etape 45 : cout du sort sur ma barre de mana, pendant l'incantation", func
     assert(not Shown() and not Z.ManaCostSeen(), "classe sans mana")
     assert(Z.ErrorCount() == 0, "erreur avalee : " .. tostring(Z.LastError() and Z.LastError().message))
   end)
+  unwide()
   POWER_TYPE = nil
   FireEvent("UNIT_SPELLCAST_STOP", "player", "g1", 2061)
   if Z.previewActive then Z:TogglePreview() end
   Z.db.manaCost, Z.db.manaBars, Z.db.manaColor, UnitIsUnit, C_Spell.GetSpellPowerCost, Z.class, UnitCastingInfo = old.on, old.bars, old.color, old.isUnit, old.cost, old.class, old.cast
+  Z.db.powerHeight, Z.db.width, Z.db.manaPercent, Z.db.cornerSpells = old.tall, old.wide, old.percent, old.corners
+  b:SetAttribute("unit", "player")
+  if Z:OptionsWindow() and Z:OptionsWindow():IsShown() then Z:OptionsWindow():Hide() end
   Z:Refresh()
   AnchorUtil = old.anchor
   assert(ok, err)
@@ -27702,17 +27772,17 @@ step("Prereglages Sobre, Standard, Complet (1.79.0)", function()
   for key, value in pairs(Z.DisplayValues("STANDARD")) do db[key] = value end
   assert(Z.DisplayNow() == "STANDARD" and not Z.CanUndoDisplay(), "installation : Standard")
   -- mes reglages a moi, puis les trois a la suite : Revenir rend les miens
-  db.threatGlow, db.absorbText, db.manaCost = 30, true, true
+  db.threatGlow, db.absorbText, db.manaCost = 30, true, "BOTH"
   assert(Z.DisplayNow() == nil, "un detail change : aucun des trois")
   local before = Others()
   for _, id in ipairs({ "SOBER", "FULL", "STANDARD", "SOBER" }) do
     assert(Z:ApplyDisplay(id) and Z.DisplayNow() == id, "applique : " .. id)
     assert(Others() == before, "un autre reglage a change : " .. id)
-    assert(db.manaCost == (id == "FULL"), "cout du sort : seulement en Complet, " .. id)
+    assert(db.manaCost == (id == "FULL" and "BAR" or "OFF"), "cout du sort : seulement en Complet, " .. id)
   end
   assert(db.manaEdge == 0 and db.showLeader == false and db.showTarget == false, "sobre")
   Z:UndoDisplay()
-  assert(db.threatGlow == 30 and db.absorbText == true and db.showLeader == true and db.manaCost == true and not Z.CanUndoDisplay(), "revenir")
+  assert(db.threatGlow == 30 and db.absorbText == true and db.showLeader == true and db.manaCost == "BOTH" and not Z.CanUndoDisplay(), "revenir")
   assert(not Z:ApplyDisplay("INCONNU"))
   -- un detail change apres un clic : le clic suivant garde ce detail
   Z:ApplyDisplay("SOBER") db.showLeader = true Z:ApplyDisplay("FULL") Z:UndoDisplay()
