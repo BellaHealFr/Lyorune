@@ -2783,7 +2783,7 @@ end
 -- remplit), le nom du choix dessous, sur un fond de champ au trait fin. Survolée : trait plus clair et nom en clair ;
 -- choisie (t:SetChosen(true)) : trait de l'accent et nom en clair. Largeur : 92 au moins, sinon celle du nom.
 local PICK = { MIN_W = 92, TOP = 7, GAP = 5, BOTTOM = 5, TEXT_H = 12, SPACE = 8, GROUP_H = 16, CHIP_H = 22, CHIP_GAP = 5,
-	CHIP_DOT = 14 }
+	CHIP_DOT = 14, SAYS_H = 13 }
 UI.PICK = PICK
 
 -- Sur une page de parchemin, l'encre « edge » vaut « line » : le survol y prend l'accent pour rester visible.
@@ -2835,6 +2835,7 @@ end
 -- facultatif : chaque chapitre y met ses dessins (sans art, une vignette garde une bande vide de 14 pixels).
 -- art.state() facultatif : l'état des réglages que montrent les dessins ; tant qu'il ne change pas, les vignettes ne
 -- sont pas redessinées (vignettes à fausses cases d'Apparence : les redessiner à chaque ouverture figeait le jeu).
+-- art.says[valeur] facultatif : quelques mots en petit sous le nom de la vignette.
 function UI.Picks(parent, label, choices, get, set, art, x, width)
 	local p = CreateFrame("Frame", nil, parent)
 	x, width = x or 0, width or 250
@@ -2857,6 +2858,14 @@ function UI.Picks(parent, label, choices, get, set, art, x, width)
 			if get() == choice[1] then UI.Confirm(p) end -- (un choix refusé, sort inconnu : ni rune ni éclat)
 		end)
 		t.value = choice[1]
+		if art and art.says then
+			t.says = UI.Label(t, 10, nil, "dim")
+			t.says:SetPoint("BOTTOM", 0, PICK.BOTTOM)
+			t.says:SetWordWrap(false)
+			t.says:SetText(art.says[choice[1]] or "")
+			t.label:SetPoint("BOTTOM", 0, PICK.BOTTOM + PICK.SAYS_H)
+			t:SetSize(math.max(t:GetWidth(), math.ceil(t.says:GetStringWidth()) + 12), t:GetHeight() + PICK.SAYS_H)
+		end
 		if art and art.chips then
 			-- Bouton à pastille (Thème des fenêtres, choix C de l'auteur, 11/12/2026) : la pastille de 8 pixels
 			-- (t.art, que art.draw colore) puis le nom, sur 22 de haut, à sa largeur ; les boutons se suivent et

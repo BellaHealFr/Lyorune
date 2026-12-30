@@ -144,6 +144,7 @@ function Obj:SetPropagateKeyboardInput(on)
 end
 -- Couleurs, police et animations : notées pour que les tests puissent les vérifier
 function Obj:GetObjectType() return self._kind end
+function Obj:SetDesaturated(on) self._desaturated = on and true or false end
 function Obj:SetVertexColor(r, g, b, a) self._color = { r, g, b, a } if a ~= nil then self._alpha = a end end -- comme le jeu : l'opacité de la couleur remplace celle de la texture
 function Obj:SetTextColor(r, g, b, a) self._color = { r, g, b, a } end
 function Obj:SetFont(file, size) self._font, self._size = file, size return true end
@@ -215,6 +216,7 @@ function Obj:GetScale() return self._scale or 1 end
 function GetCursorPosition() return CURSOR_X or 500, CURSOR_Y or 300 end
 function IsMouseButtonDown() return not MOUSE_RELEASED end -- MOUSE_RELEASED : bouton lâché hors du jeu
 GameTooltip = new("GameTooltip", "GameTooltip")
+function GameTooltip:NumLines() return 0 end -- (les essais remplissent les lignes eux-memes)
 function CreateFont(name) return new("Font", name) end
 function CreateFrame(kind, name, parent, template)
 	local o = new(kind, name, parent)

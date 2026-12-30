@@ -14743,6 +14743,42 @@ step("talents : lecture, pose en tout ou rien, annulation (Talents.lua)", functi
   for _, f in ipairs(kept) do f() end
   assert(ok, err)
 end)
+step("C107 : talent que le jeu decrit en anglais : la langue du jeu, avec les nombres du jeu", function()
+  local locale, lines, names = GetLocale, {}, {}
+  local old = { NumLines = GameTooltip.NumLines, GetName = GameTooltip.GetName }
+  local ok, err = pcall(function()
+    local known, count = {}, 0
+    for _, class in pairs(Z.healTrees) do for _, t in pairs(class.nodes) do known[t[1]] = true end end
+    local values = { "14", "12.5", "4", "2.0" }
+    for spell, texts in pairs(Z.talentTexts) do
+      count = count + 1 assert(known[spell], "pas un talent de soin : " .. spell)
+      local i, english = 0, nil
+      english = texts[1]:gsub("%%s", function() i = i + 1 return values[i] end)
+      for _, game in ipairs({ "frFR", "deDE", "esES", "esMX" }) do
+        GetLocale = function() return game end
+        local mine = Z.TalentText(spell, english)
+        assert(mine and mine ~= english and not mine:find("%s", 1, true) and select(2, texts[game == "esMX" and "esES" or game]:gsub("%%s", "")) == i, game .. " : " .. spell)
+        for n = 1, i do assert(mine:find(game == "esMX" and values[n] or (values[n]:gsub("%.", ",")), 1, true), game .. ", nombre perdu : " .. mine) end
+        assert(not Z.TalentText(spell, mine), "deja dans la bonne langue") assert(not Z.TalentText(spell, english .. " New effect."), "talent change par le jeu") assert(not Z.TalentText(spell, nil))
+      end
+      for _, game in ipairs({ "enUS", "koKR", "ptBR", "zhCN", "zhTW" }) do GetLocale = function() return game end assert(not Z.TalentText(spell, english), game) end
+    end
+    assert(count == 5)
+    -- dans l'infobulle : seule la description change, ou qu'elle soit
+    GetLocale = function() return "frFR" end
+    for i, text in ipairs({ "Focalisation de la nature", "Passif", "Gives your Arcane and Nature spells a 14% chance to not lose casting time when you take damage." }) do
+      local name = "GameTooltipTextLeft" .. i names[name] = rawget(_G, name) or false
+      lines[i] = { text = text, GetText = function(self) return self.text end, SetText = function(self, new) self.text = new end } rawset(_G, name, lines[i])
+    end
+    GameTooltip.NumLines = function() return 3 end GameTooltip.GetName = function() return "GameTooltip" end
+    Z.FixTalentTip(GameTooltip, 17063)
+    assert(lines[1].text == "Focalisation de la nature" and lines[2].text == "Passif" and lines[3].text:find("^Vos sorts des Arcanes et de Nature ont 14 %% de chances"), lines[3].text)
+    local before = lines[3].text Z.FixTalentTip(GameTooltip, 17063) Z.FixTalentTip(GameTooltip, 18562) assert(lines[3].text == before)
+  end)
+  GetLocale = locale GameTooltip.NumLines, GameTooltip.GetName = old.NumLines, old.GetName
+  for name, line in pairs(names) do rawset(_G, name, line or nil) end
+  assert(ok, err)
+end)
 step("fenetre Talents de soin : build suivi, etats, pose, message de point debloque (TalentWindow.lua)", function()
   local old = { ct = rawget(_G, "C_ClassTalents"), tr = rawget(_G, "C_Traits"), timer = C_Timer, combat = COMBAT, class = Z.class, builds = Z.healBuilds,
     apply = Z.ApplyTalents, level = UnitLevel, calm = Z.db.reduceMotion, print = Z.Print, plan = Z.char.talentPlan }
@@ -14760,6 +14796,7 @@ step("fenetre Talents de soin : build suivi, etats, pose, message de point deblo
         assert(uses[entry.use] and not seen[key] and not ids[entry.id], "usage ou nom en double : " .. entry.id)
         assert(not entry.branch or Z.classTrees[class][entry.branch] == "HEALER", "branche : " .. entry.id)
         assert(entry.note, "sans phrase : " .. entry.id)
+        assert((entry.use == "raid") == (entry.played ~= nil) and (entry.use == "pvp") == (entry.split ~= nil), "popularite : " .. entry.id)
         for id in entry.note:gmatch("{(%d+)}") do local known for _, t in pairs(Z.healTrees[class].nodes) do known = known or t[1] == tonumber(id) end assert(known, entry.id .. " : sort " .. id) end
         for lang, words in pairs(Z.translations) do
           local ids = {} for _, text in ipairs({ entry.note, words[entry.note] or "" }) do local set = {} for id in text:gmatch("{(%d+)}") do set[#set + 1] = id end table.sort(set) ids[#ids + 1] = table.concat(set, " ") end
@@ -14811,9 +14848,46 @@ step("fenetre Talents de soin : build suivi, etats, pose, message de point deblo
       for _, cell in pairs(w.cells) do seen[cell.look] = cell assert(cell.badge:IsShown() == (cell.look ~= "off"), "chiffre : " .. cell.look) end
       assert(seen.later and seen.off, "plus tard et hors du build")
     end
+    -- icone grise hors du build seulement, et de nouveau en couleurs quand un build la demande ; rend les grises
+    local function Greys()
+      local grey = {}
+      for node, cell in pairs(w.cells) do
+        local off = cell.look == "off"
+        assert(cell.icon._desaturated == off and (cell.icon._color[1] < 1) == off, "icone grise hors du build seulement : " .. cell.look)
+        grey[node] = off
+      end
+      return grey
+    end
+    -- la liste de droite tient au-dessus de la case du bas, quelle que soit la hauteur du texte, et n'oublie aucun talent
+    local function Fits(total)
+      for _, tall in ipairs({ 75, 165, 230 }) do
+        w.about.GetStringHeight = function() return tall end Again()
+        local shown, low = 0, 0
+        for _, row in ipairs(w.rows) do if row:IsShown() then shown = shown + 1 low = math.max(low, -row._points.TOPLEFT[3] + 26) end end
+        local more = tonumber((w.more:GetText() or ""):match("%d+")) or 0
+        assert(-w.next._points.TOPLEFT[3] >= 84 + tall and low <= 520 and (more == 0 or -w.more._points.TOPLEFT[3] + 14 <= 526), "debordement a droite : " .. tall .. " " .. low)
+        assert(shown + more == total, "talents oublies : " .. shown .. " + " .. more .. " sur " .. total)
+      end
+      w.about.GetStringHeight = nil Again()
+    end
+    local grey = Greys()
+    assert(w.about:GetText():find("Pas de chiffre de popularité", 1, true), "popularite inconnue : dite")
+    w.uses.segments[3]:Click() assert(w.about:GetText():find("en raid (Restauration) : 18,5 % des meilleurs joueurs (12/2026).", 1, true), w.about:GetText())
+    w.uses.segments[4]:Click() assert(w.about:GetText():find("En JcJ, 20 des 100 meilleurs joueurs (Restauration)", 1, true), w.about:GetText())
+    do local back = false for node, off in pairs(Greys()) do back = back or grey[node] and not off end assert(back, "aucune icone grise revenue en couleurs") end
+    w.uses.segments[1]:Click()
+    do -- regarde sans suivre : la phrase dit si mes points conviennent, et le rouge la suit
+      local kept, spare = rank, free rank, free = {}, 0
+      for _, step in ipairs(build) do if nodes[step.node][3] == 11340 then rank[step.node] = step.points end end
+      local function Red() local sum = 0 for node, cell in pairs(w.cells) do if cell.look == "bad" then sum = sum + (rank[node] or 0) end end return sum end
+      Again() assert(Text():find("^Tous vos points font partie de ce build%.") and Text():find("suivez", 1, true) and Red() == 0, Text())
+      w.uses.segments[3]:Click() assert(Text():find("^7 de vos points ne font pas partie de ce build") and Red() == 7, Text())
+      staged = true Again() assert(Text():find("^Vous regardez"), "points prepares comptes comme pris") staged = false
+      rank, free = kept, spare w.uses.segments[1]:Click() Again() assert(Text():find("^Vous regardez"), "aucun point pris")
+    end
     w.follow:Click()
     assert(Z.char.talentPlan.build == "lyorune-druid-restoration-leveling-1" and w.followed:IsShown() and not w.follow:IsShown() and w.all:GetAlpha() == 1, "suivre ce build")
-    assert(w.all.label:GetText() == "Poser 5 points" and w.one:IsShown() and w.rows[1]:IsShown() and w.rows[1].count:GetText() == "+5" and not w.rows[2]:IsShown(), "points a poser")
+    assert(w.all.label:GetText() == "Poser 5 points" and w.one:IsShown() and w.rows[1]:IsShown() and w.rows[1].count:GetText() == "+5" and w.rows[2].count:GetText() == "niveau 15", "points a poser, puis la suite")
     assert(w.free:GetText() == "5 points libres" and w.placed:GetText() == "0 points sur 51", "compteur")
     -- infobulle de chaque talent, dans chaque etat, sans erreur
     local function Tips() for _, cell in pairs(w.cells) do cell:Run("OnEnter") cell:Run("OnLeave") end end
@@ -14865,12 +14939,13 @@ step("fenetre Talents de soin : build suivi, etats, pose, message de point deblo
     rank[first], free = 5, 0 tick() assert(stopped and w.all:GetAlpha() < 1 and w.all.label:GetText() == "Rien à poser", "fin de l'animation")
     C_Timer, Z.db.reduceMotion = old.timer, true
     -- plus de point libre : le prochain, avec son niveau
-    w:Hide() w:Show() assert(Text():find("niveau suivant", 1, true) and w.rows[1].count:GetText() == "niveau 15" and not w.rows[2]:IsShown())
+    w:Hide() w:Show() assert(Text():find("niveau suivant", 1, true) and w.rows[1].count:GetText() == "niveau 15" and w.rows[2].count:GetText():find("^niveau %d+$") and w.order:IsShown(), "toute la suite, avec ses niveaux")
     -- le halo passe au talent suivant, meme sans point libre ; le chiffre : points pris / points que le build demande
     local after = order[6] assert(after ~= first and w.halo:IsShown() and w.halo._points.TOPLEFT[2] == w.cells[after] and w.cells[after].look == "first" and w.cells[first].look == "full", "halo au talent suivant")
     local goal, kept = {}, rank for _, node in ipairs(order) do goal[node] = (goal[node] or 0) + 1 end
     for node, cell in pairs(w.cells) do assert(cell.rank:GetText() == (rank[node] or 0) .. "/" .. (goal[node] or nodes[node][2]), "points pris / a prendre") end
-    rank = goal Again() assert(not w.halo:IsShown() and Text() == "Tous vos points sont en place.", "halo eteint, build complet")
+    rank = goal Again() assert(not w.halo:IsShown() and Text() == "Tous vos points sont en place.", "halo eteint, build complet") assert(w.next:GetText() == "Déjà pris" and w.rows[1].count:GetText() == "5/5" and w.rows[8]:IsShown() and not w.order:IsShown(), "build complet : ses talents") Greys() Fits(#build)
+    staged = true Again() assert(not w.next:IsShown() and not w.rows[1]:IsShown(), "points prepares montres comme pris a droite") staged = false
     for _, cell in pairs(w.cells) do assert(cell.look == "full" or cell.look == "off", "build complet : " .. cell.look) end
     rank = kept Again() assert(w.halo:IsShown())
     -- fermee au milieu de l'animation, puis rouverte : rien ne reste bloque
@@ -14878,6 +14953,16 @@ step("fenetre Talents de soin : build suivi, etats, pose, message de point deblo
     C_Timer = { After = old.timer.After, NewTicker = function(_, f) tick, stopped = f, false return { Cancel = function() stopped = true end } end }
     asked[#asked].done("OK", 2, 0) tick() w:Hide() tick() assert(stopped) C_Timer, Z.db.reduceMotion = old.timer, true
     w:Show() assert(w.all:GetAlpha() == 1, "fenetre bloquee apres une fermeture")
+    -- fermee pendant la validation : le resultat, bon ou mauvais, se lit dans la discussion, une fois ; fenetre ouverte, rien
+    for _, case in ipairs({ { "COMMIT" }, { "TIMEOUT" }, { "REFUSED", { node = first, spell = nodes[first][1] } }, { "OK", 2 }, { "LATE", 2 } }) do
+      w.all:Click() w.ask.yes:Click() said = {} w:Hide() asked[#asked].done(case[1], case[2], 0) assert(#said == 1, "resultat perdu : " .. case[1]) w:Show()
+      w.all:Click() w.ask.yes:Click() said = {} asked[#asked].done(case[1], case[2], 0) assert(#said == 0, "resultat en double : " .. case[1])
+    end
+    -- un point prepare a la main apres une pose reussie : la phrase le dit au lieu de garder « points poses »
+    assert(Text() == "2 points posés.", Text()) staged = true Again() assert(Text():find("attendent", 1, true), "resultat perime : " .. Text()) staged = false Again()
+    -- fin du fondu d'ouverture : redessine sans relire les talents
+    do local real, reads = Z.ReadTalentTree, 0 Z.ReadTalentTree = function(...) reads = reads + 1 return real(...) end
+      w:Appeared() Z.ReadTalentTree = real assert(reads == 0, "arbre relu a la fin du fondu") end
     -- points hors du build, points prepares a la main, combat, talents illisibles
     local outside for id, t in pairs(nodes) do if t[3] == 11347 and t[4] == 1 then outside = id end end
     rank[outside] = 2 Again() assert(Text():find("^2 points sont hors.*incomplet") and w.cells[outside].look == "bad" and w.all:GetAlpha() == 1 and w.halo:IsShown(), "hors du build : la suite se pose") Tips()
@@ -14886,20 +14971,22 @@ step("fenetre Talents de soin : build suivi, etats, pose, message de point deblo
     staged = true Again() assert(Text():find("attendent", 1, true) and w.all:GetAlpha() < 1) staged = false
     COMBAT = true FireEvent("PLAYER_REGEN_DISABLED") assert(Text():find("^En combat") and w.all:GetAlpha() < 1) COMBAT = false FireEvent("PLAYER_REGEN_ENABLED") assert(w.all:GetAlpha() == 1)
     local config = C_ClassTalents.GetActiveConfigID C_ClassTalents.GetActiveConfigID = function() end Again() assert(Text():find("ne donne pas", 1, true) and w.placed:GetText() == "") Tips() C_ClassTalents.GetActiveConfigID = config
-    level = 5 local spare2 = free free = 0 Again() assert(Text():find("niveau 10", 1, true) and w.rows[1].count:GetText() == "niveau 10", "premier point") free, level = spare2, 14
+    level = 5 local spare2, held = free, rank free, rank = 0, {} Again() assert(Text():find("niveau 10", 1, true) and w.rows[1].count:GetText() == "niveau 10", "premier point") free, level, rank = spare2, 14, held
     -- arbre change par le jeu, code abime, aucun build
     local definition = C_Traits.GetDefinitionInfo C_Traits.GetDefinitionInfo = function(id) return { spellID = id == first and 1 or nodes[id][1] } end
     Again() assert(Text():find("plus valable", 1, true) and w.all:GetAlpha() < 1 and w.cells[first].look == "full") Tips() C_Traits.GetDefinitionInfo = definition
     -- autre usage : regarde sans perdre le mien ; build sans ordre pose en une fois
     w.uses.segments[3]:Click() assert(w.back:IsShown() and w.follow:IsShown() and Z.char.talentPlan.build == "lyorune-druid-restoration-leveling-1", "autre usage")
-    w.follow:Click() rank = {} free = 5 Again() assert(Text():find("en une fois", 1, true) and Text():find("46", 1, true) and not w.one:IsShown() and not w.order:IsShown() and w.all:GetAlpha() < 1) Tips()
+    w.follow:Click() rank = {} free = 5 Again() assert(w.rows[8]:IsShown() and w.rows[1].count:GetText():find("^%+%d$") and w.next:GetText() == "Prochains points", "sans ordre : tout ce qui manque est liste") Greys() Fits(#Z.DecodeBuild(Z.healBuilds.DRUID[3].code)) assert(Text():find("en une fois", 1, true) and Text():find("46", 1, true) and not w.one:IsShown() and not w.order:IsShown() and w.all:GetAlpha() < 1) Tips()
     free, level = 51, 60 Again() assert(w.all:GetAlpha() == 1 and w.all.label:GetText() == "Poser 51 points" and not w.one:IsShown() and w.rows[8]:IsShown() and w.more:GetText():find("autre", 1, true)) w.all:Click() w.ask.no:Click()
     for _, step in ipairs(Z.DecodeBuild(Z.healBuilds.DRUID[3].code)) do rank[step.node] = step.points end free = 0 Again() assert(Text() == "Tous vos points sont en place." and w.placed:GetText() == "51 points sur 51") Tips()
     w.uses.segments[1]:Click() w.back:Click() assert(w.followed:IsShown() and not w.order:IsShown(), "revenir au mien")
     Z.healBuilds = { DRUID = {} } Again() assert(Text():find("Pas encore de build", 1, true) and not w.follow:IsShown() and not w.back:IsShown() and w.all:GetAlpha() < 1) Tips() Z.healBuilds = old.builds
     -- chaque habillage se pose sans erreur
     local theme = Z.db.windowTheme
+    local errors = Z.ErrorCount()
     for name in pairs(Z.UI.skins) do Z.db.windowTheme = name Z.UI.ApplySkin() Again() end Z.db.windowTheme = theme Z.UI.ApplySkin()
+    assert(Z.ErrorCount() == errors, "habillage : une erreur au journal")
 
     -- un point se debloque : une ligne, seulement avec un build suivi et le reglage
     rank, free, level, said = {}, 1, 10, {}
@@ -28326,6 +28413,26 @@ step("Prereglages Sobre, Standard, Complet (1.79.0)", function()
   local page = Z:OptionsWindow().Select("Accueil")
   local box = page.parts[2].widget
   assert(box.picks and #box.picks.tiles == 3, "vignettes sous le profil")
+  for _, tile in ipairs(box.picks.tiles) do -- quelques mots sous chaque nom, entiers dans la vignette
+    assert(tile.says and tile.says:GetText() ~= "" and tile:GetWidth() >= tile.says:GetStringWidth(), "mots sous le nom : " .. tile.value)
+    assert(tile.label._point[3] > tile.says._point[3], "mots sur le nom : " .. tile.value)
+  end
+  do -- C108 : une grande case garde ses proportions, reduite tout entiere ; une petite est dessinee a 130 x 44
+    local width, height, power = db.width, db.height, db.powerHeight
+    for _, size in ipairs({ { 136, 66, 14 }, { 86, 42, 4 }, { Z.limits.width[2], Z.limits.height[2], 4 } }) do
+      db.width, db.height, db.powerHeight = size[1], size[2], size[3]
+      box:Update()
+      for _, tile in ipairs(box.picks.tiles) do
+        local cell = tile.art.cells[1]
+        local w, h, k = cell:GetWidth(), cell:GetHeight(), cell:GetScale()
+        local where = size[1] .. "x" .. size[2] .. " : " .. w .. "x" .. h .. " a " .. k
+        assert(math.abs(w - math.max(130, size[1])) < 0.01 and math.abs(h - math.max(44, size[2])) < 0.01, "case ecrasee, " .. where)
+        assert(w * k <= 130.01 and h * k <= 58.01 and k <= 1, "vignette trop grande, " .. where)
+      end
+    end
+    db.width, db.height, db.powerHeight = width, height, power
+    box:Update()
+  end
   box:Update()
   assert(box.picks.tiles[3].chosen and box.said:GetText():find(L["Complet"], 1, true), "Complet en cours")
   local plates = Z.EnemyPlatesShown

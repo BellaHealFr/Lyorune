@@ -293,7 +293,7 @@ end
 -- Builds livrés avec Lyorune (TalentBuilds.lua), et celui que ce personnage suit
 ----------------------------------------------------------------------------------------------------
 -- Usages, dans l'ordre des onglets : nom du fichier du site, nom affiché
-Z.talentUses = { { "leveling", "Montée de niveau" }, { "dungeon", "Donjon" }, { "raid", "Raid" }, { "pvp", "PvP" } }
+Z.talentUses = { { "leveling", "Montée de niveau" }, { "dungeon", "Donjon" }, { "raid", "Raid" }, { "pvp", "JcJ" } }
 
 -- Le build livré pour ma classe dont ce champ (use, id) a cette valeur ; branch : celui de cette branche de soin (prêtre)
 function Z.FindTalentBuild(field, value, branch)

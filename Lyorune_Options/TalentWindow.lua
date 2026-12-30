@@ -12,14 +12,15 @@ local LEFT, PAGE_W = 20, 648        -- la page des arbres
 local SIDE_X, SIDE_W = 692, 266     -- la colonne de droite
 local TREE_W, TREE_H, TREE_GAP = 210, 341, 9
 local CELL, STEP_X, STEP_Y = 35, 48, 44 -- un talent, et l'écart d'une colonne et d'une rangée à l'autre
-local ROWS = 8                      -- prochains points montrés à droite
+local ROWS, ROW_H = 12, 26          -- lignes de la liste de droite, au plus, et leur hauteur
+local ABOUT_Y, LIST_END = 84, 518   -- à droite : haut de la phrase du build, et bas de la liste
 local FILL, FILL_MAX = 0.35, 4      -- après une pose : un point passe au doré toutes les 0,35 s, 4 secondes en tout au plus
 local GLOW, GLOW_OUT = "talents-node-square-greenglow", 19 -- lueur du prochain talent, et ce qu'elle dépasse de l'icône
 local BREATH = 3                    -- une respiration de cette lueur, en secondes : lente
 local FIRST_LEVEL = 10              -- un point de talent par niveau depuis le niveau 10
 
 -- Couleurs des encadrés : elles ont un sens, les mêmes dans tous les thèmes. { bordure, chiffre }.
--- Les icônes restent toutes en couleurs : seuls l'encadré et le chiffre disent l'état du talent
+-- Une icône en couleurs fait partie du build (ou de mes points) ; hors du build, elle est grise et sombre (DIM)
 local LOOKS = {
 	full  = { { 0.88, 0.71, 0.00 }, { 1.00, 0.82, 0.00 } },
 	next  = { { 0.18, 0.68, 0.27 }, { 0.43, 0.94, 0.51 } },
@@ -27,8 +28,9 @@ local LOOKS = {
 	part  = { { 0.88, 0.71, 0.00 }, { 1.00, 0.95, 0.82 } }, -- commencé : doré comme un talent pris, chiffre clair tant qu'il manque un point
 	later = { { 0.47, 0.38, 0.10 }, { 0.76, 0.66, 0.38 } }, -- dans le build, pas commencé : le même doré, éteint
 	bad   = { { 1.00, 0.29, 0.22 }, { 1.00, 0.62, 0.56 } },
-	off   = { { 0.27, 0.26, 0.24 }, { 0.62, 0.60, 0.55 } },
+	off   = { { 0.17, 0.17, 0.16 }, { 0.62, 0.60, 0.55 } },
 }
+local DIM = 0.42 -- clarté d'une icône hors du build : assez pour la reconnaître, sans attirer l'œil
 local LEGEND = { { "full", "Déjà pris" }, { "first", "À poser" }, { "later", "Plus tard" }, { "bad", "Hors du build, ou refusé" }, { "off", "Pas dans ce build" } }
 local GOOD, WARN = { 0.49, 0.86, 0.55 }, { 1.00, 0.62, 0.56 }
 
@@ -94,14 +96,19 @@ local function Message(s)
 	local L = Z.L
 	if not s.entry then return L["Pas encore de build pour cet usage."] end
 	if s.broken then return L["Le jeu a changé cet arbre : ce build n'est plus valable."], WARN end
-	if not s.follow then return L["Vous regardez ce build. Pour poser ses points, suivez-le."] end
+	if not s.follow then -- seulement regardé : dire si mes points lui conviennent (des points préparés ne sont pas encore pris)
+		if not s.talents or s.placed == 0 or s.staged ~= false then return L["Vous regardez ce build. Pour poser ses points, suivez-le."] end
+		local text = s.extra == 0 and L["Tous vos points font partie de ce build."]
+			or Points(s.extra, "1 de vos points ne fait pas partie de ce build (en rouge).", "%d de vos points ne font pas partie de ce build (en rouge).")
+		return text .. " " .. L["Pour poser ses points, suivez-le."], s.extra == 0 and GOOD or WARN
+	end
 	if UnitLevel("player") < FIRST_LEVEL then return L["Votre premier point de talent arrive au niveau 10."] end
 	if not s.talents or s.staged == nil then return L["Le jeu ne donne pas vos talents pour l'instant. Rouvrez cette fenêtre dans un moment."], WARN end
 	if s.staged then return L["Des points attendent dans la fenêtre de talents du jeu. Appliquez-les ou annulez-les."], WARN end
 	-- avec un ordre, un point hors du build ne bloque pas la suite : il est seulement dit
 	local go = s.extra > 0 and s.build.ordered and s.order[1] ~= nil
 	if s.extra > 0 and not go then
-		return Points(s.extra, "1 point est hors de ce build, en rouge. Reprenez-le, puis revenez ici.", "%d points sont hors de ce build, en rouge. Reprenez-les, puis revenez ici."), WARN
+		return Points(s.extra, "1 point est hors de ce build, en rouge. Retirez-le dans le jeu, puis revenez ici.", "%d points sont hors de ce build, en rouge. Retirez-les dans le jeu, puis revenez ici."), WARN
 	end
 	if #s.order == 0 then return L["Tous vos points sont en place."], GOOD end
 	if go and (s.free == 0 or not InCombatLockdown()) then
@@ -123,8 +130,9 @@ local function CellTip(cell)
 	local have, want, look = s.have[cell.node] or 0, s.want[cell.node] or 0, cell.look
 	GameTooltip:SetOwner(cell, "ANCHOR_RIGHT")
 	GameTooltip:SetSpellByID(talent[1])
+	Z.FixTalentTip(GameTooltip, talent[1])
 	GameTooltip:AddLine(L["Rang %d/%d"]:format(have, talent[2]), 1, 1, 1)
-	if talent[5] > 0 then GameTooltip:AddLine(L["Demande %d points au-dessus dans cette branche."]:format(talent[5]), 0.66, 0.64, 0.58, true) end
+	if talent[5] > 0 then GameTooltip:AddLine(L["Demande %d points au-dessus dans cet arbre."]:format(talent[5]), 0.66, 0.64, 0.58, true) end
 	if talent[7] then
 		local needed = Z.healTrees[Z.class].nodes[talent[7]]
 		GameTooltip:AddLine(L["Demande %s au rang maximum."]:format(Z.SpellName(needed[1]) or "?"), 0.66, 0.64, 0.58, true)
@@ -247,19 +255,23 @@ local function DrawCells(s)
 		local look = Look(s, node)
 		local colors, talent = LOOKS[look], cell.talent
 		cell.look = look
-		cell.border:SetThickness(look == "off" and 1 or 3) -- les talents du build ressortent, les autres s'effacent
+		local off = look == "off" -- les talents du build ressortent, les autres s'effacent
+		local light = off and DIM or 1
+		cell.icon:SetDesaturated(off)
+		cell.icon:SetVertexColor(light, light, light)
+		cell.border:SetThickness(off and 1 or 3)
 		cell.border:SetColor(unpack(colors[1]))
 		cell.badge.border:SetColor(unpack(colors[1]))
 		-- points pris / points que le build demande ; hors du build, le rang maximum du jeu
 		local have, want = s.have[node] or 0, s.want[node] or 0
 		cell.rank:SetText(have .. "/" .. (want > 0 and have <= want and want or talent[2]))
 		cell.rank:SetTextColor(unpack(colors[2]))
-		cell.badge:SetShown(look ~= "off" or not s.build) -- hors du build : pas de chiffre, seuls ses talents se lisent
+		cell.badge:SetShown(not off or not s.build) -- hors du build : pas de chiffre, seuls ses talents se lisent
 		if look == "first" then first = cell end
 	end
 	for _, line in ipairs(window.links) do
 		local on = (s.want[line.to.node] or 0) > 0
-		line:SetVertexColor(on and 0.72 or 0.27, on and 0.56 or 0.26, on and 0.12 or 0.24, 1)
+		line:SetVertexColor(on and 0.72 or 0.17, on and 0.56 or 0.17, on and 0.12 or 0.16, 1)
 	end
 	local halo, breath = window.halo, window.breath
 	halo:SetShown(first ~= nil)
@@ -283,55 +295,88 @@ local function NoteText(entry)
 	return Z.L[entry.note]:gsub("{(%d+)}", function(id) return Z.SpellName(tonumber(id)) or "?" end) .. "\n\n"
 end
 
--- Les points à poser, regroupés par talent
-local function Grouped(order, count)
-	local groups = {}
-	for i = 1, count do
-		local last, step = groups[#groups], order[i]
-		if last and last.node == step.node then last.count = last.count + 1
-		else groups[#groups + 1] = { node = step.node, spell = step.spell, count = 1 } end
-	end
-	return groups
-end
-
--- La liste de droite : les points à poser, regroupés par talent ; sinon le tout prochain, et son niveau
-local function DrawSide(s)
-	local L, groups = Z.L, Grouped(s.order, s.count)
-	local level = UnitLevel("player")
-	local step = s.count == 0 and s.build and s.build.ordered and s.free == 0 and s.order[1]
-	if step and level < FIRST_LEVEL - 1 + Z.healTrees[Z.class].points then groups[1] = { spell = step.spell, text = L["niveau %d"]:format(math.max(FIRST_LEVEL, level + 1)) } end
-	for i, row in ipairs(window.rows) do
-		local group = groups[i]
-		row:SetShown(group ~= nil)
-		if group then
-			row.icon:SetTexture(C_Spell.GetSpellTexture(group.spell))
-			row.name:SetText(Z.SpellName(group.spell) or "?")
-			row.count:SetText(group.text or "+" .. group.count)
-			local color = group.text and LOOKS.off[2] or LOOKS.next[2]
-			row.count:SetTextColor(unpack(color))
-		end
-	end
-	local text = ""
-	if #groups > ROWS then text = Points(#groups - ROWS, "et 1 autre talent", "et %d autres talents")
-	elseif #groups == 0 and s.build and not s.broken and s.talents then
-		text = #s.order == 0 and L["Aucun : le build est complet."] or L["Aucun pour l'instant."]
-	end
-	window.more:SetText(text)
-	window.more:SetPoint("TOPLEFT", SIDE_X, -88 - math.min(#groups, ROWS) * 26)
-	window.order:SetShown(s.build ~= nil and s.build.ordered)
-
-	window.about:SetText(not s.entry and L["Les builds de Lyorune arrivent avec une prochaine version."]
-		or NoteText(s.entry) .. L["Proposé par Lyorune et livré avec l'addon. Vérifié pour les arbres du jeu %s."]:format(Z.healTreesBuild))
-end
-
--- Nom du build d'après ses points : « Restauration 11/0/40 »
+-- Nom du build d'après ses points : « Restauration 11/0/40 », puis l'arbre qui en a le plus
 local function BuildName(s)
 	local points, best, name = {}, -1, ""
 	for i, branch in ipairs(window.branches) do
 		points[i] = s.spent[branch.id] or 0
 		if points[i] > best then best, name = points[i], branch.name end
 	end
-	return name .. " " .. table.concat(points, "/")
+	return name .. " " .. table.concat(points, "/"), name
+end
+
+-- Combien de joueurs jouent ce build, seulement si le chiffre est connu (TalentBuilds.lua)
+local function Popularity(s)
+	local L, month, entry = Z.L, Z.healBuildsMonth, s.entry
+	local _, tree = BuildName(s)
+	if entry.played then return L["Le build le plus joué en raid (%s) : %s %% des meilleurs joueurs (%s)."]:format(tree, Z.Decimal(entry.played, entry.played % 1 == 0 and 0 or 1), month) end
+	if entry.split then return L["En JcJ, %d des 100 meilleurs joueurs (%s) ont cette répartition de points (%s)."]:format(entry.split, tree, month) end
+	return L["Pas de chiffre de popularité pour cet usage."]
+end
+
+-- Les points de cette partie de la liste, regroupés par talent ; at : place du premier point du groupe
+local function Grouped(order, last, first)
+	local groups = {}
+	for i = first or 1, last do
+		local group, step = groups[#groups], order[i]
+		if group and group.node == step.node then group.count = group.count + 1
+		else groups[#groups + 1] = { node = step.node, spell = step.spell, count = 1, at = i } end
+	end
+	return groups
+end
+
+-- Ce que la liste de droite montre : les points à poser (vert), puis tout ce qui reste à prendre, avec son niveau si le build a un
+-- ordre ; un build complet montre ses talents. Second retour : le build est complet
+local function Listing(s)
+	if not s.build or s.broken or not s.talents then return {} end
+	local groups = Grouped(s.order, s.count)
+	for _, group in ipairs(groups) do group.text, group.color = "+" .. group.count, LOOKS.next[2] end
+	-- le niveau se compte avec les points : UnitLevel change un peu avant que le jeu donne le point
+	local level = FIRST_LEVEL - 1 + s.placed + s.free
+	for _, group in ipairs(Grouped(s.order, #s.order, s.count + 1)) do
+		local at = level + group.at - s.count
+		local known = s.build.ordered and at + group.count - 1 < FIRST_LEVEL + Z.healTrees[Z.class].points
+		group.text, group.color = known and Z.L["niveau %d"]:format(at) or "+" .. group.count, LOOKS.off[2]
+		groups[#groups + 1] = group
+	end
+	if groups[1] or s.staged ~= false then return groups end -- des points préparés ne sont pas encore pris
+	for _, step in ipairs(s.build) do
+		groups[#groups + 1] = { node = step.node, spell = step.spell, text = step.points .. "/" .. step.points, color = LOOKS.full[2] }
+	end
+	return groups, true
+end
+
+-- La colonne de droite : le build en une phrase, puis la liste, qui prend toute la place restante
+local function DrawSide(s)
+	local L = Z.L
+	window.about:SetText(not s.entry and L["Les builds de Lyorune arrivent avec une prochaine version."]
+		or NoteText(s.entry) .. (s.build and Popularity(s) .. "\n\n" or "") .. L["Proposé par Lyorune et livré avec l'addon. Vérifié pour les arbres du jeu %s."]:format(Z.healTreesBuild))
+	local groups, complete = Listing(s)
+	local top = ABOUT_Y + math.ceil(window.about:GetStringHeight()) + 18
+	local fit = math.min(ROWS, math.floor((LIST_END - top - 24) / ROW_H))
+	local shown = #groups > fit and fit - 1 or #groups -- la dernière ligne dit combien il en reste
+	window.next:SetPoint("TOPLEFT", SIDE_X, -top)
+	window.next:SetText(complete and L["Déjà pris"] or L["Prochains points"])
+	window.next:SetShown(groups[1] ~= nil)
+	window.order:SetShown(groups[1] ~= nil and not complete and s.build.ordered)
+	for i, row in ipairs(window.rows) do
+		local group = i <= shown and groups[i]
+		row:SetShown(group and true or false)
+		if group then
+			row:SetPoint("TOPLEFT", SIDE_X, -top - 24 - (i - 1) * ROW_H)
+			row.icon:SetTexture(C_Spell.GetSpellTexture(group.spell))
+			row.name:SetText(Z.SpellName(group.spell) or "?")
+			row.count:SetText(group.text)
+			row.count:SetTextColor(unpack(group.color))
+		end
+	end
+	local seen, others = {}, 0 -- un talent à poser en partie a deux lignes : il ne compte qu'une fois
+	for i, group in ipairs(groups) do
+		if i > shown and not seen[group.node] then others = others + 1 end
+		seen[group.node] = true
+	end
+	window.more:SetText(others > 0 and Points(others, "et 1 autre talent", "et %d autres talents") or "")
+	window.more:SetPoint("TOPLEFT", SIDE_X, -top - 28 - shown * ROW_H)
 end
 
 local function Enable(button, on)
@@ -350,7 +395,7 @@ local function Draw(s)
 	window.placed:SetText(s.talents and L["%d points sur %d"]:format(s.placed, Z.healTrees[Z.class].points) or "")
 	window.free:SetText(not s.talents and "" or s.free == 0 and L["Aucun point libre"] or Points(s.free, "1 point libre", "%d points libres"))
 
-	window.name:SetText(s.build and BuildName(s) or s.entry and L["Build à mettre à jour"] or L["Pas encore de build"])
+	window.name:SetText(s.build and (BuildName(s)) or s.entry and L["Build à mettre à jour"] or L["Pas encore de build"])
 	window.origin:SetText(s.entry and L["Build de Lyorune"] or "")
 	window.followed:SetShown(s.follow)
 	window.follow:SetShown(s.build ~= nil and not s.follow)
@@ -394,6 +439,7 @@ local function Refresh()
 	if not (window and window:IsShown()) or busy then return end
 	local s = Read()
 	if note == Z.L[FAILURES.ROLLBACK] and s.staged == false then Clear() end -- annulés depuis (fin du combat)
+	if tone == GOOD and s.staged ~= false then Clear() end -- un point préparé à la main après la pose : le dire
 	Draw(s)
 	local ask = window.ask
 	if ask:IsShown() and ask.listed ~= Listed(s, ask.count) then ask:Hide() end
@@ -446,10 +492,16 @@ local function Fill(shown, count)
 	end)
 end
 
+-- Fenêtre fermée pendant la validation : le résultat se lit dans la discussion
+local function Tell()
+	if note and not window:IsShown() then Z:Print(note) end
+end
+
 local function Done(shown, reason, detail)
 	note, tone = nil, nil -- « ne bougez pas » ne vaut plus
 	if reason == "OK" or reason == "LATE" then
 		note, tone = Points(detail, "1 point posé.", "%d points posés."), GOOD
+		Tell()
 		if reason == "OK" then
 			shown.placed, shown.free = shown.placed + detail, shown.free - detail
 			Draw(shown) -- le résultat s'écrit tout de suite, les couleurs suivent
@@ -458,8 +510,10 @@ local function Done(shown, reason, detail)
 	elseif reason == "REFUSED" then
 		refused = detail.node
 		note, tone = Z.L["Le jeu a refusé « %s ». Aucun point n'a été posé."]:format(Z.SpellName(detail.spell) or "?"), WARN
+		Tell()
 	elseif FAILURES[reason] then
 		note, tone = Z.L[FAILURES[reason]], WARN
+		Tell()
 	end -- les autres raisons se lisent dans l'état des talents (Message)
 	busy = false
 	Refresh()
@@ -529,17 +583,14 @@ local function BuildSide()
 	side:SetDrawLayer("BACKGROUND", 5)
 	side:SetPoint("TOPLEFT", SIDE_X - 12, -52)
 	side:SetPoint("BOTTOMRIGHT", -14, 16)
-	local title = UI.Heading(window, 13)
-	title:SetPoint("TOPLEFT", SIDE_X, -60)
-	title:SetText(L["Prochains points"])
+	window.next = UI.Heading(window, 13)
 	window.order = UI.Label(window, 11, nil, "dim")
-	window.order:SetPoint("LEFT", title, "RIGHT", 8, 0)
+	window.order:SetPoint("LEFT", window.next, "RIGHT", 8, 0)
 	window.order:SetText(L["dans l'ordre"])
 	window.rows = {}
 	for i = 1, ROWS do
 		local row = CreateFrame("Frame", nil, window)
 		row:SetSize(SIDE_W, 24)
-		row:SetPoint("TOPLEFT", SIDE_X, -84 - (i - 1) * 26)
 		row.icon = row:CreateTexture(nil, "ARTWORK")
 		row.icon:SetSize(20, 20)
 		row.icon:SetPoint("LEFT")
@@ -555,10 +606,10 @@ local function BuildSide()
 	end
 	window.more = UI.Label(window, 12, nil, "dim")
 	local about = UI.Heading(window, 13)
-	about:SetPoint("TOPLEFT", SIDE_X, -330)
+	about:SetPoint("TOPLEFT", SIDE_X, -60)
 	about:SetText(L["Ce build"])
 	window.about = UI.Label(window, 12)
-	window.about:SetPoint("TOPLEFT", SIDE_X, -354)
+	window.about:SetPoint("TOPLEFT", SIDE_X, -ABOUT_Y)
 	window.about:SetWidth(SIDE_W)
 	window.about:SetJustifyH("LEFT")
 	window.about:SetSpacing(3)
@@ -651,7 +702,8 @@ local function Build()
 		local dot = CreateFrame("Frame", nil, window)
 		dot:SetSize(12, 12)
 		if before then dot:SetPoint("LEFT", before, "RIGHT", 16, 0) else dot:SetPoint("TOPLEFT", LEFT + 2, -495) end
-		UI.Border(dot, 2):SetColor(unpack(LOOKS[entry[1]][1]))
+		if entry[1] == "off" then UI.Tex(dot, "BACKGROUND", DIM, DIM, DIM, 1):SetAllPoints() -- comme les icônes : gris
+		else UI.Border(dot, 2):SetColor(unpack(LOOKS[entry[1]][1])) end
 		before = UI.Label(window, 11, nil, "dim")
 		before:SetPoint("LEFT", dot, "RIGHT", 6, 0)
 		before:SetText(L[entry[2]])
@@ -677,7 +729,8 @@ local function Build()
 	window.flash = flash
 
 	BuildAsk()
-	window.Appeared = Queue -- le fondu d'ouverture remet à 1 la transparence posée pendant lui (UI.Window)
+	-- Le fondu d'ouverture remet à 1 la transparence posée pendant lui (UI.Window) : redessiner, sans relire les talents
+	window.Appeared = function() if state and not busy then Draw(state) end end
 	window:HookScript("OnShow", function()
 		Clear()
 		Refresh()
@@ -687,7 +740,7 @@ local function Build()
 		window.ask:Hide()
 	end)
 	UI.OnSkin(Queue)
-	for _, event in ipairs({ "TRAIT_CONFIG_UPDATED", "TRAIT_TREE_CURRENCY_INFO_UPDATED", "PLAYER_REGEN_ENABLED" }) do
+	for _, event in ipairs({ "TRAIT_CONFIG_UPDATED", "TRAIT_TREE_CURRENCY_INFO_UPDATED", "PLAYER_REGEN_ENABLED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
 		Z:On(event, Queue)
 	end
 	for _, event in ipairs({ "PLAYER_LEVEL_UP", "PLAYER_REGEN_DISABLED", "ACTIVE_TALENT_GROUP_CHANGED" }) do

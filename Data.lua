@@ -258,8 +258,8 @@ Z.groupCooldowns = {
 
 -- Sorts d'urgence (« Sauvetage prêt », Rescue.lua, 1.75.0) : leur icône paraît au centre de la case d'un joueur sous
 -- le seuil de vie basse, en combat, quand le sort ne recharge pas. Le joueur choisit le sien parmi ceux qu'il connaît
--- (le premier de la liste au départ). Premier rang ; les autres sont suivis par le nom. Numéros vérifiés hors jeu
--- (liste des sorts de Forever d'un addon porté) : Pénitence 402174 est le sort lancé (Z.hotSpells, plus haut).
+-- (le premier de la liste au départ). Premier rang ; les autres sont suivis par le nom. Numéros vérifiés hors jeu :
+-- Pénitence 402174 est le sort lancé (Z.hotSpells, plus haut).
 -- Mot de pouvoir : Bouclier en dernier : pris d'office seulement par un prêtre qui ne connaît aucun des deux autres.
 Z.rescueSpells = {
 	PRIEST  = { 402004, 402174, 17 },        -- Suppression de la douleur, Pénitence, Mot de pouvoir : Bouclier

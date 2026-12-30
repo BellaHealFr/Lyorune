@@ -637,8 +637,8 @@ Z.translations.enUS = {
 			.. "L'|cff33dd88Accueil|r, en haut de la barre, choisit en un clic ce qui s'affiche (|cff33dd88Sobre|r, |cff33dd88Standard|r ou |cff33dd88Complet|r), montre votre |cff33dd88cadre de raid|r en miniature (un clic sur sa légende, un repère ou une case mène au réglage), vos |cff33dd88raccourcis|r dessinés (un clic sur l'un mène à sa ligne), vos réglages changés et la dernière version, et relance ce tutoriel. "
 			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : |cff33dd88Me montrer dans|r mène au chapitre de chacune ; après une mise à jour, une ligne dans la discussion vous les propose. "
 			.. "Un souci ? Le bouton |cff33dd88Un souci ?|r, juste à côté : signaler un bug, le journal d'erreurs, et où écrire à l'auteur. "
-			.. "Tout en bas, |cff33dd88Les amis de Lyorune|r : Lyorune en chiffres, le canal des soigneurs tel qu'il paraît dans la discussion, votre carnet et sa ligne du bilan, le mur des remerciements."] =
-		"Cannot find a setting? Type a word in the |cff33dd88search|r box (|cff33dd88Ctrl F|r): a setting, with its value, or a chapter; a click takes you there. Your |cff33dd88profile|r, at the top right, leads to Profiles and sharing: one thumbnail per profile, with the shape and size of its cells, and a button that prepares one per group size; in raids, the right profile as soon as you enter if you wish.\n\n|cff33dd88Home|r, at the top of the sidebar, chooses in one click what is shown (|cff33dd88Simple|r, |cff33dd88Standard|r or |cff33dd88Full|r), shows your |cff33dd88raid frame|r in miniature (a click on its legend, a marker or a cell leads to the setting), your |cff33dd88bindings|r drawn (a click on one leads to its line), your changed settings and the latest version, and starts this tutorial again. The |cff33dd88What's new|r button, next to the search box, opens the news again (its golden number: the versions not read yet): |cff33dd88Show me in|r leads to the chapter of each one; after an update, a line in the chat offers it to you. Something wrong? The |cff33dd88Something wrong?|r button, right next to it: report a bug, the error log, and where to write to the author. At the very bottom, |cff33dd88Friends of Lyorune|r: Lyorune in numbers, the healers' channel as it shows in the chat, your notebook and its summary line, the thank you wall.",
+			.. "Tout en bas, |cff33dd88Les amis de Lyorune|r : Lyorune en chiffres, le canal des soigneurs tel qu'il paraît dans la discussion, votre carnet et sa ligne du bilan, le mur des remerciements. Prêtre, paladin, chaman ou druide : |cff33dd88Talents|r, en haut, propose un build de soin à suivre et ses points à poser."] =
+		"Cannot find a setting? Type a word in the |cff33dd88search|r box (|cff33dd88Ctrl F|r): a setting, with its value, or a chapter; a click takes you there. Your |cff33dd88profile|r, at the top right, leads to Profiles and sharing: one thumbnail per profile, with the shape and size of its cells, and a button that prepares one per group size; in raids, the right profile as soon as you enter if you wish.\n\n|cff33dd88Home|r, at the top of the sidebar, chooses in one click what is shown (|cff33dd88Simple|r, |cff33dd88Standard|r or |cff33dd88Full|r), shows your |cff33dd88raid frame|r in miniature (a click on its legend, a marker or a cell leads to the setting), your |cff33dd88bindings|r drawn (a click on one leads to its line), your changed settings and the latest version, and starts this tutorial again. The |cff33dd88What's new|r button, next to the search box, opens the news again (its golden number: the versions not read yet): |cff33dd88Show me in|r leads to the chapter of each one; after an update, a line in the chat offers it to you. Something wrong? The |cff33dd88Something wrong?|r button, right next to it: report a bug, the error log, and where to write to the author. At the very bottom, |cff33dd88Friends of Lyorune|r: Lyorune in numbers, the healers' channel as it shows in the chat, your notebook and its summary line, the thank you wall. Priest, paladin, shaman or druid: |cff33dd88Talents|r, at the top, offers a healing build to follow and its points to place.",
 	["Vous savez l'essentiel. Bon soin !\n\nAstuce : avant un combat important, vérifiez le chapitre Sorts et raccourcis. "
 			.. "Les changements de clics et de taille demandés en combat s'appliquent dès qu'il se termine.\n\n"
 			.. "Le bouton Lyorune au bord de la mini-carte ouvre les options (clic gauche) ou le mode test (clic droit). "
@@ -2424,6 +2424,9 @@ Z.translations.enUS = {
 	["Un clic choisit ce que montrent vos cases, pour le profil en cours. La forme, la taille, les couleurs, les raccourcis et les sons ne changent pas. Ce que vous avez coupé ailleurs reste coupé. Chaque détail se règle ensuite dans les chapitres."] = "One click chooses what your cells show, for the current profile. Shape, size, colours, bindings and sounds do not change. What you turned off elsewhere stays off. Every detail can then be adjusted in the chapters.",
 	["L'essentiel pour soigner. Sans alerte de gaspillage, éclat du soin, soins sur la durée sur la barre, trait de canalisation, règle des 5 secondes, halo de menace, liseré de mana ni couronne."] = "The essentials for healing. Without overheal warning, heal flash, heals over time on the bar, channel line, five-second rule, threat glow, mana edge or crown.",
 	["Comme à l'installation, pour tout ce que Sobre et Complet changent."] = "As installed, for everything Simple and Full change.",
+	["L'essentiel"] = "The essentials",
+	["Comme à l'installation"] = "As installed",
+	["Plus d'informations"] = "More information",
 	["Standard, avec la case de votre cible, le joueur qu'elle frappe, les sorts incantés sur vous, les pertes de contrôle, les soins des autres soigneurs, le chiffre des boucliers, le coût de vos sorts et qui a posé chaque défensif."] = "Standard, plus your target's cell, the player it is hitting, spells cast on you, loss of control, other healers' heals, the shield number, the cost of your spells and who cast each defensive.",
 	["Trois préréglages en haut de l'Accueil : Sobre (l'essentiel pour soigner), Standard (comme à l'installation) et Complet (cible, sorts incantés sur vous, pertes de contrôle...). Un clic choisit ce qui s'affiche sur vos cases, pour le profil en cours seulement."] = "Three presets at the top of the Home page: Simple (the essentials for healing), Standard (as installed) and Full (target, spells cast on you, loss of control...). One click chooses what your cells show, for the current profile only.",
 	["« Revenir », sous les préréglages, rend ce que montraient vos cases avant de les essayer. Forme, taille, couleurs, raccourcis et sons ne changent jamais."] = "Undo, below the presets, brings back what your cells showed before you tried them. Shape, size, colours, bindings and sounds never change.",
@@ -2476,11 +2479,10 @@ Z.translations.enUS = {
 	["Talents"] = "Talents",
 	["Talents de soin"] = "Healing talents",
 	["talents de soin"] = "healing talents",
-	["Talents de soin : un build à suivre, et ses points posés en un clic."] = "Healing talents: a build to follow, and its points placed in one click.",
+	["Talents de soin : un build à suivre, et ses points à poser."] = "Healing talents: a build to follow, and its points to place.",
 	["Ouvrir ou fermer les talents de soin"] = "Open or close the healing talents",
 	["Montée de niveau"] = "Leveling",
 	["Donjon"] = "Dungeon",
-	["PvP"] = "PvP",
 	["Annuler"] = "Cancel",
 	["Poser"] = "Place",
 	["Rien à poser"] = "Nothing to place",
@@ -2495,10 +2497,11 @@ Z.translations.enUS = {
 	["dans l'ordre"] = "in order",
 	["et 1 autre talent"] = "and 1 more talent",
 	["et %d autres talents"] = "and %d more talents",
-	["Aucun : le build est complet."] = "None: the build is complete.",
-	["Aucun pour l'instant."] = "None for now.",
 	["Ce build"] = "This build",
 	["Les builds de Lyorune arrivent avec une prochaine version."] = "Lyorune's builds will come with a future version.",
+	["Le build le plus joué en raid (%s) : %s %% des meilleurs joueurs (%s)."] = "The most played build in raids (%s): %s%% of the top players (%s).",
+	["En JcJ, %d des 100 meilleurs joueurs (%s) ont cette répartition de points (%s)."] = "In PvP, %d of the top 100 players (%s) use this point split (%s).",
+	["Pas de chiffre de popularité pour cet usage."] = "No popularity figure for this use.",
 	["Proposé par Lyorune et livré avec l'addon. Vérifié pour les arbres du jeu %s."] = "Suggested by Lyorune and shipped with the addon. Checked against the trees of game version %s.",
 	-- Builds livrés (TalentBuilds.lua) : {numéro} est remplacé par le nom du sort
 	["Pour soigner pendant la montée de niveau : {18562}, puis {408120} pour soigner le groupe."] = "To heal while leveling: {18562}, then {408120} to heal the group.",
@@ -2550,15 +2553,19 @@ Z.translations.enUS = {
 	["%d points hors de ce build."] = "%d points outside this build.",
 	["Le jeu a refusé ce point."] = "The game refused this point.",
 	["Rang %d/%d"] = "Rank %d/%d",
-	["Demande %d points au-dessus dans cette branche."] = "Requires %d points above it in this tree.",
+	["Demande %d points au-dessus dans cet arbre."] = "Requires %d points above it in this tree.",
 	["Demande %s au rang maximum."] = "Requires %s at maximum rank.",
 	["Le jeu a changé cet arbre : ce build n'est plus valable."] = "The game changed this tree: this build is no longer valid.",
+	["Tous vos points font partie de ce build."] = "All your points are part of this build.",
+	["1 de vos points ne fait pas partie de ce build (en rouge)."] = "1 of your points is not part of this build (in red).",
+	["%d de vos points ne font pas partie de ce build (en rouge)."] = "%d of your points are not part of this build (in red).",
+	["Pour poser ses points, suivez-le."] = "To place its points, follow it.",
 	["Vous regardez ce build. Pour poser ses points, suivez-le."] = "You are viewing this build. To place its points, follow it.",
 	["Votre premier point de talent arrive au niveau 10."] = "Your first talent point comes at level 10.",
 	["Le jeu ne donne pas vos talents pour l'instant. Rouvrez cette fenêtre dans un moment."] = "The game is not giving your talents right now. Reopen this window in a moment.",
 	["Des points attendent dans la fenêtre de talents du jeu. Appliquez-les ou annulez-les."] = "Points are waiting in the game's talent window. Apply them or cancel them.",
-	["1 point est hors de ce build, en rouge. Reprenez-le, puis revenez ici."] = "1 point is outside this build, in red. Take it back, then return here.",
-	["%d points sont hors de ce build, en rouge. Reprenez-les, puis revenez ici."] = "%d points are outside this build, in red. Take them back, then return here.",
+	["1 point est hors de ce build, en rouge. Retirez-le dans le jeu, puis revenez ici."] = "1 point is outside this build, in red. Remove it in the game, then return here.",
+	["%d points sont hors de ce build, en rouge. Retirez-les dans le jeu, puis revenez ici."] = "%d points are outside this build, in red. Remove them in the game, then return here.",
 	["1 point est hors de ce build, en rouge : le build restera incomplet."] = "1 point is outside this build, in red: the build will stay incomplete.",
 	["%d points sont hors de ce build, en rouge : le build restera incomplet."] = "%d points are outside this build, in red: the build will stay incomplete.",
 	["Tous vos points sont en place."] = "All your points are in place.",
