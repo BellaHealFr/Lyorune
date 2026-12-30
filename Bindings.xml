@@ -6,4 +6,5 @@
 	<Binding name="LYORUNE_FRAMES" category="ADDONS">Lyorune_Binding("FRAMES")</Binding>
 	<Binding name="CLICK LyoruneNextBuff:LeftButton" category="ADDONS"/>
 	<Binding name="LYORUNE_TEST" category="ADDONS">Lyorune_Binding("TEST")</Binding>
+	<Binding name="LYORUNE_TALENTS" category="ADDONS">Lyorune_Binding("TALENTS")</Binding>
 </Bindings>

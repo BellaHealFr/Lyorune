@@ -23,8 +23,7 @@ titre et leur résumé ont été lus, pas leur texte complet.
   [Fondation Mozilla](https://www.mozillafoundation.org/fr/nothing-personal/superficial-intelligence-ai-writing/).
 
 **Ce qui n'a pas pu être vérifié** : le guide de Wikipédia lui-même n'a été lu qu'à travers deux articles qui le
-résument ; aucune étude sérieuse sur les tournures propres au français n'a été trouvée (Projet Celsius le dit aussi) ;
-les sites d'autres addons n'ont pas été étudiés ici, pour ne citer aucun autre addon.
+résument ; aucune étude sérieuse sur les tournures propres au français n'a été trouvée (Projet Celsius le dit aussi).
 
 Toutes les sources s'accordent sur un point : **aucun signe pris seul ne prouve rien**. C'est l'accumulation (dégradé
 violet, police par défaut, trois cartes identiques, phrases creuses) qui trahit un site fait à la chaîne.

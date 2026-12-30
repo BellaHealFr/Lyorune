@@ -11,7 +11,7 @@ Z.optionsFolder = FOLDER
 
 -- Les fonctions par où l'on entre. Chacune est remplacée par la vraie au chargement du dossier ; le reste du code
 -- de Lyorune demande toujours si une fonction des options existe avant de l'appeler.
-local DOORS = { "ToggleOptions", "ShowNews", "StartWizard", "StartTutorial" }
+local DOORS = { "ToggleOptions", "ShowNews", "StartWizard", "StartTutorial", "ToggleTalents" }
 
 local doors = {}
 local waiting = {} -- demandé en combat, une fois par fenêtre : ouvert dans l'ordre à la fin du combat

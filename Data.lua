@@ -141,7 +141,7 @@ Z.spellRanks = {
 	[402174] = { 1240720, 1240721, 1316995 },                                  -- Pénitence (lancement) : rangs 2 à 4
 	[1310911] = { 1311590, 1311595, 1310909, 1311593, 1311597 },               -- Veille de la Lumière : rangs 2 et 3, le buff laissé (rangs 1 à 3)
 	-- Buffs de Z.raidBuffs et Z.uniqueBuffs : le jeu les dessine en combat sur les cases (Containers.lua, repères
-	-- des buffs), seulement aux numéros donnés. Vérifiés hors jeu (addons portés sur Forever).
+	-- des buffs), seulement aux numéros donnés. Vérifiés hors jeu.
 	[1243]  = { 1244, 1245, 2791, 10937, 10938 },                              -- Mot de pouvoir : Robustesse
 	[21562] = { 21564, 450086 },                                               -- Prière de robustesse (et son numéro de Forever)
 	[14752] = { 14818, 14819, 27841 },                                         -- Esprit divin
@@ -227,7 +227,7 @@ Z.clickDefaults = {
 
 -- Soins sans cible (de zone, sur soi, totems) : le jeu ne les dit pas « utilisables sur un allié », mais
 -- « Sorts et raccourcis » les propose quand même (Z:KnownSpells), comme tous les sorts de ma classe listés
--- dans ce fichier. Numéros vérifiés hors jeu (addons portés sur Forever) ; un sort que je
+-- dans ce fichier. Numéros vérifiés hors jeu ; un sort que je
 -- ne connais pas n'est pas proposé.
 Z.groupHeals = {
 	PRIEST = { 15237, 596, 13908 },     -- Nova sacrée, Prière de soins, Prière du désespoir
@@ -237,8 +237,8 @@ Z.groupHeals = {
 
 -- Gros sorts à recharge (« Mes recharges », Cooldowns.lua) : montrés dès qu'ils sont connus, même sans raccourci.
 -- Les sorts de mes raccourcis dont la recharge dépasse la recharge globale s'y ajoutent tout seuls : cette liste
--- ne sert qu'aux sorts qu'on lance d'une barre (Innervation, Rapidité de la nature...). Numéros vérifiés hors jeu
--- (addons portés sur Forever) ; un sort inconnu ou sans recharge n'apparaît pas.
+-- ne sert qu'aux sorts qu'on lance d'une barre (Innervation, Rapidité de la nature...). Numéros vérifiés hors jeu ;
+-- un sort inconnu ou sans recharge n'apparaît pas.
 Z.cooldownSpells = {
 	PRIEST  = { 402261, 401859, 6346, 10060, 14751, 13908 }, -- Pénitence, Prière de guérison, Gardien de peur, Infusion de puissance, Focalisation intérieure, Prière du désespoir
 	DRUID   = { 18562, 408120, 29166, 17116, 20484, 740 },   -- Prompte guérison, Croissance sauvage, Innervation, Rapidité de la nature, Renaissance, Tranquillité
@@ -258,8 +258,8 @@ Z.groupCooldowns = {
 
 -- Sorts d'urgence (« Sauvetage prêt », Rescue.lua, 1.75.0) : leur icône paraît au centre de la case d'un joueur sous
 -- le seuil de vie basse, en combat, quand le sort ne recharge pas. Le joueur choisit le sien parmi ceux qu'il connaît
--- (le premier de la liste au départ). Premier rang ; les autres sont suivis par le nom. Numéros vérifiés hors jeu
--- (liste des sorts de Forever d'un addon porté) : Pénitence 402174 est le sort lancé (Z.hotSpells, plus haut).
+-- (le premier de la liste au départ). Premier rang ; les autres sont suivis par le nom. Numéros vérifiés hors jeu :
+-- Pénitence 402174 est le sort lancé (Z.hotSpells, plus haut).
 -- Mot de pouvoir : Bouclier en dernier : pris d'office seulement par un prêtre qui ne connaît aucun des deux autres.
 Z.rescueSpells = {
 	PRIEST  = { 402004, 402174, 17 },        -- Suppression de la douleur, Pénitence, Mot de pouvoir : Bouclier
@@ -299,7 +299,7 @@ Z.enemySpells = {
 }
 
 -- Emplacements de totems (« Mes totems », Totems.lua) : un nom par emplacement du jeu (GetTotemInfo 1, 2...), dans
--- l'ordre de la rangée. Vérifié hors jeu (addon porté sur Forever) : 1 Feu, 2 Terre, 3 Eau, 4 Air.
+-- l'ordre de la rangée. Vérifié hors jeu : 1 Feu, 2 Terre, 3 Eau, 4 Air.
 Z.totemSlots = {
 	SHAMAN = { "Feu", "Terre", "Eau", "Air" },
 }
@@ -320,8 +320,7 @@ Z.classRes = {
 }
 
 -- Arbres de talents de chaque classe et leur rôle (numéro de groupe C_Traits du jeu ; Roles.lua). L'arbre le plus rempli
--- est la spécialisation : la mienne (Z.MySpec) ou celle d'un joueur du groupe (Z.UnitSpec). Numéros vérifiés hors jeu
--- (bibliothèque de spécialisations d'un addon porté sur Forever).
+-- est la spécialisation : la mienne (Z.MySpec) ou celle d'un joueur du groupe (Z.UnitSpec). Numéros vérifiés hors jeu.
 -- false : pas de rôle fixe (Combat farouche : ours tank ou félin DPS), le rôle du jeu reste.
 -- Ajouter une classe : ses arbres ici ; leur nom et leur icône viennent du jeu.
 Z.classTrees = {
@@ -389,8 +388,8 @@ Z.classSkin = { DRUID = "DRUID", PRIEST = "PRIEST", PALADIN = "PALADIN", SHAMAN 
 --   raid = true         la version de groupe touche tout le raid sur Forever (infobulle du jeu : « tous les membres du
 --                        groupe et du raid »), pas seulement le groupe de 5 de la cible : une seule ligne « Tout le
 --                        raid » (C58). Sans lui, une ligne « Groupe N » par sous-groupe, comme sur Classic.
--- Le premier numéro de la ligne la désigne dans le réglage « buffWatch ». Numéros vérifiés hors jeu (addons
--- portés sur Forever) ; un sort que je ne connais pas est ignoré (Z.Knows).
+-- Le premier numéro de la ligne la désigne dans le réglage « buffWatch ». Numéros vérifiés hors jeu ;
+-- un sort que je ne connais pas est ignoré (Z.Knows).
 Z.raidBuffs = {
 	PRIEST = {
 		{ 1243, 21562, raid = true },   -- Mot de pouvoir : Robustesse, Prière de robustesse
@@ -706,7 +705,7 @@ end
 
 -- Composant de la version de groupe (objet de marchand), par rang : { sort du rang, objet }, le plus haut rang
 -- d'abord. Seul compte l'objet du plus haut rang que je connais : c'est lui que le jeu lance. Numéros vérifiés
--- hors jeu (addon porté sur Forever, sa liste des composants). Une version de groupe ajoutée : sa ligne ici.
+-- hors jeu. Une version de groupe ajoutée : sa ligne ici.
 Z.reagents = {
 	[21562] = { { 21564, 17029 }, { 21562, 17028 } }, -- Prière de robustesse : Chandelle sacrée, Chandelle sainte
 	[27681] = { { 27681, 17029 } },                    -- Prière d'Esprit : Chandelle sacrée
@@ -772,7 +771,7 @@ function Z.SetBuffWatched(check, context, value)
 end
 
 -- Postures et formes de tank (sort de la posture, GetShapeshiftFormInfo) : Posture défensive, Forme d'ours, Forme
--- d'ours redoutable. Numéros de Forever vérifiés hors jeu (addon porté sur Forever). Une classe ajoutée : sa posture ici.
+-- d'ours redoutable. Numéros de Forever vérifiés hors jeu. Une classe ajoutée : sa posture ici.
 Z.tankForms = { [71] = true, [5487] = true, [9634] = true }
 
 -- Suis-je dans une posture ou une forme de tank ? Réponse absente ou secrète : non.

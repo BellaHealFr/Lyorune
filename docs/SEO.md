@@ -27,8 +27,6 @@ Articles de seconde main (résumés lus, chiffres à prendre avec prudence) :
 - [Project LLMs.txt, état réel de llms.txt en 2026](https://projectllmstxt.com/blog/llms-txt-adoption-2026)
 - [DEV Community, IndexNow sur un site GitHub Pages de projet](https://dev.to/samtj/my-indexnow-submissions-returned-202-for-two-weeks-none-of-them-worked-2li0)
 
-Les pages d'autres addons regardées pour les mots employés restent dans `refonte/sources-site.md` (local).
-
 **Ce qui n'a pas pu être vérifié** : aucun outil de volume de recherche n'était disponible, donc les mots-clés plus bas
 viennent du vocabulaire des pages d'addons et des guides, pas de chiffres mesurés ; les nouvelles règles de Bing n'ont
 été lues qu'à travers des articles qui les citent ; personne ne publie comment une IA choisit ses sources, les études
@@ -118,7 +116,7 @@ de Search Console après quelques semaines) :
 - **Français** : « addon heal WoW Forever », « addon soigneur », « addon soin », « cadres de raid », « clic-soin »,
   « soin au clic », « addon healer ». Les joueurs français emploient souvent les mots anglais (heal, healer, raid
   frames) : le site les garde à côté des termes français.
-- Les pages d'addons concurrentes mettent presque toutes « Forever » et « Healing Frames » dans leur titre. Le titre
+- Le titre
   anglais du site et des plateformes doit contenir « WoW Forever » et « healing frames » en clair.
 
 ### 8. Les liens qui comptent

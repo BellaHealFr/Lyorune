@@ -310,7 +310,7 @@ local steps = {
 			.. "L'|cff33dd88Accueil|r, en haut de la barre, choisit en un clic ce qui s'affiche (|cff33dd88Sobre|r, |cff33dd88Standard|r ou |cff33dd88Complet|r), montre votre |cff33dd88cadre de raid|r en miniature (un clic sur sa légende, un repère ou une case mène au réglage), vos |cff33dd88raccourcis|r dessinés (un clic sur l'un mène à sa ligne), vos réglages changés et la dernière version, et relance ce tutoriel. "
 			.. "Le bouton |cff33dd88Nouveautés|r, près de la recherche, les rouvre (son chiffre d'or : les versions pas encore lues) : |cff33dd88Me montrer dans|r mène au chapitre de chacune ; après une mise à jour, une ligne dans la discussion vous les propose. "
 			.. "Un souci ? Le bouton |cff33dd88Un souci ?|r, juste à côté : signaler un bug, le journal d'erreurs, et où écrire à l'auteur. "
-			.. "Tout en bas, |cff33dd88Les amis de Lyorune|r : Lyorune en chiffres, le canal des soigneurs tel qu'il paraît dans la discussion, votre carnet et sa ligne du bilan, le mur des remerciements.",
+			.. "Tout en bas, |cff33dd88Les amis de Lyorune|r : Lyorune en chiffres, le canal des soigneurs tel qu'il paraît dans la discussion, votre carnet et sa ligne du bilan, le mur des remerciements. Prêtre, paladin, chaman ou druide : |cff33dd88Talents|r, en haut, propose un build de soin à suivre et ses points à poser.",
 		window = "Accueil",
 		target = function() return Z:OptionsWindow().search end,
 	},

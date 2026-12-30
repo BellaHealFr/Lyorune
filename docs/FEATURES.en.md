@@ -255,6 +255,8 @@ A chapter of its own:
 - Lyorune in numbers (updates, downloads, Discord).
 - The healers' channel in French, English, German, Spanish, Portuguese, Korean and Chinese (Simplified and Traditional), where healers talk about how they play and their specialisations
   (join it if you wish).
+- Healing talents (priest, paladin, shaman, druid): 20 builds for leveling, dungeons, raids and PvP, shown on my three trees
+  with what is left to take. One followed build per specialization; my points are placed after I confirm, all or none.
 - Your healer's notebook (successful heals, resurrections and buffs, per character, in total and today, with a summary
   when leaving a dungeon, kept on your computer).
 - A word from the author and a thank you wall.

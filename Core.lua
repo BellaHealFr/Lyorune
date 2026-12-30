@@ -455,6 +455,8 @@ Z.charDefaults = {
 	channels = {},                     -- canaux des soigneurs rejoints par Lyorune sur ce personnage : { FR = "LyoruneFR" }
 	buffTarget = {},                   -- buffTarget.name : le joueur de /lyorune porteur (tous mes buffs uniques) ;
 	                                   -- buffTarget.byId[numéro] = { mode = "TANK"/"ME"/"NAME", name } : choix par buff (Buffs.lua)
+	talentPlan = {},                   -- talentPlan.build, .build2 : build de talents suivi dans chaque spécialisation ; .quiet : vrai,
+	                                   -- ne pas prévenir quand un point se débloque (fenêtre Talents de soin)
 	-- specChoice (sans valeur au départ) : specChoice[arbre de talents][ligne de buff] = dernier enchantement d'arme ou
 	--                                aura lancé dans cette spécialisation (Data.lua) ; lastChoice[ligne] : sans spécialisation
 }
@@ -561,6 +563,7 @@ Z.bindingNames = {
 	LYORUNE_FRAMES = "Afficher ou masquer les cadres (hors combat)",
 	["CLICK LyoruneNextBuff:LeftButton"] = "Poser le prochain buff manquant (hors combat)",
 	LYORUNE_TEST = "Mode test (faux groupe)",
+	LYORUNE_TALENTS = "Ouvrir ou fermer les talents de soin",
 }
 function Z.NameBindings()
 	_G.BINDING_HEADER_LYORUNE = "Lyorune"
@@ -576,6 +579,8 @@ function Lyorune_Binding(action)
 		Z:Try("raccourci : cadres", Z.ToggleFramesShown, Z)
 	elseif action == "TEST" then
 		Z:Try("raccourci : mode test", Z.TogglePreview, Z)
+	elseif action == "TALENTS" then
+		Z:Try("raccourci : talents de soin", Z.OpenTalents, Z)
 	end
 end
 
@@ -998,8 +1003,8 @@ function Z:NewsPending()
 end
 
 -- Après une mise à jour (réglage « Ligne dans le chat ») : une ligne, avec un lien cliquable vers les nouveautés.
--- Lien « addon » du jeu : un clic lance seulement l'événement SetItemRef, sans infobulle (vérifié dans des addons
--- portés sur Forever). La commande reste écrite, pour qui ne clique pas.
+-- Lien « addon » du jeu : un clic lance seulement l'événement SetItemRef, sans infobulle.
+-- La commande reste écrite, pour qui ne clique pas.
 local NEWS_LINK = "addon:Lyorune:news"
 function Z:NewsLine()
 	local L = Z.L
@@ -1201,6 +1206,8 @@ function Z.Command(msg)
 		Z:BuffsCommand()
 	elseif msg == "role" or msg == "rôle" then
 		Z:RoleCommand()
+	elseif msg == "talents" or msg == "talent" then
+		Z:OpenTalents()
 	elseif msg == "groupe" or msg == "group" then
 		Z:PrintSyncMembers()
 	elseif msg == "annuler" or msg == "undo" then

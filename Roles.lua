@@ -56,6 +56,11 @@ local function BestGroup()
 	if not (CT and CT.GetActiveConfigID and TR and TR.GetConfigInfo and TR.GetGroupDisplayInfoByTreeID and TR.GetGroupCurrencyInfo) then return false end
 	local ok, config = pcall(CT.GetActiveConfigID)
 	if not ok or type(config) ~= "number" then return false end
+	-- Points préparés, pas encore appris : le jeu les compterait. Le rôle connu reste, la validation fera relire.
+	if TR.ConfigHasStagedChanges then
+		local okStaged, staged = pcall(TR.ConfigHasStagedChanges, config)
+		if okStaged and not issecret(staged) and staged then return false end
+	end
 	local okInfo, info = pcall(TR.GetConfigInfo, config)
 	local tree = okInfo and type(info) == "table" and type(info.treeIDs) == "table" and info.treeIDs[1]
 	if type(tree) ~= "number" then return false end
@@ -91,8 +96,8 @@ local function Refresh()
 	if Z.CheckTankBuff then Z.CheckTankBuff() end -- mon buff de tank posé sans être le tank (Data.lua)
 end
 
--- Ma posture ou ma forme de tank (Posture défensive, Forme d'ours) : sans rôle du groupe, elle me fait tank, comme
--- un addon de buffs porté sur Forever le devine. Relue à chaque changement de forme, rien n'est refait si elle ne
+-- Ma posture ou ma forme de tank (Posture défensive, Forme d'ours) : sans rôle du groupe, elle me fait tank.
+-- Relue à chaque changement de forme, rien n'est refait si elle ne
 -- change pas de sens (un druide change souvent de forme).
 -- En combat, seule l'icône suit : les buffs ne se relisent pas (Auras.lua) et la relecture attend la fin du combat.
 local formLater = false

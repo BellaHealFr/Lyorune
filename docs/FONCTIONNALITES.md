@@ -265,6 +265,8 @@ Un chapitre à part :
 - Lyorune en chiffres (mises à jour, téléchargements, Discord).
 - Le canal des soigneurs en français, en anglais, en allemand, en espagnol, en portugais, en coréen et en chinois (simplifié et traditionnel), pour échanger entre soigneurs sur vos façons de jouer et vos
   spécialisations (à rejoindre si vous le voulez).
+- Talents de soin (prêtre, paladin, chaman, druide) : 20 builds pour la montée de niveau, le donjon, le raid et le JcJ, montrés sur
+  mes trois arbres avec ce qu'il me reste à prendre. Un build suivi par spécialisation ; mes points se posent après ma confirmation, tous ou aucun.
 - Votre carnet de soigneur (soins, résurrections et buffs réussis, par personnage, en tout et aujourd'hui, avec un
   bilan en sortant d'un donjon, gardé sur votre ordinateur).
 - Un mot de l'auteur et un mur de remerciements.

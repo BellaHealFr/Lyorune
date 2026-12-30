@@ -17,6 +17,7 @@ rt.execute(read(os.path.join(here, 'mock.lua')))
 
 rt.globals().RUNES_LUA = read(os.path.join(addon, 'Lyorune_Options', 'Runes.lua')) # rechargé à part (inscription pas encore construite)
 rt.globals().OPTIONS_LUA = read(os.path.join(addon, 'Lyorune_Options', 'Options.lua')) # fenêtre d'options reconstruite pour chaque classe (sous-lot 10a)
+rt.globals().TALENTS_LUA = read(os.path.join(addon, 'Lyorune_Options', 'TalentWindow.lua')) # rechargée pour le prêtre (deux branches de soin)
 rt.globals().BINDINGS_XML = read(os.path.join(addon, 'Bindings.xml')) # raccourcis du jeu (étape 22, lot 4)
 # Structure cible des pages d'options, lue dans la maquette (refonte-options/outils-maquette/structure.py, sous-lot 10a)
 import json
@@ -30,6 +31,8 @@ def _lit(v):
 rt.execute('STRUCTURE_V4 = ' + _lit(json.loads(read(os.path.join(here, 'structure-v4.json')))))
 # Les 66 noms courts de la maquette (refonte-options/outils-maquette/inventaire.py --noms-json, sous-lot 10a3)
 rt.execute('SHORT_NAMES = ' + _lit(json.loads(read(os.path.join(here, 'noms-courts.json')))))
+# Codes de build de talents, exemples communs au site et à l'addon (copie de son fichier)
+rt.execute('TALENT_CODES = ' + _lit(json.loads(read(os.path.join(here, 'codes-talents.json')))))
 # Mise au point : LYORUNE_ETAPE="balayage" ne fait que le démarrage et les étapes dont le nom contient ce mot
 rt.globals().ONLY_STEP = os.environ.get('LYORUNE_ETAPE') or None
 # Mise au point : LYORUNE_JUSQUA="lot 4" fait toutes les étapes jusqu'à la première dont le nom contient ce mot, puis s'arrête
@@ -7917,11 +7920,11 @@ step("etape 22, lot 4 : raccourcis du jeu (Bindings.xml, cadres masques, prochai
     assert(Z.bindingNames[name], "raccourci sans nom : " .. name)
     assert(_G["BINDING_NAME_" .. name] == L[Z.bindingNames[name]], "nom absent du jeu : " .. name)
   end
-  assert(#names == 4 and BINDING_HEADER_LYORUNE == "Lyorune", "4 raccourcis attendus")
+  assert(#names == 5 and BINDING_HEADER_LYORUNE == "Lyorune", "5 raccourcis attendus")
   local count = 0 for _ in pairs(Z.bindingNames) do count = count + 1 end
   assert(count == #names, "nom sans raccourci dans Bindings.xml")
   for action in BINDINGS_XML:gmatch('Lyorune_Binding%("(%u+)"%)') do
-    assert(action == "OPTIONS" or action == "FRAMES" or action == "TEST", "action inconnue : " .. action)
+    assert(action == "OPTIONS" or action == "FRAMES" or action == "TEST" or action == "TALENTS", "action inconnue : " .. action)
   end
   local clickName = BINDINGS_XML:match('name="CLICK ([^:"]+):LeftButton"')
   assert(clickName == "LyoruneNextBuff" and _G[clickName], "bouton du prochain buff absent")
@@ -7991,7 +7994,7 @@ step("etape 22, lot 4 : raccourcis du jeu (Bindings.xml, cadres masques, prochai
 
   -- 5. Les options en parlent : commande dans la liste, phrase des raccourcis, langue anglaise complète
   for _, text in ipairs({ "afficher ou masquer les cadres", "cadres affichés.", "aucun buff manquant à poser.",
-    "Touches au choix dans les raccourcis du jeu (Échap, Options, Raccourcis, AddOns, Lyorune) : ouvrir les options, afficher ou masquer les cadres, poser le prochain buff manquant, mode test. Aucune touche au départ." }) do
+    "Touches au choix dans les raccourcis du jeu (Échap, Options, Raccourcis, AddOns, Lyorune) : ouvrir les options, afficher ou masquer les cadres, poser le prochain buff manquant, mode test, talents de soin. Aucune touche au départ." }) do
     assert(Z.translations.enUS[text], "sans traduction : " .. text)
   end
   for _, text in pairs(Z.bindingNames) do assert(Z.translations.enUS[text], "nom sans traduction : " .. text) end
@@ -12531,7 +12534,7 @@ step("1.44.1 : C15, buffs manquants en champ de bataille (lecture refusee, nom s
     Update()
     assert(other.buffRead == "refused" and other.missingBuff, "lecture refusee en match : rien ne manque plus")
     assert(#Z.BuffRows() > 0, "panneau vide en match (lecture refusee)")
-    -- liste vide mais lisible pendant une restriction (vu par d'autres addons pendant un boss) : elle ne prouve
+    -- liste vide mais lisible pendant une restriction (pendant un boss) : elle ne prouve
     -- rien, la memoire de mes sorts tient ; sans restriction, la meme liste vide efface la memoire
     local function Has(b, id) for _, m in ipairs(b.missingBuffs or {}) do if m.check.id == id then return true end end end
     local restricted = true
@@ -13643,6 +13646,7 @@ step("1.73.0 : nouveautes discretes (ligne du chat, lien, point d'or), fenetres 
     -- « Un souci ? » en haut des options : la fenetre d'aide, ses deux outils et les trois adresses
     local w = Z:OptionsWindow() w:Show()
     assert(w.trouble and w.trouble:IsShown(), "bouton Un souci absent")
+    assert(not Z.healTrees[Z.class] or w.talents and w.talents:IsShown(), "bouton Talents absent")
     w.trouble:Run("OnClick", "LeftButton")
     local help = assert(LyoruneHelp, "fenetre d'aide absente")
     assert(help:IsShown(), "fenetre d'aide fermee")
@@ -14574,6 +14578,477 @@ step("1.51.0 : affaiblissements Toujours montres (Ame affaiblie et Longanimite p
   AURAS = {}
   Z:BuildData() Z:Refresh() RunUpdates()
   assert(ok, err)
+end)
+step("talents : lecture, pose en tout ou rien, annulation (Talents.lua)", function()
+  local old = { class = UnitClass, ct = rawget(_G, "C_ClassTalents"), tr = rawget(_G, "C_Traits"), timer = C_Timer, combat = COMBAT }
+  local kept, delays = {}, {} -- minuteries des autres modules (Roles.lua) : jouees a la fin, sinon ils attendraient toujours
+  local ok, err = pcall(function()
+    -- Faux arbre : rangees ouvertes tous les 5 points dans la meme branche, talent exige au rang maximum
+    local TREE, HEAL, OTHER = 42, 11340, 11328
+    local defs = {
+      { 101, 9101, 5, HEAL, 1 }, { 102, 9102, 5, HEAL, 1 }, { 103, 9103, 3, HEAL, 2 }, { 104, 9104, 1, HEAL, 3, 103 },
+      { 105, 9105, 1, HEAL, 7 }, { 201, 9201, 5, OTHER, 1 } }
+    local learned, staged, free, timers, calls, refuse, answer
+    local function Reset(points)
+      learned, staged, free, timers, calls, refuse, answer = {}, {}, points, {}, { buy = 0, commit = 0, rollback = 0 }, nil, "wait"
+    end
+    local by = {} for _, d in ipairs(defs) do by[d[1]] = d end
+    local function Rank(id) return (learned[id] or 0) + (staged[id] or 0) end
+    local function Has() for _, n in pairs(staged) do if n > 0 then return true end end return false end
+    local function Left() local n = free for _, s in pairs(staged) do n = n - s end return n end
+    local function Can(c, id)
+      assert(c == 7, "mauvaise configuration")
+      local d, above = by[id], 0
+      for _, o in ipairs(defs) do if o[4] == d[4] and o[5] < d[5] then above = above + Rank(o[1]) end end
+      return Left() > 0 and Rank(id) < d[3] and above >= (d[5] - 1) * 5 and (not d[6] or Rank(d[6]) == by[d[6]][3])
+    end
+    local function Learn() for id, n in pairs(staged) do learned[id] = (learned[id] or 0) + n free = free - n end staged = {} end
+    rawset(_G, "UnitClass", function() return "Druide", "DRUID" end)
+    rawset(_G, "C_ClassTalents", { GetActiveConfigID = function() return 7 end })
+    rawset(_G, "C_Traits", {
+      GetConfigInfo = function() return { treeIDs = { TREE } } end,
+      GetGroupDisplayInfoByTreeID = function() return { { groupID = OTHER }, { groupID = HEAL } } end,
+      GetStagedChanges = function() local ids = {} for id, n in pairs(staged) do if n > 0 then ids[#ids + 1] = id end end return ids, {}, {} end,
+      GetTreeCurrencyInfo = function() return { { traitCurrencyID = 1, quantity = Left(), maxQuantity = 51, spent = 0 } } end,
+      GetTreeNodes = function() local ids = {} for i, d in ipairs(defs) do ids[i] = d[1] end return ids end,
+      GetNodeInfo = function(_, id) local d = by[id] return { ID = id, posX = id, posY = d[5] * 600, entryIDs = { id + 1000 }, ranksPurchased = Rank(id), maxRanks = d[3], groupIDs = { d[4] }, isVisible = true, visibleEdges = {}, conditionIDs = {} } end,
+      GetEntryInfo = function(_, entry) return { definitionID = entry + 1000 } end,
+      GetDefinitionInfo = function(def) return { spellID = by[def - 2000][2] } end,
+      ConfigHasStagedChanges = Has, CanPurchaseRank = function(c, id, entry) assert(entry == id + 1000, "mauvaise entree") return refuse ~= -id and Can(c, id) end, IsReadyForCommit = function() return true end,
+      PurchaseRank = function(c, id) calls.buy = calls.buy + 1 if refuse == id or not Can(c, id) then return false end staged[id] = (staged[id] or 0) + 1 return true end,
+      RollbackConfig = function() calls.rollback = calls.rollback + 1 if refuse == "rollback" then return false end staged = {} return true end,
+      CommitConfig = function() calls.commit = calls.commit + 1 if answer == "sync" then Learn() FireEvent("TRAIT_CONFIG_UPDATED", 7) end return answer ~= "no" end,
+    })
+    C_Timer = { After = function(d, f) timers[#timers + 1] = f kept[#kept + 1] = f delays[f] = d end, NewTicker = old.timer.NewTicker }
+    local function Play(max) local now = timers timers = {} for _, f in ipairs(now) do if delays[f] <= max then f() else timers[#timers + 1] = f end end end
+    local got
+    local function Apply(build, dry) got = {} Z.ApplyTalents(build, function(reason, detail, left) got[#got + 1] = reason got.detail, got.left = detail, left end, dry) return got[1] end
+    local function P(node, points, spell) return { node = node, spell = spell or by[node][2], points = points } end
+    local function Clean(points) assert(not Has() and next(learned) == nil and free == points, "talents non rendus") end
+
+    -- lecture
+    Reset(12) learned[101] = 2
+    local talents = Z.ReadTalentTree()
+    assert(talents.free == 12 and #talents.list == 6 and talents.nodes[101].rank == 2 and talents.nodes[103].spell == 9103, "lecture")
+
+    -- build entier : une seule validation, puis la reponse du jeu
+    local full = { ordered = true, P(101, 5), P(102, 5), P(103, 3), P(104, 1) }
+    Reset(20) assert(Apply(full) == nil, "fini avant la reponse du jeu : " .. tostring(got[1]))
+    assert(calls.buy == 14 and calls.commit == 1 and calls.rollback == 0, "une seule validation attendue")
+    local first = got
+    assert(Apply(full) == "BUSY", "deux validations a la fois") got = first
+    FireEvent("TRAIT_CONFIG_UPDATED", 8) FireEvent("TRAIT_CONFIG_UPDATED", 7) assert(#got == 0, "annonce avant que les points soient appris")
+    Learn() FireEvent("TRAIT_CONFIG_UPDATED", 7)
+    assert(#got == 1 and got[1] == "OK" and got.detail == 14 and got.left == 0 and learned[104] == 1 and free == 6, "build pose")
+    for _, f in ipairs(timers) do f() end assert(#got == 1, "done appele deux fois")
+    assert(Apply(full) == "COMPLETE", "build deja en place")
+    -- reponse pendant l'appel
+    Reset(20) answer = "sync" assert(Apply(full) == "OK" and #got == 1, "reponse pendant la validation")
+    -- sans ordre, liste a l'envers : l'ordre possible est retrouve
+    local back = { ordered = false, P(104, 1), P(103, 3), P(102, 5), P(101, 5) }
+    Reset(14) answer = "sync" assert(Apply(back) == "OK" and learned[104] == 1, "sans ordre : " .. tostring(got[1]))
+    -- la meme liste donnee comme un ordre : refusee au premier talent, tout rendu
+    back.ordered = true Reset(14) assert(Apply(back) == "REFUSED" and got.detail.node == 104 and calls.commit == 0) Clean(14)
+    -- refus au milieu : tout est annule, le talent est nomme
+    Reset(20) refuse = 103 assert(Apply(full) == "REFUSED" and got.detail.node == 103 and calls.commit == 0 and calls.rollback == 1) Clean(20)
+    Reset(20) assert(Apply({ ordered = false, P(101, 5), P(105, 1) }) == "REFUSED" and got.detail.node == 105) Clean(20)
+    -- validation refusee aussitot, ratee ensuite, sans reponse
+    Reset(20) answer = "no" assert(Apply(full) == "COMMIT") Clean(20)
+    Reset(20) Apply(full) FireEvent("CONFIG_COMMIT_FAILED", 8) assert(#got == 0) FireEvent("CONFIG_COMMIT_FAILED", 7) assert(got[1] == "COMMIT") Clean(20)
+    Reset(20) Apply(full) for _, f in ipairs(timers) do f() end assert(got[1] == "TIMEOUT" and #got == 1) Clean(20)
+    -- annulation impossible : dite, jamais tue
+    Reset(20) refuse = "rollback" answer = "no" assert(Apply(full) == "ROLLBACK")
+    -- essai a blanc
+    Reset(20) assert(Apply(full, true) == "DRY" and got.detail == 14 and calls.commit == 0) Clean(20)
+    -- pas assez de points : le debut d'un ordre, rien d'une liste sans ordre
+    Reset(7) answer = "sync" assert(Apply(full) == "OK" and learned[101] == 5 and learned[102] == 2 and not learned[103] and got.detail == 7 and got.left == 7, "pose partielle : le reste est dit")
+    back.ordered = false Reset(7) assert(Apply(back) == "POINTS" and got.detail == 7 and calls.buy == 0) Clean(7)
+    Reset(0) assert(Apply(full) == "POINTS" and calls.buy == 0)
+    -- points deja poses : completes s'ils sont dans le build, sinon rien n'est fait
+    Reset(12) learned[101] = 2 answer = "sync" assert(Apply(full) == "OK" and learned[101] == 5 and learned[104] == 1 and free == 0)
+    Reset(12) learned[201] = 1 full.ordered = false assert(Apply(full) == "PLACED" and got.detail.node == 201 and calls.buy == 0) full.ordered = true
+    -- build a ordre : un point pris ailleurs ne bloque pas la suite, et n'est jamais touche
+    Reset(3) learned[201] = 1 answer = "sync" assert(Apply({ ordered = true, P(101, 5) }) == "OK" and learned[101] == 3 and learned[201] == 1 and got.left == 2, "point ailleurs : suite bloquee")
+    -- build qui ne correspond pas au jeu
+    Reset(20) assert(Apply({ { node = 999, spell = 1, points = 1 } }) == "UNKNOWN" and Apply({ P(101, 1, 9102) }) == "CHANGED" and Apply({ P(101, 6) }) == "RANKS" and Apply({ P(101, 3), P(101, 3) }) == "RANKS" and calls.buy == 0)
+    -- points prepares a la main : jamais touches
+    Reset(20) staged[101] = 1 assert(Apply(full) == "PENDING" and staged[101] == 1 and calls.rollback == 0)
+    -- combat, talents illisibles ou secrets
+    Reset(20) COMBAT = true assert(Apply(full) == "COMBAT") COMBAT = false
+    local info = C_Traits.GetTreeCurrencyInfo
+    C_Traits.GetTreeCurrencyInfo = function() return { { quantity = MakeSecret() } } end
+    assert(Apply(full) == "UNREADABLE" and calls.buy == 0) C_Traits.GetTreeCurrencyInfo = info
+    -- le jeu interdit le changement : son texte est rendu
+    C_ClassTalents.CanChangeTalents = function() return false, false, "pas ici" end
+    assert(Apply(full) == "FORBIDDEN" and got.detail == "pas ici") Clean(20) C_ClassTalents.CanChangeTalents = nil
+    -- relecture du 29/12 : points appris en retard, disparus, ou sans annonce
+    Reset(20) Apply(full) local later = staged staged = {} FireEvent("TRAIT_CONFIG_UPDATED", 7) assert(#got == 0, "OK sans les points")
+    learned = later Play(0.5) assert(got[1] == "OK", "relecture une demi-seconde apres")
+    Reset(20) Apply(full) staged = {} FireEvent("TRAIT_CONFIG_UPDATED", 7) Play(15) assert(got[1] == "TIMEOUT" and #got == 1, "points disparus")
+    Reset(20) Apply(full) Learn() Play(15) assert(got[1] == "OK", "appris sans annonce")
+    -- validation dite ratee, puis reussie : le joueur l'apprend, une seule fois ; plus rien apres trente secondes
+    Reset(20) Apply(full) later = CopyTable(staged) Play(15) assert(got[1] == "TIMEOUT")
+    learned = later FireEvent("TRAIT_CONFIG_UPDATED", 7) FireEvent("TRAIT_CONFIG_UPDATED", 7) assert(#got == 2 and got[2] == "LATE" and got.detail == 14, "reussite tardive")
+    Reset(20) Apply(full) later = CopyTable(staged) Play(15) Play(30) learned = later FireEvent("TRAIT_CONFIG_UPDATED", 7) assert(#got == 1, "trop tard")
+    -- un point prepare a la main ailleurs pendant l'attente : build reussi, ce point reste
+    Reset(20) Apply(full) Learn() staged[201] = 1 FireEvent("TRAIT_CONFIG_UPDATED", 7) assert(got[1] == "OK" and staged[201] == 1 and calls.rollback == 0, "point a la main")
+    -- combat pendant l'incantation : annulation refusee, refaite a la sortie du combat
+    Reset(20) Apply(full) COMBAT = true refuse = "rollback" FireEvent("CONFIG_COMMIT_FAILED", 7) assert(got[1] == "ROLLBACK" and Has())
+    refuse, COMBAT = nil, false FireEvent("PLAYER_REGEN_ENABLED") Clean(20)
+    -- sans ordre : le talent qui bloque est nomme, pas celui qui l'attendait
+    back.ordered = false
+    Reset(20) refuse = 103 assert(Apply(back) == "REFUSED" and got.detail.node == 103, "mauvais talent nomme") Clean(20)
+    Reset(20) refuse = -103 assert(Apply(back) == "REFUSED" and got.detail.node == 103, "mauvais talent nomme, ferme") Clean(20)
+    Reset(20) refuse = -101 assert(Apply(full) == "REFUSED" and calls.buy == 0, "achat sans demander au jeu")
+    -- trop de rangs dans un talent du build ; build mal ecrit ; talent a choix
+    Reset(12) learned[101] = 3 assert(Apply({ P(101, 2) }) == "PLACED" and calls.buy == 0)
+    Reset(20)
+    for _, bad in ipairs({ {}, { 5 }, { { node = 101, spell = 9101 } }, { P(101, 5), P(101, -2) }, { P(101, 2.5) }, { P(101, 0) } }) do assert(Apply(bad) == "INVALID" and calls.buy == 0, "build mal ecrit accepte") end
+    assert(Apply(nil) == "INVALID")
+    local node = C_Traits.GetNodeInfo
+    C_Traits.GetNodeInfo = function(c, id) local i = node(c, id) if id == 102 then i.entryIDs = { 1102, 1101 } end return i end
+    assert(Apply(full) == "CHOICE" and got.detail.node == 102 and calls.buy == 0)
+    -- un seul talent illisible : rien n'est pose
+    C_Traits.GetNodeInfo = function(c, id) local i = node(c, id) if id == 201 then i.ranksPurchased = MakeSecret() end return i end
+    assert(Apply(full) == "UNREADABLE" and calls.buy == 0) C_Traits.GetNodeInfo = node
+    -- une fonction du jeu manque : dit avant de commencer
+    for _, name in ipairs({ "CanPurchaseRank", "PurchaseRank", "RollbackConfig", "CommitConfig", "ConfigHasStagedChanges" }) do
+      local fn = C_Traits[name] C_Traits[name] = nil assert(Apply(full) == "UNREADABLE" and calls.buy == 0, name) C_Traits[name] = fn
+    end
+    -- ajouter est permis, changer ne l'est pas : permis ; « pas pret » au repos ne bloque pas
+    C_ClassTalents.CanChangeTalents = function() return false, true end C_Traits.IsReadyForCommit = function() return false end
+    Reset(20) answer = "sync" assert(Apply(full) == "OK") C_ClassTalents.CanChangeTalents = function() return true, true end
+    -- points prepares : ma specialisation connue ne bouge pas (Roles.lua)
+    C_Traits.GetGroupCurrencyInfo = function(_, ids) return { { currencyInfos = { { spent = ids[1] == OTHER and 31 or 0 } } } } end
+    local spec = Z.MySpec() Reset(20) staged[201] = 1 FireEvent("TRAIT_CONFIG_UPDATED", 7) Play(1) assert(Z.MySpec() == spec, "points prepares lus comme appris")
+    C_Traits.GetGroupCurrencyInfo = nil
+  end)
+  rawset(_G, "UnitClass", old.class) rawset(_G, "C_ClassTalents", old.ct) rawset(_G, "C_Traits", old.tr)
+  C_Timer, COMBAT = old.timer, old.combat
+  for _, f in ipairs(kept) do f() end
+  assert(ok, err)
+end)
+step("C107 : talent que le jeu decrit en anglais : la langue du jeu, avec les nombres du jeu", function()
+  local locale, lines, names = GetLocale, {}, {}
+  local old = { NumLines = GameTooltip.NumLines, GetName = GameTooltip.GetName }
+  local ok, err = pcall(function()
+    local known, count = {}, 0
+    for _, class in pairs(Z.healTrees) do for _, t in pairs(class.nodes) do known[t[1]] = true end end
+    local values = { "14", "12.5", "4", "2.0" }
+    for spell, texts in pairs(Z.talentTexts) do
+      count = count + 1 assert(known[spell], "pas un talent de soin : " .. spell)
+      local i, english = 0, nil
+      english = texts[1]:gsub("%%s", function() i = i + 1 return values[i] end)
+      for _, game in ipairs({ "frFR", "deDE", "esES", "esMX" }) do
+        GetLocale = function() return game end
+        local mine = Z.TalentText(spell, english)
+        assert(mine and mine ~= english and not mine:find("%s", 1, true) and select(2, texts[game == "esMX" and "esES" or game]:gsub("%%s", "")) == i, game .. " : " .. spell)
+        for n = 1, i do assert(mine:find(game == "esMX" and values[n] or (values[n]:gsub("%.", ",")), 1, true), game .. ", nombre perdu : " .. mine) end
+        assert(not Z.TalentText(spell, mine), "deja dans la bonne langue") assert(not Z.TalentText(spell, english .. " New effect."), "talent change par le jeu") assert(not Z.TalentText(spell, nil))
+      end
+      for _, game in ipairs({ "enUS", "koKR", "ptBR", "zhCN", "zhTW" }) do GetLocale = function() return game end assert(not Z.TalentText(spell, english), game) end
+    end
+    assert(count == 5)
+    -- dans l'infobulle : seule la description change, ou qu'elle soit
+    GetLocale = function() return "frFR" end
+    for i, text in ipairs({ "Focalisation de la nature", "Passif", "Gives your Arcane and Nature spells a 14% chance to not lose casting time when you take damage." }) do
+      local name = "GameTooltipTextLeft" .. i names[name] = rawget(_G, name) or false
+      lines[i] = { text = text, GetText = function(self) return self.text end, SetText = function(self, new) self.text = new end } rawset(_G, name, lines[i])
+    end
+    GameTooltip.NumLines = function() return 3 end GameTooltip.GetName = function() return "GameTooltip" end
+    Z.FixTalentTip(GameTooltip, 17063)
+    assert(lines[1].text == "Focalisation de la nature" and lines[2].text == "Passif" and lines[3].text:find("^Vos sorts des Arcanes et de Nature ont 14 %% de chances"), lines[3].text)
+    local before = lines[3].text Z.FixTalentTip(GameTooltip, 17063) Z.FixTalentTip(GameTooltip, 18562) assert(lines[3].text == before)
+  end)
+  GetLocale = locale GameTooltip.NumLines, GameTooltip.GetName = old.NumLines, old.GetName
+  for name, line in pairs(names) do rawset(_G, name, line or nil) end
+  assert(ok, err)
+end)
+step("fenetre Talents de soin : build suivi, etats, pose, message de point debloque (TalentWindow.lua)", function()
+  local old = { ct = rawget(_G, "C_ClassTalents"), tr = rawget(_G, "C_Traits"), timer = C_Timer, combat = COMBAT, class = Z.class, builds = Z.healBuilds,
+    apply = Z.ApplyTalents, level = UnitLevel, calm = Z.db.reduceMotion, print = Z.Print, plan = Z.char.talentPlan }
+  local w
+  local ok, err = pcall(function()
+    -- les builds livres (TalentBuilds.lua) : lisibles, 20 en tout, un par branche de soin et par usage
+    local uses = {} for _, use in ipairs(Z.talentUses) do uses[use[1]] = true assert(Z.translations.enUS[use[2]], use[2]) end
+    local shipped = 0
+    for class, list in pairs(Z.healBuilds) do
+      local seen, ids = {}, {}
+      for _, entry in ipairs(list) do
+        local build, why = Z.DecodeBuild(entry.code)
+        assert(build and build.class == class and build.known, entry.id .. " : " .. tostring(why))
+        local key = entry.use .. (entry.branch or "")
+        assert(uses[entry.use] and not seen[key] and not ids[entry.id], "usage ou nom en double : " .. entry.id)
+        assert(not entry.branch or Z.classTrees[class][entry.branch] == "HEALER", "branche : " .. entry.id)
+        assert(entry.note, "sans phrase : " .. entry.id)
+        assert((entry.use == "raid") == (entry.played ~= nil) and (entry.use == "pvp") == (entry.split ~= nil), "popularite : " .. entry.id)
+        for id in entry.note:gmatch("{(%d+)}") do local known for _, t in pairs(Z.healTrees[class].nodes) do known = known or t[1] == tonumber(id) end assert(known, entry.id .. " : sort " .. id) end
+        for lang, words in pairs(Z.translations) do
+          local ids = {} for _, text in ipairs({ entry.note, words[entry.note] or "" }) do local set = {} for id in text:gmatch("{(%d+)}") do set[#set + 1] = id end table.sort(set) ids[#ids + 1] = table.concat(set, " ") end
+          assert(words[entry.note] and ids[1] == ids[2], entry.id .. " : phrase en " .. lang)
+        end
+        assert(entry.use ~= "leveling" or build.ordered, "montee de niveau sans ordre : " .. entry.id)
+        local total = 0 for _, step in ipairs(build) do total = total + step.points end assert(total == 51, entry.id .. " : " .. total)
+        local once = {} for _, step in ipairs(build) do assert(not build.ordered or not once[step.node], entry.id .. " : talent rempli en deux fois") once[step.node] = true end
+        seen[key], ids[entry.id], shipped = true, true, shipped + 1
+      end
+    end
+    assert(shipped == 20 and #Z.healBuilds.PRIEST == 8, "builds livres : " .. shipped)
+    -- faux jeu : les vrais arbres du druide ; free points libres
+    Z.class, Z.char.talentPlan, Z.db.reduceMotion = "DRUID", {}, true
+    local nodes, rank, staged, free, level, said = Z.healTrees.DRUID.nodes, {}, false, 5, 14, {}
+    UnitLevel = function() return level end
+    Z.Print = function(_, text) said[#said + 1] = text end
+    rawset(_G, "C_ClassTalents", { GetActiveConfigID = function() return 7 end })
+    rawset(_G, "C_Traits", {
+      GetConfigInfo = function() return { treeIDs = { 1089 } } end,
+      GetGroupDisplayInfoByTreeID = function(tree) assert(tree == 1089) return { { groupID = 11328, displayName = "Equilibre" }, { groupID = 11347, displayName = "Farouche" }, { groupID = 11340, displayName = "Restauration" } } end,
+      GetTreeCurrencyInfo = function() return { { quantity = free } } end,
+      GetTreeNodes = function() local ids = {} for id in pairs(nodes) do ids[#ids + 1] = id end return ids end,
+      GetNodeInfo = function(_, id) return { entryIDs = { id }, ranksPurchased = rank[id] or 0, maxRanks = nodes[id][2] } end,
+      GetEntryInfo = function(_, id) return { definitionID = id } end,
+      GetDefinitionInfo = function(id) return { spellID = nodes[id][1] } end,
+      ConfigHasStagedChanges = function() return staged end,
+    })
+    local build = Z.DecodeBuild(Z.healBuilds.DRUID[1].code)
+    local first, order = build[1].node, {}
+    for _, step in ipairs(build) do for _ = 1, step.points do order[#order + 1] = step.node end end
+
+    if LyoruneTalents then LyoruneTalents:Hide() end
+    Z.Command("talents")
+    w = Z:TalentsWindow()
+    assert(w and w:IsShown() and LyoruneTalents == w and w.beside, "/lyorune talents")
+    local count = 0 for _ in pairs(w.cells) do count = count + 1 end
+    assert(count == 52 and #w.branches == 3 and w.branches[3].name == "Restauration" and #w.links > 0, "arbres du druide : " .. count)
+    local function Text() return w.message:GetText() end
+    local function Again() FireEvent("TRAIT_CONFIG_UPDATED", 7) end
+    -- pas encore suivi : montre, rien a cliquer
+    assert(Text():find("suivez", 1, true) and w.follow:IsShown() and not w.followed:IsShown() and not w.back:IsShown() and w.all:GetAlpha() < 1, "build regarde")
+    assert(not w.about:GetText():find("[{}]") and w.about:GetText():find("montée de niveau", 1, true), "phrase du build : " .. w.about:GetText())
+    assert(w.name:GetText():find("^Restauration %d+/%d+/%d+$"), "nom du build : " .. w.name:GetText())
+    assert(w.cells[first].look == "first" and w.halo:IsShown() and w.halo._points.TOPLEFT[2] == w.cells[first], "prochain talent")
+    assert(w.halo.glow and w.halo.glow._atlas == "talents-node-square-greenglow", "halo : lueur du jeu")
+    do -- commence : dore ; pas commence : dore eteint ; hors du build : sans chiffre
+      local seen = {}
+      for _, cell in pairs(w.cells) do seen[cell.look] = cell assert(cell.badge:IsShown() == (cell.look ~= "off"), "chiffre : " .. cell.look) end
+      assert(seen.later and seen.off, "plus tard et hors du build")
+    end
+    -- icone grise hors du build seulement, et de nouveau en couleurs quand un build la demande ; rend les grises
+    local function Greys()
+      local grey = {}
+      for node, cell in pairs(w.cells) do
+        local off = cell.look == "off"
+        assert(cell.icon._desaturated == off and (cell.icon._color[1] < 1) == off, "icone grise hors du build seulement : " .. cell.look)
+        grey[node] = off
+      end
+      return grey
+    end
+    -- la liste de droite tient au-dessus de la case du bas, quelle que soit la hauteur du texte, et n'oublie aucun talent
+    local function Fits(total)
+      for _, tall in ipairs({ 75, 165, 230 }) do
+        w.about.GetStringHeight = function() return tall end Again()
+        local shown, low = 0, 0
+        for _, row in ipairs(w.rows) do if row:IsShown() then shown = shown + 1 low = math.max(low, -row._points.TOPLEFT[3] + 26) end end
+        local more = tonumber((w.more:GetText() or ""):match("%d+")) or 0
+        assert(-w.next._points.TOPLEFT[3] >= 84 + tall and low <= 520 and (more == 0 or -w.more._points.TOPLEFT[3] + 14 <= 526), "debordement a droite : " .. tall .. " " .. low)
+        assert(shown + more == total, "talents oublies : " .. shown .. " + " .. more .. " sur " .. total)
+      end
+      w.about.GetStringHeight = nil Again()
+    end
+    local grey = Greys()
+    assert(w.about:GetText():find("Pas de chiffre de popularité", 1, true), "popularite inconnue : dite")
+    w.uses.segments[3]:Click() assert(w.about:GetText():find("en raid (Restauration) : 18,5 % des meilleurs joueurs (12/2026).", 1, true), w.about:GetText())
+    w.uses.segments[4]:Click() assert(w.about:GetText():find("En JcJ, 20 des 100 meilleurs joueurs (Restauration)", 1, true), w.about:GetText())
+    do local back = false for node, off in pairs(Greys()) do back = back or grey[node] and not off end assert(back, "aucune icone grise revenue en couleurs") end
+    w.uses.segments[1]:Click()
+    do -- regarde sans suivre : la phrase dit si mes points conviennent, et le rouge la suit
+      local kept, spare = rank, free rank, free = {}, 0
+      for _, step in ipairs(build) do if nodes[step.node][3] == 11340 then rank[step.node] = step.points end end
+      local function Red() local sum = 0 for node, cell in pairs(w.cells) do if cell.look == "bad" then sum = sum + (rank[node] or 0) end end return sum end
+      Again() assert(Text():find("^Tous vos points font partie de ce build%.") and Text():find("suivez", 1, true) and Red() == 0, Text())
+      w.uses.segments[3]:Click() assert(Text():find("^7 de vos points ne font pas partie de ce build") and Red() == 7, Text())
+      staged = true Again() assert(Text():find("^Vous regardez"), "points prepares comptes comme pris") staged = false
+      rank, free = kept, spare w.uses.segments[1]:Click() Again() assert(Text():find("^Vous regardez"), "aucun point pris")
+    end
+    w.follow:Click()
+    assert(Z.char.talentPlan.build == "lyorune-druid-restoration-leveling-1" and w.followed:IsShown() and not w.follow:IsShown() and w.all:GetAlpha() == 1, "suivre ce build")
+    assert(w.all.label:GetText() == "Poser 5 points" and w.one:IsShown() and w.rows[1]:IsShown() and w.rows[1].count:GetText() == "+5" and w.rows[2].count:GetText() == "niveau 15", "points a poser, puis la suite")
+    assert(w.free:GetText() == "5 points libres" and w.placed:GetText() == "0 points sur 51", "compteur")
+    -- infobulle de chaque talent, dans chaque etat, sans erreur
+    local function Tips() for _, cell in pairs(w.cells) do cell:Run("OnEnter") cell:Run("OnLeave") end end
+    Tips()
+    -- demander avant de poser ; annuler ne pose rien
+    local asked = {}
+    Z.ApplyTalents = function(b, done, dry, most) asked[#asked + 1] = { build = b, done = done, dry = dry, most = most } end
+    w.all:Click() assert(w.ask:IsShown() and w.ask.question:GetText() == "Poser ces 5 points ?" and w.ask.count == 5 and #asked == 0, "demande avant de poser")
+    w.ask.no:Click() assert(not w.ask:IsShown() and #asked == 0, "annuler")
+    w.all:Click() w.ask:Click() assert(not w.ask:IsShown() and #asked == 0, "un clic a cote annule")
+    w.one:Click() assert(w.ask.question:GetText() == "Poser ce point ?") w.ask.yes:Click()
+    assert(#asked == 1 and asked[1].most == 1 and not asked[1].dry and asked[1].build == Z.TalentBuildOf(Z.healBuilds.DRUID[1]) and not w.ask:IsShown(), "poser le suivant")
+    -- pendant la validation : rien ne se clique, l'affichage ne suit pas les points prepares
+    rank[first] = 1 Again() assert(w.cells[first].rank:GetText() == "0/5" and w.all:GetAlpha() < 1 and w.uses.segments[1], "points prepares montres comme pris")
+    w.all:Click() assert(not w.ask:IsShown(), "deux poses a la fois") w.uses.segments[2]:Click() assert(w.name:GetText():find("Restauration", 1, true) and w.followed:IsShown(), "usage change pendant la pose")
+    free = 4 asked[1].done("OK", 1, 0)
+    assert(Text() == "1 point posé." and w.cells[first].rank:GetText() == "1/5" and w.cells[first].look == "first" and w.all.label:GetText() == "Poser 4 points", "apres la pose")
+    -- refus : le talent en rouge, efface au clic suivant
+    w.all:Click() w.ask.yes:Click() asked[2].done("REFUSED", { node = first, spell = nodes[first][1] })
+    assert(Text():find("refusé", 1, true) and w.cells[first].look == "bad") Tips()
+    w.all:Click() w.ask.yes:Click() assert(w.cells[first].look == "first", "refus pas efface")
+    for i, reason in ipairs({ "COMMIT", "TIMEOUT", "ROLLBACK", "BUSY", "FORBIDDEN" }) do
+      asked[#asked].done(reason) assert(#Text() > 10 and w.all:GetAlpha() == 1, reason) w.all:Click() w.ask.yes:Click()
+    end
+    -- raisons sans phrase a elles : « ne bougez pas » ne reste pas, l'etat des talents parle
+    for _, reason in ipairs({ "COMBAT", "PENDING", "UNREADABLE", "POINTS" }) do
+      asked[#asked].done(reason) assert(not Text():find("ne bougez pas", 1, true) and w.all:GetAlpha() == 1, reason) w.all:Click() w.ask.yes:Click()
+    end
+    -- annulation refusee, puis faite a la fin du combat : la consigne s'efface
+    staged = true asked[#asked].done("ROLLBACK") assert(Text():find("annul", 1, true)) local told = Text() Again() assert(Text() == told, "consigne effacee trop tot")
+    staged = false Again() assert(Text() ~= told and w.all:GetAlpha() == 1, "consigne restee")
+    -- la question ne vaut que pour ce qu'elle a montre
+    w.all:Click() Again() assert(w.ask:IsShown(), "question fermee pour rien")
+    rank[first] = 2 Again() assert(not w.ask:IsShown(), "question perimee") rank[first] = 1 Again()
+    -- l'autre specialisation a son propre build
+    w.all:Click() SPEC_GROUP = 2 FireEvent("ACTIVE_TALENT_GROUP_CHANGED")
+    assert(not w.ask:IsShown() and not w.followed:IsShown() and w.follow:IsShown() and w.all:GetAlpha() < 1, "build de l'autre specialisation")
+    said = {} FireEvent("PLAYER_LEVEL_UP", 14) assert(#said == 0, "message pour l'autre specialisation")
+    SPEC_GROUP = 1 FireEvent("ACTIVE_TALENT_GROUP_CHANGED") assert(w.followed:IsShown() and w.all:GetAlpha() == 1)
+    w.all:Click() w.ask.yes:Click()
+    -- animation : un point a la fois, dans l'ordre, puis relecture
+    Z.db.reduceMotion = false
+    local tick, stopped
+    C_Timer = { After = old.timer.After, NewTicker = function(_, f) tick, stopped = f, false return { Cancel = function() stopped = true end } end }
+    asked[#asked].done("OK", 4, 0)
+    assert(w.cells[first].rank:GetText() == "1/5" and Text() == "4 points posés." and tick, "dore avant l'heure")
+    tick() assert(w.cells[first].rank:GetText() == "2/5" and w.cells[first].look == "first")
+    tick() tick() tick() assert(w.cells[first].rank:GetText() == "5/5" and w.cells[first].look == "full" and not stopped)
+    rank[first], free = 5, 0 tick() assert(stopped and w.all:GetAlpha() < 1 and w.all.label:GetText() == "Rien à poser", "fin de l'animation")
+    C_Timer, Z.db.reduceMotion = old.timer, true
+    -- plus de point libre : le prochain, avec son niveau
+    w:Hide() w:Show() assert(Text():find("niveau suivant", 1, true) and w.rows[1].count:GetText() == "niveau 15" and w.rows[2].count:GetText():find("^niveau %d+$") and w.order:IsShown(), "toute la suite, avec ses niveaux")
+    -- le halo passe au talent suivant, meme sans point libre ; le chiffre : points pris / points que le build demande
+    local after = order[6] assert(after ~= first and w.halo:IsShown() and w.halo._points.TOPLEFT[2] == w.cells[after] and w.cells[after].look == "first" and w.cells[first].look == "full", "halo au talent suivant")
+    local goal, kept = {}, rank for _, node in ipairs(order) do goal[node] = (goal[node] or 0) + 1 end
+    for node, cell in pairs(w.cells) do assert(cell.rank:GetText() == (rank[node] or 0) .. "/" .. (goal[node] or nodes[node][2]), "points pris / a prendre") end
+    rank = goal Again() assert(not w.halo:IsShown() and Text() == "Tous vos points sont en place.", "halo eteint, build complet") assert(w.next:GetText() == "Déjà pris" and w.rows[1].count:GetText() == "5/5" and w.rows[8]:IsShown() and not w.order:IsShown(), "build complet : ses talents") Greys() Fits(#build)
+    staged = true Again() assert(not w.next:IsShown() and not w.rows[1]:IsShown(), "points prepares montres comme pris a droite") staged = false
+    for _, cell in pairs(w.cells) do assert(cell.look == "full" or cell.look == "off", "build complet : " .. cell.look) end
+    rank = kept Again() assert(w.halo:IsShown())
+    -- fermee au milieu de l'animation, puis rouverte : rien ne reste bloque
+    free = 2 Again() w.all:Click() w.ask.yes:Click() Z.db.reduceMotion = false
+    C_Timer = { After = old.timer.After, NewTicker = function(_, f) tick, stopped = f, false return { Cancel = function() stopped = true end } end }
+    asked[#asked].done("OK", 2, 0) tick() w:Hide() tick() assert(stopped) C_Timer, Z.db.reduceMotion = old.timer, true
+    w:Show() assert(w.all:GetAlpha() == 1, "fenetre bloquee apres une fermeture")
+    -- fermee pendant la validation : le resultat, bon ou mauvais, se lit dans la discussion, une fois ; fenetre ouverte, rien
+    for _, case in ipairs({ { "COMMIT" }, { "TIMEOUT" }, { "REFUSED", { node = first, spell = nodes[first][1] } }, { "OK", 2 }, { "LATE", 2 } }) do
+      w.all:Click() w.ask.yes:Click() said = {} w:Hide() asked[#asked].done(case[1], case[2], 0) assert(#said == 1, "resultat perdu : " .. case[1]) w:Show()
+      w.all:Click() w.ask.yes:Click() said = {} asked[#asked].done(case[1], case[2], 0) assert(#said == 0, "resultat en double : " .. case[1])
+    end
+    -- un point prepare a la main apres une pose reussie : la phrase le dit au lieu de garder « points poses »
+    assert(Text() == "2 points posés.", Text()) staged = true Again() assert(Text():find("attendent", 1, true), "resultat perime : " .. Text()) staged = false Again()
+    -- fin du fondu d'ouverture : redessine sans relire les talents
+    do local real, reads = Z.ReadTalentTree, 0 Z.ReadTalentTree = function(...) reads = reads + 1 return real(...) end
+      w:Appeared() Z.ReadTalentTree = real assert(reads == 0, "arbre relu a la fin du fondu") end
+    -- points hors du build, points prepares a la main, combat, talents illisibles
+    local outside for id, t in pairs(nodes) do if t[3] == 11347 and t[4] == 1 then outside = id end end
+    rank[outside] = 2 Again() assert(Text():find("^2 points sont hors.*incomplet") and w.cells[outside].look == "bad" and w.all:GetAlpha() == 1 and w.halo:IsShown(), "hors du build : la suite se pose") Tips()
+    COMBAT = true FireEvent("PLAYER_REGEN_DISABLED") assert(Text():find("^En combat") and w.all:GetAlpha() < 1) COMBAT = false FireEvent("PLAYER_REGEN_ENABLED")
+    local spare = free free = 0 Again() assert(Text():find("incomplet", 1, true) and w.all:GetAlpha() < 1) free = spare rank[outside] = nil
+    staged = true Again() assert(Text():find("attendent", 1, true) and w.all:GetAlpha() < 1) staged = false
+    COMBAT = true FireEvent("PLAYER_REGEN_DISABLED") assert(Text():find("^En combat") and w.all:GetAlpha() < 1) COMBAT = false FireEvent("PLAYER_REGEN_ENABLED") assert(w.all:GetAlpha() == 1)
+    local config = C_ClassTalents.GetActiveConfigID C_ClassTalents.GetActiveConfigID = function() end Again() assert(Text():find("ne donne pas", 1, true) and w.placed:GetText() == "") Tips() C_ClassTalents.GetActiveConfigID = config
+    level = 5 local spare2, held = free, rank free, rank = 0, {} Again() assert(Text():find("niveau 10", 1, true) and w.rows[1].count:GetText() == "niveau 10", "premier point") free, level, rank = spare2, 14, held
+    -- arbre change par le jeu, code abime, aucun build
+    local definition = C_Traits.GetDefinitionInfo C_Traits.GetDefinitionInfo = function(id) return { spellID = id == first and 1 or nodes[id][1] } end
+    Again() assert(Text():find("plus valable", 1, true) and w.all:GetAlpha() < 1 and w.cells[first].look == "full") Tips() C_Traits.GetDefinitionInfo = definition
+    -- autre usage : regarde sans perdre le mien ; build sans ordre pose en une fois
+    w.uses.segments[3]:Click() assert(w.back:IsShown() and w.follow:IsShown() and Z.char.talentPlan.build == "lyorune-druid-restoration-leveling-1", "autre usage")
+    w.follow:Click() rank = {} free = 5 Again() assert(w.rows[8]:IsShown() and w.rows[1].count:GetText():find("^%+%d$") and w.next:GetText() == "Prochains points", "sans ordre : tout ce qui manque est liste") Greys() Fits(#Z.DecodeBuild(Z.healBuilds.DRUID[3].code)) assert(Text():find("en une fois", 1, true) and Text():find("46", 1, true) and not w.one:IsShown() and not w.order:IsShown() and w.all:GetAlpha() < 1) Tips()
+    free, level = 51, 60 Again() assert(w.all:GetAlpha() == 1 and w.all.label:GetText() == "Poser 51 points" and not w.one:IsShown() and w.rows[8]:IsShown() and w.more:GetText():find("autre", 1, true)) w.all:Click() w.ask.no:Click()
+    for _, step in ipairs(Z.DecodeBuild(Z.healBuilds.DRUID[3].code)) do rank[step.node] = step.points end free = 0 Again() assert(Text() == "Tous vos points sont en place." and w.placed:GetText() == "51 points sur 51") Tips()
+    w.uses.segments[1]:Click() w.back:Click() assert(w.followed:IsShown() and not w.order:IsShown(), "revenir au mien")
+    Z.healBuilds = { DRUID = {} } Again() assert(Text():find("Pas encore de build", 1, true) and not w.follow:IsShown() and not w.back:IsShown() and w.all:GetAlpha() < 1) Tips() Z.healBuilds = old.builds
+    -- chaque habillage se pose sans erreur
+    local theme = Z.db.windowTheme
+    local errors = Z.ErrorCount()
+    for name in pairs(Z.UI.skins) do Z.db.windowTheme = name Z.UI.ApplySkin() Again() end Z.db.windowTheme = theme Z.UI.ApplySkin()
+    assert(Z.ErrorCount() == errors, "habillage : une erreur au journal")
+
+    -- un point se debloque : une ligne, seulement avec un build suivi et le reglage
+    rank, free, level, said = {}, 1, 10, {}
+    Z.char.talentPlan = {} FireEvent("PLAYER_LEVEL_UP", 10) assert(#said == 0, "message sans build suivi")
+    Z.char.talentPlan.build = "lyorune-druid-restoration-leveling-1" FireEvent("PLAYER_LEVEL_UP", 10) assert(#said == 1 and said[1]:find("^1 point à poser : "), "message de point debloque")
+    COMBAT = true FireEvent("PLAYER_LEVEL_UP", 11) assert(#said == 1, "message en combat") COMBAT = false FireEvent("PLAYER_REGEN_ENABLED") assert(#said == 2, "message perdu") FireEvent("PLAYER_REGEN_ENABLED") assert(#said == 2, "message en double")
+    free = 6 FireEvent("PLAYER_LEVEL_UP", 12) assert(said[3]:find("^6 points à poser : "), said[3])
+    w.alert:Click() assert(Z.char.talentPlan.quiet) FireEvent("PLAYER_LEVEL_UP", 13) assert(#said == 3, "message eteint") w.alert:Click() assert(not Z.char.talentPlan.quiet)
+    free = 0 FireEvent("PLAYER_LEVEL_UP", 13) staged = true free = 1 FireEvent("PLAYER_LEVEL_UP", 13) staged = false assert(#said == 3, "message sans rien a poser")
+    -- touche, puis fermeture par la meme touche ; classe sans soin
+    w:Hide() Lyorune_Binding("TALENTS") assert(w:IsShown()) Lyorune_Binding("TALENTS") assert(not w:IsShown())
+    Z.class = "MAGE" said = {} Z.Command("talents") assert(not w:IsShown() and #said == 1 and said[1]:find("prêtres", 1, true), "classe sans soin")
+    assert(not w.specs, "druide : une seule branche de soin")
+    -- pretre : une fenetre neuve, Discipline ou Sacre ; la branche du build suivi revient a la reouverture
+    Z.class, Z.char.talentPlan, nodes, rank, free, level = "PRIEST", {}, Z.healTrees.PRIEST.nodes, {}, 1, 10
+    C_Traits.GetConfigInfo = function() return { treeIDs = { 1114 } } end
+    C_Traits.GetGroupDisplayInfoByTreeID = function() return { { groupID = 11608, displayName = "Discipline" }, { groupID = 11615, displayName = "Sacre" }, { groupID = 11622, displayName = "Ombre" } } end
+    local kept, spec = { Z.ToggleTalents, Z.TalentsWindow, LyoruneTalents }, Z.MySpec
+    local fine, why = pcall(function()
+      Z.MySpec = function() return 11615 end
+      assert(loadstring(TALENTS_LUA))() Z:ToggleTalents()
+      local p = Z:TalentsWindow()
+      assert(p.specs and #p.specs.segments == 2 and p.name:GetText() == "Sacre 14/32/5", "ma specialisation d'abord : " .. p.name:GetText())
+      p.uses.segments[3]:Click() assert(p.name:GetText() == "Sacre 17/34/0" and not p.halo:IsShown(), p.name:GetText())
+      p.specs.segments[1]:Click() assert(p.name:GetText() == "Discipline 31/20/0", p.name:GetText())
+      p.uses.segments[1]:Click() assert(p.name:GetText() == "Discipline 36/15/0" and p.halo:IsShown(), p.name:GetText())
+      p.follow:Click() assert(Z.char.talentPlan.build == "lyorune-priest-discipline-leveling-1" and p.followed:IsShown())
+      p.specs.segments[2]:Click() assert(not p.followed:IsShown() and p.back:IsShown(), "Sacre n'est pas suivi")
+      p.back:Click() assert(p.followed:IsShown() and p.name:GetText() == "Discipline 36/15/0", "revenir au mien")
+      p:Hide() assert(loadstring(TALENTS_LUA))() Z:ToggleTalents() p = Z:TalentsWindow()
+      assert(p.followed:IsShown() and p.name:GetText() == "Discipline 36/15/0", "branche du build suivi") p:Hide()
+    end)
+    Z.ToggleTalents, Z.TalentsWindow, LyoruneTalents, Z.MySpec = kept[1], kept[2], kept[3], spec
+    assert(fine, why)
+  end)
+  Z.class, Z.healBuilds, Z.ApplyTalents, UnitLevel, Z.Print, Z.char.talentPlan = old.class, old.builds, old.apply, old.level, old.print, old.plan
+  C_Timer, COMBAT, Z.db.reduceMotion = old.timer, old.combat, old.calm
+  rawset(_G, "C_ClassTalents", old.ct) rawset(_G, "C_Traits", old.tr)
+  if w then w:Hide() end
+  assert(ok, err)
+end)
+step("codes de talents : exemples communs au site, abimes, et pose (TalentCode.lua)", function()
+  assert(TALENT_CODES.format == "LyoruneT1" and #TALENT_CODES.valid >= 4 and #TALENT_CODES.refused >= 26, "exemples communs incomplets")
+  for _, case in ipairs(TALENT_CODES.valid) do
+    local build, why = Z.DecodeBuild(case.code)
+    assert(build, case.case .. " : " .. tostring(why))
+    assert(build.class == case.class and build.version == case.version and build.ordered == case.ordered and #build == #case.segments, case.case)
+    for i, segment in ipairs(case.segments) do assert(build[i].node == segment[1] and build[i].points == segment[2] and build[i].spell, case.case .. " " .. i) end
+  end
+  for _, case in ipairs(TALENT_CODES.refused) do
+    local build, why = Z.DecodeBuild(case.code)
+    assert(not build and why == case.reason, case.case .. " : " .. tostring(why) .. " au lieu de " .. tostring(case.reason))
+  end
+  -- un caractere change, ote ou ajoute n'importe ou : toujours refuse, jamais d'erreur
+  local good = TALENT_CODES.valid[1].code
+  for i = 1, #good do
+    for _, c in ipairs({ "0", "z", ";", " ", "|", "\n", "\0", "\255" }) do
+      local bad = good:sub(1, i - 1) .. c .. good:sub(i + 1)
+      assert(bad == good or not Z.DecodeBuild(bad), "caractere change accepte : " .. bad)
+      assert(not Z.DecodeBuild(good:sub(1, i) .. c .. good:sub(i + 1)), "caractere ajoute accepte")
+    end
+    assert(not Z.DecodeBuild(good:sub(1, i - 1) .. good:sub(i + 1)) and not Z.DecodeBuild(good:sub(1, i - 1)), "caractere ote accepte")
+  end
+  for _, bad in ipairs({ 5, {}, true }) do assert(not Z.DecodeBuild(bad)) end
+  assert(not Z.DecodeBuild(nil) and not Z.DecodeBuild(MakeSecret()))
+  -- jamais pris pour un code de reglages, et l'inverse
+  local ok = Z:Import(good) assert(not ok, "code de talents pris pour des reglages")
+  -- arbres : memes branches que l'addon, talents exiges connus, une version plus recente n'est pas un refus
+  for class, tree in pairs(Z.healTrees) do
+    for node, t in pairs(tree.nodes) do
+      assert(Z.classTrees[class][t[3]] ~= nil and t[2] >= 1 and t[6] >= 1 and t[6] <= 4 and (not t[7] or tree.nodes[t[7]]), class .. " " .. node)
+    end
+  end
+  local known = Z.healTrees.PRIEST.version
+  assert(Z.DecodeBuild(good).known) Z.healTrees.PRIEST.version = known + 1
+  local later = Z.DecodeBuild(good) Z.healTrees.PRIEST.version = known
+  assert(later and not later.known, "autre version refusee")
 end)
 step("C43 et C44 : role du druide d'apres ses talents (forme ignoree, synchronisation), releve avec visibilite secrete", function()
   local old = { now = NOW, class = UnitClass, roles = UnitGroupRolesAssigned, ct = rawget(_G, "C_ClassTalents"), tr = rawget(_G, "C_Traits"), grouped = GROUPED, opt = Z.db.talentRole }
@@ -27923,6 +28398,10 @@ step("Prereglages Sobre, Standard, Complet (1.79.0)", function()
   local page = Z:OptionsWindow().Select("Accueil")
   local box = page.parts[2].widget
   assert(box.picks and #box.picks.tiles == 3, "vignettes sous le profil")
+  for _, tile in ipairs(box.picks.tiles) do -- quelques mots sous chaque nom, entiers dans la vignette
+    assert(tile.says and tile.says:GetText() ~= "" and tile:GetWidth() >= tile.says:GetStringWidth(), "mots sous le nom : " .. tile.value)
+    assert(tile.label._point[3] > tile.says._point[3], "mots sur le nom : " .. tile.value)
+  end
   do -- C108 : une grande case garde ses proportions, reduite tout entiere ; une petite est dessinee a 130 x 44
     local width, height, power = db.width, db.height, db.powerHeight
     for _, size in ipairs({ { 136, 66, 14 }, { 86, 42, 4 }, { Z.limits.width[2], Z.limits.height[2], 4 } }) do
@@ -28517,7 +28996,8 @@ print(('  OK    securite : aucune fonction interdite') if not found else ('  ERR
 # 28 novembre 2026, demande de l'auteur : aucun autre addon de soin cité en clair, nulle part dans le dépôt (pas de
 # publicité pour la concurrence). Les noms sont codés en ROT13 ici comme dans le code (Core.lua, Z.healFrameAddons).
 import codecs, io
-RIVAUX = [codecs.decode(n, 'rot13') for n in ('IhuQb', 'UrnyObg', 'Tevq2', 'UrnyXvg', 'Cyrkhf')]
+RIVAUX = [codecs.decode(n, 'rot13') for n in ('IhuQb', 'UrnyObg', 'Tevq2', 'UrnyXvg', 'Cyrkhf', 'GnyragfSberireObbx')]
+TRACES = r"addons?[\s-]+port\S+[\s-]+sur Forever|(?:chez|dans) (?:d'autres|les|des) addons install|chez\s+d'autres\s+addons"
 cites = []
 import subprocess
 try: # seulement les fichiers publiés (suivis par git) ; les fichiers locaux de travail ne comptent pas
@@ -28532,6 +29012,9 @@ for relatif in suivis or []:
     if not os.path.isfile(chemin):
         continue
     texte = io.open(chemin, encoding='utf-8', errors='replace').read()
+    # 29 décembre 2026, demande de l'auteur : ni source ni exemple pris ailleurs, même sans nom
+    if re.search(TRACES, texte, re.I):
+        cites.append('source citee dans %s' % relatif)
     for rival in RIVAUX:
         if re.search(re.escape(rival), texte, re.I):
             cites.append('%s dans %s' % (rival[:2] + '...', relatif))
@@ -28879,5 +29362,11 @@ for f in (sorted(os.listdir(annonces)) if os.path.isdir(annonces) else []):
         revue.append('annonce %s sans version anglaise' % f)
     if re.search('[‒-―]', read(os.path.join(annonces, f))):
         revue.append('tiret long dans docs/annonces/%s' % f)
+# Deux fonctions Z du même nom : la seconde efface la première sans bruit (Z.ReadTalents, 29 décembre 2026)
+_definies = {}
+for f in core_files:
+    for nom in re.findall(r'(?m)^function Z[.:](\w+)', read(os.path.join(addon, f))):
+        if _definies.setdefault(nom, f) != f:
+            revue.append('fonction Z.%s definie deux fois : %s et %s' % (nom, _definies[nom], f))
 print(('  OK    revue : fonctions, champs et reglages coherents') if not revue else ('  ERREUR revue : ' + ', '.join(revue)))
 sys.exit(1 if rt.eval('FAILED') or found or revue else 0)

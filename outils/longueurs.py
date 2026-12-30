@@ -223,6 +223,19 @@ def FENETRES(rt):
                           ('Assistant de macro', 'OpenMacroWizard'), ('Import de macro', 'OpenMacroImport'), ('Performances', 'ShowMeasure'),
                           ('Placement', 'OpenPlacement'), ('Mode test', 'TogglePreview')):
         yield nom, 'NS:%s()' % fonction
+    # Talents de soin : le jeu donne des talents au personnage, puis un build regardé, suivi, et des points hors du build
+    yield 'Talents de soin', '''local Z = NS local nodes = Z.healTrees[Z.class].nodes
+      TALENTS, FREE = {}, 5
+      C_ClassTalents = { GetActiveConfigID = function() return 7 end }
+      C_Traits = { GetConfigInfo = function() return { treeIDs = { 1 } } end, GetTreeCurrencyInfo = function() return { { quantity = FREE } } end,
+        GetGroupDisplayInfoByTreeID = function() local g = {} for id in pairs(Z.classTrees[Z.class]) do g[#g + 1] = { groupID = id, displayName = "Restauration" } end return g end,
+        GetTreeNodes = function() local ids = {} for id in pairs(nodes) do ids[#ids + 1] = id end return ids end,
+        GetNodeInfo = function(_, id) return { entryIDs = { id }, ranksPurchased = TALENTS[id] or 0, maxRanks = nodes[id][2] } end,
+        GetEntryInfo = function(_, id) return { definitionID = id } end, GetDefinitionInfo = function(id) return { spellID = nodes[id][1] } end,
+        ConfigHasStagedChanges = function() return false end }
+      Z:OpenTalents()'''
+    yield 'Talents, build suivi', 'local w = NS:TalentsWindow() if w.follow:IsShown() then w.follow:Click() w.all:Click() end'
+    yield 'Talents, hors du build', 'local w = NS:TalentsWindow() w.ask:Hide() for id in pairs(NS.healTrees[NS.class].nodes) do TALENTS[id] = 1 end FREE = 0 FireEvent("TRAIT_CONFIG_UPDATED", 7)'
     yield 'Visite', 'NS:StartTutorial()'
     for carte in range(2, 12): # une carte après l'autre, jusqu'à la dernière
         yield 'Visite, carte %d' % carte, 'if NS:TutorialRunning() then CARTE = CARTE or (function() for _, f in ipairs(MOCK_FRAMES) do if f.progress and f.next and f.back and f.body then return f end end end)() assert(CARTE, "carte introuvable") CARTE.next:Click() end'
