@@ -24,7 +24,6 @@ local current -- mon sort d'urgence : { id, name, icon, blocker } (Choose), nil 
 local ready = false -- prêt ? (Z.CheckRescue)
 local drawn -- l'image déjà donnée aux cases : Z:BuildData peut relire le sort avant l'écoute du grimoire, plus bas
 local events
-local GCD_SPELL = 61304 -- le sort de la recharge globale (comme Cast.lua)
 
 -- Sorts d'urgence de ma classe, dans l'ordre de Z.rescueSpells : { { id, nom } } (les vignettes des options, celles
 -- des sorts inconnus pâlies) ; known : seulement ceux que je connais
@@ -101,9 +100,7 @@ function Z.CheckRescue(quiet, force, heard)
 		local cooling = info and Z.SpellCooling(nil, info)
 		now = cooling == false
 		if cooling and not heard then -- (recharge globale en cours : isOnGCD peut être périmé, la réponse d'avant reste)
-			local gcd = get(GCD_SPELL)
-			local busy = gcd and gcd.isActive
-			if not Z.IsSecret(busy) and busy then now = ready end
+			if Z.InGlobalCooldown() then now = ready end
 		end
 	end
 	local image = Z.RescueTexture()

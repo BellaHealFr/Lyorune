@@ -11737,6 +11737,28 @@ step("1.42.0 : mes recharges sous les cadres, trait de canalisation sur la case 
     assert(not row:IsShown(), "rangee restee sans recharge")
     Z.db.cooldownShow = "ALL" Z:Refresh()
 
+    -- C109 : recharge finie pendant ma recharge globale. Hors de SPELL_UPDATE_COOLDOWN, le jeu repond encore « pas la recharge globale »
+    do
+      local get = C_Spell.GetSpellCooldown
+      COOL[402261] = true FireEvent("SPELL_UPDATE_COOLDOWN")
+      assert(icons[3].cooling == true, "C109 : en recharge")
+      local gcd = false
+      C_Spell.GetSpellCooldown = function(id) if id == 61304 then return { isActive = gcd, isOnGCD = gcd } end return get(id) end
+      icons[3].cd:Run("OnCooldownDone")
+      assert(icons[3].cooling == true and icons[3].icon:GetAlpha() < 1, "C109 : vraie recharge effacee sans recharge globale")
+      gcd = true
+      icons[3].cd:Run("OnCooldownDone")
+      assert(icons[3].cooling == false and icons[3].icon:GetAlpha() == 1, "C109 : sort pret reste gris")
+      Z.db.cooldownShow = "COOLING" FireEvent("SPELL_UPDATE_COOLDOWN") Z.LayoutCooldowns()
+      assert(row:IsShown(), "C109 : rangee des recharges")
+      icons[3].cd:Run("OnCooldownDone")
+      assert(not row:IsShown(), "C109 : icone d'un sort pret restee dans la rangee")
+      gcd = MakeSecret(true) FireEvent("SPELL_UPDATE_COOLDOWN") icons[3].cd:Run("OnCooldownDone")
+      assert(icons[3].cooling == true, "C109 : recharge globale secrete, rien de suppose")
+      C_Spell.GetSpellCooldown, COOL[402261] = get, nil
+      Z.db.cooldownShow = "ALL" Z:Refresh()
+    end
+
     -- infobulle Mes clics : le sort en recharge porte ses secondes
     COOL[401859] = true
     local found

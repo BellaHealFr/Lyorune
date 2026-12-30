@@ -99,6 +99,16 @@ function Z.SpellCooling(id, info)
 	return (start or 0) > 0 and (length or 0) > GCD_MS / 1000
 end
 
+-- Ma recharge globale court-elle ? Faux aussi quand le jeu ne le dit pas. Pendant elle, isOnGCD n'est sûr qu'en réponse à
+-- SPELL_UPDATE_COOLDOWN (documentation du jeu, SpellSharedDocumentation.lua) : ailleurs, Z.SpellCooling peut répondre
+-- « en recharge » pour un sort prêt (Rescue.lua aussi).
+local GCD_SPELL = 61304
+function Z.InGlobalCooldown()
+	local gcd = C_Spell.GetSpellCooldown and C_Spell.GetSpellCooldown(GCD_SPELL)
+	local active = gcd and gcd.isActive
+	return not issecret(active) and active == true
+end
+
 -- Secondes restantes d'une recharge, lisibles hors combat (infobulle « Mes clics »), sinon nil
 function Z.SpellCooldownLeft(id)
 	if Z.SpellCooling(id) ~= true then return end
@@ -136,7 +146,9 @@ local function IconLeave()
 end
 
 -- Dessine l'état d'une icône : balayage et secondes du jeu, grisée pendant la recharge
-local function Draw(f)
+-- over : son balayage vient de finir. Il ne compte pas la recharge globale : si elle court, c'est elle que le jeu
+-- appelle encore « en recharge », et le sort est prêt (C109).
+local function Draw(f, over)
 	local id = f.spellId
 	local duration = C_Spell.GetSpellCooldownDuration and C_Spell.GetSpellCooldownDuration(id, true)
 	if duration and f.cd.SetCooldownFromDurationObject then
@@ -151,6 +163,7 @@ local function Draw(f)
 		end
 	end
 	f.cooling = Z.SpellCooling(id)
+	if over and f.cooling and Z.InGlobalCooldown() then f.cooling = false end
 	f.icon:SetDesaturated(f.cooling == true)
 	f.icon:SetAlpha(f.cooling == true and 0.75 or 1)
 end
@@ -196,7 +209,7 @@ local function Icon(index)
 	-- la recharge finie : l'icône redevient nette (le jeu n'envoie pas toujours SPELL_UPDATE_COOLDOWN à ce moment)
 	f.cd:SetScript("OnCooldownDone", function()
 		Z:Try("mes recharges", function()
-			if f.spellId then Draw(f) end
+			if f.spellId then Draw(f, true) end
 			if Z.db.cooldownShow == "COOLING" then Layout() end
 		end)
 	end)
