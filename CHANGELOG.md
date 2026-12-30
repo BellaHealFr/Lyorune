@@ -6,6 +6,21 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.87.0] - 2026-12-30
+
+### Ajouté
+
+- Talents de soin (bouton « Talents » en haut des options, ou /lyorune talents) : 20 builds pour le prêtre, le paladin, le chaman et le druide, pour la montée de niveau, le donjon, le raid et le JcJ. Vos trois arbres montrent ce qu'il vous reste à prendre, et vos points se posent quand vous confirmez, tous ou aucun.
+- Un build suivi par spécialisation, et une ligne dans la discussion quand un point se débloque (à éteindre en bas de la fenêtre Talents de soin).
+
+### Amélioré
+
+- Accueil : quelques mots sous Sobre, Standard et Complet disent ce que chacun montre.
+
+### Corrigé
+
+- Accueil : avec une grande case, l'icône de rôle, le nom et la vie ne se couvrent plus dans les vignettes Sobre, Standard et Complet.
+
 ## [1.86.0] - 2026-12-29
 
 ### Ajouté
@@ -1637,6 +1652,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.87.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.86.0...v1.87.0
 [1.86.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.2...v1.86.0
 [1.85.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.1...v1.85.2
 [1.85.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.0...v1.85.1

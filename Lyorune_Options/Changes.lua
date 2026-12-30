@@ -8,6 +8,19 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.87.0", date = "2026-12-30",
+		added = {
+			"Talents de soin (bouton « Talents » en haut des options, ou /lyorune talents) : 20 builds pour le prêtre, le paladin, le chaman et le druide, pour la montée de niveau, le donjon, le raid et le JcJ. Vos trois arbres montrent ce qu'il vous reste à prendre, et vos points se posent quand vous confirmez, tous ou aucun.",
+			"Un build suivi par spécialisation, et une ligne dans la discussion quand un point se débloque (à éteindre en bas de la fenêtre Talents de soin).",
+		},
+		improved = {
+			"Accueil : quelques mots sous Sobre, Standard et Complet disent ce que chacun montre.",
+		},
+		fixed = {
+			"Accueil : avec une grande case, l'icône de rôle, le nom et la vie ne se couvrent plus dans les vignettes Sobre, Standard et Complet.",
+		},
+	},
+	{
 		version = "1.86.0", date = "2026-12-29",
 		added = {
 			"Coût du sort sur votre barre de mana (Alertes, « Signaux de ma mana ») : pendant votre incantation, la mana que le sort va prendre se voit sur votre case, sur la barre, en chiffres, ou les deux. Après un sort instantané ou canalisé (Récupération, Tranquillité), celle qu'il vient de prendre se voit une seconde. Non montré au départ.",

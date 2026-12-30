@@ -6,6 +6,21 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.87.0] - 2026-12-30
+
+### Added
+
+- Healing talents ("Talents" button at the top of the options, or /lyorune talents): 20 builds for priest, paladin, shaman and druid, for leveling, dungeons, raids and PvP. Your three trees show what is left to take, and your points are placed when you confirm, all or none.
+- One followed build per specialization, and a chat line when a point unlocks (can be turned off at the bottom of the Healing talents window).
+
+### Improved
+
+- Home: a few words under Simple, Standard and Full say what each one shows.
+
+### Fixed
+
+- Home: with a large cell, the role icon, name and health no longer overlap in the Simple, Standard and Full previews.
+
 ## [1.86.0] - 2026-12-29
 
 ### Added
@@ -1637,6 +1652,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.87.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.86.0...v1.87.0
 [1.86.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.2...v1.86.0
 [1.85.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.1...v1.85.2
 [1.85.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.0...v1.85.1

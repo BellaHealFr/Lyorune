@@ -2585,4 +2585,8 @@ Z.translations.enUS = {
 	["1 point à poser : %s"] = "1 point to place: %s",
 	["%d points à poser : %s"] = "%d points to place: %s",
 	["les talents de soin sont pour les prêtres, les paladins, les chamans et les druides."] = "healing talents are for priests, paladins, shamans and druids.",
+	["Talents de soin (bouton « Talents » en haut des options, ou /lyorune talents) : 20 builds pour le prêtre, le paladin, le chaman et le druide, pour la montée de niveau, le donjon, le raid et le JcJ. Vos trois arbres montrent ce qu'il vous reste à prendre, et vos points se posent quand vous confirmez, tous ou aucun."] = "Healing talents (\"Talents\" button at the top of the options, or /lyorune talents): 20 builds for priest, paladin, shaman and druid, for leveling, dungeons, raids and PvP. Your three trees show what is left to take, and your points are placed when you confirm, all or none.",
+	["Un build suivi par spécialisation, et une ligne dans la discussion quand un point se débloque (à éteindre en bas de la fenêtre Talents de soin)."] = "One followed build per specialization, and a chat line when a point unlocks (can be turned off at the bottom of the Healing talents window).",
+	["Accueil : quelques mots sous Sobre, Standard et Complet disent ce que chacun montre."] = "Home: a few words under Simple, Standard and Full say what each one shows.",
+	["Accueil : avec une grande case, l'icône de rôle, le nom et la vie ne se couvrent plus dans les vignettes Sobre, Standard et Complet."] = "Home: with a large cell, the role icon, name and health no longer overlap in the Simple, Standard and Full previews.",
 }
