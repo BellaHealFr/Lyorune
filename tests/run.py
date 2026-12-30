@@ -27923,6 +27923,22 @@ step("Prereglages Sobre, Standard, Complet (1.79.0)", function()
   local page = Z:OptionsWindow().Select("Accueil")
   local box = page.parts[2].widget
   assert(box.picks and #box.picks.tiles == 3, "vignettes sous le profil")
+  do -- C108 : une grande case garde ses proportions, reduite tout entiere ; une petite est dessinee a 130 x 44
+    local width, height, power = db.width, db.height, db.powerHeight
+    for _, size in ipairs({ { 136, 66, 14 }, { 86, 42, 4 }, { Z.limits.width[2], Z.limits.height[2], 4 } }) do
+      db.width, db.height, db.powerHeight = size[1], size[2], size[3]
+      box:Update()
+      for _, tile in ipairs(box.picks.tiles) do
+        local cell = tile.art.cells[1]
+        local w, h, k = cell:GetWidth(), cell:GetHeight(), cell:GetScale()
+        local where = size[1] .. "x" .. size[2] .. " : " .. w .. "x" .. h .. " a " .. k
+        assert(math.abs(w - math.max(130, size[1])) < 0.01 and math.abs(h - math.max(44, size[2])) < 0.01, "case ecrasee, " .. where)
+        assert(w * k <= 130.01 and h * k <= 58.01 and k <= 1, "vignette trop grande, " .. where)
+      end
+    end
+    db.width, db.height, db.powerHeight = width, height, power
+    box:Update()
+  end
   box:Update()
   assert(box.picks.tiles[3].chosen and box.said:GetText():find(L["Complet"], 1, true), "Complet en cours")
   local plates = Z.EnemyPlatesShown

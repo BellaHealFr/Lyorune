@@ -7169,14 +7169,19 @@ HOME.DISPLAY_TIPS = {
 	STANDARD = "Comme à l'installation, pour tout ce que Sobre et Complet changent.",
 	FULL = "Standard, avec la case de votre cible, le joueur qu'elle frappe, les sorts incantés sur vous, les pertes de contrôle, les soins des autres soigneurs, le chiffre des boucliers, le coût de vos sorts et qui a posé chaque défensif.",
 }
+-- La case a au moins 130 x 44 ; plus grande, elle garde sa vraie taille et se réduit tout entière, barre de ressource et
+-- textes compris (C108 : écrasée à 44 de haut, l'icône de rôle, le nom et la vie se couvraient)
+HOME.DISPLAY_W, HOME.DISPLAY_H = 130, 58
 HOME.DISPLAY_ART = ILL.CellPick(function(id)
 	local values = Z.DisplayValues(id)
 	-- (la place du dessin : icônes dans la case, un seul soin à moi, pour que celui d'un autre soigneur garde la sienne)
 	values.iconsOutside, values.hotCount = false, 1
-	return { { index = 1, w = 130, h = 44, with = values, pose = Z.FakePose({ class = "WARRIOR", name = "Torvald", health = 55, mine = 12,
+	local w, h = math.max(130, Z.db.width), math.max(44, Z.db.height)
+	local k = math.min(1, HOME.DISPLAY_W / w, HOME.DISPLAY_H / h)
+	return { { index = 1, w = w * k, h = h * k, k = k, with = values, pose = Z.FakePose({ class = "WARRIOR", name = "Torvald", health = 55, mine = 12,
 		hotLeft = Z.hotSpells[Z.class] and 14 or 0, shield = 20, threat = 3, hots = (Z.PoseHots(1, { 0.7 })), otherRest = 0.5, aim = values.hitMark, target = false,
 		focus = false }) } }
-end, 56, nil, 3)
+end, 64, nil, 3)
 function HOME.Display(page, width)
 	local box = CreateFrame("Frame", nil, page)
 	local choices, names = {}, {}
