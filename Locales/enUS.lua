@@ -2499,9 +2499,6 @@ Z.translations.enUS = {
 	["et %d autres talents"] = "and %d more talents",
 	["Ce build"] = "This build",
 	["Les builds de Lyorune arrivent avec une prochaine version."] = "Lyorune's builds will come with a future version.",
-	["Le build le plus joué en raid (%s) : %s %% des meilleurs joueurs (%s)."] = "The most played build in raids (%s): %s%% of the top players (%s).",
-	["En JcJ, %d des 100 meilleurs joueurs (%s) ont cette répartition de points (%s)."] = "In PvP, %d of the top 100 players (%s) use this point split (%s).",
-	["Pas de chiffre de popularité pour cet usage."] = "No popularity figure for this use.",
 	["Proposé par Lyorune et livré avec l'addon. Vérifié pour les arbres du jeu %s."] = "Suggested by Lyorune and shipped with the addon. Checked against the trees of game version %s.",
 	-- Builds livrés (TalentBuilds.lua) : {numéro} est remplacé par le nom du sort
 	["Pour soigner pendant la montée de niveau : {18562}, puis {408120} pour soigner le groupe."] = "To heal while leveling: {18562}, then {408120} to heal the group.",

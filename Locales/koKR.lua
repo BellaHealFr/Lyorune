@@ -1874,9 +1874,6 @@ Z.translations.koKR = {
 	["et %d autres talents"] = "외 특성 %d개",
 	["Ce build"] = "이 빌드",
 	["Les builds de Lyorune arrivent avec une prochaine version."] = "Lyorune의 빌드는 다음 버전에서 제공됩니다.",
-	["Le build le plus joué en raid (%s) : %s %% des meilleurs joueurs (%s)."] = "공격대에서 가장 많이 쓰는 빌드(%s): 상위 플레이어 중 %s%% (%s).",
-	["En JcJ, %d des 100 meilleurs joueurs (%s) ont cette répartition de points (%s)."] = "PvP 상위 100명 중 %d명(%s)이 이 점수 배분을 사용합니다 (%s).",
-	["Pas de chiffre de popularité pour cet usage."] = "이 용도의 인기 수치는 없습니다.",
 	["Proposé par Lyorune et livré avec l'addon. Vérifié pour les arbres du jeu %s."] = "Lyorune이 제안하고 애드온에 포함된 빌드입니다. 게임 버전 %s의 특성에 맞춰 확인했습니다.",
 	-- Builds livrés (TalentBuilds.lua) : {numéro} est remplacé par le nom du sort
 	["Pour soigner pendant la montée de niveau : {18562}, puis {408120} pour soigner le groupe."] = "레벨을 올리며 치유하는 빌드: {18562}, 그다음 파티 치유를 위한 {408120}.",

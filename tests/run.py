@@ -14781,7 +14781,7 @@ step("fenetre Talents de soin : build suivi, etats, pose, message de point deblo
         assert(uses[entry.use] and not seen[key] and not ids[entry.id], "usage ou nom en double : " .. entry.id)
         assert(not entry.branch or Z.classTrees[class][entry.branch] == "HEALER", "branche : " .. entry.id)
         assert(entry.note, "sans phrase : " .. entry.id)
-        assert((entry.use == "raid") == (entry.played ~= nil) and (entry.use == "pvp") == (entry.split ~= nil), "popularite : " .. entry.id)
+        assert(entry.played == nil and entry.split == nil, "popularite retiree : " .. entry.id)
         for id in entry.note:gmatch("{(%d+)}") do local known for _, t in pairs(Z.healTrees[class].nodes) do known = known or t[1] == tonumber(id) end assert(known, entry.id .. " : sort " .. id) end
         for lang, words in pairs(Z.translations) do
           local ids = {} for _, text in ipairs({ entry.note, words[entry.note] or "" }) do local set = {} for id in text:gmatch("{(%d+)}") do set[#set + 1] = id end table.sort(set) ids[#ids + 1] = table.concat(set, " ") end
@@ -14856,9 +14856,7 @@ step("fenetre Talents de soin : build suivi, etats, pose, message de point deblo
       w.about.GetStringHeight = nil Again()
     end
     local grey = Greys()
-    assert(w.about:GetText():find("Pas de chiffre de popularité", 1, true), "popularite inconnue : dite")
-    w.uses.segments[3]:Click() assert(w.about:GetText():find("en raid (Restauration) : 18,5 % des meilleurs joueurs (12/2026).", 1, true), w.about:GetText())
-    w.uses.segments[4]:Click() assert(w.about:GetText():find("En JcJ, 20 des 100 meilleurs joueurs (Restauration)", 1, true), w.about:GetText())
+    for i = 3, 4 do w.uses.segments[i]:Click() assert(w.about:GetText():find("Proposé par Lyorune", 1, true) and not w.about:GetText():find("meilleurs joueurs", 1, true), w.about:GetText()) end
     do local back = false for node, off in pairs(Greys()) do back = back or grey[node] and not off end assert(back, "aucune icone grise revenue en couleurs") end
     w.uses.segments[1]:Click()
     do -- regarde sans suivre : la phrase dit si mes points conviennent, et le rouge la suit

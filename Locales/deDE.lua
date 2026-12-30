@@ -1874,9 +1874,6 @@ Z.translations.deDE = {
 	["et %d autres talents"] = "und %d weitere Talente",
 	["Ce build"] = "Dieser Build",
 	["Les builds de Lyorune arrivent avec une prochaine version."] = "Die Builds von Lyorune kommen mit einer späteren Version.",
-	["Le build le plus joué en raid (%s) : %s %% des meilleurs joueurs (%s)."] = "Der meistgespielte Build im Raid (%s): %s %% der besten Spieler (%s).",
-	["En JcJ, %d des 100 meilleurs joueurs (%s) ont cette répartition de points (%s)."] = "Im PvP nutzen %d der 100 besten Spieler (%s) diese Punkteverteilung (%s).",
-	["Pas de chiffre de popularité pour cet usage."] = "Keine Angabe zur Beliebtheit für diesen Einsatz.",
 	["Proposé par Lyorune et livré avec l'addon. Vérifié pour les arbres du jeu %s."] = "Von Lyorune vorgeschlagen und mit dem Addon geliefert. Geprüft für die Talentbäume der Spielversion %s.",
 	-- Builds livrés (TalentBuilds.lua) : {numéro} est remplacé par le nom du sort
 	["Pour soigner pendant la montée de niveau : {18562}, puis {408120} pour soigner le groupe."] = "Zum Heilen beim Leveln: {18562}, dann {408120}, um die Gruppe zu heilen.",

@@ -295,23 +295,14 @@ local function NoteText(entry)
 	return Z.L[entry.note]:gsub("{(%d+)}", function(id) return Z.SpellName(tonumber(id)) or "?" end) .. "\n\n"
 end
 
--- Nom du build d'après ses points : « Restauration 11/0/40 », puis l'arbre qui en a le plus
+-- Nom du build d'après ses points : « Restauration 11/0/40 »
 local function BuildName(s)
 	local points, best, name = {}, -1, ""
 	for i, branch in ipairs(window.branches) do
 		points[i] = s.spent[branch.id] or 0
 		if points[i] > best then best, name = points[i], branch.name end
 	end
-	return name .. " " .. table.concat(points, "/"), name
-end
-
--- Combien de joueurs jouent ce build, seulement si le chiffre est connu (TalentBuilds.lua)
-local function Popularity(s)
-	local L, month, entry = Z.L, Z.healBuildsMonth, s.entry
-	local _, tree = BuildName(s)
-	if entry.played then return L["Le build le plus joué en raid (%s) : %s %% des meilleurs joueurs (%s)."]:format(tree, Z.Decimal(entry.played, entry.played % 1 == 0 and 0 or 1), month) end
-	if entry.split then return L["En JcJ, %d des 100 meilleurs joueurs (%s) ont cette répartition de points (%s)."]:format(entry.split, tree, month) end
-	return L["Pas de chiffre de popularité pour cet usage."]
+	return name .. " " .. table.concat(points, "/")
 end
 
 -- Les points de cette partie de la liste, regroupés par talent ; at : place du premier point du groupe
@@ -350,7 +341,7 @@ end
 local function DrawSide(s)
 	local L = Z.L
 	window.about:SetText(not s.entry and L["Les builds de Lyorune arrivent avec une prochaine version."]
-		or NoteText(s.entry) .. (s.build and Popularity(s) .. "\n\n" or "") .. L["Proposé par Lyorune et livré avec l'addon. Vérifié pour les arbres du jeu %s."]:format(Z.healTreesBuild))
+		or NoteText(s.entry) .. L["Proposé par Lyorune et livré avec l'addon. Vérifié pour les arbres du jeu %s."]:format(Z.healTreesBuild))
 	local groups, complete = Listing(s)
 	local top = ABOUT_Y + math.ceil(window.about:GetStringHeight()) + 18
 	local fit = math.min(ROWS, math.floor((LIST_END - top - 24) / ROW_H))
@@ -395,7 +386,7 @@ local function Draw(s)
 	window.placed:SetText(s.talents and L["%d points sur %d"]:format(s.placed, Z.healTrees[Z.class].points) or "")
 	window.free:SetText(not s.talents and "" or s.free == 0 and L["Aucun point libre"] or Points(s.free, "1 point libre", "%d points libres"))
 
-	window.name:SetText(s.build and (BuildName(s)) or s.entry and L["Build à mettre à jour"] or L["Pas encore de build"])
+	window.name:SetText(s.build and BuildName(s) or s.entry and L["Build à mettre à jour"] or L["Pas encore de build"])
 	window.origin:SetText(s.entry and L["Build de Lyorune"] or "")
 	window.followed:SetShown(s.follow)
 	window.follow:SetShown(s.build ~= nil and not s.follow)

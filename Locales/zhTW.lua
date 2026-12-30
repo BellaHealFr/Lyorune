@@ -1874,9 +1874,6 @@ Z.translations.zhTW = {
 	["et %d autres talents"] = "還有%d個天賦",
 	["Ce build"] = "此配置",
 	["Les builds de Lyorune arrivent avec une prochaine version."] = "Lyorune的配置將在之後的版本中提供。",
-	["Le build le plus joué en raid (%s) : %s %% des meilleurs joueurs (%s)."] = "團隊副本中使用最多的配置（%s）：頂尖玩家中佔%s%%（%s）。",
-	["En JcJ, %d des 100 meilleurs joueurs (%s) ont cette répartition de points (%s)."] = "PvP前100名玩家中有%d名（%s）使用這種點數分配（%s）。",
-	["Pas de chiffre de popularité pour cet usage."] = "此用途暫無熱門度資料。",
 	["Proposé par Lyorune et livré avec l'addon. Vérifié pour les arbres du jeu %s."] = "由Lyorune推薦並隨插件提供。已依遊戲版本%s的天賦樹核對。",
 	-- Builds livrés (TalentBuilds.lua) : {numéro} est remplacé par le nom du sort
 	["Pour soigner pendant la montée de niveau : {18562}, puis {408120} pour soigner le groupe."] = "適合升級時治療：先點{18562}，再點{408120}來治療隊伍。",
