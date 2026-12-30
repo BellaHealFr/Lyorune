@@ -28,14 +28,9 @@ local function Call(fn, ...)
 	return a, not issecret(b) and b or nil, not issecret(c) and c or nil
 end
 
--- La même chose pour ce qui prépare, annule ou valide : l'essai en jeu note la vraie réponse (Z.TalentTrace, PROVISOIRE)
+-- La même chose pour ce qui prépare, annule ou valide
 local function Act(group, name, ...)
-	local fn = group and group[name]
-	if not Z.TalentTrace then return Call(fn, ...) end
-	local ok, a, b, c = false, "absente", nil, nil
-	if fn then ok, a, b, c = pcall(fn, ...) end
-	Z.TalentTrace(name, select(2, ...), ok, a, b, c)
-	if ok then return Call(function() return a, b, c end) end
+	return Call(group and group[name], ...)
 end
 
 local function Number(value)

@@ -79,6 +79,7 @@ Le tank qui survit par miracle. Le mage qui « voulait juste voir ». Le soin qu
 
 - **Relever avec le même clic.** Sur un ami tombé, votre clic de soin lance votre résurrection. La case montre le temps qu'il lui reste pour accepter, puis une coche verte quand il se relève. Les invocations aussi.
 - **Les annonces de mana, même avec la mana cachée.** WoW Forever cache la mana aux addons. Lyorune prévient quand même votre groupe quand vous êtes à court, et quand vous êtes de nouveau en forme.
+- **Vos talents de soin.** 20 builds livrés avec l'addon pour le prêtre, le paladin, le chaman et le druide : montée de niveau, donjon, raid et JcJ. Vous voyez sur vos trois arbres ce qu'il reste à prendre, et vos points se posent seulement quand vous confirmez.
 - **Un carnet de soigneur.** Vos soins, résurrections et buffs, par personnage, avec un bilan en sortant d'un donjon. Il reste sur votre ordinateur, rien que pour vous.
 - **Un canal des soigneurs** dans chacune des huit langues, pour parler entre soigneurs de vos façons de jouer. Seulement si vous en avez envie.
 
@@ -219,6 +220,7 @@ The tank who survives by a miracle. The mage who "just wanted to see". The heal 
 
 - **Bring them back with the same click.** On a fallen friend, your heal click casts your resurrection. The cell shows how long they have to accept, then a green check mark when they stand up. Summons too.
 - **Mana calls, even with hidden mana.** WoW Forever hides mana from addons. Lyorune still tells your group when you are low and when you are back in shape.
+- **Your healing talents.** 20 builds shipped with the addon for priest, paladin, shaman and druid: leveling, dungeon, raid and PvP. You see on your three trees what is left to take, and your points are placed only when you confirm.
 - **A healer's notebook.** Your heals, resurrections and buffs, per character, with a summary when you leave a dungeon. It stays on your computer, just for you.
 - **A healers' channel** in each of the eight languages, to chat with other healers about how you play. Only if you want to.
 

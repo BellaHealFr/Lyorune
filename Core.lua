@@ -1206,8 +1206,6 @@ function Z.Command(msg)
 		Z:BuffsCommand()
 	elseif msg == "role" or msg == "rôle" then
 		Z:RoleCommand()
-	elseif msg == "talents essai" or msg:find("^talents essai ") then
-		Z:TalentTest(Z.Trim(msg:sub(14))) -- PROVISOIRE (TalentsEssai.lua)
 	elseif msg == "talents" or msg == "talent" then
 		Z:OpenTalents()
 	elseif msg == "groupe" or msg == "group" then

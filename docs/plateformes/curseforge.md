@@ -77,6 +77,7 @@ The tank who survives by a miracle. The mage who "just wanted to see". The heal 
 
 - **Bring them back with the same click.** On a fallen friend, your heal click casts your resurrection. The cell shows how long they have to accept, then a green check mark when they stand up. Summons too.
 - **Mana calls, even with hidden mana.** WoW Forever hides mana from addons. Lyorune still tells your group when you are low and when you are back in shape.
+- **Your healing talents.** 20 builds shipped with the addon for priest, paladin, shaman and druid: leveling, dungeon, raid and PvP. You see on your three trees what is left to take, and your points are placed only when you confirm.
 - **A healer's notebook.** Your heals, resurrections and buffs, per character, with a summary when you leave a dungeon. It stays on your computer, just for you.
 - **A healers' channel** in each of the eight languages, to chat with other healers about how you play. Only if you want to.
 

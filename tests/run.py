@@ -14580,7 +14580,7 @@ step("1.51.0 : affaiblissements Toujours montres (Ame affaiblie et Longanimite p
   assert(ok, err)
 end)
 step("talents : lecture, pose en tout ou rien, annulation (Talents.lua)", function()
-  local old = { class = UnitClass, ct = rawget(_G, "C_ClassTalents"), tr = rawget(_G, "C_Traits"), timer = C_Timer, combat = COMBAT, diag = Z.db.talentDiag }
+  local old = { class = UnitClass, ct = rawget(_G, "C_ClassTalents"), tr = rawget(_G, "C_Traits"), timer = C_Timer, combat = COMBAT }
   local kept, delays = {}, {} -- minuteries des autres modules (Roles.lua) : jouees a la fin, sinon ils attendraient toujours
   local ok, err = pcall(function()
     -- Faux arbre : rangees ouvertes tous les 5 points dans la meme branche, talent exige au rang maximum
@@ -14722,24 +14722,9 @@ step("talents : lecture, pose en tout ou rien, annulation (Talents.lua)", functi
     C_Traits.GetGroupCurrencyInfo = function(_, ids) return { { currencyInfos = { { spent = ids[1] == OTHER and 31 or 0 } } } } end
     local spec = Z.MySpec() Reset(20) staged[201] = 1 FireEvent("TRAIT_CONFIG_UPDATED", 7) Play(1) assert(Z.MySpec() == spec, "points prepares lus comme appris")
     C_Traits.GetGroupCurrencyInfo = nil
-
-    -- commande d'essai (provisoire) : rien n'est appris sans « poser » et son nombre
-    local function Essai(points, text) Reset(points) Z.db.talentDiag = nil SlashCmdList.LYORUNE(text) end
-    local function Log() return table.concat(Z.db.talentDiag or {}, "\n") end
-    Essai(8, "talents essai") Play(3) Play(3) Clean(8) assert(calls.commit == 0 and calls.rollback == 2)
-    local text = Log()
-    assert(text:find("T 103 sort 9103", 1, true) and text:find("dans l'ordre : réussi", 1, true) and text:find("sans ordre : réussi", 1, true) and not text:find("ATTENTION", 1, true), text)
-    assert(text:find("JEU PurchaseRank 101 : true", 1, true) and text:find("PREPARE libres 0", 1, true), "reponses du jeu absentes du releve")
-    Essai(8, "talents essai refus") Play(3) Clean(8) text = Log()
-    assert(calls.commit == 0 and calls.rollback == 1 and text:find("refus voulu : REFUSED", 1, true) and text:find("talent 105", 1, true) and text:find("refus voulu : réussi", 1, true), text)
-    by[105][5] = 3.5 Reset(8) learned = { [101] = 5, [102] = 5, [103] = 3 } Z.db.talentDiag = nil SlashCmdList.LYORUNE("talents essai refus") assert(calls.buy == 0 and Log():find("essai impossible", 1, true), "talent deja ouvert") by[105][5] = 7
-    for _, bad in ipairs({ "poser", "poser 0", "poser 9", "poser -1", "poser 1,5", "poser3", "nimporte" }) do Essai(8, "talents essai " .. bad) assert(calls.buy == 0 and calls.commit == 0, "accepte : " .. bad) Clean(8) end
-    Essai(8, "talents essaiposer 3") assert(calls.buy == 0) SlashCmdList.LYORUNE("")
-    Essai(8, "talents essai poser 3") Learn() FireEvent("TRAIT_CONFIG_UPDATED", 7) Play(3) assert(calls.commit == 1 and learned[101] == 3 and free == 5 and Log():find("pose : réussi", 1, true), Log())
-    Play(60) assert(Z.TalentTrace == nil, "ecoute jamais coupee")
   end)
   rawset(_G, "UnitClass", old.class) rawset(_G, "C_ClassTalents", old.ct) rawset(_G, "C_Traits", old.tr)
-  C_Timer, COMBAT, Z.db.talentDiag = old.timer, old.combat, old.diag
+  C_Timer, COMBAT = old.timer, old.combat
   for _, f in ipairs(kept) do f() end
   assert(ok, err)
 end)
