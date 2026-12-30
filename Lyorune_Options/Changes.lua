@@ -8,6 +8,18 @@ local Z = Lyorune -- la table de Lyorune (Core.lua), partagée avec ce dossier
 
 Z.changes = {
 	{
+		version = "1.87.1", date = "2026-12-30",
+		added = {
+		},
+		improved = {
+			"Talents de soin : les builds de donjon du prêtre (Discipline et Sacré) ont maintenant leurs propres points, au lieu de ceux du raid.",
+			"Talents de soin : les chiffres de popularité des builds sont retirés, les sources ne sont pas d'accord entre elles.",
+		},
+		fixed = {
+			"Mes recharges : un sort de nouveau prêt pendant la recharge globale ne reste plus gris.",
+		},
+	},
+	{
 		version = "1.87.0", date = "2026-12-30",
 		added = {
 			"Talents de soin (bouton « Talents » en haut des options, ou /lyorune talents) : 20 builds pour le prêtre, le paladin, le chaman et le druide, pour la montée de niveau, le donjon, le raid et le JcJ. Vos trois arbres montrent ce qu'il vous reste à prendre, et vos points se posent quand vous confirmez, tous ou aucun.",

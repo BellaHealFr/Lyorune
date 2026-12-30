@@ -2586,4 +2586,7 @@ Z.translations.enUS = {
 	["Un build suivi par spécialisation, et une ligne dans la discussion quand un point se débloque (à éteindre en bas de la fenêtre Talents de soin)."] = "One followed build per specialization, and a chat line when a point unlocks (can be turned off at the bottom of the Healing talents window).",
 	["Accueil : quelques mots sous Sobre, Standard et Complet disent ce que chacun montre."] = "Home: a few words under Simple, Standard and Full say what each one shows.",
 	["Accueil : avec une grande case, l'icône de rôle, le nom et la vie ne se couvrent plus dans les vignettes Sobre, Standard et Complet."] = "Home: with a large cell, the role icon, name and health no longer overlap in the Simple, Standard and Full previews.",
+	["Talents de soin : les builds de donjon du prêtre (Discipline et Sacré) ont maintenant leurs propres points, au lieu de ceux du raid."] = "Healing talents: the priest dungeon builds (Discipline and Holy) now have their own points instead of the raid ones.",
+	["Talents de soin : les chiffres de popularité des builds sont retirés, les sources ne sont pas d'accord entre elles."] = "Healing talents: build popularity figures are removed, as the sources disagree.",
+	["Mes recharges : un sort de nouveau prêt pendant la recharge globale ne reste plus gris."] = "My cooldowns: a spell that becomes ready during the global cooldown no longer stays grey.",
 }

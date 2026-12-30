@@ -6,6 +6,17 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.87.1] - 2026-12-30
+
+### Amélioré
+
+- Talents de soin : les builds de donjon du prêtre (Discipline et Sacré) ont maintenant leurs propres points, au lieu de ceux du raid.
+- Talents de soin : les chiffres de popularité des builds sont retirés, les sources ne sont pas d'accord entre elles.
+
+### Corrigé
+
+- Mes recharges : un sort de nouveau prêt pendant la recharge globale ne reste plus gris.
+
 ## [1.87.0] - 2026-12-30
 
 ### Ajouté
@@ -1652,6 +1663,7 @@ Présentation inspirée de [Keep a Changelog](https://keepachangelog.com/fr/1.1.
 
 - Première version pour WoW Forever : cadres, clic-soin, soins en route, dissipation, tutoriel.
 
+[1.87.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.87.0...v1.87.1
 [1.87.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.86.0...v1.87.0
 [1.86.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.2...v1.86.0
 [1.85.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.1...v1.85.2

@@ -6,6 +6,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 <!-- Fichier généré par outils/publier.py à partir de Changes.lua. Ne pas le modifier à la main. -->
 
+## [1.87.1] - 2026-12-30
+
+### Improved
+
+- Healing talents: the priest dungeon builds (Discipline and Holy) now have their own points instead of the raid ones.
+- Healing talents: build popularity figures are removed, as the sources disagree.
+
+### Fixed
+
+- My cooldowns: a spell that becomes ready during the global cooldown no longer stays grey.
+
 ## [1.87.0] - 2026-12-30
 
 ### Added
@@ -1652,6 +1663,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); number
 
 - First version for WoW Forever: frames, click-healing, incoming heals, dispels, tutorial.
 
+[1.87.1]: https://github.com/BellaHealFr/Lyorune/compare/v1.87.0...v1.87.1
 [1.87.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.86.0...v1.87.0
 [1.86.0]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.2...v1.86.0
 [1.85.2]: https://github.com/BellaHealFr/Lyorune/compare/v1.85.1...v1.85.2
