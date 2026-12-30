@@ -11737,6 +11737,28 @@ step("1.42.0 : mes recharges sous les cadres, trait de canalisation sur la case 
     assert(not row:IsShown(), "rangee restee sans recharge")
     Z.db.cooldownShow = "ALL" Z:Refresh()
 
+    -- C109 : recharge finie pendant ma recharge globale. Hors de SPELL_UPDATE_COOLDOWN, le jeu repond encore « pas la recharge globale »
+    do
+      local get = C_Spell.GetSpellCooldown
+      COOL[402261] = true FireEvent("SPELL_UPDATE_COOLDOWN")
+      assert(icons[3].cooling == true, "C109 : en recharge")
+      local gcd = false
+      C_Spell.GetSpellCooldown = function(id) if id == 61304 then return { isActive = gcd, isOnGCD = gcd } end return get(id) end
+      icons[3].cd:Run("OnCooldownDone")
+      assert(icons[3].cooling == true and icons[3].icon:GetAlpha() < 1, "C109 : vraie recharge effacee sans recharge globale")
+      gcd = true
+      icons[3].cd:Run("OnCooldownDone")
+      assert(icons[3].cooling == false and icons[3].icon:GetAlpha() == 1, "C109 : sort pret reste gris")
+      Z.db.cooldownShow = "COOLING" FireEvent("SPELL_UPDATE_COOLDOWN") Z.LayoutCooldowns()
+      assert(row:IsShown(), "C109 : rangee des recharges")
+      icons[3].cd:Run("OnCooldownDone")
+      assert(not row:IsShown(), "C109 : icone d'un sort pret restee dans la rangee")
+      gcd = MakeSecret(true) FireEvent("SPELL_UPDATE_COOLDOWN") icons[3].cd:Run("OnCooldownDone")
+      assert(icons[3].cooling == true, "C109 : recharge globale secrete, rien de suppose")
+      C_Spell.GetSpellCooldown, COOL[402261] = get, nil
+      Z.db.cooldownShow = "ALL" Z:Refresh()
+    end
+
     -- infobulle Mes clics : le sort en recharge porte ses secondes
     COOL[401859] = true
     local found
@@ -14781,7 +14803,7 @@ step("fenetre Talents de soin : build suivi, etats, pose, message de point deblo
         assert(uses[entry.use] and not seen[key] and not ids[entry.id], "usage ou nom en double : " .. entry.id)
         assert(not entry.branch or Z.classTrees[class][entry.branch] == "HEALER", "branche : " .. entry.id)
         assert(entry.note, "sans phrase : " .. entry.id)
-        assert((entry.use == "raid") == (entry.played ~= nil) and (entry.use == "pvp") == (entry.split ~= nil), "popularite : " .. entry.id)
+        assert(entry.played == nil and entry.split == nil, "popularite retiree : " .. entry.id)
         for id in entry.note:gmatch("{(%d+)}") do local known for _, t in pairs(Z.healTrees[class].nodes) do known = known or t[1] == tonumber(id) end assert(known, entry.id .. " : sort " .. id) end
         for lang, words in pairs(Z.translations) do
           local ids = {} for _, text in ipairs({ entry.note, words[entry.note] or "" }) do local set = {} for id in text:gmatch("{(%d+)}") do set[#set + 1] = id end table.sort(set) ids[#ids + 1] = table.concat(set, " ") end
@@ -14856,9 +14878,7 @@ step("fenetre Talents de soin : build suivi, etats, pose, message de point deblo
       w.about.GetStringHeight = nil Again()
     end
     local grey = Greys()
-    assert(w.about:GetText():find("Pas de chiffre de popularité", 1, true), "popularite inconnue : dite")
-    w.uses.segments[3]:Click() assert(w.about:GetText():find("en raid (Restauration) : 18,5 % des meilleurs joueurs (12/2026).", 1, true), w.about:GetText())
-    w.uses.segments[4]:Click() assert(w.about:GetText():find("En JcJ, 20 des 100 meilleurs joueurs (Restauration)", 1, true), w.about:GetText())
+    for i = 3, 4 do w.uses.segments[i]:Click() assert(w.about:GetText():find("Proposé par Lyorune", 1, true) and not w.about:GetText():find("meilleurs joueurs", 1, true), w.about:GetText()) end
     do local back = false for node, off in pairs(Greys()) do back = back or grey[node] and not off end assert(back, "aucune icone grise revenue en couleurs") end
     w.uses.segments[1]:Click()
     do -- regarde sans suivre : la phrase dit si mes points conviennent, et le rouge la suit
