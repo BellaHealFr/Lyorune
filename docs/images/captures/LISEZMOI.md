@@ -17,6 +17,7 @@ ce que l'addon ne fait pas.
 | `options-moderne.png` | la fenêtre d'options, thème Moderne |
 | `options-mmorpg.png` | la fenêtre d'options, thème MMORPG |
 | `themes-en.jpg` | les thèmes des fenêtres, en anglais, avec ces trois captures (placée à la main avant la galerie des README) |
+| `talents-en.png` | la fenêtre des talents de soin, en anglais (noms des talents en français, langue du jeu) ; page Wago |
 
 ## À faire
 

@@ -95,7 +95,7 @@ Vous jouez une autre classe ? Vous pouvez aussi placer vos propres sorts, et le 
 
 ![Les options : chaque réglage a sa case à cocher](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/options.png)
 
-- **Treize chapitres, une recherche et une case témoin** qui change en direct pendant que vous réglez ; neuf habillages de fenêtre, dont Noël et les quatre classes de soin.
+- **Quatorze chapitres, une recherche et une case témoin** qui change en direct pendant que vous réglez ; neuf habillages de fenêtre, dont Noël et les quatre classes de soin.
 - **Cinq thèmes, quatre formes de case.** Déplacez, agrandissez ou cachez chaque élément d'une case ; les autres se poussent pour faire de la place.
 - **Un profil par taille de groupe, champ de bataille et spécialisation**, changé pour vous tout seul.
 - **Partagez vos réglages** avec un ami de guilde, par un code ou directement en jeu.
@@ -174,6 +174,17 @@ The tank who survives by a miracle. The mage who "just wanted to see". The heal 
 
 *Click a frame, the heal goes out: no targeting.*
 
+## Lyorune at a glance
+
+![Lyorune at a glance: spells on clicks, sorting, cell shapes, healing frames, missing buffs and cooldowns](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/presentation.jpg)
+
+*An illustration: the spells on the mouse are an example, you choose your own.*
+
+- **Spells and bindings:** a spell on each mouse button, on the wheel or on a key, alone or with Shift, Ctrl or Alt.
+- **Layout:** players sorted by group, by role (tank, healer, damage, in the order you like) or as a single grid, with groups in columns or in rows.
+- **Look:** four cell shapes, Bar, Tile, Square and Strip ("Banner" in the picture). Name, health text, role icon, buffs, debuffs: show, hide, move or resize each one.
+- **Under the frames:** the next missing buff, ready to cast with a click out of combat, and your cooldowns.
+
 ![](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/runes-druide.png)
 
 ## Before the pull: get ready in peace
@@ -220,7 +231,6 @@ The tank who survives by a miracle. The mage who "just wanted to see". The heal 
 
 - **Bring them back with the same click.** On a fallen friend, your heal click casts your resurrection. The cell shows how long they have to accept, then a green check mark when they stand up. Summons too.
 - **Mana calls, even with hidden mana.** WoW Forever hides mana from addons. Lyorune still tells your group when you are low and when you are back in shape.
-- **Your healing talents.** 20 builds shipped with the addon for priest, paladin, shaman and druid: leveling, dungeon, raid and PvP. You see on your three trees what is left to take, and your points are placed only when you confirm.
 - **A healer's notebook.** Your heals, resurrections and buffs, per character, with a summary when you leave a dungeon. It stays on your computer, just for you.
 - **A healers' channel** in each of the eight languages, to chat with other healers about how you play. Only if you want to.
 
@@ -232,15 +242,36 @@ The tank who survives by a miracle. The mage who "just wanted to see". The heal 
 
 Playing another class? You can bind your own spells too, and mages get Remove Lesser Curse on a click.
 
+## From 5 to 40 players, in PvE and PvP
+
+![Lyorune from 5 to 40 players, in dungeons, raids and battlegrounds](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/presentation-groupes.jpg)
+
+- **Dungeons, raids of 10, 20 and 40, battlegrounds:** the same frames and the same clicks everywhere.
+- **A profile for each situation (optional):** turn on automatic profiles, and Lyorune switches to the one you chose for your group size, battleground or specialization.
+- **Large raids (optional):** smaller cells above 10 players, then above 20, and groups on several rows.
+- **In battlegrounds:** the flag carrier is marked on their cell, and a click can cast a different spell there. Option: a crowd control you can dispel comes before the others.
+- **Test mode:** click 5, 10, 20 or 40 in the options, or type `/lyorune test 40`. A fake group appears, wounded and debuffed, to try everything without bothering anyone.
+
+## Healing talents: a build to follow
+
+![The Healing talents window: a level 48 druid following the leveling build, 39 of 51 points placed, with the next points in order](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/talents-en.png)
+
+*A real screenshot: Lyorune in English on a French game client, so the talent names are in French. In your game, they follow your game's language.*
+
+- **20 builds shipped with the addon** for priest, paladin, shaman and druid: leveling, dungeon, raid and PvP. Priests have them for Discipline and for Holy. Some builds serve for both raid and PvP.
+- **Your three trees at a glance:** gold, already taken; green, to place now; dim gold, later; red, a point outside the build.
+- **Place your free points all at once, or one at a time** with a leveling build. Most other builds are placed in one go, once you have enough points.
+- **You stay in charge:** the list is shown first, and nothing is placed until you confirm. Out of combat only, and Lyorune never removes a point.
+- Open it with the **Talents** button at the top of the options, or type `/lyorune talents`.
+
 ## Make it yours
 
-![The options: every setting has its checkbox](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/options.png)
+![The Modern, Classic and MMORPG window themes, and the list of window themes](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/themes-en.jpg)
 
-- **Thirteen chapters, a search box and a preview cell** that changes live while you tweak; nine window looks, including Christmas and the four healing classes.
-- **Five themes, four cell shapes.** Move, resize or hide any element of a cell; the others make room.
-- **One profile per group size, battleground and specialization**, switched for you automatically.
+- **Nine window themes:** Modern (dark and plain, the default), Classic (like the game's own windows), MMORPG (an open grimoire), Druid, Priest, Priest (Shadow), Paladin, Shaman and Christmas. "My class" picks your healing class's theme for you. One click, no reload.
+- **Fourteen chapters, a search box and a preview cell** that changes live while you tweak.
+- **Five cell themes, four cell shapes.** Move, resize or hide any element of a cell; the others make room.
 - **Share your setup** with a guildmate, with a code or right in game.
-- **Test mode:** a fake group of 5 to 40 players, wounded and debuffed, to try everything without bothering anyone.
 - **Nothing is mandatory.** Every element has its own switch.
 
 ## Light, and honest about it
@@ -259,6 +290,7 @@ Playing another class? You can bind your own spells too, and mages get Remove Le
 |---|---|
 | `/lyorune` | Open the options |
 | `/lyorune test` | Show or hide the fake group |
+| `/lyorune talents` | Healing talents: a build to follow, and its points to place |
 | `/lyorune spells` | See your spells, and why one is missing |
 | `/lyorune news` | What's new, with "Show me" to jump to the setting |
 | `/lyorune bug` | Report a problem in three questions |
