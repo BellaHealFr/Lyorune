@@ -36,8 +36,7 @@ les images plus larges). Une capture par langue si vous le voulez (`README.md` e
 | `jcj.jpg` | en champ de bataille | cases pendant un match | à placer à la main (absent de la liste de `outils/captures.py`) |
 | `clic-soin.gif` | clic-soin en action, 5 à 10 secondes | 800 pixels de large environ, moins de 10 Mo (limite de GitHub) | à placer à la main (`outils/captures.py` ne prend pas les GIF) |
 
-Les emplacements prévus sont marqués `<!-- TODO: ... -->` juste après la galerie, dans `README.md` et
-`README.fr.md`.
+La galerie des deux README est entre les lignes `captures:debut` et `captures:fin`.
 
 ## Ensuite
 

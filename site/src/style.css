@@ -260,12 +260,26 @@ input[type=radio], input[type=checkbox] { accent-color: var(--or); }
 .liste-fonctions { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 36px; }
 .liste-fonctions li { display: flex; gap: 14px; padding: 12px 0; border-bottom: 1px solid #1c2540; }
 .liste-fonctions img { width: 40px; height: 40px; flex: none; }
-.liste-fonctions h3 { margin: 0 0 2px; font: 700 18px "Alegreya Sans", sans-serif; color: var(--or-clair); letter-spacing: 0; }
+.liste-fonctions h4 { margin: 0 0 2px; font: 700 18px "Alegreya Sans", sans-serif; color: var(--or-clair); letter-spacing: 0; }
 .liste-fonctions p { margin: 0; color: var(--doux); font-size: 16px; }
 
 /* Images de présentation, sous l'accueil */
 .presentation { display: grid; gap: 20px; padding-top: 20px; padding-bottom: 30px; }
 .presentation img { display: block; width: 100%; height: auto; border: 1px solid var(--cadre-clair); border-radius: 4px; }
+
+/* Grande image et trois points (groupes, talents) */
+.vitrine figure { margin: 0 auto; max-width: 960px; }
+.vitrine img { width: 100%; border: 1px solid var(--cadre-clair); border-radius: 4px; }
+.vitrine figcaption { text-align: center; color: var(--doux); font-size: 16px; margin-top: 10px; }
+.vitrine .points { list-style: none; padding: 0; margin: 26px auto 0; max-width: 960px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 18px 26px; }
+.vitrine .points li { padding-left: 16px; border-left: 2px solid var(--or); color: var(--doux); }
+.vitrine .points strong { display: block; color: var(--or-clair); }
+
+/* Les huit langues */
+.langues-liste { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.langues-liste li { border: 1px solid var(--cadre-clair); border-radius: 4px; background: var(--nuit-2); color: var(--or-clair); padding: 2px 10px; font-size: 15px; }
+.vitrine .langues-liste { justify-content: center; }
+.vitrine .langues-liste li { font-size: 19px; padding: 6px 16px; }
 
 /* En jeu */
 .video figure { margin: 0 auto; max-width: 900px; }

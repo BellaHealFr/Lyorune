@@ -194,6 +194,7 @@ def bloc_accueil(t, c):
       <p class="version">{version}</p>
     </div>
     <p class="infos">{h['infos']}</p>
+    {liste_langues()}
   </div>
   <div class="accueil-groupe" role="img" aria-label="{attr(h['groupe_alt'])}">
     <div class="fenetre-titre" aria-hidden="true">{t['demo']['groupe'].format(n=1)}</div>
@@ -202,7 +203,6 @@ def bloc_accueil(t, c):
 </section>
 <div class="presentation conteneur">
   <img src="{c['racine']}images/captures/presentation.jpg?v={c['build']}" alt="{attr(h['presentation_alt'])}" width="1344" height="756">
-  <img src="{c['racine']}images/captures/presentation-groupes.jpg?v={c['build']}" alt="{attr(h['groupes_alt'])}" width="1344" height="756" loading="lazy">
 </div>'''
 
 
@@ -300,17 +300,60 @@ def bloc_fonctions(t, c):
       <p class="utiliser">{f['utiliser']} {x['texte']}</p>
       <p class="saveur">{x['saveur']}</p>
     </article>''' for x in f['items'])
-    liste = ''.join(f'''<li><img src="{c['racine']}images/runes/{x['rune']}.png" alt="" width="40" height="40" loading="lazy"><div><h3>{x['titre']}</h3><p>{x['texte']}</p></div></li>'''
-                    for x in l['items'])
+    def famille(g):
+        lignes = ''.join(f'''<li><img src="{c['racine']}images/runes/{x['rune']}.png" alt="" width="40" height="40" loading="lazy"><div><h4>{x['titre']}</h4><p>{x['texte']}</p></div></li>'''
+                         for x in g['items'])
+        return f'<h3 class="liste-titre">{g["titre"]}</h3>\n  <ul class="liste-fonctions">{lignes}</ul>'
+    familles = '\n  '.join(famille(g) for g in l['groupes'])
     return f'''<section id="fonctions" class="fonctions conteneur" aria-labelledby="titre-fonctions">
   <h2 id="titre-fonctions">{f['titre']}</h2>
   <p class="sous-titre">{f['intro']}</p>
   <div class="phares">{phares}</div>
-  <h3 class="liste-titre">{l['titre']}</h3>
-  <ul class="liste-fonctions">{liste}</ul>
+  {familles}
   <p class="note">{l['elvui']}</p>
   <p class="note"><a href="{l['tout_url']}">{l['tout']}</a></p>
 </section>'''
+
+
+# Les langues de l'addon (Z.languages, Core.lua), chacune écrite dans sa langue : code du web, nom
+LANGUES_ADDON = [('en', 'English'), ('fr', 'Français'), ('de', 'Deutsch'), ('es', 'Español'),
+                 ('pt-BR', 'Português'), ('ko', '한국어'), ('zh-Hans', '简体中文'), ('zh-Hant', '繁體中文')]
+
+
+def liste_langues():
+    return '<ul class="langues-liste">%s</ul>' % ''.join(f'<li lang="{code}">{nom}</li>' for code, nom in LANGUES_ADDON)
+
+
+def bloc_langues(t, c):
+    g = t['langues']
+    points = ''.join('<li>%s</li>' % x for x in g['points'])
+    return f'''<section id="langues" class="vitrine conteneur" aria-labelledby="titre-langues">
+  <h2 id="titre-langues">{g['titre']}</h2>
+  <p class="sous-titre">{g['intro']}</p>
+  {liste_langues()}
+  <ul class="points">{points}</ul>
+</section>'''
+
+
+def bloc_vitrine(t, c, cle, fichier, largeur, hauteur):
+    """Une grande image et trois points à retenir (textes : « vitrines »)."""
+    v = t['vitrines'][cle]
+    points = ''.join('<li>%s</li>' % x for x in v['points'])
+    note = f'<figcaption>{v["note"]}</figcaption>' if v['note'] else ''
+    return f'''<section id="{cle}" class="vitrine conteneur" aria-labelledby="titre-{cle}">
+  <h2 id="titre-{cle}">{v['titre']}</h2>
+  <p class="sous-titre">{v['intro']}</p>
+  <figure><img src="{c['racine']}images/captures/{fichier}?v={c['build']}" alt="{attr(v['alt'])}" width="{largeur}" height="{hauteur}" loading="lazy">{note}</figure>
+  <ul class="points">{points}</ul>
+</section>'''
+
+
+def bloc_groupes(t, c):
+    return bloc_vitrine(t, c, 'groupes', 'presentation-groupes.jpg', 1344, 756)
+
+
+def bloc_talents(t, c):
+    return bloc_vitrine(t, c, 'talents', 'talents-en.png', 959, 566)
 
 
 def bloc_profils(t, c):
@@ -523,7 +566,7 @@ def page(t, autre, cible, commun):
         v['nav_' + cle] = texte
     for cle, texte in t['pied'].items():
         v['pied_' + cle] = texte
-    for nom in ('accueil', 'demo', 'video', 'coup', 'fonctions', 'profils', 'voies', 'pourquoi', 'runes',
+    for nom in ('accueil', 'demo', 'video', 'coup', 'fonctions', 'groupes', 'talents', 'langues', 'profils', 'voies', 'pourquoi', 'runes',
                 'nouveautes', 'installation', 'faq', 'auteur', 'presse'):
         v[nom] = globals()['bloc_' + nom](t, c)
     config = {

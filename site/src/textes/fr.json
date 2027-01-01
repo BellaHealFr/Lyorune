@@ -6,8 +6,8 @@
   "autre_lien": "English",
   "meta": {
     "title": "Lyorune : addon de cadres de soin pour WoW Forever (clic-soin, heal frames)",
-    "description": "Lyorune, addon gratuit de cadres de soin pour World of Warcraft: Forever : soin d'un clic, touches au survol, dissipation, soins en route, portée, buffs manquants, profils et thèmes. Prêtre, druide, paladin, chaman.",
-    "keywords": "Lyorune, World of Warcraft, World of Warcraft: Forever, WoW Forever, WoW, addon WoW, add-on World of Warcraft, cadres de soin, heal frames, raid frames, cadres de raid, cadres de groupe, clic-soin, click casting, soigneur, healer, addon soigneur, donjon, raid, JcJ, champ de bataille, arène, Clique, ElvUI, dissipation, prêtre, druide, paladin, chaman",
+    "description": "Lyorune, addon gratuit de cadres de soin pour World of Warcraft: Forever : soin d'un clic, touches au survol, dissipation, soins en route, buffs manquants, talents de soin, profils et thèmes. Prêtre, druide, paladin, chaman.",
+    "keywords": "Lyorune, World of Warcraft, World of Warcraft: Forever, WoW Forever, WoW, addon WoW, add-on World of Warcraft, cadres de soin, heal frames, raid frames, cadres de raid, cadres de groupe, clic-soin, click casting, soigneur, healer, addon soigneur, donjon, raid, JcJ, champ de bataille, arène, Clique, ElvUI, dissipation, talents, build de soin, prêtre, druide, paladin, chaman",
     "og_title": "Lyorune, cadres de soin pour WoW Forever",
     "og_description": "La lumière qui guide chaque soigneur. Addon gratuit de cadres de soin pour World of Warcraft: Forever.",
     "og_alt": "Lyorune, cadres de soin pour World of Warcraft: Forever"
@@ -16,6 +16,7 @@
     "aller": "Aller au contenu",
     "demo": "Démo",
     "fonctions": "Fonctions",
+    "talents": "Talents",
     "profils": "Profils",
     "installation": "Installation",
     "faq": "Questions",
@@ -31,7 +32,6 @@
     "infos": "Gratuit · Interface 16001 · En huit langues · Aucune dépendance",
     "groupe_alt": "Cinq cases de soin de Lyorune en plein combat",
     "presentation_alt": "Lyorune en un coup d'œil : sorts sur les clics, rangement, formes de case, cadres de soin et buffs manquants (image en anglais)",
-    "groupes_alt": "Lyorune de 5 à 40 joueurs, en donjon, en raid et en champ de bataille (image en anglais)",
     "guide": "Guide du joueur",
     "guide_url": "https://github.com/BellaHealFr/Lyorune/blob/main/docs/TUTORIEL.md"
   },
@@ -104,7 +104,7 @@
   },
   "phares": {
     "titre": "Ce que Lyorune fait pour vous",
-    "intro": "Quatre fonctions qu'on ne quitte plus, puis tout le reste. Chacune a sa case à cocher.",
+    "intro": "Six fonctions qu'on ne quitte plus, puis tout le reste. Chacune a sa case à cocher.",
     "rarete": "Légendaire",
     "lien": "Lié au compte",
     "utiliser": "Utiliser :",
@@ -112,26 +112,75 @@
       { "nom": "Le clic qui soigne", "type": "Main droite", "texte": "Chaque bouton de souris, seul ou avec Maj, Ctrl, Alt, lance le sort de votre choix sur la case d'un joueur, au rang que vous voulez. Un bijou peut partir avec, et aucun soin ne part sur un ennemi.", "saveur": "« Plus besoin de cibler. »" },
       { "nom": "Le faux groupe", "type": "Objet de quête", "texte": "Tapez /lyorune test : un groupe de 5 à 40 joueurs apparaît, avec ses blessés et ses affaiblissements, pour essayer vos clics et tout régler sans déranger personne.", "saveur": "« Personne ne meurt pour de vrai. »" },
       { "nom": "Les cinq habits", "type": "Tabard", "texte": "Néon, Épuré, Verre, Classique, Héroïque, et un mode contraste élevé. Quatre formes de case, chaque élément placé, agrandi ou masqué à votre idée, pour chacun de vos personnages.", "saveur": "« Vos cases, à votre goût. »" },
-      { "nom": "Le code partagé", "type": "Parchemin", "texte": "Un profil par taille de groupe, champ de bataille et spécialisation, appliqué tout seul. Votre configuration part chez un ami par un code ou directement en jeu.", "saveur": "« Recopier les réglages d'un autre ? Plus jamais. »" }
+      { "nom": "Le code partagé", "type": "Parchemin", "texte": "Un profil par taille de groupe, champ de bataille et spécialisation, changé pour vous si vous l'allumez. Votre configuration part chez un ami par un code ou directement en jeu.", "saveur": "« Recopier les réglages d'un autre ? Plus jamais. »" },
+      {"nom": "Le grimoire des talents", "type": "Tome", "texte": "Tapez /lyorune talents : 20 builds de soin pour le prêtre, le paladin, le chaman et le druide, en montée de niveau, en donjon, en raid et en JcJ. Vous voyez sur vos trois arbres ce qu'il reste à prendre, et vos points se posent seulement quand vous confirmez.", "saveur": "« Le prochain point ? Il brille. »"},
+      {"nom": "Le dernier recours", "type": "Bijou", "texte": "Allumez Sauvetage prêt : quand un joueur est en danger et que votre sort d'urgence est prêt, son icône paraît au centre de la case. En recharge, rien ne s'affiche.", "saveur": "« Pas de fausse promesse. »"}
     ]
   },
   "liste": {
     "titre": "Et aussi",
-    "items": [
-      { "rune": "t", "titre": "Touches au survol", "texte": "Une touche du clavier, un bouton de souris supplémentaire ou la molette lance un sort sur la case survolée." },
-      { "rune": "d", "titre": "Dissiper sans chercher", "texte": "L'image du type s'ajoute à la couleur, et le liseré de chaque icône prend la couleur de son type. Les « Toujours montrés » gardent Âme affaiblie et Longanimité en vue." },
-      { "rune": "r", "titre": "Relever sans changer de touche", "texte": "Sur un joueur mort, votre clic de soin lance votre résurrection." },
-      { "rune": "h", "titre": "Répartir entre soigneurs", "texte": "/lyorune repartir : le chef confie des joueurs à chaque soigneur, et un trait doré marque les vôtres chez tous ceux qui ont Lyorune. Les buffs se répartissent aussi." },
-      { "rune": "b", "titre": "Buffs manquants", "texte": "Hors combat, le prochain buff à poser s'affiche dans un bandeau fin sous vos cadres, et un clic le pose. Ils suivent votre classe et votre spécialisation. Sur chaque case, seulement vos buffs à reposer, en gris." },
-      { "rune": "a", "titre": "Annonces", "texte": "Mana faible, mana remontée, résurrection, avec vos propres textes. Elles partent même quand le jeu cache la mana." },
-      { "rune": "k", "titre": "Raccourcis du jeu", "texte": "Dans les raccourcis du jeu, des touches au choix ouvrent les options, masquent les cadres, posent le prochain buff ou lancent le mode test." },
-      { "rune": "y", "titre": "Macros sur vos barres", "texte": "Vos macros s'écrivent une fois, puis se posent sur un clic ou se glissent dans une barre de sorts du jeu." },
-      { "rune": "f", "titre": "Une fenêtre claire", "texte": "Treize chapitres rangés par ce que vous regardez, une case témoin qui montre chaque réglage en direct, une rune d'or sur ce que vous avez changé et une recherche qui retrouve tout. Neuf habillages au choix, dont Noël et les quatre classes de soin." },
-      { "rune": "w", "titre": "Les amis de Lyorune", "texte": "Votre carnet de soigneur avec le bilan du jour, et un canal des soigneurs dans chacune des huit langues, à rejoindre si vous le voulez." }
+    "groupes": [
+      { "titre": "Soigner", "items": [
+          { "rune": "t", "titre": "Touches au survol", "texte": "Une touche du clavier, un bouton de souris supplémentaire ou la molette lance un sort sur la case survolée." },
+          { "rune": "s", "titre": "Sur un ennemi aussi", "texte": "Sur les cases Cible et Focalisation, les mêmes clics peuvent lancer vos sorts offensifs : attaquer, interrompre, contrôler, retirer un buff." },
+          { "rune": "r", "titre": "Relever sans changer de touche", "texte": "Sur un joueur mort, votre clic de soin lance votre résurrection. Sa case montre le temps qu'il lui reste pour l'accepter, puis une coche verte." },
+          { "rune": "y", "titre": "Macros sur vos barres", "texte": "Vos macros s'écrivent une fois, puis se posent sur un clic ou se glissent dans une barre de sorts du jeu." }
+      ] },
+      { "titre": "Le danger", "items": [
+          { "rune": "d", "titre": "Dissiper sans chercher", "texte": "L'image du type s'ajoute à la couleur, et le liseré de chaque icône prend la couleur de son type. Âme affaiblie et Longanimité restent toujours en vue." },
+          { "rune": "u", "titre": "Perte de contrôle", "texte": "Étourdi, apeuré, réduit au silence, ou une école de sorts verrouillée par une interruption : l'icône et les secondes, même en combat. Éteint au départ." },
+          { "rune": "z", "titre": "Allié sous Contrôle mental", "texte": "Sa case devient violette et rayée, avec un masque, et vous choisissez ce que vos clics lui font. Éteint au départ." },
+          { "rune": "i", "titre": "Sort incanté sur vous", "texte": "Votre case est marquée pendant qu'un ennemi vous incante un sort, et vous voyez qui a coupé le vôtre. Éteint au départ." }
+      ] },
+      { "titre": "Buffs et mana", "items": [
+          { "rune": "b", "titre": "Buffs manquants", "texte": "Hors combat, le prochain buff à poser s'affiche dans un bandeau fin sous vos cadres, et un clic le pose. Ils suivent votre classe et votre spécialisation." },
+          { "rune": "h", "titre": "Répartir entre soigneurs", "texte": "/lyorune repartir : le chef confie des joueurs à chaque soigneur, et un trait doré marque les vôtres chez tous ceux qui ont Lyorune. Les buffs se répartissent aussi." },
+          { "rune": "m", "titre": "Votre mana", "texte": "Un liseré bleu doux autour de l'écran quand elle baisse, un trait pour la règle des 5 secondes et, si vous l'allumez, le coût de votre sort sur votre barre de mana ou en chiffres." },
+          { "rune": "a", "titre": "Annonces", "texte": "Mana faible, mana remontée, résurrection, avec vos propres textes. Elles partent même quand le jeu cache la mana." }
+      ] },
+      { "titre": "Régler", "items": [
+          { "rune": "g", "titre": "Trois questions pour commencer", "texte": "Au premier lancement, un assistant demande votre rôle, votre taille de groupe habituelle et la forme de case qui vous plaît. Trois préréglages changent ensuite ce que montrent vos cases en un clic : Sobre, Standard, Complet." },
+          { "rune": "f", "titre": "Une fenêtre claire", "texte": "Quatorze chapitres rangés par ce que vous regardez, une case témoin qui montre chaque réglage en direct, une rune d'or sur ce que vous avez changé et une recherche qui retrouve tout. Neuf habillages au choix, dont Noël et les quatre classes de soin." },
+          { "rune": "k", "titre": "Raccourcis du jeu", "texte": "Dans les raccourcis du jeu, des touches au choix ouvrent les options, masquent les cadres, posent le prochain buff, ouvrent les talents ou lancent le mode test." },
+          { "rune": "w", "titre": "Les amis de Lyorune", "texte": "Votre carnet de soigneur avec le bilan du jour, et un canal des soigneurs dans chacune des huit langues, à rejoindre si vous le voulez." }
+      ] }
     ],
     "elvui": "Lyorune ne modifie aucun cadre du jeu ni des autres addons : il fonctionne à côté d'ElvUI, de Clique ou de vos autres addons d'interface.",
     "tout": "Toutes les fonctionnalités",
     "tout_url": "https://github.com/BellaHealFr/Lyorune/blob/main/docs/FONCTIONNALITES.md"
+  },
+  "langues": {
+    "titre": "Lyorune parle votre langue",
+    "intro": "Huit langues, et rien à régler : Lyorune suit celle de votre jeu.",
+    "points": [
+      "<strong>Tout bascule.</strong> Options, visite guidée, messages dans le chat et noms des sorts. Vous pouvez aussi choisir une autre langue dans les options.",
+      "<strong>Entre amis.</strong> Partagez vos réglages avec quelqu'un qui joue dans une autre langue : vos sorts arrivent chez lui sous leur nom dans son jeu.",
+      "<strong>Aidez-moi à les polir.</strong> Les six dernières traductions restent à relire par des joueurs. Un mot sonne faux ? <a href=\"https://github.com/BellaHealFr/Lyorune/issues/new?template=traduction.yml\">Dites-le-moi ici</a>."
+    ]
+  },
+  "vitrines": {
+    "groupes": {
+      "titre": "De 5 à 40 joueurs",
+      "intro": "Donjons, raids, champs de bataille : les mêmes cases et les mêmes clics partout.",
+      "alt": "Lyorune de 5 à 40 joueurs, en donjon, en raid et en champ de bataille (image en anglais)",
+      "note": "",
+      "points": [
+        "<strong>Le bon profil au bon moment.</strong> Un par taille de groupe, champ de bataille et spécialisation. Allumez les profils automatiques, et Lyorune change pour vous.",
+        "<strong>Grands raids.</strong> Si vous le voulez, des cases plus petites au-delà de 10 puis de 20 joueurs, et des groupes sur plusieurs rangées.",
+        "<strong>Champs de bataille.</strong> Le fanion du jeu marque le porteur du drapeau, et vos clics peuvent avoir leur propre sort en JcJ."
+      ]
+    },
+    "talents": {
+      "titre": "Un build de soin à suivre",
+      "intro": "20 builds livrés avec l'addon, pour le prêtre, le paladin, le chaman et le druide.",
+      "alt": "La fenêtre des talents de soin : un druide de niveau 48 suit le build de montée de niveau, 39 points sur 51 posés, avec les prochains points dans l'ordre",
+      "note": "Capture avec Lyorune en anglais ; en jeu, la fenêtre suit votre langue.",
+      "points": [
+        "<strong>Montée de niveau, donjon, raid et JcJ.</strong> Le prêtre a des builds pour Discipline et pour Sacré.",
+        "<strong>Vos trois arbres d'un coup d'œil.</strong> Or, déjà pris ; vert, à poser maintenant ; rouge, un point hors du build.",
+        "<strong>C'est vous qui décidez.</strong> Vos points se posent seulement quand vous confirmez, et Lyorune n'en retire jamais."
+      ]
+    }
   },
   "profils": {
     "titre": "Profils prêts à l'emploi",
@@ -152,10 +201,10 @@
     "titre": "Les quatre voies du soin",
     "intro": "Druide, paladin, prêtre ou chaman : Lyorune reconnaît votre classe et s'adapte à vos sorts.",
     "items": [
-      { "classe": "druide", "nom": "Druide", "texte": "Récupération, Rétablissement, Croissance sauvage : vos soins sur la durée s'affichent sur chaque case. Malédictions et poisons se voient d'un coup d'œil." },
-      { "classe": "paladin", "nom": "Paladin", "texte": "Bénédictions de protection et de sacrifice suivies, Épuration sur la magie, les maladies et les poisons. Votre Lumière arrive toujours à temps." },
-      { "classe": "pretre", "nom": "Prêtre", "texte": "Rénovation, Mot de pouvoir : Bouclier, Prière de guérison : boucliers et soins visibles sur la case. Magie et maladies dissipées d'un clic." },
-      { "classe": "chaman", "nom": "Chaman", "texte": "Remous, et Bouclier de terre sur le tank rappelé par le panneau des buffs. Maladies et poisons repérés en un instant." }
+      { "classe": "druide", "nom": "Druide", "texte": "Récupération, Rétablissement, Croissance sauvage : vos soins sur la durée s'affichent sur chaque case. En Restauration, vous restez soigneur même en félin ou en ours." },
+      { "classe": "paladin", "nom": "Paladin", "texte": "Une bénédiction pour chaque type de joueur, et les paladins qui ont Lyorune ne reprennent jamais celle d'un autre. Longanimité toujours en vue." },
+      { "classe": "pretre", "nom": "Prêtre", "texte": "Rénovation, vos boucliers et votre Prière de guérison en attente se voient sur la case. Âme affaiblie se voit avant de gaspiller un bouclier." },
+      { "classe": "chaman", "nom": "Chaman", "texte": "Remous, et Bouclier de terre sur le tank en direct avec ses charges, en gris dès qu'il tombe. Maladies et poisons repérés en un instant." }
     ]
   },
   "pourquoi": {
@@ -208,7 +257,9 @@
     "commandes": [
       ["/lyorune", "Ouvrir les options"],
       ["/lyorune test", "Afficher ou masquer le faux groupe"],
+      ["/lyorune talents", "Talents de soin : un build à suivre"],
       ["/lyorune tuto", "Relancer le tutoriel"],
+      ["/lyorune assistant", "Assistant de départ, en trois questions"],
       ["/lyorune verrou", "Verrouiller ou libérer la position des cadres"],
       ["/lyorune repartir", "Répartir les joueurs entre soigneurs"],
       ["/lyorune sorts", "Les sorts proposés, et pourquoi un sort manque"],
@@ -224,7 +275,8 @@
       ["En quelles langues Lyorune est-il disponible ?", "Lyorune parle huit langues : français, anglais, allemand, espagnol (Espagne et Amérique latine), portugais, coréen, chinois simplifié et chinois traditionnel. Il suit la langue de votre jeu tout seul, et vous pouvez en choisir une autre dans les options, chapitre Général et aide. Chaque langue a son canal des soigneurs, à rejoindre si vous le voulez. Dans une autre langue du jeu, Lyorune s'affiche en anglais. Les six nouvelles traductions restent à relire par des joueurs : si un mot sonne faux, dites-le-nous sur GitHub."],
       ["Quel addon de soin utiliser sur WoW Forever ?", "Lyorune est fait pour World of Warcraft: Forever (interface 16001). Il est léger, tient compte des valeurs cachées en combat et convient au prêtre, au druide, au paladin et au chaman."],
       ["Le clic-soin marche-t-il sur WoW Forever ?", "Oui, Lyorune a le sien. Chaque bouton de la souris, seul ou avec Maj, Ctrl ou Alt, lance le sort choisi sur la case d'un joueur, au rang le plus haut ou au rang de votre choix. Une touche du clavier ou la molette peut aussi soigner la case survolée."],
-      ["Lyorune tient-il un raid de 40 ?", "Oui. Les cases suivent le groupe, de 5 à 40 joueurs, triées par groupe ou par rôle, et un profil par taille de groupe s'applique tout seul. Le mode test affiche un faux raid de 40 pour tout régler hors combat."],
+      ["Lyorune tient-il un raid de 40 ?", "Oui. Les cases suivent le groupe, de 5 à 40 joueurs, triées par groupe ou par rôle, et un profil par taille de groupe peut s'appliquer tout seul. Le mode test affiche un faux raid de 40 pour tout régler hors combat."],
+      ["Lyorune propose-t-il des talents de soin ?", "Oui. Lyorune est livré avec 20 builds de soin pour le prêtre, le paladin, le chaman et le druide : montée de niveau, donjon, raid et JcJ. Tapez /lyorune talents pour voir sur vos trois arbres ce qu'il reste à prendre. Vos points se posent seulement quand vous confirmez, et Lyorune ne retire jamais un point."],
       ["Lyorune est-il gratuit ?", "Oui. Lyorune est gratuit et se télécharge sur CurseForge (projet Lyorune Healing), sur Wago, sur WoWInterface ou sur la page Releases de GitHub, ses quatre seules sources officielles."],
       ["Lyorune fonctionne-t-il avec ElvUI ou Clique ?", "Oui. Lyorune ne modifie aucun cadre du jeu ni des autres addons. Il fonctionne à côté d'ElvUI, de Clique et des autres addons d'interface. Si vous préférez Clique ou le clic-soin du jeu, une case à cocher coupe les clics de Lyorune."],
       ["Comment installer Lyorune ?", "Le plus simple : l'application CurseForge ou Wago, qui installe aussi les mises à jour. Sinon, téléchargez l'archive, décompressez-la dans World of Warcraft\\_forever_\\Interface\\AddOns\\ et lancez le jeu. Un tutoriel d'une minute s'ouvre à la première connexion."],
@@ -258,7 +310,7 @@
     "court_titre": "Présentation courte",
     "court": "Lyorune est un addon gratuit de cadres de soin pour World of Warcraft: Forever. Soin d'un clic, dissipation, soins en route, buffs manquants : tout votre groupe sous les yeux, tous vos sorts sous les doigts.",
     "long_titre": "Présentation longue",
-    "long": "Lyorune est un addon gratuit de cadres de soin pour World of Warcraft: Forever, écrit par BellaDroode, soigneur de la guilde La Taverne Nocturne. Chaque bouton de souris lance le sort de votre choix sur la case d'un joueur ; la case montre la vie, les soins en route, les boucliers, la mana, ce qu'il faut dissiper et la portée, même quand le jeu cache ces valeurs en combat. Cinq thèmes, quatre formes de case, un faux groupe de 5 à 40 joueurs pour tout régler, des profils qui se partagent par un code. Lyorune est léger, parle huit langues (français, anglais, allemand, espagnol, portugais, coréen, chinois simplifié et traditionnel) et ne modifie aucun cadre du jeu ni d'un autre addon. Il se télécharge sur CurseForge, Wago, WoWInterface et GitHub."
+    "long": "Lyorune est un addon gratuit de cadres de soin pour World of Warcraft: Forever, écrit par BellaDroode, soigneur de la guilde La Taverne Nocturne. Chaque bouton de souris lance le sort de votre choix sur la case d'un joueur ; la case montre la vie, les soins en route, les boucliers, la mana, ce qu'il faut dissiper et la portée, même quand le jeu cache ces valeurs en combat. 20 builds de talents de soin, cinq thèmes, quatre formes de case, un faux groupe de 5 à 40 joueurs pour tout régler, des profils qui se partagent par un code. Lyorune est léger, parle huit langues (français, anglais, allemand, espagnol, portugais, coréen, chinois simplifié et traditionnel) et ne modifie aucun cadre du jeu ni d'un autre addon. Il se télécharge sur CurseForge, Wago, WoWInterface et GitHub."
   },
   "pied": {
     "code": "Code source",

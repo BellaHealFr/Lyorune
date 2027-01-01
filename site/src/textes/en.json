@@ -6,8 +6,8 @@
   "autre_lien": "Français",
   "meta": {
     "title": "Lyorune: healing frames addon for WoW Forever (click casting, raid frames)",
-    "description": "Lyorune is a free healing frames addon for World of Warcraft: Forever: one-click healing, hover keys, dispels, incoming heals, range, missing buffs, profiles and themes. Priest, druid, paladin, shaman.",
-    "keywords": "Lyorune, World of Warcraft, World of Warcraft: Forever, WoW Forever, WoW, WoW addon, World of Warcraft addon, healing frames, heal frames, raid frames, party frames, group frames, click casting, healer, healer addon, dungeon, raid, PvP, battleground, arena, Clique, ElvUI, dispel, priest, druid, paladin, shaman",
+    "description": "Lyorune is a free healing frames addon for World of Warcraft: Forever: one-click healing, hover keys, dispels, incoming heals, missing buffs, healing talent builds, profiles and themes. Priest, druid, paladin, shaman.",
+    "keywords": "Lyorune, World of Warcraft, World of Warcraft: Forever, WoW Forever, WoW, WoW addon, World of Warcraft addon, healing frames, heal frames, raid frames, party frames, group frames, click casting, healer, healer addon, dungeon, raid, PvP, battleground, arena, Clique, ElvUI, dispel, talents, healing build, priest, druid, paladin, shaman",
     "og_title": "Lyorune, healing frames for WoW Forever",
     "og_description": "The light that guides every healer. A free healing frames addon for World of Warcraft: Forever.",
     "og_alt": "Lyorune, healing frames for World of Warcraft: Forever"
@@ -16,6 +16,7 @@
     "aller": "Skip to content",
     "demo": "Demo",
     "fonctions": "Features",
+    "talents": "Talents",
     "profils": "Profiles",
     "installation": "Install",
     "faq": "FAQ",
@@ -31,7 +32,6 @@
     "infos": "Free · Interface 16001 · In eight languages · No dependencies",
     "groupe_alt": "Five Lyorune healing frames in the middle of a fight",
     "presentation_alt": "Lyorune at a glance: click-casting, sorting, frame styles, healing frames and missing buffs",
-    "groupes_alt": "Lyorune from 5 to 40 players, in dungeons, raids and battlegrounds",
     "guide": "Player guide",
     "guide_url": "https://github.com/BellaHealFr/Lyorune/blob/main/docs/GUIDE.en.md"
   },
@@ -104,7 +104,7 @@
   },
   "phares": {
     "titre": "What Lyorune does for you",
-    "intro": "Four features you won't want to play without, then everything else. Each one has its own checkbox.",
+    "intro": "Six features you won't want to play without, then everything else. Each one has its own checkbox.",
     "rarete": "Legendary",
     "lien": "Binds to account",
     "utiliser": "Use:",
@@ -112,26 +112,75 @@
       { "nom": "The Healing Click", "type": "Main Hand", "texte": "Every mouse button, alone or with Shift, Ctrl, Alt, casts the spell of your choice on a player's frame, at the rank you want. A trinket can go off with it, and no heal ever goes to an enemy.", "saveur": "\"No more targeting.\"" },
       { "nom": "The Fake Group", "type": "Quest Item", "texte": "Type /lyorune test: a group of 5 to 40 players shows up, wounded and debuffed, so you can try your clicks and tune everything without bothering anyone.", "saveur": "\"Nobody dies for real.\"" },
       { "nom": "The Five Outfits", "type": "Tabard", "texte": "Neon, Clean, Glass, Classic, Heroic, plus a high contrast mode. Four frame shapes, and every element placed, resized or hidden the way you like, for each of your characters.", "saveur": "\"Your frames, your way.\"" },
-      { "nom": "The Shared Code", "type": "Scroll", "texte": "One profile per group size, battleground and specialization, applied on its own. Send your setup to a friend as a code, or directly in game.", "saveur": "\"Copying someone's settings by hand? Never again.\"" }
+      { "nom": "The Shared Code", "type": "Scroll", "texte": "One profile per group size, battleground and specialization, switched for you once you turn it on. Send your setup to a friend as a code, or directly in game.", "saveur": "\"Copying someone's settings by hand? Never again.\"" },
+      {"nom": "The Grimoire of Talents", "type": "Tome", "texte": "Type /lyorune talents: 20 healing builds for the priest, the paladin, the shaman and the druid, for leveling, dungeons, raids and PvP. You see what is left to take on your three trees, and your points are placed only when you confirm.", "saveur": "\"The next point? It is glowing.\""},
+      {"nom": "The Last Resort", "type": "Trinket", "texte": "Turn on Rescue ready: when a player is in danger and your emergency spell is ready, its icon appears in the middle of their frame. On cooldown, nothing shows.", "saveur": "\"No false promises.\""}
     ]
   },
   "liste": {
     "titre": "And more",
-    "items": [
-      { "rune": "t", "titre": "Hover keys", "texte": "A keyboard key, an extra mouse button or the wheel casts a spell on the frame under your mouse." },
-      { "rune": "d", "titre": "Dispel without searching", "texte": "The debuff type's symbol is added to the colour, and each icon's border takes the colour of its type. The \"Always shown\" list keeps Weakened Soul and Forbearance in sight." },
-      { "rune": "r", "titre": "Resurrect with the same click", "texte": "On a dead player, your heal click casts your resurrection spell." },
-      { "rune": "h", "titre": "Healer assignments", "texte": "/lyorune assign: the leader assigns players to each healer, and a gold line marks yours for everyone who has Lyorune. Buffs can be assigned the same way." },
-      { "rune": "b", "titre": "Missing buffs", "texte": "Out of combat, the next buff to cast shows in a thin strip under your frames, and one click casts it. They follow your class and specialization. On each frame, only your own buffs to cast again, in grey." },
-      { "rune": "a", "titre": "Announcements", "texte": "Low mana, mana restored, resurrection, in your own words. They go out even while the game hides mana." },
-      { "rune": "k", "titre": "Game key bindings", "texte": "In the game's key bindings, keys of your choice open the options, hide the frames, cast the next buff or start test mode." },
-      { "rune": "y", "titre": "Macros on your bars", "texte": "Write a macro once, then put it on a click or drag it onto one of the game's action bars." },
-      { "rune": "f", "titre": "A clear options window", "texte": "Thirteen chapters sorted by what you look at, a preview cell that shows every setting live, a golden rune on what you changed and a search that finds everything. Nine looks to choose from, including Christmas and the four healing classes." },
-      { "rune": "w", "titre": "Friends of Lyorune", "texte": "Your healer's notebook with today's summary, and a healers' channel in each of the eight languages, if you want to join." }
+    "groupes": [
+      { "titre": "Healing", "items": [
+          { "rune": "t", "titre": "Hover keys", "texte": "A keyboard key, an extra mouse button or the wheel casts a spell on the frame under your mouse." },
+          { "rune": "s", "titre": "On an enemy too", "texte": "On the Target and Focus frames, the same clicks can cast your offensive spells: attack, interrupt, control, remove a buff." },
+          { "rune": "r", "titre": "Resurrect with the same click", "texte": "On a dead player, your heal click casts your resurrection spell. Their frame shows the time left to accept it, then a green check mark." },
+          { "rune": "y", "titre": "Macros on your bars", "texte": "Write a macro once, then put it on a click or drag it onto one of the game's action bars." }
+      ] },
+      { "titre": "Danger", "items": [
+          { "rune": "d", "titre": "Dispel without searching", "texte": "The debuff type's symbol is added to the colour, and each icon's border takes the colour of its type. Weakened Soul and Forbearance always stay in sight." },
+          { "rune": "u", "titre": "Loss of control", "texte": "Stunned, feared, silenced, or a spell school locked by an interrupt: the icon and the seconds left, even in combat. Off at first." },
+          { "rune": "z", "titre": "Mind-controlled ally", "texte": "Their frame turns purple and striped, with a mask, and you choose what your clicks do to them. Off at first." },
+          { "rune": "i", "titre": "Cast on you", "texte": "Your frame is marked while an enemy casts a spell on you, and you see who interrupted yours. Off at first." }
+      ] },
+      { "titre": "Buffs and mana", "items": [
+          { "rune": "b", "titre": "Missing buffs", "texte": "Out of combat, the next buff to cast shows in a thin strip under your frames, and one click casts it. They follow your class and specialization." },
+          { "rune": "h", "titre": "Healer assignments", "texte": "/lyorune assign: the leader assigns players to each healer, and a gold line marks yours for everyone who has Lyorune. Buffs can be assigned the same way." },
+          { "rune": "m", "titre": "Your mana", "texte": "A soft blue edge around the screen when it runs low, a line for the five-second rule and, if you turn it on, the cost of your spell on your mana bar or in numbers." },
+          { "rune": "a", "titre": "Announcements", "texte": "Low mana, mana restored, resurrection, in your own words. They go out even while the game hides mana." }
+      ] },
+      { "titre": "Setting it up", "items": [
+          { "rune": "g", "titre": "Three questions to start", "texte": "On first launch, an assistant asks your role, your usual group size and the frame shape you like. Three presets then change what your frames show in one click: Simple, Standard, Full." },
+          { "rune": "f", "titre": "A clear options window", "texte": "Fourteen chapters sorted by what you look at, a preview cell that shows every setting live, a golden rune on what you changed and a search that finds everything. Nine looks to choose from, including Christmas and the four healing classes." },
+          { "rune": "k", "titre": "Game key bindings", "texte": "In the game's key bindings, keys of your choice open the options, hide the frames, cast the next buff, open the talents or start test mode." },
+          { "rune": "w", "titre": "Friends of Lyorune", "texte": "Your healer's notebook with today's summary, and a healers' channel in each of the eight languages, if you want to join." }
+      ] }
     ],
     "elvui": "Lyorune never changes the game's frames or any other addon's: it runs alongside ElvUI, Clique and your other interface addons.",
     "tout": "See every feature",
     "tout_url": "https://github.com/BellaHealFr/Lyorune/blob/main/docs/FEATURES.en.md"
+  },
+  "langues": {
+    "titre": "Lyorune speaks your language",
+    "intro": "Eight languages, and nothing to set: Lyorune follows your game's.",
+    "points": [
+      "<strong>Everything switches.</strong> Options, guided tour, chat messages and spell names. You can also pick another language in the options.",
+      "<strong>Between friends.</strong> Share your setup with someone who plays in another language: your spells reach them under their name in their game.",
+      "<strong>Help me polish them.</strong> The six newest translations are still to be proofread by players. A word sounds wrong? <a href=\"https://github.com/BellaHealFr/Lyorune/issues/new?template=traduction.yml\">Tell me here</a>."
+    ]
+  },
+  "vitrines": {
+    "groupes": {
+      "titre": "From 5 to 40 players",
+      "intro": "Dungeons, raids, battlegrounds: the same frames and the same clicks everywhere.",
+      "alt": "Lyorune from 5 to 40 players, in dungeons, raids and battlegrounds",
+      "note": "",
+      "points": [
+        "<strong>The right profile at the right time.</strong> One per group size, battleground and specialization. Turn on automatic profiles, and Lyorune switches for you.",
+        "<strong>Large raids.</strong> If you wish, smaller frames above 10 then 20 players, and groups on several rows.",
+        "<strong>Battlegrounds.</strong> The game's pennant marks the flag carrier, and your clicks can have their own PvP spell."
+      ]
+    },
+    "talents": {
+      "titre": "A healing build to follow",
+      "intro": "20 builds shipped with the addon, for the priest, the paladin, the shaman and the druid.",
+      "alt": "The Healing talents window: a level 48 druid following the leveling build, 39 of 51 points placed, with the next points in order",
+      "note": "Lyorune in English on a French game client: in your game, the talent names follow your game's language.",
+      "points": [
+        "<strong>Leveling, dungeon, raid and PvP.</strong> Priests have builds for Discipline and for Holy.",
+        "<strong>Your three trees at a glance.</strong> Gold, already taken; green, to place now; red, a point outside the build.",
+        "<strong>You stay in charge.</strong> Your points are placed only when you confirm, and Lyorune never removes one."
+      ]
+    }
   },
   "profils": {
     "titre": "Ready-made profiles",
@@ -152,9 +201,9 @@
     "titre": "The four paths of healing",
     "intro": "Druid, paladin, priest or shaman: Lyorune recognises your class and adapts to your spells.",
     "items": [
-      { "classe": "druide", "nom": "Druid", "texte": "Rejuvenation, Regrowth, Wild Growth: your heals over time show on every frame. Curses and poisons stand out at a glance." },
-      { "classe": "paladin", "nom": "Paladin", "texte": "Blessing of Protection and Blessing of Sacrifice tracked, Cleanse for magic, diseases and poisons. Your Light always arrives in time." },
-      { "classe": "pretre", "nom": "Priest", "texte": "Renew, Power Word: Shield, Prayer of Healing: shields and heals visible on the frame. Magic and diseases dispelled with one click." },
+      { "classe": "druide", "nom": "Druid", "texte": "Rejuvenation, Regrowth, Wild Growth: your heals over time show on every frame. In Restoration, you stay a healer even in cat or bear form." },
+      { "classe": "paladin", "nom": "Paladin", "texte": "A blessing for each kind of player, and paladins who have Lyorune never take over each other's. Forbearance always in sight." },
+      { "classe": "pretre", "nom": "Priest", "texte": "Renew, shields and your waiting Prayer of Mending show on the frame. Weakened Soul is visible before you waste a shield." },
       { "classe": "chaman", "nom": "Shaman", "texte": "Riptide, and Earth Shield on the tank shown live with its charges, greyed out the moment it drops. Diseases and poisons spotted in an instant." }
     ]
   },
@@ -208,7 +257,9 @@
     "commandes": [
       ["/lyorune", "Open the options"],
       ["/lyorune test", "Show or hide the fake group"],
+      ["/lyorune talents", "Healing talents: a build to follow"],
       ["/lyorune tuto", "Restart the tutorial"],
+      ["/lyorune wizard", "Setup assistant, in three questions"],
       ["/lyorune lock", "Lock or unlock your frames"],
       ["/lyorune assign", "Assign players to healers"],
       ["/lyorune spells", "List the spells on offer, and why one might be missing"],
@@ -224,7 +275,8 @@
       ["Which languages does Lyorune support?", "Lyorune speaks eight languages: English, French, German, Spanish (Spain and Latin America), Portuguese, Korean, Simplified Chinese and Traditional Chinese. It follows your game's language on its own, and you can pick another one in the options, General and help chapter. Each language has its own healers' channel, to join if you wish. In any other game language, Lyorune shows in English. The six new translations are still to be proofread by players: if a word sounds wrong, tell us on GitHub."],
       ["Which healing addon should I use on WoW Forever?", "Lyorune is made for World of Warcraft: Forever (interface 16001). It is light, copes with the values the game hides in combat, and suits priests, druids, paladins and shamans."],
       ["Does click casting work on WoW Forever?", "Yes, Lyorune has its own. Every mouse button, alone or with Shift, Ctrl or Alt, casts the spell you picked on a player's frame, at the highest rank or the rank you choose. A keyboard key or the mouse wheel can also heal the frame under your cursor."],
-      ["Can Lyorune handle a 40-player raid?", "Yes. Frames follow your group from 5 to 40 players, sorted by group or by role, and a profile per group size kicks in on its own. Test mode shows a fake 40-player raid so you can set everything up out of combat."],
+      ["Can Lyorune handle a 40-player raid?", "Yes. Frames follow your group from 5 to 40 players, sorted by group or by role, and a profile per group size can switch on its own. Test mode shows a fake 40-player raid so you can set everything up out of combat."],
+      ["Does Lyorune suggest healing talents?", "Yes. Lyorune ships 20 healing builds for the priest, the paladin, the shaman and the druid: leveling, dungeon, raid and PvP. Type /lyorune talents to see what is left to take on your three trees. Your points are placed only when you confirm, and Lyorune never removes a point."],
       ["Is Lyorune free?", "Yes. Lyorune is free and can be downloaded from CurseForge (project Lyorune Healing), Wago, WoWInterface or its GitHub Releases page, its only four official sources."],
       ["Does Lyorune work with ElvUI or Clique?", "Yes. Lyorune never changes the game's frames or any other addon's. It runs alongside ElvUI, Clique and other interface addons. If you prefer Clique or the game's own click casting, one checkbox turns Lyorune's clicks off."],
       ["How do I install Lyorune?", "The easiest way: the CurseForge or Wago app, which also installs updates. Otherwise, download the archive, unzip it into World of Warcraft\\_forever_\\Interface\\AddOns\\ and start the game. A one-minute tutorial opens on first login."],
@@ -258,7 +310,7 @@
     "court_titre": "Short description",
     "court": "Lyorune is a free healing frames addon for World of Warcraft: Forever. One-click healing, dispels, incoming heals, missing buffs: your whole group in front of your eyes, all your spells under your fingers.",
     "long_titre": "Long description",
-    "long": "Lyorune is a free healing frames addon for World of Warcraft: Forever, written by BellaDroode, a healer in the guild La Taverne Nocturne. Every mouse button casts the spell of your choice on a player's frame; the frame shows health, incoming heals, shields, mana, what to dispel and range, even while the game hides those values in combat. Five themes, four frame shapes, a fake group of 5 to 40 players to tune everything, and profiles you can share as a code. Lyorune is light, speaks eight languages (English, French, German, Spanish, Portuguese, Korean, Simplified and Traditional Chinese) and never changes the game's frames or any other addon's. It is available on CurseForge, Wago, WoWInterface and GitHub."
+    "long": "Lyorune is a free healing frames addon for World of Warcraft: Forever, written by BellaDroode, a healer in the guild La Taverne Nocturne. Every mouse button casts the spell of your choice on a player's frame; the frame shows health, incoming heals, shields, mana, what to dispel and range, even while the game hides those values in combat. 20 healing talent builds, five themes, four frame shapes, a fake group of 5 to 40 players to tune everything, and profiles you can share as a code. Lyorune is light, speaks eight languages (English, French, German, Spanish, Portuguese, Korean, Simplified and Traditional Chinese) and never changes the game's frames or any other addon's. It is available on CurseForge, Wago, WoWInterface and GitHub."
   },
   "pied": {
     "code": "Source code",

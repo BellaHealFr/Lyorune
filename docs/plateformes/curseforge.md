@@ -12,7 +12,7 @@ Anglais seulement (décision de l'auteur, 1er décembre 2026) ; le français est
 
 *The light that guides every healer.*
 
-**Available in eight languages:** English, French, German, Spanish, Portuguese, Korean and Chinese (Simplified and Traditional). Lyorune follows your game's language: options, guided tour and chat messages, everything switches on its own (the news of each version are in English and French). The six new translations are still to be proofread by players: if a word sounds wrong in your language, tell me on GitHub!
+**Eight languages:** English · Français · Deutsch · Español · Português · 한국어 · 简体中文 · 繁體中文. Lyorune follows your game's language on its own.
 
 | [![All features](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-fonctionnalites-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/FEATURES.en.md) | [![Player guide](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-guide-en.png)](https://github.com/BellaHealFr/Lyorune/blob/main/docs/GUIDE.en.md) | [![Discord](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-discord-en.png)](https://discord.gg/uRaEPTGePu) | [![Report a bug](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/bouton-bug-en.png)](https://github.com/BellaHealFr/Lyorune/issues/new?template=bug_en.yml) |
 |:-:|:-:|:-:|:-:|
@@ -27,78 +27,131 @@ The tank who survives by a miracle. The mage who "just wanted to see". The heal 
 - **Light by design.** Nothing runs in a loop: Lyorune only wakes up when something changes on a player.
 - **A good neighbour.** It never touches a frame that is not its own. ElvUI, Clique and the game's frames stay exactly as they are.
 
+## Lyorune at a glance
+
+![Lyorune at a glance: spells on clicks, sorting, frame shapes, healing frames, missing buffs and cooldowns](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/presentation.jpg)
+
+*An illustration: the spells on the mouse are an example, you choose your own.*
+
+## Lyorune speaks your language
+
+**English · Français · Deutsch · Español · Português · 한국어 · 简体中文 · 繁體中文**
+
+- **Eight languages:** English, French, German, Spanish (Spain and Latin America), Portuguese, Korean, Simplified Chinese and Traditional Chinese.
+- **Nothing to set.** Lyorune follows your game's language: options, guided tour, chat messages and spell names. You can also pick another one in the options.
+- **A friend plays in another language?** Share your setup anyway: your spells reach them under their name in their game.
+- **A healers' channel for each language,** to join if you wish.
+- **Help me polish them.** The six newest translations are still to be proofread by players. A word sounds wrong? [Tell me here](https://github.com/BellaHealFr/Lyorune/issues/new?template=traduction.yml). What's new in each version is written in English and French.
+
+## What Lyorune does for you
+
+*"(optional)" means off at first: one checkbox turns it on.*
+
+### Heal with one click
+
 ![Click a frame, the heal goes out: no targeting](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/clic-soin.gif)
 
-*Click a frame, the heal goes out: no targeting.*
+- **Ready from the first login.** Priests, druids, paladins and shamans find their heals on their mouse buttons, always at the highest rank they know.
+- **Every mouse button, alone or with Shift, Ctrl or Alt,** casts the spell you chose on a player's frame. Alt + left click still targets, Alt + right click still opens the player menu.
+- **Hover keys.** The wheel, Mouse 4, Mouse 5 or any keyboard key casts on the frame under your cursor.
+- **One click, several spells.** A different one in battlegrounds, on a tank or out of combat.
+- **On an enemy too.** On the Target and Focus frames, the same clicks can cast your offensive spells: attack, interrupt, control, remove a buff. And no heal goes to an enemy by mistake.
+- **The rank you want (optional).** A lower rank to save mana, with the level and mana cost of each one.
+- **Your macros and trinkets.** Write a macro once, then put it on a click or an action bar. A trinket can go with a spell.
 
-![](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/runes-druide.png)
-
-## Before the pull: get ready in peace
-
-- **Your clicks, ready to go.** Every mouse button, alone or with Shift, Ctrl or Alt, casts the spell you chose. No targeting, no juggling. Alt + left click still targets, Alt + right click still opens the player menu.
-- **The rank you want.** Highest rank by default (it follows you as you level up), or a lower rank to save mana, with the level and cost of each rank right there.
-- **One click, several ideas.** A different spell on an enemy, in battlegrounds, on the tank or out of combat. And no heal ever lands on an enemy by mistake.
-- **Hover keys.** The mouse wheel, Mouse 4, Mouse 5 or any keyboard key cast on the frame under your cursor.
-- **Buffs in one click.** A thin strip under your frames shows the next missing buff: click, done. A key does the same.
-- **Paladins who get along.** Paladins using Lyorune never overwrite each other's blessings again. Everyone casts their own, no discussion needed.
-
-![](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/runes-pretre.png)
-
-## During the fight: see everything, panic less
+### See everything, even in combat
 
 ![Lyorune frames: range, role, heals over time, dispels, pet, missing buff and cooldowns at a glance](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/case-annotee.png)
 
-**Health and heals**
-- Incoming heals that glide smoothly: yours first, other healers' next, a little paler.
-- Your heal fills up while you cast, then a short flash shows where it lands.
-- Overheal warning: the part that would be wasted shows at the end of the bar.
-- **Your heals over time, right on the bar:** what they will still restore, the next tick brighter, your Prayer of Mending waiting to jump. Even in combat.
-- Shields, and what they can still absorb, even in combat.
+- **Incoming heals:** yours first, other healers' next, paler. Yours fills up while you cast, and turns amber if part of it would be wasted.
+- **Your heals over time, right on the bar:** what they will still restore, with the next tick brighter.
+- **Shields,** and how much they can still absorb (optional).
+- **Threat and range:** a steady yellow, orange or red line, and three levels of range.
+- **Your target stands out,** with a clear outline around its frame. A crosshair can also show the player your target is hitting (optional).
+- **The wounded stand out too:** healthy players can fade (optional).
 
-**Dispels and danger**
-- The frame lights up when you can cleanse something, with the type's picture and colour. Up to 3 debuffs per cell, with their seconds left.
-- Not sure what a debuff does? Hover it, even in combat: the game's own tooltip tells you. Your clicks still heal.
-- Weakened Soul and Forbearance always shown, whoever cast them: no more wasted shields.
-- Big defensives (Shield Wall, Divine Shield, Barkskin...), stuns, fears, polymorphs and boss auras, all in sight.
+### Danger: spot it, answer it
 
-**Mana and rhythm**
-- See when another healer runs low, and when they sit down to drink.
-- A soft blue glow on the edge of your screen when your own mana runs low, and a line counting the five second rule.
-- While you cast, the mana the spell will take (after an instant spell, the mana it has just taken): on your bar, in numbers, or both (optional).
-- Global cooldown, your cooldowns, your shaman totems, and the big saves of allies using Lyorune (Rebirth, Innervate, Lay on Hands...) under the frames.
-- A line slowly emptying on the player receiving your channelled heal (Penance).
+- **Dispels.** The frame lights up in the colour of what you can remove: magic, curse, disease or poison. The most important debuffs come first, with their seconds left.
+- **Rescue ready (optional).** A player in danger, and your emergency spell is ready? Its icon appears in the middle of their frame. On cooldown, nothing: no false promise.
+- **Big defensives** (Shield Wall, Divine Shield, Barkskin...), stuns, fears, polymorphs and boss auras, all on the frame.
+- **Loss of control (optional).** Silenced, or a spell school locked by an interrupt: you see it, with the seconds left.
+- **Mind-controlled ally (optional).** Their frame turns purple and striped, with a mask. You choose what your clicks do to them.
+- **Cast on you (optional).** Your frame is marked while an enemy casts a spell on you, and you see who interrupted yours.
+- **What does this debuff do?** Hover it, even in combat: the game's own tooltip tells you, and your clicks still heal.
 
-**Threat and range**
-- A glowing threat bar (yellow, orange, red), steady and never flashing. Range in three levels. Healthy players fade a little so the wounded ones jump out.
+### Buffs without the headache
+
+- **The next missing buff, in a thin strip under your frames.** One click or one key, and it is cast. For every class but the rogue, out of combat.
+- **They follow your talents.** Change specialization, and the buffs on offer change with you.
+- **Paladins who get along.** Paladins who have Lyorune never take over each other's blessings. One Greater Blessing can serve a whole class that expects the same one (optional).
+- **Assignments.** The leader shares out players and buffs between healers, and a gold line marks yours.
+
+### Mana and cooldowns
+
+- **Your mana runs low:** a soft blue edge borders your screen, and your group is told, even though WoW Forever hides mana from addons.
+- **The five-second rule:** a line on your frame counts down to the return of your mana.
+- **The cost of your spell (optional),** on your mana bar, in numbers, or both.
+- **Other healers:** you see who is running low, and who sits down to drink.
+- **Your cooldowns** under the frames. Your shaman totems and the big spells of allies who have Lyorune can join them (optional).
+
+### Bring them back, then breathe
+
+- **The same click resurrects.** On a dead player, your heal click casts your resurrection. Their frame shows the time left to accept, then a green check mark.
+- **A healer's notebook.** Your heals, resurrections and buffs, with a summary when you leave a dungeon. It stays on your computer.
+- **A healers' channel (optional)** in each of the eight languages, to talk about how you play.
+
+![](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/runes-pretre.png)
+
+## From 5 to 40 players, in PvE and PvP
+
+![Lyorune from 5 to 40 players, in dungeons, raids and battlegrounds](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/presentation-groupes.jpg)
+
+- **Dungeons, raids of 10, 20 and 40, battlegrounds:** the same frames and the same clicks everywhere.
+- **The right profile at the right time (optional).** One per group size, battleground and specialization, switched for you.
+- **Large raids (optional).** Smaller frames above 10 players, then above 20, and groups on several rows.
+- **Battlegrounds.** The game's pennant marks the flag carrier, and your clicks can have their own PvP spell.
+- **Test mode.** Type `/lyorune test`: a fake group of 5 to 40 players appears, wounded and debuffed. Your clicks cast your real spells, and nobody is bothered.
+
+![](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/runes-druide.png)
+
+## Healing talents: a build to follow
+
+![The Healing talents window: a level 48 druid following the leveling build, 39 of 51 points placed, with the next points in order](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/talents-en.png)
+
+*A real screenshot: Lyorune in English on a French game client, so the talent names are in French. In your game, they follow your game's language.*
+
+- **20 builds shipped with the addon** for priest, paladin, shaman and druid: leveling, dungeon, raid and PvP. Priests have them for Discipline and for Holy. Some builds serve for both raid and PvP.
+- **Your three trees at a glance:** gold, already taken; green, to place now; dim gold, later; red, a point outside the build.
+- **Your points are placed only when you confirm,** all at once or, with a leveling build, one at a time. Lyorune never removes a point.
+- Open it with the **Talents** button at the top of the options, or type `/lyorune talents`.
 
 ![](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/runes-paladin.png)
 
-## After the fight: breathe
+## Made for every healer
 
-- **Bring them back with the same click.** On a fallen friend, your heal click casts your resurrection. The cell shows how long they have to accept, then a green check mark when they stand up. Summons too.
-- **Mana calls, even with hidden mana.** WoW Forever hides mana from addons. Lyorune still tells your group when you are low and when you are back in shape.
-- **Your healing talents.** 20 builds shipped with the addon for priest, paladin, shaman and druid: leveling, dungeon, raid and PvP. You see on your three trees what is left to take, and your points are placed only when you confirm.
-- **A healer's notebook.** Your heals, resurrections and buffs, per character, with a summary when you leave a dungeon. It stays on your computer, just for you.
-- **A healers' channel** in each of the eight languages, to chat with other healers about how you play. Only if you want to.
+![What Lyorune does for the priest, the druid, the paladin and the shaman](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/classes-en.png)
+
+- **Druid:** a Restoration druid stays a healer, even in cat or bear form. Your role comes from your talents.
+- **Priest:** Weakened Soul shows before you waste a shield, your Prayer of Mending shows who it is waiting on, and a line follows your Penance.
+- **Paladin:** a blessing for each kind of player, and Forbearance always in sight.
+- **Shaman:** Earth Shield with its charges, live, and your shields and weapon enchant in one click.
+
+Playing another class? You can put your own spells on your clicks too, and mages get Remove Lesser Curse.
 
 ![](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/runes-chaman.png)
 
-## Made for every healer
-
-![Priest: Prayer of Mending waiting to jump, Weakened Soul shown before you waste a shield, Penance line, Fortitude and Divine Spirit in one click; Druid: Your HoTs right on the bar, role read from your talents (a Restoration druid stays a healer in cat or bear form), Wild Growth and Rebirth on a click; Paladin: A blessing for each kind of player and peace between paladins, Forbearance shown, Lay on Hands on a click; Shaman: Earth Shield charges in real time, totems with their time, shields and weapon enchant in one click](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/pages/classes-en.png)
-
-Playing another class? You can bind your own spells too, and mages get Remove Lesser Curse on a click.
-
 ## Make it yours
 
-![The options: every setting has its checkbox](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/options.png)
+![The Modern, Classic and MMORPG window themes, and the list of window themes](https://raw.githubusercontent.com/BellaHealFr/Lyorune/main/docs/images/captures/themes-en.jpg)
 
-- **Thirteen chapters, a search box and a preview cell** that changes live while you tweak; nine window looks, including Christmas and the four healing classes.
-- **Five themes, four cell shapes.** Move, resize or hide any element of a cell; the others make room.
-- **One profile per group size, battleground and specialization**, switched for you automatically.
-- **Share your setup** with a guildmate, with a code or right in game.
-- **Test mode:** a fake group of 5 to 40 players, wounded and debuffed, to try everything without bothering anyone.
-- **Nothing is mandatory.** Every element has its own switch.
+- **Three questions to start.** A setup assistant asks your role, your usual group size and the frame shape you like. Lyorune does the rest.
+- **Three presets in one click:** Simple, Standard or Full. "Undo" brings back what you had.
+- **Four frame shapes, five frame themes,** and a high contrast mode. Move, resize or hide every element.
+- **Nine window themes:** Modern, Classic, MMORPG, Druid, Priest, Priest (Shadow), Paladin, Shaman and Christmas. "My class" picks yours.
+- **Fourteen chapters, a search box and a preview frame** that shows every setting live.
+- **Share your setup** with a friend, with a code or right in game.
+- **Nothing is mandatory.** Every feature has its own switch.
 
 ## Light, and honest about it
 
@@ -116,6 +169,8 @@ Playing another class? You can bind your own spells too, and mages get Remove Le
 |---|---|
 | `/lyorune` | Open the options |
 | `/lyorune test` | Show or hide the fake group |
+| `/lyorune talents` | Healing talents: a build to follow |
+| `/lyorune wizard` | Setup assistant, in three questions |
 | `/lyorune spells` | See your spells, and why one is missing |
 | `/lyorune news` | What's new, with "Show me" to jump to the setting |
 | `/lyorune bug` | Report a problem in three questions |

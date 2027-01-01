@@ -17,9 +17,13 @@ Main features:
 - Macros written once, put on a click or dragged onto an action bar.
 - Low mana announcement that still works when WoW Forever hides mana from addons.
 - Five themes, high contrast, four frame shapes, every element placed and resized per character, sorting by group or role, separate tank and pet frames, pinned players.
-- Profiles per group size, battleground and specialization, applied automatically; partial copy; sharing by code or in game; four ready-made profiles.
+- Profiles per group size, battleground and specialization, applied automatically once turned on; partial copy; sharing by code or in game; four ready-made profiles.
 - Test mode with a fake group of 5 to 40 players; built-in one-minute tutorial.
-- Options window in thirteen chapters, sorted by what the player looks at: a preview cell shows every setting live, a golden rune marks changed settings (one click resets them), and a search finds any setting; nine window looks: Modern, Classic, MMORPG, Christmas, and those of the four healing classes (druid, priest in Light or Shadow, paladin, shaman), with a "My class" choice.
+- Healing talents (/lyorune talents): 20 healing builds for the priest, paladin, shaman and druid (leveling, dungeon, raid, PvP), shown on the three talent trees with what is left to take; points are placed only after the player confirms, and never removed.
+- Optional alerts, off at first: emergency spell ready on a player in danger, loss of control (silence, locked spell school), mind-controlled ally, spells cast on you, mana cost of your spell.
+- On the Target and Focus frames, the same clicks can cast offensive spells on an enemy. In battlegrounds, the flag carrier is marked.
+- Setup assistant in three questions on first launch; three one-click presets (Simple, Standard, Full).
+- Options window in fourteen chapters, sorted by what the player looks at: a preview cell shows every setting live, a golden rune marks changed settings (one click resets them), and a search finds any setting; nine window looks: Modern, Classic, MMORPG, Christmas, and those of the four healing classes (druid, priest in Light or Shadow, paladin, shaman), with a "My class" choice.
 - Friends of Lyorune: healer's notebook with today's summary, healers' channels in the same eight languages.
 
 Keywords: World of Warcraft, World of Warcraft: Forever, WoW Forever, WoW addon, MMORPG, healing frames, raid frames, party frames, click casting, healer addon, dungeon, raid, PvP, battleground, arena.
