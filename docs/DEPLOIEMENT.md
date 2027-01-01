@@ -112,7 +112,7 @@ republiez les deux.
 
 ### Google Search Console et Bing Webmaster Tools
 
-Le détail est dans `docs/SEO.md` (« À faire par l'auteur »). Les codes de vérification se donnent par variable, une
+Les codes de vérification se donnent par variable, une
 par cible, et ne servent qu'à ajouter la balise dans les deux pages : `VERIFICATION_GOOGLE` et `VERIFICATION_BING`
 pour GitHub Pages (variables du dépôt : Settings, Secrets and variables, Actions, onglet Variables ; le circuit
 Site les lit),

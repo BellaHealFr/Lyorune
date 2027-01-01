@@ -15,7 +15,7 @@ IMAGES = os.path.join(ICI, 'docs', 'images')
 # Une cible = une adresse. La principale porte le canonical : l'autre pointe vers elle pour ne pas lui faire
 # concurrence dans les moteurs de recherche (à inverser le jour où le domaine Cloudflare devient l'adresse
 # principale : passer « principale » de l'une à l'autre). La copie renvoie aussi ses hreflang vers la principale
-# et n'a pas de sitemap : un moteur ne doit y voir que les adresses canoniques (docs/SEO.md).
+# et n'a pas de sitemap : un moteur ne doit y voir que les adresses canoniques.
 # google et bing : codes de vérification de Google Search Console et de Bing Webmaster Tools (vides : aucune balise).
 # indexnow : clé IndexNow de la cible (vide : aucun fichier clé), envoyée par le circuit Site à chaque publication.
 CIBLES = {
@@ -715,7 +715,7 @@ def fabriquer(nom, sortie=None):
         t, autre = textes[lang], textes['en' if lang == 'fr' else 'fr']
         ecrire(os.path.join(sortie, t['chemin'], 'index.html'), page(t, autre, cible, commun))
     ecrire(os.path.join(sortie, '404.html'), page_404(textes, cible, commun))
-    # tous les robots entrent, ceux des moteurs comme ceux des IA (choix expliqué dans docs/SEO.md)
+    # tous les robots des moteurs de recherche entrent
     robots = 'User-agent: *\nAllow: /\n'
     if cible['principale']:
         ecrire(os.path.join(sortie, 'sitemap.xml'), sitemap(cible, date_iso))

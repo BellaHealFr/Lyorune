@@ -1,6 +1,6 @@
 # Lyorune (c) 2026 BellaDroode. Tous droits réservés, voir LICENSE.
 # Test du site de présentation : fabrique les deux cibles (GitHub Pages et Cloudflare) dans un dossier temporaire
-# et vérifie ce que docs/ANTI-IA.md promet. Chaque ligne doit commencer par OK. Code de sortie 1 si une étape échoue.
+# et vérifie leur contenu : liens, images, textes, langues. Chaque ligne doit commencer par OK. Code de sortie 1 si une étape échoue.
 #   python tests/site.py
 import codecs, glob, html.parser, importlib.util, json, os, re, sys, tempfile
 
@@ -13,7 +13,7 @@ ECHECS = []
 INTERDITS = [
     # tirets longs, textes de remplissage, liens vides
     chr(0x2014), chr(0x2013), 'lorem', 'href="#"', 'TODO',
-    # formules creuses (docs/ANTI-IA.md)
+    # formules creuses
     'Découvrez', 'Plongez', 'Libérez', "L'expérience ultime", 'Révolutionnaire', 'Sans effort', "N'hésitez pas",
     'Dans un monde où', 'unleash', 'elevate', 'seamless', 'game-changer', 'dive into', 'supercharge',
     "in today's", 'not just',
